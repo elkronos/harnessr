@@ -726,7 +726,10 @@ tail_by_tokens <- function(text, n) {
   n <- as.integer(clamp(n, 0, Inf))
   if (n <= 0L || !nzchar(text)) return("")
   if (hr_count_tokens(text) <= n) return(text)
-  w <- words_of(text)
+  # A piece can be only a no-break or ideographic space, which has no width: it
+  # is no place to cut.
+  solid <- function(x) x[source_width(x) > 0L]
+  w <- solid(words_of(text))
   if (!length(w)) return("")
   # The end of `text` that holds its last `width` bytes other than spaces,
   # which are the same however the pieces were split.
@@ -738,7 +741,7 @@ tail_by_tokens <- function(text, n) {
     Encoding(out) <- Encoding(text)
     out
   }
-  s <- sentences_of(text)
+  s <- solid(sentences_of(text))
   if (length(s) > 1L) {
     acc <- ""
     for (width in cumsum(rev(source_width(s)))) {

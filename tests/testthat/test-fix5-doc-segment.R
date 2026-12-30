@@ -73,3 +73,35 @@ test_that("overlap keeps the line breaks of the rows it is taken from", {
   hr_set_tokenizer("chars")
   for (n in 1:12) for (x in c(list_text, text)) expect_lte(hr_count_tokens(tail_by_tokens(x, n)), n)
 })
+
+test_that("overlap is cut whole from text that ends in a no-break or ideographic space", {
+  en <- "She left early. She wrote \u201cwe met here today.\u201d"
+  zh <- paste0(strrep("\u4eca\u5929\u5929\u6c14\u5f88\u597d", 4), "\u3002")
+  for (end in c(" \u00a0", " \u3000", "\u00a0", "\u3000", " \u00a0 \u3000 ")) {
+    for (x in c(en, zh, paste(zh, zh))) {
+      for (n in 1:40) {
+        tail <- tail_by_tokens(paste0(x, end), n)
+        expect_true(validUTF8(tail))
+        expect_true(grepl(tail, paste0(x, end), fixed = TRUE) || !nzchar(tail))
+        expect_lte(hr_count_tokens(tail), n)
+      }
+    }
+    # The blank end changes nothing in what is carried.
+    n <- hr_count_tokens(en) - 1L
+    expect_identical(tail_by_tokens(paste0(en, end), n), "She wrote \u201cwe met here today.\u201d")
+  }
+  expect_identical(tail_by_tokens(strrep("\u00a0 ", 40), 2), "")
+
+  f <- withr::local_tempfile(fileext = ".txt")
+  para <- paste0("Paragraph ", 1:12, " is short. The pupils read it aloud in class and then ",
+                 "they wrote \u201cwe met here today.\u201d \u00a0")
+  writeLines(enc2utf8(paste(para, collapse = "\n\n")), f, useBytes = TRUE)
+  doc <- suppressMessages(gr_ingest(f, gr_ingest_spec(clean = "none"), cache = FALSE))
+  over <- list("40" = 10, "60" = 6)
+  for (cap in c(40, 60)) {
+    spec <- gr_segment_spec("paragraph", max_tokens = cap, overlap_tokens = over[[as.character(cap)]])
+    ch <- suppressMessages(gr_segment(doc, spec))$chunks
+    expect_true(all(validUTF8(ch$text)))
+    expect_false(any(grepl("^[[:space:]\u00a0]*[\"\u201d]", ch$text)))
+  }
+})
