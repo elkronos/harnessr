@@ -651,3 +651,14 @@ test_that("an inserted quotation names no study number the reader cannot look up
   expect_match(repaired("numeric"), "Study 1 reports: \"We enrolled 120 people.\" (1).", fixed = TRUE)
   expect_match(repaired("marker"), "Study 1 reports: \"We enrolled 120 people.\" [study 1].", fixed = TRUE)
 })
+
+test_that("a flagged sentence that opens with a less-than sign is offered for repair", {
+  sy <- readRDS(test_path("fixtures", "stages", "synthesis.rds"))
+  sy <- suppressWarnings(gr_recheck(sy, text_marked = paste0(
+    "## Findings\n\n<5% of people dropped out. Revenue rose to 45.2 million dollars [study 1].\n")))
+  expect_identical(sum(!is.na(sy$sentences$flag)), 1L)
+  expect_identical(harnessr:::repair_flag_count(sy), 1L)
+  editable <- harnessr:::repair_editable
+  expect_true(all(editable(c("<5% left.", "< 5% left.", "<= 5% left."))))
+  expect_false(any(editable(c("<b>Bold</b>", "</div>", "<!-- note -->", "<https://example.org>"))))
+})

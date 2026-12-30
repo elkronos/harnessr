@@ -233,11 +233,11 @@ repair_flag_count <- function(x) {
 }
 
 #' Which pieces are sentences an edit may touch: not blank, not a heading,
-#' not a table or figure line.
+#' not a table or figure line, not markup ("<5% of people" is a sentence).
 #' @noRd
 repair_editable <- function(pieces) {
   t <- trimws(pieces)
-  nzchar(t) & !grepl("^(#|\\||!\\[|<)", t)
+  nzchar(t) & !grepl("^(#|\\||!\\[|</?[A-Za-z!])", t)
 }
 
 #' Which pieces are flagged sentences of the synthesis. Compared with white
