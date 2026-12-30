@@ -196,6 +196,55 @@ heading_sections <- function(heads, sections, sub) {
   out
 }
 
+#' A marked text cut at its headings, each piece with the section it stands in.
+#'
+#' `here` is the studies of the table the piece cites, and `leave` those of
+#' them its section was not shown, or was refused: they stay markers.
+#' @noRd
+recheck_pieces <- function(x, text_marked, sub = synth_subheadings(x)) {
+  used <- x$studies
+  sec_st <- x$section_studies
+  shown_all <- if (is.data.frame(sec_st)) unique(sec_st$study) else used$study
+  # The citations gr_synthesise() left as markers, by section. Absent when there
+  # were none, and from a synthesis saved before they were kept.
+  refused <- x[["section_refused", exact = TRUE]]
+  lines <- strsplit(text_marked, "\n", fixed = TRUE)[[1]]
+  group <- cumsum(grepl("^#{1,6}[[:space:]]", lines))
+  heads <- c(NA_character_, heading_sections(text_headings(lines), as.character(x$sections$section), sub))
+  lapply(sort(unique(group)), function(g) {
+    piece <- paste(lines[group == g], collapse = "\n")
+    head <- heads[g + 1L]
+    shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
+      sec_st$study[sec_st$section == head] else shown_all
+    here <- intersect(cited_ids(piece, "study"), used$study)
+    leave <- union(setdiff(here, shown), intersect(here, refused$study[refused$section %in% head]))
+    list(text = piece, section = head, here = here, leave = leave)
+  })
+}
+
+#' How often a marked text holds each citation that cannot be verified: one
+#' name for a study not in the table, for a study and the section that was not
+#' shown it, and for a citation the check cannot read.
+#' @noRd
+bad_citations <- function(x, text_marked) {
+  text_marked <- mark_utf8(text_marked)
+  # The studies `text` cites, each as often as it is cited.
+  ids_of <- function(text) {
+    n <- cite_counts(text)
+    rep(as.integer(names(n)), n)
+  }
+  left <- lapply(recheck_pieces(x, text_marked), function(p) {
+    ids <- ids_of(p$text)
+    ids <- ids[ids %in% p$leave]
+    if (length(ids)) paste("study", ids, "in", p$section)
+  })
+  unknown <- ids_of(text_marked)
+  unknown <- unknown[!unknown %in% x$studies$study]
+  unread <- unparsed_citations(text_marked, "study", all = TRUE)
+  table(as.character(c(if (length(unknown)) paste("study", unknown), unlist(left, use.names = FALSE),
+                       if (length(unread)) paste("unread", unread))))
+}
+
 #' Check and render an edited write-up again
 #'
 #' [gr_synthesise()] keeps `$text_marked`, the write-up with its `[study N]`
@@ -270,36 +319,23 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   keys <- bib_keys(used, cols)
   style <- x$cite_style
   sec_st <- x$section_studies
-  shown_all <- if (is.data.frame(sec_st)) unique(sec_st$study) else used$study
-  # The citations gr_synthesise() left as markers, by section. Absent when there
-  # were none, and from a synthesis saved before they were kept.
-  refused <- x[["section_refused", exact = TRUE]]
 
   cited <- cited_ids(text_marked, word)
   unknown <- sort(setdiff(cited, used$study))
   unparsed <- unparsed_citations(text_marked, word)
   # Rendered piece by piece, each under its heading, leaving a marker for a
   # study that piece's section was not shown.
-  lines <- strsplit(text_marked, "\n", fixed = TRUE)[[1]]
-  is_head <- grepl("^#{1,6}[[:space:]]", lines)
-  group <- cumsum(is_head)
   sub <- synth_subheadings(x)
-  heads <- c(NA_character_, heading_sections(text_headings(lines), as.character(x$sections$section), sub))
+  parts <- recheck_pieces(x, text_marked, sub)
   unsupplied <- integer(0)
   # The studies some piece rendered: a study one heading cites without being
   # shown it, and another cites honestly, is cited by the published text and
   # keeps its reference, as in gr_synthesise().
   ok <- integer(0)
-  pieces <- vapply(sort(unique(group)), function(g) {
-    piece <- paste(lines[group == g], collapse = "\n")
-    head <- heads[g + 1L]
-    shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
-      sec_st$study[sec_st$section == head] else shown_all
-    here <- intersect(cited_ids(piece, word), used$study)
-    leave <- union(setdiff(here, shown), intersect(here, refused$study[refused$section %in% head]))
-    unsupplied <<- c(unsupplied, leave)
-    ok <<- c(ok, setdiff(here, leave))
-    render_citations(piece, used, keys, style, leave = leave)
+  pieces <- vapply(parts, function(p) {
+    unsupplied <<- c(unsupplied, p$leave)
+    ok <<- c(ok, setdiff(p$here, p$leave))
+    render_citations(p$text, used, keys, style, leave = p$leave)
   }, character(1))
   unsupplied <- sort(unique(unsupplied))
   ok <- sort(unique(ok))

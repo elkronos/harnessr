@@ -21,17 +21,6 @@ repair_record <- function(x, out) {
   x
 }
 
-# The synthesis with the citations its text already has that cannot be
-# verified, for comparing an edit with. A write-up never rechecked has no
-# record of them, and each one counted as added by the edit.
-repair_baseline <- function(x) {
-  if (is.null(x[["recheck", exact = TRUE]])) {
-    x$recheck <- suppressWarnings(gr_recheck(x), classes = c("gr_synth_unbacked_figures",
-                                                             "gr_recheck_citations"))$recheck
-  }
-  x
-}
-
 # Compare a candidate to the last accepted state, never to an older draft.
 # An editor may keep a figure that is still unbacked. It stays flagged.
 repair_candidate <- function(op, pieces, flagged, x, mode, ids) {
@@ -39,10 +28,14 @@ repair_candidate <- function(op, pieces, flagged, x, mode, ids) {
   if (!is.na(res$check)) return(res)
   updated <- suppressWarnings(gr_recheck(x, paste(res$pieces, collapse = "")),
                               classes = c("gr_synth_unbacked_figures", "gr_recheck_citations"))
-  for (field in c("unknown", "unsupplied", "unparsed")) {
-    if (length(setdiff(updated$recheck[[field]], x$recheck[[field]]))) {
-      res$check <- "the edit adds a citation that cannot be verified in this section"
-    }
+  # Counted, not only named: a bad citation the draft already has is no reason
+  # to refuse an edit that leaves it alone, nor leave to write it once more.
+  had <- bad_citations(x, paste(pieces, collapse = ""))
+  has <- bad_citations(x, paste(res$pieces, collapse = ""))
+  before <- had[match(names(has), names(had))]
+  before[is.na(before)] <- 0L
+  if (any(has > before)) {
+    res$check <- "the edit adds a citation that cannot be verified in this section"
   }
   conflicts <- function(syn) {
     tab <- syn$contradictions
@@ -73,7 +66,6 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
     gr_abort("Choose each suggested row at most once.", class = "gr_bad_setting")
   }
   if (!length(rows)) return(x)
-  x <- repair_baseline(x)
   pieces <- sentence_spans(x$text_marked)
   ids <- seq_along(pieces)
   flagged <- repair_flagged(pieces, x)
