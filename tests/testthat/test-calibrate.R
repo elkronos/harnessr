@@ -317,3 +317,27 @@ test_that("a winning arm does not credit a setting it left at the base value", {
   expect_identical(js$proposals$change[js$proposals$setting == "oversight.self_confidence"], FALSE)
   expect_identical(js$proposals$change[js$proposals$setting == "repair.rounds"], TRUE)
 })
+
+test_that("an arm holds the grid's map in place of the base's", {
+  base <- hr_config("automated", controller.rules = list(bugfix = "p1"), budget.max_usd = 0.5)
+  # The arms as ag_calibrate() makes them, before anything runs.
+  arm <- function(vals) {
+    testthat::local_mocked_bindings(ag_notes_check_tasks = function(configs, tasks) {
+      stop(structure(class = c("cal_arms", "error", "condition"),
+                     list(message = "arms", call = NULL, arms = configs)))
+    }, .package = "harnessr")
+    grid <- as.data.frame(lapply(vals, function(v) I(list(v))))
+    e <- tryCatch(ag_calibrate(hr_mock_client("x"), "mock-model", cal_tasks(1), grid = grid,
+                               dir = withr::local_tempdir(), base = base, max_usd = 5),
+                  cal_arms = function(e) e)
+    e$arms[[4]]
+  }
+  one <- arm(list(controller.rules = list(feature = "p2")))
+  expect_identical(hr_config_hash(one),
+                   hr_config_hash(hr_config("automated", controller.rules = list(feature = "p2"),
+                                            budget.max_usd = 0.5)))
+  expect_length(arm(list(controller.rules = list()))$values$controller.rules, 0L)
+  expect_identical(arm(list(repair.rounds = 1))$values$controller.rules, list(bugfix = "p1"))
+  expect_error(ag_calibrate_grid(list(repair.rounds = 1, repair.rounds = 2)), "repair.rounds",
+               class = "gr_bad_setting")
+})

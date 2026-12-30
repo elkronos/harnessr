@@ -223,8 +223,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   for (i in seq_len(nrow(rows))) {
     vals <- lapply(rows[i, , drop = FALSE], function(v) if (is.list(v)) v[[1]] else v)
     nm <- ag_calibrate_arm_name(vals)
-    cfg <- tryCatch(do.call(hr_config, c(list(base$profile),
-                                              utils::modifyList(ag_config_overrides(base), vals))),
+    cfg <- tryCatch(ag_calibrate_config(base, vals),
                     error = function(e) ag_abort(sprintf("Grid row %d is not a valid configuration: %s",
                                                          i, conditionMessage(e)), "gr_bad_setting"))
     # Two values can clean up to one name ("a/b" and "a:b"): the later arm
@@ -470,6 +469,12 @@ ag_calibrate_grid <- function(grid) {
     ag_abort("`grid` must be a named list of setting values or a data frame.", "gr_bad_setting")
   }
   if (!nrow(rows)) ag_abort("`grid` has no rows.", "gr_bad_setting")
+  # Given twice, only one of the two would be tried.
+  if (anyDuplicated(names(rows))) {
+    ag_abort(sprintf("`grid` names %s more than once.",
+                     paste(unique(names(rows)[duplicated(names(rows))]), collapse = ", ")),
+             "gr_bad_setting")
+  }
   # expand.grid() and older data frames hold text as factors.
   rows[] <- lapply(rows, function(v) if (is.factor(v)) as.character(v) else v)
   rows
@@ -493,6 +498,16 @@ ag_config_overrides <- function(cfg) {
   d <- hr_config_diff(prof, cfg)
   if (!is.data.frame(d) || !nrow(d)) return(list())
   stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
+}
+
+#' An arm's configuration: the base with each setting of `vals` in place of
+#' the base's. A map, such as controller.rules, is replaced whole:
+#' utils::modifyList() joined it to the base's, an arm nobody asked for.
+#' @noRd
+ag_calibrate_config <- function(base, vals) {
+  own <- ag_config_overrides(base)
+  own[names(vals)] <- vals
+  do.call(hr_config, c(list(base$profile), own))
 }
 
 #' One proposal per setting of the grid, each resting only on arms in which
