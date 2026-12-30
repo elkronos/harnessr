@@ -392,3 +392,26 @@ test_that("verdicts and adjudications in 64-bit integers are read as their value
   expect_identical(got$judge, c(4, 5))
   expect_identical(got$consistent, c(TRUE, NA))
 })
+
+test_that("part of a scores table keeps its scale however it is taken", {
+  s <- views_scores(item = rep(sprintf("q%02d", 1:40), 3), rater = rep(c("a", "b", "c"), each = 40),
+                    value = rep_len(c(1, 2, 3, 5, 4, 2, 1), 120), scale = "numeric")
+  rows <- s$rater_id != "c"
+  want <- hr_scores_agreement(s[rows, ], B = 0)
+  expect_identical(want$level, "interval")
+  for (part in list(subset(s, rater_id != "c"), s[rows, names(s)], s[names(s)][rows, ],
+                    subset(s, rater_id != "c", select = c(item_id, rater_id, value)))) {
+    expect_s3_class(part, "hr_scores")
+    expect_identical(attr(part, "scale"), "numeric")
+    expect_identical(attr(part, "source_sha256"), attr(s, "source_sha256"))
+    expect_identical(hr_scores_agreement(part, B = 0)$alpha, want$alpha)
+  }
+  expect_output(print(subset(s, rater_id != "c")), "scale: numeric")
+  # Without the fixed columns it is a table like any other.
+  few <- s[c("item_id", "value")]
+  expect_identical(class(few), "data.frame")
+  expect_null(attr(few, "scale"))
+  expect_identical(class(s[1:2, c("item_id", "value")]), "data.frame")
+  expect_identical(s[, "value"], s$value)
+  expect_identical(s[1:2, "item_id", drop = FALSE]$item_id, c("q01", "q02"))
+})

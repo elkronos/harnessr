@@ -578,6 +578,22 @@ print.hr_scores <- function(x, n = 6L, ...) {
   invisible(x)
 }
 
+#' Part of a scores table. `[` on a data frame drops its attributes when columns
+#' are chosen, as subset() does, and agreement was then nominal whatever the
+#' scale. Without the columns every view reads, it is a plain table.
+#' @noRd
+#' @export
+`[.hr_scores` <- function(x, ...) {
+  out <- NextMethod()
+  if (!is.data.frame(out)) return(out)
+  own <- attributes(x)
+  own <- own[setdiff(names(own), c("names", "row.names", "class"))]
+  whole <- all(c("item_id", "rater_id", "value") %in% names(out))
+  for (a in names(own)) attr(out, a) <- if (whole) own[[a]]
+  if (!whole) class(out) <- setdiff(class(out), "hr_scores")
+  out
+}
+
 #' @noRd
 scores_setting <- function(msg) {
   stop(structure(class = c("gr_bad_setting", "gr_error", "error", "condition"),
