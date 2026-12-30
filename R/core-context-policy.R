@@ -551,9 +551,10 @@ policy_keep <- function(policy, piece, scored = FALSE) {
 #' within `budget` whenever the pinned pieces fit. When `stub_tokens` cannot
 #' hold one stub, the stubs shrink to the header and `"- and N more"`. The
 #' room set aside is at most half of `budget`, so the notice is `""` when
-#' nothing was cut away, when the policy asks for neither, or when that room
-#' cannot hold the subset line or that shortest list; the caller places it
-#' in the request.
+#' nothing was cut away, when the policy asks for neither, or when that room,
+#' or what the pinned pieces leave of it, cannot hold the subset line or that
+#' shortest list; `omitted` names the pieces all the same. The caller places
+#' the notice in the request.
 #'
 #' @param pieces A named character vector (or a named list of single
 #'   strings), in the order the request carries them.
@@ -651,6 +652,8 @@ hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores 
     }
   }
   omitted <- units[had_text[units] & !nzchar(pieces[units])]
+  # Pinned pieces are not cut, so they may have used some of the room set aside.
+  if (total <= budget) reserve <- min(reserve, budget - total)
   notice <- fit_notice(policy, omitted, shown = sum(nzchar(pieces[units])),
                        of = sum(had_text[units]), titles = titles, reserve = reserve)
   if (nzchar(notice)) total <- total + hr_count_tokens(notice)
