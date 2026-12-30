@@ -174,12 +174,13 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
     }
     ag_step_asking(agent, tools, input, ctx)
   }
-  build <- function(p) function(input, ctx) turn(p, input, ctx)
+  about <- list(kind = kind, turn = turn, config = config, start = start,
+                own_task = !is.null(task) || !is.null(run_dir), task = task,
+                client = function() own$client)
+  # On what `build` returns, so a step that hr_set() builds again has it too.
+  build <- function(p) structure(function(input, ctx) turn(p, input, ctx), ag_agent = about)
   step <- hr_step(name, build = build, params = c(given, fixed), schema = schema, version = version)
   class(step) <- c("ag_step", "hr_step_agent", class(step))
-  attr(step, "ag_agent") <- list(kind = kind, turn = turn, config = config, start = start,
-                                own_task = !is.null(task) || !is.null(run_dir), task = task,
-                                client = function() own$client)
   step
 }
 

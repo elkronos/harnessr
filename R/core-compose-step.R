@@ -596,10 +596,6 @@ step_rebuild <- function(s, params) {
                  version = attr(s, "version", exact = TRUE), build = build,
                  skill = attr(s, "skill", exact = TRUE))
   class(out) <- class(s)
-  # What another layer keeps on its steps goes with them.
-  own <- setdiff(names(attributes(s)), c("class", "srcref", "name", "params", "resolved", "extras", "schema",
-                                         "input", "output", "version", "build", "skill", "fingerprint"))
-  for (k in own) attr(out, k) <- attr(s, k, exact = TRUE)
   out
 }
 

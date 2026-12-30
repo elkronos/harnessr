@@ -134,10 +134,10 @@ ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NUL
     hr_param("rounds", "integer", default = 3L, min = 1, max = 100, help = "The most rounds."),
     hr_param("max_usd", "number", required = TRUE, min = 0, help = "The most the team may spend."))
   step <- hr_step(name, build = function(p) {
-    function(input, ctx) ag_team_run(plan, own$agents, p, task, own$run_dir, input, ctx)
+    structure(function(input, ctx) ag_team_run(plan, own$agents, p, task, own$run_dir, input, ctx),
+              ag_team = list(agents = function() own$agents))
   }, params = c(list(rounds = rounds, max_usd = max_usd), fixed), schema = schema, version = version)
   class(step) <- c("ag_team", "hr_step_agent", class(step))
-  attr(step, "ag_team") <- list(agents = function() own$agents)
   step
 }
 
