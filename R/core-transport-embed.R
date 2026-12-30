@@ -75,7 +75,9 @@
 #' @return A numeric matrix, one row per input, carrying an `"embedding_source"`
 #'   attribute naming the embedder that produced it (`"api"` or `"lexical"` for
 #'   the built-ins). Always check it before treating the rows as semantic.
-#'   Rows from the API and lexical paths are L2-normalised.
+#'   Rows from the API, from a client's own embed function and from the lexical
+#'   path are L2-normalised; those of a registered embedder, or of a function
+#'   given as `embedder`, are as it returned them.
 #'   With `fallback = "none"` and a failed request the result is a 0 x 0 matrix.
 #' @export
 #' @seealso [gr_embedders()] for what is registered, [gr_register_embedder()]
@@ -326,14 +328,27 @@ embed_client <- function(texts, params) {
     m <- embed_client_batch(client, texts[idx], model, params$trace, b, length(groups))
     # Refused here, so that no bad vector is cached. A mock's one answer goes
     # to hr_embed() as it is, which asks the same.
-    if (mock) return(m)
     bad <- embed_matrix_problem(m, length(idx))
+    if (mock) return(if (is.null(bad)) embed_unit_rows(m) else m)
     if (!is.null(bad)) gr_abort(bad, class = "gr_embed_error")
-    m <- unname(if (is.matrix(m)) m else matrix(m, nrow = length(idx)))
+    m <- embed_unit_rows(unname(if (is.matrix(m)) m else matrix(m, nrow = length(idx))))
     out[idx] <- lapply(seq_along(idx), function(j) as.numeric(m[j, ]))
     if (cache) embed_cache_put(keys[idx], out[idx], keep = keys)
   }
   embed_bind(out, model)
+}
+
+#' Vectors with each row scaled to length 1, as embed_api() returns them, so
+#' that their cross-product is cosine similarity. A row of zeros has no
+#' direction and stays, and one of length 1 already is not touched, so its
+#' last digits do not change.
+#' @noRd
+embed_unit_rows <- function(m) {
+  if (!is.matrix(m)) m <- matrix(m, nrow = NROW(m))
+  len <- sqrt(rowSums(m^2))
+  off <- is.finite(len) & len > 0 & abs(len - 1) > 1e-12
+  if (any(off)) m[off, ] <- m[off, , drop = FALSE] / len[off]
+  m
 }
 
 #' One batch of texts through a client's own embed function.
