@@ -251,6 +251,22 @@ tag_value <- function(tags, aliases, collapse = "; ") {
   NA_character_
 }
 
+#' The four digits read as a year, wherever they stand in a field.
+#' @noRd
+.gr_record_year <- "(?:1[6-9]|20)[0-9]{2}"
+
+#' The year field of a tag list: the first alias that holds a year, or, where
+#' none does, the first that holds anything. "in press" in one tag must not
+#' hide the date another gives.
+#' @noRd
+tag_year <- function(tags, aliases) {
+  for (a in aliases) {
+    v <- tag_value(tags, a)
+    if (grepl(.gr_record_year, v, perl = TRUE, useBytes = TRUE)) return(v)
+  }
+  tag_value(tags, aliases)
+}
+
 #' One data frame from the parsed records, each a named list of single strings.
 #'
 #' Each column is built once. A data frame per record, bound at the end, cost
@@ -308,6 +324,7 @@ records_from_ris <- function(lines, source_file) {
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
+    vals$year <- tag_year(tags, .gr_ris_map$year)
     vals$pages <- ris_page_range(vals$pages, tag_value(tags, "EP"))
     vals
   })
@@ -393,6 +410,7 @@ records_from_medline <- function(lines, source_file) {
     tags <- split(r$val, factor(r$tag, levels = unique(r$tag)))
     vals <- lapply(names(.gr_medline_map), function(f) tag_value(tags, .gr_medline_map[[f]]))
     names(vals) <- names(.gr_medline_map)
+    vals$year <- tag_year(tags, .gr_medline_map$year)
     # Authors in the order they are listed: the full names (FAU) where the
     # record has them, else the short ones (AU), with a group author (CN) where
     # it stands in the list.
@@ -855,6 +873,7 @@ records_from_bib <- function(txt, source_file) {
     names(tags) <- names(fields)
     vals <- lapply(names(.gr_bib_map), function(f) tag_value(tags, .gr_bib_map[[f]]))
     names(vals) <- names(.gr_bib_map)
+    vals$year <- tag_year(tags, .gr_bib_map$year)
     c(vals, list(type = NA_character_, accession = NA_character_))
   })
   finish_records(records_frame(rows, source_file))
@@ -912,7 +931,7 @@ finish_records <- function(df) {
   }
   # A year is whatever four digits the field contains: exporters write "2019",
   # "2019/03/12", "2019 Mar" and "c2019" for the same year.
-  df$year <- sub(".*?((?:1[6-9]|20)[0-9]{2}).*", "\\1", df$year, perl = TRUE)
+  df$year <- sub(sprintf(".*?(%s).*", .gr_record_year), "\\1", df$year, perl = TRUE)
   df$year[!grepl("^[0-9]{4}$", df$year)] <- NA_character_
   # One shape, so two records for one paper can be recognised as one paper.
   held <- df$doi

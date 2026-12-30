@@ -280,3 +280,20 @@ test_that("a BibTeX tie is a space after any character, and an address keeps its
   expect_identical(r$authors, "O' Neil, B.; van der Berg, A.")
   expect_identical(r$venue, "J. Mem. & Lang.")
 })
+
+test_that("a year field that holds no year leaves the year to the next field that has one", {
+  year <- function(ext, lines) {
+    f <- withr::local_tempfile(fileext = ext)
+    writeLines(lines, f)
+    suppressMessages(gr_records(f))$records$year
+  }
+  bib <- function(...) year(".bib", c("@article{k1,", "  title = {Alpha effects of sleep},", ..., "}"))
+  expect_identical(bib("  year = {in press},", "  date = {2020-01-01}"), "2020")
+  expect_identical(bib("  year = {forthcoming}"), NA_character_)
+  expect_identical(bib("  year = {2019},", "  date = {2020-01-01}"), "2019")
+  ris <- function(...) year(".ris", c("TY  - JOUR", "TI  - Alpha effects of sleep", ..., "ER  - "))
+  expect_identical(ris("PY  - in press", "DA  - 2020/05/01"), "2020")
+  expect_identical(ris("PY  - in press", "DP  - Ovid Technologies"), NA_character_)
+  expect_identical(year(".nbib", c("PMID- 1", "TI  - Alpha effects of sleep", "DP  - In Press",
+                                   "DEP - 20200501")), "2020")
+})
