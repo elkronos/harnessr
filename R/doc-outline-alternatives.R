@@ -409,14 +409,15 @@ gr_outline_pick <- function(outline, alternative, by = NULL) {
                     "alternatives = 3) asks for them and attaches them to the outline it returns."),
              class = "gr_outline_no_alternative")
   }
-  j <- if (is.numeric(alternative) && length(alternative) == 1L && !is.na(alternative) &&
-           alternative == round(alternative)) as.integer(alternative) else NA_integer_
-  if (is.na(j) || !j %in% cmp$alternative) {
+  # Looked up before it is made an integer, which a number past that range has no form as.
+  if (!is.numeric(alternative) || length(alternative) != 1L || is.na(alternative) ||
+      !alternative %in% cmp$alternative) {
     gr_abort(sprintf(paste0("`alternative` must be one of the numbers in ",
                             "attr(outline, \"comparison\")$alternative: %s."),
                      paste(cmp$alternative, collapse = ", ")),
              class = "gr_outline_no_alternative")
   }
+  j <- as.integer(alternative)
   row <- cmp[cmp$alternative == j, , drop = FALSE]
   if (!isTRUE(row$kept[1])) {
     gr_abort(sprintf("Alternative %d was not kept, so there is no outline to choose: %s.",

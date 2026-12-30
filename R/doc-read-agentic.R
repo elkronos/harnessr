@@ -135,9 +135,11 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
                  properties = list(chunk_id = list(type = "integer")),
                  required = list("chunk_id"))),
     function(args) {
-      id <- as.integer(as_num1(args$chunk_id, NA_real_))
+      # Kept a double: an id past the integer range is one to refuse by name.
+      id <- trunc(as_num1(args$chunk_id, NA_real_))
       row <- match(id, d$chunk_id)
-      if (is.na(row)) stop(sprintf("there is no chunk %s; ids run from %d to %d", id,
+      if (is.na(row)) stop(sprintf("there is no chunk %s; ids run from %d to %d",
+                                   format(id, scientific = FALSE, digits = 15),
                                    min(d$chunk_id), max(d$chunk_id)))
       whole(row)
     })
