@@ -96,7 +96,8 @@
 #' @param split The split or splits of the reference to run on.
 #' @param governor An [hr_governor()] the whole benchmark is held to, or
 #'   `NULL` to take the limits from [hr_options()].
-#' @param seed The seed of the arms' private random stream.
+#' @param seed The seed of the arms' private random stream, one number in the
+#'   range [set.seed()] takes: at most `.Machine$integer.max` either side of 0.
 #' @param x An `hr_bench`.
 #' @param ... Ignored.
 #' @return An object of class `hr_bench`, a data frame with one row per
@@ -246,8 +247,11 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   if (!inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
-  if (!is.numeric(seed) || length(seed) != 1L || is.na(seed)) {
-    gr_abort("`seed` must be one number.", class = "gr_bad_setting")
+  # What set.seed() would refuse is refused here, before the reference is locked.
+  if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) ||
+      abs(seed) > .Machine$integer.max) {
+    gr_abort(sprintf("`seed` must be one number from -%d to %d.", .Machine$integer.max,
+                     .Machine$integer.max), class = "gr_bad_setting")
   }
   sel <- which(reference$split %in% split)
   if (!length(sel)) {

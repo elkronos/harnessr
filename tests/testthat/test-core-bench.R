@@ -986,3 +986,17 @@ test_that("one cluster, split or inclusion probability for all items may carry a
   # One value per item is still matched by name.
   expect_error(make(cluster = lookup), "not the item ids", class = "hr_bad_reference")
 })
+
+test_that("a seed set.seed() cannot take is refused before the reference is locked", {
+  ref <- hr_reference(list(q1 = "x"), "x", "a", split = "test")
+  arm <- hr_arm("same", function(item, ctx) item)
+  for (seed in list(Inf, -Inf, NaN, 3e9, -3e9, NA_real_)) {
+    expect_error(hr_benchmark(arm, ref, runs = 5, client = NULL, seed = seed), "`seed` must be",
+                 class = "gr_bad_setting")
+  }
+  expect_false(isTRUE(ref$.lock$locked))
+  # A fraction and the ends of the range still work.
+  for (seed in c(1.5, .Machine$integer.max, -.Machine$integer.max)) {
+    expect_identical(attr(hr_benchmark(arm, ref, runs = 5, client = NULL, seed = seed), "seed"), seed)
+  }
+})
