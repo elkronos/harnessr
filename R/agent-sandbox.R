@@ -219,6 +219,16 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   if (dir.exists(dir) && length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The sandbox folder '%s' is not empty.", dir), "ag_sandbox_error")
   }
+  # Until this returns there is no sandbox to dispose of, so an error or an
+  # interrupt on the way takes away what was made. A folder that was there
+  # before (it is empty) stays.
+  prepared <- FALSE
+  given <- dir.exists(dir)
+  on.exit(if (!prepared) {
+    for (made in if (given) file.path(dir, c("workspace", "base.git", "base.tar")) else dir) {
+      sandbox_remove(made)
+    }
+  }, add = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- normalizePath(dir, winslash = "/")
   ws <- file.path(dir, "workspace")
@@ -252,7 +262,9 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
   sandbox_warn_altered(top, commit, base)
-  list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prep <- list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prepared <- TRUE
+  prep
 }
 
 #' Warn when `git archive` left files of the commit out of the workspace
@@ -1511,6 +1523,11 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
   prep <- sandbox_copy_prepare(repo, ref, dir)
   local <- sandbox_run_local(prep$root)
   runner <- function(argv, timeout = 300, parse = "exit", sync = character(0)) {
+  # Asked before the workspace is made: once it is, nothing here can fail and
+  # leave it behind.
+  resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
+                      image_id = sandbox_container_image_id(bin, image, host)),
+                 sandbox_container_host_size(bin, host))
     # Killing the docker client does not stop its container, so each command
     # runs under a name and the container is removed by name afterwards.
     cname <- paste0("harnessr-", basename(prep$dir), "-",
@@ -1525,9 +1542,7 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
   }
   sb <- sandbox_object(prep, "container", TRUE, runner)
   sb$aliases <- c(sb$aliases, "/work")
-  sb$resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
-                         image_id = sandbox_container_image_id(bin, image, host)),
-                    sandbox_container_host_size(bin, host))
+  sb$resources <- resources
   sb
 }
 

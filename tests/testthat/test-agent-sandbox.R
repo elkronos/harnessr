@@ -557,3 +557,19 @@ test_that("an ignored folder that is its own git repository is taken out of a pr
   expect_identical(NROW(sb$changed("tests/")), 0L)
   expect_identical(sb$files(), c(".gitignore", "R/a.R", "tests/a.R"))
 })
+
+test_that("a sandbox that cannot be prepared leaves nothing on disk", {
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "1\n"))
+  dir <- tempfile("ag-half-")
+  kept <- tempfile("ag-given-")
+  dir.create(kept)
+  # The last step fails, once the workspace and its git folder are there.
+  local_mocked_bindings(sandbox_warn_altered = function(top, commit, base) stop("no more room"),
+                        .package = "harnessr")
+  expect_error(ag_sandbox(repo, dir = dir), "no more room", fixed = TRUE)
+  expect_false(dir.exists(dir))
+  # A folder that was there before is emptied, and stays.
+  expect_error(ag_sandbox(repo, dir = kept), "no more room", fixed = TRUE)
+  expect_true(dir.exists(kept))
+  expect_identical(list.files(kept, all.files = TRUE, no.. = TRUE), character(0))
+})
