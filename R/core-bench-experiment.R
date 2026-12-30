@@ -898,10 +898,11 @@ hr_experiment_read <- function(dir) {
   attr(out, "manifest") <- if (file.exists(mf)) {
     exp_manifest_read(mf)
   } else NULL
-  # Rows of an earlier version, which left out a cluster given as a number.
+  # A task has one cluster. Rows of an earlier version, which left out a
+  # cluster given as a number, hold another name for it.
   given <- unlist(attr(out, "manifest")[["clusters"]])
-  own <- which(out$cluster == out$task & out$task %in% names(given))
-  out$cluster[own] <- unname(given[out$task[own]])
+  known <- which(out$task %in% names(given))
+  out$cluster[known] <- unname(given[out$task[known]])
   attr(out, "dir") <- dir
   class(out) <- c("hr_experiment", "data.frame")
   out
@@ -1611,13 +1612,22 @@ exp_check_clusters <- function(tasks, started = FALSE) {
           class = "hr_experiment_clusters")
 }
 
-#' The clusters of the tasks that do not give theirs as text. An earlier
-#' version recorded the runs of such a task under the task's own id; with these
-#' in experiment.json, hr_experiment_read() puts those rows right.
+#' The cluster of each task whose rows may hold another name for it, for
+#' experiment.json; hr_experiment_read() gives it to all of the task's rows.
+#' An earlier version left out a cluster that was not text: it recorded the
+#' task's own id, or for a task that carries `hr_hash_was` what that version
+#' put in its place. A task that is in `old`, the clusters recorded so far,
+#' stays there with the cluster it has now.
 #' @noRd
-exp_clusters_given <- function(tasks) {
-  given <- Filter(function(t) is.list(t) && !is.character(t[["cluster"]]), tasks)
-  Filter(Negate(is.null), lapply(given, exp_task_field, "cluster"))
+exp_clusters_given <- function(tasks, old = NULL) {
+  now <- lapply(tasks, exp_task_field, "cluster")
+  keep <- vapply(names(tasks), function(id) {
+    task <- tasks[[id]]
+    id %in% names(old) || !is.null(attr(task, "hr_hash_was", exact = TRUE)) ||
+      (!is.null(now[[id]]) && !is.character(task[["cluster"]]))
+  }, NA)
+  now <- Map(function(cluster, id) cluster %||% id, now[keep], names(tasks)[keep])
+  c(old[setdiff(names(old), names(tasks))], now)
 }
 
 #' Refuses a tag that would be read back as two, since a record joins a
@@ -1733,9 +1743,8 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   mf <- list(created = old[["created"]] %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
-  clusters <- exp_clusters_given(tasks)
-  mf$clusters <- c(old[["clusters"]][setdiff(names(old[["clusters"]]), names(tasks))], clusters)
-  if (!length(mf$clusters)) mf$clusters <- NULL
+  clusters <- exp_clusters_given(tasks, old[["clusters"]])
+  if (length(clusters)) mf$clusters <- clusters
   mf <- c(mf, exp_setup_merge(old, setup, changed, dir, rows))
   done <- file.path(dir, "results.jsonl")
   mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),

@@ -733,3 +733,34 @@ test_that("an experiment on a set whose numeric cluster was left out goes on", {
   sp[[1]]$cluster <- "1"
   expect_error(run(sp, 1:2), class = "hr_experiment_changed")
 })
+
+test_that("a study whose set left out a numeric cluster keeps one cluster per task when it goes on", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  d <- withr::local_tempdir()
+  left_out <- reading_specs()
+  document <- left_out[[1]]$document
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = identical(arm$arm, "b") || seed == 1L, spent_usd = 0)
+  }
+  run <- function(sp, seeds) {
+    tasks <- gr_reading_tasks(gr_reading_set(sp, "s", root), root)
+    hr_experiment(list(a = list(arm = "a"), b = list(arm = "b")), tasks, runner, d, seeds = seeds)
+  }
+  report <- function(out) suppressWarnings(hr_experiment_report(out, "a", min_runs = 2L, B = 200))
+  of_units <- function(out) unique(out$cluster[out$task == left_out[[1]]$id])
+  # Without a cluster is what an earlier version made of a number: the document's name.
+  expect_identical(of_units(run(left_out, 1:2)), document)
+  numbered <- left_out
+  numbered[[1]]$cluster <- 1
+  out <- run(numbered, 1:3)
+  expect_equal(nrow(out), 12L)
+  expect_identical(of_units(out), "1")
+  expect_identical(of_units(hr_experiment_read(d)), "1")
+  expect_identical(unique(out$cluster[out$task == left_out[[2]]$id]), left_out[[2]]$document)
+  expect_s3_class(report(out), "hr_experiment_report")
+  # Left out again, the runs recorded under the number go back with the others.
+  out <- run(left_out, 1:4)
+  expect_identical(of_units(out), document)
+  expect_s3_class(report(out), "hr_experiment_report")
+})

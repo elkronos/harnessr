@@ -495,3 +495,19 @@ test_that("an arm or task name too long for a folder is refused before any run",
                class = "gr_bad_setting")
   expect_identical(runs, 0L)
 })
+
+test_that("a cluster that is left out again after it was recorded leaves one cluster per task", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  run <- function(task, seeds) {
+    hr_experiment(list(a = list()), list(t1 = task, t2 = list(cluster = "x")), runner, d,
+                  seeds = seeds)$cluster
+  }
+  # The task says for itself that it is the same work.
+  expect_identical(run(list(hash = "h", cluster = 7), 1L), c("7", "x"))
+  expect_identical(run(list(hash = "h"), 1:2), rep(c("t1", "x"), 2L))
+  expect_identical(run(list(hash = "h", cluster = 7), 1:3), rep(c("7", "x"), 3L))
+  # A call without the task leaves its cluster as it is recorded.
+  hr_experiment(list(a = list()), list(t2 = list(cluster = "x")), runner, d, seeds = 4L)
+  expect_identical(unique(hr_experiment_read(d)$cluster), c("7", "x"))
+})
