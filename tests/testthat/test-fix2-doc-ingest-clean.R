@@ -532,3 +532,19 @@ test_that("a fraction with a superscript or subscript keeps its brackets", {
                    "(2/3)^3")
   expect_identical(html("<msub><mi>k</mi><mn>1</mn></msub>"), "k1")
 })
+
+test_that("Symbol-font digits, brackets and signs are read as what they show", {
+  sym <- function(code) harnessr:::docx_symbol("Symbol", code)
+  same <- c(0x21, 0x23, 0x25, 0x26, 0x28, 0x29, 0x2B, 0x2C, 0x2E:0x3F, 0x5B, 0x5D, 0x5F, 0x7B:0x7D)
+  for (n in same) {
+    expect_identical(sym(sprintf("F0%02X", n)), intToUtf8(n))
+    expect_identical(sym(sprintf("%04X", n)), intToUtf8(n))
+  }
+  expect_identical(sym("F07E"), "\u223c")
+  expect_identical(sym("F02A"), "\u2217")
+  expect_identical(sym("F05E"), "\u22a5")
+  expect_identical(sym("F0FF"), " ")
+  # Every code from the space to the tilde but the radical's extender.
+  codes <- setdiff(0x21:0x7E, 0x60)
+  expect_false(any(vapply(sprintf("F0%02X", codes), sym, "") == " "))
+})
