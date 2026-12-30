@@ -132,7 +132,9 @@ command_expect_pass <- function(x, p, params) {
 #' }
 #' A program stopped at `timeout` seconds is `"timeout"`, with the
 #' degradation `"command_timeout"`, and a program that cannot be found is
-#' `"error"`. No warning from [system2()] reaches the caller.
+#' `"error"`. No warning from [system2()] reaches the caller. Ctrl+C while the
+#' program runs is an interrupt of the call, as it is anywhere else in R, and
+#' not a result of the program (on Windows it can still read as one).
 #'
 #' With `held = FALSE` the step returns its input, a list, with the result
 #' in `$check`, so the next step can read it (a revise step, say). With
@@ -529,10 +531,19 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     }, add = TRUE, after = FALSE)
   }
   timed_out <- FALSE
+  # In a terminal the program is in the foreground while R waits for it, so
+  # Ctrl+C reaches the program and not R. The shell that starts it notes one in
+  # a file: the exit code cannot tell, since a program may itself exit with 2.
+  run <- argv
+  noted <- tempfile("hr-cmd-int-")
+  on.exit(unlink(noted), add = TRUE)
+  if (.Platform$OS.type == "unix") {
+    run <- c("/bin/sh", "-c", "trap ': > \"$0\"' INT; \"$@\"; exit $?", noted, argv)
+  }
   # system2() quotes the program itself; the arguments are quoted here, as
   # it passes them to the shell as they are.
   exit <- withCallingHandlers(
-    tryCatch(system2(argv[[1]], shQuote(argv[-1]), stdout = out, stderr = err,
+    tryCatch(system2(run[[1]], shQuote(run[-1]), stdout = out, stderr = err,
                      timeout = timeout),
              error = function(e) NA_integer_),
     warning = function(w) {
@@ -540,9 +551,12 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
       invokeRestart("muffleWarning")
     })
   exit <- as.integer(exit)[1]
+  over <- timed_out || identical(exit, 124L)
+  # At the time limit R ends the program with the same signal.
+  if (file.exists(noted) && !over) command_interrupt()
   stdout <- command_read(out)
   stderr <- command_read(err)
-  if (timed_out || identical(exit, 124L)) {
+  if (over) {
     return(result("timeout", exit, stdout, stderr))
   }
   if (is.na(exit)) return(result("error", exit, stdout, stderr))
@@ -561,6 +575,15 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
     return(result(status, exit, stdout, stderr, counts = counts))
   }
   result(if (exit == 0L) "passed" else "failed", exit, stdout, stderr)
+}
+
+#' Stop as R does on Ctrl+C: a handler for an interrupt takes it, and with
+#' none the call ends at the top level.
+#' @noRd
+command_interrupt <- function() {
+  signalCondition(structure(class = c("interrupt", "condition"),
+                            list(message = "", call = NULL)))
+  invokeRestart("abort")
 }
 
 #' The strings to mask for the hidden values: each value, and each line of a

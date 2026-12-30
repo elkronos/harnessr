@@ -1257,25 +1257,33 @@ sandbox_run_local <- function(root) {
     grouped <- nzchar(perl) && .Platform$OS.type == "unix"
     if (grouped) {
       argv <- c(perl, "-e", .ag_group_wrapper, pidfile, as.character(ceiling(timeout)), argv)
+      # On the way out, so it is done after an interrupt too, and before the
+      # file with the group's id goes.
+      on.exit(sandbox_kill_group(pidfile, perl), add = TRUE, after = FALSE)
     }
     old <- hr_options(list(command_temp_home = TRUE))
     on.exit(hr_options(old), add = TRUE)
     step <- hr_step_command("exec", argv, parse = parse,
                             timeout = if (grouped) timeout + 5 else timeout, wd = root)
     # With an explicit keep list, core applies the caller's rules.
-    res <- if (is.null(hr_options("command_env_keep"))) {
+    if (is.null(hr_options("command_env_keep"))) {
       ag_without_git_context(step(list(), list())$check)
     } else step(list(), list())$check
-    if (grouped && file.exists(pidfile)) {
-      pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
-      # tools::pskill() takes no group; the kill program does, as -pgid.
-      if (!is.na(pgid) && pgid > 1L && nzchar(Sys.which("kill"))) {
-        suppressWarnings(system2("kill", c("-KILL", "--", paste0("-", pgid)),
-                                 stdout = FALSE, stderr = FALSE))
-      }
-    }
-    res
   }
+}
+
+#' Kill what is left of the process group whose id is in `pidfile`. By perl,
+#' as tools::pskill() takes no group, and the shell's own `kill`, which runs
+#' in place of the program of that name, does not take `--` in every shell.
+#' @noRd
+sandbox_kill_group <- function(pidfile, perl) {
+  if (!file.exists(pidfile)) return(invisible(NULL))
+  pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
+  if (!is.na(pgid) && pgid > 1L) {
+    suppressWarnings(system2(perl, c("-e", shQuote("kill 'KILL', -$ARGV[0]"), pgid),
+                             stdout = FALSE, stderr = FALSE))
+  }
+  invisible(NULL)
 }
 
 #' The perl wrapper of sandbox_run_local(): arguments are the pid file, the

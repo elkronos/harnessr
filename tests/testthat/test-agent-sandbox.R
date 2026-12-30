@@ -472,3 +472,30 @@ test_that("a link or an odd name put under a protected path is taken out again",
   expect_identical(list.files(tests), "test-add.R")
   expect_identical(readLines(file.path(outside, "b.txt")), "keep")
 })
+
+test_that("an interrupt during a sandboxed command leaves the runner and ends the command", {
+  root <- tempfile("ag-int-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  run <- harnessr:::sandbox_run_local(root)
+  if (.Platform$OS.type == "unix" && nzchar(Sys.which("perl"))) {
+    # The signal goes to the group of the wrapper, as Ctrl+C in a terminal does.
+    got <- tryCatch(run(c("sh", "-c", paste(
+      "echo x > beat; perl -e 'kill q(INT), -getpgrp($ARGV[0])' $PPID;",
+      "while :; do echo x >> beat; sleep 0.02; done")), timeout = 60),
+      interrupt = function(e) "interrupted")
+    expect_identical(got, "interrupted")
+    # Ended, the command writes no more.
+    beat <- file.path(root, "beat")
+    quiet <- function() {
+      size <- file.size(beat)
+      Sys.sleep(0.3)
+      identical(file.size(beat), size)
+    }
+    until <- Sys.time() + 30
+    while (!(ended <- quiet()) && Sys.time() < until) NULL
+    expect_true(ended)
+  }
+  r <- run(c(file.path(R.home("bin"), "Rscript"), "-e", "quit(status=2)"))
+  expect_identical(r$status, "failed")
+})
