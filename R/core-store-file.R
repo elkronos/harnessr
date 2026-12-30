@@ -69,8 +69,10 @@ store_unhashed <- function(type) {
 #' bytes at every level, arrays kept arrays, strings escaped as jsonlite
 #' escapes them, and numbers as canonical_json() writes them: `%.15g`, or 16
 #' or 17 digits where 15 do not read back as the same double. It refuses what
-#' canonical_json() refuses, with the same class. test-core-store.R checks
-#' that both give the same text.
+#' canonical_json() refuses, with the same class. One thing differs: a `/`
+#' after a `<` is written as it is here and as `\/` there. The uids and the
+#' hashes on file rest on it, so each keeps its form. test-core-store.R checks
+#' that both give the same text otherwise.
 #' @noRd
 store_canonical <- function(x) {
   mark_utf8(store_canonical_value(x, 0L))
@@ -129,7 +131,8 @@ store_canonical_value <- function(v, depth) {
   if (arr) paste0("[", paste(txt, collapse = ","), "]") else txt
 }
 
-#' Strings as JSON strings, escaped as jsonlite escapes them: `"` and `\`,
+#' Strings as JSON strings, escaped as jsonlite escapes them, but for a `/`
+#' after a `<`, which is left as it is: `"` and `\`,
 #' the short escapes for backspace, form feed, LF, CR and tab, and `\u00XX`
 #' with lowercase hex for the other control characters below U+0020.
 #' @noRd
