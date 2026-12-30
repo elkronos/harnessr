@@ -33,6 +33,7 @@ ag_loop_state <- function(messages) {
   st$cut_text <- ""
   st$verdict <- NULL
   st$nudged_empty <- FALSE
+  st$asked_again <- FALSE
   st$warned_budget <- FALSE
   st$finish_pending <- FALSE
   st
@@ -363,8 +364,13 @@ ag_loop_react_min <- function(state, ctx) {
     }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
-      hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
-      return(stop_with("budget", tr$stop_reason %ag||% "budget"))
+      limit <- tr$stop_reason %ag||% "budget"
+      if (isTRUE(state$asked_again)) {
+        ag_loop_unasked(state, ctx, limit)
+        next
+      }
+      hr_trace_event(tr, "cap", limit = limit, value = state$step)
+      return(stop_with("budget", limit))
     }
     state$step <- state$step + 1L
     state$messages <- ag_tag_sources(state$messages)
@@ -407,6 +413,10 @@ ag_loop_react_min <- function(state, ctx) {
       # after a refusal the run went on from, such as that of a summary.
       if (isTRUE(res$refused) || !is.null(res$retry_refused)) {
         limit <- (if (isTRUE(res$refused)) res$refusal$limit else res$retry_refused) %ag||% "budget"
+        if (isTRUE(state$asked_again) && !identical(limit, "stopped")) {
+          ag_loop_unasked(state, ctx, limit)
+          next
+        }
         hr_trace_event(tr, "cap", limit = limit, value = state$step)
         # Asked to stop after the check above and before the request went out.
         if (identical(limit, "stopped")) return(stop_with("stopped", "stop_requested"))
@@ -458,6 +468,8 @@ ag_loop_react_min <- function(state, ctx) {
       return(stop_with("error", paste("The model call failed:", res$error %ag||% res$status)))
     }
     calls <- res$tool_calls
+    # A reply that is cut off is not yet an answer to the request to go on.
+    if (length(calls) || !identical(res$finish_reason, "length")) state$asked_again <- FALSE
     msg <- list(role = "assistant", content = res$text %ag||% "")
     if (length(calls)) msg$tool_calls <- calls
     if (!identical(ctx$thinking_history, "drop")) msg$thinking <- res[["thinking", exact = TRUE]]
@@ -553,18 +565,26 @@ ag_loop_react_min <- function(state, ctx) {
   state
 }
 
-#' Whether the caps on steps and calls leave a run one more request. Without
-#' one, asking again would end a run that goes on from finished work as out of
-#' budget.
+#' Go on to the test gate when a limit refused the request that would have asked
+#' the model once more (`state$asked_again`). The run began from finished work
+#' and the model had said it is done, so that work is judged as it is: a
+#' reminder that could not be sent must not end the run as out of budget.
 #' @noRd
-ag_loop_has_step <- function(tr) {
-  room <- function(used, cap) is.null(cap) || !is.finite(cap) || (used %ag||% 0) + 1 <= cap
-  room(tr$loop_steps, tr$governor$max_steps) && room(tr$calls, tr$governor$max_calls)
+ag_loop_unasked <- function(state, ctx, limit) {
+  hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "not_sent",
+                 reason = sprintf("the limit on %s left no request to ask with", limit))
+  state$asked_again <- FALSE
+  state$cut_text <- ""
+  ag_loop_protect(ctx, list(id = NA_character_, name = "finish"))
+  ag_loop_gate(state, ctx)
+  ag_loop_checkpoint(state, ctx)
+  invisible(state)
 }
 
 #' What follows the model's final reply, `state$final_text`: the run stops
 #' when it asked questions and may, the model is asked once more when it
-#' changed nothing, and otherwise the test gate runs.
+#' changed nothing, and otherwise the test gate runs. The gate also runs when a
+#' limit refuses that request and the run began from a patch.
 #' @noRd
 ag_loop_finish <- function(state, ctx) {
   asked <- if (identical(ctx$on_underspecified, "stop_with_questions")) {
@@ -580,10 +600,11 @@ ag_loop_finish <- function(state, ctx) {
   }
   # Work the run was given to start from is in the diff, and is no change of its own.
   began <- ctx$sandbox$start_diff %ag||% ""
-  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), began) &&
-      (!nzchar(began) || ag_loop_has_step(ctx$trace))) {
+  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), began)) {
     # Finishing with no change is most often a model that gave up early.
     state$nudged_empty <- TRUE
+    # With work to fall back on, a refusal of this request is not the end (ag_loop_unasked()).
+    state$asked_again <- nzchar(began)
     hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "nudged")
     state$messages <- c(state$messages,
                         list(list(role = "user", content = ctx$prompts$empty_patch)))
