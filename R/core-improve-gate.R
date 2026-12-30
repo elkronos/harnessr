@@ -825,13 +825,33 @@ improve_check_change <- function(proposal, arms, runs) {
                     paste(extra, collapse = ", ")))
   }
   got <- vapply(want, function(n) {
-    n %in% d$setting && identical(config_show(proposal$change[[n]]), d$b[match(n, d$setting)])
+    n %in% d$setting && improve_same_value(proposal$change[[n]], n, arms[[ct$new]])
   }, logical(1))
   if (!all(got)) {
     differs(sprintf("Arm '%s' does not have the proposed value of %s, or '%s' has it too.", ct$new,
                     paste(want[!got], collapse = ", "), ct$reference))
   }
   !any(improve_no_hash(runs))
+}
+
+#' Whether an arm holds the value a proposal gives setting `n`. The value is
+#' as a person wrote it, so it is resolved as hr_config() does, over the
+#' arm's other settings, and the two values are compared, not their print: a
+#' map has its names there and a number all its digits. Something
+#' hr_config() does not take is compared as it is.
+#' @noRd
+improve_same_value <- function(value, n, arm) {
+  if (!n %in% names(arm$values)) return(identical(config_show(value), config_show(arm[[n]])))
+  mine <- arm$values[arm$given %||% character(0)]
+  mine[n] <- list(value)
+  value <- tryCatch(suppressWarnings(
+    do.call(hr_config, c(list(arm$profile), mine, list(overlay = arm$overlay)))$values[[n]]),
+    error = function(e) value)
+  # The order of a map's entries says nothing, and its hash leaves it out.
+  sorted <- function(v) {
+    if (is.list(v) && !is.null(names(v))) v[order(names(v), method = "radix")] else v
+  }
+  identical(sorted(value), sorted(arm$values[[n]]))
 }
 
 #' The runs an experiment was meant to make for the two arms of a contrast:
