@@ -763,3 +763,63 @@ test_that("a setting that is a function keeps the arm's hash when only its state
   expect_match(hr_arm("a", function(item, ctx) item, params = list(one = one, two = two))$hash,
                "^[0-9a-f]{64}$")
 })
+
+test_that("an arm that reads its settings from an environment has a new hash when they change", {
+  mk <- function(prompt, code = quote(function(item, ctx) paste(s$prompt, item))) {
+    s <- new.env()
+    s$prompt <- prompt
+    arm_with(code, list(s = s))
+  }
+  expect_false(identical(mk("OLD")$hash, mk("NEW")$hash))
+  expect_identical(mk("OLD")$hash, mk("OLD")$hash)
+  by_name <- quote(function(item, ctx) paste(s[["prompt"]], item))
+  expect_false(identical(mk("OLD", by_name)$hash, mk("NEW", by_name)$hash))
+  inner <- quote(function(item, ctx) vapply(item, function(i) paste(s$prompt, i), ""))
+  expect_false(identical(mk("OLD", inner)$hash, mk("NEW", inner)$hash))
+
+  tasks <- list(t1 = list(q = "i"))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  hr_experiment(list(a = mk("OLD")), tasks, runner, dir, seeds = 1L)
+  expect_error(hr_experiment(list(a = mk("NEW")), tasks, runner, dir, seeds = 1:2),
+               class = "hr_experiment_changed")
+})
+
+test_that("an environment the code writes to does not move the arm's hash as it is used", {
+  stays <- function(code, with = list()) {
+    s <- new.env()
+    s$n <- 0L
+    s$prompt <- "p"
+    env <- list2env(c(with, list(s = s)), new.env(parent = globalenv()))
+    for (nm in names(with)) environment(env[[nm]]) <- env
+    run <- eval(code, env)
+    a <- hr_arm("a", run)
+    run("i", list())
+    run("j", list())
+    expect_identical(hr_arm("a", run)$hash, a$hash, info = deparse(code)[2])
+    expect_silent(harnessr:::check_arms(list(a)))
+    s$prompt <- "q"
+    hr_arm("a", run)$hash != a$hash
+  }
+  # A counter beside a setting: the setting still counts.
+  expect_true(stays(quote(function(item, ctx) {
+    s$n <- s$n + 1L
+    paste(s$prompt, item, s$n)
+  })))
+  # The counter is written by a helper, and only read here.
+  expect_true(stays(quote(function(item, ctx) {
+    bump()
+    paste(s$prompt, item, s$n)
+  }), list(bump = function() s[["n"]] <- s[["n"]] + 1L)))
+  # Handed on as a whole, or written under a name made as it runs: what
+  # becomes of it cannot be told from the code, so nothing in it is hashed.
+  expect_false(stays(quote(function(item, ctx) {
+    bump(s)
+    paste(s$prompt, item, s$n)
+  }), list(bump = function(e) e$n <- e$n + 1L)))
+  expect_false(stays(quote(function(item, ctx) {
+    s[[item]] <- 1
+    paste(s$prompt, item, s$i, s$j)
+  })))
+})

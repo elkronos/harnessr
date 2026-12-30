@@ -95,9 +95,14 @@
 #'   up; one it may read before that is. A value the code assigns with `<<-`
 #'   (a call counter, a log, a cache) is its state, not a setting, and is not
 #'   hashed, so using a helper before the arm is built does not change the
-#'   hash. A value the code reaches some other way (with [get()], from a
-#'   file, from an option) is not seen: change `version` when such a value
-#'   changes.
+#'   hash. Of an environment `s` that the code finds by name, the parts it
+#'   reads as `s$prompt` or `s[["prompt"]]` are hashed, except those it also
+#'   assigns, which are state too. Nothing in an environment is seen when the
+#'   code uses it any other way (hands it whole to a function, or makes the
+#'   name of a part as it runs), when it has a class, or when it sits in
+#'   `params` or in a list. A value the code reaches some other way (with
+#'   [get()], from a file, from an option) is not seen either: change
+#'   `version` when such a value changes.
 #' @seealso [hr_benchmark()], [hr_reference()], [hr_scorer()]
 #' @family harness
 #' @export
@@ -222,11 +227,14 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
   global <- identical(env, globalenv())
   if (nzchar(nm) && !global) return(list(code = code, env = nm))
   if (!values) return(list(code = code, env = if (global) nm else "<closure>"))
+  fields <- list()
   used <- if (isTRUE(locale_order)) {
     setdiff(unique(c(fp_names(body(f)), unlist(lapply(formals(f), fp_names), use.names = FALSE))),
             names(formals(f)))
   } else {
-    fp_reads(f)
+    reads <- fp_reads(f)
+    fields <- reads$fields
+    reads$names
   }
   # A name the code writes with `<<-` is its state, not a setting.
   used <- setdiff(used, fp_written(f))
@@ -235,11 +243,12 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
   found <- lapply(stats::setNames(used, used), fp_lookup, env = env)
   found <- found[!vapply(found, is.null, logical(1))]
   used <- names(found)
-  if (is.null(visited)) visited <- new.env(parent = emptyenv())
+  if (is.null(visited)) visited <- list2env(list(top = f), parent = emptyenv())
   if (is.null(visited$fns)) visited$fns <- list()
   visited$fns <- c(visited$fns, list(f))
-  vals <- lapply(found, function(hit) {
-    x <- hit$value
+  vals <- lapply(stats::setNames(used, used), function(v) {
+    x <- found[[v]]$value
+    if (follow && fp_plain_env(x)) return(fp_env_value(x, fields[[v]], visited, depth + 1L))
     # The earlier hash took a function inside a list by its code alone.
     fingerprint_value(x, locale_order, follow && (is.function(x) || !isTRUE(locale_order)),
                       visited, depth + 1L)
@@ -448,13 +457,46 @@ fp_names <- function(e) {
 #' at) may still be read from outside later. The name on the right of `$` or
 #' `@` is a field, and those of `pkg::name` are not looked up at all.
 #'
+#' Returns the `names`, and for each of them in `fields` the parts of it the
+#' code reads (`s$prompt`, `s[["prompt"]]`), in `written` those it assigns
+#' (`s$n <- 1`). A part of NA means the code uses the whole value, or a part
+#' whose name is made as it runs. This is for a value that is an environment
+#' (fp_env_value()), which the code can change wherever it reaches it.
+#'
 #' `walk()` goes through the code in the order it runs. It takes the names
 #' that have a value so far and returns those that have one afterwards.
 #' @noRd
 fp_reads <- function(f) {
   seen <- character()
-  read <- function(v, known) {
-    if (nzchar(v) && !v %in% known && !v %in% seen) seen <<- c(seen, v)
+  fields <- list()
+  written <- list()
+  read <- function(v, known, part = NA_character_, write = FALSE) {
+    if (!nzchar(v) || v %in% known) return(NULL)
+    if (!v %in% seen) seen <<- c(seen, v)
+    if (write) written[[v]] <<- union(written[[v]], part) else fields[[v]] <<- union(fields[[v]], part)
+    NULL
+  }
+  # The part of a variable that `s$n` or `s[["n"]]` names, else NULL.
+  part_of <- function(e) {
+    if (!is.call(e) || length(e) != 3L || !is.name(e[[1L]]) || !is.name(e[[2L]])) return(NULL)
+    op <- as.character(e[[1L]])
+    k <- e[[3L]]
+    if (op %in% c("$", "@") && (is.name(k) || is.character(k))) return(as.character(k))
+    if (op == "[[" && is.character(k) && length(k) == 1L) k
+  }
+  # The left side of an assignment that changes a part of a variable.
+  target <- function(e, known) {
+    part <- part_of(e)
+    if (!is.null(part)) {
+      walk(e[[1L]], known)
+      read(as.character(e[[2L]]), known, part, write = TRUE)
+    } else if (is.call(e) && length(e) > 1L) {
+      walk(e[[1L]], known)
+      each(e, 3L, known)
+      target(e[[2L]], known)
+    } else {
+      walk(e, known)
+    }
   }
   # Calls that always look at their arguments, from left to right.
   strict <- c("(", "!", "[[", "==", "!=", "<", ">", "<=", ">=", "is.null", "length",
@@ -509,8 +551,13 @@ fp_reads <- function(f) {
       if (is_def(e)) known <- c(known, as.character(to))
       known <- walk(e[[3L]], known)
       # `x[i] <- v` reads the x there is before it makes its own.
-      if (!plain) walk(to, known)
+      if (!plain) target(to, known)
       return(if (plain) union(known, as.character(to)) else known)
+    }
+    if (op == "<<-" && n == 3L) {
+      known <- walk(e[[3L]], known)
+      target(e[[2L]], known)
+      return(known)
     }
     if (op == "for" && n == 4L) {
       known <- union(walk(e[[3L]], known), as.character(e[[2L]]))
@@ -527,6 +574,11 @@ fp_reads <- function(f) {
       walk(e[[3L]], known)
       return(known)
     }
+    part <- part_of(e)
+    if (!is.null(part)) {
+      read(as.character(e[[2L]]), known, part)
+      return(known)
+    }
     if (op %in% c("$", "@") && n == 3L) return(walk(e[[2L]], known))
     if (op %in% strict) {
       for (i in seq_len(n)[-1L]) {
@@ -539,7 +591,79 @@ fp_reads <- function(f) {
   args <- names(formals(f))
   walk(formals(f), args)
   walk(body(f), args)
-  seen
+  list(names = seen, fields = fields, written = written)
+}
+
+#' Is `x` an environment that may hold settings: one with no class (a client,
+#' a trace and a governor have one) and no name?
+#' @noRd
+fp_plain_env <- function(x) {
+  is.environment(x) && !is.object(x) && !nzchar(environmentName(x))
+}
+
+#' An environment as the values of the `parts` of it that a function reads.
+#' A part that code of the same walk assigns is state (a counter, a log), and
+#' is left out as a name written with `<<-` is. Where that code uses the
+#' environment as a whole (hands it to another function, or makes the name of
+#' a part as it runs), what it changes cannot be told, so nothing in it is
+#' hashed: the hash would depend on whether the arm had been used yet.
+#' @noRd
+fp_env_value <- function(x, parts, visited, depth) {
+  if (is.null(visited$envs)) visited$envs <- fp_env_uses(visited$top)
+  for (use in visited$envs) if (identical(use$env, x)) parts <- if (!use$whole) setdiff(parts, use$written)
+  parts <- fp_sort(parts[!is.na(parts)])
+  parts <- parts[vapply(parts, exists, logical(1), envir = x, inherits = FALSE)]
+  if (!length(parts)) return("<environment>")
+  vals <- lapply(parts, function(k) {
+    v <- tryCatch(get(k, envir = x, inherits = FALSE), error = function(err) "<unavailable>")
+    fingerprint_value(v, follow = TRUE, visited = visited, depth = depth)
+  })
+  list(env = "<environment>", parts = stats::setNames(vals, fp_mark_utf8(parts)))
+}
+
+#' The plain environments that code can reach by a name, with what that code
+#' does to each: a list of `env`, `whole` (is it used other than by its named
+#' parts?) and `written` (the parts assigned). `top` is a function, or a
+#' value with functions in it, and every function reached from there is read
+#' once.
+#' @noRd
+fp_env_uses <- function(top) {
+  fns <- list()
+  uses <- list()
+  note <- function(env, read, written) {
+    i <- which(vapply(uses, function(u) identical(u$env, env), logical(1)))
+    if (!length(i)) {
+      i <- length(uses) + 1L
+      uses[[i]] <<- list(env = env, whole = FALSE, written = character())
+    }
+    uses[[i]]$whole <<- uses[[i]]$whole || anyNA(c(read, written))
+    uses[[i]]$written <<- union(uses[[i]]$written, written)
+  }
+  visit <- function(x) {
+    if (is.list(x) && !is.object(x)) {
+      for (el in x) visit(el)
+      return(NULL)
+    }
+    if (!is.function(x) || any(vapply(fns, identical, logical(1), x))) return(NULL)
+    fns <<- c(fns, list(x))
+    env <- environment(x)
+    if (is.null(env) || (nzchar(environmentName(env)) && !identical(env, globalenv()))) return(NULL)
+    reads <- fp_reads(x)
+    for (v in reads$names) {
+      hit <- fp_lookup(v, env)$value
+      if (fp_plain_env(hit)) {
+        note(hit, reads$fields[[v]], reads$written[[v]])
+        for (k in reads$fields[[v]]) {
+          if (!is.na(k)) visit(tryCatch(get0(k, envir = hit, inherits = FALSE), error = function(e) NULL))
+        }
+      } else {
+        visit(hit)
+      }
+    }
+    NULL
+  }
+  visit(top)
+  uses
 }
 
 #' A value with every function in it as fn_fingerprint() gives it, so the
@@ -554,7 +678,7 @@ fp_reads <- function(f) {
 #' code as they were hashed before (see arm_hash_locale()).
 #' @noRd
 fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited = NULL, depth = 0L) {
-  if (follow && is.null(visited)) visited <- new.env(parent = emptyenv())
+  if (follow && is.null(visited)) visited <- list2env(list(top = x), parent = emptyenv())
   if (is.function(x)) {
     follow <- follow && depth <= 8L && !any(vapply(visited$fns, identical, logical(1), x))
     return(fn_fingerprint(x, values = follow, follow = follow, visited = visited, depth = depth,
