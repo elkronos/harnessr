@@ -39,6 +39,20 @@ ag_failure_kinds <- function() {
 .ag_cap_names <- c(steps = "max_steps", calls = "max_calls", cost = "max_usd",
                    tokens = "max_tokens", wall_clock = "max_wall_clock_s")
 
+#' The cap a "budget" run's stop reason names, as the governor names it. The
+#' reason is that name, or, for a cap used up before a resume, a sentence that
+#' starts with the setting ("budget.max_calls was used up before the resume").
+#' Any other text comes back as it is; NA for none.
+#' @noRd
+ag_cap_hit <- function(reason) {
+  reason <- as.character(reason %ag||% NA)[1]
+  used_up <- " was used up before the resume$"
+  if (!grepl(used_up, reason)) return(reason)
+  cap <- sub("^budget\\.", "", sub(used_up, "", reason))
+  at <- match(cap, .ag_cap_names)
+  if (is.na(at)) cap else names(.ag_cap_names)[at]
+}
+
 #' Why a run did not pass, or NA when it passed or had nothing to check it
 #' with.
 #'
@@ -69,7 +83,7 @@ ag_failure_kind <- function(res, traces) {
   switch(status,
     stopped = return("stopped"),
     budget = {
-      lim <- sub(" was used up before the resume$", "", reason)
+      lim <- ag_cap_hit(reason)
       if (lim %in% names(.ag_cap_names)) lim <- .ag_cap_names[[lim]]
       return(paste0("cap:", if (nzchar(lim)) lim else "unknown"))
     },

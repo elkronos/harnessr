@@ -120,3 +120,20 @@ test_that("the rules on status and events give every other kind", {
   expect_true(all(c("no_patch", "tests_failed:hidden_only", "tests_failed:bash_only", "other") %in%
                     names(harnessr:::ag_failure_kinds())))
 })
+
+test_that("a cap used up before a resume has the names of the same cap in any run", {
+  kind <- function(reason) harnessr:::ag_failure_kind(list(status = "budget", stop_reason = reason), list())
+  hit <- function(reason) {
+    harnessr:::ag_runner_record(list(status = "budget", stop_reason = reason, model = "m"), NULL)$cap_hit
+  }
+  caps <- c(steps = "max_steps", calls = "max_calls", cost = "max_usd", tokens = "max_tokens",
+            wall_clock = "max_wall_clock_s")
+  for (nm in names(caps)) {
+    used_up <- sprintf("budget.%s was used up before the resume", caps[[nm]])
+    expect_identical(kind(used_up), paste0("cap:", caps[[nm]]))
+    expect_identical(kind(nm), paste0("cap:", caps[[nm]]))
+    expect_identical(hit(used_up), nm)
+    expect_identical(hit(nm), nm)
+  }
+  expect_identical(harnessr:::ag_runner_record(list(status = "passed", model = "m"), NULL)$cap_hit, NA)
+})

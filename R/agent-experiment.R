@@ -258,7 +258,7 @@ ag_pin_tasks <- function(tasks, dir, keep = TRUE) {
 #' @noRd
 ag_runner_record <- function(res, cl) {
   m <- res$metrics %ag||% list()
-  cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
+  cap <- if (identical(res$status, "budget")) ag_cap_hit(res$stop_reason) else NA
   rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
          status = res$status, stop_reason = res$stop_reason %ag||% NA,
          # NA, a cost that is not known, is passed on as it is.
