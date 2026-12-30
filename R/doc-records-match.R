@@ -15,6 +15,12 @@ match_files <- function(recs, files) {
     corpus_sources(files, recursive = TRUE, quiet = TRUE)
   } else as.character(unlist(files, use.names = FALSE))
   paths <- unname(paths[!is.na(paths)])
+  # A file named twice is one candidate, however each path spells its folder.
+  # A link is not followed: its own name can be what matches.
+  real <- vapply(paths, function(x) tryCatch(
+    file.path(normalizePath(dirname(x), winslash = "/", mustWork = FALSE), basename(x)),
+    error = function(e) x), character(1), USE.NAMES = FALSE)
+  paths <- paths[!duplicated(real)]
   if (!length(paths)) return(list(file = rep(NA_character_, n), unmatched = character(0)))
 
   base <- basename(paths)
