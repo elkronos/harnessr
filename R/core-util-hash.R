@@ -116,13 +116,16 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
   if (depth > 32L) return(paste0(prefix, "=<depth>"))
   if (is.null(x)) return(paste0(prefix, "=<null>"))
   if (is.list(x)) {
-    if (!length(x)) return(paste0(prefix, "=<empty:", class(x)[1], ">"))
+    # The attribute, not dim(): that gives a data frame's size, which its
+    # class and columns say already.
+    shape <- if (exact && !is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
+    if (!length(x)) return(paste0(prefix, "=<empty:", class(x)[1], ">", shape))
     nms <- names(x)
     if (is.null(nms)) nms <- rep("", length(x))
     nms <- hash_escape(nms)
     if (exact) nms <- hash_list_names(nms)
     nms <- tag(nms)
-    return(c(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
+    return(c(paste0(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)), shape),
              unlist(lapply(seq_along(x), function(i) {
                hash_parts(x[[i]],
                           paste0(prefix, "/", if (nzchar(nms[i])) nms[i] else i),
