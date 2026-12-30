@@ -366,7 +366,8 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
     attr(x, "settings") <- stage_settings(
       list(model = spec$model, effort = effort, temperature = temperature,
            max_claim_tokens = max_claim_tokens, include_unclear = include_unclear,
-           unverified = unverified, moderators = moderators),
+           unverified = unverified, moderators = moderators,
+           bib = unlist(bib_columns(used, bib))),
       client = client, prompts = c("claims_system", "reconcile_system"))
     x
   }

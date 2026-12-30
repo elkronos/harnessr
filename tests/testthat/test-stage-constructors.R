@@ -205,3 +205,22 @@ test_that("a support row with no claim or no study is refused before any call", 
                                    client = client, claims = bad)), class = "gr_invalid_stage")
   expect_length(client$calls(), 0L)
 })
+
+test_that("a write-up and its claims record the style, the references and the bibliographic columns", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L, n_unverified = 0L,
+                    n = c(120L, 300L), lead = c("Smith, J.", "Lee, K."), year = c(2019L, 2020L))
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("turn a table of studies", m[[1]]$content, fixed = TRUE)) {
+      '{"claims":[{"claim":"First.","kind":"finding","supported_by":[1],"contradicted_by":[],
+        "moderator":null,"scope":null}]}'
+    } else "A benefit [study 1]."
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                           style = "Plain words", references = FALSE, bib = list(authors = "lead")))
+  set <- attr(s, "settings")
+  expect_identical(set$style, "Plain words")
+  expect_identical(set$references, "FALSE")
+  expect_identical(set$bib, "authors=lead, year=year")
+  cm <- quiet(gr_claims(tab, question = "Q?", client = cl, bib = list(authors = "lead")))
+  expect_identical(attr(cm, "settings")$bib, "authors=lead, year=year")
+})

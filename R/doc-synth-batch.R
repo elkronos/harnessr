@@ -976,6 +976,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
          coherence_rounds = if (length(passes)) coherence_rounds,
          context_policy = context_policy, context_order = context_order,
          figure_bands = figure_bands, prominence = prominence,
+         style = style, references = isTRUE(references), bib = unlist(cols),
          study_weights = study_weights, outline_chosen_by = chosen_by,
          revision_check = revision_check,
          revision_judge_model = if (identical(revision_check, "judge")) {
