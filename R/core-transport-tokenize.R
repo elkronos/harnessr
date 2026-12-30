@@ -48,7 +48,9 @@ hr_set_tokenizer <- function(name, fn = NULL) {
     gr_abort(sprintf("Unknown tokenizer '%s'. Available: %s.", name,
                      paste(unique(known), collapse = ", ")))
   }
-  if (identical(name, "tiktoken") && !tiktoken_available()) {
+  # A function registered under the name does the counting itself.
+  own <- is.null(hr_state$tokenizers[["tiktoken", exact = TRUE]])
+  if (identical(name, "tiktoken") && own && !tiktoken_available()) {
     gr_abort(paste0("Tokenizer 'tiktoken' needs the reticulate package and a Python ",
                     "'tiktoken' install. Falling back is not automatic here because a ",
                     "silent fallback would change every budget calculation."))

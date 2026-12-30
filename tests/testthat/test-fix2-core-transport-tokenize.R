@@ -125,3 +125,14 @@ test_that("a bare NA for a blank entry counts as 0 when every entry is blank", {
     expect_error(hr_count_tokens(c("", "")), class = "hr_tokenizer_failed")
   })
 })
+
+test_that("a function registered as tiktoken is used without Python", {
+  local_registries()
+  local_mocked_bindings(tiktoken_available = function() FALSE)
+  expect_error(hr_set_tokenizer("tiktoken"), "needs the reticulate package")
+  hr_set_tokenizer("tiktoken", function(x) nchar(x))
+  expect_identical(hr_tokenizer(details = TRUE), list(name = "tiktoken", custom = TRUE))
+  expect_identical(hr_count_tokens("abc"), 3L)
+  # Its counts are no longer those of the model's own encoding.
+  expect_identical(harnessr:::local_provenance(), "estimated")
+})
