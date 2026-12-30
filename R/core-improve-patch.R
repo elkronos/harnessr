@@ -21,8 +21,8 @@
 #' under `tests/` in the same patch: a new tool comes with its tests.
 #'
 #' @param files A named list: each name a path relative to `repo`, each value
-#'   the file's proposed content as one string, or `NULL` to delete it. A path
-#'   may be given once, and may not pass through a link to a folder.
+#'   the file's proposed content as one string, or `NULL` to delete it, which
+#'   must then be a file of the repository. A path may be given once, and may not pass through a link to a folder.
 #' @param repo The repository's folder.
 #' @param dir The drafts folder to write into. Created when missing.
 #' @param name The draft's name: letters, digits, `-` and `_`.
@@ -123,6 +123,15 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   if (length(linked)) {
     gr_abort(sprintf("A path may not pass through a link of the repository: %s.",
                      paste(linked, collapse = ", ")), class = "gr_bad_setting")
+  }
+  # Skipped, it would still be in the record as part of the draft.
+  absent <- paths[vapply(files, is.null, logical(1)) &
+                    !vapply(file.path(repo, paths), function(p) {
+                      (file.exists(p) && !dir.exists(p)) || path_link(p) != "none"
+                    }, logical(1))]
+  if (length(absent)) {
+    gr_abort(sprintf("A file to delete is not in the repository: %s.",
+                     paste(absent, collapse = ", ")), class = "gr_bad_setting")
   }
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")

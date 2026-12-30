@@ -341,3 +341,18 @@ test_that("a path through a linked folder is refused, and nothing outside is cop
   path <- hr_draft_patch(list("R/x.R" = "f <- 2\n"), at, drafts, "ok", "why")
   expect_true("+f <- 2" %in% readLines(path))
 })
+
+test_that("a deletion of a file that is not there is refused", {
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  dir.create(file.path(repo, "empty"))
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  expect_error(hr_draft_patch(list("R/x.R" = "y\n", "nosuch.R" = NULL), repo, drafts, "a", "why"),
+               "not in the repository: nosuch.R", class = "gr_bad_setting")
+  expect_error(hr_draft_patch(list("R/x.R" = "y\n", "empty" = NULL), repo, drafts, "a", "why"),
+               "not in the repository: empty", class = "gr_bad_setting")
+  # A folder with files in it keeps its own message.
+  expect_error(hr_draft_patch(list("R" = NULL), repo, drafts, "a", "why"), "not a folder: R",
+               class = "gr_bad_setting")
+  expect_false(dir.exists(drafts))
+})
