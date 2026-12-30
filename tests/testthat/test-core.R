@@ -172,3 +172,12 @@ test_that("the mock client records prompts for assertion", {
   cl$reset()
   expect_length(cl$calls(), 0L)
 })
+
+test_that("an option given twice is refused, and nothing is set", {
+  old <- hr_options(max_calls = 9)
+  withr::defer(hr_options(old))
+  expect_error(hr_options(max_calls = 5, max_calls = 2), "max_calls", class = "gr_bad_option")
+  expect_error(hr_options(list(max_calls = 5, verbose = FALSE, max_calls = 2)), "max_calls",
+               class = "gr_bad_option")
+  expect_identical(as.numeric(hr_options("max_calls")), 9)
+})
