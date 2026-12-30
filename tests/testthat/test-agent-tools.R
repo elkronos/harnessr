@@ -816,3 +816,14 @@ test_that("tidying after a test run removes the empty folders it made, with or w
   expect_false(dir.exists(file.path(root, "mix")))
   expect_true(dir.exists(file.path(root, "keep", "deep")))
 })
+
+test_that("a bash call too long to start is told so, and not as an exit code", {
+  ctx <- tool_ctx()
+  obs <- run_tool(ctx, "bash", list(command = paste0("echo '", strrep("a", 1500000L), "' > long.txt")))
+  expect_false(obs$ok)
+  expect_match(obs$text, "The command did not run.", fixed = TRUE)
+  expect_match(obs$text, "could not be started", fixed = TRUE)
+  expect_match(obs$text, "Split it", fixed = TRUE)
+  expect_false(grepl("exit code", obs$text, fixed = TRUE))
+  expect_false(file.exists(file.path(ctx$sandbox$root, "long.txt")))
+})

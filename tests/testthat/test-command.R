@@ -721,3 +721,17 @@ test_that("a program that exits with 124 by itself did not reach the time limit"
   expect_identical(late$status, "timeout")
   expect_identical(late$degradation, "command_timeout")
 })
+
+test_that("a command too long for the system to start is an error that says so", {
+  # Longer than any system takes: Linux 128 KB, Windows 32 KB, macOS 1 MB.
+  long <- strrep("#", 1500000L)
+  step <- hr_step_command("long", c(file.path(R.home("bin"), "Rscript"), "-e", long))
+  res <- expect_no_warning(step(list(), list())$check)
+  expect_identical(res$status, "error")
+  expect_identical(res$exit, NA_integer_)
+  expect_match(res$stderr, "could not be started: it is 15[0-9]{5} bytes long")
+  # A program that exits with 127 itself did run.
+  step <- hr_step_command("own", c(file.path(R.home("bin"), "Rscript"), "-e", "quit(status = 127)"))
+  res <- step(list(), list())$check
+  expect_identical(res[c("status", "exit")], list(status = "failed", exit = 127L))
+})

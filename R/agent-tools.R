@@ -1033,6 +1033,12 @@ tool_bash <- function(args, ctx) {
                           FALSE, "timeout",
                           data = c(list(status = res$status), if (cut) list(head_dropped = TRUE))))
   }
+  if (identical(res$status, "error") && is.na(res$exit)) {
+    return(ag_observation(c("The command did not run.", err$text,
+                            if (nchar(args$command, "bytes") > 30000L) {
+                              "Split it, or write a long file in parts, and run it again."
+                            }), FALSE, "error", data = list(exit = res$exit, status = res$status)))
+  }
   ag_observation(c(sprintf("exit code %s", res$exit),
                    if (nzchar(out$text) || out$cut) c("stdout:", out$note, out$text),
                    if (nzchar(err$text) || err$cut) c("stderr:", err$note, err$text)),
