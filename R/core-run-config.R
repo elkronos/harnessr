@@ -1243,11 +1243,15 @@ config_check <- function(x, arg = "config") {
   invisible(x)
 }
 
-#' A setting's value as short text.
+#' A setting's value as short text. A map is shown as name=value: without the
+#' names, two maps with the same values under others read the same.
 #' @noRd
 config_show <- function(v) {
   if (is.null(v)) return("NULL")
   if (is.character(v)) return(paste(v, collapse = ", "))
+  if (is.list(v) && length(v) && !is.null(names(v))) {
+    return(paste0(names(v), "=", format(v, trim = TRUE), collapse = ", "))
+  }
   paste(format(v, trim = TRUE), collapse = ", ")
 }
 

@@ -258,3 +258,11 @@ test_that("a map setting that names an entry twice is refused", {
   expect_identical(hr_config(controller.rules = list(a = "p", b = "p"))$values$controller.rules,
                    list(a = "p", b = "p"))
 })
+
+test_that("a map setting is shown with the names of its entries", {
+  a <- hr_config(controller.rules = list(bugfix = "p1"))
+  b <- hr_config(controller.rules = list(feature = "p1", "*" = "p2"))
+  d <- hr_config_diff(a, b)
+  expect_identical(c(d$setting, d$a, d$b), c("controller.rules", "bugfix=p1", "feature=p1, *=p2"))
+  expect_match(paste(format(a), collapse = "\n"), "controller.rules +bugfix=p1 ")
+})
