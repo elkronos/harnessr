@@ -21,8 +21,9 @@
 #'
 #' The design is `runnable` only when the tasks it needs are available, its
 #' cost fits `max_usd` and its two arms have names that differ, as
-#' [hr_experiment()] needs. A model's margin outside (0, 1) is replaced by
-#' `margin`.
+#' [hr_experiment()] needs. With `base` it must also state a hypothesis, and
+#' with a `signoff_rule` its margin may not be wider than the rule's
+#' `max_margin`. A model's margin outside (0, 1) is replaced by `margin`.
 #'
 #' @section How the study is sized:
 #' With `size_by = "gate"`, the default, the number of tasks is the fewest
@@ -74,9 +75,13 @@
 #'   own rule, or `"formula"` for the closed form of [hr_n_needed()] alone.
 #' @param base An [hr_config()] both arms start from, or `NULL` (the
 #'   default). With one, every name in `settings` must be a setting of
-#'   [hr_config()] and a runnable design carries `spec`, ready to run.
+#'   [hr_config()], every value listed one it accepts, and a runnable design
+#'   carries `spec`, ready to run.
 #' @param search_tasks,signoff_rule Passed to [hr_propose()] for `spec`. A
 #'   rule's `min_conf` and `min_clusters` also set the least size of the study.
+#'   With a rule, `search_tasks` may not be empty and `settings` may list only
+#'   what a profile may hold (see [hr_register_profile()]). Both are checked
+#'   before the model is asked.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
@@ -143,6 +148,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   if (!is.null(signoff_rule) && !inherits(signoff_rule, "hr_signoff_rule")) {
     gr_abort("`signoff_rule` must come from hr_signoff_rule().", class = "gr_bad_setting")
   }
+  if (!is.null(base)) design_check_spec(base, settings, search_tasks, signoff_rule)
   unit(p_disc, "p_disc")
   unit(margin, "margin")
   unit(power, "power")
@@ -228,6 +234,10 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
            if (n_tasks < (signoff_rule$min_clusters %||% 0))
              sprintf("the sign-off rule asks for %s clusters and it has %d tasks",
                      format(signoff_rule$min_clusters), n_tasks),
+           if (m > (signoff_rule$max_margin %||% 1))
+             sprintf("its margin of %s is wider than the %s the sign-off rule allows",
+                     format(m), format(signoff_rule$max_margin)),
+           if (!is.null(base) && !is_nonblank(v$hypothesis)) "it states no hypothesis",
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
                      format(signif(cost, 4)), format(max_usd)))
@@ -242,6 +252,32 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     out["spec"] <- list(if (out$runnable) design_spec(out, base, run_usd, search_tasks, signoff_rule))
   }
   structure(out, class = "hr_study_design")
+}
+
+#' Refuse, before the request is paid for, what design_spec() would refuse
+#' after it whatever the model answers: search tasks hr_propose() does not take,
+#' and a listed value that the configuration, or a change a rule signs, may
+#' not hold.
+#' @noRd
+design_check_spec <- function(base, settings, search_tasks, signoff_rule) {
+  if (!is.character(search_tasks) || anyNA(search_tasks)) {
+    gr_abort("`search_tasks` must be a character vector of task ids.", class = "gr_bad_setting")
+  }
+  if (!is.null(signoff_rule) && !length(search_tasks)) {
+    gr_abort(paste("A rule signs only a held-out result: `search_tasks` must list the tasks",
+                   "the change was found on."), class = "gr_bad_setting")
+  }
+  for (k in names(settings)) {
+    for (value in as.list(settings[[k]])) {
+      one <- stats::setNames(list(value), k)
+      # Only errors matter here; a warning is given when the arm is made.
+      suppressWarnings({
+        if (!is.null(signoff_rule)) profile_check_values(one)
+        design_arm(base, one)
+      })
+    }
+  }
+  invisible(TRUE)
 }
 
 #' An arm of a design: `base` with the arm's settings given over it, and the
