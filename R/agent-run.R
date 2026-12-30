@@ -2147,6 +2147,20 @@ ag_read_result <- function(run_dir) {
   jsonlite::fromJSON(f, simplifyVector = FALSE)
 }
 
+#' The user's settings for line ends in the checkout `top`, as options for
+#' ag_git(), which reads none of the user's own. The files there were written
+#' under them, so a patch fits only when git knows them. Reading a setting
+#' runs no hook and no filter.
+#' @noRd
+ag_line_ends <- function(top) {
+  unlist(lapply(c("core.autocrlf", "core.eol"), function(key) {
+    v <- ag_without_git_context(suppressWarnings(
+      system2(Sys.which("git"), shQuote(c("-C", top, "config", "--get", key)), stdout = TRUE,
+              stderr = FALSE)))
+    if (length(v) == 1L && grepl("^[A-Za-z0-9]+$", v)) c("-c", paste0(key, "=", v))
+  }))
+}
+
 #' Apply `patch` to the working tree of `repo` after checking that it
 #' applies cleanly. Returns whether it was applied.
 #' @noRd
@@ -2157,8 +2171,9 @@ ag_apply_patch <- function(repo, patch) {
   top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
   ok <- tryCatch({
     # The change is applied as it was tested, whatever apply.whitespace says.
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--check", f))
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", f))
+    pre <- c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn")
+    ag_git(c(pre, "--check", f))
+    ag_git(c(pre, f))
     TRUE
   }, ag_sandbox_error = function(e) {
     warning(sprintf("The patch was not applied: %s", conditionMessage(e)), call. = FALSE)
@@ -2179,7 +2194,7 @@ ag_patch_was_applied <- function(repo, patch, said) {
   writeBin(ag_text_bytes(patch), f)
   there <- tryCatch({
     top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--reverse", "--check", f))
+    ag_git(c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn", "--reverse", "--check", f))
     TRUE
   }, ag_sandbox_error = function(e) FALSE)
   if (!there) {
