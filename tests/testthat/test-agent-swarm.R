@@ -432,3 +432,18 @@ test_that("only the merged change is handed over as a branch", {
   text <- harnessr:::ag_git(c("-C", repo, "show", paste0(made, ":R/a.R")))
   expect_true(all(c("f <- function(x) x + 1", "g <- function(x) x * 2") %in% text))
 })
+
+test_that("a parts function that another function made gives one hash, as its code does", {
+  cfg <- hr_config("automated")
+  make <- function(word) function(task) list(a = paste(word, "a"), b = paste(word, "b"))
+  arm <- ag_swarm_arm(cfg, make("Do"))
+  # Each call of make() gives an environment with another address, as another
+  # session does.
+  expect_identical(ag_swarm_arm(cfg, make("Do"))$hash, arm$hash)
+  expect_false(identical(ag_swarm_arm(cfg, function(task) list(a = "x"))$hash, arm$hash))
+  expect_identical(arm$parts(NULL)$a, "Do a")
+  # The hash is the one the same code has at top level.
+  top <- make("Do")
+  environment(top) <- globalenv()
+  expect_identical(ag_swarm_arm(cfg, top)$hash, arm$hash)
+})

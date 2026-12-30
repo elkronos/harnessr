@@ -121,10 +121,16 @@ ag_swarm_arm <- function(config, parts) {
     parts <- stats::setNames(lapply(names(parts), function(id) ag_swarm_parts(parts[[id]], id)),
                              names(parts))
   }
+  # hr_hash() writes the address of an environment with no name, another one in
+  # every session, so such a function is hashed as if written at top level.
+  code <- parts
+  if (is.function(code) && !nzchar(environmentName(environment(code)))) {
+    environment(code) <- globalenv()
+  }
   hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = hr_config_hash(config),
                        parts = if (inherits(parts, "ag_swarm_planner")) {
                          ag_swarm_planner_key(parts)
-                       } else parts))
+                       } else code))
   structure(list(config = config, parts = parts, hash = hash),
             class = c("ag_swarm_arm", "hr_arm"))
 }
