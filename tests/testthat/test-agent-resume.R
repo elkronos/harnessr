@@ -302,3 +302,53 @@ test_that("a run killed after a resume is not read by the result from before it"
   expect_identical(ag_result(k$left)$status, "passed")
   expect_identical(as.data.frame(ag_audit(k$left))$kind, "run")
 })
+
+test_that("a run that is still going is not resumed", {
+  skip_if_no_agent()
+  rd <- file.path(withr::local_tempdir(), "run")
+  asked <- 0L
+  other <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1L
+    "Done."
+  })
+  got <- NULL
+  res <- ag_run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy"),
+                ag_hook_client(ag_fix_script(), function(n) {
+                  if (n == 2L) got <<- tryCatch(ag_resume(rd, other), error = identity)
+                }), hr_config("automated"), model = "mock-model", run_dir = rd)
+  expect_s3_class(got, "ag_run_busy")
+  expect_identical(asked, 0L)
+  expect_identical(res$status, "passed")
+  expect_false(file.exists(file.path(rd, ".running")))
+})
+
+test_that("a claim on a run folder counts only while its process may be alive", {
+  skip_if_no_agent()
+  rd <- normalizePath(file.path(withr::local_tempdir()), winslash = "/")
+  held <- file.path(rd, ".running")
+  claim_of <- function(host, pid) {
+    unlink(held, recursive = TRUE, expand = FALSE)
+    dir.create(held)
+    writeLines(rd, file.path(held, paste(host, pid, "x", sep = "_")))
+  }
+  take <- function() {
+    claim <- harnessr:::ag_run_claim(rd)
+    harnessr:::ag_run_release(claim)
+    !file.exists(held)
+  }
+  here <- harnessr:::ag_run_host()
+  # A process that has ended, and an earlier one that had this one's number.
+  ended <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", "-e", shQuote("cat(Sys.getpid())")),
+                   stdout = TRUE)
+  claim_of(here, ended[length(ended)])
+  expect_true(take())
+  claim_of(here, Sys.getpid())
+  expect_true(take())
+  # One on another machine cannot be asked about: a person removes it.
+  claim_of("elsewhere", 1L)
+  expect_error(take(), "delete '.*[.]running'", class = "ag_run_busy")
+  expect_true(file.exists(held))
+  unlink(held, recursive = TRUE, expand = FALSE)
+  expect_true(take())
+  expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
+})

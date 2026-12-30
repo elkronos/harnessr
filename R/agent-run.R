@@ -20,6 +20,7 @@
 #   result.json       the terminal state, its reason and the numbers
 #   report.html       the per-run report (ag_report())
 #   STOP              written by you to stop the run
+#   .running/         names the process at work in the folder, while it is
 
 #' The terminal states of a run, with what each means.
 #' @noRd
@@ -606,6 +607,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   run_id <- sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                     basename(tempfile(pattern = "")))
   run_dir <- ag_run_dir(run_dir)
+  claim <- ag_run_claim(run_dir)
+  on.exit(ag_run_release(claim), add = TRUE)
   meta <- list(run_id = run_id, task = unclass(task), config_hash = hr_config_hash(config),
                config_given_hash = hr_config_hash(config_given),
                profile = config$profile, sandbox = pre$sandbox, model = model %ag||% NA,
@@ -1264,6 +1267,73 @@ ag_run_dir <- function(run_dir) {
   }
   dir.create(file.path(run_dir, "spill"), recursive = TRUE, showWarnings = FALSE)
   normalizePath(run_dir, winslash = "/")
+}
+
+#' Claim the run folder `run_dir` for this process, or stop with class
+#' ag_run_busy when another may be at work there. The claim is a folder,
+#' `.running`, with one file: its name holds the machine, the process and a
+#' name of its own, and its text the run folder. It is put in place whole, by
+#' one rename, which fails when there is one. Returns the file, for
+#' ag_run_release().
+#' @noRd
+ag_run_claim <- function(run_dir) {
+  run_dir <- normalizePath(run_dir, winslash = "/")
+  path <- file.path(run_dir, ".running")
+  held <- list.files(path, all.files = TRUE, no.. = TRUE)
+  if (length(held) == 1L && ag_run_owner_gone(file.path(path, held), run_dir)) {
+    ag_run_release(file.path(path, held))
+  }
+  tmp <- tempfile(".running-", tmpdir = run_dir)
+  on.exit(unlink(tmp, recursive = TRUE, expand = FALSE), add = TRUE)
+  own <- paste(ag_run_host(), Sys.getpid(), basename(tmp), sep = "_")
+  if (!dir.create(tmp, showWarnings = FALSE)) {
+    ag_abort(sprintf("Could not write to the run folder '%s'.", run_dir))
+  }
+  writeLines(enc2utf8(run_dir), file.path(tmp, own), useBytes = TRUE)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) {
+    ag_abort(sprintf(paste0("The run in '%s' is going on in another process, or was started on ",
+                            "another machine. Two processes would each spend what is left of its ",
+                            "caps. Wait for it, or stop it with a file named STOP in the folder. If ",
+                            "you know that process is dead, delete '%s' and try again."),
+                     run_dir, path), "ag_run_busy")
+  }
+  ag_state$claims <- c(ag_state$claims, own)
+  file.path(path, own)
+}
+
+#' Give up a claim of ag_run_claim(). Only who removes its file removes the
+#' folder, so a claim made since is left alone.
+#' @noRd
+ag_run_release <- function(claim) {
+  ag_state$claims <- setdiff(ag_state$claims, basename(claim))
+  if (isTRUE(suppressWarnings(file.remove(claim)))) {
+    unlink(dirname(claim), recursive = TRUE, expand = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' The machine's name, hashed: a run folder may be shared.
+#' @noRd
+ag_run_host <- function() hr_hash(unname(Sys.info()[["nodename"]]))
+
+#' Whether the process that made the claim `file` is known not to be at work
+#' in `run_dir`: it is dead, or the claim came with a copy of another folder.
+#' @noRd
+ag_run_owner_gone <- function(file, run_dir) {
+  made_for <- tryCatch(readLines(file, warn = FALSE, encoding = "UTF-8"), error = function(e) NULL)
+  if (length(made_for) == 1L && !identical(enc2utf8(made_for), enc2utf8(run_dir))) return(TRUE)
+  who <- strsplit(basename(file), "_", fixed = TRUE)[[1]]
+  pid <- suppressWarnings(as.integer(who[2]))
+  if (length(who) != 3L || is.na(pid) || pid < 1L || !identical(who[1], ag_run_host())) return(FALSE)
+  # A dead process may have had the number this one has now.
+  if (pid == Sys.getpid()) return(!basename(file) %in% ag_state$claims)
+  if (!identical(.Platform$OS.type, "windows")) return(identical(tools::pskill(pid, 0L), FALSE))
+  # On Windows pskill() ends the process whatever the signal.
+  said <- tryCatch(suppressWarnings(system2(
+    "tasklist", c("/NH", "/FO", "CSV", "/FI", shQuote(paste("PID eq", pid), type = "cmd")),
+    stdout = TRUE, stderr = FALSE)), error = function(e) NULL)
+  length(said) > 0L && is.null(attr(said, "status")) &&
+    !any(grepl(paste0("\"", pid, "\""), said, fixed = TRUE))
 }
 
 #' Write `x` as pretty JSON. The file is written beside `path` and renamed
@@ -2310,6 +2380,14 @@ print.ag_result <- function(x, ...) {
 #' Those are refused with an error of class `ag_not_resumable`. The
 #' configuration must be the one the run started with: its hash is checked.
 #'
+#' A run that is still going cannot be resumed, nor can one that another
+#' process is resuming: two would each spend what is left of its caps. While a
+#' process works on a run, the run folder holds a folder `.running`, which
+#' names it. A resume finds out whether that process is alive and is refused
+#' with an error of class `ag_run_busy` if it is, or if that cannot be told,
+#' as when it ran on another machine. If you know that it is dead, delete
+#' `.running` and resume.
+#'
 #' Each reply is saved with its cost before its tools or the tests run, so a
 #' run killed there keeps the reply it paid for, and its caps count it. A
 #' request the run was waiting on when it was killed is not counted: there
@@ -2375,6 +2453,12 @@ print.ag_result <- function(x, ...) {
 #' ag_resume(run_dir, scripted_model())$status
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
+  # Held for the resumes the run makes itself as well. A folder that is no run
+  # is refused below.
+  if (ag_is_string(run_dir) && file.exists(file.path(run_dir, "checkpoint.rds"))) {
+    claim <- ag_run_claim(run_dir)
+    on.exit(ag_run_release(claim), add = TRUE)
+  }
   got <- ag_resume_once(run_dir, client, config = config, allow_uncapped = allow_uncapped, ...,
                         approve = approve, keep_sandbox = keep_sandbox,
                         approve_rules = approve_rules)
