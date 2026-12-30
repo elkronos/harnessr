@@ -430,7 +430,8 @@ print.hr_n_needed <- function(x, ...) {
 #' [hr_mdd()], and [hr_report()] tests them.
 #'
 #' **Registration.** A confirmatory contrast whose margin is below the design
-#' MDD at 80% power after Holm over the confirmatory contrasts is refused
+#' MDD at 80% power (or the design's own, when that is higher) after Holm
+#' over the confirmatory contrasts is refused
 #' with an error of class `hr_margin_below_mdd`: a non-inferiority claim at a
 #' margin finer than the design can detect says more than the items hold.
 #' Registering it with `confirmatory = FALSE` labels it exploratory instead;
@@ -594,13 +595,14 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
   low <- tab$confirmatory & tab$margin < held$mdd
   if (any(low)) {
     gr_abort(sprintf(paste0(
-      "The margin of %s is below the design MDD of %.1f points (80%% power, one-sided alpha ",
+      "The margin of %s is below the design MDD of %.1f points (%s%% power, one-sided alpha ",
       "%s after Holm over %d contrast(s)), so the design cannot support a non-inferiority ",
       "claim at it.%s Widen the margin, enlarge the design, or register the contrast with ",
       "confirmatory = FALSE as exploratory."),
       paste(sprintf("%s vs %s (%.1f points)", tab$new[low], tab$reference[low],
                     100 * tab$margin[low]), collapse = ", "),
-      100 * held$mdd, format(signif(held$alpha_adj, 4)), held$n_contrasts,
+      100 * held$mdd, format(signif(100 * held$power, 4)), format(signif(held$alpha_adj, 4)),
+      held$n_contrasts,
       if (identical(held$set_by, "floor")) {
         sprintf(paste0(" The MDD is set by the bound the report gives when no item is ",
                        "discordant, which this design expects in %.0f%% of runs (the closed ",

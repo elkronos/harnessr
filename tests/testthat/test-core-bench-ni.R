@@ -553,3 +553,18 @@ test_that("counts of a design in 64-bit integers are read as their values", {
   family <- function(k) hr_mdd(400, icc = 0.1, m = 4, p_disc = 0.2, n_contrasts = k)
   expect_identical(family(as_int64(4)), family(4))
 })
+
+test_that("a margin refused as below the design MDD names the power the MDD was computed at", {
+  ref <- hr_reference(paste0("q", 1:480), labels = rep("yes", 480),
+                      cluster = rep(paste0("doc", 1:80), each = 6), split = "test")
+  said <- function(margin, ...) {
+    design <- hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, ...)
+    tryCatch(hr_register_contrasts(ref, hr_contrast("a", "b", margin = margin), design),
+             hr_margin_below_mdd = conditionMessage)
+  }
+  # 9 points is above the 8.2-point MDD at 80% power and below the one at 95%.
+  expect_match(said(0.09, power = 0.95), "MDD of 10.6 points (95% power,", fixed = TRUE)
+  # A design at less than 80% is held to 80%.
+  expect_match(said(0.08, power = 0.5), "MDD of 8.2 points (80% power,", fixed = TRUE)
+  expect_match(said(0.08), "MDD of 8.2 points (80% power,", fixed = TRUE)
+})
