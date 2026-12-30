@@ -500,7 +500,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
               else if (isTRUE(score$correct)) "passed" else "failed"
     answer_text <- tryCatch(as.character(output_text(out)), error = function(e) NA_character_)
     coverage <- reading_coverage(out)
-    saved <- list(task = task$id, arm = arm$name, seed = seed, answer = answer_text,
+    saved <- list(task = task$id, arm = arm$name, seed = seed, answer = mark_utf8(answer_text),
                   correct = score$correct, failure_kind = score$failure_kind,
                   evidence_spans = ev$n, evidence_checked = ev$checked, evidence_verified = ev$share)
     if (!is.null(views)) saved$source_views <- views

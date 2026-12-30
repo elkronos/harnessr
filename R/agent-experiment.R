@@ -343,6 +343,8 @@ ag_marked <- function(x) {
     if (any(bare)) Encoding(s[bare]) <- "UTF-8"
     s
   }
+  # An environment, such as a trace, or a function stays as it is.
+  if (is.environment(x) || is.function(x)) return(x)
   if (is.character(x)) x <- mark(x)
   if (is.list(x)) {
     at <- attributes(x)
@@ -509,7 +511,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
                        paste0("'", bad, "'", collapse = ", ")), "gr_bad_setting")
     }
     v <- lapply(v, function(x) paste(x, collapse = "\n"))
-    v[order(audit_sort_key(enc2utf8(names(v))), method = "radix")]
+    v[order(audit_sort_key(ag_enc2utf8(names(v))), method = "radix")]
   }
   # Ordered by bytes, as every other part of a specification is, so the
   # set's version does not depend on the locale.
@@ -536,7 +538,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
   protected <- if (length(s$protected)) {
     p <- as.character(unlist(s$protected))
     if (isTRUE(protected_as_given)) p else {
-      p[order(audit_sort_key(enc2utf8(p)), method = "radix")]
+      p[order(audit_sort_key(ag_enc2utf8(p)), method = "radix")]
     }
   }
   out <- list(id = s$id, prompt = s$prompt,

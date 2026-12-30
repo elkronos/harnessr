@@ -32,19 +32,18 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
                  kind = kind, data = data), class = "ag_observation")
 }
 
-#' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
-#' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
-#' not valid, R 4.1 would write each bad one as the text "<e9>". In a C
-#' locale every R writes all bytes that are not ASCII that way, so there an
-#' unlabelled string is labelled when it is valid UTF-8, and never converted.
+#' enc2utf8(), leaving bytes it cannot read as they are. In a UTF-8 session
+#' an unlabelled string is UTF-8 already; when its bytes are not valid, R 4.1
+#' would write each bad one as the text "<e9>". In a C locale every R writes
+#' all bytes that are not ASCII that way, so there an unlabelled string is
+#' labelled when it is valid UTF-8, and never converted.
 #' @noRd
 ag_enc2utf8 <- function(text) {
-  if (identical(Encoding(text), "unknown")) {
-    if (isTRUE(l10n_info()[["UTF-8"]])) return(text)
-    if (validUTF8(text)) Encoding(text) <- "UTF-8"
-    if (ag_c_locale()) return(text)
-  }
-  enc2utf8(text)
+  bare <- Encoding(text) == "unknown"
+  as_is <- bare & (isTRUE(l10n_info()[["UTF-8"]]) | ag_c_locale())
+  if (any(bare) && !isTRUE(l10n_info()[["UTF-8"]])) text[bare] <- ag_marked(text[bare])
+  if (!all(as_is)) text[!as_is] <- enc2utf8(text[!as_is])
+  text
 }
 
 #' Whether the session's text has no encoding of its own (LC_ALL=C, as in
@@ -57,6 +56,7 @@ ag_c_locale <- function() Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
 #' ASCII as a code such as <c3>: a name no file has.
 #' @noRd
 ag_shown_names <- function(x) {
+  if (!is.character(x)) return(x)
   bare <- ag_c_locale() & Encoding(x) == "unknown" & validUTF8(x)
   if (any(bare)) Encoding(x[bare]) <- "UTF-8"
   x
@@ -67,6 +67,9 @@ ag_shown_names <- function(x) {
 #' reads the mark in every locale.
 #' @noRd
 ag_native_names <- function(x) {
+  if (!is.character(x)) return(x)
+  latin <- Encoding(x) == "latin1"
+  if (any(latin) && ag_c_locale()) x[latin] <- enc2utf8(x[latin])
   marked <- Encoding(x) == "UTF-8"
   if (any(marked) && ag_c_locale() && .Platform$OS.type != "windows") Encoding(x[marked]) <- "unknown"
   x
@@ -144,7 +147,7 @@ ag_tool_read <- function(sb, path) {
 #' character that encoding has no byte for.
 #' @noRd
 ag_file_bytes <- function(text, encoding) {
-  out <- tryCatch(suppressWarnings(iconv(enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
+  out <- tryCatch(suppressWarnings(iconv(ag_enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
                   error = function(e) NULL)
   if (is.raw(out)) out else NULL
 }

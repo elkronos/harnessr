@@ -363,3 +363,39 @@ test_that("in a C locale a tool keeps text that carries no encoding mark", {
   got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ag_observation(bare)$text)
   expect_identical(charToRaw(got), charToRaw(bare))
 })
+
+test_that("in a C locale text with no encoding mark is written as it is, not as codes", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  has <- function(bytes, text = bare) {
+    grepl(text, rawToChar(bytes[bytes != as.raw(0L)]), fixed = TRUE, useBytes = TRUE)
+  }
+  read <- function(f) readBin(f, "raw", file.size(f))
+  dir <- withr::local_tempdir()
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    config <- harnessr:::ag_edits_config(hr_config("automated"), list(domain = bare, method = bare),
+                                         file.path(dir, "notes"))
+    harnessr:::ag_write_json(stats::setNames(list(bare), bare), file.path(dir, "x.json"))
+    harnessr:::ag_note_log(list(dir = dir), "add", by = bare)
+    list(latin = harnessr:::ag_file_bytes(bare, "latin1"),
+         design = harnessr:::ag_design_json(list(steps = list(list(job = bare)), result = "a")))
+  })
+  expect_true(has(read(file.path(dir, "notes", "task-notes.md"))))
+  expect_true(has(read(file.path(dir, "x.json")), paste0("\"", bare, "\": \"", bare, "\"")))
+  expect_true(has(read(file.path(dir, "log.jsonl"))))
+  expect_identical(got$latin, as.raw(c(0x63, 0x61, 0x66, 0xe9)))
+  expect_true(has(charToRaw(got$design)))
+})
+
+test_that("in a C locale the commit of a delivered patch names its task as it is", {
+  skip_if_no_agent()
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  repo <- ag_toy_fix_repo()
+  head <- harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "f <- function(x) x + 1\n")
+  patch <- sb$diff()
+  out <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ag_deliver_branch(repo, head, patch, "r1", bare))
+  said <- harnessr:::ag_git(c("-C", repo, "log", "-1", "--format=%B", out$branch))
+  expect_true(any(grepl(paste("Task:", bare), said, fixed = TRUE, useBytes = TRUE)))
+})

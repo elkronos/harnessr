@@ -93,7 +93,7 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
                    offsets = "one-based inclusive UTF-8 bytes", tokenizer = "heuristic",
                    ingest = unclass(ingest), segment = unclass(segment),
                    version = as.character(utils::packageVersion("harnessr")))
-  files <- files[order(enc2utf8(keys), method = "radix")]
+  files <- files[order(enc2utf8(mark_utf8(keys)), method = "radix")]
   ids <- vapply(names(files), source_key, character(1), USE.NAMES = FALSE)
   private <- new.env(parent = emptyenv())
   items <- lapply(seq_along(files), function(i) {
@@ -108,7 +108,7 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
 }
 
 #' @noRd
-source_key <- function(name) hr_hash(list("source-v1", enc2utf8(unname(name))))
+source_key <- function(name) hr_hash(list("source-v1", enc2utf8(mark_utf8(unname(name)))))
 
 #' @noRd
 source_remote <- function(path) grepl("^[A-Za-z][A-Za-z0-9+.-]*://|^[/\\\\]{2}", path)

@@ -198,3 +198,61 @@ test_that("unknown_tool reads the offered names from tool_names or tools", {
   # Tools the rule cannot name give no opinion, as before.
   expect_identical(ag_policy_check(pol, call, list(tools = list(1, 2)))$decision, "allow")
 })
+
+test_that("in a C locale a protected name that is not ASCII is protected, however it is marked", {
+  skip_if_not(nzchar(Sys.which("git")))
+  name <- "R/\u00e9.R"
+  bare <- rawToChar(charToRaw(enc2utf8(name)))
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(stats::setNames(list("f <- 1\n", "x <- 1\n"), c("R/a.R", name))))
+  on.exit(sb$dispose())
+  ctx <- list(sandbox = sb, root = sb$root)
+  before <- sb$read(name)
+  withr::with_locale(c(LC_CTYPE = "C"), {
+    for (own in list(name, bare)) for (asked in list(name, bare, "./R//\u00e9.R")) {
+      pol <- ag_policy(protected = c(ag_policy()$protected, own, "\u00e9/"))
+      deny <- harnessr:::ag_policy_denials(pol)
+      for (tool in c("edit", "create")) {
+        call <- list(name = tool, arguments = list(path = asked))
+        expect_identical(ag_policy_check(pol, call, ctx)$rule, "protected_path")
+        got <- deny$protected_path(list(name = tool), list(path = asked), ctx)
+        expect_identical(got$decision, "deny")
+      }
+      # A new file under a protected folder, a list of names, no sandbox.
+      expect_identical(deny$protected_path(list(name = "create"), list(path = "\u00e9/new.R"), ctx)$decision, "deny")
+      expect_identical(deny$protected_path(list(name = "edit"), list(path = list("R/a.R", asked)), ctx)$decision,
+                       "deny")
+      expect_identical(deny$protected_path(list(name = "edit"), list(path = asked), list())$decision, "deny")
+      expect_null(deny$protected_path(list(name = "edit"), list(path = "R/a.R"), ctx))
+      cmd <- paste("echo 2 >", asked)
+      expect_identical(deny$protected_write(list(name = "bash"), list(command = cmd), ctx)$decision, "deny")
+      # What a command changed all the same is found and put back.
+      sb$write(name, "x <- 2\n")
+      sb$write("\u00e9/new.R", "y <- 1\n")
+      changes <- sb$changed(pol$protected)
+      expect_identical(sort(changes$status), c("A", "M"))
+      sb$restore(changes)
+      expect_identical(charToRaw(sb$read(name)), charToRaw(before))
+      expect_false(sb$exists("\u00e9/new.R"))
+      expect_identical(sb$diff(), "")
+    }
+  })
+})
+
+test_that("in a C locale a run leaves a protected file whose name is not ASCII alone", {
+  skip_if_no_agent()
+  name <- "R/\u00e9.R"
+  repo <- ag_toy_fix_repo(stats::setNames(list("x <- 1\n"), name))
+  ask <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  script <- c(list(ag_turn(ag_tc("e1", "edit", path = name, old_text = "x <- 1", new_text = "x <- 2"))),
+              ag_fix_script())
+  res <- withr::with_locale(c(LC_CTYPE = "C"), {
+    task <- ag_task(repo, ask, test = "testthat", id = "toy", protected = name)
+    ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."), hr_config("automated"),
+           model = "mock-model", run_dir = tempfile("ag-run-"), deliver = "branch")
+  })
+  expect_identical(res$status, "passed")
+  expect_false(grepl("x <- 2", res$patch, fixed = TRUE))
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  meta <- jsonlite::read_json(file.path(res$run_dir, "run.json"))
+  expect_identical(charToRaw(meta$task$prompt), charToRaw(ask))
+})

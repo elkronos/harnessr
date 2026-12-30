@@ -351,6 +351,7 @@ ag_edits_short <- function(st) {
 #' @noRd
 ag_edits_config <- function(config, texts, notes_dir) {
   if (!length(texts)) return(config)
+  texts <- ag_marked(texts)
   add <- character(0)
   if (!is.null(texts$domain)) {
     dir.create(notes_dir, recursive = TRUE, showWarnings = FALSE)

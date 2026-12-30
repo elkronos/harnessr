@@ -537,3 +537,13 @@ test_that("the risk curve takes no scan per distinct score", {
   used <- cpu_time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
   expect_lt(used, 3)
 })
+
+test_that("in a C locale the JSON of refs and tool calls keeps text with no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    st <- list(step = 1L, detail = list(signal = "s", value = 1, type = "numeric", refs = list(doc = bare)))
+    list(refs = harnessr:::signal_rows(st, "r")$refs, wire = harnessr:::wire_json(list(q = bare)))
+  })
+  expect_identical(charToRaw(got$refs), charToRaw(paste0("{\"doc\":\"", bare, "\"}")))
+  expect_identical(charToRaw(got$wire), charToRaw(paste0("{\"q\":\"", bare, "\"}")))
+})

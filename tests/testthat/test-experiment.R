@@ -547,3 +547,21 @@ test_that("the report finds the rerun arm by its hash", {
   expect_identical(rpt$comparisons$rerun[rpt$comparisons$arm == "again"], TRUE)
   expect_true(any(grepl("read as the rerun", rpt$notes)))
 })
+
+test_that("in a C locale an experiment's record keeps settings whose text has no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE), details = list(note = bare))
+  go <- function(seeds) {
+    hr_experiment(list(a = hr_arm("a", function(item, ctx) item)), list(t1 = list(q = bare)), runner, dir,
+                  seeds = seeds)
+  }
+  ex <- withr::with_locale(c(LC_CTYPE = "C"), {
+    go(1L)
+    go(1:2)
+  })
+  expect_identical(nrow(ex), 2L)
+  made <- jsonlite::read_json(file.path(dir, "experiment.json"))
+  expect_identical(charToRaw(made$runner$note), charToRaw(bare))
+})

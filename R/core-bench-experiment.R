@@ -1394,7 +1394,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   done <- file.path(dir, "results.jsonl")
   mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),
                                       file.exists(done) && file.size(done) > 0)
-  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE,
+  write_text_atomic(as.character(jsonlite::toJSON(label_utf8_deep(mf), auto_unbox = TRUE, pretty = TRUE,
                                                   digits = NA)), f)
   invisible(mf)
 }
@@ -1462,14 +1462,16 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
     d <- hr_config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
-  list(free = as.character(attr(runner, "details_free", exact = TRUE)),
-       arm_settings = settings,
-       runner = if (is.list(details)) exp_plain(details) else list(),
-       budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
-       reruns = as.list(as.character(reruns)),
-       harnessr = as.character(utils::packageVersion("harnessr")),
-       r = as.character(getRversion()),
-       options = hr_options_changed())
+  # Marked as UTF-8, to compare with what experiment.json gives back.
+  label_utf8_deep(list(
+    free = as.character(attr(runner, "details_free", exact = TRUE)),
+    arm_settings = settings,
+    runner = if (is.list(details)) exp_plain(details) else list(),
+    budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
+    reruns = as.list(as.character(reruns)),
+    harnessr = as.character(utils::packageVersion("harnessr")),
+    r = as.character(getRversion()),
+    options = hr_options_changed()))
 }
 
 #' A named list as single strings. A client becomes three entries, its

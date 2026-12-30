@@ -1244,7 +1244,7 @@ ag_run_dir <- function(run_dir) {
 #' @noRd
 ag_write_json <- function(x, path) {
   tmp <- file.path(dirname(path), paste0(".", basename(path)))
-  writeLines(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
+  writeLines(jsonlite::toJSON(ag_marked(x), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
                               digits = NA), tmp, useBytes = TRUE)
   if (!file.rename(tmp, path)) ag_abort(sprintf("Could not write '%s'.", path))
   invisible(path)
@@ -1933,7 +1933,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # Hashed as the JSON run.json holds, so a resumed run, which reads it back,
   # gets the same hash for the same environment.
   env_hash <- if (!is.null(meta$environment)) {
-    hr_hash(as.character(jsonlite::toJSON(c(meta$environment, list(served_model = served)),
+    hr_hash(as.character(jsonlite::toJSON(ag_marked(c(meta$environment, list(served_model = served))),
                                           auto_unbox = TRUE, null = "null", na = "null",
                                           digits = NA)))
   }
@@ -2361,8 +2361,8 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   extra <- ag_extra_tools(v[["tools.extra"]],
                           ag_tool_profiles()[[ag_setting(v, "tools.catalog")]], v[["tools.omit"]])
   now <- if (length(extra)) ag_extra_tool_record(extra) else NULL
-  if (!identical(jsonlite::toJSON(now, auto_unbox = TRUE, null = "null"),
-                 jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {
+  if (!identical(jsonlite::toJSON(ag_marked(now), auto_unbox = TRUE, null = "null"),
+                 jsonlite::toJSON(ag_marked(meta$extra_tools), auto_unbox = TRUE, null = "null"))) {
     ag_abort(paste("A tool offered through tools.extra changed since the run started, so the",
                    "run cannot resume. Start a new run instead."), "ag_config_mismatch")
   }

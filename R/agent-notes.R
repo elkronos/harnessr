@@ -145,7 +145,7 @@ ag_note_settings <- function(notes) {
 #' Add a line to the notes' log: what was done, by whom and when.
 #' @noRd
 ag_note_log <- function(notes, event, ...) {
-  line <- jsonlite::toJSON(list(event = event, ..., time = ag_note_now()), auto_unbox = TRUE,
+  line <- jsonlite::toJSON(ag_marked(list(event = event, ..., time = ag_note_now())), auto_unbox = TRUE,
                            null = "null", na = "null")
   f <- file.path(notes$dir, "log.jsonl")
   # A line cut off by a crash must not take this one with it.
@@ -233,7 +233,7 @@ ag_note_blob <- function(repo, commit, path) {
 ag_note_paths <- function(files) {
   files <- as.character(unlist(files))
   bad <- is.na(files) | !nzchar(files) | grepl("(^/|^~|^[A-Za-z]:|^:|(^|/)[.][.](/|$))", files)
-  bad <- bad | is.na(files) | ag_note_unseen(enc2utf8(files))
+  bad <- bad | is.na(files) | ag_note_unseen(ag_enc2utf8(files))
   if (any(bad)) ag_abort("`files` must be paths inside the repository.", "gr_bad_setting")
   # A folder is not a file: "R/" would match the only file in it.
   unique(sub("/+$", "", sub("^[.]/", "", files)))
@@ -660,7 +660,7 @@ ag_notes_folder <- function(notes, to, ref = "HEAD") {
   ag_write_json(lapply(use, function(n) {
     n[intersect(c("id", "commit", "run", "task", "prompt"), names(n))]
   }), file.path(to, ".notes.json"))
-  writeLines(enc2utf8(c("# Notes on this repository, from earlier work",
+  writeLines(ag_enc2utf8(c("# Notes on this repository, from earlier work",
                         "Check a note against the code before you rely on it.", "", line)),
              file.path(to, "notes.md"), useBytes = TRUE)
   normalizePath(to, winslash = "/")

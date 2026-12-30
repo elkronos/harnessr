@@ -756,7 +756,7 @@ ag_design_json <- function(design) {
     s
   })
   design$result <- as.list(design$result)
-  as.character(jsonlite::toJSON(design, auto_unbox = TRUE, pretty = 2, null = "null"))
+  as.character(jsonlite::toJSON(ag_marked(design), auto_unbox = TRUE, pretty = 2, null = "null"))
 }
 
 #' Whether a result passed its tests.

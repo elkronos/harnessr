@@ -183,3 +183,9 @@ test_that("failed and refused follow-ups do not confirm that a reader received t
     expect_identical(length(cl$calls()), if (refuse) 1L else 2L)
   }
 })
+
+test_that("a source whose name has no encoding mark has the same id in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::source_key(bare))
+  expect_identical(got, harnessr:::source_key("caf\u00e9"))
+})

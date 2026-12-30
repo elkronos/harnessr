@@ -374,7 +374,7 @@ ag_step_input <- function(input, max) {
       return(paste(sprintf("## %s\n\n%s", names(x) %ag||% seq_along(x), vapply(x, one, "")),
                    collapse = "\n\n"))
     }
-    tryCatch(as.character(jsonlite::toJSON(named(x), auto_unbox = TRUE, digits = NA, null = "null",
+    tryCatch(as.character(jsonlite::toJSON(ag_marked(named(x)), auto_unbox = TRUE, digits = NA, null = "null",
                                            force = FALSE)),
              error = function(e) {
                ag_abort(sprintf(paste("What the step before returned (%s) cannot be written as text for an",

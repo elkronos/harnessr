@@ -203,7 +203,7 @@ ag_policy_rel_path <- function(path, ctx) {
     full <- tryCatch(sb$path(path), error = function(e) NULL)
     if (ag_is_string(full)) {
       if (identical(full, root)) return(".")
-      if (startsWith(full, paste0(root, "/"))) return(substring(full, nchar(root) + 2L))
+      if (startsWith(full, paste0(root, "/"))) return(ag_shown_names(substring(full, nchar(root) + 2L)))
     }
   }
   out <- character(0)
@@ -235,7 +235,7 @@ ag_policy_real_path <- function(path, ctx) {
       at <- dirname(at)
     }
     full <- paste(c(normalizePath(at, winslash = "/", mustWork = TRUE), rest), collapse = "/")
-    if (startsWith(full, paste0(root, "/"))) substring(full, nchar(root) + 2L)
+    if (startsWith(full, paste0(root, "/"))) ag_shown_names(substring(full, nchar(root) + 2L))
   }, error = function(e) NULL)
 }
 
@@ -264,10 +264,12 @@ ag_policy_strings <- function(x) {
 #' Whether `path` is one of the protected paths or beneath one.
 #' Compared without case: on macOS and Windows, TESTS/x.R is tests/x.R, and
 #' on a filesystem that tells them apart, refusing both is the safe side.
+#' Compared as text: in a C locale R takes a name with an encoding mark and
+#' the same bytes without one for two names.
 #' @noRd
 ag_policy_under <- function(path, protected) {
-  p <- tolower(sub("^\\./", "", gsub("\\\\", "/", path %ag||% "")))
-  any(vapply(tolower(protected), function(pr) {
+  p <- tolower(sub("^\\./", "", gsub("\\\\", "/", ag_shown_names(path %ag||% ""))))
+  any(vapply(tolower(ag_shown_names(protected)), function(pr) {
     if (endsWith(pr, "/")) startsWith(p, pr) || identical(paste0(p, "/"), pr)
     else identical(p, pr)
   }, logical(1)))
@@ -499,14 +501,14 @@ ag_shell_stdin_code <- function(c) {
 #' The default denials of a policy, as named rule functions.
 #' @noRd
 ag_policy_denials <- function(policy) {
-  protected <- policy$protected
+  protected <- ag_shown_names(policy$protected)
   under <- function(path) ag_policy_under(path, protected)
   # A command that is not one string (a JSON array) is judged whole, each
   # element a line; the tool itself answers that the argument is bad.
   cmd_of <- function(call, args) {
     if (!identical(call$name, "bash")) return(NULL)
     cmd <- args$command
-    if (ag_is_string(cmd)) cmd else paste(ag_policy_strings(cmd), collapse = "\n")
+    ag_shown_names(if (ag_is_string(cmd)) cmd else paste(ag_policy_strings(cmd), collapse = "\n"))
   }
   list(
     unknown_tool = function(call, args, ctx) {
@@ -584,7 +586,7 @@ ag_policy_denials <- function(policy) {
     protected_write = function(call, args, ctx) {
       cmd <- cmd_of(call, args)
       if (is.null(cmd) || !length(protected)) return(NULL)
-      roots <- unique(c(ctx$root, ctx$sandbox$aliases))
+      roots <- ag_shown_names(unique(c(ctx$root, ctx$sandbox$aliases)))
       # The shell fills in a pattern from the files there are: `*.md` is no
       # write to an AGENTS.md the workspace does not have.
       there <- ctx$sandbox$exists
