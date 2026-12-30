@@ -89,7 +89,9 @@
 #' @param model The model, which must be in the registry with prices.
 #' @param max_usd The most the probe may spend, in US dollars. Required.
 #' @param lengths Prompt lengths in tokens; by default 8k, 16k, 32k, 64k and
-#'   128k, those that fit the model's window with room for the reply.
+#'   128k, those that fit the model's window with room for the reply. Lengths
+#'   you give that do not fit are left out with a warning of class
+#'   `hr_probe_lengths_skipped` that names them.
 #' @param depths Where the fact goes, as shares of the prompt.
 #' @param threshold The share of depths a length must recall to count.
 #' @param register Whether to store the result in the model's entry.
@@ -108,7 +110,7 @@
 #'   `spent_usd`, `stopped_at` (the first length that fell short, or
 #'   `NA`), `stop_reason` (`"recall"` when a length fell short, `"budget"`
 #'   when the spending limit refused a request, `"limit"` when another
-#'   limit of the governor did, `"complete"` when every length ran),
+#'   limit of the governor did, `"complete"` when every length that fits the model's window ran),
 #'   `refused_at` (the length at which a limit refused a request, or `NA`),
 #'   `refused_by` (the limit that refused it, as the governor names it:
 #'   `"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
@@ -151,17 +153,25 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   window <- as_int1(info$context_window)
   reply <- 32L
   room <- window - reply - 200L
-  if (is.null(lengths)) lengths <- c(8000, 16000, 32000, 64000, 128000)
+  asked <- !is.null(lengths)
+  if (!asked) lengths <- c(8000, 16000, 32000, 64000, 128000)
   if (!is.numeric(lengths) || !length(lengths) || anyNA(lengths) || any(lengths < 200)) {
     gr_abort("`lengths` must be token counts of 200 or more.", class = "gr_bad_setting")
   }
-  lengths <- sort(unique(as.integer(lengths)))
-  if (any(lengths > room)) {
-    lengths <- lengths[lengths <= room]
-    if (!length(lengths)) {
-      gr_abort("No length fits the model's window with room for the reply.",
-               class = "gr_bad_setting")
-    }
+  # Made integers once the long ones are out: one past the integer range
+  # would become NA and go missing.
+  lengths <- sort(unique(trunc(lengths)))
+  long <- lengths[lengths > room]
+  lengths <- as.integer(lengths[lengths <= room])
+  if (!length(lengths)) {
+    gr_abort("No length fits the model's window with room for the reply.",
+             class = "gr_bad_setting")
+  }
+  if (asked && length(long)) {
+    plain <- function(x) paste(format(x, scientific = FALSE, trim = TRUE), collapse = ", ")
+    gr_warn(sprintf(paste0("Not probed, because they do not fit the %s-token window of '%s' with room ",
+                           "for the reply: %s tokens."), plain(window), model, plain(long)),
+            class = "hr_probe_lengths_skipped")
   }
   # The estimate is made twice. First from the lengths alone, which costs
   # nothing and is never above the second: it refuses an unpriced model and a
