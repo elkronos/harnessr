@@ -34,6 +34,8 @@ Where they differ, CONTRIBUTING.md wins.
 - After every merge to main, and before any other guess about a check that failed
   or did not start: `sh dev/ci/open-prs.sh <owner/repo>`, then update each pull
   request it lists. GitHub does not check one that conflicts with main.
+- Keep every job on GitHub to about 35 minutes: divide a slower one, and never
+  raise its limit or drop a check. CONTRIBUTING.md, "How long the checks may take".
 - Help pages: roxygen2 7.3.2, the version in DESCRIPTION. A newer roxygen
   rewrites every page; use 7.3.2.
 - After an export changes: `Rscript dev/record-golden.R` (the API record)
