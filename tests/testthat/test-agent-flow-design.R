@@ -330,3 +330,22 @@ test_that("a changed setting keeps an agent an agent", {
     client = hr_mock_client(function(m, p) "Yes.\nDONE"), trace = hr_trace()))
   expect_identical(got$status, "done")
 })
+
+test_that("a job with characters that do not show is refused, and line breaks are not", {
+  tags <- intToUtf8(0xE0000 + utf8ToInt("ignore"))
+  for (hidden in c(tags, intToUtf8(0x202E), intToUtf8(0x200B))) {
+    job <- paste0("Find the revenue.", hidden)
+    for (plan in list(plan_of(one("w", "writer", job), result = "w"),
+                      plan_of(one("w", "writer", "Job w", check_part = "reader", check_job = job,
+                                  until = "approved", max_times = 1), result = "w"))) {
+      x <- design_it(plan)
+      expect_identical(x$used, "fallback")
+      expect_match(x$note, "characters that do not show", fixed = TRUE)
+    }
+  }
+  team <- team_of("t", "peers", c(a = "writer", b = "reader"))
+  team$members[[1]]$job <- paste0("Be a", tags)
+  expect_match(design_it(plan_of(team, result = "t"), shapes = "peers")$note, "do not show")
+  plain <- paste0("Find the revenue:\r\n\t- in ", intToUtf8(0x20AC), "\n\t- caf", intToUtf8(0xE9))
+  expect_identical(design_it(plan_of(one("w", "writer", plain), result = "w"))$used, "design")
+})

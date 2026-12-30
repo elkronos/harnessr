@@ -521,8 +521,13 @@ ag_design_check <- function(v, set) {
       if (member) no("%s is not an agent", what)
       if (nzchar(job)) no("%s has a job, and part '%s' is not an agent", what, x)
     }
-    if (nzchar(job) && !is.null(why <- ag_arm_text_problem(job, .ag_design_max_chars))) {
-      no("the job of %s cannot be used: %s", what, why)
+    if (nzchar(job)) {
+      why <- ag_arm_text_problem(job, .ag_design_max_chars)
+      # A person approves what the print shows. Line breaks and tabs are plain to see.
+      if (is.null(why) && ag_note_unseen(gsub("[\r\n\t]", " ", ag_valid_text(job)))) {
+        why <- "it holds characters that do not show"
+      }
+      if (!is.null(why)) no("the job of %s cannot be used: %s", what, why)
     }
     list(part = x, job = job)
   }
