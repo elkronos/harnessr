@@ -409,7 +409,9 @@ gr_reader_signature <- function(reader) {
 #'   room), fitted whole to one request in document order. The re-read's
 #'   answer replaces the not-found when it finds one; `notes$reread` and a
 #'   `preview.reread` trace step say what was sent and whether it found an
-#'   answer. It costs at most one request. Untested.
+#'   answer. When it was sent all of those sections and found nothing either,
+#'   the skipped ones no longer make the answer partial. It costs at most one
+#'   request. Untested.
 #' @param low_score For `rerank`, what happens when every candidate the model
 #'   scored is below `rerank_min_score`. `"not_found"` (the default) makes no
 #'   answer request and returns `NOT_IN_DOCUMENT`, as before, now with

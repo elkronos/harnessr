@@ -466,7 +466,9 @@ partial_reasons <- function(x) {
     if (flag("summaries_truncated")) "summaries cut to fit",
     cnt("truncations", "text cut to fit %s time(s)"),
     cnt("tokens_truncated", "%s token(s) cut to fit"),
-    cnt("skipped", "%s section(s) skipped by the plan"),
+    # Not when a re-read has since read every one of them (preview_reread()).
+    if (!is.list(get("reread")) || !isTRUE(get("reread")[["covered", exact = TRUE]]))
+      cnt("skipped", "%s section(s) skipped by the plan"),
     if (flag("degraded_to_bm25")) "relevance scoring fell back to word matching",
     if (identical(get("prefilter"), "spread"))
       "no chunk shared a word with the question, so the candidates were an evenly spread sample",
