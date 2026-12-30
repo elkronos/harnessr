@@ -479,3 +479,26 @@ test_that("the reading set over a word is not joined to the word", {
   html <- "<p>In this text see <ruby>BASE<rp>(</rp><rt>reading</rt><rp>)</rp></ruby> end</p>"
   expect_match(f2_html(html)$text, "see BASE end", fixed = TRUE)
 })
+
+test_that("an absolute-position tab in Word keeps the words either side of it apart", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  expect_identical(f2_word_text("<w:r><w:t>Total</w:t><w:ptab/><w:t>120</w:t></w:r>"), "Total 120")
+})
+
+test_that("text a Word run holds only in its fallback is read, once", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  alt <- function(choice, fallback) paste0(
+    "<mc:AlternateContent><mc:Choice Requires='x'>", choice, "</mc:Choice><mc:Fallback>", fallback,
+    "</mc:Fallback></mc:AlternateContent>")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt("<w:drawing/>", "<w:t>EMOJI</w:t>"), "</w:r>",
+                                f2_run("B")), "AEMOJIB")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt(
+    "<w:t>z</w:t>", '<w:sym w:font="Symbol" w:char="F061"/>'), "</w:r>"), "A\u03b1")
+  # Its run's superscript is still one.
+  expect_identical(f2_word_text(f2_run("10"), '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr>',
+                                alt("<w:drawing/>", "<w:t>6</w:t>"), "</w:r>"), "10\u2076")
+  # A text box is in the fallback too, and is not this paragraph's text.
+  box <- paste0("<w:txbxContent><w:p>", f2_run("box"), "</w:p></w:txbxContent>")
+  expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt(
+    paste0("<w:drawing>", box, "</w:drawing>"), paste0("<w:pict>", box, "</w:pict>")), "</w:r>"), "A")
+})

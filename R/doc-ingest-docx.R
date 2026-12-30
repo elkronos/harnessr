@@ -72,7 +72,10 @@ docx_symbol <- function(font, code) {
 
 #' The text of a paragraph as it reads: runs in order, a tab or a line break as
 #' a space, a non-breaking hyphen as a hyphen, a symbol as its character, and an
-#' equation as a line of text (see `docx_math_text()`). Text in a text box
+#' equation as a line of text (see `docx_math_text()`). The reading set over a
+#' word (furigana, `w:rt`) is left out: read before the word, it was joined to
+#' it. A character a run holds in two forms (`mc:AlternateContent`, for some
+#' emoji and symbols) is read from the fallback, the form in plain text. Text in a text box
 #' belongs to the box, which is read on its own, text a tracked change moved
 #' away is read where it was moved to, and nothing a tracked change deleted is
 #' read: not its text, nor a symbol, a hyphen or an equation.
@@ -95,13 +98,16 @@ docx_symbol <- function(font, code) {
 #' @noRd
 docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
+  if (!"mc" %in% names(ns)) ns <- c(ns, mc = .gr_compat_ns)
   own <- sprintf(paste("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
                        "and not(ancestor::w:del) and not(ancestor::w:rt)"), as.integer(depth))
   # One query, so runs and equations come back in document order.
+  run <- paste0(".//w:r[", own, " and not(ancestor::m:oMath)]")
   bits <- xml2::xml_find_all(p, paste0(
-    ".//w:r[", own, " and not(ancestor::m:oMath)]",
-    "/*[self::w:t or self::w:tab or self::w:br or self::w:cr or self::w:noBreakHyphen ",
-    "or self::w:sym] | .//m:oMath[", own, " and not(ancestor::m:oMath)]"), ns)
+    run, "/*[self::w:t or self::w:tab or self::w:ptab or self::w:br or self::w:cr ",
+    "or self::w:noBreakHyphen or self::w:sym] | ",
+    run, "/mc:AlternateContent/mc:Fallback/*[self::w:t or self::w:sym] | ",
+    ".//m:oMath[", own, " and not(ancestor::m:oMath)]"), ns)
   if (!length(bits)) return("")
   kind <- xml2::xml_name(bits)
   txt <- rep(" ", length(bits))
@@ -111,9 +117,9 @@ docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!is.null(scripts) && any(is_t)) {
     # Set on the run itself, or by its character style; "baseline" on the run
     # undoes the style.
-    how <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:vertAlign/@w:val)", ns)
+    how <- xml2::xml_find_chr(bits[is_t], "string(ancestor::w:r[1]/w:rPr/w:vertAlign/@w:val)", ns)
     if (length(scripts)) {
-      style <- xml2::xml_find_chr(bits[is_t], "string(../w:rPr/w:rStyle/@w:val)", ns)
+      style <- xml2::xml_find_chr(bits[is_t], "string(ancestor::w:r[1]/w:rPr/w:rStyle/@w:val)", ns)
       from_style <- !nzchar(how) & style %in% names(scripts)
       how[from_style] <- unname(scripts[style[from_style]])
     }
@@ -178,6 +184,10 @@ docx_part_scripts <- function(x, ns, styles) {
   used <- unique(xml2::xml_attr(xml2::xml_find_all(x, "//w:r/w:rPr/w:rStyle", ns), "w:val", ns))
   if (any(used %in% names(styles))) styles else NULL
 }
+
+#' The namespace of `mc:AlternateContent`, which holds one thing in two forms.
+#' @noRd
+.gr_compat_ns <- "http://schemas.openxmlformats.org/markup-compatibility/2006"
 
 #' The Office Math namespace, in which Word writes equations.
 #' @noRd
@@ -333,7 +343,7 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
   notes <- xml2::xml_find_all(x, sprintf("//w:%s[not(@w:type) or @w:type='normal']", what), ns)
   if (!length(notes)) return(list())
   found <- if (hidden != "off") docx_hidden_runs(x, ns, hidden)
-  ns <- c(ns, mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  ns <- c(ns, mc = .gr_compat_ns)
   scripts <- docx_part_scripts(x, ns, scripts)
   txt <- vapply(notes, function(n) {
     paras <- xml2::xml_find_all(n, ".//w:p[not(ancestor::mc:Fallback)]", ns)
@@ -363,7 +373,7 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
 #' @noRd
 docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
   x <- xml2::read_xml(file.path(dir, "word", "document.xml"))
-  ns <- c(docx_ns(x), mc = "http://schemas.openxmlformats.org/markup-compatibility/2006")
+  ns <- c(docx_ns(x), mc = .gr_compat_ns)
   # Runs marked hidden, found (and under "drop" removed) before the text is
   # read; see doc-ingest-hidden.R.
   found <- if (!identical(hidden, "off")) docx_hidden_runs(x, ns, hidden)

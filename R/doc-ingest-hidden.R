@@ -237,7 +237,10 @@ docx_hidden_runs <- function(x, ns, mode) {
   runs <- runs[!off]
   if (!length(runs)) return(hidden_empty())
   text <- vapply(runs, function(r) {
-    paste(xml2::xml_text(xml2::xml_find_all(r, "./w:t", ns)), collapse = "")
+    # With what docx_para_text() reads from a run's fallback.
+    paste(xml2::xml_text(xml2::xml_find_all(r, paste0(
+      "./w:t | ./*[local-name()='AlternateContent']/*[local-name()='Fallback']/w:t"), ns)),
+      collapse = "")
   }, character(1))
   keep <- nzchar(trimws(text))
   if (mode == "drop") xml2::xml_remove(runs)
