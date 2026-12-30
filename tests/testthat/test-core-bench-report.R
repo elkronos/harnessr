@@ -897,3 +897,12 @@ test_that("pass^k of an arm with no spread between clusters has an interval with
   expect_match(note, "right (k = 1, 2, 5)", fixed = TRUE)
   expect_false(grepl("mixed", note, fixed = TRUE))
 })
+
+test_that("a k past the integer range is left out with a note, as any k above the runs is", {
+  d <- expand.grid(run = 1:3, arm = c("a", "b"), item = paste0("q", 1:20), stringsAsFactors = FALSE)
+  d$cluster <- d$item
+  d$correct <- rep(c(TRUE, FALSE, TRUE, TRUE), 30)
+  expect_no_warning(r <- hr_report(d, B = 100, k = c(1, 3e9)))
+  expect_true(any(grepl("pass^k for k = 2147483647 left out", r$notes, fixed = TRUE)))
+  expect_identical(unique(r$pass_k$k), 1L)
+})

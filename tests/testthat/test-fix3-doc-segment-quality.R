@@ -138,3 +138,11 @@ test_that("gr_seg_boundaries does not slow with the square of the document's len
   # more than half a minute.
   expect_lt(took, 15)
 })
+
+test_that("a k past the integer range counts every ranked chunk", {
+  fx <- recall_fixture(4L)
+  go <- function(k) suppressWarnings(suppressMessages(gr_seg_recall(fx$ref, list(one = fx$seg), k = k)))
+  got <- go(c(1, 3e9))
+  expect_identical(got$k, c(1L, .Machine$integer.max))
+  expect_identical(got$hits[2], go(100)$hits)
+})

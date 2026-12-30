@@ -186,7 +186,8 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
       orders < 1 || orders != round(orders)) {
     gr_abort("`orders` must be one whole number, at least 1.", class = "gr_bad_setting")
   }
-  orders <- as.integer(orders)
+  # Past the integer range a count is held at the largest integer.
+  orders <- as.integer(min(orders, .Machine$integer.max))
   if (orders == 1L && mode != "grade") {
     gr_abort(sprintf(paste0("`orders = 1` is allowed only for mode \"grade\". A %s judge is ",
                             "asked in at least two orders, so a verdict that follows the ",
@@ -1059,6 +1060,8 @@ validation_check_settings <- function(n_pos_min, n_neg_min, B, conf, seed) {
 validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, positive = NULL,
                              B = 2000, conf = 0.95, seed = 1, resolved = NULL) {
   validation_check_settings(n_pos_min, n_neg_min, B, conf, seed)
+  n_pos_min <- as.integer(min(n_pos_min, .Machine$integer.max))
+  n_neg_min <- as.integer(min(n_neg_min, .Machine$integer.max))
   if (!is.data.frame(labels) || !all(c("judge", "human") %in% names(labels))) {
     gr_abort("`labels` must be a data frame with columns `judge` and `human`.",
              class = "gr_bad_setting")

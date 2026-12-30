@@ -975,3 +975,10 @@ test_that("a number, a factor or a logical is an answer to the exact scorer", {
   b <- hr_benchmark(arm, ref, runs = 5, client = hr_mock_client('{"answer": 42}'))
   expect_identical(b$correct, rep(TRUE, 10))
 })
+
+test_that("a number of runs past the integer range is refused", {
+  ref <- hr_reference(c("a", "b"), list("x", "y"), cluster = c("a", "b"), split = "test")
+  arm <- hr_arm("one", function(item, ctx) "x")
+  expect_no_warning(expect_error(hr_benchmark(arm, ref, runs = 3e9), "`runs` must be one whole number",
+                                 class = "gr_bad_setting"))
+})

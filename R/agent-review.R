@@ -480,7 +480,7 @@ ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NUL
     # A reply that ran out of `max_output` is cut JSON; say which limit to raise.
     return(list(items = NULL, chars = chars, error = if (identical(res$finish_reason, "length")) {
       sprintf("the reply was cut at `max_output` (%d tokens) and could not be read",
-              as.integer(max_output))
+              as.integer(min(max_output, .Machine$integer.max)))
     } else "the reply was not the list asked for"))
   }
   # An item of another shape is dropped; the rest of the reply still counts.

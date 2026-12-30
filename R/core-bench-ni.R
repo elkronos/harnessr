@@ -324,6 +324,9 @@ mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
       n_contrasts < 1 || n_contrasts != round(n_contrasts)) {
     gr_abort("`n_contrasts` must be one whole number, at least 1.", class = "gr_bad_setting")
   }
+  # Held at the largest integer before it is used, so that the level and the
+  # count reported agree.
+  n_contrasts <- as.integer(min(n_contrasts, .Machine$integer.max))
   if (!is.logical(holm) || length(holm) != 1L || is.na(holm)) {
     gr_abort("`holm` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -331,7 +334,7 @@ mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
   alpha_adj <- if (holm) alpha / n_contrasts else alpha
   list(m = m, m_adj = m_adj, icc = icc, cv = cv, de = 1 + (m_adj - 1) * icc, p_disc = p_disc,
        power = power, alpha = alpha, alpha_adj = alpha_adj,
-       n_contrasts = as.integer(n_contrasts), holm = holm,
+       n_contrasts = n_contrasts, holm = holm,
        z_alpha = stats::qnorm(1 - alpha_adj), z_power = stats::qnorm(power))
 }
 

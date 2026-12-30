@@ -218,11 +218,11 @@ sim_power_design <- function(n_items, n_clusters, icc, p_disc, cv = 0, power = 0
   if (is.null(label)) {
     label <- sprintf("%d items / %d clusters, ICC_D %s, p_disc %s, cv %s, %d contrast(s)",
                      n_items, n_clusters, format(icc), format(p_disc), format(round(cv_made, 2)),
-                     as.integer(n_contrasts))
+                     mdd$n_contrasts)
   }
   structure(list(label = label, n_items = n_items, n_clusters = n_clusters, sizes = sizes,
                  icc = icc, p_disc = p_disc, cv = cv_made, power = power, alpha = alpha,
-                 n_contrasts = as.integer(n_contrasts), mdd = mdd),
+                 n_contrasts = mdd$n_contrasts, mdd = mdd),
             class = "hr_sim_power_design")
 }
 

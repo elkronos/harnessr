@@ -222,8 +222,9 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   warn_same_config(arms)
   check_reference(reference)
   if (!is.numeric(runs) || length(runs) != 1L || is.na(runs) || !is.finite(runs) ||
-      runs < 1 || runs != round(runs)) {
-    gr_abort("`runs` must be one whole number, at least 1.", class = "gr_bad_setting")
+      runs < 1 || runs != round(runs) || runs > .Machine$integer.max) {
+    gr_abort(sprintf("`runs` must be one whole number, from 1 to %d.", .Machine$integer.max),
+             class = "gr_bad_setting")
   }
   runs <- as.integer(runs)
   if (missing(client)) client <- NULL

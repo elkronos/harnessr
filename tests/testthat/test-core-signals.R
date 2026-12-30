@@ -615,3 +615,15 @@ test_that("a signal with an infinite value survives a saved and a stored trace",
               detail = list(signal = "a", type = "numeric", value = list(NULL, 0.5)))
   expect_identical(harnessr:::signal_rows(old, "r")$score, c(NA, 0.5))
 })
+
+test_that("floors past the integer range are read as very large ones", {
+  g <- data.frame(score = rep(c(0.9, 0.1), 10), correct = rep(c(TRUE, FALSE), 10),
+                  answerable = rep(c(TRUE, FALSE), c(15, 5)))
+  go <- function(...) hr_calibrate_signal("demo", g, sig_key(), seed = 1, B = 20, ...)
+  expect_no_warning(cal <- go(min_errors = 3e9, min_clusters = 3e9))
+  most <- go(min_errors = .Machine$integer.max, min_clusters = .Machine$integer.max)
+  expect_identical(cal[c("metrics", "notes")], most[c("metrics", "notes")])
+  expect_match(cal$notes, "min_errors was set to 2147483647", fixed = TRUE, all = FALSE)
+  expect_no_warning(expect_error(go(method = "isotonic", isotonic_min_items = 3e9),
+                                 "at least 2147483647 graded items", class = "hr_bad_calibration"))
+})
