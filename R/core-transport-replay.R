@@ -22,15 +22,16 @@
 
 #' Save a trace to a file
 #'
-#' Writes the trace as JSON, in the form [as_json()] produces, plus two
+#' Writes the trace as JSON, in the form [as_json()] produces, plus three
 #' top-level fields [as_json()] leaves out. `utc_offset` is the recording
 #' session's offset from UTC in seconds, which places a local step's `at` time
 #' when the file is read back in another time zone (see [hr_trace_read()]).
 #' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
 #' request on the trace, is the policy's state at the end of the run, from
-#' which [hr_effort_log()] lists the raises of a trace read back. The file
-#' holds everything [hr_replay_client()] needs, so save a trace to take a run
-#' out of the session that recorded it.
+#' which [hr_effort_log()] lists the raises of a trace read back.
+#' `effort_folded`, written only when there are any, holds the raises of the
+#' traces folded into this one. The file holds everything [hr_replay_client()]
+#' needs, so save a trace to take a run out of the session that recorded it.
 #'
 #' `hr_trace_save()` writes the JSON to a temporary file in the same directory
 #' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an
@@ -97,6 +98,8 @@ trace_save_list <- function(trace) {
   if (!is.na(off)) out$utc_offset <- off
   effort <- effort_state_list(trace)
   if (!is.null(effort)) out$effort_state <- effort
+  folded <- get0("effort_folded", envir = trace, inherits = FALSE)
+  if (length(folded)) out$effort_folded <- folded
   out
 }
 

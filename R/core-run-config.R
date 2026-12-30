@@ -1215,9 +1215,13 @@ hr_config_diff <- function(a, b) {
   vb <- hashed(b)
   nms <- unique(c(names(config_schema()), names(va), names(vb)))
   differ <- nms[!vapply(nms, function(n) identical(va[[n]], vb[[n]]), logical(1))]
-  data.frame(setting = differ,
-             a = vapply(differ, function(n) config_show(va[[n]]), character(1)),
-             b = vapply(differ, function(n) config_show(vb[[n]]), character(1)),
+  a <- vapply(differ, function(n) config_show(va[[n]]), character(1))
+  b <- vapply(differ, function(n) config_show(vb[[n]]), character(1))
+  # Two values that differ and read the same are written out in full.
+  alike <- a == b
+  a[alike] <- vapply(differ[alike], function(n) config_show_full(va[[n]]), character(1))
+  b[alike] <- vapply(differ[alike], function(n) config_show_full(vb[[n]]), character(1))
+  data.frame(setting = differ, a = a, b = b,
              stringsAsFactors = FALSE, row.names = NULL)
 }
 
@@ -1235,6 +1239,24 @@ config_show <- function(v) {
   if (is.null(v)) return("NULL")
   if (is.character(v)) return(paste(v, collapse = ", "))
   paste(format(v, trim = TRUE), collapse = ", ")
+}
+
+#' A setting's value as text with what config_show() leaves out: the names of
+#' a map and every digit of a number.
+#' @noRd
+config_show_full <- function(v) {
+  if (!length(v)) return(config_show(v))
+  parts <- vapply(seq_along(v), function(i) {
+    x <- v[[i]]
+    if (is.list(x)) return(paste0("(", config_show_full(x), ")"))
+    if (!is.double(x)) return(config_show(x))
+    paste(vapply(x, function(d) {
+      s <- format(d, digits = 15, trim = TRUE)
+      if (is.finite(d) && as.numeric(s) != d) format(d, digits = 17, trim = TRUE) else s
+    }, character(1)), collapse = ", ")
+  }, character(1))
+  if (!is.null(names(v))) parts <- paste(names(v), "=", parts)
+  paste(parts, collapse = ", ")
 }
 
 #' The rows of a configuration as a data frame: setting, value, basis,

@@ -170,3 +170,24 @@ test_that("a comparison's token total above the integer range is a number", {
   expect_identical(harnessr:::recipe_cost(list())$tokens_in, 0L)
   expect_identical(harnessr:::recipe_cost(list(step(NA_integer_)))$tokens_in, NA_integer_)
 })
+
+test_that("no part of a report shows the credentials of an address an event holds", {
+  url <- "https://bob:hunter2pw@ex.org/v1?token=abcq1w2e3"
+  tr <- hr_trace()
+  hr_trace_event(tr, "setup", key = "base_url", value = url, source = "argument")
+  hr_trace_event(tr, "policy", action = paste("fetch", url), decision = "deny", rule = "r")
+  hr_trace_event(tr, "tool", name = paste("get", url), call_id = "c1", status = "ok")
+  hr_trace_event(tr, "setup", key = "tools.extra", value = "R/a.R?", source = "argument")
+  hr_call(hr_mock_client(function(m, p) stop("cannot open ", url)), "hi", trace = tr)
+  for (text in c("none", "collapsed")) for (timeline in c(FALSE, TRUE)) {
+    out <- tempfile(fileext = ".html")
+    suppressWarnings(hr_trace_html(tr, out, text = text, timeline = timeline))
+    page <- paste(readLines(out, warn = FALSE), collapse = "\n")
+    unlink(out, expand = FALSE)
+    expect_false(grepl("hunter2pw|abcq1w2e3", page))
+    expect_match(page, "https://ex.org/v1?[query hidden", fixed = TRUE)
+    # What is no address is as it was, and a missing value is still a dash.
+    expect_match(page, "<td>R/a.R?</td>", fixed = TRUE)
+    expect_false(grepl("<td>NA</td>", page, fixed = TRUE))
+  }
+})

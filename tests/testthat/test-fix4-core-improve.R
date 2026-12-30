@@ -259,3 +259,32 @@ test_that("tasks lost to an error are not taken for another study size", {
   runs$status <- "passed"
   expect_false(any(grepl("planned", hr_gate(p, runs)$notes)))
 })
+
+test_that("the gate compares the proposed change as the arm holds it, not as it prints", {
+  check <- function(change, new, old = hr_config("laptop")) {
+    runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+    runs$arm_hash <- ifelse(runs$arm == "new", hr_config_hash(new), hr_config_hash(old))
+    hr_gate(fix4_prop(change = change), runs, arms = list(new = new, old = old))$change_checked
+  }
+  # The value as a person writes it, which hr_config() resolves.
+  for (change in list(list(tools.output_tokens = 1e5), list(tools.output_tokens = 100000L),
+                      list(context.max_tokens = "window"), list(context.max_tokens = Inf),
+                      list(budget.max_usd = 1 / 3),
+                      list(controller.rules = list(bugfix = "p1", docs = "p2")),
+                      list(controller.rules = c(bugfix = "p1", docs = "p2")))) {
+    expect_true(check(change, do.call(hr_config, c(list("laptop"), change))), info = names(change))
+  }
+  # Values that print alike and are not the same.
+  differs <- function(change, ...) {
+    expect_error(check(change, hr_config("laptop", ...)), names(change),
+                 class = "hr_gate_change_differs")
+  }
+  differs(list(controller.rules = list(bugfix = "p1")), controller.rules = list(feature = "p1"))
+  differs(list(budget.max_usd = 2), budget.max_usd = 2.00000001)
+  # What hr_config() does not take is still told as a difference.
+  differs(list(tools.output_tokens = "many"), tools.output_tokens = 1000)
+  differs(list(no.such = 1))
+  # The arm's other settings are not part of the question.
+  expect_error(check(list(repair.rounds = 1), hr_config("laptop", repair.rounds = 1, budget.max_usd = 1)),
+               "budget.max_usd", class = "hr_gate_change_differs")
+})

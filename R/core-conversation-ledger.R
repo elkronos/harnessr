@@ -328,10 +328,19 @@ conv_ledger_block <- function(conv, locked = FALSE) {
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
-#' The form of a block conv_ledger_block() writes, for a replay that undoes it.
+#' The form of a block conv_ledger_block() writes, or of .hr_ledger_emptied, for
+#' a replay that undoes it.
 #' @noRd
-.hr_ledger_block_form <- paste0("^Decisions ledger: what this conversation has settled so far, each item with ",
-                                "the turns it rests on\\.\n(Open questions:\n)?\\[[0-9]+\\] ")
+.hr_ledger_block_form <- paste0("^Decisions ledger: (what this conversation has settled so far, each item with ",
+                                "the turns it rests on\\.\n(Open questions:\n)?\\[[0-9]+\\] |",
+                                "the ledger is now empty\\. The items the message at the restart of this ",
+                                "conversation lists no longer hold\\.$)")
+
+#' What a request carries in place of the ledger when a restart message
+#' holds one and every item of it has been dropped since.
+#' @noRd
+.hr_ledger_emptied <- paste("Decisions ledger: the ledger is now empty. The items the message",
+                            "at the restart of this conversation lists no longer hold.")
 
 #' The ledger block put into a packed request, as one user message just
 #' before the newest turn. Earlier requests' blocks are not kept, so a

@@ -231,3 +231,11 @@ test_that("names on a setting's vector do not stop it being hashed or printed", 
   expect_error(hr_config(controller.rules = c("p", x = "q")), "controller.rules",
                class = "gr_bad_setting")
 })
+
+test_that("diff tells two values apart that would print alike", {
+  d <- hr_config_diff(hr_config(budget.max_usd = 1), hr_config(budget.max_usd = 1.00000001))
+  expect_identical(c(d$a, d$b), c("1", "1.00000001"))
+  d <- hr_config_diff(hr_config(controller.rules = list(docs = "p1")),
+                      hr_config(controller.rules = list(feature = "p1")))
+  expect_identical(c(d$a, d$b), c("docs = p1", "feature = p1"))
+})

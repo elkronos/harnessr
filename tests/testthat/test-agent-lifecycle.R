@@ -486,3 +486,10 @@ test_that("a resumed run holds back no more than it has left", {
   g <- harnessr:::ag_governor_left(cfg, list(spent_usd = 0.2, calls = 1))
   expect_equal(c(g$max_cost_usd, g$reserve_usd, g$max_calls, g$reserve_calls), c(0.8, 0.5, 4, 2))
 })
+
+test_that("a hidden file's name may not leave the repository by backslashes", {
+  for (nm in c("..\\..\\x.R", "tests\\..\\..\\x.R", "\\x.R", "\\\\server\\x.R", "a\\.git\\config")) {
+    expect_error(ag_task(".", "p", hidden = stats::setNames(list("x"), nm)), "relative path",
+                 class = "gr_bad_setting", info = nm)
+  }
+})

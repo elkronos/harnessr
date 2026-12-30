@@ -201,3 +201,30 @@ test_that("in a C locale a call is told by its path and arguments as they are, m
   }
   expect_identical(charToRaw(got[[1]]$sig), charToRaw(got[[2]]$sig))
 })
+
+test_that("state_snapshot keeps a person's own message that opens like a snapshot", {
+  task <- "State of the work so far: the parser is done. Your task: fix the lexer."
+  h <- function(source = NULL) {
+    c(list(c(list(role = "user", content = task), if (!is.null(source)) list(source = source))),
+      fix3_ctx_history(6)[-1])
+  }
+  for (src in list("task", NULL)) {
+    out <- hr_context_apply("state_snapshot", h(src), budget = 300, recent = 1)
+    expect_true(out$changed)
+    text <- vapply(out$messages, function(m) as.character(m$content), "")
+    expect_identical(sum(text == task), 1L)
+    expect_false(any(vapply(out$changes, function(ch) identical(ch$action, "removed"), TRUE)))
+    # The package's own snapshot is still replaced, with its source or, as
+    # in a recording, without: there is only ever one.
+    strip <- function(m) m[setdiff(names(m), "source")]
+    for (again in list(out$messages, lapply(out$messages, strip))) {
+      again <- c(again, fix3_ctx_history(4)[-1])
+      two <- hr_context_apply("state_snapshot", again, budget = 300, recent = 1)
+      text <- vapply(two$messages, function(m) as.character(m$content), "")
+      expect_identical(sum(startsWith(text, "State of the work so far:\n- ")), 1L)
+      expect_identical(sum(text == task), 1L)
+    }
+  }
+  # A replay reads recorded prompts, which carry no source.
+  expect_false(harnessr:::ctx_replay_is_artifact(list(role = "user", content = task), first = TRUE))
+})

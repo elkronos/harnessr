@@ -307,7 +307,8 @@ check_actor <- function(value, where = "hr_options(actor = )") {
 #' The options in force, as a trace records them.
 #'
 #' Header values can hold credentials (an `api-key` header is one), so only
-#' their names are kept.
+#' their names are kept. So can the address: it is kept without a user name
+#' and password, and its query as a fingerprint (stored_url()).
 #' @noRd
 config_snapshot <- function() {
   opts <- hr_options()
@@ -320,6 +321,9 @@ config_snapshot <- function() {
   if (is.function(opts[["on_overflow", exact = TRUE]])) opts["on_overflow"] <- list("<function>")
   h <- opts[["api_headers", exact = TRUE]]
   if (length(h)) opts["api_headers"] <- list(stats::setNames(rep("<set>", length(h)), names(h)))
+  if (is.character(opts[["api_base", exact = TRUE]])) {
+    opts["api_base"] <- list(stored_url(opts[["api_base", exact = TRUE]]))
+  }
   list(options = opts, r_version = R.version$version.string)
 }
 
@@ -738,6 +742,7 @@ trace_fold <- function(parent, child) {
     if (!is_nonblank(as_chr1(st$recipe, NA_character_)) && is_nonblank(rec)) st$recipe <- rec
     st
   }))
+  effort_fold(parent, child)
   parent$calls <- parent$calls + child$calls
   parent$cached <- (parent$cached %||% 0L) + (child$cached %||% 0L)
   parent$tokens_in <- token_count_add(parent$tokens_in, child$tokens_in)

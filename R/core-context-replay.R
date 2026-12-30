@@ -15,7 +15,8 @@
 #'
 #' A constraint may run over several lines, so a restatement is known by its
 #' first two, but in the `first` prompt only by its whole form: nothing was
-#' compacted yet, and such a message is more likely a person's own. What
+#' compacted yet, and such a message is more likely a person's own. A
+#' snapshot is known by its whole form in every prompt. What
 #' hr_conversation() writes is known by its fixed text, beside the functions
 #' that write it, and only after the `first` prompt.
 #' @noRd
@@ -23,7 +24,7 @@ ctx_replay_is_artifact <- function(m, first = FALSE) {
   txt <- as_chr1(m$content, "")
   (if (first) context_constraints_form(txt) else startsWith(txt, paste0(.hr_constraints_prefix, "\n- "))) ||
     startsWith(txt, .hr_summary_prefix) ||
-    startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix) ||
+    context_snapshot_form(txt) || startsWith(txt, .hr_cleared_prefix) ||
     # By bytes, since a tool's output may be no valid text.
     (!first && any(vapply(ctx_replay_conversation_forms(), grepl, NA, x = txt, perl = TRUE, useBytes = TRUE)))
 }

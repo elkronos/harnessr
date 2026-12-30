@@ -141,6 +141,15 @@ report_url <- function(x) {
   out
 }
 
+#' A web address as a trace keeps it: without its user name and password, and
+#' with its query as the fingerprint report_url() gives. That follows a space
+#' in place of the "?", so report_url() and this function leave a kept address
+#' as it is. An address with neither is unchanged.
+#' @noRd
+stored_url <- function(x) {
+  sub("?[query hidden ", " [query hidden ", report_url(x), fixed = TRUE)
+}
+
 #' A web address in running text, as a Perl regular expression. Its parts:
 #' * `end`, what closes an address: an angle bracket, or a quote that no
 #'   letter or digit follows, with the backslashes JSON text puts before one;
