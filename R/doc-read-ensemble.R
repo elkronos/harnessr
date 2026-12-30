@@ -99,8 +99,9 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   cut <- as.integer(sum(vapply(results[usable], member_cut, numeric(1))))
   # The chunks a member put in front of the model, which is what a citation in
   # its answer, or in the adjudication of it, is checked against. A reader that
-  # did not say (new_answer(chunks_sent =)) sent at least what it used.
-  member_sent <- function(r) attr(r, "chunks_sent", exact = TRUE) %||% r$chunks_used
+  # did not say (new_answer(chunks_sent =)), or left some out, sent at least
+  # what it used.
+  member_sent <- function(r) union(attr(r, "chunks_sent", exact = TRUE), r$chunks_used)
   # Members whose reply was a premise verdict: their answer is the correction,
   # and only the field says it is one.
   flagged <- isTRUE(spec$premise) & vapply(results, premise_flagged, logical(1)) & usable

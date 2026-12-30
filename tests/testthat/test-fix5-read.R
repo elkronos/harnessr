@@ -377,3 +377,45 @@ test_that("an ensemble judges citations by the chunks its members sent", {
   expect_identical(b$notes$cited_unknown, 5L)
   expect_true(b$partial)
 })
+
+test_that("a chunk that only preview's re-read sent is a chunk it sent", {
+  local_registries()
+  for (nm in c("silent", "left")) local({
+    who <- nm
+    gr_register_reader(who, function(chunks, question, client, spec, trace) {
+      if (who == "silent") return(new_answer("NOT_IN_DOCUMENT", who, question, integer(0), trace))
+      new_answer("45.2 million [chunk 2].", who, question, 2L, trace, chunks_sent = 2:3)
+    }, signature = paste0(who, "|1|none"), cost_calls = "0", description = who)
+  })
+  # Uses a chunk that its own list of what it sent leaves out.
+  gr_register_reader("forgets", function(chunks, question, client, spec, trace) {
+    new_answer("45.2 million.", "forgets", question, 1L, trace, chunks_sent = 3L)
+  }, signature = "forgets|1|none", cost_calls = "0", description = "leaves out a chunk")
+  ch <- new_chunks(paste("Paragraph", 1:3, "says something of its own."), "precomputed",
+                   gr_segment_spec(max_tokens = 32L), section = c("One", "Two", "Three"))
+  # The plan skips section 1 and the two skims find nothing, so the re-read is
+  # the first request to show chunk 1.
+  read <- function(reader, answer = "45.2 million [chunk 1].", ...) {
+    client <- hr_mock_client(function(messages, params) {
+      said <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = "\n")
+      if (grepl("You plan how to read a document", said, fixed = TRUE)) {
+        return(preview_plan_json(c("skip", "skim", "skim")))
+      }
+      if (grepl("extract evidence, not answers", said, fixed = TRUE)) return("NONE")
+      answer
+    })
+    quiet(gr_read(ch, "What was revenue?", client,
+                  gr_read_spec(reader, reread_on = "not_found", cite = TRUE, ...)))
+  }
+  a <- read("preview")
+  expect_identical(a$notes$plan$treatment, c("skip", "skim", "skim"))
+  expect_true(1L %in% a$chunks_used)
+  expect_null(a$notes$cited_unknown)
+  for (members in list(c("preview", "silent"), c("preview", "left"), c("forgets", "left"))) {
+    b <- read("ensemble", members = members)
+    expect_true(1L %in% b$chunks_used)
+    expect_null(b$notes$cited_unknown, label = paste(members, collapse = " and "))
+  }
+  # One that no request showed is still caught.
+  expect_identical(read("preview", "45.2 million [chunk 9].")$notes$cited_unknown, 9L)
+})

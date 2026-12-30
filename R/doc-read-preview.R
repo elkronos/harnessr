@@ -542,7 +542,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
       return(preview_reread_answer(rr, d, question, trace, spec, n_units, plan_tab, treat,
                                    demoted, failed, degraded, skipped_rows, truncated,
                                    ev_dropped, extra[setdiff(names(extra), "reread")],
-                                   unique(c(sent, rr$sent))))
+                                   sent))
     }
     if (!is.null(rr)) sent <- unique(c(sent, rr$sent))
     if (!is.null(rr$res)) {
@@ -629,7 +629,8 @@ preview_reread_answer <- function(rr, d, question, trace, spec, n_units, plan_ta
   sub <- d[rr$rows, , drop = FALSE]
   cut <- as.integer(reply_partial(rr$res))
   ans <- new_answer(rr$text, "preview", question, sub$chunk_id, trace, premise = rr$premise,
-             chunks_sent = sent,
+             # `sent` is what was shown before the re-read, which showed more.
+             chunks_sent = unique(c(sent, rr$sent)),
              evidence = evidence_table(sub$chunk_id, reader_source_text(sub), sub$page,
                                        sub$section, kind = "verbatim"),
              partial = rr$dropped > 0L || failed > 0L || degraded || truncated > 0L ||
