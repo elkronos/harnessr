@@ -56,3 +56,20 @@ test_that("a chunk's table rows count the rows it opens with as overlap", {
     expect_true(all(span$opens <= span$first))
   }
 })
+
+test_that("overlap keeps the line breaks of the rows it is taken from", {
+  got <- fix5_drugs()
+  body <- paste(got$blocks$text, collapse = "\n\n")
+  # Each chunk, its overlap included, stands in the document as written.
+  for (x in got$chunks$text) expect_true(grepl(x, body, fixed = TRUE), label = x)
+  list_text <- "- first item here\n- second item here\n- third item here"
+  expect_identical(tail_by_tokens(list_text, 13), "- second item here\n- third item here")
+  # Sentences too, with their own spacing, and a letter that is not ASCII.
+  text <- "One is here. Two is \u00e9t\u00e9.\n\n  Three is there. "
+  tail <- tail_by_tokens(text, hr_count_tokens("Two is \u00e9t\u00e9.\n\n  Three is there."))
+  expect_identical(tail, "Two is \u00e9t\u00e9.\n\n  Three is there.")
+  # Never over what was asked for, with a tokenizer that counts spaces too.
+  withr::defer(hr_set_tokenizer("heuristic"))
+  hr_set_tokenizer("chars")
+  for (n in 1:12) for (x in c(list_text, text)) expect_lte(hr_count_tokens(tail_by_tokens(x, n)), n)
+})

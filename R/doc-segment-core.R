@@ -716,28 +716,41 @@ split_by_budget <- function(units, joiner, max_tokens) {
 #' search found no word that fitted and returned "", so overlap silently did
 #' nothing for those scripts. Latin text keeps whole words: a word longer than
 #' the whole overlap is carried as nothing rather than as a fragment.
+#'
+#' The sentences and words say only where to cut. What is returned, and
+#' measured, is the end of `text` as it is written: joined again with spaces,
+#' two table rows or list items came out as one line.
 #' @noRd
 tail_by_tokens <- function(text, n) {
   text <- as_chr1(text)
   n <- as.integer(clamp(n, 0, Inf))
   if (n <= 0L || !nzchar(text)) return("")
   if (hr_count_tokens(text) <= n) return(text)
+  w <- words_of(text)
+  if (!length(w)) return("")
+  # The end of `text` that holds its last `width` bytes other than spaces,
+  # which are the same however the pieces were split.
+  bytes <- charToRaw(text)
+  runs <- source_runs(text)
+  at <- function(k) k + runs$shift[findInterval(k, runs$at)]
+  end_of <- function(width) {
+    out <- rawToChar(bytes[at(runs$size - width + 1L):at(runs$size)])
+    Encoding(out) <- Encoding(text)
+    out
+  }
   s <- sentences_of(text)
   if (length(s) > 1L) {
-    tight <- tight_units(text, s)
     acc <- ""
-    for (k in rev(seq_along(s))) {
-      ix <- k:length(s)
-      cand <- join_units(s[ix], tight[ix], " ")
+    for (width in cumsum(rev(source_width(s)))) {
+      cand <- end_of(width)
       if (hr_count_tokens(cand) > n) break
       acc <- cand
     }
     if (nzchar(acc)) return(acc)
   }
-  w <- words_of(text)
-  lo <- longest_fit(length(w), function(m)
-    hr_count_tokens(paste(utils::tail(w, m), collapse = " ")) <= n)
-  if (lo > 0L) return(paste(utils::tail(w, lo), collapse = " "))
+  widths <- cumsum(rev(source_width(w)))
+  lo <- longest_fit(length(w), function(m) hr_count_tokens(end_of(widths[m])) <= n)
+  if (lo > 0L) return(end_of(widths[lo]))
   last <- mark_utf8(w[length(w)])
   if (length(w) > 1L && !grepl(.gr_unspaced_script, last, perl = TRUE)) return("")
   ch <- strsplit(last, "", fixed = TRUE)[[1]]

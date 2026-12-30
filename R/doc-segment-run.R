@@ -13,7 +13,8 @@
 #'   lost to both chunks. Honoured by every segmenter except `page` (a page is
 #'   the unit) and `proposition` (propositions are already self-contained).
 #'   It is cut at sentences, then words; text written without spaces (Chinese,
-#'   Japanese, Thai) is cut by characters. A chunk's page, section and block
+#'   Japanese, Thai) is cut by characters. Its line breaks are kept, so table
+#'   rows and list items stay apart. A chunk's page, section and block
 #'   count the overlap it opens with, so one that carries a sentence from the
 #'   page before reports `NA` rather than the page it goes on to.
 #' @param min_tokens A chunk smaller than this is merged **backward** into the
