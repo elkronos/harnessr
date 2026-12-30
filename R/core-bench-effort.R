@@ -110,7 +110,8 @@ hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
     gr_abort(sprintf("`candidate` must be one of the benchmark's arms: %s.",
                      paste(arms, collapse = ", ")), class = "gr_bad_setting")
   }
-  comparators <- comparators %||% setdiff(arms, candidate)
+  # Named twice, one would be tested twice and Holm's procedure would count both.
+  comparators <- unique(comparators %||% setdiff(arms, candidate))
   bad <- setdiff(comparators, arms)
   if (!length(comparators) || length(bad) || candidate %in% comparators) {
     gr_abort("`comparators` must name other arms of the benchmark.", class = "gr_bad_setting")
