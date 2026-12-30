@@ -59,6 +59,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   tasks <- exp_tasks(tasks)
   exp_check_run_usd(run_usd, names(tasks))
+  exp_check_clusters(tasks)
   exp_check_tags(tasks)
   exp_check_case(names(arms), names(tasks))
   exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
@@ -119,7 +120,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   p <- p_disc %||% pilot$p_disc_design %||% NA_real_
   in_cluster <- vapply(names(tasks), function(id) {
-    exp_cluster_or_task(as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id), id)
+    exp_cluster_or_task(exp_task_field(tasks[[id]], "cluster") %||% id, id)
   }, "")
   clusters <- length(unique(in_cluster))
   k <- max(1L, length(arms) - 1L - length(unique(reruns)))

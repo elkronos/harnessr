@@ -350,3 +350,48 @@ test_that("an input change keeps a completed sibling and stops the next batch", 
   expect_identical(resumed$task, "second")
   expect_equal(nrow(run(2L, cap = 2)), 3L)
 })
+
+test_that("a task's cluster, group and tags may be numbers or factors", {
+  tasks <- list(t1 = list(cluster = 1, size = 100000, family = factor("x"), tags = c(2, 1)),
+                t2 = list(cluster = 1L, size = 100000L),
+                t3 = list(cluster = factor("2", levels = c("9", "2")), tags = factor("a")),
+                t4 = list(cluster = NA))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  out <- hr_experiment(list(a = list()), tasks, runner, withr::local_tempdir(), seeds = 1L)
+  expect_identical(out$cluster, c("1", "1", "2", "t4"))
+  expect_identical(out$size, c("100000", "100000", NA, NA))
+  expect_identical(out$family, c("x", NA, NA, NA))
+  expect_identical(out$tags, c("1;2", NA, "a", NA))
+  expect_identical(hr_experiment_preview(list(a = list()), tasks, seeds = 1L)$clusters, 3L)
+})
+
+test_that("a cluster of several values, or a factor tag with a semicolon, is refused", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  d <- withr::local_tempdir()
+  for (task in list(list(cluster = c("a", "b")), list(cluster = list("a", 1)),
+                    list(tags = factor("a;b")))) {
+    expect_error(hr_experiment(list(a = list()), list(t = task), runner, d, seeds = 1L),
+                 class = "gr_bad_setting")
+    expect_error(hr_experiment_preview(list(a = list()), list(t = task), seeds = 1L),
+                 class = "gr_bad_setting")
+  }
+})
+
+test_that("a folder that recorded a numeric cluster as the task's id is put right when resumed", {
+  d <- withr::local_tempdir()
+  tasks <- list(t1 = list(cluster = 7), t2 = list(cluster = 7), t3 = list(cluster = "t3"))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  run <- function(seeds) hr_experiment(list(a = list()), tasks, runner, d, seeds = seeds)
+  run(1L)
+  # As an earlier version left it: the task's id in each line, no clusters in the manifest.
+  f <- file.path(d, "results.jsonl")
+  lines <- readLines(f)
+  lines <- sub("\"cluster\":\"7\"", "\"cluster\":\"t1\"", lines, fixed = TRUE)
+  lines[2L] <- sub("\"cluster\":\"t1\"", "\"cluster\":\"t2\"", lines[2L], fixed = TRUE)
+  writeLines(lines, f)
+  mf <- jsonlite::fromJSON(file.path(d, "experiment.json"), simplifyVector = FALSE)
+  mf$clusters <- NULL
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), file.path(d, "experiment.json"))
+  expect_identical(hr_experiment_read(d)$cluster, c("t1", "t2", "t3"))
+  expect_identical(run(1:2)$cluster, rep(c("7", "7", "t3"), 2L))
+})

@@ -694,3 +694,42 @@ test_that("a question's field given twice is refused", {
                                                   question = "two?", answers = "a", quote = "a")),
                "'question'", class = "gr_bad_setting")
 })
+
+test_that("a reading set keeps a cluster, kind and place given as a number", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  sp <- reading_specs()
+  sp[[1]]$cluster <- 1
+  sp[[1]]$where <- 3L
+  sp[[2]]$cluster <- factor("b")
+  set <- gr_reading_set(sp, "s", root)
+  expect_identical(vapply(set$specs, function(s) s$cluster, ""), c("1", "b"))
+  expect_identical(set$specs[[1]]$where, "3")
+  expect_identical(gr_reading_tasks(set, root)$units$cluster, "1")
+  text <- sp
+  text[[1]]$cluster <- "1"
+  text[[1]]$where <- "3"
+  text[[2]]$cluster <- "b"
+  expect_identical(gr_reading_set(text, "s", root)$version, set$version)
+  sp[[1]]$cluster <- 1:2
+  expect_error(gr_reading_set(sp, "s", root), "one value", class = "gr_bad_setting")
+})
+
+test_that("an experiment on a set whose numeric cluster was left out goes on", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  d <- withr::local_tempdir()
+  sp <- reading_specs()
+  run <- function(sp, seeds) {
+    tasks <- gr_reading_tasks(gr_reading_set(sp, "s", root), root)
+    hr_experiment(list(a = list()), tasks, function(arm, task, seed, run_dir) list(correct = TRUE),
+                  d, seeds = seeds)
+  }
+  # Without a cluster is what an earlier version made of a number.
+  run(sp, 1L)
+  sp[[1]]$cluster <- 1
+  expect_equal(nrow(run(sp, 1:2)), 4L)
+  # The same cluster as text was never left out, so there it is another task.
+  sp[[1]]$cluster <- "1"
+  expect_error(run(sp, 1:2), class = "hr_experiment_changed")
+})
