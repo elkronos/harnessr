@@ -932,3 +932,18 @@ test_that("a filled extraction sheet is kept when the fields have changed, model
   labels_fill(path, size = c("12", ""))
   expect_error(write_x("arm"), class = "gr_bad_setting")
 })
+
+test_that("a field name that reads back as a model column is refused when the sheet is written", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"))
+  expect_error(gr_label_sheet("extraction", items, fields = c("model_type", "n")), "model_type",
+               class = "gr_bad_setting")
+  expect_error(gr_label_sheet("extraction", items,
+                              fields = gr_fields(model_type = gr_field("Type", type = "string"))),
+               class = "gr_bad_setting")
+  expect_no_error(gr_label_sheet("extraction", items, fields = c("model", "n")))
+  # A sheet already written with one still reads, with `fields`.
+  old <- data.frame(item_id = c("x-1", "x-2"), document = items$document,
+                    model_type = c("logit", "probit"), n = c("1", "2"))
+  lab <- quiet(gr_read_labels(old, "extraction", fields = c("model_type", "n")))
+  expect_identical(lab$model_type, c("logit", "probit"))
+})

@@ -204,7 +204,8 @@
 #'   least 1, or their ids as a character vector; see "Several reviewers".
 #' @param fields For `kind = "extraction"`, the fields: names, a [gr_fields()]
 #'   schema or a [gr_protocol()]. A schema's descriptions and allowed values
-#'   go into the instructions.
+#'   go into the instructions. A field may not be named like one of the
+#'   sheet's own columns, nor start with `model_`.
 #' @param rubric For `kind = "judge"`: `NULL` for pass or fail, or an
 #'   [hr_rubric()] whose levels and text the sheet uses; see "Judge sheets
 #'   with a rubric".
@@ -913,6 +914,9 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
                             "answerable", "answer", "quote", "correct", "human_decision",
                             "human_note", "verdict", "preferred", "shown_first",
                             .gr_pairwise_cols, ".sheet", ".row"))
+  # Nor does it take a `model_` column. A sheet already written with such a
+  # field can still be read by naming it in `fields`.
+  if (need_fields) clash <- union(clash, nms[startsWith(nms, "model_")])
   if (length(clash)) {
     gr_abort(sprintf("Field name(s) %s clash with the sheet's own columns.",
                      paste(sprintf("'%s'", clash), collapse = ", ")), class = "gr_bad_setting")
