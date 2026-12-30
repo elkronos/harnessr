@@ -270,7 +270,8 @@ report_inputs <- function(x) {
   # list(baseline = "a.json", treatment = "b.json"): a parsed trace has
   # `steps` and `run_id`, and holds more than strings.
   all_traces <- is.list(x) && all(vapply(x, inherits, logical(1), "gr_trace"))
-  all_paths <- is.list(x) && is.null(x$steps) && is.null(x$run_id) &&
+  all_paths <- is.list(x) && is.null(x[["steps", exact = TRUE]]) &&
+    is.null(x[["run_id", exact = TRUE]]) &&
     all(vapply(x, function(v) {
       inherits(v, "gr_trace") || (is.character(v) && length(v) == 1L)
     }, logical(1)))
