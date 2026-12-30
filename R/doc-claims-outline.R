@@ -225,7 +225,9 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
     list(role = "system", content = .gr_prompts$outline_system),
     list(role = "user", content = paste0("Review question: ", question)),
     list(role = "user", content = paste0("<claims>\n", listed, "\n</claims>")),
-    list(role = "user", content = sprintf("Use at most %d sections.", as.integer(max_sections))))
+    # Held at the largest integer: past it, as.integer() gives NA.
+    list(role = "user", content = sprintf("Use at most %d sections.",
+                                          as.integer(min(max_sections, .Machine$integer.max)))))
   res <- gr_call_json(client, msgs, schema = .gr_outline_schema, schema_name = "outline",
                       model = spec$model, max_output = spec$max_answer_tokens,
                       temperature = spec$temperature, trace = trace, label = "outline.derive",

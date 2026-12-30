@@ -98,3 +98,22 @@ test_that("gr_route_calibrate() goes on after an update when `changed` says so",
   expect_identical(go(changed = "allow")$table, first$table)
   expect_error(go(changed = "ignore"), "`changed`", class = "gr_bad_setting")
 })
+
+test_that("the pairing check runs every task when asked for more than there are", {
+  checked <- function(n) {
+    seen <- character(0)
+    local_mocked_bindings(ag_runner_build = function(...) {
+      function(arm, task, seed, run_dir) {
+        if (basename(dirname(dirname(run_dir))) == "pairing") seen <<- c(seen, basename(dirname(run_dir)))
+        list(correct = TRUE, status = "passed", spent_usd = 0.01)
+      }
+    })
+    tasks <- lapply(c("t1", "t2", "t3"), function(id) ag_task(tempdir(), "Make f add one.", test = "true", id = id))
+    dir <- withr::local_tempdir()
+    suppressWarnings(ag_calibrate(hr_mock_client(), "mock-model", tasks, grid = list(repair.rounds = 1L),
+                                  dir = dir, max_usd = 50, seeds = 1L, min_runs = 2, pairing_tasks = n))
+    sort(seen)
+  }
+  expect_identical(checked(3e9), c("t1", "t2", "t3"))
+  expect_identical(checked(2), c("t1", "t2"))
+})

@@ -807,3 +807,19 @@ test_that("a moderator of 'Not reported.' is a study that does not report it", {
   expect_identical(harnessr:::moderator_split(used, "design", 1L, 4L),
                    "the table does not report it for any supporting study")
 })
+
+test_that("a section limit past the integer range is sent as a number", {
+  f <- outline_fixture('{"sections":[{"heading":"A","brief":"all","claims":[1,2,3],"rationale":null}]}')
+  asked <- function(n) {
+    sent <- NULL
+    cl <- hr_mock_client(function(messages, params) {
+      sent <<- messages[[length(messages)]]$content
+      '{"sections":[{"heading":"A","brief":"all","claims":[1,2,3],"rationale":null}]}'
+    })
+    expect_no_warning(o <- suppressMessages(gr_outline(f$claims, client = cl, max_sections = n)))
+    expect_true("A" %in% names(o))
+    sent
+  }
+  expect_identical(asked(3e9), "Use at most 2147483647 sections.")
+  expect_identical(asked(2.7), "Use at most 2 sections.")
+})

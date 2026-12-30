@@ -303,7 +303,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                      dir, format(round(spent_failed, 4)), format(max_usd)),
              "ag_pairing_not_run")
   }
-  pt <- tasks[seq_len(min(as.integer(pairing_tasks), length(tasks)))]
+  pt <- tasks[seq_len(as.integer(min(pairing_tasks, length(tasks))))]
   pairing <- ag_calibrate_quiet(hr_experiment(list(pairing = base), pt, runner,
                                               file.path(dir, "pairing"), seeds = 1L,
                                               max_usd = max_usd - spent_failed,
