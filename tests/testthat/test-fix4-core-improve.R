@@ -312,3 +312,28 @@ test_that("a seed or a task id held as a double is the same as one held as an in
                   search_tasks = "100000", max_usd = 1000)
   expect_error(hr_gate(p, runs), "100000", class = "hr_gate_not_heldout")
 })
+
+test_that("the budget holds every arm of the experiment, and the record is of the two arms", {
+  p <- hr_propose("p", hr_contrast("new", "old", margin = 0.1, cost_test = FALSE), change = "words",
+                  hypothesis = "h", search_tasks = "s1", max_usd = 5)
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  other <- runs[runs$arm == "old", ]
+  other$arm <- "third"
+  two <- hr_gate(p, runs)
+  expect_false("spent_usd_all" %in% names(two))
+  other$spent_usd <- 100
+  expect_error(hr_gate(p, rbind(runs, other)), "over all its arms", class = "hr_gate_over_budget")
+  other$spent_usd <- 0.1
+  g <- hr_gate(p, rbind(runs, other))
+  expect_equal(g$spent_usd_all, 4.8)
+  same <- setdiff(names(two), c("decided_at", "hash"))
+  expect_identical(unclass(g)[same], unclass(two)[same])
+  # A run of another arm with no known cost leaves the budget unchecked.
+  other$spent_usd[1:3] <- NA
+  g <- hr_gate(p, rbind(runs, other))
+  expect_false(g$budget_checked)
+  expect_identical(g$spend_unknown, 0L)
+  expect_match(g$notes, "3 of 40 run\\(s\\) of the other arms do not say what they cost", all = FALSE)
+  other$spent_usd[1] <- Inf
+  expect_error(hr_gate(p, rbind(runs, other)), class = "hr_gate_over_budget")
+})

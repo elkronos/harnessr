@@ -29,7 +29,8 @@
 #' @param hypothesis One sentence: what the change should do, and why.
 #' @param search_tasks The ids of the tasks the change was found or tuned
 #'   on. The gate's experiment may not use any of them.
-#' @param max_usd The most the gate's experiment may spend, in US dollars.
+#' @param max_usd The most the gate's experiment may spend, in US dollars, all
+#'   its arms counted.
 #'   Size it to the one study you plan: spending in the same folder adds up,
 #'   so a tight budget also stops a study from being extended until it passes.
 #' @param signoff_rule An [hr_signoff_rule()] that may sign the gate instead
@@ -333,9 +334,11 @@ print.hr_proposal <- function(x, ...) {
 #'   `interval` (`"t"`, `"t, widened"` or `"exact"`), `tasks`, `clusters`, `margin`, `cost`
 #'   (mean cost per run of each arm, over the runs that say what they cost;
 #'   `NA` for an arm with none), `spent_usd` (the sum over the same runs),
-#'   `budget_checked` (whether every run said what it cost, so the spend
-#'   could be held against the proposal's `max_usd`), `spend_unknown` (how
-#'   many did not), `registration_checked` (whether every
+#'   `spent_usd_all` (only when the experiment has other arms: the sum over
+#'   all of them, which is held against the proposal's `max_usd`),
+#'   `budget_checked` (whether every run, other arms' included, said what it
+#'   cost, so the spend could be held against `max_usd`), `spend_unknown` (how
+#'   many of the two arms' runs did not), `registration_checked` (whether every
 #'   run carried a start time that could be compared with the proposal's),
 #'   `runs_unstamped`, `heldout_checked` (`FALSE` when the proposal lists no
 #'   `search_tasks`, so nothing shows the tasks are new to the change),
@@ -402,7 +405,10 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
     gr_abort(sprintf("The experiment has no runs of arm(s) %s.", paste(missing_arms, collapse = ", ")),
              class = "gr_bad_setting")
   }
-  runs <- runs[runs$arm %in% c(ct$new, ct$reference), , drop = FALSE]
+  # The budget is the experiment's, so its other arms' spend counts as well.
+  mine <- runs$arm %in% c(ct$new, ct$reference)
+  raw <- runs$spent_usd
+  runs <- runs[mine, , drop = FALSE]
   change_checked <- improve_check_change(proposal, arms, runs)
   unstamped <- improve_check_registered(runs[["started"]], proposal$registered_at, nrow(runs))
   reused <- intersect(unique(runs$task), proposal$search_tasks)
@@ -424,10 +430,9 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   # that the budget could not be checked.
   # A factor is read by its labels, not its level codes; a column that is
   # neither numbers nor text (a logical, a list) says nothing about cost.
-  raw <- runs$spent_usd
   if (is.factor(raw)) raw <- as.character(raw)
-  usd <- if (is.numeric(raw) || is.character(raw)) suppressWarnings(as.numeric(raw)) else rep(NA_real_, nrow(runs))
-  if (length(usd) != nrow(runs)) usd <- rep(NA_real_, nrow(runs))
+  usd <- if (is.numeric(raw) || is.character(raw)) suppressWarnings(as.numeric(raw)) else rep(NA_real_, length(mine))
+  if (length(usd) != length(mine)) usd <- rep(NA_real_, length(mine))
   # An infinite spend is not unknown: it is more than any budget allows.
   if (any(is.infinite(usd) & usd > 0)) {
     gr_abort("A run's `spent_usd` is infinite, more than the proposal allowed.",
@@ -435,13 +440,20 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   }
   unknown <- !is.finite(usd) | usd < 0
   usd[unknown] <- NA_real_
-  spend_unknown <- sum(unknown)
-  spent <- sum(usd, na.rm = TRUE)
-  if (spent > proposal$max_usd + 1e-9) {
-    gr_abort(sprintf("The experiment spent %s US dollars, more than the %s the proposal allowed.",
-                     format(signif(spent, 4)), format(proposal$max_usd)),
+  spent_all <- sum(usd, na.rm = TRUE)
+  if (spent_all > proposal$max_usd + 1e-9) {
+    gr_abort(sprintf("The experiment spent %s US dollars%s, more than the %s the proposal allowed.%s",
+                     format(signif(spent_all, 4)), if (all(mine)) "" else " over all its arms",
+                     format(proposal$max_usd),
+                     if (all(mine)) "" else paste(" Arms made for another proposal can be left out:",
+                                                  "give the rows of this contrast's two arms.")),
              class = c("hr_gate_over_budget", "gr_bad_setting"))
   }
+  others_unknown <- sum(unknown[!mine])
+  usd <- usd[mine]
+  unknown <- unknown[mine]
+  spend_unknown <- sum(unknown)
+  spent <- sum(usd, na.rm = TRUE)
   # A run that ended in an error, or that a budget stopped, was not scored on
   # what the arm can do. Counted as wrong under both arms it adds a difference
   # of exactly 0 and pulls the interval toward the margin, so unless the caller
@@ -653,6 +665,10 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
     notes <- c(notes, sprintf(paste0("%d of %d run(s) do not say what they cost, so the gate could ",
                                      "not check the proposal's budget"), spend_unknown, nrow(runs)))
   }
+  if (others_unknown > 0L) {
+    notes <- c(notes, sprintf(paste0("%d of %d run(s) of the other arms do not say what they cost, so the ",
+                                     "gate could not check the proposal's budget"), others_unknown, sum(!mine)))
+  }
   arm_cost <- function(arm) {
     x <- usd[runs$arm == arm & !unknown]
     if (length(x)) mean(x) else NA_real_
@@ -708,7 +724,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               estimate = est, lower = lower, upper = upper, conf = conf, min_width = min_width,
               interval = if (exact) "exact" else if (widened) "t, widened" else "t", tasks = n,
               clusters = C, margin = ct$margin, cost = cost, spent_usd = spent,
-              budget_checked = spend_unknown == 0L, spend_unknown = spend_unknown,
+              budget_checked = spend_unknown == 0L && others_unknown == 0L, spend_unknown = spend_unknown,
               registration_checked = unstamped == 0L, runs_unstamped = unstamped,
               heldout_checked = heldout_checked, change_checked = change_checked,
               caps = caps,
@@ -719,6 +735,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
               errors = errors, notes = notes,
               proposal = proposal$name, proposal_hash = proposal$hash,
               decided_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
+  # Only with other arms, so a gate on two keeps its record.
+  if (!all(mine)) out$spent_usd_all <- spent_all
   # Only when asked for, so a gate that was not keeps its record.
   if (!is.null(capped)) out$capped <- capped
   if (!is.null(planned)) out$planned_tasks <- planned
