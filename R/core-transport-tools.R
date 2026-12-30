@@ -49,6 +49,7 @@ hr_tool <- function(name, description, parameters = NULL) {
     gr_abort("A tool's `parameters` must be a JSON schema given as a named list.",
              class = "gr_bad_setting")
   }
+  refuse_repeats(parameters, "in the tool's `parameters`", deep = TRUE)
   structure(list(name = name, description = mark_utf8(as_chr1(description)),
                  parameters = parameters), class = "hr_tool")
 }

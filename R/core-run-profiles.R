@@ -74,6 +74,7 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
     by <- signed$by
   }
   profile_check_values(values)
+  refuse_repeats(evidence, "in `evidence`")
   # By exact name: `$` would read `quality_loss_upper` for a missing `quality_loss`.
   loss <- evidence[["quality_loss", exact = TRUE]]
   if (!is.null(loss) && (!is.numeric(loss) || length(loss) != 1L || is.na(loss) ||

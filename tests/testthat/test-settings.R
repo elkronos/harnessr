@@ -715,3 +715,11 @@ test_that("a reader's or a segmenter's own setting given twice is refused", {
                class = "gr_bad_setting")
   expect_identical(gr_read_spec("retrieve", my_field = 1)$my_field, 1)
 })
+
+test_that("a cleaner's option and a part of a recipe given twice are refused", {
+  expect_error(gr_clean("text", opts = list(references_after = 0.1, references_after = 0.9)),
+               "'references_after'", class = "gr_bad_setting")
+  expect_error(harnessr:::as_recipe(list(read = "retrieve", read = "map_reduce")), "'read'",
+               class = "gr_bad_setting")
+  expect_identical(harnessr:::as_recipe(list(read = "retrieve"))$read$reader, "retrieve")
+})

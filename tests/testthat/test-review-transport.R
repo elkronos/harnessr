@@ -927,3 +927,15 @@ test_that("a request field given twice is refused, in a call and in a client", {
   expect_identical(hr_client(extra_body = ok)$extra_body, ok)
   expect_true(hr_call(hr_mock_client("ok"), "x", seed = 1, top_p = 0.5)$ok)
 })
+
+test_that("a field given twice in a message, a schema or a tool is refused", {
+  cl <- hr_mock_client("ok")
+  expect_error(hr_call(cl, list(list(role = "user", content = "a", content = "b"))), "'content'",
+               class = "gr_bad_setting")
+  twice <- list(type = "object", properties = list(a = list(type = "string"), a = list(type = "number")))
+  expect_error(hr_call(cl, "x", schema = twice), "'properties.a'", class = "gr_bad_setting")
+  expect_error(hr_tool("t", "d", twice), "'properties.a'", class = "gr_bad_setting")
+  # Two properties may have a field of the same name.
+  once <- list(type = "object", properties = list(a = list(type = "string"), b = list(type = "string")))
+  expect_identical(hr_tool("t", "d", once)$parameters, once)
+})

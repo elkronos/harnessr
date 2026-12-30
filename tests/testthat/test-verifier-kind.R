@@ -115,3 +115,8 @@ test_that("hr_tests_verdict judges a test run wherever it ran", {
                                          counts = c(pass = 3L, fail = 0L)))$status, "error")
   expect_error(hr_tests_verdict("x"), class = "gr_bad_setting")
 })
+
+test_that("a verifier's context takes each name once", {
+  expect_error(hr_verify("quote", list(quote = "a", source = "a"), list(match = "words", match = "exact")),
+               "'match'", class = "gr_bad_setting")
+})

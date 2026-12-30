@@ -691,3 +691,11 @@ test_that("a tool with a nullable argument answers and does not end the run", {
   o <- harnessr:::ag_tool_run(list(id = "x", name = "nullable_look", arguments = '{"a": "x"}'), ctx)
   expect_identical(o$text, "got x")
 })
+
+test_that("a tool call that gives an argument twice is answered as bad", {
+  tool <- list(name = "t", parameters = list(type = "object",
+                                             properties = list(path = list(type = "string"))))
+  got <- harnessr:::ag_parse_args('{"path": "a", "path": "b"}', tool)
+  expect_identical(got$kind, "bad_args")
+  expect_match(got$text, "more than once")
+})

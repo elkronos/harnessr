@@ -25,7 +25,7 @@
 #'   arm without it (`reference`), the margin, and whether `new` must also
 #'   be cheaper.
 #' @param change What the change is: a named list of the settings the new
-#'   arm changes, or a string describing it.
+#'   arm changes, each given once, or a string describing it.
 #' @param hypothesis One sentence: what the change should do, and why.
 #' @param search_tasks The ids of the tasks the change was found or tuned
 #'   on. The gate's experiment may not use any of them.
@@ -60,6 +60,7 @@ hr_propose <- function(name, contrast, change, hypothesis, search_tasks = charac
     gr_abort("`change` must be a named list of settings or a description.",
              class = "gr_bad_setting")
   }
+  if (is.list(change)) refuse_repeats(change, "in `change`", deep = TRUE)
   if (!is_nonblank(hypothesis)) {
     gr_abort("`hypothesis` must say what the change should do.", class = "gr_bad_setting")
   }
@@ -807,6 +808,7 @@ improve_check_change <- function(proposal, arms, runs) {
     gr_abort(sprintf("`arms` must hold an hr_config() for '%s' and for '%s'.", ct$new, ct$reference),
              class = "gr_bad_setting")
   }
+  refuse_repeats(arms, "in `arms`")
   differs <- function(msg) {
     gr_abort(msg, class = c("hr_gate_change_differs", "gr_bad_setting"))
   }

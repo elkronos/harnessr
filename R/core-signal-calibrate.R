@@ -139,7 +139,7 @@
 #'
 #' @param signal The signal's name, as recorded by [hr_signal()].
 #' @param graded The graded set, a data frame; see "The graded set".
-#' @param key A named list with the fields the record is valid for:
+#' @param key A named list with the fields the record is valid for, each once:
 #'   `served_model` (the model the provider said answered, not the one asked
 #'   for), `version` (the model version or snapshot), `task`, `format`,
 #'   `prompt_hash` (of the prompt or template), `effort`, `module` (the reader
@@ -385,6 +385,7 @@ calibration_key <- function(key, fill = TRUE) {
     gr_abort(sprintf("`key` must be a named list with fields %s.",
                      paste(.hr_calibration_key_fields, collapse = ", ")), class = "gr_bad_setting")
   }
+  refuse_repeats(key, "in `key`")
   if (fill && is.null(key[["contract_version", exact = TRUE]])) {
     key$contract_version <- .hr_signal_contract
   }
@@ -698,6 +699,7 @@ hr_calibration_valid <- function(cal, key) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }
   if (!is.list(key)) gr_abort("`key` must be a named list.", class = "gr_bad_setting")
+  refuse_repeats(key, "in `key`")
   if (is.null(key[["contract_version", exact = TRUE]])) key$contract_version <- .hr_signal_contract
   differs <- .hr_calibration_key_fields[!vapply(.hr_calibration_key_fields, function(f) {
     v <- key[[f]]

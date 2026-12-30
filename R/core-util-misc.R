@@ -128,19 +128,20 @@ isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 #'
 #' `x[[name]]` reads the first entry of that name, so the later one was dropped
 #' with no word. `where` ends the message's first half, such as "in `...`". With
-#' `deep` the lists inside `x` are looked at too, each on its own.
+#' `deep` the lists inside `x` are looked at too, each on its own. `class` is
+#' the error's.
 #' @noRd
-refuse_repeats <- function(x, where, deep = FALSE, path = "") {
+refuse_repeats <- function(x, where, deep = FALSE, path = "", class = "gr_bad_setting") {
   nms <- names(x) %||% rep("", length(x))
   twice <- unique(nms[nzchar(nms) & duplicated(nms)])
   if (length(twice)) {
     gr_abort(sprintf("%s given more than once %s; give each once.",
                      paste0("'", path, twice, "'", collapse = ", "), where),
-             class = "gr_bad_setting")
+             class = class)
   }
   if (deep && is.list(x)) for (i in seq_along(x)) {
     if (is.list(x[[i]])) {
-      refuse_repeats(x[[i]], where, deep = TRUE,
+      refuse_repeats(x[[i]], where, deep = TRUE, class = class,
                      path = if (nzchar(nms[i])) paste0(path, nms[i], ".") else path)
     }
   }

@@ -90,3 +90,24 @@ test_that("with a base configuration a design can be run as it is", {
                                tasks_available = 500, run_usd = 0.01, max_usd = 5, base = base),
                "hr_config", class = "gr_bad_setting")
 })
+
+test_that("a setting given twice to a study design is refused before the request", {
+  asked <- 0
+  arm <- '{"name": "%s", "settings": {%s}}'
+  client <- function(new) hr_mock_client(function(messages, params) {
+    asked <<- asked + 1
+    sprintf('{"hypothesis": "h", "new": %s, "reference": %s, "margin": 0.1, "rationale": "r"}',
+            sprintf(arm, "a", new), sprintf(arm, "b", '"prompt": "short"'))
+  })
+  design <- function(settings, new = '"prompt": "long"') {
+    hr_design_study(client(new), "g", settings = settings, p_disc = 0.15, tasks_available = 300,
+                    run_usd = 0.2, max_usd = 100)
+  }
+  expect_error(design(list(prompt = "short", prompt = "long")), "'prompt'", class = "gr_bad_setting")
+  expect_identical(asked, 0)
+  # The model's own arm may not give one twice either.
+  both <- list(prompt = list("short", "long"))
+  expect_error(design(both, '"prompt": "long", "prompt": "short"'), "'prompt'",
+               class = "hr_design_failed")
+  expect_identical(design(both)$new$settings, list(prompt = "long"))
+})

@@ -92,6 +92,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
     if (!is.list(refs) || is.null(names(refs)) || any(!nzchar(names(refs)))) {
       gr_abort("`refs` must be NULL or a named list.", class = "gr_bad_setting")
     }
+    refuse_repeats(refs, "in `refs`")
     bad <- !vapply(refs, function(r) is.atomic(r) && length(r) %in% c(1L, n), logical(1))
     if (any(bad)) {
       gr_abort(sprintf("Each element of `refs` must be one value or one per element of `value` (%s).",

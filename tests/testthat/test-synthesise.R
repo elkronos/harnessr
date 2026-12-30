@@ -551,3 +551,11 @@ test_that("include_unclear writes from rows whose extraction was incomplete", {
   expect_identical(s$skipped, 3L)
   expect_identical(harnessr:::synth_studies(tab, TRUE)$document, c("a.pdf", "b.pdf", "d.pdf"))
 })
+
+test_that("a role given twice in `bib` is refused", {
+  tab <- data.frame(ref = "a", who = "b")
+  expect_error(harnessr:::bib_columns(tab, list(authors = "ref", authors = "who")), "'authors'",
+               class = "gr_bad_setting")
+  expect_error(harnessr:::bib_columns(tab, c(authors = "ref", authors = "who")), "'authors'",
+               class = "gr_bad_setting")
+})

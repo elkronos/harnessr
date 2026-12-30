@@ -811,6 +811,10 @@ ag_parse_args <- function(json, tool) {
   if (length(unknown)) {
     return(bad(sprintf("unknown %s.", paste0("`", unknown, "`", collapse = ", "))))
   }
+  twice <- unique(names(args)[duplicated(names(args))])
+  if (length(twice)) {
+    return(bad(sprintf("%s given more than once.", paste0("`", twice, "`", collapse = ", "))))
+  }
   # A null for an argument that may be left out means it was left out.
   args <- args[!(vapply(args, is.null, NA) & !names(args) %in% required)]
   for (nm in names(args)) {

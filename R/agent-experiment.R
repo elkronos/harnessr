@@ -548,6 +548,11 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort("Give task specifications to ag_task_set(), not ag_task()s.", "gr_bad_setting")
   }
   if (!is.list(s)) ag_abort("Each task specification must be a list.", "gr_bad_setting")
+  twice <- unique(names(s)[duplicated(names(s))])
+  if (length(twice)) {
+    ag_abort(sprintf("A task specification gives %s more than once.", paste(twice, collapse = ", ")),
+             "gr_bad_setting")
+  }
   if (!ag_is_string(s$id) || !grepl("^[A-Za-z0-9_.-]+$", s$id)) {
     ag_abort("Each task needs an `id` of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
   }

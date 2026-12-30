@@ -316,3 +316,11 @@ test_that("a named_map that names an entry twice is refused", {
   # Values without names repeat none.
   expect_identical(hr_validate(s, list(m = c("a", "a")))$m, c("a", "a"))
 })
+
+test_that("a cost's sends and a parameter's evidence take each field once", {
+  expect_error(hr_cost(1, sends = list(list(tokens = 1, tokens = 900))), "'tokens'",
+               class = "gr_bad_setting")
+  expect_error(hr_param("p", "number", default = 1, help = "h",
+                        evidence = list(status = "measured", source = "a", status = "untested")),
+               "evidence", class = "gr_bad_setting")
+})

@@ -128,6 +128,7 @@ reading_set_version <- function(documents, specs, exact = TRUE) {
 #' @noRd
 reading_spec_check <- function(s) {
   if (!is.list(s)) gr_abort("Each question specification must be a list.", class = "gr_bad_setting")
+  opts_once(s, "specs")
   str1 <- function(v, nm, id = "?") {
     if (!is_nonblank(v)) {
       gr_abort(sprintf("Question '%s' needs `%s`, one non-blank string.", id, nm),

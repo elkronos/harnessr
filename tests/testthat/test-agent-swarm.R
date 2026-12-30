@@ -489,3 +489,8 @@ test_that("Ctrl+C while the merged change is tested is no result of the arm", {
   expect_error(harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list()),
                class = "hr_experiment_input_changed")
 })
+
+test_that("a part's field given twice is refused", {
+  expect_error(ag_swarm_arm(hr_config("automated"), list(t1 = list(p = list(prompt = "a", prompt = "b")))),
+               "twice", class = "gr_bad_setting")
+})

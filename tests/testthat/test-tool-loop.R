@@ -135,3 +135,12 @@ test_that("a reply cut off at the output cap is not reported as finished", {
   expect_error(hr_tool_loop(script(list("x")), ask, add_tool(), continue_cut = NA),
                class = "gr_bad_setting")
 })
+
+test_that("a call that gives an argument twice is answered with an error, not run", {
+  ran <- 0
+  got <- harnessr:::tool_loop_run1(list(name = "f", arguments = '{"q": "a", "q": "b"}'),
+                                   list(f = function(args) { ran <<- ran + 1; "done" }), 100)
+  expect_false(got$ok)
+  expect_match(got$text, "once")
+  expect_identical(ran, 0)
+})

@@ -212,3 +212,14 @@ test_that("an errored run is kept, and a new folder under the same proposal answ
   expect_identical(whole$verdict, "pass")
   expect_identical(hr_signoff(whole, rule = s$rule)$decided_by, "rule")
 })
+
+test_that("a proposal's change and the gate's arms take each name once", {
+  propose <- function(change) {
+    hr_propose("x", hr_contrast("a", "b", margin = 0.05), change = change, hypothesis = "h", max_usd = 1)
+  }
+  expect_error(propose(list(prompt = "a", prompt = "b")), "'prompt'", class = "gr_bad_setting")
+  p <- propose(list(prompt = "a", other = "a"))
+  expect_identical(p$change, list(prompt = "a", other = "a"))
+  expect_error(harnessr:::improve_check_change(p, list(a = hr_config(), b = hr_config(), a = hr_config()),
+                                               data.frame(arm = "a")), "'a'", class = "gr_bad_setting")
+})

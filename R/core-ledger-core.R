@@ -21,7 +21,7 @@
 #' [hr_trace_save()].
 #'
 #' @param run_id Optional identifier; generated when omitted.
-#' @param meta Named list of run-level metadata.
+#' @param meta Named list of run-level metadata, each name given once.
 #' @param system,owner,run_by,purpose,approved_by Who the run is for and who
 #'   ran it: the system it belongs to, the person or team accountable for that
 #'   system, the person who ran it, what it was for, and who approved it. Each
@@ -201,6 +201,7 @@ hr_trace <- function(run_id = NULL, meta = list(), system = NULL, owner = NULL, 
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
+  refuse_repeats(meta, "in `meta`")
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(run_id %||% gr_new_id("run"))
   e$started <- Sys.time()
@@ -295,6 +296,7 @@ check_actor <- function(value, where = "hr_options(actor = )") {
                      paste(bad, collapse = ", "), paste(.gr_actor_fields, collapse = ", ")),
              class = "gr_bad_option")
   }
+  refuse_repeats(value, paste("in", where), class = "gr_bad_option")
   value <- as.list(value)
   one <- vapply(value, function(v) (is.character(v) || all(is.na(v))) && length(v) == 1L,
                 logical(1))

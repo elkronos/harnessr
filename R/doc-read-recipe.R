@@ -190,6 +190,7 @@ as_recipe <- function(x, fallback_name = NULL) {
   }
   if (is.list(x)) {
     if (any(c("ingest", "segment", "read") %in% names(x))) {
+      opts_once(x, "recipe")
       return(do.call(gr_recipe, utils::modifyList(list(name = fallback_name), x)))
     }
     gr_abort("A recipe list needs at least one of `ingest`, `segment`, `read`.")

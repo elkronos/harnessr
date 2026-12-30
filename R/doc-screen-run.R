@@ -702,7 +702,7 @@ check_second_model <- function(second_model, unclear) {
     gr_abort(paste("`unclear = \"second_model\"` needs `second_model`, a list with `model` (the",
                    "model's id) and, when it needs its own, `client`."), class = "gr_bad_setting")
   }
-  second_model
+  opts_once(second_model, "second_model")
 }
 
 #' Where a second look's draws start: past any the first look can send, so a

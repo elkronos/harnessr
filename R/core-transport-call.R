@@ -449,6 +449,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # and a value that is no trace is refused, not ignored.
   check_trace(trace)
   trace_writable(trace)
+  refuse_repeats(schema, "in `schema`", deep = TRUE)
   refuse_repeats(extra, "in the request's extra fields (`...`)", deep = TRUE)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)

@@ -119,3 +119,8 @@ test_that("an object argument reaches the function with its names and types", {
   expect_identical(got$where, list(lat = 1.5, name = "x"))
   expect_equal(got$at, c(1, 2))
 })
+
+test_that("a tool argument's schema given twice is refused", {
+  expect_error(ag_tool("twice_args", function(a) a, "d", args = list(a = "string", a = "integer")),
+               "more than once", class = "gr_bad_setting")
+})

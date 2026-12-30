@@ -503,3 +503,9 @@ test_that("a read packer cuts a piece with the policy's marker", {
                              "findings")$text,
                    hr_truncate_tokens(cp_paras, 40))
 })
+
+test_that("titles and scores given twice for a piece are refused", {
+  p <- c(a = "x", b = "y")
+  expect_error(hr_context_fit(p, 100, titles = c(a = "1", a = "2")), "'a'", class = "gr_bad_setting")
+  expect_error(hr_context_fit(p, 100, scores = list(a = 1, a = 2)), "'a'", class = "gr_bad_setting")
+})

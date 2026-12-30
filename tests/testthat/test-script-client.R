@@ -199,3 +199,9 @@ test_that("bad scripts and settings are classed errors that name the turn", {
   bad(list(), on_mismatch = "warn")
   expect_error(hr_script_client(list("a", list(status = 0))), "^Turn 2 of `script`")
 })
+
+test_that("a turn's field given twice is refused", {
+  expect_error(hr_script_client(list(list(reply = "a", reply = "b"))), "once", class = "gr_bad_setting")
+  expect_error(hr_script_client(list(list(reply = "a", usage = list(input = 1, input = 2)))), "once",
+               class = "gr_bad_setting")
+})

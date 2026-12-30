@@ -315,6 +315,9 @@ tool_loop_run1 <- function(call, handlers, max_chars) {
   if (!startsWith(raw, "{") || !is.list(args) || (length(args) && is.null(names(args)))) {
     return(list(ok = FALSE, text = "Error: the arguments must be a JSON object."))
   }
+  if (anyDuplicated(names(args))) {
+    return(list(ok = FALSE, text = "Error: give each argument once; one was given twice."))
+  }
   out <- tryCatch(fn(args), error = function(e) structure(conditionMessage(e), class = "tool_error"))
   if (inherits(out, "tool_error")) {
     return(list(ok = FALSE, text = paste("Error:", tool_loop_text(unclass(out)))))

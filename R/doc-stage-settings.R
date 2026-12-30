@@ -81,6 +81,7 @@ revision_check_spec <- function(revision_check) {
       !all(names(revision_check) %in% c("client", "model", "effort"))) {
     bad("`revision_check` as a list takes `client`, `model` and `effort`, by name.")
   }
+  opts_once(revision_check, "revision_check")
   if (!is.null(revision_check$client) && !inherits(revision_check$client, "gr_client")) {
     bad("`revision_check$client` must come from hr_client() or hr_mock_client().")
   }

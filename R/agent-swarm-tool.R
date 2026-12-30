@@ -209,6 +209,10 @@ ag_swarm_configs <- function(config, ids, max_usd) {
     ag_abort("`config` must come from hr_config(), or be a list of those with one for each task id.",
              "gr_bad_setting")
   }
+  if (length(twice <- intersect(ids, names(config)[duplicated(names(config))]))) {
+    ag_abort(sprintf("`config` holds more than one configuration for: %s.", paste(twice, collapse = ", ")),
+             "gr_bad_setting")
+  }
   for (n in ids) {
     v <- config[[n]]$values
     if (isTRUE(v[["safety.apply_patch"]])) {

@@ -615,3 +615,18 @@ test_that("a signal with an infinite value survives a saved and a stored trace",
               detail = list(signal = "a", type = "numeric", value = list(NULL, 0.5)))
   expect_identical(harnessr:::signal_rows(old, "r")$score, c(NA, 0.5))
 })
+
+test_that("a field given twice in a calibration key is refused", {
+  graded <- data.frame(score = rep(c(0.9, 0.2), 20), correct = rep(c(TRUE, FALSE), 20),
+                       answerable = rep(c(TRUE, TRUE, TRUE, FALSE), 10))
+  key <- list(served_model = "m1", version = "1", task = "qa", format = "pdf", prompt_hash = "a",
+              effort = NA, module = "iterative")
+  twice <- c(key, list(served_model = "m2"))
+  expect_error(hr_calibrate_signal("demo", graded, twice, seed = 1, B = 0), "'served_model'",
+               class = "gr_bad_setting")
+  cal <- hr_calibrate_signal("demo", graded, key, seed = 1, B = 0)
+  expect_true(isTRUE(as.vector(hr_calibration_valid(cal, key))))
+  expect_error(hr_calibration_valid(cal, twice), "'served_model'", class = "gr_bad_setting")
+  expect_error(hr_signal("s", 1, item_id = "i", refs = list(round = 1, round = 2)), "'round'",
+               class = "gr_bad_setting")
+})

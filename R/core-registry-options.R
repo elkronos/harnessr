@@ -712,7 +712,7 @@ check_option <- function(name, value) {
 #'     fields every [hr_trace()] records: `system`, `owner`, `run_by`,
 #'     `purpose` and `approved_by`, each one string. A field named here is
 #'     recorded on each new trace unless [hr_trace()] is given its own; one
-#'     named nowhere is `NA`. Other names are refused with an error of class
+#'     named nowhere is `NA`. Other names, and a name given twice, are refused with an error of class
 #'     `gr_bad_option`.}
 #'   \item{`auto_max_tokens` (50000)}{The largest document, in tokens, that
 #'     [answer_document()] with `recipe = "auto"` reads with `"fast"` (one

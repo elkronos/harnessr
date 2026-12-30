@@ -137,3 +137,8 @@ test_that("an effort is part of what the judge was", {
   expect_identical(ask(), ask(effort = NULL))
   expect_false(identical(ask(), ask(effort = "high")))
 })
+
+test_that("a revision judge's setting given twice is refused", {
+  expect_error(harnessr:::revision_check_spec(list(model = "a", model = "b")), "'model'",
+               class = "gr_bad_setting")
+})

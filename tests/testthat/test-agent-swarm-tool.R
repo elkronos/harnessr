@@ -475,3 +475,8 @@ test_that("every planner request that was cut off counts toward the budget", {
   expect_identical(asked, 3)
   expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
 })
+
+test_that("a task's configuration given twice to a swarm is refused", {
+  two <- list(t1 = hr_config("automated"), t1 = hr_config("automated", budget.max_usd = 0.5))
+  expect_error(harnessr:::ag_swarm_configs(two, "t1", 100), "more than one", class = "gr_bad_setting")
+})
