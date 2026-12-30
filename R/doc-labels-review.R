@@ -106,6 +106,13 @@
 #' same files; another seed gives another order and other ids. Your random
 #' state is left as it was.
 #'
+#' @section Writing a sheet again:
+#' A sheet a person has begun to fill is never written over by chance: when a
+#' file about to be written exists and holds text in any column a person
+#' fills, or is not a sheet that can be read, the call stops with an error of
+#' class `gr_bad_setting` that names it, and writes nothing. A sheet nobody has
+#' filled is replaced. `overwrite = TRUE` replaces the file whatever it holds.
+#'
 #' @param queue An [hr_review_sample()].
 #' @param outputs The outputs of the queue's runs: [hr_bench_outputs()] of
 #'   the benchmark and the queue, with any columns you add (`question`,
@@ -121,6 +128,8 @@
 #'   sheets".
 #' @param seed `NULL` for the queue's `draw_seed`, or a whole number; see
 #'   "The order and the seed".
+#' @param overwrite `TRUE` to replace a sheet that a person has filled in; the
+#'   default stops instead. See "Writing a sheet again".
 #' @return The sheets stacked as a data frame, one row per sheet row in
 #'   file order, invisibly. Attributes: `label_kind` (`"judge"`), `paths`
 #'   (the sheets, the instructions file and the assignment file) and
@@ -157,7 +166,7 @@
 #' head(attr(sheet, "assignment")[, c("item_id", "reviewer", "arm", "double_labelled")])
 #' unlink(attr(sheet, "paths"))
 gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, blind = TRUE,
-                            seed = NULL) {
+                            seed = NULL, overwrite = FALSE) {
   need_q <- c("row", "item", "arm", "run", "ledger_id", "double_labelled")
   if (!inherits(queue, "hr_review_sample") || !all(need_q %in% names(queue)) ||
       !nrow(queue) || is.null(attr(queue, "purpose"))) {
@@ -171,6 +180,9 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
     gr_abort(paste("`blind = FALSE` is refused for an estimate sample: its labels validate a",
                    "judge or correct an estimate, and a grader who sees the arm is no longer",
                    "blind. Use it with a triage sample."), class = "gr_bad_setting")
+  }
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   rubric <- label_rubric(rubric, "judge")
   if (missing(path) || !is.character(path) || length(path) != 1L || is.na(path) ||
@@ -305,6 +317,7 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
   }))
   rownames(assignment) <- NULL
 
+  if (!overwrite) check_unfilled(files, base, "judge", own = c("arm", "item", "run"))
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
   writeLines(enc2utf8(review_instructions(blind, files, rubric, has_ref)), guide, useBytes = TRUE)

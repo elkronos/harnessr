@@ -735,7 +735,10 @@ page_edge_lines <- function(lines, o) {
 #' as before.
 #' @noRd
 drop_caption_lines <- function(x, o = list()) {
-  label <- "^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*S?\\d+[A-Za-z]?"
+  # The whole number, "3.2" as well as "3": the dot in "Table 3.2 shows ..." is
+  # not the end of a label. Possessive (*+), so no match gives part of it back.
+  label <- paste0("^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*",
+                  "S?\\d+(?:[.\u2013-]\\d+)*+[A-Za-z]?")
   pat <- paste0(label, "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
   if (!grepl(paste0("(?m)", pat), x, perl = TRUE)) return(x)
   lines <- mark_utf8(strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]])

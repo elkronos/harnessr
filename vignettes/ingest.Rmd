@@ -74,7 +74,7 @@ gr_extractors()[, c("name", "extensions", "available")]
 | `txt` | paragraphs, split at blank lines; `.csv` and `.log` files are read the same way, as plain text; each row of a `.tsv` file is one block of kind `table`, its cells joined by a vertical bar | nothing |
 | `md` | paragraphs, plus headings as sections and code blocks and tables marked as such | nothing |
 | `html` | the text of the page in reading order, with `<h1>` to `<h6>` as sections and each table row as one block, its cells joined by a vertical bar; scripts, styles, navigation bars and footers are dropped | `xml2` |
-| `docx` | paragraphs, with headings as sections in any interface language; each table row as one block, its cells joined by a vertical bar; footnotes and endnotes after the paragraph that cites them; images inside the file are read by OCR when `tesseract` is installed | `xml2` |
+| `docx` | paragraphs, with headings as sections in any interface language; each table row as one block, its cells joined by a vertical bar; footnotes and endnotes after the paragraph that cites them; images inside the file are read by OCR when `tesseract` is installed, and a `gr_ocr_unavailable` warning counts them when it is not | `xml2` |
 | `pdf` | the text of each page in reading order, with its page number and headings as sections; pages with no text are read by OCR | `pdftools` (and `tesseract` and `magick` for OCR) |
 | `image` | the text in a picture, by OCR | `tesseract` |
 

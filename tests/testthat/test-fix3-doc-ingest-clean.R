@@ -215,3 +215,12 @@ test_that("captions takes the lines a caption wraps onto", {
                  class = "gr_bad_setting")
   expect_identical(out, "Results are below.\n\n\n\n\nAge 54 53")
 })
+
+test_that("captions keeps a sentence about a table or figure numbered by chapter", {
+  body <- c("Table 3.2 shows that mortality fell by 40%.", "Figure 4.1 presents the flow of 120 patients.",
+            "Table 12.3.1 shows the rest.", "Table 3-2 shows the doses.", "Table 3 shows that it fell.")
+  expect_identical(as.character(gr_clean(body, steps = "captions")), body)
+  captions <- c("Table 3.2 Baseline characteristics", "Table 3.2. Baseline characteristics",
+                "Table 3.2: baseline", "Table 3.2", "Figure 4-1. flow", "Table 2. baseline", "Table 2a. dose")
+  expect_identical(as.character(gr_clean(captions, steps = "captions")), rep("", length(captions)))
+})

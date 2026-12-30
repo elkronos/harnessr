@@ -287,7 +287,10 @@ charset_known <- function(x) {
 #'
 #' A byte-order mark first. Then UTF-8 when the bytes are valid UTF-8: text in
 #' any other encoding almost never is, and a page saved as UTF-8 under an old
-#' declaration is read right. Then the charset the server declared (`declared`,
+#' declaration is read right. A page that says it is UTF-8 and names no other
+#' charset, but holds a byte that is not, is UTF-8 all the same (`mend`: see
+#' mend_utf8()): one stray byte sent the whole page to Windows-1252, and every
+#' accented letter on it came out as two characters. Then the charset the server declared (`declared`,
 #' from the Content-Type), then the page's own `<meta>` or XML declaration,
 #' then UTF-16 told by its zero bytes, and failing all of those Windows-1252,
 #' which is what a browser assumes. Left to itself, libxml2 read every page as
@@ -297,8 +300,11 @@ charset_known <- function(x) {
 html_encoding <- function(bytes, declared = NULL) {
   head <- bytes[seq_len(min(length(bytes), 8192L))]
   bom <- byte_order_mark(head)
-  if (!is.null(bom)) return(bom)
   zero <- any(bytes == as.raw(0))
+  if (!is.null(bom)) {
+    if (identical(bom$enc, "UTF-8") && !zero && !validUTF8(rawToChar(bytes))) bom$mend <- TRUE
+    return(bom)
+  }
   if (!zero && validUTF8(rawToChar(bytes))) return(list(enc = "UTF-8", n = 0L))
   txt <- rawToChar(head[head != as.raw(0)])
   own <- function(pattern) {
@@ -307,16 +313,32 @@ html_encoding <- function(bytes, declared = NULL) {
   }
   meta <- own("<meta[^>]*charset[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   xml <- own("<\\?xml[^>]*encoding[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
+  says_utf8 <- FALSE
   for (cs in c(declared, meta, xml)) {
     cs <- charset_known(cs)
-    # A page that says UTF-8 and is not is read as a browser falls back.
+    if (identical(cs, "utf-8")) says_utf8 <- TRUE
     if (!is.null(cs) && !cs %in% .gr_utf8_names) return(list(enc = cs, n = 0L))
   }
   if (zero) {
     u <- utf16_by_zeros(head)
     if (!is.null(u)) return(list(enc = u, n = 0L))
   }
+  if (says_utf8 && !zero) return(list(enc = "UTF-8", n = 0L, mend = TRUE))
   list(enc = "windows-1252", n = 0L)
+}
+
+#' The bytes of a page that is UTF-8 but for some of them, as valid UTF-8.
+#'
+#' Read piece by piece, as a text file is read line by line: a piece that is
+#' valid stays, and one that is not is read as Windows-1252 (to_utf8()). So a
+#' page that says UTF-8 and is Windows-1252 throughout is read right too. A
+#' piece ends at a tag as well as at a line's end, since a page may be written
+#' on one line.
+#' @noRd
+mend_utf8 <- function(bytes) {
+  piece <- cumsum(bytes %in% charToRaw("<\n"))
+  text <- vapply(split(bytes, piece), rawToChar, character(1), USE.NAMES = FALSE)
+  charToRaw(paste(to_utf8(text), collapse = ""))
 }
 
 #' A setting an extractor reads: an entry of the spec, or of its
@@ -418,6 +440,23 @@ tab_table_blocks <- function(lines, indent = FALSE) {
 #' @noRd
 .gr_script_marks <- c(sup_open = "\uf8f0", sup_close = "\uf8f1",
                       sub_open = "\uf8f2", sub_close = "\uf8f3")
+
+#' The mark put where a number written as a fraction, a script or a formula
+#' starts or ends, while a paragraph is put together. A number on the other
+#' side of it is another number. Private use, as the script marks are.
+#' @noRd
+.gr_number_edge <- "\uf8f4"
+
+#' Takes out the marks of `.gr_number_edge`, leaving a space where one stands
+#' between two numbers: "2" and the fraction 1/2 is "2 1/2", not "21/2", and
+#' 1/2 and "3 mg" is "1/2 3 mg", not "1/23 mg". Done on the joined text, so it
+#' does not matter what wraps the fraction or which side of it the number is.
+#' @noRd
+keep_numbers_apart <- function(s) {
+  if (!grepl(.gr_number_edge, s, fixed = TRUE)) return(s)
+  s <- gsub(paste0("(?<=[0-9])", .gr_number_edge, "+(?=\\.?[0-9])"), " ", s, perl = TRUE)
+  gsub(.gr_number_edge, "", s, fixed = TRUE)
+}
 
 #' Superscripts and subscripts as text that still says what they are.
 #'
@@ -576,6 +615,7 @@ extract_html <- function(path, opts) {
   if (!length(bytes)) return(as_blocks(data.frame(text = character(0))))
   enc <- html_encoding(bytes, attr(path, "gr_charset", exact = TRUE))
   if (enc$n) bytes <- bytes[-seq_len(enc$n)]
+  if (isTRUE(enc$mend)) bytes <- mend_utf8(bytes)
   mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
   # Some libxml2 builds replace a form-feed reference with a non-space.
   # CSS treats form feeds as line feeds. Keep the substitution inside
@@ -662,11 +702,11 @@ html_blocks <- function(doc, scripts = "mark") {
     in_script <<- FALSE
   }
   is_math <- function(nm) identical(nm, "math") || endsWith(nm, ":math")
-  # Never run on to a number before it: "2" and the formula 1/2 are "2 1/2".
+  # Never run on to a number before or after it: "2" and the formula 1/2 are
+  # "2 1/2". squish() takes the marks out.
   add_math <- function(run, node) {
     s <- mathml_text(node)
-    if (grepl("^[0-9]", s) && grepl("[0-9]$", run$last())) s <- paste0(" ", s)
-    run$add(s)
+    if (nzchar(s)) run$add(paste0(.gr_number_edge, s, .gr_number_edge))
   }
   # Looked up once: xml_find_all() otherwise collects the namespaces by walking
   # the whole page on every call, once per table row.
@@ -693,6 +733,7 @@ html_blocks <- function(doc, scripts = "mark") {
     kind[n] <<- k
   }
   squish <- function(s) {
+    s <- keep_numbers_apart(s)
     s <- gsub(" *\n *", "\n", gsub(" {2,}", " ", s, perl = TRUE), perl = TRUE)
     trimws(s)
   }
@@ -1101,7 +1142,6 @@ text_pieces <- function() {
       buf[len] <<- s
       invisible(NULL)
     },
-    last = function() if (len) buf[len] else "",
     take = function(collapse = "") {
       if (!len) return("")
       s <- paste(buf[seq_len(len)], collapse = collapse)
@@ -1361,9 +1401,21 @@ extract_docx <- function(path, opts) {
   # The old code never removed its unzip directory; temp files leaked for the
   # life of the session.
   on.exit(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE), add = TRUE)
-  ocr_media <- !identical(as_chr1(opts$ocr %||% "auto"), "never") &&
-    requireNamespace("tesseract", quietly = TRUE)
+  want_ocr <- !identical(as_chr1(opts$ocr %||% "auto"), "never")
+  ocr_media <- want_ocr && requireNamespace("tesseract", quietly = TRUE)
   docx_unzip(path, dir, media = ocr_media)
+  if (want_ocr && !ocr_media) {
+    listing <- tryCatch(utils::unzip(path, list = TRUE), error = function(e) NULL)
+    n_img <- sum(docx_image_parts(listing$Name))
+    if (n_img) {
+      gr_warn(sprintf(paste0("%d image%s in '%s' %s not read: reading text in images needs ",
+                             "'tesseract', which is not installed. Any text in %s is missing from ",
+                             "the document."),
+                      n_img, if (n_img == 1L) "" else "s", basename(path),
+                      if (n_img == 1L) "was" else "were", if (n_img == 1L) "it" else "them"),
+              class = "gr_ocr_unavailable")
+    }
+  }
 
   doc_xml <- file.path(dir, "word", "document.xml")
   blocks <- data.frame(text = character(0), section = character(0), kind = character(0),
@@ -1412,6 +1464,12 @@ ocr_images <- function(imgs, eng, ocr = function(f, eng) tesseract::ocr(f, engin
   }), character(1), USE.NAMES = FALSE)
 }
 
+#' Which names in a Word file's listing are images OCR can read, each once.
+#' @noRd
+docx_image_parts <- function(name) {
+  grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) & !duplicated(name)
+}
+
 #' Unpack the parts of a Word file that are read: the text, styles, footnotes
 #' and endnotes, and the images in word/media when they will be OCR-ed.
 #'
@@ -1442,8 +1500,7 @@ docx_unzip <- function(path, dir, media = FALSE, max_bytes = .gr_max_docx_bytes)
   }
   take <- unique(name[text])
   if (media) {
-    img <- which(grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) &
-                   !duplicated(name))
+    img <- which(docx_image_parts(name))
     fits <- cumsum(size[img]) <= max_bytes
     if (!all(fits)) {
       gr_warn(sprintf(paste0("%d of %d images in '%s' are not OCR-ed: together they unpack to more ",

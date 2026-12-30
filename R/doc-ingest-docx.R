@@ -73,8 +73,9 @@ docx_symbol <- function(font, code) {
 #' The text of a paragraph as it reads: runs in order, a tab or a line break as
 #' a space, a non-breaking hyphen as a hyphen, a symbol as its character, and an
 #' equation as a line of text (see `docx_math_text()`). Text in a text box
-#' belongs to the box, which is read on its own, and text a tracked change moved
-#' away is read where it was moved to.
+#' belongs to the box, which is read on its own, text a tracked change moved
+#' away is read where it was moved to, and nothing a tracked change deleted is
+#' read: not its text, nor a symbol, a hyphen or an equation.
 #'
 #' Equations were not read at all: their text is in the Office Math namespace
 #' (`m:r/m:t`), not in `w:r` runs, so an effect size typed with the equation
@@ -94,8 +95,8 @@ docx_symbol <- function(font, code) {
 #' @noRd
 docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
-  own <- sprintf("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
-                 as.integer(depth))
+  own <- sprintf(paste("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
+                       "and not(ancestor::w:del)"), as.integer(depth))
   # One query, so runs and equations come back in document order.
   bits <- xml2::xml_find_all(p, paste0(
     ".//w:r[", own, " and not(ancestor::m:oMath)]",
@@ -128,10 +129,11 @@ docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
                           xml2::xml_attr(bits[[i]], "w:char", ns))
   }
   for (i in which(kind == "oMath")) {
+    eq <- docx_math_text(bits[[i]], ns)
     # Two equations of one display block, one after the other, are kept apart.
-    txt[i] <- paste0(if (i > 1L && kind[i - 1L] == "oMath") " ", docx_math_text(bits[[i]], ns))
+    txt[i] <- paste0(if (i > 1L && kind[i - 1L] == "oMath") " ", eq)
   }
-  out <- gsub("[ \t]+", " ", paste(txt, collapse = ""))
+  out <- gsub("[ \t]+", " ", keep_numbers_apart(paste(txt, collapse = "")))
   if (marked) resolve_scripts(out) else out
 }
 
@@ -181,6 +183,27 @@ docx_part_scripts <- function(x, ns, styles) {
 #' @noRd
 .gr_math_ns <- "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
+#' Is all of `s` inside one pair of parentheses, so it needs no other? Both
+#' "(a + b)" and "((a + b)c)" are; "(a) + (b)" starts with one pair and ends
+#' with another.
+#' @noRd
+in_one_bracket <- function(s) {
+  ch <- strsplit(s, "", fixed = TRUE)[[1]]
+  n <- length(ch)
+  if (n < 2L || ch[1L] != "(" || ch[n] != ")") return(FALSE)
+  open <- cumsum((ch == "(") - (ch == ")"))
+  open[n] == 0L && all(open[-n] > 0L)
+}
+
+#' The parts of an equation's node that are read: not its properties, and not
+#' what a tracked change deleted or moved away.
+#' @noRd
+docx_math_kids <- function(x) {
+  k <- xml2::xml_children(x)
+  nm <- xml2::xml_name(k)
+  k[!grepl("Pr$", nm) & !nm %in% c("del", "moveFrom")]
+}
+
 #' An equation as one line of text.
 #'
 #' Its text is read in order, with the structure that decides what the
@@ -191,20 +214,23 @@ docx_part_scripts <- function(x, ns, styles) {
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
 #' its meaning.
+#'
+#' A number beside a fraction, or after a superscript or subscript, is kept
+#' apart from it: "2" and 1/2 is "2 1/2". The number may be in the text around
+#' the equation, so the marks that say where those end are left in, and the
+#' caller takes them out with `keep_numbers_apart()`. Two parts that are both
+#' plain text are joined as they are: Word may split one number over several
+#' runs.
 #' @noRd
 docx_math_text <- function(node, ns) {
-  kids <- function(x) {
-    k <- xml2::xml_children(x)
-    nm <- xml2::xml_name(k)
-    k[!grepl("Pr$", nm) & !nm %in% c("del", "moveFrom")]
-  }
   part <- function(x, name) {
     k <- xml2::xml_find_first(x, paste0("./m:", name), ns)
     if (inherits(k, "xml_missing")) "" else rd(k)
   }
+  edge <- .gr_number_edge
   wrap <- function(s) {
-    s <- trimws(s)
-    if (!nzchar(s) || grepl("^[[:alnum:].]+$", s) || grepl("^\\(.*\\)$", s)) s
+    s <- trimws(keep_numbers_apart(s))
+    if (!nzchar(s) || grepl("^[[:alnum:].]+$", s) || in_one_bracket(s)) s
     else paste0("(", s, ")")
   }
   prop <- function(x, path, default) {
@@ -212,7 +238,7 @@ docx_math_text <- function(node, ns) {
     if (inherits(k, "xml_missing")) return(default)
     as_chr1(xml2::xml_attr(k, "m:val", ns), default)
   }
-  script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s)) else ""
+  script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s), edge) else ""
   rd <- function(x) {
     nm <- xml2::xml_name(x)
     switch(nm,
@@ -220,8 +246,8 @@ docx_math_text <- function(node, ns) {
       tab = , br = , cr = " ",
       f = {
         num <- part(x, "num"); den <- part(x, "den")
-        if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) paste0(wrap(num), ", ", wrap(den))
-        else paste0(wrap(num), "/", wrap(den))
+        bar <- if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) ", " else "/"
+        paste0(edge, wrap(num), bar, wrap(den), edge)
       },
       sSup = paste0(part(x, "e"), script("^", part(x, "sup"))),
       sSub = paste0(part(x, "e"), script("_", part(x, "sub"))),
@@ -242,7 +268,7 @@ docx_math_text <- function(node, ns) {
                     script("^", part(x, "sup")), " ", part(x, "e")),
       func = {
         arg <- part(x, "e")
-        paste0(part(x, "fName"), if (!grepl("^[([]", arg)) " ", arg)
+        paste0(part(x, "fName"), if (!grepl("^[([]", keep_numbers_apart(arg))) " ", arg)
       },
       # A mean's bar and a hat are combining marks, so "x-bar" is not read as x.
       bar = paste0(part(x, "e"),
@@ -254,7 +280,7 @@ docx_math_text <- function(node, ns) {
       m = paste0("[", paste(vapply(xml2::xml_find_all(x, "./m:mr", ns), function(r) {
         paste(vapply(xml2::xml_find_all(r, "./m:e", ns), rd, character(1)), collapse = ", ")
       }, character(1)), collapse = "; "), "]"),
-      paste(vapply(kids(x), rd, character(1)), collapse = ""))
+      paste(vapply(docx_math_kids(x), rd, character(1)), collapse = ""))
   }
   trimws(gsub("[ \t]+", " ", rd(node)))
 }
@@ -329,8 +355,8 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
 #' after the row that holds it. A footnote or endnote is a `footnote` block
 #' placed straight after the paragraph or row that first cites it, numbered in
 #' the order the text cites them, so it is read with what it annotates; one that
-#' nothing cites goes at the end. A text box is read after the paragraph it is
-#' anchored to.
+#' nothing cites goes at the end, and one whose citation a tracked change
+#' deleted is left out. A text box is read after the paragraph it is anchored to.
 #'
 #' `scripts` is how superscript and subscript runs are read: "mark" as what
 #' they are (see `resolve_scripts()`), "plain" as ordinary text, as before.
@@ -386,7 +412,9 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
     isTRUE(unname(heading_styles[id]))
   }
   cite_notes <- function(node) {
-    refs <- xml2::xml_find_all(node, ".//w:footnoteReference | .//w:endnoteReference", ns)
+    kept <- "[not(ancestor::w:del) and not(ancestor::w:moveFrom)]"
+    refs <- xml2::xml_find_all(node, paste0(".//w:footnoteReference", kept,
+                                            " | .//w:endnoteReference", kept), ns)
     if (!length(refs)) return(invisible(NULL))
     what <- sub("Reference$", "", xml2::xml_name(refs))
     ids <- xml2::xml_attr(refs, "w:id", ns)
@@ -471,7 +499,9 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
   # Notes nothing in the text cites, still part of the document.
   current <- NA_character_
   for (w in c("footnote", "endnote")) {
-    for (id in setdiff(names(notes[[w]]), cited[[w]])) {
+    gone <- xml2::xml_attr(xml2::xml_find_all(x, sprintf("//w:del//w:%sReference", w), ns),
+                           "w:id", ns)
+    for (id in setdiff(names(notes[[w]]), c(cited[[w]], gone))) {
       cited[[w]] <- c(cited[[w]], id)
       emit(sprintf("[%s %d] %s", label[[w]], length(cited[[w]]), notes[[w]][[id]]), "footnote")
     }

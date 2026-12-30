@@ -800,3 +800,10 @@ test_that("a section the reply names like the closing one joins it, last and wit
   expect_identical(o[["What is missing"]], closing)
   expect_identical(attr(o, "claims")$claim_id, 1:3)
 })
+
+test_that("a moderator of 'Not reported.' is a study that does not report it", {
+  used <- data.frame(study = 1:4, design = c("Not reported.", " NOT REPORTED ", "N/A.", "RCT."))
+  expect_identical(harnessr:::moderator_values(used, "design"), c(NA, NA, NA, "rct."))
+  expect_identical(harnessr:::moderator_split(used, "design", 1L, 4L),
+                   "the table does not report it for any supporting study")
+})

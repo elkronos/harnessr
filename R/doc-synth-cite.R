@@ -292,10 +292,13 @@ bib_acronyms <- function(s) {
 #' @noRd
 .gr_bib_and_sep <- "[[:space:]]*,?[[:space:]]*(?:&|\\band\\b)[[:space:]]*"
 
-#' An author field that says there is no author.
+#' An author field that says there is no author, with or without a full stop
+#' after it: the words an extracted field uses to say so, and a few that only a
+#' reference does.
 #' @noRd
-.gr_bib_placeholder <- paste0("(?i)^(?:n[./]?[arskd]\\.?|none|unknown|not (?:reported|stated|",
-                              "available|given|known)|no authors? (?:listed|given|reported))$")
+.gr_bib_placeholder <- paste0("(?i)^(?:n[./]?[arskd]|null|none|unknown|not known|",
+                              paste(.gr_unreported_words, collapse = "|"),
+                              "|no authors? (?:listed|given|reported))[\\s.!]*$")
 
 #' The spaces a list may put in "et al." or around an ellipsis, a no-break
 #' space among them, by code point (see .gr_bib_fold). Inside a bracket.

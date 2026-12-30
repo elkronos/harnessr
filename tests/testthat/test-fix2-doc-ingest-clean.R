@@ -313,3 +313,146 @@ test_that("tab_cells = \"always\" reads the tabs of any text file as cell edges"
     class = "gr_bad_setting")
   expect_identical(bad$blocks$kind, rep("table", 3L))
 })
+
+# A Word paragraph with equations. These need xml2, which is optional: without
+# it there is no Word file to read, and nothing to check.
+f2_word_text <- function(...) {
+  x <- xml2::read_xml(sprintf(
+    "<w:document %s xmlns:m=\"%s\"><w:body><w:p>%s</w:p></w:body></w:document>", F2_W,
+    "http://schemas.openxmlformats.org/officeDocument/2006/math", paste0(..., collapse = "")))
+  ns <- xml2::xml_ns(x)
+  docx_para_text(xml2::xml_find_first(x, "//w:p", ns), ns)
+}
+f2_math <- function(...) paste0("<m:oMath>", ..., "</m:oMath>")
+f2_mrun <- function(text) sprintf("<m:r><m:t>%s</m:t></m:r>", text)
+f2_frac <- function(num, den) {
+  paste0("<m:f><m:num>", num, "</m:num><m:den>", den, "</m:den></m:f>")
+}
+f2_has_xml2 <- function() requireNamespace("xml2", quietly = TRUE)
+
+test_that("a part of a Word fraction keeps its brackets when its first and last are two pairs", {
+  expect_true(in_one_bracket("(n1 - 1)"))
+  expect_true(in_one_bracket("((a + b)c)"))
+  expect_false(in_one_bracket("(n1 - 1) + (n2 - 1)"))
+  expect_false(in_one_bracket("a + b"))
+  if (f2_has_xml2()) {
+    frac <- function(den) f2_word_text(f2_math(f2_frac(f2_mrun("x"), f2_mrun(den))))
+    expect_identical(frac("(n1 - 1) + (n2 - 1)"), "x/((n1 - 1) + (n2 - 1))")
+    expect_identical(frac("((a + b)c)"), "x/((a + b)c)")
+    expect_identical(frac("(a + b)"), "x/(a + b)")
+    expect_identical(frac("a + b"), "x/(a + b)")
+  }
+})
+
+test_that("a whole number before a Word fraction is not run into its numerator", {
+  half <- f2_frac(f2_mrun("1"), f2_mrun("2"))
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_run("Dose "), f2_math(f2_mrun("2"), half), f2_run(" mg")),
+                     "Dose 2 1/2 mg")
+    expect_identical(f2_word_text(f2_run("Dose 2"), f2_math(half), f2_run(" mg")), "Dose 2 1/2 mg")
+    expect_identical(f2_word_text(f2_math(f2_mrun("2"), "<w:ins>", half, "</w:ins>")), "2 1/2")
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("3"))), "1/2 3")
+    # One number that Word split over several runs stays one, and a name or a
+    # sign before a fraction gets no space.
+    expect_identical(f2_word_text(f2_math(f2_mrun("1"), f2_mrun("2"), half)), "12 1/2")
+    expect_identical(f2_word_text(f2_run("1"), f2_math(f2_mrun("2"))), "12")
+    expect_identical(f2_word_text(f2_math(f2_mrun("x="), half)), "x=1/2")
+    expect_identical(f2_word_text(f2_math(f2_mrun("2"), f2_frac(f2_mrun("x"), f2_mrun("3")))), "2x/3")
+  } else {
+    expect_type(half, "character")
+  }
+})
+
+test_that("what a tracked change deleted from a Word file is not read, whatever it is", {
+  del <- function(...) paste0("<w:del>", ..., "</w:del>")
+  ins <- function(...) paste0("<w:ins>", ..., "</w:ins>")
+  gone <- paste0(del("<w:r><w:sym w:font=\"Symbol\" w:char=\"F0B1\"/></w:r>"),
+                 del("<w:r><w:noBreakHyphen/></w:r>"), del(f2_math(f2_mrun("x=99"))))
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_run("Mean 5 mg "), del(f2_math(f2_mrun("p=0.04"))),
+                                  ins(f2_math(f2_mrun("p=0.40")))), "Mean 5 mg p=0.40")
+    expect_identical(f2_word_text(f2_run("Dose 5"), gone, f2_run(" mg")), "Dose 5 mg")
+    ref <- function(id) sprintf("<w:r><w:footnoteReference w:id=\"%s\"/></w:r>", id)
+    note <- function(id, text) sprintf("<w:footnote w:id=\"%s\"><w:p>%s</w:p></w:footnote>", id, f2_run(text))
+    dir <- f2_docx_dir(paste0("<w:p>", f2_run("Result."), del(ref("1")), ref("2"), "</w:p>"),
+                       footnotes = paste0(note("1", "Withdrawn."), note("2", "Kept."), note("3", "Loose.")))
+    expect_identical(docx_blocks(dir)$text, c("Result.", "[Footnote 1] Kept.", "[Footnote 2] Loose."))
+  } else {
+    expect_type(gone, "character")
+  }
+})
+
+test_that("images of a Word file that cannot be read by OCR are counted in a warning", {
+  local_missing_package("tesseract")
+  media <- c("word/document.xml", "word/media/image1.png", "word/media/image2.JPG",
+             "word/media/drawing.emf", "docProps/thumbnail.jpeg")
+  expect_identical(which(docx_image_parts(media)), 2:3)
+  if (f2_has_xml2() && nzchar(Sys.which("zip"))) {
+    dir <- f2_docx_dir(paste0("<w:p>", f2_run("A typed cover, with the scanned report after it."), "</w:p>"))
+    pack <- function() {
+      out <- withr::local_tempfile(fileext = ".docx", .local_envir = parent.frame())
+      withr::with_dir(dir, utils::zip(out, files = list.files(".", recursive = TRUE), flags = "-q"))
+      out
+    }
+    read <- function(f, ocr) suppressMessages(gr_ingest(f, gr_ingest_spec(ocr = ocr), cache = FALSE))
+    plain <- pack()
+    expect_no_warning(read(plain, "auto"))
+    dir.create(file.path(dir, "word", "media"))
+    writeLines("not really a picture", file.path(dir, "word", "media", "image1.png"))
+    f <- pack()
+    for (ocr in c("auto", "always")) {
+      expect_warning(doc <- read(f, ocr), "1 image", class = "gr_ocr_unavailable")
+      expect_identical(names(doc$warnings), "gr_ocr_unavailable")
+      expect_match(doc$text, "A typed cover", fixed = TRUE)
+    }
+    expect_no_warning(read(f, "never"))
+  }
+})
+
+test_that("a number after a Word fraction or script is kept apart from it, whatever wraps it", {
+  half <- f2_frac(f2_mrun("1"), f2_mrun("2"))
+  three <- f2_mrun("3")
+  box <- function(...) paste0("<m:box><m:boxPr/><m:e>", ..., "</m:e></m:box>")
+  ins <- function(...) paste0("<w:ins>", ..., "</w:ins>")
+  sup <- paste0("<m:sSup><m:e>", f2_mrun("10"), "</m:e><m:sup>", f2_mrun("2"), "</m:sup></m:sSup>")
+  mark <- "<w:bookmarkStart w:id=\"1\" w:name=\"b\"/><w:bookmarkEnd w:id=\"1\"/>"
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_math(ins(half), three)), "1/2 3")
+    expect_identical(f2_word_text(f2_math(box(half), three)), "1/2 3")
+    expect_identical(f2_word_text(f2_math(ins(box(half)), ins(three))), "1/2 3")
+    expect_identical(f2_word_text(f2_run("Take "), f2_math(half), f2_run("3 mg")), "Take 1/2 3 mg")
+    expect_identical(f2_word_text(f2_run("Take "), f2_math(ins(half)), f2_run("3"), f2_run("0 mg")),
+                     "Take 1/2 30 mg")
+    # A bookmark, which has no text, hides neither side of the fraction.
+    expect_identical(f2_word_text(f2_run("2"), f2_math(mark, half, mark), f2_run("3")), "2 1/2 3")
+    expect_identical(f2_word_text(f2_math(box("", f2_mrun("2")), box(half))), "2 1/2")
+    # The figures of an exponent end with it.
+    expect_identical(f2_word_text(f2_math(sup, three)), "10^2 3")
+    expect_identical(f2_word_text(f2_math(sup), f2_run("3 mg")), "10^2 3 mg")
+    # No space where no number follows, and none inside one number.
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("."))), "1/2.")
+    expect_identical(f2_word_text(f2_math(half, f2_mrun("x"))), "1/2x")
+    expect_identical(f2_word_text(f2_math(half), f2_run(" mg")), "1/2 mg")
+    expect_identical(f2_word_text(f2_math(ins(f2_mrun("1")), f2_mrun("2"))), "12")
+    expect_identical(f2_word_text(f2_math(f2_frac(half, three))), "(1/2)/3")
+    expect_identical(f2_word_text(f2_math(f2_frac(paste0(f2_mrun("2"), half), three))), "(2 1/2)/3")
+  } else {
+    expect_type(half, "character")
+  }
+})
+
+test_that("a number after a formula on a web page is kept apart from it", {
+  half <- "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"
+  if (f2_has_xml2()) {
+    page <- function(...) {
+      harnessr:::html_blocks(xml2::read_html(paste0("<html><body>", ..., "</body></html>")))$text
+    }
+    expect_identical(page("<p>Take ", half, "3 mg</p>"), "Take 1/2 3 mg")
+    expect_identical(page("<p>Take 2", half, "<b>3</b> mg</p>"), "Take 2 1/2 3 mg")
+    expect_identical(page("<h2>Take ", half, "3 mg</h2>"), "Take 1/2 3 mg")
+    expect_identical(page("<p>Take ", half, ". Then rest.</p>"), "Take 1/2. Then rest.")
+    expect_identical(page("<p>Take ", half, " mg</p>"), "Take 1/2 mg")
+  } else {
+    expect_type(half, "character")
+  }
+})

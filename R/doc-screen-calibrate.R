@@ -101,6 +101,11 @@
 #'   `human_decision_<reviewers>`, in place of `human_decision`, and a
 #'   `consensus` column for an adjudicator to fill where they disagree. See
 #'   [gr_reference_consensus()] for how their decisions become one.
+#' @param overwrite `TRUE` to replace a sheet at `path` that a person has
+#'   filled in. By default, when the file at `path` holds text in any column a
+#'   person fills, or cannot be read as a sheet, the call stops with an error
+#'   of class `gr_bad_setting` and leaves it as it is; a sheet nobody has
+#'   filled is replaced.
 #' @return A data frame of class `gr_reference_frame`, invisibly when written.
 #'   The `human_decision` column is empty and is yours to fill with `include` or
 #'   `exclude` (with several reviewers, each `human_decision_<reviewer>`
@@ -121,7 +126,10 @@
 #'              n = 2, of = "stacked", seed = 1, blind = FALSE)
 gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "stacked"),
                          seed = NULL, path = NULL, blind = TRUE, frame = NULL,
-                         reviewers = 1L) {
+                         reviewers = 1L, overwrite = FALSE) {
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.null(frame)) {
     frame <- match.arg(frame, c("excluded", "kept", "all", "stacked"))
     if (!missing(of) && !identical(match.arg(of), frame)) {
@@ -258,6 +266,7 @@ gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "s
   # gr_calibrate() a frame that still claimed to know where it came from.
 
   if (!is.null(path)) {
+    if (!overwrite) check_unfilled(path, ref, "screening")
     write_reference_csv(ref, path)
     gr_msg(sprintf(paste0("Wrote %d row(s) to '%s'. Fill in `human_decision` with 'include' or ",
                           "'exclude', then read it back with gr_calibrate()."),
