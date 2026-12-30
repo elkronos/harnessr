@@ -388,3 +388,27 @@ test_that("a draft that deletes or replaces a link applies, and leaves what it l
   expect_identical(format(file.mode(file.path(repo, "f.R"))), "555")
   expect_true(file.exists(file.path(repo, "R", "x.R")))
 })
+
+test_that("a draft that deletes or replaces a binary file applies", {
+  repo <- fix2_patch_repo(list("f.R" = "x"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  png <- as.raw(c(0x89, 0x50, 0x4e, 0x47, 0:255, 0:255))
+  for (new in list(NULL, "now text\n")) {
+    writeBin(png, file.path(repo, "x.png"))
+    name <- if (is.null(new)) "gone" else "text"
+    path <- hr_draft_patch(list("x.png" = new, "f.R" = "y\n"), repo, drafts, name, "why")
+    got <- readLines(path)
+    expect_true("GIT binary patch" %in% got, info = name)
+    expect_false(any(grepl("(a/old|b/new)/", got)), info = name)
+    # The text file's part is what it is alone.
+    alone <- readLines(hr_draft_patch(list("f.R" = "y\n"), repo, drafts, paste0(name, "-alone"), "why"))
+    expect_identical(utils::head(got, length(alone)), alone)
+    said <- suppressWarnings(system2("git", c("-C", shQuote(repo), "apply", shQuote(normalizePath(path))),
+                                     stdout = TRUE, stderr = TRUE))
+    expect_null(attr(said, "status"), info = paste(said, collapse = "\n"))
+    at <- file.path(repo, "x.png")
+    if (is.null(new)) expect_false(file.exists(at)) else expect_identical(readLines(at), "now text")
+    writeBin(charToRaw("x\n"), file.path(repo, "f.R"))
+  }
+})

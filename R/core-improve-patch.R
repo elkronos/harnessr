@@ -167,7 +167,9 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   # too: set here, since system2(env = ) does not work on Windows. The same
   # holds for git's attributes, which can make a text file a binary one: an
   # empty file stands in for the person's, which git reads by default, and the
-  # machine's is left out. Messages on stderr stay out of the patch text.
+  # machine's is left out. --binary writes a binary file's change in full,
+  # since git applies no patch that only says two files differ; a text file's
+  # part is the same with it. Messages on stderr stay out of the patch text.
   opts <- Sys.getenv("GIT_DIFF_OPTS", unset = NA)
   on.exit(if (is.na(opts)) Sys.unsetenv("GIT_DIFF_OPTS") else Sys.setenv(GIT_DIFF_OPTS = opts),
           add = TRUE)
@@ -194,7 +196,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                                             "-c", "diff.suppressBlankEmpty=false",
                                             "-c", shQuote(paste0("core.attributesFile=", attributes_file)),
                                             "diff", "--no-index", "--no-color", "--no-renames",
-                                            "--no-ext-diff", "--no-textconv",
+                                            "--no-ext-diff", "--no-textconv", "--binary",
                                             "-U3", "--inter-hunk-context=0",
                                             "--diff-algorithm=myers", "--indent-heuristic",
                                             "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
