@@ -353,6 +353,11 @@ what the list above keeps out of the core and the document layer:
   its sender, and withholds one that holds a credential. This was "no model
   passes messages between runs" until a person asked for teams; the evidence is
   in `dev/design/memory-tools-flow-index.md`.
+- A model designing a workflow from parts a person listed, only when that person
+  calls `ag_flow_design()` or uses `ag_flow_design_step()`. It answers with data,
+  which passes the checks of a flow made by hand. It cannot change a part, or go
+  above the agents, steps, loops, rounds and cost the person set. The person sees
+  the design first unless they turn that off.
 - Notes kept between runs (`ag_notes()`), one short fact each, which a run
   looks up through its read-only knowledge tools and never has added to its
   instructions. A person turns them on and accepts them, or turns on a rule

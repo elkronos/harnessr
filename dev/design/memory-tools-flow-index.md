@@ -7,7 +7,8 @@ step 3b, `hr_flow()` with branches and loops
 saved progress (`R/core-compose-flow-save.R`), steps at the same time, steps that
 wait for a person (`R/core-compose-flow-wait.R`) and ready patterns
 (`R/core-compose-flow-patterns.R`). Step 3c, agents working together, is built too
-(`R/agent-team.R`). The rest is not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
+(`R/agent-team.R`), and so is step 3d, a model that designs the workflow
+(`R/agent-flow-design.R`), without the parts marked "Later". The rest is not, and no benefit is measured yet. It covers four things CONTRIBUTING.md keeps
 out today, in the order to build them, with the rule change each needs. Each is
 off by default and stays off until a measured result supports it.
 

@@ -1,0 +1,230 @@
+# test-agent-flow-design.R: a model that designs a workflow from given parts.
+# The designs and the agents are scripted.
+
+one <- function(name, part, job = "", after = list(), ...) {
+  utils::modifyList(list(name = name, part = part, job = job, after = as.list(after), only_if = "",
+                         back_to = "", max_times = 0), list(...))
+}
+team_of <- function(name, shape, members, after = list(), links = list(), rounds = 2) {
+  c(one(name, "", after = after), list(shape = shape, links = links, rounds = rounds, members = lapply(
+    names(members), function(n) list(name = n, part = members[[n]], job = paste("Be", n)))))
+}
+plan_of <- function(..., result, why = "It is enough.") list(why = why, steps = list(...), result = as.list(result))
+as_reply <- function(design) as.character(jsonlite::toJSON(design, auto_unbox = TRUE, digits = NA))
+# Answers the designer with `design`, and each agent by its step's or member's name.
+design_client <- function(design, replies = list(), seen = NULL) {
+  hr_mock_client(function(m, p) {
+    if (grepl("You design a workflow", m[[1]]$content, fixed = TRUE)) {
+      if (!is.null(seen)) seen$designer <- c(seen$designer, m[[2]]$content)
+      return(if (is.character(design)) design else as_reply(design))
+    }
+    who <- sub("^.*(Job|Be) ([a-z]+).*$", "\\2", m[[1]]$content)
+    if (!is.null(seen)) seen[[who]] <- c(seen[[who]], m[[2]]$content)
+    r <- replies[[who]]
+    if (is.function(r)) r(m[[2]]$content) else if (is.null(r)) paste("From", who) else r
+  })
+}
+parts <- function() {
+  list(reader = ag_step("reader", "Look things up."), writer = ag_step("writer", "Write."),
+       shout = hr_step("shout", function(input, ctx) toupper(if (is.list(input)) input$text else input)))
+}
+design_it <- function(plan, ..., replies = list(), seen = NULL, client = design_client(plan, replies, seen)) {
+  ag_flow_design("The question.", parts(), about = c(shout = "Writes text in capitals."), ..., max_usd = 1, client = client)
+}
+go <- function(x, client) x$flow$run(x$task, list(client = client, trace = hr_trace()))
+
+test_that("a design becomes a flow, and nothing runs until a person runs it", {
+  seen <- new.env()
+  design <- plan_of(one("look", "reader", "Job look"), one("write", "writer", "Job write", "look"),
+                    one("loud", "shout", after = "write"), result = "loud")
+  cl <- design_client(design, seen = seen)
+  x <- design_it(design, client = cl)
+  expect_identical(x$used, "design")
+  expect_null(x$result)
+  expect_length(cl$calls(), 1L)
+  expect_match(seen$designer, "The question.", fixed = TRUE)
+  expect_match(seen$designer, "- shout: a step of code. Writes text in capitals.", fixed = TRUE)
+  expect_match(seen$designer, "- reader: an agent that answers. Look things up.", fixed = TRUE)
+  expect_output(print(x), "write \\(writer\\), after look\n      Job write")
+  expect_output(print(x), "Nothing has run")
+  expect_identical(go(x, cl), "FROM WRITE")
+  expect_match(seen$write, "From look", fixed = TRUE)
+  got <- design_it(design, approve = FALSE)
+  expect_identical(got$result, "FROM WRITE")
+})
+
+test_that("a design can loop, branch and hold a team", {
+  tries <- 0
+  design <- plan_of(
+    one("draft", "writer", "Job draft"), one("check", "reader", "Job check", "draft"),
+    one("fix", "writer", "Job fix", c("draft", "check"), back_to = "check", only_if = "not_approved", max_times = 3),
+    result = c("fix", "draft"))
+  replies <- list(check = function(text) if (grepl("better", text)) "Fine.\n**APPROVED**" else "Not yet.",
+                  fix = function(text) {
+                    tries <<- tries + 1
+                    if (tries == 2) "better" else "worse"
+                  })
+  got <- design_it(design, replies = replies, approve = FALSE)
+  expect_identical(got$result$text, "better")
+  expect_identical(tries, 2)
+  # The second time round it goes on from its own version, not from the draft.
+  seen <- new.env()
+  design_it(design, replies = list(check = "No."), seen = seen, approve = FALSE)
+  expect_match(seen$fix[1], "From draft", fixed = TRUE)
+  expect_match(seen$fix[2], "From fix", fixed = TRUE)
+  expect_no_match(seen$fix[2], "From draft", fixed = TRUE)
+  expect_match(seen$fix[2], "No.", fixed = TRUE)
+  # Approved at once: the loop does not run, and the draft is the answer.
+  got <- design_it(design, replies = list(check = "APPROVED"), approve = FALSE)
+  expect_identical(got$result$text, "From draft")
+  # At its limit a loop goes on with what it has.
+  got <- design_it(design, replies = list(check = "No."), approve = FALSE)
+  expect_identical(got$result$text, "From fix")
+  # A condition of one's own chooses a branch.
+  by <- plan_of(one("look", "reader", "Job look"), one("a", "writer", "Job a", "look", only_if = "is_long"),
+                one("b", "writer", "Job b", "look", only_if = "not_approved"), result = c("a", "b"))
+  got <- design_it(by, conditions = list(is_long = function(x) nchar(x$text) > 100), approve = FALSE)
+  expect_identical(got$result$text, "From b")
+  lead <- function(text) if (grepl("From helper", text)) "It is so.\nDONE" else "TO: helper\nLook."
+  team <- plan_of(team_of("both", "subagents", c(boss = "writer", helper = "reader")), result = "both")
+  got <- design_it(team, shapes = "subagents", replies = list(boss = lead), approve = FALSE)
+  expect_s3_class(got$result, "ag_team_result")
+  expect_identical(got$result$text, "It is so.")
+  net <- plan_of(team_of("both", "network", c(a = "writer", b = "reader"), links = list(list(from = "a", to = "b"))),
+                 result = "both")
+  got <- design_it(net, shapes = "network", approve = FALSE)
+  expect_output(print(got), "a to b")
+  expect_true(all(c("a", "b") %in% names(got$result$replies)))
+})
+
+test_that("a design that breaks a rule is refused whole, and the fallback does the task", {
+  w <- function(...) one("w", "writer", "Job w", ...)
+  bad <- list(
+    "not the JSON" = "Here is my plan.",
+    "no list of steps" = plan_of(result = "w"),
+    "not one of them" = plan_of(one("w", "hacker", "Job w"), result = "w"),
+    "above the 2 allowed" = plan_of(w(), one("x", "writer", "Job x", "w"), one("y", "writer", "Job y", "x"), result = "y"),
+    "not from 1 to|whole number from 1 to 3" = plan_of(w(), one("c", "shout", after = "w"),
+      one("r", "shout", after = "c", back_to = "c", only_if = "not_approved", max_times = 99), result = "w"),
+    "goes back without a condition" = plan_of(w(), one("r", "shout", after = "w", back_to = "w", max_times = 2), result = "w"),
+    "wait for each other" = plan_of(w("x"), one("x", "shout", after = "w"), result = "w"),
+    "which is not a step" = plan_of(w(), result = "z"),
+    "names 'z'" = plan_of(w("z"), result = "w"),
+    "condition 'is_long'" = plan_of(w(only_if = "is_long"), result = "w"),
+    "shape 'peers', which is not allowed" = plan_of(team_of("t", "peers", c(a = "writer", b = "reader")), result = "t"),
+    "has a job, and part 'shout'" = plan_of(one("s", "shout", "Job s"), result = "s"),
+    "has a field 'max_usd'" = plan_of(w(max_usd = 99), result = "w"),
+    "two steps are named" = plan_of(w(), one("W", "shout", after = "w"), result = "w"),
+    "is longer than" = plan_of(one("w", "writer", strrep("x", 5000)), result = "w"),
+    "cannot be used" = plan_of(one("../w", "writer", "Job"), result = "w"))
+  for (why in names(bad)) {
+    x <- design_it(bad[[why]], max_agents = 2)
+    expect_identical(x$used, "fallback", label = why)
+    expect_match(x$note, why, label = why)
+    expect_null(x$design)
+  }
+  expect_output(print(x), "no design was used")
+  cl <- hr_mock_client(function(m, p) if (grepl("You design", m[[1]]$content)) "no" else m[[1]]$content)
+  x <- design_it(NULL, client = cl)
+  expect_match(go(x, cl)$text, "Look things up.", fixed = TRUE)
+  own <- hr_flow(s = hr_step("s", function(input, ctx) paste("mine:", input)), name = "mine")
+  x <- design_it(NULL, client = cl, fallback = own, approve = FALSE)
+  expect_identical(x$result, "mine: The question.")
+  # Members of a team count as agents, and only an agent can be one.
+  t3 <- plan_of(team_of("t", "peers", c(a = "writer", b = "reader", c = "reader")), result = "t")
+  expect_match(design_it(t3, shapes = "peers", max_agents = 2)$note, "uses 3 agents, above the 2")
+  ts <- plan_of(team_of("t", "peers", c(a = "writer", b = "shout")), result = "t")
+  expect_match(design_it(ts, shapes = "peers")$note, "is not an agent")
+  tr <- plan_of(team_of("t", "peers", c(a = "writer", b = "reader"), rounds = 50), result = "t")
+  expect_match(design_it(tr, shapes = "peers")$note, "`rounds`")
+})
+
+test_that("a design is saved, changed and used again without a model", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "design.json")
+  design <- plan_of(one("look", "reader", "Job look"), one("loud", "shout", after = "look"), result = "loud")
+  x <- design_it(design, save_to = file)
+  silent <- hr_mock_client(function(m, p) if (grepl("You design", m[[1]]$content)) stop("asked") else "abc")
+  again <- design_it(NULL, client = silent, design = file)
+  expect_identical(again$design, x$design)
+  expect_identical(again$spent_usd, 0)
+  expect_identical(go(again, silent), "ABC")
+  mine <- x$design
+  mine$steps[[1]]$job <- "Job other"
+  expect_identical(design_it(NULL, client = silent, design = mine)$design$steps[[1]]$job, "Job other")
+  mine$steps[[1]]$part <- "gone"
+  expect_error(design_it(NULL, client = silent, design = mine), "uses a part 'gone'", class = "ag_bad_design")
+})
+
+test_that("the request and the flow share one budget", {
+  local_registries()
+  hr_register_model("dear", context_window = 50000, max_output = 8000, input_usd = 0, output_usd = 100)
+  design <- plan_of(one("look", "reader", "Job look"), result = "look")
+  cl <- hr_mock_client(function(m, p) if (grepl("You design", m[[1]]$content)) as_reply(design) else "x")
+  some <- function(max_usd) {
+    ag_flow_design("Q", parts(), about = c(shout = "Capitals."), max_usd = max_usd, client = cl, model = "dear")
+  }
+  x <- some(1)
+  expect_gt(x$spent_usd, 0)
+  expect_equal(attr(x$flow, "hr_flow")$max_usd, 1 - x$spent_usd)
+  # The most the request could cost is above this, so it is not sent.
+  x <- some(0.1)
+  expect_identical(x$used, "fallback")
+  expect_match(x$note, "the request failed")
+  priceless <- hr_backend_client(function(m, p) "x", model = "no-such-price")
+  expect_error(ag_flow_design("Q", parts()["reader"], max_usd = 1, client = priceless),
+               "no registered price", class = "ag_unsafe")
+})
+
+test_that("a step designs for each item of a benchmark", {
+  design <- plan_of(one("look", "reader", "Job look"), result = "look")
+  seen <- new.env()
+  cl <- design_client(design, list(look = function(text) if (text == "one") "yes" else "no"), seen)
+  step <- ag_flow_design_step(parts()["reader"], max_usd = 1)
+  ref <- hr_reference(items = list(a = "one", b = "two"), labels = c(a = "yes", b = "no"),
+                      cluster = c("a", "b"), split = "test")
+  scorer <- hr_scorer(function(item, output, label) list(correct = identical(output$text, label)), "same")
+  b <- hr_benchmark(hr_chain(step, name = "designs"), ref, runs = 5, client = cl, scorer = scorer)
+  expect_true(all(b$correct))
+  expect_length(seen$designer, 10L)
+  expect_true("design_used" %in% hr_signals(b)$signal)
+  expect_identical(attr(b, "trace")$calls, 20L)
+  # Its limits and its parts are part of what it is.
+  print_of <- function(s) attr(s, "fingerprint", exact = TRUE)
+  expect_identical(print_of(step), print_of(ag_flow_design_step(parts()["reader"], max_usd = 1)))
+  expect_false(print_of(step) == print_of(ag_flow_design_step(parts()["reader"], max_usd = 1, max_agents = 2)))
+  expect_false(print_of(step) == print_of(ag_flow_design_step(list(reader = ag_step("reader", "Else.")), max_usd = 1)))
+  expect_error(hr_flow(step, name = "f"), "needs `max_usd`", class = "hr_bad_flow")
+  expect_error(ag_flow_design_step(parts()["reader"], max_usd = 1, approve = FALSE), "by name", class = "gr_bad_setting")
+})
+
+test_that("what a person gives is checked", {
+  cl <- hr_mock_client(function(m, p) "x")
+  ask <- function(...) {
+    a <- list(task = "Q", parts = parts()["reader"], max_usd = 1, client = cl)
+    a[names(list(...))] <- list(...)
+    do.call(ag_flow_design, a)
+  }
+  bad <- function(...) expect_error(ask(...), class = "gr_bad_setting")
+  bad(task = 1)
+  bad(parts = list(ag_step("a", "A.")))
+  expect_error(ag_flow_design("Q", parts(), max_usd = 1, client = cl), "Say what part 'shout' does")
+  bad(about = c(other = "x"))
+  bad(shapes = "ring")
+  bad(conditions = list(passed = function(x) TRUE))
+  bad(max_agents = 0)
+  bad(max_times = 1.5)
+  bad(max_usd = Inf)
+  bad(approve = NA)
+  bad(fallback = "one")
+  expect_error(ag_flow_design("Q", parts()["reader"], max_usd = 1), "Give `client`")
+  expect_error(ag_flow_design("Q", parts()["reader"], client = cl), "Give `max_usd`")
+})
+
+test_that("a changed setting keeps an agent an agent", {
+  a <- hr_set(ag_step("a", "A."), job = "B.")
+  team <- ag_team(a = a, b = ag_step("b", "B."), shape = "peers", max_usd = 1)
+  got <- hr_flow(team = team, name = "f", max_usd = 1)$run("x", list(
+    client = hr_mock_client(function(m, p) "Yes.\nDONE"), trace = hr_trace()))
+  expect_identical(got$status, "done")
+})

@@ -112,6 +112,7 @@ Other agent:
 \code{\link{ag_diagnose}()},
 \code{\link{ag_edits_arm}()},
 \code{\link{ag_experiment_runner}()},
+\code{\link{ag_flow_design}()},
 \code{\link{ag_mine_tasks}()},
 \code{\link{ag_notes_folder}()},
 \code{\link{ag_notes_propose}()},

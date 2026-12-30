@@ -13,6 +13,7 @@ test-agent-shell.R
 test-agent-size.R
 test-agent-step.R
 test-agent-team.R
+test-agent-flow-design.R
 test-agent-swarm-planner.R
 test-agent-swarm-tool.R
 test-agent-swarm.R

@@ -9,6 +9,11 @@
   or a network with the links you give. Git merges the patches of its coding agents
   and the harness tests the result. A team is a step, so it can go in a flow and be
   compared with one agent.
+* `ag_flow_design()` lets a model put a workflow together from parts you give: which
+  parts, in what order, with which branches, loops and teams, and what each agent is
+  asked to do. You see the design before anything runs. It cannot change a part's
+  tools or limits, and one that breaks a rule is refused whole. `ag_flow_design_step()`
+  designs for each item of a benchmark.
 * `ag_step(start = "patch")` lets a coding agent start with the patch of the step
   before it applied. A repair that starts over goes back to that patch too.
 * `ag_step()` makes an agent a step of a flow or a chain, with its own job, model,
