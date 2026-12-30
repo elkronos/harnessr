@@ -1216,3 +1216,24 @@ test_that("a later snapshot continues the copy with its own name and tags", {
   second <- hr_store_put(s2, tr, name = "y")
   expect_identical(hr_store_runs(s2)$uid, second)
 })
+
+test_that("a whole number no double holds in a run's meta reads back from the store digit for digit", {
+  ticket <- "9833717013100181"
+  tr <- hr_trace(meta = list(ticket = as_int64(ticket), small = as_int64(5), share = 1 / 3))
+  store <- hr_store(withr::local_tempdir(), create = TRUE)
+  uid <- hr_store_put(store, tr)
+  expect_identical(hr_store_put(store, tr), uid)
+  meta <- hr_store_get(store, uid)$meta
+  expect_identical(meta[c("ticket", "small", "share")], list(ticket = ticket, small = 5L, share = 1 / 3))
+  # The other readers of a trace, and a trace read and saved again.
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  for (from in list(path, as_json(tr), tr)) expect_identical(hr_trace_read(from)$meta$ticket, ticket)
+  again <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(hr_trace_read(path), again)
+  expect_identical(hr_trace_read(again)$meta$ticket, ticket)
+  # A file that opens with a byte order mark is read as before.
+  bytes <- readBin(path, "raw", file.size(path))
+  writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), bytes), again)
+  expect_identical(hr_trace_read(again)$meta$ticket, ticket)
+})

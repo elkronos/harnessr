@@ -316,8 +316,7 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
   }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"
-  obj <- jsonlite::parse_json(as_json.default(trace_save_list(tr), pretty = FALSE),
-                              simplifyVector = FALSE)
+  obj <- trace_as_read(trace_save_list(tr))
   m <- mask_secrets_walk(list(trace = obj, source = source, title = title))
   opts <- if (is.list(obj$config)) obj$config$options else NULL
   actor <- if (is.list(obj$actor)) obj$actor[c("owner", "run_by", "approved_by")] else NULL

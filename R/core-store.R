@@ -584,8 +584,7 @@ hr_store_put <- function(store, x, name = NULL, tags = NULL) {
 #' the caller for a benchmark's run.
 #' @noRd
 store_run_parts <- function(store, trace, name = NULL, tags = NULL) {
-  obj <- jsonlite::parse_json(as_json.default(trace_save_list(trace), pretty = FALSE),
-                              simplifyVector = FALSE)
+  obj <- trace_as_read(trace_save_list(trace))
   steps <- obj[["steps"]] %||% list()
   obj[["steps"]] <- NULL
   obj[["masked"]] <- NULL
@@ -1063,6 +1062,9 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' serialisation in a store file is refused with `hr_store_corrupt` and
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.
+#'
+#' A whole number no double holds, such as a long 64-bit id in a run's `meta`,
+#' is stored and read back as text with every digit.
 #'
 #' @param store An [hr_store()], or the path of one.
 #' @param uid One uid, as [hr_store_put()] returned it or a reader lists it.

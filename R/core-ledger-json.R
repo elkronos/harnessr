@@ -368,6 +368,18 @@ parse_json_exact <- function(json) {
   walk(out)
 }
 
+#' JSON text of a trace as plain lists, with each whole number no double holds
+#' as the text of its digits: what a reader of the trace gets, and what a store
+#' writes, whose hash a reader works out again from what it parsed.
+#' @noRd
+parse_trace_json <- function(json) {
+  jsonlite::parse_json(json_quote_big(as.character(json)), simplifyVector = FALSE)
+}
+
+#' A trace, or its list, as plain lists of the types its JSON reads back as.
+#' @noRd
+trace_as_read <- function(x) parse_trace_json(as_json.default(x, pretty = FALSE))
+
 #' Whether `x` holds a number of parse_json_exact()'s own class.
 #' @noRd
 has_json_integer <- function(x) {
