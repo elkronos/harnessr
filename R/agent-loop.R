@@ -238,12 +238,19 @@ ag_tag_sources <- function(messages) {
 #' "Open" before it and a count in brackets after it. Text after its colon is the
 #' first item, for "Questions" only when it asks something. An item that says
 #' there is none is left out.
+#'
+#' An item goes on over the indented lines below it. The list goes on after a
+#' blank line when an indented line or an item of the same kind follows.
 #' @noRd
 ag_reply_section <- function(text, heading) {
   if (is.null(text) || !nzchar(paste(text, collapse = ""))) return(character(0))
   lines <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  head <- sprintf(paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
-                         "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$"), heading)
+  form <- paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
+                 "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$")
+  head <- sprintf(form, heading)
+  any_head <- sprintf(form, "(?:question|assumption)s")
+  none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
+  kind <- function(l) gsub("[0-9]+", "1", sub("^\\s*([-*+]|[0-9]+[.)]).*$", "\\1", l, perl = TRUE))
   found <- regmatches(lines, regexec(head, lines, ignore.case = TRUE, perl = TRUE))
   for (i in which(lengths(found) > 0L)) {
     first <- found[[i]][2]
@@ -252,17 +259,31 @@ ag_reply_section <- function(text, heading) {
       first <- ""
     }
     out <- first[nzchar(first)]
-    listed <- FALSE
+    listed <- ""
+    blank <- FALSE
     for (l in lines[-seq_len(i)]) {
       if (!nzchar(trimws(l))) {
-        if (listed) break else next
+        blank <- TRUE
+        next
       }
       m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
-      if (!length(m)) break
-      listed <- TRUE
-      out <- c(out, m[2])
+      indented <- grepl("^\\s", l)
+      if (nzchar(listed) && blank) {
+        # Another list, the next heading, or what follows a list that says there is none.
+        if (!indented && (!length(m) || kind(l) != listed)) break
+        if (grepl(any_head, l, ignore.case = TRUE, perl = TRUE)) break
+        if (all(grepl(none, out, ignore.case = TRUE, perl = TRUE))) break
+      }
+      blank <- FALSE
+      if (length(m)) {
+        if (!nzchar(listed)) listed <- kind(l)
+        out <- c(out, m[2])
+      } else if (nzchar(listed) && indented) {
+        out[length(out)] <- paste(out[length(out)], trimws(l))
+      } else {
+        break
+      }
     }
-    none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
     out <- out[!grepl(none, out, ignore.case = TRUE, perl = TRUE)]
     if (length(out)) return(out)
   }

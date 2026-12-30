@@ -626,3 +626,18 @@ test_that("a protected file that cannot be put back after a test run counts agai
   expect_match(run$verdict$detail, "could not be put back", fixed = TRUE)
   expect_identical(state$denials, 1L)
 })
+
+test_that("a wrapped item and a blank line between items do not end a list of questions", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "1. First one", "   goes on", "2. Second"), c("First one goes on", "Second"))
+  expect_identical(read("Questions:", "", "- a?", "", "- b?", "", "", "- c?"), c("a?", "b?", "c?"))
+  expect_identical(read("Questions:", "1. a?", "", "   More on it.", "", "2. b?"), c("a? More on it.", "b?"))
+  expect_identical(read("Assumptions:", "- x is", "  a number", heading = "Assumptions"), "x is a number")
+  # Other text ends the list, and so does a list of another kind.
+  expect_identical(read("Questions:", "- a?", "Thanks.", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "Changes:", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "1. not one"), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Assumptions", "- b"), "a?")
+  # A list that says there is none is not followed into the next.
+  expect_identical(read("Questions:", "- None", "", "- Changed f()."), character(0))
+})
