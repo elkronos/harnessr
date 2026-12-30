@@ -516,3 +516,48 @@ test_that("a resume from an older checkpoint counts what the result says was use
   expect_equal(floor_of(list(calls = 5L, steps = 4L, spent_known_usd = 0.3))[c("calls", "step", "spent_usd")],
                list(calls = 5, step = 4L, spent_usd = 0.3))
 })
+
+test_that("a run whose first checkpoint could not take its place resumes", {
+  rd <- tempfile("ag-run-")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  cfg <- hr_config("automated")
+  local({
+    local_mocked_bindings(ag_rename_over = function(from, to) FALSE, .package = "harnessr")
+    expect_warning(res <- ag_run(task, hr_script_client(ag_fix_script()[1]), cfg, model = "mock-model", run_dir = rd),
+                   "last checkpoint", fixed = TRUE)
+    expect_identical(c(res$status, res$calls), c("error", "1"))
+  })
+  expect_true(file.exists(file.path(rd, ".checkpoint.rds")))
+  expect_false(file.exists(file.path(rd, "checkpoint.rds")))
+  # Killed at that point: the same folder with no result.
+  killed <- tempfile("ag-run-")
+  dir.create(killed)
+  file.copy(list.files(rd, full.names = TRUE, all.files = TRUE, no.. = TRUE), killed, recursive = TRUE)
+  unlink(file.path(killed, c("result.json", "trace.json", "patch.diff", "report.html")), expand = FALSE)
+  expect_error(ag_result(killed), "ag_resume() finishes a killed run", fixed = TRUE)
+  torn <- tempfile("ag-run-")
+  dir.create(torn)
+  file.copy(file.path(rd, "run.json"), torn)
+  writeBin(as.raw(1:9), file.path(torn, ".checkpoint.rds"))
+
+  # The run is claimed before it is read, so two resumes cannot share it.
+  claim <- harnessr:::ag_run_claim(killed)
+  expect_error(ag_resume(killed, hr_script_client(ag_fix_script()[-1])), class = "ag_run_busy")
+  harnessr:::ag_run_release(claim)
+  for (d in c(rd, killed)) {
+    res <- ag_resume(d, hr_script_client(ag_fix_script()[-1]))
+    expect_identical(res$status, "passed")
+    # The first request was paid for and is counted.
+    expect_equal(res$calls, length(ag_fix_script()))
+    expect_true(file.exists(file.path(d, "checkpoint.rds")))
+    expect_false(file.exists(file.path(d, ".checkpoint.rds")))
+  }
+
+  # A resume killed there leaves the result of the segment before.
+  expect_false(harnessr:::ag_result_old(rd, list(resumes = 1L)))
+  file.rename(file.path(rd, "checkpoint.rds"), file.path(rd, ".checkpoint.rds"))
+  expect_true(harnessr:::ag_result_old(rd, list(resumes = 0L)))
+  # One cut short is no checkpoint.
+  expect_error(ag_resume(torn, hr_script_client(list("a"))), "not a run folder with a checkpoint", fixed = TRUE)
+  expect_error(ag_result(torn), "No result.json in '[^']*'\\.$")
+})
