@@ -700,3 +700,20 @@ test_that("counts and numeric labels in 64-bit integers are read as their values
     expect_identical(hr_alt_test(model, whole, "expert", metric = metric), want)
   }
 })
+
+test_that("the agreement table and its interval do not depend on the session's order of text", {
+  x <- rep(c("a", "B", "c", "D"), 10)
+  y <- x
+  y[c(1, 5, 6, 11, 14, 15, 20, 23, 28, 31, 34, 40)] <- c("B", "c", "D", "a")
+  got <- in_collations(function() {
+    list(hr_agreement(x, y, seed = 1), hr_agreement(x, factor(y, levels = c("D", "c", "B")), seed = 1),
+         hr_agreement(coders = data.frame(x, y), B = 20, seed = 1))
+  })
+  for (g in got) {
+    for (i in seq_along(g)) {
+      expect_identical(g[[i]]$table, got[[1]][[i]]$table)
+      expect_identical(g[[i]]$stats, got[[1]][[i]]$stats)
+    }
+  }
+  expect_identical(rownames(got[[1]][[1]]$table), c("B", "D", "a", "c"))
+})

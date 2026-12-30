@@ -121,7 +121,7 @@ coder_matrix <- function(coders, level) {
     # Numbers sort as numbers, so an ordinal 1-10 scale is not read as "1", "10", "2".
     if (length(extra)) {
       num <- suppressWarnings(as.numeric(extra))
-      extra <- if (!anyNA(num)) extra[order(num)] else sort(extra)
+      extra <- if (!anyNA(num)) extra[order(num)] else sort(extra, method = "radix")
     }
     vals <- c(vals, extra)
     idx <- vapply(cols, function(v) match(v, vals), integer(nrow(coders)))

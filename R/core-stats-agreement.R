@@ -357,10 +357,11 @@ agreement_two <- function(x, y, positive, B, conf, seed) {
   if (is.numeric(x)) x <- agreement_text(x)
   if (is.numeric(y)) y <- agreement_text(y)
   if (is.factor(x) || is.factor(y)) {
-    lv <- union(if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)]))),
-                if (is.factor(y)) levels(y) else sort(unique(as.character(y[!is.na(y)]))))
+    # In an order every locale shares: the bootstrap draws the table's cells in it.
+    lv <- union(if (is.factor(x)) levels(x) else sort(unique(as.character(x[!is.na(x)])), method = "radix"),
+                if (is.factor(y)) levels(y) else sort(unique(as.character(y[!is.na(y)])), method = "radix"))
   } else {
-    lv <- sort(unique(c(as.character(x[!is.na(x)]), as.character(y[!is.na(y)]))))
+    lv <- sort(unique(c(as.character(x[!is.na(x)]), as.character(y[!is.na(y)]))), method = "radix")
   }
   if (!is.null(positive)) {
     if (length(positive) != 1L || is.na(positive)) {
