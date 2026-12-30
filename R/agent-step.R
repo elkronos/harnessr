@@ -432,8 +432,11 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
 ag_step_ref <- function(task, ctx) {
   if (grepl("^[0-9a-f]{40}$", task$ref)) return(task$ref)
   make <- function() ag_commit_of(task$repo, task$ref)
-  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make, shared = TRUE) else
-    make()
+  once <- ctx$once
+  if (!is.function(once)) return(make())
+  key <- list("ag_task commit", task$repo, task$ref)
+  # A caller's own may take the two alone.
+  if (any(c("shared", "...") %in% names(formals(once)))) once(key, make, shared = TRUE) else once(key, make)
 }
 
 #' The one result with a patch among what a step was given, or NULL.
