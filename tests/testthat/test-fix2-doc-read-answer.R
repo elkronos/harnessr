@@ -71,7 +71,8 @@ test_that("evidence placed in no chunk is said to be, and does not hide a chunk'
 
 test_that("every note that lists things is an array with one element", {
   lists <- list(chunks_read = 2L, chunks_cut = 2L, findings_cited = 1L, clean_members = "stuff",
-                answered_by = "skim", unskipped = 3L, sign_mismatch = "n", model_picks = "arm")
+                answered_by = "skim", unskipped = 3L, sign_mismatch = "n", model_picks = "arm",
+                agreement = "3/3", criteria_status = "met")
   a <- new_answer("Yes.", "r", "Q?", 1L, hr_trace(), notes = lists)
   j <- jsonlite::parse_json(as_json(a))$notes
   for (n in names(lists)) expect_identical(j[[n]], list(lists[[n]]), info = n)
@@ -87,4 +88,28 @@ test_that("map_reduce's count of chunks that answered is a number in JSON", {
   expect_identical(j$answered, list("map_reduce"))
   expect_identical(j$member_notes$map_reduce$answered, 4L)
   expect_identical(j$member_notes$nested$answered, list("skim"))
+})
+
+test_that("one field's agreement and one criterion's status are arrays in an answer's JSON", {
+  notes_of <- function(a) jsonlite::parse_json(as_json(a))$notes
+  ch <- quiet(gr_segment("We ran a cohort study of adults.", list(method = "paragraph", max_tokens = 100)))
+  read <- function(reply, ...) {
+    cl <- hr_mock_client(function(messages, params) reply)
+    notes_of(quiet(gr_read(ch, "extract", cl, gr_read_spec("extract", fields = gr_fields(...)))))
+  }
+  one <- '{"design":"cohort study","design__quote":"We ran a cohort study of adults."}'
+  expect_identical(read(one, design = "The study design")$agreement, list("1/1"))
+  two <- sub("}", ',"who":"adults","who__quote":"We ran a cohort study of adults."}', one, fixed = TRUE)
+  expect_identical(read(two, design = "The study design", who = "Who was studied")$agreement,
+                   list("1/1", "1/1"))
+  expect_identical(read("{}", design = "The study design")$agreement, list())
+
+  cl <- hr_mock_client(function(messages, params) {
+    paste0('{"decision":"include","reason":"Adults.","criterion":null,"quote":null,',
+           '"criteria":[{"criterion":"Enrols adults","status":"met"}]}')
+  })
+  x <- quiet(gr_screen("We ran a cohort study of adults.", question = "Does it work?",
+                       include = "Enrols adults", client = cl, criteria_schema = "per_criterion",
+                       keep_answers = TRUE))
+  expect_identical(notes_of(x$answers[[1L]])$criteria_status, list("met"))
 })

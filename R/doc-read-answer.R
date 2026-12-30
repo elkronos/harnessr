@@ -529,8 +529,9 @@ limit_reason <- function(x) {
 is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = TRUE]])
 
 #' The notes fields that list things: chunk ids, pages, member names, queries,
-#' field names. Counts (`dropped_chunks`, `skipped`) are numbers, not lists,
-#' and stay out. A new notes field that lists things belongs here too.
+#' field names, or one entry for each field or criterion. Counts
+#' (`dropped_chunks`, `skipped`) are numbers, not lists, and stay out. A new
+#' notes field that lists things belongs here too.
 #' @noRd
 .gr_answer_note_arrays <- c(
   "cited_unknown", "cited_unparsed", "unread_pages", "queries",
@@ -538,7 +539,7 @@ is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = T
   "not_reported", "unknown", "unsupported", "dropped_unverified", "unreadable", "unresolved",
   "premise_chunks", "premise_members", "premise_dropped", "degradation",
   "chunks_read", "chunks_cut", "findings_cited", "clean_members", "answered_by", "unskipped",
-  "sign_mismatch", "model_picks")
+  "sign_mismatch", "model_picks", "agreement", "criteria_status")
 
 #' An answer's notes as as_json() writes them: an object, with each field that
 #' lists things an array at every length (json_arrays()), an ensemble's
