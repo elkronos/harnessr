@@ -53,9 +53,9 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #'
 #' A module registered here records two more fields: `version`, the version
 #' you give, and `contract`, the version of the module contract the package
-#' implements, 0.3 in this release. Every listing shows them as its last two
-#' columns. A module registered through a kind's own function has `NA` in
-#' both, and its conformance check stays advisory.
+#' implements, `r hr_contract_version()` in this release. Every listing shows
+#' them as its last two columns. A module registered through a kind's own
+#' function has `NA` in both, and its conformance check stays advisory.
 #'
 #' @param kind The kind of module, one string. A kind the package does not
 #'   know is an error of class `hr_unknown_kind`.

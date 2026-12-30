@@ -183,3 +183,11 @@ test_that("an unknown kind has no conformance check", {
   expect_error(harnessr:::check_kind("model", "mock-model"), class = "hr_unknown_kind")
   expect_error(harnessr:::check_kind("model", "mock-model"), "Kinds you can check: extractor")
 })
+
+test_that("the help of hr_register() takes the contract version from the code", {
+  f <- test_path("..", "..", "R", "core-registry-modules.R")
+  # The sources are there in a checkout and not beside an installed package.
+  src <- if (file.exists(f)) readLines(f, warn = FALSE, encoding = "UTF-8") else "`r hr_contract_version()`"
+  expect_true(any(grepl("`r hr_contract_version()`", src, fixed = TRUE)))
+  expect_false(any(grepl("implements, [0-9.]+ in this release", src)))
+})
