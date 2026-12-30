@@ -654,3 +654,19 @@ test_that("hr_sweep_check() finds a chain setting that changed nothing sent", {
   expect_identical(chk$same_as, "s:read.top_k=2")
   expect_identical(chk$settings, "read.top_k: 2 vs 8")
 })
+
+test_that("hr_set() changes a setting named x", {
+  s <- hr_step("s", build = function(p) function(input, ctx) p$x,
+               schema = hr_schema(hr_param("x", "number", default = 1), hr_param("y", "number", default = 1)))
+  value <- function(step, name) attr(step, "resolved")[[name]]
+  expect_identical(value(hr_set(s, x = 2), "x"), 2)
+  both <- hr_set(s, y = 3, x = 2)
+  expect_identical(c(value(both, "x"), value(both, "y")), c(2, 3))
+  expect_identical(value(hr_set(x = s, y = 3), "y"), 3)
+  expect_identical(hr_set(s), s)
+  # A chain names it by its path, and a call with no step is refused as before.
+  expect_error(hr_set(hr_chain(s = s, name = "c"), x = 2), "'x' is not a setting of chain 'c'",
+               class = "hr_unknown_setting")
+  expect_error(hr_set(1, y = 2), "`x` must be a step", class = "hr_bad_arm")
+  expect_error(hr_set(x = 1, 2), "`x` must be a step", class = "hr_bad_arm")
+})
