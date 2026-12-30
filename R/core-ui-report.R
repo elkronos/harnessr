@@ -68,7 +68,8 @@
 #' missing value or a list inside the list, raises an error of class
 #' `hr_report_unsupported`. So does a path or an entry that
 #' [hr_trace_read()] cannot read; that error also has the class
-#' `gr_replay_unreadable`, as from [hr_trace_read()] itself.
+#' `gr_replay_unreadable`, as from [hr_trace_read()] itself, and
+#' `gr_file_not_found` when there is no such file.
 #'
 #' @section Conversation:
 #' With `conversation`, the page gets a conversation section after the
@@ -302,12 +303,15 @@ report_inputs <- function(x) {
 report_prepare <- function(item, text, title = NULL, k = NULL) {
   tr <- item$input
   if (!inherits(tr, "gr_trace")) {
-    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = function(e) {
+    refuse <- function(e) {
       what <- if (is.null(k)) "`x`" else sprintf("entry %d of `x`", k)
-      gr_abort(sprintf("hr_trace_html() cannot report %s, as it is not a trace. %s", what,
-                       conditionMessage(e)),
-               class = c("hr_report_unsupported", "gr_replay_unreadable"))
-    })
+      gone <- inherits(e, "gr_file_not_found")
+      gr_abort(sprintf("hr_trace_html() cannot report %s%s. %s", what,
+                       if (gone) "" else ", as it is not a trace", conditionMessage(e)),
+               class = c("hr_report_unsupported", "gr_replay_unreadable",
+                         if (gone) "gr_file_not_found"))
+    }
+    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = refuse, gr_file_not_found = refuse)
   }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"

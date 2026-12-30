@@ -232,3 +232,15 @@ test_that("a named list of paths is several traces whatever its names start with
     expect_match(page, "Trace 2: ", fixed = TRUE)
   }
 })
+
+test_that("a trace file that is not there is refused as the help says, and by its number", {
+  gone <- file.path(withr::local_tempdir(), "gone.json")
+  err <- tryCatch(hr_trace_html(gone), error = identity)
+  expect_s3_class(err, "hr_report_unsupported")
+  expect_s3_class(err, "gr_replay_unreadable")
+  expect_s3_class(err, "gr_file_not_found")
+  expect_match(conditionMessage(err), "gone.json", fixed = TRUE)
+  err <- tryCatch(hr_trace_html(list(hr_trace(), gone)), error = identity)
+  expect_s3_class(err, "hr_report_unsupported")
+  expect_match(conditionMessage(err), "entry 2 of `x`", fixed = TRUE)
+})
