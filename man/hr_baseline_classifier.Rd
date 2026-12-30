@@ -22,7 +22,9 @@ hr_baseline_classifier(
 \item{texts}{Character vector, one text per item.}
 
 \item{labels}{The label of each item: a factor, character, logical or
-numeric vector with at least two distinct values and no \code{NA}.}
+numeric vector with at least two distinct values and no \code{NA}. The classes
+keep a factor's level order; other labels are ordered as text in C-locale
+order, so the folds are the same in every locale.}
 
 \item{folds}{Number of folds, at least 2.}
 

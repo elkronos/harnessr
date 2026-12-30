@@ -36,7 +36,8 @@ for arms that call no model.}
 \item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the whole benchmark is held to, or
 \code{NULL} to take the limits from \code{\link[=hr_options]{hr_options()}}.}
 
-\item{seed}{The seed of the arms' private random stream.}
+\item{seed}{The seed of the arms' private random stream, one number in the
+range \code{\link[=set.seed]{set.seed()}} takes: at most \code{.Machine$integer.max} either side of 0.}
 
 \item{x}{An \code{hr_bench}.}
 
@@ -93,7 +94,8 @@ entry is a fact rather than a guess (see \code{\link[=hr_trace_cost]{hr_trace_co
 a run that made no request.}
 \item{\verb{param.<name>}}{One column per setting the arms record: the
 settings of an arm built by \code{\link[=gr_arm]{gr_arm()}} (\code{param.recipe},
-\code{param.top_k} and so on) or by \code{\link[=hr_sweep]{hr_sweep()}}, \code{NA} for an arm that
+\code{param.top_k} and so on) or by \code{\link[=hr_sweep]{hr_sweep()}}, a date or a time as
+text, \code{NA} for an arm that
 does not record that setting. A setting whose values are not all
 single values is written as text. A benchmark of arms made by
 \code{\link[=hr_arm]{hr_arm()}} alone has none.}

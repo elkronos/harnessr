@@ -258,7 +258,7 @@ is not in the registry.}
 fields every \code{\link[=hr_trace]{hr_trace()}} records: \code{system}, \code{owner}, \code{run_by},
 \code{purpose} and \code{approved_by}, each one string. A field named here is
 recorded on each new trace unless \code{\link[=hr_trace]{hr_trace()}} is given its own; one
-named nowhere is \code{NA}. Other names are refused with an error of class
+named nowhere is \code{NA}. Other names, and a name given twice, are refused with an error of class
 \code{gr_bad_option}.}
 \item{\code{auto_max_tokens} (50000)}{The largest document, in tokens, that
 \code{\link[=answer_document]{answer_document()}} with \code{recipe = "auto"} reads with \code{"fast"} (one

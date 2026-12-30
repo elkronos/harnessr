@@ -59,7 +59,7 @@ as registered when the step is made, are part of the step's identity.}
 A step (see \code{\link[=hr_step]{hr_step()}}). It returns an object of class
 \code{ag_step_result}, a list of \code{name}, \code{text} (the agent's reply), \code{status} (as
 \code{\link[=ag_run]{ag_run()}} and \code{\link[=hr_tool_loop]{hr_tool_loop()}} name it), \code{passed} (whether a coding agent's
-tests passed; \code{NA} for others), \code{patch} and \code{run_dir} (for a coding agent),
+tests passed; \code{NA} for others, and for a task with no test), \code{patch} and \code{run_dir} (for a coding agent),
 \code{spent_usd}, and \code{offline} (whether all of a coding agent's patch came
 from offline clients). A
 request that failed or was refused is an error of class \code{ag_step_failed}, and

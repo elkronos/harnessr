@@ -17,7 +17,14 @@ of cleaners) goes in a list column, for instance with \code{\link[=I]{I()}}.}
 
 \item{name}{\code{NULL} to name each arm after the base arm's name and its
 settings, as \code{"needle:top_k=2,max_tokens=200"}; one string to use in
-place of the base arm's name; or one string per row.}
+place of the base arm's name; or one string per row. A number is
+written to 7 significant digits, or more where two arms would else
+have the same name. Where the names are still the same, a \code{POSIXct}
+date-time gets its zone's abbreviation. Two date-times with one clock
+time in two zones that share an abbreviation (\code{CST} is used in China,
+in Taiwan and in Chicago) are two arms with one name, which is
+an error: give one string per row for them. Their \verb{param.<name>}
+column still reads the same for both, so compare them by arm.}
 }
 \value{
 A list of \code{\link[=hr_arm]{hr_arm()}} objects named by arm, one per distinct row,
@@ -58,10 +65,12 @@ to the recipe's own value is the base arm again. Any other two arms have
 the same configuration when everything but their names is the same,
 including the values their code reads and the values read by any helper
 function it calls by name: a function that ignores one of its arguments
-builds the same arm for every value of it. A value held in an
-environment rather than read by name is not compared, and neither is a
-helper reached through a list or another object (\code{h$ask()}), whose code is
-compared but not the values it reads. Two such arms can look like one
+builds the same arm for every value of it. The unit of a time difference
+counts as part of the value, and so does the time zone a date-time was
+given in: one instant in two zones is two settings. A value held in an environment rather than read by
+name is not compared, and neither is a helper reached through a list or
+another object (\code{h$ask()}), whose code is compared but not the values it
+reads. Two such arms can look like one
 configuration here and still send different requests, and a sweep would
 keep only one of them: call such helpers by name, or check with
 \code{\link[=hr_sweep_check]{hr_sweep_check()}}, which compares what was sent.

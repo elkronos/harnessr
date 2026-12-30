@@ -59,6 +59,10 @@ three lines that follow directly and start with a lower-case letter, until
 one ends a sentence. \code{cleaner_opts$caption_wrapped = "keep"} drops the
 first line alone, as before.
 
+\code{urls} takes an address out and leaves the sentence it stands in: a closing
+bracket the address did not open, the punctuation after it, and Chinese,
+Japanese or Korean text that follows with no space.
+
 \code{references} cuts at a References, Bibliography or Works cited heading on
 its own line, indented or not, since PDF and plain text indent headings. In
 Markdown a line indented four or more spaces is code, not a heading, so for

@@ -1494,7 +1494,7 @@
     },
     "as_json.default": {
       "class": "default",
-      "formals": ["x", "pretty = TRUE", "...", "digits = NA"],
+      "formals": ["x", "pretty = TRUE", "...", "digits = NA", "auto_unbox = TRUE", "null = \"null\"", "na = \"null\"", "force = TRUE"],
       "generic": "as_json"
     },
     "as_json.gr_answer": {

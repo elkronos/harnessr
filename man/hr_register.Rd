@@ -89,9 +89,9 @@ are not modules, and \code{\link[=hr_modules]{hr_modules()}} does not list them.
 
 A module registered here records two more fields: \code{version}, the version
 you give, and \code{contract}, the version of the module contract the package
-implements, 0.3 in this release. Every listing shows them as its last two
-columns. A module registered through a kind's own function has \code{NA} in
-both, and its conformance check stays advisory.
+implements, 0.4 in this release. Every listing shows
+them as its last two columns. A module registered through a kind's own
+function has \code{NA} in both, and its conformance check stays advisory.
 }
 \examples{
 # A segmenter that makes one chunk per line, registered by kind.

@@ -12,7 +12,8 @@ ag_policy_check(policy, call, ctx = list())
 \item{call}{A tool call: a list with \code{name} and \code{arguments} (JSON text,
 or the arguments already parsed, as a named list). Text that is not a
 JSON object is judged as a call with no arguments: no tool runs it,
-each answers that its arguments are bad.}
+each answers that its arguments are bad. A call that gives an argument
+more than once is denied, by rule \code{repeated_argument}.}
 
 \item{ctx}{A list the rules may read. The default rules read
 \code{tool_names}, the names of the tools offered (or \code{tools}, those names

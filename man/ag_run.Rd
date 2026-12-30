@@ -258,6 +258,9 @@ applies.}
 \code{"guard:repeat"}.}
 \item{\code{"verifier"}}{The tests passed, and the verifier that
 \code{verifier.kind} names turned the change down.}
+\item{\code{"ignored_files"}}{The tests passed with a new file that a
+\code{.gitignore} keeps out of the patch, and \code{safety.ignored_files} is
+\code{"fail"}.}
 \item{\code{"denied"}}{Too many tool calls were denied by the policy.}
 \item{\code{"stopped"}}{The STOP file, or an interrupt, stopped the run.}
 \item{\code{"model_error"}}{A model call failed.}

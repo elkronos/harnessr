@@ -54,14 +54,17 @@ and the end of its last message, as many as \code{breakpoints} names, when
 the prefix up to it holds at least \code{min_prefix} tokens. A later request
 reads the longest of its own prefixes that an earlier request wrote and
 that was written or read within \code{ttl_s} seconds; a read keeps the entry
-alive. Caches are kept apart by model.
+alive. Caches are kept apart by model. Requests are taken in the order of
+their start times, whatever the order of the rows.
 }
 \details{
 A failed request that used no tokens, such as one the provider refused
 with an HTTP 400, is left out: it was not billed and wrote no cache. A
 request answered by \code{\link[=hr_cache]{hr_cache()}} or a replay is simulated as if it had
 been sent, so a mock or replayed run can be priced. To price only what
-was sent, drop those rows first: \code{requests[!requests$cached, ]}.
+was sent, drop those rows first: \code{requests[!requests$cached, ]}. A request
+with no start time is placed one second after the row before it, or at the
+next known time when that is sooner.
 
 The tokens are counted with \code{\link[=hr_count_tokens]{hr_count_tokens()}}, so they differ from the
 provider's own counts, and a trace does not keep the tools' definitions,

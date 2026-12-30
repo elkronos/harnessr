@@ -168,6 +168,150 @@
 * `hr_config_diff()` and a printed configuration show a map setting as
   `name=value`, and write out all digits when two different values would print
   alike.
+* `hr_register_contrasts()` names the power the design MDD was computed at when
+  it refuses a margin, instead of always saying 80%.
+* `hr_reference()` accepts one cluster, split or inclusion probability for all
+  items when the value carries a name.
+* Printing an `hr_report()` shows each pair's own simultaneous interval when
+  arm names hold spaces.
+* `as_json()` writes an infinite cost per correct or solved item as the string
+  `"Inf"` in every table that holds one (`hr_report()`,
+  `hr_experiment_report()` and `gr_compare()`), so it no longer reads as a cost
+  that is not known, which stays `null`.
+* `hr_benchmark()` refuses a seed that `set.seed()` cannot take before it locks
+  the reference, and the baselines, `hr_calibrate_signal()`,
+  `hr_error_correlation()` and `hr_experiment_pilot()` (`task_seed`) refuse one
+  with class `gr_bad_setting`.
+* `hr_design_study()` with `base` checks `search_tasks` and every listed
+  setting value before it asks the model, and a margin wider than the sign-off
+  rule allows, or a missing hypothesis, gives a design that is not runnable
+  instead of an error.
+* `hr_design_study()` refuses a setting given twice, before it sends the
+  request, a design whose arm gives one twice, and two arms that hold the same
+  settings in another order.
+* The warning about runs stopped by a benchmark's limits says when they are not
+  counted because the judge failed admission.
+* Printing some rows of a benchmark says that the cost is of the whole
+  benchmark, and counts the runs from the rows shown.
+* Printing some rows of an `hr_scores_consensus()` table counts the conflicts
+  in those rows and says that the disagreements are of the full table.
+* `hr_scores_agreement()` computes interval and ratio agreement for scores on a
+  whole-number scale such as `1:5`, or a rubric whose levels are numbers.
+* `hr_scores_read()` reads a UTF-8 file with accented letters in a C locale.
+* `hr_sweep()` accepts settings that agree to 7 significant digits: the arms
+  whose names would be the same get more digits, and `hr_sweep_check()` shows
+  such values apart.
+* `hr_sweep()` gives an arm a time difference with its unit, and the arm's
+  name, its `param.` column and its print show it ("5 mins", not 5). A swept
+  date or time is readable text in that column, a time with its time zone,
+  where it was a bare number, and a column that holds both single numbers and
+  vectors is written to 15 significant digits.
+* `hr_sweep()` keeps two rows that differ only in the unit of a time difference
+  or the time zone of a date-time, where it dropped the second as a repeat, and
+  `hr_benchmark()` no longer warns that such arms have the same configuration.
+* `hr_arm()` and `hr_experiment()` give arms that differ only in text row
+  names, dimnames, a declared time zone or another attribute of a setting
+  different hashes. An arm, task or flow step with such a value gets a new hash
+  once. What a data.table or a Matrix object stores when it is only used does
+  not count.
+* `hr_arm()` accepts a list with dimensions among its `params`.
+* `hr_hash()` counts the dimensions of a list.
+* `hr_hash()` gives a date-time without a time zone of its own, in an arm or a
+  task too, the same hash in every session, so an experiment can go on in
+  another time zone. Hashes of date-times made outside UTC change once.
+* `hr_hash()` and `hr_arm()` tell apart functions whose constants differ past
+  15 digits, and `hr_hash()` tells `f(x)` from `f("x")`. A call, a formula or
+  an expression has one hash whatever its place in a file,
+  `options(keep.source)` and the locale. Hashes of calls, formulas and such
+  functions change; other functions keep theirs.
+* `hr_tfidf()` and the baselines read a Latin, Greek or Cyrillic word as one
+  term however its accents are stored and in whatever order, and keep the vowel
+  signs of scripts such as Hindi in their word.
+* `hr_error_correlation()`, `hr_flow_vote()`, `hr_flow_route()`, `keep_status`
+  in `hr_scores()` and the scoring of answers ignore the case of accented and
+  non-Latin letters in a C locale too.
+* Seeded results are the same in every locale: the intervals of
+  `hr_calibrate_signal()`, `hr_agreement()`, `hr_ht_estimate()`, `hr_report()`
+  and `hr_experiment_report()`, the row order of an agreement table and of
+  `hr_experiment_bench()`, and the folds, classes and accuracy of
+  `hr_baseline_classifier()`. For a given seed they can change once in locales
+  other than C.
+* `hr_drift_check()` notes budget stops and errors in the frozen runs, as it
+  did for the live ones.
+* `hr_effort_check()` tests a comparator named twice once, so the repeat no
+  longer makes the test stricter.
+* An `hr_effort_check()` whose registration has no contrast for the candidate
+  prints the candidate's name and says that none matched; the result has a new
+  element `candidate`.
+* `hr_experiment_preview()` counts a rerun named twice in `reruns` once.
+* `hr_experiment_report()` leaves every arm that repeats the reference out of
+  the family of comparisons, marks each as a rerun and names the further ones
+  in a note.
+* The `p_disc` column of `hr_experiment_report()` is 0 when no pair of runs
+  differs; the detectable difference is unchanged.
+* `hr_experiment()` refuses a registered contrast given again with another
+  `confirmatory` or `cost_test`, as it did for another margin.
+* `hr_experiment()` writes the finished runs of a batch before it starts new
+  workers in place of one that died, so a failed restart no longer loses them.
+* `hr_experiment()` no longer reads a worker's record before it is fully
+  written, which could record a finished run as failed.
+* `hr_experiment()` and `hr_experiment_preview()` refuse arm names or task ids
+  that differ only in case, which share a run folder on macOS and Windows; an
+  experiment that already has both warns (class `hr_experiment_case`).
+* `hr_experiment()` reads a cost given as text the same way whether or not the
+  run's `correct` is valid, and takes more than one cost as unknown.
+* `hr_experiment()` leaves out a value the runner returned without a name and
+  warns (class `hr_experiment_unnamed`), where it added a column of `NA`.
+* `hr_experiment_bench()` stops when `arms` names an arm the results do not
+  have.
+* `run_usd` of `hr_experiment()`, `hr_experiment_preview()` and
+  `hr_experiment_pilot()` may be given for each task, as a vector named by task
+  id.
+* `hr_experiment_metrics()` refuses a `by` column that the table computes
+  itself, such as `usd` or `runs`, where it replaced the group's value.
+* `hr_judge_admit()` passes a judge whose kappa is below the human kappa by
+  exactly the margin, whatever the rounding.
+* `hr_judge()` refuses a candidate named 'tie' in mode "pairwise", since it
+  could not be told from a tie.
+* `hr_judge_validation_check()` reports a label table with no positive label in
+  `note` where it stopped with an error; the error from `hr_judge_validate()`
+  and `hr_judge_revalidate()` now also has class `hr_judge_too_few_labels`.
+* A two-order judge without swap results is no longer described as asked in one
+  order.
+* `hr_judge()` puts `> ` before a line of an answer that starts like a section
+  of the judge's prompt, so an answer cannot pass for the reference or another
+  candidate.
+* `hr_apply_signal()` no longer acts on a value outside 0 to 1 when the
+  calibration used `method = "none"`; the value takes the policy's `on_fail`
+  route.
+* `hr_gate()` matches seeds and task ids whether they are held as integers or
+  doubles, so a seed of 100000 no longer makes every run count as not started.
+* `hr_gate()` holds the spend of every arm of the experiment against the
+  proposal's `max_usd`, gives the whole spend as `spent_usd_all` when there are
+  other arms, and sets `budget_checked` to `FALSE` when a run of any arm does
+  not say what it cost.
+* `hr_gate(capped = "wrong")` sets `coverage_checked` to `FALSE` when a run a
+  cap stopped had no score.
+* `hr_error_correlation()` refuses `strata` that give one item two different
+  strata.
+* `hr_calibrate_signal()` and `hr_calibration_valid()` refuse a `key` that
+  gives a field twice. The first was used before.
+* Counts above 2147483647 are held at that number, where they became `NA` or
+  stopped with an unclear error, in `hr_judge_config()` (`orders`),
+  `hr_judge_validate()` (`n_pos_min`, `n_neg_min`), `hr_mdd()` and
+  `hr_n_needed()` (`n_contrasts`), `hr_report()` and `gr_seg_recall()` (`k`),
+  `hr_calibrate_signal()` (`min_errors`, `isotonic_min_items`, `min_clusters`),
+  `hr_monitor()`, `hr_tfidf()` and `hr_baseline_classifier()`. `hr_benchmark()`
+  refuses such a number of `runs`, and `hr_baseline_ranker()` names the counts
+  when `seed_n` is that large.
+* Printing a rubric, and the scores and judge records that show its text,
+  writes every character that a terminal may leave out as a visible escape
+  code: invisible characters, line separators, marks that reorder text,
+  variation selectors and blank letters. Emoji that hold U+FE0F or U+200D show
+  those codes too.
+* `hr_experiment()` records a hash of the `extra_body` of a client in the
+  runner's details, and refuses a restart in which it changed, as it does for
+  another model or host.
 
 ## Screening and records
 
@@ -278,6 +422,62 @@
   the declared categories in `$categories`.
 * `gr_extract_agreement()` compares factor columns as their text, and a
   declared value such as "not applicable" as a value and not as a missing one.
+* `gr_read_many()` with a `store` restores the result of a file whose name is
+  not ASCII when the session's locale differs from the one that wrote it, such
+  as a scheduled run in a C locale, and of a run with two registered models. It
+  read and paid for the document again. A store written with two such models in
+  a locale that sorts their ids differently is read again once.
+* `gr_read_many()` with a `store` reads an edited file again when its path is
+  1000 bytes or longer, and such a file is labelled by its name.
+* In `gr_read_many()`'s summary a duplicate that made no request has `NA` in
+  `priced`, `as_of` and `certain`.
+* `print()` of an extraction counts a document that contradicted itself once
+  when the corpus holds a copy of it.
+* A document stored by `gr_read_many()` with a custom module is read again when
+  the module's code changed only past the 15th digit of a number.
+* `gr_records()` reads an export file named twice once, and still matches a
+  document whose path is given twice in `files`.
+* `gr_records()` finds the file of a record whose link writes the file name
+  with percent escapes, such as `My%20Paper.pdf`.
+* Matching records to files again no longer lists a file that a record keeps
+  among `unmatched_files`.
+* `gr_search()` keeps the names given to `limits` and `other`, as "name:
+  value".
+* BibTeX authors joined by AND in capitals are read as separate authors.
+* In a BibTeX record, page dashes and wrapped lines are read as hyphens and
+  spaces, and a tie ("~") as a space after any character. An address such as
+  http://x.org/a~b and an approximate number such as ~50 keep theirs.
+* `gr_search_recall()` fills a seed's blank fields, such as its DOI, from its
+  copies before it looks for the paper.
+* Reviewer names such as T, F or 01 stay as written when a reference sheet is
+  read from a CSV file.
+* `gr_reference()` with several reviewers names the columns the sheet has in
+  its message.
+* The `decided` attribute of `gr_reference_consensus()` counts only the
+  documents the reviewers disagreed on.
+* `gr_screen()` recognises a criterion quoted with the full stop after the
+  closing quotation mark.
+* `gr_review_sheet()` refuses the reviewer id 'assignment', whose sheet was
+  overwritten by the assignment file.
+* `gr_read_label_studio()` keeps task, annotation and user ids above 2^53
+  apart; they were rounded, so two tasks could become one.
+* `gr_labels_scores()` finds the one field of an extraction sheet that was read
+  with `items`, without `decision`; `gr_read_labels()` records an extraction
+  sheet's fields in a `fields` attribute.
+* `gr_read_labels()` counts items, not rows, when it says whether there are
+  enough labels to validate a judge, and gives the counts by item when several
+  reviewers labelled the same items.
+* `gr_protocol()` keeps an outline section whose description is blank, with the
+  heading as its description.
+* `gr_protocol_read()` accepts a field written as a plain string, and refuses a
+  field, search or database of the wrong kind with class `gr_bad_protocol`.
+* `gr_outline()` tidies its `closing` heading as it does the model's, so a
+  closing heading with outer spaces or leading # marks no longer appears twice.
+* `gr_clean()`, `gr_extract_agreement()`, `gr_screen()`, `gr_synthesise()`,
+  `gr_claims()`, `gr_gaps()`, `gr_reading_set()`, `figure_bands`, the settings
+  passed to a recipe (as in `answer_document()` and `gr_arm()`) and a recipe
+  given as a list refuse an option, level, role, setting or field given twice.
+  The first was used and the second ignored.
 
 ## Requests, replies and cost
 
@@ -427,6 +627,165 @@
   leaves the repository by backslashes.
 * `R CMD build` leaves out every file that `.gitignore` names as a secret, such
   as `.env` and `*.pem`.
+* `hr_tool_loop(continue_cut = TRUE)` returns the whole of a continued reply
+  when the model calls a tool before it goes on, including what it wrote beside
+  every call on the way.
+* `hr_tool_loop()` returns the text of the model's last reply when a cap or an
+  error ends the loop, where it returned an empty string.
+* A backend or mock handler that returns a successful `gr_result` with no text
+  and no tool calls is reported as a failed call ("empty completion"), as one
+  that returns an empty string already was.
+* `hr_ellmer_client()` puts the limits of a JSON schema that an ellmer type
+  cannot carry (`minimum`, `maximum`, `pattern`, `minItems`, `maxItems`, an
+  `enum` of numbers) into the field's description, where they were dropped.
+* `hr_ellmer_client()` treats the fields of a schema with no `required` list as
+  optional, where it made every one required.
+* `hr_embed()` scales the vectors of a client's own embed function to length 1,
+  as its help says, so their cross-product is cosine similarity.
+* A Responses API reply with an empty `output_text` is read from its `output`,
+  where it was reported as having no text.
+* A chat reply with an empty `refusal` field keeps its answer, where it was
+  reported as a refusal.
+* A JSON reply in a code fence is read whatever the case of the fence's label,
+  such as `JSON`.
+* A tool call whose name or arguments you changed in an assistant message that
+  carries thinking is sent as you changed it, without the thinking, where the
+  original call was sent.
+* `hr_mock_client(mode = "at_cap")` keeps the tool calls and thinking of the
+  handler's reply.
+* `hr_probe_window()` warns (class `hr_probe_lengths_skipped`) and names the
+  lengths you gave that do not fit the model's window, also those past the
+  largest integer.
+* `hr_trace_save()` over an existing file, a sandbox write over a private one,
+  and a test run's changed or deleted private file that is put back no longer
+  hold the text for a moment in a file other users can read.
+* Saving a trace read back from a masked file keeps its count of masked
+  strings, where the count became 0 or was left out.
+* `hr_set_tokenizer("tiktoken", fn)` works without Python's tiktoken, and the
+  counts of such a function are recorded as estimated.
+* Counts written with a comma for thousands, as in `hr_dialogue_check()`,
+  `gr_condensation_check()` and a printed `hr_probe_window()`, no longer give
+  warnings in a session with `options(OutDec = ",")`.
+* `hr_trace_events()` gives the same detail text for a trace and its saved
+  file, with whole numbers in full (100000, not 1e+05), whatever the session's
+  number options are.
+* The pages of `hr_trace_html()`, `gr_audit_report()` and `ag_report()` write
+  costs and times with a decimal point whatever `options(OutDec)` is.
+* The settings recorded by a review stage, a recipe's trace and an agent run,
+  the text of `gr_methods_text()`, and the reasons and notes stored with
+  claims, calibrations, screenings and refused requests are written the same
+  whatever `options(OutDec)` and `options(scipen)` are, and settings to 15
+  significant digits.
+* In a flow that waits for a person, a refusal about an earlier input is
+  removed when the step asks again, so `hr_flow_answer()` can change the new
+  refusal.
+* `hr_set()` can change a step's setting named `x`.
+* `hr_instructions()` finds the files of a pattern when the repository's path
+  holds characters such as `[`.
+* `hr_instructions()` reads the rules under headings such as "Rules:", "Rules
+  ##", "**Rules**" and "2. Rules", and no longer takes a horizontal rule such
+  as `* * *` for a constraint.
+* `hr_instructions()` refuses a file with a NUL byte, such as one saved as
+  UTF-16, with an error of class `hr_bad_instructions` that names the file.
+* `hr_context_fit()` shortens or leaves out its notice when the pinned pieces
+  leave too little room, so the result stays within the budget whenever the
+  pinned pieces fit.
+* The trace report no longer says another model answered when a "-latest"
+  alias, or an alias the package knows, was answered by the version it names.
+* `as_json()` takes the `na`, `null`, `auto_unbox` and `force` arguments of
+  `jsonlite::toJSON()`, which used to stop with an error.
+* Registering a module again through its kind's own function, such as
+  `gr_register_reader()`, drops the card of the module it replaces, as
+  `hr_register()` does.
+* A trace records an option that was set to `NULL`, such as
+  `price_max_age_days`, as changed from its default.
+* `as.data.frame()` of an `hr_schema()` shows the default an enum was given
+  instead of always its first choice.
+* `hr_watch()` starts its first event on a new line of `progress.jsonl` when a
+  crash had cut off the last one.
+* `hr_watch()` no longer reports `ok = FALSE` for a run left with `return()`:
+  the `run_end` event then has no `ok`, and its note says the run was left
+  before its end.
+* When one `hr_watch()` runs inside another, requests made by the inner
+  listener are no longer reported or counted by the outer one.
+* `hr_watch()` reports an embeddings request when it is sent as well as when it
+  ends.
+* With `mask_secrets` on, a key used as a name in a list, as a row name of a
+  data frame or as a factor level, in a slot of an S4 object, or inside a trace
+  or an answer held in an event is masked and counted in saved traces, stores,
+  benchmark files and reports.
+* `hr_secrets_found()`, and with it `ag_audit()` and the check at the end of a
+  run, finds a credential's value inside JSON text, where its quotes and
+  backslashes are escaped; masking and saved flow results look for that form
+  too.
+* `hr_cache_sim()` places a request with no start time beside its neighbours,
+  where it was placed seconds from zero.
+* `hr_cache_sim()` takes requests in the order of their start times, so none
+  reads a cache entry that a later one wrote.
+* A local step of a trace records its time in UTC (`ended_utc`), and
+  `hr_trace_events()` places an error by the time its own request ended, so
+  both, and `hr_trace_summary()`, are right when the clocks change during a
+  run.
+* `hr_trace_cost()` holds each step's cached and written tokens to that step's
+  own input, so its total is the sum of the `usd` column of `as.data.frame()`
+  on the trace.
+* `hr_context_replay()` keeps a first message that opens with "Summary of
+  earlier work:" as part of the history, where it was left out as if the run's
+  own compaction had written it.
+* `hr_truncate_tokens()` returns an empty string for text that is only white
+  space, as its help says.
+* Token totals above 2147483647 are kept when a trace is saved and read back,
+  and in `hr_store_runs()`, benchmark rows, corpus summaries and reports, where
+  they were shown as 2147483647 or as missing.
+* `hr_validate()` holds an integer parameter with no bounds at 2147483647 and
+  warns when a larger value is given, where it used the default without a word.
+* `hr_conversation(condense = "mask")` accepts a budget above 2147483647, and
+  `hr_tool_loop()` such limits. Both failed on a missing value. `hr_turn()`,
+  `hr_unmask()` and the decisions ledger refuse an id that large without a
+  coercion warning, and the ledger names the id it was given.
+* `hr_effort_escalate()` adds the names in `replies` to `on` when `on` is not
+  given, so a reply trigger with a name of your own raises the next stage; when
+  a given `on` leaves one out, a warning says so.
+* `hr_effort_log()` no longer counts a raised request that a cap refused, and
+  gives `resolved` as `NA` when the raised stage sent no request.
+* `hr_effort_log()` settles a raise correctly when a trigger's name holds a
+  comma and a space.
+* `hr_trace_html()` takes a named list of paths as several traces also when a
+  name starts with "steps" or "run_id".
+* `hr_trace_html()` raises `hr_report_unsupported` for a trace file that does
+  not exist, and says which entry it was.
+* `hr_command_digest()` no longer ends in a "failures:" line with nothing under
+  it.
+* `hr_observation_cap()` writes the full copy of an output again when the file
+  it finds was cut short, and so does the coding agent for the copy in its run
+  folder.
+* `hr_draft_patch()` refuses a path given twice, also when it is written in two
+  ways, where it drafted only the first content. It refuses a path that passes
+  through a linked folder of the repository, where it could copy a file from
+  outside the repository into the patch, a deletion of a file the repository
+  does not have, and a name that a draft in the folder already has.
+* `hr_draft_patch()` writes patches that `git apply` takes for a deleted or
+  replaced symbolic link (not on Windows) and for a deleted or replaced binary
+  file.
+* `hr_check_module()` checks every rule it is given, also when two share a
+  name.
+* `hr_store_runs()` refuses two filters on one column, where the second was
+  ignored; give several values as `name = c("a", "b")`.
+* A name given twice is refused, where the first was used and the rest ignored
+  with no message: a request field in `hr_call()` or
+  `hr_client(extra_body = )`, also inside a nested object; a parameter of
+  `hr_arm()`; a price of `hr_cache_sim()`; a custom setting of `gr_read_spec()`
+  or `gr_segment_spec()`; a field of `hr_trace_event()`, `hr_effort_event()` or
+  `hr_options(actor = )`; a name in the `meta` of `hr_trace()`; a setting of
+  `hr_register_kind()` or `ag_flow_design_step()`; a setting in the `change` of
+  `hr_propose()`; and an arm in the `arms` of `hr_gate()`.
+* A name given twice is refused in a message, an output schema, a tool's
+  parameters, a script client's turn, the `titles` and `scores` of
+  `hr_context_fit()`, the `refs` of `hr_signal()`, the `ctx` of `hr_verify()`,
+  the `sends` of `hr_cost()`, and the evidence of a profile or a parameter.
+* A saved step of `hr_flow()` runs again when the `extra_body` of the client
+  changed, for example another reasoning effort. The saved reply of the other
+  setting was returned.
 
 ## Reading, checking and writing
 
@@ -541,6 +900,132 @@
 * The refine reader asks for citations in every request with `cite = TRUE`.
   With `refine_state = "ledger"` and `premise = TRUE` it reports a
   contradiction of the question, where it was counted as a failed call.
+* Furigana and other ruby readings in Word and HTML files are left out of the
+  text and no longer joined to the word they annotate.
+* An absolute-position tab in a Word file is read as a space.
+* Text that a Word run holds only in its compatibility fallback, such as some
+  emoji and symbols, is read.
+* Digits, brackets, punctuation and further signs inserted from the Symbol font
+  in a Word file are read as what they show, not as a space.
+* In a Word or MathML equation, a fraction with a superscript or subscript is
+  written in brackets, as in (2/3)^3, and so is a product under a fraction bar:
+  1 over 2n reads `1/(2n)` and not `1/2n`.
+* A web page that wrongly declares itself UTF-16 or UTF-32 is read as the
+  single-byte or UTF-8 text it is, not as unrelated characters.
+* `gr_register_extractor()` accepts extensions with or without the leading dot;
+  one given with its dot was listed and never used.
+* An extractor registered again under its own name is now the last registration
+  for its extensions, in `gr_ingest()` and in `gr_inventory()`.
+* `gr_ingest()` encodes the raw spaces in a web address that already holds an
+  encoded character, instead of failing to fetch it.
+* `gr_inventory()` gives the bytes of a status row that holds a file of unknown
+  size, instead of `NA`.
+* The `urls` cleaner leaves the punctuation, closing brackets and Chinese,
+  Japanese or Korean text that follow an address.
+* The `references`, `page_numbers` and `captions` cleaners work on text with
+  Windows line ends given to `gr_clean()`.
+* The running-head options `header_max_chars` and `header_min_repeats` warn and
+  use their default when the value cannot be read as a number, and accept one
+  of any size, `Inf` included.
+* Segmenting a very long document with `packing = "balanced"` no longer stops
+  with an integer overflow.
+* The `table_id` and `table_rows` of a chunk count the table rows it opens with
+  as overlap.
+* The overlap a chunk opens with keeps its line breaks, so table rows and list
+  items stay on their own lines. `gr_segment()` with overlap no longer stops
+  with an invalid UTF-8 error, or opens a chunk with stray characters, when a
+  paragraph ends in a no-break or ideographic space.
+* Under `context_source = "llm"`, sibling headings below a skipped heading
+  level are no longer sent as nested under each other.
+* A second `gr_step_retrieve()` keeps the first one's note that no chunk
+  reached `min_score` or that embeddings fell back to word matching.
+* Printing a `gr_step()` shows the settings of an ingest or segment step, and a
+  read step's reader, when they differ from the defaults.
+* The rerank reader counts a relevance score outside 0 to 10 as no score,
+  instead of ranking chunks on the wrong scale.
+* The rerank, preview and hierarchical readers no longer report failed requests
+  when they are given no chunks, and preview no longer sends a request.
+* `gr_reader_signature()` names the default members, `retrieve` and
+  `map_reduce`, for an ensemble that sets none.
+* The `hierarchical` reader no longer lists a chunk whose summary failed in
+  `chunks_used`.
+* `map_reduce` reports a citation of a chunk that a limit kept from being sent
+  in `notes$cited_unknown`.
+* With `reread_on = "not_found"`, a `preview` answer is no longer partial for
+  sections the plan skipped once the re-read has sent them all and found
+  nothing; a re-read that was cut off or left chunks out makes it partial and
+  says why.
+* An ensemble that only one member answered keeps that member's
+  `$premise_verdict`, with its quote and whether it was found, and its
+  `notes$structured`.
+* Printing an answer says "text placed in no chunk" for evidence with no chunk,
+  instead of "chunk NA", and keeps the page and section of the other chunks.
+* `as_json()` of an answer writes the notes that hold a list (`chunks_read`,
+  `chunks_cut`, `findings_cited`, `clean_members`, `answered_by`, `unskipped`,
+  `sign_mismatch`, `model_picks`, `agreement` and `criteria_status`) as arrays
+  at every length, and the `answered` count of `map_reduce` as a number.
+* The quote and entailment verifiers return "error" for a missing source, where
+  they read it as the text "NA".
+* The quote verifier refuses a quote cut out of a contraction such as "can't"
+  or out of a letter with a combining accent.
+* `quote_status` is "verbatim" for a word-for-word quotation from Chinese,
+  Japanese or Thai text whose clause goes on beside it; a quotation that drops
+  a negation written right beside it is still "unverified".
+* A quotation with an escaped emoji or another character written as two JSON
+  escapes is compared as that character.
+* `gr_verify_evidence(entailment = TRUE)` has its entailment column for an
+  answer with no evidence too.
+* `gr_synthesise()`, `gr_recheck()` and `gr_repair()` count a study as a
+  verified record when a quote for any extracted field verified, authors, year
+  and title included, also when other values were dropped by
+  `require_quote = TRUE` or could not be read. The write-up keeps these
+  studies' numbers in `$verified_records`.
+* `gr_gaps()`, `gr_outline()` and `gr_synthesise()` accept a claims object
+  whose table has only `claim_id`, `claim` and `kind`: the study counts come
+  from its support table, and the moderator and scope are `NA`.
+* `gr_validate_claims()` refuses a support row with no claim or no study, so
+  `gr_synthesise()` stops before any request and not after its paid calls.
+* `gr_synthesise()` refuses `prominence` shares under names other than `top`
+  and `middle`, which it used to read by position.
+* `gr_synthesise()`, `gr_claims()` and `gr_gaps()` stop with an error when
+  `bib` names a role that does not exist.
+* `gr_outline()` with a `max_sections` above 2147483647 tells the model a
+  number of sections, where it sent "Use at most NA sections."
+* A year or citation of "NR", "not reported" or the like counts as missing, so
+  it is no longer printed in a citation or the reference list; "n.d." and "in
+  press" are still used as years.
+* `gr_recheck()` goes back to markers, with a warning, for a saved author-year
+  write-up whose table does not give every study a citation key.
+* A valid citation beside an unknown one is now rendered, and only the unknown
+  marker is left as written.
+* `gr_recheck()` no longer reports a citation it has rendered as left as a
+  marker.
+* Sentences that say studies contradict, conflict, disagreed or differed are no
+  longer flagged as hiding a contradiction.
+* `gr_repair()` now offers a flagged sentence that starts with a less-than
+  sign, such as "<5% of people dropped out", for repair.
+* `gr_repair()` refuses to insert a quotation of more than one sentence, which
+  used to add a flagged sentence.
+* A revision that writes "all-cause mortality" is no longer refused as a
+  universal claim.
+* `gr_flow()` and the audit report count moderators cleared because they do not
+  separate the studies.
+* `gr_audit_report()` counts citations to rows that do not exist right after
+  the flow table, before the results.
+* `gr_gaps()` no longer lists a stated gap as an unreplicated finding too.
+* `gr_gaps()` matches declared categories to the table whatever the case and
+  the space around them.
+* The reason a moderator was cleared gives its values in full, to 15 digits.
+* The settings recorded for a write-up now include `style`, `references` and
+  the bibliographic columns, and those for claims include the bibliographic
+  columns.
+* The audit report gives one prompt id for each revision pass that ran, made
+  from the prompt that pass sent.
+* `gr_compare(on_error = "continue")` records a first recipe whose own
+  ingestion settings fail and runs the others.
+* The scorer of `gr_condensation_check()` no longer reads a chunk citation such
+  as "[chunk 248]" as a value.
+
 ## Coding agent
 
 * **An arm in which several agents share a task.** `ag_swarm_arm()` makes an
@@ -688,6 +1173,97 @@
   Windows-1252 files. Each was a question mark.
 * A passed patch is applied to a checkout whose line ends come from
   `core.autocrlf` or `core.eol` in the user's own git settings.
+* Agent steps, workflow designs, swarm planners and edits arms whose clients
+  differ only in `extra_body` are no longer taken for the same configuration;
+  saved work made with such a client runs again once.
+* `ag_step()` returns `passed = NA`, not `FALSE`, for a coding agent whose task
+  has no test.
+* `ag_swarm()` holds each run at the dollar cap of its own configuration, so a
+  cheap task starts when its own cap fits `max_usd`.
+* A patch that moves a file whose name is not ASCII, or that git writes quoted,
+  is now checked against the protected files and listed in the overlaps of a
+  swarm.
+* The merged test of `ag_swarm_combine()` and of a team of coding agents may
+  take as long as the longest `tools.timeout_s` of its parts, and has the
+  network only when every part had it.
+* The cached, cache-write and reasoning tokens, `refusals` and
+  `governor_refusals` in the records of `ag_edits_arm()` and `ag_swarm_arm()`
+  cover every run of the arm and the requests of the editor and the planner.
+* `ag_swarm_arm()` counts the steps and tokens of a part named 'merged' in its
+  totals.
+* `ag_edits_arm()` no longer stops when the configuration already has a
+  knowledge file named `task-notes.md`.
+* A crash while `ag_swarm()` saves its plan no longer leaves a swarm that
+  cannot be continued, and a `swarm.rds` that cannot be read is named in the
+  error.
+* The cost of a swarm includes its interrupted attempts when a crash cut off a
+  line of their record, and is unknown rather than too low when the record
+  cannot be read.
+* An agent in a team no longer loses the end of its last message when its input
+  is shortened, and the note on a shortened task states its real length.
+* An empty JSON array reaches a function offered with `ag_tool()` as an empty
+  vector of its item type, not as a list.
+* `ag_tool()` offers an argument whose default is `T` or `F` as a boolean.
+* A list returned by an `ag_tool()` function is read by its whole names, so
+  `list(text_width = , n = )` goes back to the model as it prints.
+* The default version of an `ag_tool()` is the same in every locale when its
+  code holds text that is not ASCII, so its runs can be resumed in another one,
+  and it changes when only a digit past the 15th of a number does. The version
+  of such tools changes once.
+* The edit tool refuses an `old_text` that occurs at overlapping places in a
+  file.
+* Tidying after a test run removes every empty folder the run made, nested ones
+  too and also when it left no file in them, and leaves folders that were there
+  before.
+* The search tool numbers lines as the view tool does in a file that holds a
+  lone carriage return.
+* Command output just under 64 KB is no longer reported as cut, and keeps its
+  first line in the bash tool and in `hr_command_digest()`; a command result
+  says in `stdout_cut` and `stderr_cut` whether it was cut.
+* With `tools.view_unchanged`, repeating a view that failed gives the error
+  again and not a note that the file has not changed.
+* The person's global git attributes no longer change a patch from
+  `hr_draft_patch()` or the diff of a sandbox. A passed run's patch still fits
+  a checkout whose line ends come from those attributes or the machine's own.
+* A link inside a folder of `knowledge.sources` that leads outside that folder
+  is no longer followed: the files behind it are left out, and the knowledge
+  tools name the link.
+* `ag_policy_check()` denies a tool call that gives an argument more than once,
+  by the new rule `repeated_argument`, and the agent's tools and
+  `hr_tool_loop()` answer such a call with an error.
+* `ag_tool()`, `ag_swarm()`, `ag_swarm_arm()`, `ag_task_set()` and
+  `ag_run_file()` refuse an argument, configuration or field given twice.
+* `ag_approve_rules()` no longer refuses a list because a given name is the
+  same as the id of an unnamed command.
+* `ag_approve_rules()` refuses commands that name `.Renviron`, `.npmrc`,
+  `.pypirc`, `.pgpass`, `.docker`, `.config/gh` and other credential files,
+  also on a list made before.
+* `ag_run_file()` takes a path that starts with two backslashes as a Windows
+  network path and not as one relative to the run file.
+* `ag_task_set()` accepts text marked as Latin-1 and keeps it as UTF-8.
+* A run whose tests passed but that `safety.ignored_files = "fail"` failed has
+  the new failure kind "ignored_files" instead of "tests_failed".
+* A resumed run whose cap was already used up has the same `failure_kind` and
+  `cap_hit` as any other run that cap stopped, such as `cap:max_calls`.
+* The printed `ag_diagnose()` result counts runs with no readable result in its
+  status line, as "no result".
+* The `repeat_views` count of `ag_diagnose()` treats `R/a.R` and `./R/a.R` as
+  one file and no longer starts again after an edit that failed or a command a
+  rule refused. It leaves out a view whose own request is not on the trace, and
+  one with an edit or create in between whose request is not there.
+* `ag_trace_mine()` no longer reports two tool calls as repeats, or as failing
+  twice with the same arguments, when the requests that made them are not on
+  the trace.
+* `ag_notes_add()`, `ag_notes_propose()` and the check of a designed flow
+  refuse more characters that do not show, such as the combining grapheme
+  joiner and the Hangul fillers.
+* `ag_swarm_planner()` accepts a `max_agents`, and `ag_calibrate()` a
+  `pairing_tasks`, above 2147483647. `ag_task_set_review()` names the limit of
+  a reply that was cut when `max_output` is that large, where it said "NA
+  tokens".
+* `run-tests.sh` writes the log of its install step to a new file of its own in
+  `TMPDIR` (or `/tmp`), removes it after a successful install, and keeps it and
+  names it when the install fails.
 
 # harnessr 0.9.0
 

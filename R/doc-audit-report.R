@@ -1245,8 +1245,8 @@ audit_cost <- function(screening = NULL, extraction = NULL, synthesis = NULL, re
     cost <- hr_trace_cost(x$trace)
     data.frame(stage = nm, calls = as.integer(x$trace$calls),
                cached = as.integer(x$trace$cached %||% 0L),
-               tokens_in = token_count(x$trace$tokens_in),
-               tokens_out = token_count(x$trace$tokens_out),
+               tokens_in = doc_token_count(x$trace$tokens_in),
+               tokens_out = doc_token_count(x$trace$tokens_out),
                usd = if (nrow(cost)) sum(cost$usd) else 0,
                prices = audit_prices_text(cost),
                stringsAsFactors = FALSE)
@@ -1347,7 +1347,7 @@ claims_cost_stage <- function(claims, outline_trace = NULL) {
   tr$cached <- sum(vapply(req, function(st) isTRUE(st$cached), logical(1)))
   model_call <- !vapply(req, function(st) identical(st$kind, "embedding"), logical(1))
   # Summed in doubles: an integer sum past 2,147,483,647 is NA.
-  tok <- function(k) token_count(sum(vapply(req[model_call], function(st) as_num1(st$tokens[[k]], 0),
+  tok <- function(k) doc_token_count(sum(vapply(req[model_call], function(st) as_num1(st$tokens[[k]], 0),
                                             numeric(1))))
   tr$tokens_in <- tok("input")
   tr$tokens_out <- tok("output")

@@ -83,7 +83,7 @@ often findings (\code{date}, \code{source}, \code{url}, \code{published}, \code{
 are not taken for bibliographic ones unless named here. A column found
 this way is withheld from the writing prompts and used for the citations
 and references; give a role as \code{NA} to keep a column of that name as a
-finding (\code{bib = list(venue = NA)}). The most
+finding (\code{bib = list(venue = NA)}). Any other role is an error. The most
 reliable route is a \code{citation} field asked for during extraction: parsing
 an arbitrary author list is a heuristic, and where it cannot be done
 confidently the run falls back to markers rather than printing a name that
@@ -215,7 +215,8 @@ first, with a claim more of whose studies contradict it than support it
 last, then by the weight of the studies behind them (see \code{\link[=gr_claims]{gr_claims()}},
 "Direction of effect"). Default \code{c(top = 1/3, middle = 1/3)},
 thirds, set when claims were added and untested. Each share is in
-[0, 1] and the two add up to at most 1. At least one claim is always
+[0, 1] and the two add up to at most 1. Without names the first is
+\code{top}; any other name is an error. At least one claim is always
 in the top tier. Used only with \code{claims}.}
 
 \item{study_weights}{How much each study counts when claims are ranked,
@@ -341,8 +342,10 @@ record; \code{NA} when the table cannot say) and \code{flag}: \code{"cites no st
 carried its evidence, also \code{document_ids}, \code{chunk_ids} and \code{pages}:
 where the verified records it cites hold their verified values,
 chunks and pages written \code{study:chunk} and \code{study:page}. A flag
-marks nothing partial; it says where to look. With a bare table, a study is a
-verified record when \code{n_filled} is above \code{n_unverified}.}
+marks nothing partial; it says where to look. Every field of the
+extraction counts, the bibliographic ones too. With a bare table,
+which has no evidence, a study is a verified record when \code{n_filled}
+is above \code{n_unverified}.}
 \item{\code{uncited}}{The studies the text as published cites nowhere,
 from the final cited set (the one the reference list follows):
 \code{study}, \code{document}, \code{document_id} and \code{shown}, whether any section's
@@ -369,6 +372,9 @@ columns the run used, which \code{\link[=gr_recheck]{gr_recheck()}} reads.}
 \item{\code{values}}{Each extracted value of the studies with its check and
 quote, as \verb{$values} of \code{\link[=gr_claims]{gr_claims()}}. The writing prompts show each
 value with these, the unverified ones marked as such.}
+\item{\code{verified_records}}{Present when the extraction carried its
+evidence: the numbers of the studies with at least one value, of any
+field, whose quote verified. \code{\link[=gr_recheck]{gr_recheck()}} and \code{\link[=gr_repair]{gr_repair()}} read it.}
 \item{\code{studies}}{The rows that were written from, with the \code{study} number
 each was cited by.}
 \item{\code{claims}}{The \code{\link[=gr_claims]{gr_claims()}} result written from, or \code{NULL}. When

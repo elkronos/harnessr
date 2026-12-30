@@ -55,13 +55,17 @@ or \code{NULL} (the default) for the session's, as in \code{\link[=hr_call]{hr_c
 drops it for a model that takes none.}
 
 \item{continue_cut}{Whether to ask once for the rest of a reply that was
-cut off at the output cap, and return the two joined. \code{FALSE} by
-default: the loop stops with \code{"cut_off"}.}
+cut off at the output cap, and return the two joined. When the
+model calls tools before it is done, what it writes beside each call is
+part of the joined text. \code{FALSE} by default: the loop stops with
+\code{"cut_off"}.}
 }
 \value{
 A list of class \code{hr_tool_loop}:
 \describe{
-\item{\code{text}}{The model's last reply, \code{""} when it gave none.}
+\item{\code{text}}{The model's last reply, \code{""} when it gave none. When
+\code{stop} names a cap or an error, that is what the model wrote beside
+its last tool call, not an answer.}
 \item{\code{stop}}{Why the loop ended: \code{"answered"}, \code{"cut_off"} (the
 reply ended at the output cap, or the provider ended it early, so
 \code{text} is not all of it),

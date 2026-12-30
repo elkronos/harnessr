@@ -182,6 +182,14 @@ answer_trace <- function(x) {
   trace_slice(tr, if (last >= first) seq.int(first, last) else integer(0))
 }
 
+#' A token count as an integer when it fits, else as a whole double, as a
+#' trace keeps its own totals.
+#' @noRd
+doc_token_count <- function(x) {
+  x <- as.numeric(x %||% 0L)[1]
+  if (!is.na(x) && abs(x) <= .Machine$integer.max) as.integer(x) else x
+}
+
 #' A copy of a trace holding only steps `idx`, for reporting on one run.
 #'
 #' The counts are worked out from the steps as trace_record() and
@@ -218,9 +226,9 @@ trace_slice <- function(trace, idx) {
   out$calls <- length(req)
   out$cached <- sum(cached)
   # Summed in doubles: an integer sum past 2,147,483,647 is NA.
-  out$tokens_in <- token_count(sum(as.numeric(tin[!emb])))
-  out$tokens_out <- token_count(sum(as.numeric(tout[!emb])))
-  out$embed_tokens <- token_count(sum(as.numeric(tin[emb])))
+  out$tokens_in <- doc_token_count(sum(as.numeric(tin[!emb])))
+  out$tokens_out <- doc_token_count(sum(as.numeric(tout[!emb])))
+  out$embed_tokens <- doc_token_count(sum(as.numeric(tin[emb])))
   out$spent_usd <- sum(usd)
   out$errors <- Filter(function(e) is.list(e) && as_int1(e$step, NA_integer_) %in% num,
                        trace$errors)

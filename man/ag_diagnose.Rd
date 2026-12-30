@@ -22,10 +22,11 @@ the model made; the test gate's own runs are not in it),
 \code{tests_unrun}, \code{compactions}, \code{cache_rewrites}, \code{tokens_rewritten}
 and \code{repeat_views} (views of the same lines of a file no call had
 changed since; a shell command may change any file, so one resets
-the count), \code{gate_runs} (test runs the harness made itself and
-recorded: the baseline, each round of the test gate and the hidden
-tests; these decide the result and are in neither \code{test_runs} nor
-\code{tool_calls}), \code{gate_s} (their seconds; \code{NA} when the trace did
+the count, as does an edit whose request is not on the trace; a
+view whose request is not there is not counted), \code{gate_runs}
+(test runs the harness made itself and recorded: the baseline,
+each round of the test gate and the hidden tests; these decide
+the result and are in neither \code{test_runs} nor \code{tool_calls}), \code{gate_s} (their seconds; \code{NA} when the trace did
 not time them, and then that time is in none of the columns
 above) and \code{trace_read} (\code{FALSE} when \code{trace.json} is missing or
 a trace file could not be read; the counts read from the trace

@@ -59,10 +59,12 @@ the document. A number in [0, 1]; a value that cannot be read
 warns and uses 0.4. Untested: set when the cleaner was written.}
 \item{\code{header_max_chars} (80)}{For the \code{headers_footers} cleaner (in
 the \code{scan} preset): the longest line, in characters, that can be
-taken for a running head or foot. Untested.}
+taken for a running head or foot. A value that cannot be read warns
+and uses 80. Untested.}
 \item{\code{header_min_repeats} (3)}{For \code{headers_footers}: how many times a
 line must recur to be taken for one. Values below 3 are read as 3,
-and a text of fewer than 8 lines is left alone. Untested.}
+one that cannot be read warns and uses 3, and a text of fewer than 8
+lines is left alone. Untested.}
 }
 The built-in extractors also use this list.
 \describe{

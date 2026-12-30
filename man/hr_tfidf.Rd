@@ -25,7 +25,11 @@ baselines \code{\link[=hr_baseline_classifier]{hr_baseline_classifier()}} and \c
 \details{
 \itemize{
 \item Tokens are runs of letters and digits after lower-casing (\code{"COVID-19"}
-gives \code{"covid"} and \code{"19"}). There is no stemming and no stop word list.
+gives \code{"covid"} and \code{"19"}), with the accents and vowel signs of a letter
+kept in its word. A Latin, Greek or Cyrillic letter with accents gives the
+same term whether the text stores it as one character or as several, in
+any order that Unicode counts as the same. Other scripts are read as they
+are stored. There is no stemming and no stop word list.
 \item A term is kept when it appears in at least \code{min_df} texts. If more than
 \code{max_features} terms pass, the most frequent across all texts are kept.
 \item The weight of term j in text i is tf(i, j) * idf(j), where tf is the raw

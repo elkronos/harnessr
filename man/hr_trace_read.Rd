@@ -92,8 +92,8 @@ request as it was sent (\code{params_sent}), and \code{"requested"} when some
 step holds only what the call asked for.}
 \item{\code{tz}}{How local step times are placed: \code{"saved"} when the file
 holds \code{utc_offset}, \code{"inferred"} when the offset is read from the
-timed requests, and \code{"unknown"} when neither is there. Then local steps
-cannot be placed in time, and \code{elapsed_s} in \code{\link[=hr_trace_summary]{hr_trace_summary()}} is the
+steps that hold their time in UTC, and \code{"unknown"} when neither is
+there. Then local steps cannot be placed in time, and \code{elapsed_s} in \code{\link[=hr_trace_summary]{hr_trace_summary()}} is the
 measured parts, which can differ from what the live trace showed.}
 }
 }

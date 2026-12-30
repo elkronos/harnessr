@@ -23,8 +23,8 @@ task, or an \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}. See Parts.}
 \value{
 An object of class \code{ag_swarm_arm}, for the \code{arms} of
 \code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config} and \code{parts}. A planner is
-hashed as its model and limits. A function that another function made is
-hashed as its code and the values that code reads (see \code{\link[=hr_arm]{hr_arm()}}), so
+hashed as its model, its limits and the \code{extra_body} of its client. A
+function that another function made is hashed as its code and the values that code reads (see \code{\link[=hr_arm]{hr_arm()}}), so
 two made with different values are two arms, and one made again in
 another session is the same arm. Of an environment among those values
 nothing is hashed, and of a function inside a list only its code. A
@@ -33,8 +33,9 @@ alone.
 
 The record of its runs has the fields of \code{\link[=ag_experiment_runner]{ag_experiment_runner()}} for
 the merged patch, with these totals over everything the arm did:
-\code{spent_usd}, \code{steps}, \code{calls}, \code{seconds}, \code{denials} and the token
-counts. It adds \code{swarm_parts} (how many parts), \code{swarm_started},
+\code{spent_usd}, \code{steps}, \code{calls}, \code{seconds}, \code{denials}, \code{compactions},
+\code{refusals}, \code{governor_refusals} and the token counts. It adds
+\code{swarm_parts} (how many parts), \code{swarm_started},
 \code{swarm_finished} (how many ended \code{"passed"} or \code{"submitted"}),
 \code{swarm_merged} (how many patches went in), \code{swarm_left_out} (the parts
 that conflicted, joined with \verb{;}), \code{swarm_longest_s}, \code{swarm_note},

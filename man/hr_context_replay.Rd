@@ -112,7 +112,8 @@ The run's own compaction is undone first: a stubbed tool result is
 restored from the earlier prompt that held it, and the restatements,
 summaries and snapshots a strategy wrote are left out. So are the stubs,
 summaries, restart messages and ledger blocks a conversation wrote into the
-requests after its first. A message the
+requests after its first. A summary in the first request replayed is kept,
+since nothing recorded says it is not the run's task. A message the
 run's own strategy dropped before any request sent it cannot be restored,
 so a trace from a run that compacted is rebuilt from what its prompts
 held.

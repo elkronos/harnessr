@@ -38,13 +38,15 @@ to gets the new content and the link stays.
 
 With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
-\verb{<masked>}, and a top-level field \code{masked} says how many. The trace in
+\verb{<masked>}, those that are the name of a list element, a row name or a
+factor level included, and a top-level field \code{masked} says how many. The trace in
 your session is left as it was, and each step's \code{replay_key} was taken
 from the prompt as it was sent, so a replay of the file still finds its
 replies. \code{\link[=hr_options]{hr_options()}} lists the shapes masked.
 
 A trace read back with \code{\link[=hr_trace_read]{hr_trace_read()}} can be saved again, to mask a copy
-for example. The copy keeps the run's \code{run_id}.
+for example. The copy keeps the run's \code{run_id}, and its \code{masked} counts the
+strings masked in the file it was read from as well.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

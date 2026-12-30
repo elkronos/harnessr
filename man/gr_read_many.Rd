@@ -217,8 +217,8 @@ own spend from \code{hr_trace_cost(x$trace)}, not from the column's sum.
 The same paper reaches you from three databases under three filenames. Each
 source is extracted and cleaned, and a document whose cleaned text (and set
 of unread pages) is identical to one already read this run is not read
-again: its row is filled in from the first copy, except for \code{warnings},
-which are its own; \code{status} is \code{"duplicate"} and \code{duplicate_of}
+again: its row is filled in from the first copy, except for \code{warnings}
+and what it cost, which are its own; \code{status} is \code{"duplicate"} and \code{duplicate_of}
 names the row it repeats. Each run decides this afresh, for a restored
 row too: a copy whose first copy is not in this run is the first copy
 now. Nothing is dropped (every source you passed still

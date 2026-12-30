@@ -14,7 +14,8 @@ benchmark.}
 item: what the scorer is given (see \code{\link[=hr_scorer]{hr_scorer()}}). \code{item} is the item's
 payload from \code{\link[=hr_reference]{hr_reference()}}.}
 
-\item{params}{A named list of the settings that make this arm what it is.
+\item{params}{A named list of the settings that make this arm what it is,
+each name given once.
 They are recorded with the benchmark and reach \code{run} as \code{ctx$params}.}
 
 \item{derived_from}{The name of the arm this one is built from (for an arm
@@ -34,7 +35,10 @@ around that one, out to the workspace. A helper function of yours found
 that way is hashed the same way, with the values it reads in turn, and so
 is a function in \code{params} or in a plain list the code reads. A function
 inside an object with a class, such as a client, is hashed by its code
-alone, since what it keeps changes as it is used. An
+alone, since what it keeps changes as it is used. The row names and
+other attributes of a value count too, except row names that are numbers,
+attributes that hold an environment, and what a value stores when it is
+only used, such as the index of a data.table. An
 arm that reads a global prompt therefore has a new hash when that prompt
 changes, whether it reads it itself, through a helper, or from inside a
 function that built the arm, and the same arm has the same hash in

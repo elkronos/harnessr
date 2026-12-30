@@ -79,7 +79,9 @@ the client's own embed function.}
 A numeric matrix, one row per input, carrying an \code{"embedding_source"}
 attribute naming the embedder that produced it (\code{"api"} or \code{"lexical"} for
 the built-ins). Always check it before treating the rows as semantic.
-Rows from the API and lexical paths are L2-normalised.
+Rows from the API, from a client's own embed function and from the lexical
+path are L2-normalised; those of a registered embedder, or of a function
+given as \code{embedder}, are as it returned them.
 With \code{fallback = "none"} and a failed request the result is a 0 x 0 matrix.
 }
 \description{

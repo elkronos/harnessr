@@ -18,7 +18,8 @@ gr_gaps(
 \item{extraction}{The \code{\link[=gr_extract]{gr_extract()}} result the claims came from. Only its
 \verb{$fields} is used, and only to learn which categories were \emph{declared};
 without it a category nobody studied is indistinguishable from one nobody
-thought of.}
+thought of. A cell counts as a declared category whatever its case and
+the space around it.}
 
 \item{max_cells}{Cap on reported empty combinations, which grow as the product
 of two fields' sizes.}

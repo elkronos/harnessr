@@ -50,7 +50,9 @@ guard that fired; \code{"stop"} when a request to stop was seen; and
 \item{\code{label}, \code{note}}{What it was, as in \code{\link[=hr_trace_events]{hr_trace_events()}}, and a few
 words about it.}
 \item{\code{run_id}, \code{source}}{The run and document, when known.}
-\item{\code{ok}}{Whether it worked, for an \code{"end"} and \code{"run_end"}.}
+\item{\code{ok}}{Whether it worked, for an \code{"end"} and \code{"run_end"}. A
+\code{"run_end"} has none when \code{expr} was left before its end and no error
+or interrupt was seen, as with \code{return()}; its \code{note} says so.}
 \item{\code{usd}, \code{usd_total}, \code{calls}}{What this request cost, what the watched
 requests have cost so far and how many there were. A cached request costs
 0. \code{usd} is missing for a model with no registered price, and

@@ -30,7 +30,10 @@ hr_experiment(
 as it is: an \code{\link[=hr_config]{hr_config()}} (hashed with \code{\link[=hr_config_hash]{hr_config_hash()}}, and with the
 code of any tool its \code{tools.extra} names and the texts of a prompt set of
 your own), an \code{\link[=hr_arm]{hr_arm()}} (by its own \code{hash}) or any other value (hashed
-with its content).}
+with its content). Names that differ only in case are refused, for arms
+and for tasks, since macOS and Windows would give them one run folder; an
+experiment that already has both warns instead (class
+\code{hr_experiment_case}).}
 
 \item{tasks}{A list of tasks, each passed to \code{runner} as it is. Their ids
 are the list's names or each task's \code{id}; a task's \code{cluster}, when it
@@ -41,7 +44,9 @@ results join a task's tags with one; in a folder that already has an
 experiment it warns instead (class \code{hr_experiment_tags}).}
 
 \item{runner}{A function \verb{(arm, task, seed, run_dir)} that does one run
-and returns a list with at least \code{correct}.}
+and returns a list with at least \code{correct}. Each single value in it
+becomes a column by its name; one without a name is left out, with a
+warning (class \code{hr_experiment_unnamed}).}
 
 \item{dir}{The experiment's folder, created when missing.}
 
@@ -54,8 +59,10 @@ several seeds measure.}
 \item{max_usd}{The budget for the whole experiment in US dollars, or
 \code{NULL} for none.}
 
-\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}. It may
-change on a restart, for the runs made from then on: earlier runs of
+\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}. Give
+several, named by task id with one for every task, when the runs of some
+tasks may cost more than those of others: each run is then held at the
+figure of its task. It may change on a restart, for the runs made from then on: earlier runs of
 unknown cost keep the figure they were made under; see above.}
 
 \item{workers}{Runs at a time, 1 to 4.}
@@ -93,7 +100,9 @@ does not always meet the same arm first.}
 \item{contrasts}{An \code{\link[=hr_contrast]{hr_contrast()}} or a list of them: the comparisons the
 study is run for. They are written to \code{experiment.json} with the time,
 and \code{\link[=hr_experiment_report]{hr_experiment_report()}} says which comparisons were registered, and
-which only after results existed. A registered margin does not change.}
+which only after results existed. A registered contrast does not change:
+another \code{margin}, \code{confirmatory} or \code{cost_test} for it is refused, with
+class \code{hr_experiment_changed}.}
 
 \item{x}{An \code{hr_experiment}.}
 
@@ -131,7 +140,8 @@ lists the runs not started. The runs themselves are held to their own
 caps by the runner.
 
 \strong{A run that does not say what it cost.} A run whose \code{spent_usd} is \code{NA}
-or negative (an unpriced model, say) has an unknown cost. It is written
+or negative (an unpriced model, say), or more than one value, has an
+unknown cost. It is written
 with \code{spent_usd} \code{NA}, and the budget counts it as \code{run_usd}, the most it
 can have cost. With \code{max_usd} set and no \code{run_usd} there is no such bound,
 so the experiment stops there, as it does when the budget runs out, and
@@ -299,8 +309,8 @@ next call.
 
 A runner says what it runs in a \code{details} attribute, a named list; those
 of \code{\link[=gr_experiment_runner]{gr_experiment_runner()}} and the coding agent carry one. A client in
-it is recorded by its model, API and host. A runner without details is
-not checked.
+it is recorded by its model, API and host, and by a hash of its
+\code{extra_body} when it has one. A runner without details is not checked.
 
 \strong{Arms that repeat another.} Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is

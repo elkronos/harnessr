@@ -11,7 +11,7 @@ hr_effort_event(trace, event, ...)
 
 \item{event}{The trigger's name, one string.}
 
-\item{...}{Further detail for the step.}
+\item{...}{Further detail for the step, each name given once.}
 }
 \value{
 \code{TRUE} when the event was recorded, invisibly.

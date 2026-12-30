@@ -46,8 +46,9 @@ not valid UTF-8.
 }
 \details{
 The bullets under a heading named "Rules", "Hard rules", "Constraints",
-"Hard constraints" or "Safety" (any level, any case) are kept as the
-files' constraints, an \code{\link[=hr_constraints]{hr_constraints()}} object for
+"Hard constraints" or "Safety" (any level, any case, with or without a
+section number, emphasis or a colon at the end) are kept as the files'
+constraints, an \code{\link[=hr_constraints]{hr_constraints()}} object for
 \code{\link[=hr_context_apply]{hr_context_apply()}} to restate after compaction.
 }
 \examples{

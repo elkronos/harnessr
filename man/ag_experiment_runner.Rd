@@ -47,7 +47,9 @@ gate round); \code{"tests_failed:bash_only"} (tests ran only as commands
 through bash); \code{"tests_failed"} (none of
 those); \code{"cap:<limit>"}, such as \code{"cap:max_usd"}; \code{"guard:<name>"},
 such as \code{"guard:repeat"}; \code{"verifier"} (the tests passed, and the
-verifier that \code{verifier.kind} names turned the change down); \code{"denied"};
+verifier that \code{verifier.kind} names turned the change down);
+\code{"ignored_files"} (the tests passed with a file the patch leaves out, under
+\code{safety.ignored_files = "fail"}); \code{"denied"};
 \code{"stopped"}; \code{"model_error"}; \code{"oom"} (the test run ran out of memory);
 \code{"secret"} (the output carried a credential and was withheld);
 \code{"task_invalid"}; and \code{"other"}.

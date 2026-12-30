@@ -32,7 +32,8 @@ is checkable, "is high quality" is not.}
 document.}
 
 \item{outline}{The write-up, as a named character vector: names are section
-headings, values say what that section has to cover.}
+headings, values say what that section has to cover. A heading with a
+blank value is its own description, as an unnamed heading is.}
 
 \item{recipe}{The reading pipeline to default to, as in \code{\link[=gr_extract]{gr_extract()}}.}
 

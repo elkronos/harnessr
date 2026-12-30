@@ -86,7 +86,10 @@ ellmer raises an error for a truncated structured reply and keeps none of it.
 
 A JSON schema ellmer cannot express is sent as an instruction in the prompt
 instead of as structured output, and warned about once (\code{gr_ellmer_schema}).
-Every schema this package sends converts.
+Every schema this package sends converts. A limit an ellmer type has no place
+for (\code{minimum}, \code{maxItems}, \code{pattern}, an \code{enum} of numbers) goes into the
+field's description, where the model reads it and the provider does not
+enforce it.
 
 Each call is independent. An ellmer chat accumulates turns, and this package
 issues many unrelated calls per run, so every call runs against a fresh deep

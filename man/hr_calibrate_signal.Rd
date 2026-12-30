@@ -23,7 +23,7 @@ hr_calibrate_signal(
 
 \item{graded}{The graded set, a data frame; see "The graded set".}
 
-\item{key}{A named list with the fields the record is valid for:
+\item{key}{A named list with the fields the record is valid for, each once:
 \code{served_model} (the model the provider said answered, not the one asked
 for), \code{version} (the model version or snapshot), \code{task}, \code{format},
 \code{prompt_hash} (of the prompt or template), \code{effort}, \code{module} (the reader

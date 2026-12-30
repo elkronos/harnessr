@@ -31,7 +31,8 @@ space made one space, an earlier result had), \code{tokens},
 \item{\code{repeated_steps}}{A data frame of successful tool calls that
 repeat an earlier one with the same name and arguments: \code{step},
 \code{name}, \code{first_step}, and \code{visible}, whether no compaction had cut
-the earlier result by then.}
+the earlier result by then. A call whose request is not on the
+trace is no repeat, since its arguments are not known.}
 \item{\code{largest_turn}}{\code{tool_result} (its \code{step}, \code{name} and
 \code{tokens}), \code{reply} (its \code{step} and output \code{tokens}), and
 \code{after_compaction}, the tokens each compaction left.}

@@ -16,8 +16,9 @@ A data frame, with no rows when nothing was raised.
 One row per raise an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy made on a trace: \code{after}
 (the stage the triggers fired in), \code{stage} (the stage sent raised),
 \code{triggers}, \code{to} (the raised effort), \code{calls} (the requests the raised
-stage sent) and \code{resolved} (whether the raised stage fired none of the same
-triggers). \code{hr_effort_log()} settles a raise in the run's last stage from
+stage sent; one that a cap refused is not counted) and \code{resolved} (whether
+the raised stage fired none of the same triggers, \code{NA} when it sent no
+request). \code{hr_effort_log()} settles a raise in the run's last stage from
 the trace as it stands now. A trace that others were folded into, as a
 corpus run's holds the trace of each document, lists their raises too.
 }

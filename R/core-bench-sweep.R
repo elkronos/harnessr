@@ -47,10 +47,8 @@
 #' including the values their code reads and the values read by any helper
 #' function it calls by name: a function that ignores one of its arguments
 #' builds the same arm for every value of it. The unit of a time difference
-#' counts as part of the value, and so do the offset from UTC and the zone
-#' abbreviation (such as `CST`) of a `POSIXct` date-time. Two zones that
-#' share both are one zone here, and a `POSIXlt` date-time is compared
-#' without its zone. A value held in an environment rather than read by
+#' counts as part of the value, and so does the time zone a date-time was
+#' given in: one instant in two zones is two settings. A value held in an environment rather than read by
 #' name is not compared, and neither is a helper reached through a list or
 #' another object (`h$ask()`), whose code is compared but not the values it
 #' reads. Two such arms can look like one
@@ -75,8 +73,8 @@
 #'   written to 7 significant digits, or more where two arms would else
 #'   have the same name. Where the names are still the same, a `POSIXct`
 #'   date-time gets its zone's abbreviation. Two date-times with one clock
-#'   time in two zones that share an abbreviation but not an offset (`CST`
-#'   is used in China and in Chicago) are two arms with one name, which is
+#'   time in two zones that share an abbreviation (`CST` is used in China,
+#'   in Taiwan and in Chicago) are two arms with one name, which is
 #'   an error: give one string per row for them. Their `param.<name>`
 #'   column still reads the same for both, so compare them by arm.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
@@ -353,8 +351,8 @@ arm_settings <- function(arm) {
 #' hashed with the values its code reads and, for a helper function among
 #' them, the values the helper reads, so two arms whose helpers hold
 #' different prompts are different configurations. A hash leaves out the unit
-#' of a time difference and the zone of a date-time, so an arm that holds a
-#' time difference or a POSIXct has them beside it (setting_units()).
+#' of a time difference, so an arm that holds a number with a class has its
+#' text beside it (setting_units()).
 #' @noRd
 arm_config <- function(arm) {
   cfg <- attr(arm, "hr_config", exact = TRUE)

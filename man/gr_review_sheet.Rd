@@ -30,7 +30,8 @@ reviewers' files, the instructions and the assignment file.}
 and text the sheet uses.}
 
 \item{reviewers}{How many people grade, a whole number of at least 1, or
-their ids as a character vector; see "Reviewers and the shared rows".}
+their ids as a character vector; see "Reviewers and the shared rows". The
+id \code{assignment} is refused, since the assignment file has that name.}
 
 \item{blind}{Leave the arm and the run out of the sheet; see "Blind
 sheets".}

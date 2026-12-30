@@ -18,13 +18,16 @@ hr_draft_patch(
 }
 \arguments{
 \item{files}{A named list: each name a path relative to \code{repo}, each value
-the file's proposed content as one string, or \code{NULL} to delete it.}
+the file's proposed content as one string, or \code{NULL} to delete it, which
+must then be a file of the repository. A path may be given once, and may not pass through a link to a folder.}
 
 \item{repo}{The repository's folder.}
 
 \item{dir}{The drafts folder to write into. Created when missing.}
 
-\item{name}{The draft's name: letters, digits, \code{-} and \verb{_}.}
+\item{name}{The draft's name: letters, digits, \code{-} and \verb{_}. A name that a
+draft in \code{dir} already has is refused: choose another, or delete the old
+draft's two files.}
 
 \item{why}{One sentence on what the change is for.}
 

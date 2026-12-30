@@ -21,7 +21,9 @@ by call stem.}
 
 \item{to}{The raised effort, one level.}
 
-\item{on}{The triggers that raise the next stage.}
+\item{on}{The triggers that raise the next stage. When not given, the names
+in \code{replies} are added to the default. A name in \code{replies} that a given
+\code{on} leaves out never raises a stage, and a warning says so.}
 
 \item{max_escalations}{The most raises in one run: a whole number, 0 or
 more, or \code{Inf} for no limit.}

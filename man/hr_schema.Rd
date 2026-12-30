@@ -23,7 +23,7 @@ An object of class \code{hr_schema}: a list of \code{hr_param}, named by
 parameter.
 
 \code{as.data.frame()} gives one row per parameter: \code{name}, \code{type},
-\code{default} (as text; an enum's is its first choice), \code{range} (the
+\code{default} (as text; an enum with none has its first choice), \code{range} (the
 bounds or choices, \code{f()} for a bound set by another parameter), \code{tier},
 \code{status} and \code{source} (from its \code{evidence}, \code{NA} when not declared) and
 \code{help}.

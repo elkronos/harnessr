@@ -70,7 +70,9 @@ and item id. With \code{assignment}, its columns other than \code{item_id},
 \code{row}, \code{arm} and \code{inclusion_prob}) are joined by \code{item_id}, after any
 joined from \code{items}. With \code{rubric}, the \code{rubric}
 attribute holds it, and with \code{rubric} or \code{levels}, the \code{levels}
-attribute holds the verdicts allowed. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads both.
+attribute holds the verdicts allowed. For an extraction sheet, the
+\code{fields} attribute names its field columns. \code{\link[=gr_labels_scores]{gr_labels_scores()}} reads
+all three.
 }
 \description{
 Reads one or more sheets written by \code{\link[=gr_label_sheet]{gr_label_sheet()}}, checks every

@@ -9,7 +9,9 @@ hr_experiment_metrics(x, by = "arm", unknown_usd = c("leave_out", "zero"))
 \arguments{
 \item{x}{An \code{\link[=hr_experiment]{hr_experiment()}} or \code{\link[=hr_experiment_read]{hr_experiment_read()}} result.}
 
-\item{by}{The columns to group by; \code{"arm"} by default.}
+\item{by}{The columns to group by; \code{"arm"} by default. A column whose values
+one of the computed columns below would replace, such as \code{usd} or \code{runs},
+is refused.}
 
 \item{unknown_usd}{How a run of unknown cost enters the cost columns:
 \code{"leave_out"} (the default) or \code{"zero"}. See above.}

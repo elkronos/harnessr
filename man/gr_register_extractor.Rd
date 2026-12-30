@@ -9,7 +9,8 @@ gr_register_extractor(name, extensions, fn, description = "")
 \arguments{
 \item{name}{Short name for the extractor.}
 
-\item{extensions}{Character vector of file extensions it claims.}
+\item{extensions}{Character vector of file extensions it claims, in either
+case, with or without the leading dot.}
 
 \item{fn}{Function of \verb{(path, opts)} returning a data frame with columns
 \code{text}, and optionally \code{page}, \code{section}, \code{kind}. \code{fn} can list the pages

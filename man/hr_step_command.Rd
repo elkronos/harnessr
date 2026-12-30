@@ -47,7 +47,8 @@ by path, as \code{"check.timeout"}. The result it records is a list of class
 \code{NA}), \code{seconds}, \code{degradation} (\code{NA} unless timed out), \code{counts} (for
 \code{"testthat"}: \code{fail}, \code{warn}, \code{skip} and \code{pass}, else \code{NULL}),
 \code{failures}, \code{stdout} and \code{stderr}, each cut to its last 64 KB,
-\code{fingerprint} and \code{stderr_hash} (see "Result").
+\code{stdout_cut} and \code{stderr_cut} (whether it was), \code{fingerprint} and
+\code{stderr_hash} (see "Result").
 }
 \description{
 \code{hr_step_command()} builds a step that runs one program you name, such as

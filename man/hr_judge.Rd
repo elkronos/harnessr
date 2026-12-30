@@ -25,9 +25,12 @@ hr_judge(
 }
 \arguments{
 \item{candidates}{The candidates, a character vector (or a list of single
-strings). Names, when every candidate has a distinct one, identify them in
-\code{value}; otherwise their positions do. \code{"select"} takes 2 to 26,
-\code{"pairwise"} exactly 2 and \code{"grade"} exactly 1.}
+strings). A line of one that starts like a section of the judge's prompt,
+such as \verb{Reference answer:}, is sent with \verb{> } before it, so an answer
+cannot pass for the reference or another candidate. Names, when every
+candidate has a distinct one, identify them in \code{value}; otherwise their
+positions do. \code{"select"} takes 2 to 26,
+\code{"pairwise"} exactly 2, neither named \code{"tie"}, and \code{"grade"} exactly 1.}
 
 \item{client}{A \code{gr_client}.}
 

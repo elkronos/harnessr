@@ -259,11 +259,12 @@ nothing has measured whether accepting near-verbatim quotations gives
 better answers, and on the package's labelled quotation set 25 of 46
 quotations with one content word swapped scored \code{near_verbatim}.}
 
-\item{max_merge_levels}{The most merge levels \code{map_reduce}, \code{skim} and the
-other readers that merge findings run before they give up and return the
-findings unmerged and cut, with the answer partial. [1, 12], default
-6, the cap the code had before it was a setting. Separate from
-\code{max_levels}, which only \code{hierarchical} reads. Untested.}
+\item{max_merge_levels}{The merge levels after which \code{map_reduce}, \code{skim}
+and the other readers that merge findings may run one more, and then give
+up and return the findings unmerged and cut, with the answer partial. So
+up to \code{max_merge_levels + 1} levels make requests. [1, 12], default 6,
+the cap the code had before it was a setting. Separate from \code{max_levels},
+which only \code{hierarchical} reads. Untested.}
 
 \item{restate_tokens}{Under \code{restate = "auto"}, the length of the excerpts,
 in tokens, above which the question is repeated before them. [0, 1e6],
@@ -299,7 +300,9 @@ did not have read in full (skipped, skimmed, or demoted for lack of
 room), fitted whole to one request in document order. The re-read's
 answer replaces the not-found when it finds one; \code{notes$reread} and a
 \code{preview.reread} trace step say what was sent and whether it found an
-answer. It costs at most one request. Untested.}
+answer. When it was sent all of those sections and found nothing either,
+the skipped ones no longer make the answer partial. It costs at most one
+request. Untested.}
 
 \item{low_score}{For \code{rerank}, what happens when every candidate the model
 scored is below \code{rerank_min_score}. \code{"not_found"} (the default) makes no

@@ -32,7 +32,8 @@ gr_outline(
 number, at least 1.}
 
 \item{closing}{The heading of the closing section, which receives gap claims
-and anything unplaced. \code{NULL} for no closing section.}
+and anything unplaced, with outer spaces and leading \verb{#} marks taken off
+as for the other headings. \code{NULL} for no closing section.}
 
 \item{trace}{An \code{\link[=hr_trace]{hr_trace()}} to add this stage's calls to, or \code{NULL}. The
 calls are recorded on a trace of the stage's own, attached as

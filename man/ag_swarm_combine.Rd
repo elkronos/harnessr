@@ -56,7 +56,9 @@ call and never edits a patch.
 The patches are merged in order, as git merges branches, on the commit the
 swarm started from. One that conflicts with those before it is left out
 and named. Then the test runs once, with protected files put back first,
-as at the end of an \code{\link[=ag_run]{ag_run()}}.
+as at the end of an \code{\link[=ag_run]{ag_run()}}. It may take as long as the longest
+\code{tools.timeout_s} of the runs allows, and has the network only when every
+run had it.
 
 With \code{deliver = "branch"} you get a branch \verb{harnessr/<run id>} only when
 the tests passed and nothing is missing: every task finished and every
