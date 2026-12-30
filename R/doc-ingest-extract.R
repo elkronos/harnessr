@@ -284,7 +284,10 @@ charset_known <- function(x) {
 #'
 #' A byte-order mark first. Then UTF-8 when the bytes are valid UTF-8: text in
 #' any other encoding almost never is, and a page saved as UTF-8 under an old
-#' declaration is read right. Then the charset the server declared (`declared`,
+#' declaration is read right. A page that says it is UTF-8 and names no other
+#' charset, but holds a byte that is not, is UTF-8 all the same (`mend`: see
+#' mend_utf8()): one stray byte sent the whole page to Windows-1252, and every
+#' accented letter on it came out as two characters. Then the charset the server declared (`declared`,
 #' from the Content-Type), then the page's own `<meta>` or XML declaration,
 #' then UTF-16 told by its zero bytes, and failing all of those Windows-1252,
 #' which is what a browser assumes. Left to itself, libxml2 read every page as
@@ -294,8 +297,11 @@ charset_known <- function(x) {
 html_encoding <- function(bytes, declared = NULL) {
   head <- bytes[seq_len(min(length(bytes), 8192L))]
   bom <- byte_order_mark(head)
-  if (!is.null(bom)) return(bom)
   zero <- any(bytes == as.raw(0))
+  if (!is.null(bom)) {
+    if (identical(bom$enc, "UTF-8") && !zero && !validUTF8(rawToChar(bytes))) bom$mend <- TRUE
+    return(bom)
+  }
   if (!zero && validUTF8(rawToChar(bytes))) return(list(enc = "UTF-8", n = 0L))
   txt <- rawToChar(head[head != as.raw(0)])
   own <- function(pattern) {
@@ -304,16 +310,32 @@ html_encoding <- function(bytes, declared = NULL) {
   }
   meta <- own("<meta[^>]*charset[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   xml <- own("<\\?xml[^>]*encoding[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
+  says_utf8 <- FALSE
   for (cs in c(declared, meta, xml)) {
     cs <- charset_known(cs)
-    # A page that says UTF-8 and is not is read as a browser falls back.
+    if (identical(cs, "utf-8")) says_utf8 <- TRUE
     if (!is.null(cs) && !cs %in% .gr_utf8_names) return(list(enc = cs, n = 0L))
   }
   if (zero) {
     u <- utf16_by_zeros(head)
     if (!is.null(u)) return(list(enc = u, n = 0L))
   }
+  if (says_utf8 && !zero) return(list(enc = "UTF-8", n = 0L, mend = TRUE))
   list(enc = "windows-1252", n = 0L)
+}
+
+#' The bytes of a page that is UTF-8 but for some of them, as valid UTF-8.
+#'
+#' Read piece by piece, as a text file is read line by line: a piece that is
+#' valid stays, and one that is not is read as Windows-1252 (to_utf8()). So a
+#' page that says UTF-8 and is Windows-1252 throughout is read right too. A
+#' piece ends at a tag as well as at a line's end, since a page may be written
+#' on one line.
+#' @noRd
+mend_utf8 <- function(bytes) {
+  piece <- cumsum(bytes %in% charToRaw("<\n"))
+  text <- vapply(split(bytes, piece), rawToChar, character(1), USE.NAMES = FALSE)
+  charToRaw(paste(to_utf8(text), collapse = ""))
 }
 
 #' A setting an extractor reads: an entry of the spec, or of its
@@ -573,6 +595,7 @@ extract_html <- function(path, opts) {
   if (!length(bytes)) return(as_blocks(data.frame(text = character(0))))
   enc <- html_encoding(bytes, attr(path, "gr_charset", exact = TRUE))
   if (enc$n) bytes <- bytes[-seq_len(enc$n)]
+  if (isTRUE(enc$mend)) bytes <- mend_utf8(bytes)
   mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
   # Some libxml2 builds replace a form-feed reference with a non-space.
   # CSS treats form feeds as line feeds. Keep the substitution inside
