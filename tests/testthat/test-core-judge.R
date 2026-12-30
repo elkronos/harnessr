@@ -579,3 +579,27 @@ test_that("self_judged leaves out the requests of a judge the arm calls in its r
                                       scorer = hr_scorer_judge(cfg, v, j$client)))
   expect_identical(b2$self_judged, rep(TRUE, 4))
 })
+
+test_that("the judge scorer reads a blank label as no label", {
+  cfg <- grade_config()
+  v <- hr_judge_validate(cfg, known_labels(), B = 0)
+  j <- judge_client(function(txt) "pass")
+  sc <- suppressWarnings(hr_scorer_judge(cfg, v, j$client))
+  for (blank in list("", "  ", c("", NA), factor(""))) {
+    got <- sc$fn("q", "Lima", blank)
+    expect_identical(got$correct, NA)
+    expect_identical(got$failure_kind, NA_character_)
+  }
+  expect_length(j$log$sent, 0L)
+  # Beside an accepted answer, a blank one is not listed as another answer.
+  expect_true(sc$fn("q", "Paris", c("Paris", ""))$correct)
+  user <- j$log$sent[[1]]$messages[[2]]$content
+  expect_match(user, "Reference answer:\nParis\n", fixed = TRUE)
+  # One unlabelled item leaves the benchmark's other rows scored.
+  ref <- hr_reference(c("q1", "q2"), labels = c(q1 = "Paris", q2 = ""), cluster = c("a", "b"),
+                      split = "test")
+  b <- hr_benchmark(hr_arm("one", function(item, ctx) "Paris"), ref, runs = 5,
+                    client = hr_mock_client("x"), scorer = sc)
+  expect_identical(b$correct[b$item == "q1"], rep(TRUE, 5))
+  expect_identical(b$correct[b$item == "q2"], rep(NA, 5))
+})

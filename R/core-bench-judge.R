@@ -1685,7 +1685,8 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
       return(list(correct = FALSE, outcome = NA_character_, failure_kind = "parse_failure"))
     }
     # A number in plain digits, as hr_scorer_exact() reads it, not "1e+05".
-    accepted <- label_text(label)
+    # A blank label is no label, as hr_reference() says.
+    accepted <- blank_label_na(label_text(label))
     accepted <- accepted[!is.na(accepted)]
     if (!length(accepted)) return(list(correct = NA, outcome = NA_character_,
                                        failure_kind = NA_character_))
