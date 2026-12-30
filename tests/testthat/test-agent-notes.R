@@ -420,3 +420,13 @@ test_that("a note from a run on a folder inside the repository is kept with the 
   # The repository is still as the run found it, so neither note is stale.
   expect_identical(ag_notes_review(notes)$stale, c(FALSE, FALSE))
 })
+
+test_that("every character Unicode lets a screen leave out counts as one a reviewer cannot see", {
+  cps <- c(0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b:0x180f, 0x200b:0x200f,
+           0x2028:0x202e, 0x2060:0x206f, 0x3164, 0xfe00:0xfe0f, 0xfeff, 0xffa0, 0xfff0:0xfffb,
+           0x1bca0, 0x1d173, 0xe0000, 0xe0041, 0xe0154, 0xe0fff)
+  seen <- cps[!harnessr:::ag_note_unseen(paste0("Safe.", intToUtf8(cps, multiple = TRUE)))]
+  expect_identical(sprintf("%04x", as.integer(seen)), character(0))
+  plain <- c("Plain.", "caf\u00e9", "\u4e2d\u6587", "\u1100\u1161", "\u3163", "\uff9e", "\U0001f600")
+  expect_false(any(harnessr:::ag_note_unseen(plain)))
+})
