@@ -607,7 +607,10 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                                 w = stats::rchisq(n_draws, C - 1L)))
   } else NULL
   counts <- rng$counts
-  acc_t <- if (intervals) (counts %*% S) / (counts %*% nmat) else NULL
+  # In a resample too, arms with as many correct runs tie: from the counts, or
+  # with the last digits of a sum of shares left out.
+  acc_t <- if (!intervals) NULL else if (all(nr == R)) (counts %*% Xc) / (counts %*% nmat) / R else
+    signif((counts %*% S) / (counts %*% nmat), 12)
 
   # Korn and Graubard's interval for the arms where the t intervals are not
   # defined: accuracy 0 or 1, or every cluster at the same accuracy (cluster
@@ -1116,9 +1119,12 @@ bench_correct <- function(v) {
 
 #' Which points are on the Pareto frontier of lower cost and higher accuracy:
 #' those no other point matches or beats on both with one strictly better.
-#' A point with no cost is neither on it nor considered.
+#' A point with no cost is neither on it nor considered. Past 12 digits two
+#' sums of the same amounts in another order differ, so those are left out.
 #' @noRd
 pareto_set <- function(cost, acc) {
+  cost <- signif(cost, 12)
+  acc <- signif(acc, 12)
   ok <- is.finite(cost) & is.finite(acc)
   vapply(seq_along(cost), function(i) {
     if (!ok[i]) return(NA)
