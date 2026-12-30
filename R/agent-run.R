@@ -2292,7 +2292,8 @@ ag_read_result <- function(run_dir) {
 #' ag_git(), which reads none of the user's own. The files there were written
 #' under them, so a patch fits only when git knows them. Reading a setting
 #' runs no hook and no filter. The user's attributes file sets line ends too:
-#' the one a setting names, else the one git reads by default.
+#' the one a setting names, else the one git reads by default. The machine's
+#' file can be named by no option: ag_git() reads it when asked to.
 #' @noRd
 ag_line_ends <- function(top) {
   get <- function(...) {
@@ -2325,8 +2326,8 @@ ag_apply_patch <- function(repo, patch) {
   ok <- tryCatch({
     # The change is applied as it was tested, whatever apply.whitespace says.
     pre <- c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn")
-    ag_git(c(pre, "--check", f))
-    ag_git(c(pre, f))
+    ag_git(c(pre, "--check", f), machine_attributes = TRUE)
+    ag_git(c(pre, f), machine_attributes = TRUE)
     TRUE
   }, ag_sandbox_error = function(e) {
     warning(sprintf("The patch was not applied: %s", conditionMessage(e)), call. = FALSE)
@@ -2347,7 +2348,8 @@ ag_patch_was_applied <- function(repo, patch, said) {
   writeBin(ag_text_bytes(patch), f)
   there <- tryCatch({
     top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
-    ag_git(c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn", "--reverse", "--check", f))
+    ag_git(c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn", "--reverse", "--check", f),
+           machine_attributes = TRUE)
     TRUE
   }, ag_sandbox_error = function(e) FALSE)
   if (!there) {

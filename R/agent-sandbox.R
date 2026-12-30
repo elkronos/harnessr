@@ -156,10 +156,12 @@ ag_no_git_dir <- function(dir) file.path(normalizePath(dir, winslash = "/"), "no
 
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
-#' git fails.
+#' git fails. The machine's own attributes file is read only with
+#' `machine_attributes = TRUE`, for a patch to the user's checkout, whose line
+#' ends that file may have made.
 #' @noRd
 ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL,
-                   index_file = NULL) {
+                   index_file = NULL, machine_attributes = FALSE) {
   git <- Sys.which("git")
   if (!nzchar(git)) ag_abort("git is not installed; a sandbox needs it.", "ag_sandbox_error")
   # No ignore file of the user's is read either. GIT_CONFIG_GLOBAL below
@@ -179,7 +181,8 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   on.exit(unlink(err, expand = FALSE), add = TRUE)
   # The user's git settings are not read: a hook or a filter there must not
   # run on the sandbox, and the result must not depend on them.
-  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_ATTR_NOSYSTEM = "1",
+  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null",
+           if (!machine_attributes) c(GIT_ATTR_NOSYSTEM = "1"),
            GIT_TERMINAL_PROMPT = "0",
            GIT_AUTHOR_NAME = "harnessr", GIT_AUTHOR_EMAIL = "harnessr@localhost",
            GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost",

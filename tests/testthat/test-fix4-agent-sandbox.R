@@ -221,3 +221,34 @@ test_that("a patch is applied to a checkout whose line ends the user's git attri
     expect_identical(now(repo), "two\r\n")
   })
 })
+
+test_that("the machine's git attributes are read for the user's checkout, and not for a sandbox", {
+  # Where git keeps that file is fixed when git is built, so what is looked at is
+  # the variable that turns it off, as each git command finds it.
+  withr::local_envvar(GIT_ATTR_NOSYSTEM = NA)
+  seen <- list()
+  with_env <- harnessr:::ag_with_env
+  real <- harnessr:::ag_git
+  testthat::local_mocked_bindings(
+    ag_with_env = function(vars, expr) with_env(vars, {
+      seen[[length(seen) + 1L]] <<- Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA)
+      expr
+    }),
+    ag_git = function(args, ...) {
+      out <- real(args, ...)
+      names(seen)[length(seen)] <<- if ("apply" %in% args) "apply" else "other"
+      out
+    }, .package = "harnessr")
+  repo <- harnessr:::ag_toy_repo(list("a.txt" = "one\n"))
+  sb <- ag_sandbox(repo)
+  on.exit(sb$dispose(), add = TRUE)
+  writeBin(charToRaw("two\n"), file.path(sb$root, "a.txt"))
+  patch <- sb$diff()
+  expect_true(all(unlist(seen) %in% "1"))
+  seen <- list()
+  expect_true(harnessr:::ag_apply_patch(repo, patch))
+  expect_true(harnessr:::ag_patch_was_applied(repo, patch, "started"))
+  apply <- unlist(seen[names(seen) == "apply"])
+  expect_length(apply, 3L)
+  expect_true(all(is.na(apply)))
+})
