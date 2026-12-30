@@ -137,7 +137,8 @@ moderator_values <- function(used, col) {
   v <- used[[col]]
   if (is.numeric(v)) return(v)
   v <- lower_text(trimws(as.character(v)))
-  v[v %in% .gr_unreported] <- NA_character_
+  # "Not reported." says so too.
+  v[sub("[[:space:].!]+$", "", v) %in% .gr_unreported] <- NA_character_
   v
 }
 

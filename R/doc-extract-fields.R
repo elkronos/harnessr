@@ -251,8 +251,8 @@ empty_record <- function(fields) {
 
 .gr_false_words <- c("false", "no", "n", "0")
 
-#' Is `v` one string that is one of `words`, whatever its case and the space
-#' around it?
+#' Is `v` one string that is one of `words`, whatever its case, the space
+#' around it and a full stop or exclamation mark after it ("Not reported.")?
 #'
 #' Matched without case rather than lower-cased: this runs for every value
 #' every chunk gives and again for every stored value a table is built from,
@@ -262,7 +262,7 @@ empty_record <- function(fields) {
 #' @noRd
 is_one_of_words <- function(v, words) {
   is.character(v) && length(v) == 1L && !is.na(v) &&
-    grepl(paste0("^\\s*(?:", paste(words, collapse = "|"), ")\\s*$"), v,
+    grepl(paste0("^\\s*(?:", paste(words, collapse = "|"), ")[\\s.!]*$"), v,
           ignore.case = TRUE, perl = TRUE)
 }
 
@@ -325,7 +325,7 @@ coerce_field <- function(value, field) {
     # the evidence check passed and an industry-funded trial was counted as
     # unfunded.
     boolean = { if (is.logical(v)) return(v)
-                s <- sub("[.!]+\\s*$", "", as_chr1(v), perl = TRUE)
+                s <- as_chr1(v)
                 if (is_one_of_words(s, .gr_true_words)) TRUE
                 else if (is_one_of_words(s, .gr_false_words)) FALSE else NULL },
     # Already the right type: take it as it is. Round-tripping a double through
