@@ -122,7 +122,8 @@ read_map_reduce <- function(chunks, question, client, spec, trace) {
   # findings keep their sentinels in the text, and `premise_chunks` names them.
   out <- premise_reply(merged$text, isTRUE(spec$premise) && isTRUE(merged$ok))
   new_answer(out$text, "map_reduce", question, d$chunk_id[useful], trace,
-             chunks_sent = d$chunk_id,
+             # Not those a limit refused: no request showed them.
+             chunks_sent = d$chunk_id[!capped],
              # These are the model's ANSWER for each chunk, not quotations
              # from it, which is why verification reports NA for them.
              evidence = evidence_table(d$chunk_id[useful], texts[useful],

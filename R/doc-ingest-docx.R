@@ -199,6 +199,10 @@ docx_part_scripts <- function(x, ns, styles) {
 #' @noRd
 .gr_math_ns <- "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
+#' A number followed at once by a name, such as "2n", in the text of a formula.
+#' @noRd
+.gr_math_product <- "^[0-9.]+[^0-9.() ][^() ]*$"
+
 #' Is all of `s` inside one pair of parentheses, so it needs no other? Both
 #' "(a + b)" and "((a + b)c)" are; "(a) + (b)" starts with one pair and ends
 #' with another.
@@ -229,8 +233,9 @@ docx_math_kids <- function(x) {
 #' as "12" and a squared term "I2", a number the document never gave. Text a
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
-#' its meaning. So is a fraction with a superscript or subscript: 2/3 cubed is
-#' "(2/3)^3". Any other base is written as the page shows it, "a+b^2".
+#' its meaning. So is a product under a fraction bar, "1/(2n)", and a fraction
+#' with a superscript or subscript: 2/3 cubed is "(2/3)^3". Any other base is
+#' written as the page shows it, "a+b^2".
 #'
 #' A number beside a fraction, or after a superscript or subscript, is kept
 #' apart from it: "2" and 1/2 is "2 1/2". The number may be in the text around
@@ -273,7 +278,9 @@ docx_math_text <- function(node, ns) {
       f = {
         num <- part(x, "num"); den <- part(x, "den")
         bar <- if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) ", " else "/"
-        paste0(edge, wrap(num), bar, wrap(den), edge)
+        den <- wrap(den)
+        if (bar == "/" && grepl(.gr_math_product, den)) den <- paste0("(", den, ")")
+        paste0(edge, wrap(num), bar, den, edge)
       },
       sSup = paste0(base(x), script("^", part(x, "sup"))),
       sSub = paste0(base(x), script("_", part(x, "sub"))),

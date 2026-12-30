@@ -174,7 +174,7 @@ read_map_findings <- function(chunks, question, client, spec, trace) {
                              source_text = reader_source_text(d[rows, , drop = FALSE]),
                              kind = "extracted", extra = list(claim = claims))
   new_answer(text, "map_reduce", question, ids, trace,
-             chunks_sent = d$chunk_id, evidence = evidence,
+             chunks_sent = d$chunk_id[!capped], evidence = evidence,
              partial = n_failed > 0 || any(capped) || !isTRUE(merged$ok) || cut > 0L ||
                merge_failed > 0L || merge_cut > 0L,
              notes = c(list(chunks = nrow(d), answered = sum(useful),

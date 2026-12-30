@@ -21,7 +21,8 @@
 #' Register a document extractor
 #'
 #' @param name Short name for the extractor.
-#' @param extensions Character vector of file extensions it claims.
+#' @param extensions Character vector of file extensions it claims, in either
+#'   case, with or without the leading dot.
 #' @param fn Function of `(path, opts)` returning a data frame with columns
 #'   `text`, and optionally `page`, `section`, `kind`. `fn` can list the pages
 #'   it could not turn into text in `attr(result, "gr_unread_pages")`;
@@ -42,7 +43,9 @@
 #' subset(gr_extractors(), name == "tsv")
 gr_register_extractor <- function(name, extensions, fn, description = "") {
   if (!is.function(fn)) gr_abort("`fn` must be a function of (path, opts).")
-  registry_set("extractors", name, list(name = name, extensions = tolower(extensions),
+  # Files are looked up by tools::file_ext(), which gives no dot.
+  extensions <- sub("^\\.", "", tolower(trimws(extensions)))
+  registry_set("extractors", name, list(name = name, extensions = extensions,
                                         fn = fn, description = description,
                                         registered = registration_stamp()), state = gr_state)
 }
@@ -82,7 +85,9 @@ gr_extractors <- function() {
 #' Find the extractor that claims an extension.
 #'
 #' LAST registration wins, matching [hr_register_model()]'s "registered entries
-#' take precedence" rule. Scanning forwards let the built-ins keep every
+#' take precedence" rule. It is told by the number each registration is
+#' stored with (registration_stamp()), since a name registered again keeps its
+#' old place in the registry. Scanning forwards let the built-ins keep every
 #' extension forever: `gr_register_extractor("my_pdf", "pdf", ...)` appeared to
 #' succeed, showed up in `gr_extractors()`, and was then never called, because
 #' the built-in `pdf` entry was reached first. An override that silently does
@@ -90,8 +95,11 @@ gr_extractors <- function() {
 #' @noRd
 extractor_for <- function(ext) {
   reg <- registry_get("extractor")
-  for (e in rev(reg)) if (tolower(ext) %in% e$extensions) return(e)
-  NULL
+  claims <- Filter(function(e) tolower(ext) %in% e$extensions, reg)
+  if (!length(claims)) return(NULL)
+  when <- vapply(claims, function(e) as_num1(e$registered, 0), numeric(1))
+  # The last of those with the highest number, for entries that have none.
+  claims[[max(which(when == max(when)))]]
 }
 
 #' Normalise any extractor return value into the canonical block frame.
@@ -296,6 +304,11 @@ charset_known <- function(x) {
 #' which is what a browser assumes. Left to itself, libxml2 read every page as
 #' UTF-8 whatever it declared, so a Windows-1252 page lost every accented
 #' letter, micro sign, dash and curly quote to U+FFFD.
+#'
+#' A page's own declaration of UTF-16 or UTF-32 is not believed when the page
+#' holds no zero byte: one that can be read as ASCII shows that it is neither.
+#' Such a page is taken for UTF-8, as a browser takes it. A server's
+#' declaration stands, since a UTF-16 page in Chinese can hold no zero byte.
 #' @noRd
 html_encoding <- function(bytes, declared = NULL) {
   head <- bytes[seq_len(min(length(bytes), 8192L))]
@@ -314,6 +327,11 @@ html_encoding <- function(bytes, declared = NULL) {
   meta <- own("<meta[^>]*charset[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   xml <- own("<\\?xml[^>]*encoding[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   says_utf8 <- FALSE
+  wide <- "^(utf-?(16|32)|ucs-?[24]|unicode|iso-10646)"
+  if (!zero) {
+    if (!is.null(meta) && grepl(wide, meta, ignore.case = TRUE)) meta <- "utf-8"
+    if (!is.null(xml) && grepl(wide, xml, ignore.case = TRUE)) xml <- "utf-8"
+  }
   for (cs in c(declared, meta, xml)) {
     cs <- charset_known(cs)
     if (identical(cs, "utf-8")) says_utf8 <- TRUE
@@ -977,6 +995,11 @@ mathml_text <- function(node) {
     if (!nzchar(s) || grepl("^[\\p{L}\\p{N}.]+$", s, perl = TRUE) || grepl("^\\([^()]*\\)$", s)) s
     else paste0("(", s, ")")
   }
+  # A number and a name under the bar are a product: "1/2n" reads as (1/2)n.
+  under <- function(s) {
+    s <- wrap(s)
+    if (grepl(.gr_math_product, s)) paste0("(", s, ")") else s
+  }
   script <- function(mark, s) {
     s <- trimws(s)
     # A signed number needs no brackets: "10^-5".
@@ -1021,7 +1044,7 @@ mathml_text <- function(node) {
     switch(nm,
       annotation = , `annotation-xml` = , mphantom = , mprescripts = , none = "",
       mspace = " ",
-      mfrac = paste0(wrap(part(1L)), "/", wrap(part(2L))),
+      mfrac = paste0(wrap(part(1L)), "/", under(part(2L))),
       msup = , mover = paste0(if (nm == "msup" && length(k)) base(k[[1L]]) else part(1L),
         if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
         script("^", part(2L)) else part(2L)),

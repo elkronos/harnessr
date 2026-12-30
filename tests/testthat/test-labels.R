@@ -1003,3 +1003,69 @@ test_that("an item column called reviewer is not taken for the person who graded
   expect_identical(lab$model_reviewer, items$reviewer)
   expect_identical(unique(quiet(gr_labels_scores(lab))$rater_id), "1")
 })
+
+test_that("columns joined from items are not taken for extraction fields", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"), year = c(2019, 2020))
+  path <- labels_tmp("joined.csv")
+  quiet(gr_label_sheet("extraction", items, path = path, fields = "n"))
+  labels_fill(path, n = c("12", "30"))
+  alone <- quiet(gr_labels_scores(gr_read_labels(path, "extraction")))
+  for (fields in list(NULL, "n")) {
+    lab <- quiet(gr_read_labels(path, "extraction", items = items, fields = fields))
+    expect_identical(lab$year, c(2019, 2020))
+    expect_identical(quiet(gr_labels_scores(lab))$value, alone$value)
+    # Labels an earlier version read carry no list of their fields.
+    attr(lab, "fields") <- NULL
+    expect_error(gr_labels_scores(lab), class = "gr_bad_setting")
+  }
+  quiet(gr_label_sheet("extraction", items, path = path <- labels_tmp("two.csv"), fields = c("n", "arm")))
+  labels_fill(path, n = c("12", "30"), arm = c("x", "y"))
+  lab <- quiet(gr_read_labels(path, "extraction", items = items))
+  expect_error(gr_labels_scores(lab), "decision = \"n\"", fixed = TRUE, class = "gr_bad_setting")
+  lab$n <- NULL
+  expect_identical(quiet(gr_labels_scores(lab))$value, c("x", "y"))
+})
+
+test_that("the advice on how many labels a judge needs counts items, not rows", {
+  said <- function(expr) paste(testthat::capture_messages(expr), collapse = "")
+  n <- 60L
+  items <- data.frame(item_id = sprintf("s%02d", seq_len(n)), candidate = sprintf("Summary %d.", seq_len(n)))
+  half <- rep(c("pass", "fail"), n / 2)
+  rows <- function(who, verdict) data.frame(item_id = items$item_id, reviewer = who, verdict = verdict)
+  two <- rbind(rows("r1", half), rows("r2", half))
+  m <- said(gr_read_labels(two, "judge"))
+  expect_match(m, "60 pass, 60 fail.", fixed = TRUE)
+  expect_match(m, "30 with pass, 30 with fail", fixed = TRUE)
+  expect_match(m, "at least 50 of each", fixed = TRUE)
+  # One row to an item says what it said.
+  m <- said(gr_read_labels(two[seq_len(n), ], "judge"))
+  expect_match(m, " 30 pass, 30 fail. Validating a judge needs at least 50 of each.", fixed = TRUE)
+
+  r <- hr_rubric("Is the finding kept?", levels = c("kept", "blurred", "lost"), pass_levels = "kept",
+                 id = "kept")
+  graded <- rbind(rows("r1", rep(c("kept", "lost"), n / 2)), rows("r2", rep(c("kept", "blurred"), n / 2)))
+  graded$rubric_sha256 <- r$rubric_sha256
+  m <- said(gr_read_labels(graded, "judge", rubric = r))
+  expect_match(m, "60 in a pass level, 60 not.", fixed = TRUE)
+  expect_match(m, "at least 50 of each", fixed = TRUE)
+  # Enough of both is still enough.
+  big <- do.call(rbind, lapply(1:2, function(k) data.frame(item_id = sprintf("i%03d", 1:100),
+                                                           reviewer = paste0("r", k),
+                                                           verdict = rep(c("pass", "fail"), 50))))
+  expect_no_match(said(gr_read_labels(big, "judge")), "at least 50", fixed = TRUE)
+
+  pairs <- data.frame(item_id = sprintf("p%02d", seq_len(n)), question = "Which is better?",
+                      candidate_a = sprintf("A %d.", seq_len(n)), candidate_b = sprintf("B %d.", seq_len(n)))
+  path <- labels_tmp("pairs.csv")
+  files <- paste0(sub("[.]csv$", "", path), c("_r1.csv", "_r2.csv"))
+  quiet(gr_label_sheet("pairwise", pairs, path = path, reviewers = 2))
+  for (f in files) {
+    s <- labels_fill(f)
+    a_first <- !vapply(seq_len(n), function(i) harnessr:::pair_unkey(s$order_key[i], s$item_id[i]), NA)
+    want_a <- s$item_id %in% pairs$item_id[seq_len(n / 2)]
+    labels_fill(f, preferred = ifelse(want_a == a_first, "1", "2"))
+  }
+  m <- said(gr_read_labels(files, "pairwise"))
+  expect_match(m, "60 prefer A, 60 B, 0 tie.", fixed = TRUE)
+  expect_match(m, "at least 50 A", fixed = TRUE)
+})

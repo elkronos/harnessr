@@ -163,8 +163,9 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
   if (!nzchar(trimws(txt))) ls_shape("The file is empty.")
   # parse_json() reads the text it is given; fromJSON() would take a short
   # string as a file name or a web address. The parser's own message can
-  # quote the file, an email included, so it is not passed on.
-  tasks <- tryCatch(jsonlite::parse_json(txt, simplifyVector = FALSE),
+  # quote the file, an email included, so it is not passed on. A whole number
+  # above 2^53 is kept as text: as a double, two different ids become one.
+  tasks <- tryCatch(jsonlite::parse_json(txt, simplifyVector = FALSE, bigint_as_char = TRUE),
                     error = function(e) NULL)
   if (is.null(tasks)) ls_shape("The file is not JSON. Export the project as JSON.")
   if (!is.list(tasks) || !is.null(names(tasks))) {
@@ -387,6 +388,10 @@ ls_rater <- function(x, where) {
   if (is.null(x)) return(list(kind = "null", id = NA_character_))
   if (is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x)) {
     return(list(kind = "id", id = sprintf("%.0f", x)))
+  }
+  # A whole number above 2^53, which comes as text; see the parse_json() call.
+  if (is.character(x) && length(x) == 1L && grepl("^-?[0-9]{16,}$", x)) {
+    return(list(kind = "id", id = x))
   }
   if (is.character(x) && length(x) == 1L && grepl(email_re, x)) {
     return(list(kind = "email", id = tolower(trimws(x))))

@@ -385,12 +385,13 @@ not_found_wording <- function(x) {
   else "Not found in the part of the document that was read."
 }
 
-#' Where the evidence came from, in a line: chunk, then page and section.
+#' Where the evidence came from, in a line: chunk, then page and section. A
+#' quote placed in no chunk has a `chunk_id` of NA.
 #' @noRd
 evidence_locations <- function(ev, max_rows = 6L) {
-  ids <- unique(ev$chunk_id)
+  ids <- unique(ev$chunk_id[!is.na(ev$chunk_id)])
   one <- function(id) {
-    row <- ev[ev$chunk_id == id, , drop = FALSE][1, , drop = FALSE]
+    row <- ev[which(ev$chunk_id == id)[1], , drop = FALSE]
     where <- c(if (!is.null(row$page) && !is.na(row$page)) sprintf("p. %s", row$page),
                if (!is.null(row$section) && !is.na(row$section) &&
                    nzchar(as.character(row$section)))
@@ -400,7 +401,8 @@ evidence_locations <- function(ev, max_rows = 6L) {
   }
   shown <- vapply(utils::head(ids, max_rows), one, character(1))
   more <- length(ids) - length(shown)
-  paste0(paste(shown, collapse = ", "), if (more > 0L) sprintf(", and %d more", more) else "")
+  paste0(paste(c(shown, if (anyNA(ev$chunk_id)) "text placed in no chunk"), collapse = ", "),
+         if (more > 0L) sprintf(", and %d more", more) else "")
 }
 
 #' Why an answer's evidence did not verify, in words, for partial_reasons().
@@ -465,7 +467,9 @@ partial_reasons <- function(x) {
     if (flag("summaries_truncated")) "summaries cut to fit",
     cnt("truncations", "text cut to fit %s time(s)"),
     cnt("tokens_truncated", "%s token(s) cut to fit"),
-    cnt("skipped", "%s section(s) skipped by the plan"),
+    # Not when a re-read has since read every one of them (preview_reread()).
+    if (!is.list(get("reread")) || !isTRUE(get("reread")[["covered", exact = TRUE]]))
+      cnt("skipped", "%s section(s) skipped by the plan"),
     if (flag("degraded_to_bm25")) "relevance scoring fell back to word matching",
     if (identical(get("prefilter"), "spread"))
       "no chunk shared a word with the question, so the candidates were an evenly spread sample",
@@ -526,14 +530,17 @@ limit_reason <- function(x) {
 is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = TRUE]])
 
 #' The notes fields that list things: chunk ids, pages, member names, queries,
-#' field names. Counts (`dropped_chunks`, `skipped`) are numbers, not lists,
-#' and stay out. A new notes field that lists things belongs here too.
+#' field names, or one entry for each field or criterion. Counts
+#' (`dropped_chunks`, `skipped`) are numbers, not lists, and stay out. A new
+#' notes field that lists things belongs here too.
 #' @noRd
 .gr_answer_note_arrays <- c(
   "cited_unknown", "cited_unparsed", "unread_pages", "queries",
   "members", "signatures", "answered", "partial_members",
   "not_reported", "unknown", "unsupported", "dropped_unverified", "unreadable", "unresolved",
-  "premise_chunks", "premise_members", "premise_dropped", "degradation")
+  "premise_chunks", "premise_members", "premise_dropped", "degradation",
+  "chunks_read", "chunks_cut", "findings_cited", "clean_members", "answered_by", "unskipped",
+  "sign_mismatch", "model_picks", "agreement", "criteria_status")
 
 #' An answer's notes as as_json() writes them: an object, with each field that
 #' lists things an array at every length (json_arrays()), an ensemble's
@@ -542,7 +549,9 @@ is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = T
 answer_notes_json <- function(notes) {
   notes <- as.list(notes %||% list())
   if (!length(notes)) return(structure(list(), names = character(0)))
-  notes <- json_arrays(notes, .gr_answer_note_arrays)
+  # `answered` is an ensemble's list of member names, and map_reduce's count.
+  count <- if (is.numeric(notes[["answered", exact = TRUE]])) "answered"
+  notes <- json_arrays(notes, setdiff(.gr_answer_note_arrays, count))
   if (is.list(notes[["member_notes", exact = TRUE]])) {
     notes$member_notes <- lapply(notes$member_notes, answer_notes_json)
   }

@@ -86,3 +86,22 @@ test_that("6to4 and translated IPv6 forms of a local IPv4 address are local", {
     expect_false(harnessr:::url_is_local(u), info = u)
   }
 })
+
+test_that("raw spaces in an address that is partly encoded are encoded too", {
+  seen <- character(0)
+  local_mocked_bindings(url_download = function(url, dest) {
+    seen <<- c(seen, url)
+    writeLines("The report says revenue rose.", dest)
+    list(status = 200L, type = "text/plain")
+  }, .package = "harnessr")
+  ask <- function(u) {
+    unlink(harnessr:::fetch_url(u), expand = FALSE)
+    seen[length(seen)]
+  }
+  expect_identical(ask("https://x.example/a%20b/c d.txt"), "https://x.example/a%20b/c%20d.txt")
+  expect_identical(ask("https://x.example/a%2520b/c d.txt"), "https://x.example/a%2520b/c%20d.txt")
+  expect_identical(ask("https://x.example/a%2fb/c%2Fd.txt?q=1&r=[2]#s"),
+                   "https://x.example/a%2fb/c%2Fd.txt?q=1&r=[2]#s")
+  expect_identical(ask("https://x.example/a b/100%.txt"), "https://x.example/a%20b/100%25.txt")
+  expect_identical(ask("https://x.example/%C3%A9/\u00e9.txt"), "https://x.example/%C3%A9/%C3%A9.txt")
+})

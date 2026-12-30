@@ -402,3 +402,15 @@ test_that("a file reached by two paths is surveyed once", {
   expect_equal(nrow(inv$files), 2L)
   expect_true(all(inv$files$status == "ready"))
 })
+
+test_that("a file of unknown size does not take the size of the others in its row", {
+  dir <- withr::local_tempdir()
+  good <- file.path(dir, "a.txt")
+  gone <- file.path(dir, c("gone.txt", "bad.pdf"))
+  writeBin(charToRaw("Sixteen bytes ok"), good)
+  writeBin(charToRaw("not a PDF"), gone[2])
+  inv <- suppressWarnings(gr_inventory(c(good, gone)))
+  expect_true(is.na(inv$files$bytes[inv$files$file == "gone.txt"]))
+  expect_false(anyNA(inv$by_status$bytes))
+  expect_equal(sum(inv$by_status$bytes), inv$totals$bytes)
+})

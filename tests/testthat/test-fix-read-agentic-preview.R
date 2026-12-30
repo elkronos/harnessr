@@ -508,3 +508,61 @@ test_that("preview that skimmed every section and found nothing is a whole not-f
   expect_identical(f$notes$failed_calls, 1L)
   expect_match(f$notes$reason, "1 skim(s) failed", fixed = TRUE)
 })
+
+test_that("a re-read that covered the skipped sections leaves a whole not-found", {
+  ch <- fx_skim_doc()
+  read <- function(treatments, reread = "NOT_IN_DOCUMENT", chunks = ch, on = "not_found", ...) {
+    cl <- hr_mock_client(function(messages, params) {
+      if (grepl("You plan how to read a document", messages[[1]]$content, fixed = TRUE)) {
+        return(preview_plan_json(treatments))
+      }
+      if (grepl("extract evidence, not answers", messages[[1]]$content, fixed = TRUE)) return("NONE")
+      said <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = "\n")
+      if (!grepl("thanks the staff", said, fixed = TRUE)) return("NOT_IN_DOCUMENT")
+      if (is.function(reread)) reread() else reread
+    })
+    quiet(gr_read(chunks, "What is the budget?", cl, gr_read_spec("preview", reread_on = on, ...)))
+  }
+  # One section read and the others sent again, and nothing read before.
+  for (plan in list(c("read", "skip", "skip"), rep("skip", 3), c("skim", "skip", "skip"))) {
+    a <- read(plan)
+    expect_true(is_not_found(a))
+    expect_false(a$partial)
+    expect_identical(a$outcome, "not_found")
+    expect_identical(a$notes$skipped, sum(plan == "skip"))
+    expect_no_match(paste(capture.output(print(a)), collapse = "\n"), "skipped by the plan", fixed = TRUE)
+    # Without the re-read the skip stands.
+    b <- read(plan, on = "never")
+    expect_true(b$partial)
+    expect_match(gr_answer_notes(b)$reasons, "skipped by the plan", fixed = TRUE, all = FALSE)
+    # So it does when the re-read failed, and one cut off is still partial.
+    f <- read(plan, function() stop("outage"))
+    expect_true(f$partial)
+    expect_match(gr_answer_notes(f)$reasons, "skipped by the plan", fixed = TRUE, all = FALSE)
+    cut <- read(plan, function() gr_result(TRUE, text = "NOT_IN_DOCUMENT", finish_reason = "length"))
+    expect_true(cut$partial)
+    expect_match(gr_answer_notes(cut)$reasons, "cut off", fixed = TRUE, all = FALSE)
+  }
+})
+
+test_that("a re-read that had to leave chunks out is partial, and says so", {
+  local_registries()
+  hr_register_model("fx-small", context_window = 4000, max_output = 1000)
+  long <- c("The introduction says what the report is for.",
+            vapply(1:8, function(i) fx_filler(i, 4400L), character(1)), "The appendix thanks the staff.")
+  ch <- fx_chunks(long, section = c("Intro", rep("Results", 8), "Appendix"))
+  for (plan in list(c("read", "skip", "skip"), rep("skip", 3))) {
+    cl <- hr_mock_client(function(messages, params) {
+      if (grepl("You plan how to read a document", messages[[1]]$content, fixed = TRUE)) {
+        return(preview_plan_json(plan))
+      }
+      "NOT_IN_DOCUMENT"
+    })
+    a <- quiet(gr_read(ch, "What is the budget?", cl,
+                       gr_read_spec("preview", reread_on = "not_found", model = "fx-small",
+                                    max_answer_tokens = 300)))
+    expect_gt(a$notes$reread$dropped_chunks, 0L)
+    expect_true(a$partial)
+    expect_match(gr_answer_notes(a)$reasons, "chunk(s) did not fit", fixed = TRUE, all = FALSE)
+  }
+})

@@ -110,12 +110,17 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
     hr_signal("gr.ensemble.adjudicate", "single member", trace,
               refs = list(members = length(members), answered = 1L))
     only <- results[[which(usable)]]
-    return(new_answer(only$answer, "ensemble", question, only$chunks_used, trace,
+    ans <- new_answer(only$answer, "ensemble", question, only$chunks_used, trace,
                       chunks_sent = member_sent(only), evidence = only$evidence, partial = TRUE,
                       notes = c(list(members = members, adjudication = "single member answered",
                                      answered_by = members[usable], truncated_calls = cut,
                                      failed_calls = failed), premise_notes),
-                      premise = only[["premise", exact = TRUE]]))
+                      premise = only[["premise", exact = TRUE]])
+    # The member's reply is the ensemble's, so what with_structure() kept of
+    # it, the quote behind a verdict and its check, goes with it.
+    ans$notes$structured <- as.list(only$notes)[["structured", exact = TRUE]]
+    ans$premise_verdict <- only[["premise_verdict", exact = TRUE]]
+    return(ans)
   }
   # A member that reported the premise false goes to the adjudication as a
   # finding that says so, with the sentinel the merge rule looks for; without

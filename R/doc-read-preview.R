@@ -478,8 +478,9 @@ read_preview <- function(chunks, question, client, spec, trace) {
              if (unlocated > 0L) list(skim_unlocated = unlocated))
   # Whether some of the document did not reach a model whole, or its evidence
   # did not reach the answer request: what makes either return partial.
-  gaps <- failed > 0L || not_sent > 0L || any(treat == "skip") || degraded || truncated > 0L ||
-    cut > 0L || ev_dropped > 0L
+  # Sections the plan skipped are a gap too, until a re-read has covered them.
+  skips <- any(treat == "skip")
+  gaps <- failed > 0L || not_sent > 0L || degraded || truncated > 0L || cut > 0L || ev_dropped > 0L
   if (!nzchar(trimws(body))) {
     # Nothing was read, so with reread_on = "not_found" the sections that were
     # not read in full are read now, in one answer request.
@@ -496,7 +497,7 @@ read_preview <- function(chunks, question, client, spec, trace) {
     return(new_answer(.NOT_FOUND, "preview", question, integer(0), trace,
                       # Every section skimmed and none with evidence is a
                       # not-found like any other, as for `skim`.
-                      partial = gaps || (!is.null(rr$res) && !usable_text(rr$res)),
+                      partial = gaps || (skips && !isTRUE(rr$note$covered)) || preview_reread_gap(rr),
                       chunks_sent = unique(c(sent, rr$sent)),
                       notes = c(list(sections = n_units, plan = plan_tab,
                                      read = sum(treat == "read"), skimmed = sum(treat == "skim"),
@@ -504,11 +505,13 @@ read_preview <- function(chunks, question, client, spec, trace) {
                                      demoted_to_skim = length(demoted), failed_calls = failed,
                                      degraded = degraded,
                                      tokens_skipped = sum(d$tokens[skipped_rows]),
-                                     tokens_truncated = truncated, dropped_chunks = ev_dropped,
+                                     tokens_truncated = truncated,
+                                     dropped_chunks = ev_dropped + as_int1(rr$dropped, 0L),
                                      reason = preview_empty_reason(treat, failed, not_sent, ev_dropped)),
                                 # With no skim answered and no re-read that was,
                                 # there was no reply to read: a failed read.
                                 if (is.null(rr$res)) skim_error else unanswered_note(rr$res),
+                                if (reply_partial(rr$res)) list(truncated_calls = cut + 1L),
                                 extra, if (!is.null(rr)) list(reread = rr$note))))
   }
 
@@ -532,8 +535,9 @@ read_preview <- function(chunks, question, client, spec, trace) {
   # was read sends the sections that were not read in full, skipped, skimmed
   # or demoted, to one more answer request. A failed answer request is not a
   # not-found and is not retried here. A failed re-read leaves those sections
-  # unread, so the answer is partial and carries its error.
-  reread_failed <- FALSE
+  # unread, so the answer is partial and carries its error. So do chunks it
+  # had no room for.
+  rr <- NULL
   reread_error <- NULL
   if (identical(reread_on, "not_found") && usable_text(res2) && is_not_found(out$text)) {
     rr <- preview_reread(d, units, treat, question, client, spec, trace, bud)
@@ -546,26 +550,28 @@ read_preview <- function(chunks, question, client, spec, trace) {
     }
     if (!is.null(rr)) sent <- unique(c(sent, rr$sent))
     if (!is.null(rr$res)) {
-      reread_failed <- !usable_text(rr$res)
       reread_error <- unanswered_note(rr$res)
+      if (usable_text(rr$res) && reply_partial(rr$res)) cut <- cut + 1L
     }
   }
   # No answer, no evidence; see stuff.
   with_structure(new_answer(out$text, "preview", question, used, trace, premise = out$premise,
              chunks_sent = sent, evidence = if (usable_text(res2)) ev,
-             # A run that deliberately did not read part of the document is
-             # partial in the sense the word carries everywhere else here: the
+             # A run that deliberately did not read part of the document, and
+             # did not re-read it either, is partial in the sense the word carries everywhere else here: the
              # answer does not rest on everything that was available.
              # A truncated skim is the same kind of gap as a skipped section:
              # part of the document did not reach any model. It counts here for
              # the same reason `skip` does.
-             partial = !res2$ok || gaps || cut > 0L || reread_failed,
+             partial = !res2$ok || gaps || cut > 0L || (skips && !isTRUE(rr$note$covered)) ||
+               preview_reread_gap(rr),
              notes = c(list(sections = n_units, plan = plan_tab,
                             read = sum(treat == "read"), skimmed = sum(treat == "skim"),
                             skipped = sum(treat == "skip"), demoted_to_skim = length(demoted),
                             failed_calls = failed, truncated_calls = cut, degraded = degraded,
                             tokens_skipped = sum(d$tokens[skipped_rows]),
-                            tokens_truncated = truncated, dropped_chunks = ev_dropped),
+                            tokens_truncated = truncated,
+                            dropped_chunks = ev_dropped + as_int1(rr$dropped, 0L)),
                        reread_error %||% unanswered_note(res2), extra)), res2)
 }
 
@@ -589,8 +595,10 @@ preview_empty_reason <- function(treat, failed, not_sent, ev_dropped) {
 
 #' Under reread_on = "not_found": the sections the plan did not have read in
 #' full (skipped, skimmed or demoted), in document order, fitted whole to one
-#' answer request and sent to it. NULL when every section was read.
-#' @return `list(res, rows, sent, found, text, premise, note)`.
+#' answer request and sent to it. NULL when every section was read. In the
+#' note, `covered` says that a reply came back to a request holding all of
+#' them, after which no section is one the plan had skipped.
+#' @return `list(res, rows, sent, found, text, premise, dropped, note)`.
 #' @noRd
 preview_reread <- function(d, units, treat, question, client, spec, trace, bud) {
   rows <- sort(as.integer(unlist(units[treat != "read"], use.names = FALSE)))
@@ -599,10 +607,12 @@ preview_reread <- function(d, units, treat, question, client, spec, trace, bud) 
   log_dropped_chunks(trace, "preview.reread.chunks", d, fit$dropped, spec)
   keep <- sort(as.integer(fit$idx))
   if (!length(keep)) {
-    note <- list(sections = sum(treat != "read"), chunks = 0L, found = FALSE,
+    note <- list(sections = sum(treat != "read"), chunks = 0L,
+                 dropped_chunks = length(fit$dropped), found = FALSE, covered = FALSE,
                  reason = "no chunk of the sections not read fits one request")
     trace_note(trace, "preview.reread", note)
-    return(list(res = NULL, rows = integer(0), sent = integer(0), found = FALSE, note = note))
+    return(list(res = NULL, rows = integer(0), sent = integer(0), found = FALSE,
+                dropped = length(fit$dropped), note = note))
   }
   res <- answer_request(client, answer_messages(question, render_chunks(d[keep, , drop = FALSE]),
                                          cite = spec$cite, restate = restate_how(spec),
@@ -613,10 +623,19 @@ preview_reread <- function(d, units, treat, question, client, spec, trace, bud) 
   out <- premise_reply(if (usable_text(res)) res$text else .NOT_FOUND, spec$premise)
   found <- usable_text(res) && !is_not_found(out$text)
   note <- list(sections = sum(treat != "read"), chunks = length(keep),
-               dropped_chunks = length(fit$dropped), found = found)
+               dropped_chunks = length(fit$dropped), found = found,
+               covered = usable_text(res) && !length(fit$dropped))
   trace_note(trace, "preview.reread", note)
   list(res = res, rows = keep, sent = d$chunk_id[keep], found = found, text = out$text,
        premise = out$premise, dropped = length(fit$dropped), note = note)
+}
+
+#' Whether a re-read that found nothing left something unread: it failed, its
+#' reply was cut off, or some of its chunks did not fit. FALSE with no re-read.
+#' @noRd
+preview_reread_gap <- function(rr) {
+  if (is.null(rr)) return(FALSE)
+  rr$dropped > 0L || (!is.null(rr$res) && (!usable_text(rr$res) || reply_partial(rr$res)))
 }
 
 #' The answer a re-read found. The re-read sent every section the plan had

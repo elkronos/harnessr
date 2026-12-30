@@ -250,7 +250,8 @@ gr_inventory <- function(sources, recursive = TRUE, model = NULL,
                                               "no_extractor", "empty", "unreadable"))),
                       stringsAsFactors = FALSE)
   names(by) <- c("status", "files")
-  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s]), numeric(1))
+  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s], na.rm = TRUE),
+                     numeric(1))
   by <- by[by$files > 0L, , drop = FALSE]
   rownames(by) <- NULL
 
@@ -317,16 +318,14 @@ missing_extractor_deps <- function(extractor) {
   need[!vapply(need, requireNamespace, logical(1), quietly = TRUE)]
 }
 
-#' Which registered extractor claims each extension.
+#' The name of the extractor gr_ingest() would use for each extension, or NA.
 #' @noRd
 extractor_for_ext <- function(ext) {
-  reg <- gr_extractors()
-  map <- character(0)
-  for (i in seq_len(nrow(reg))) {
-    e <- tolower(trimws(strsplit(reg$extensions[i], ",\\s*")[[1]]))
-    map[e[nzchar(e)]] <- reg$name[i]
-  }
-  unname(map[ext])
+  known <- unique(ext)
+  name <- vapply(known, function(e) {
+    if (nzchar(e)) as_chr1(extractor_for(e)$name, NA_character_) else NA_character_
+  }, character(1), USE.NAMES = FALSE)
+  name[match(ext, known)]
 }
 
 #' @noRd
