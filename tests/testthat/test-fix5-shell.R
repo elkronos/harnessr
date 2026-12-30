@@ -239,8 +239,8 @@ test_that("a folder option of a wrapper or git counts as a `cd` for its own comm
   f5_table(deny = c(
     "env -C tests rm a.R", "env --chdir=tests rm a.R", "env --chdir tests rm a.R", "env -iC tests rm a.R",
     "env -Ctests rm a.R", "env -u X -C tests sh -c 'rm a.R'", "sudo -D tests rm a.R",
-    "sudo --chdir=tests rm a.R", "git -C tests rm a.R", "git -c a.b=1 -C ./tests checkout -- a.R",
-    "git --work-tree=tests checkout -- a.R", "git --work-tree tests checkout -- a.R",
+    "sudo --chdir=tests rm a.R", "git -C tests rm a.R", "git -c a.b=1 -C ./tests checkout a.R",
+    "git --work-tree=tests checkout a.R", "git --work-tree tests checkout a.R",
     "env -C tests git rm a.R", "ls R | xargs env -C tests rm", "d=tests; env -C $d rm a.R",
     "parallel --wd tests rm ::: a.R", "parallel --workdir=tests rm ::: a.R",
     # Back in the workspace for one command.
