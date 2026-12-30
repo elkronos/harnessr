@@ -518,8 +518,10 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
     rscript <- Sys.getenv(other_r[[condition]])
     env <- c(paste0("R_LIBS=", shQuote(libs[[condition]])), own_libraries)
   }
-  log <- suppressWarnings(system2(rscript, f, stdout = TRUE, stderr = TRUE, env = env))
-  bad <- !is.null(attr(log, "status"))
+  # Through a file: a pipe from a program under Wine can fail, and its result was lost.
+  to <- tempfile("log-")
+  bad <- !identical(suppressWarnings(system2(rscript, f, stdout = to, stderr = to, env = env)), 0L)
+  log <- if (file.exists(to)) iconv(readLines(to, warn = FALSE), "UTF-8", "UTF-8", sub = "?")
   refused <- if (file.exists(names_log)) unique(readLines(names_log))
   list(bad = bad, out = c(sprintf("%s %-8s %s", if (bad) "FAIL" else "ok  ", condition, path),
                           if (length(refused)) {
@@ -582,6 +584,8 @@ check_changed_tests <- function(base, head) {
     libs[[which]] <- library_for(rscript)
     jobs <- rbind(jobs, data.frame(path = mine, condition = which))
   }
+  # The systems that differ most come first, so that what they find is known early.
+  jobs <- jobs[order(!jobs$condition %in% c("winr", "cran", "oldest", "newest")), , drop = FALSE]
   # A run that passed on the very same files is not made again.
   store <- passed_store()
   tree <- git("ls-tree", "-r", head)
@@ -598,6 +602,11 @@ check_changed_tests <- function(base, head) {
     if (out$bad) message(out$out[1])
     out
   }, mc.cores = min(max(3L, parallel::detectCores() - 2L), nrow(jobs)), mc.preschedule = FALSE)
+  # A run that ended without a result has failed.
+  lost <- !vapply(got, is.list, NA)
+  got[lost] <- lapply(which(lost), function(i) {
+    list(bad = TRUE, out = c(paste("FAIL", jobs$condition[i], jobs$path[i], "gave no result:"), format(got[[i]])))
+  })
   for (g in got) cat(g$out, sep = "\n")
   any(vapply(got, function(g) !is.list(g) || g$bad, NA))
 }

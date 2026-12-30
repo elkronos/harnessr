@@ -101,39 +101,45 @@ test_that("a new name in a folder is free, keeps the folder as given and takes a
 })
 
 test_that("in a C locale a folder is listed, written to and used by a program whatever its script", {
-  dir <- file.path(withr::local_tempdir(), "caf\u00e9 \u0142\u4e2d")
-  dir.create(dir)
+  skip_if_not(l10n_info()[["UTF-8"]], "this session cannot make the folder")
   names <- c("a.txt", "caf\u00e9.txt", "\u0142\u4e2d.txt")
-  for (n in names) writeBin(charToRaw("x\n"), file.path(dir, n))
-  dir.create(file.path(dir, "sub \u4e2d"))
   as_bytes <- function(x) sort(vapply(x, function(s) paste(charToRaw(s), collapse = ""), "", USE.NAMES = FALSE))
-  here <- dir
-  if (.Platform$OS.type != "windows") Encoding(here) <- "unknown"
-  for (pre in c("", "ag_", "doc_")) {
-    list_files <- get(paste0(pre, "list_files"), envir = asNamespace("harnessr"))
-    withr::with_locale(c(LC_CTYPE = "C"), {
-      was <- Sys.getlocale("LC_CTYPE")
-      got <- list_files(here)
-      full <- list_files(here, pattern = "txt$", full.names = TRUE)
-      folders <- list_files(list = list.dirs, here, full.names = FALSE, recursive = FALSE)
-      expect_true(all(file.exists(full)))
-      expect_identical(Sys.getlocale("LC_CTYPE"), was)
-    })
-    expect_identical(as_bytes(got), as_bytes(enc2utf8(c(names, "sub \u4e2d"))))
-    expect_length(full, 3L)
-    expect_identical(as_bytes(folders), as_bytes(enc2utf8("sub \u4e2d")))
-  }
-  skip_if(!nzchar(Sys.which("git")))
-  for (pre in c("", "ag_")) {
-    run <- get(paste0(pre, "run_program"), envir = asNamespace("harnessr"))
-    quoted <- get(paste0(pre, "shell_arg"), envir = asNamespace("harnessr"))
-    make <- get(paste0(pre, "temp_path"), envir = asNamespace("harnessr"))
-    withr::with_locale(c(LC_CTYPE = "C"), {
-      out <- make("out-", here, ".txt")
+  in_c <- function(code) withr::with_locale(c(LC_CTYPE = "C"), code)
+  internal <- function(name) get(name, envir = asNamespace("harnessr"))
+  root <- withr::local_tempdir()
+  for (folder in c("caf\u00e9", "caf\u00e9 \u0142\u4e2d x")) {
+    dir <- file.path(root, folder)
+    dir.create(file.path(dir, "sub \u4e2d x"), recursive = TRUE)
+    for (n in names) writeBin(charToRaw("x\n"), file.path(dir, n))
+    # What this session lists. Wine lists nothing in some folders in any locale, so
+    # the names themselves are only compared for the first.
+    want <- list.files(dir)
+    if (folder == "caf\u00e9") expect_identical(as_bytes(want), as_bytes(enc2utf8(c(names, "sub \u4e2d x"))))
+    here <- dir
+    if (.Platform$OS.type != "windows") Encoding(here) <- "unknown"
+    for (pre in c("", "ag_", "doc_")) {
+      list_files <- internal(paste0(pre, "list_files"))
+      in_c({
+        was <- Sys.getlocale("LC_CTYPE")
+        got <- list_files(here)
+        full <- list_files(here, pattern = "txt$", full.names = TRUE)
+        folders <- list_files(list = list.dirs, here, full.names = FALSE, recursive = FALSE)
+        expect_true(all(file.exists(full)))
+        expect_identical(Sys.getlocale("LC_CTYPE"), was)
+      })
+      expect_identical(as_bytes(got), as_bytes(want))
+      expect_length(full, sum(endsWith(want, "txt")))
+      expect_identical(as_bytes(folders), as_bytes(list.dirs(dir, full.names = FALSE, recursive = FALSE)))
+    }
+    if (!nzchar(Sys.which("git"))) next
+    for (pre in c("", "ag_")) in_c({
+      out <- internal(paste0(pre, "temp_path"))("out-", here, ".txt")
       file <- file.path(here, if (.Platform$OS.type == "windows") names[3] else rawToChar(charToRaw(names[3])))
-      status <- run("git", c("hash-object", "--no-filters", quoted(file)), stdout = out)
+      status <- internal(paste0(pre, "run_program"))(
+        "git", c("hash-object", "--no-filters", internal(paste0(pre, "shell_arg"))(file)), stdout = out)
       expect_identical(status, 0L)
       expect_identical(readLines(out), "587be6b4c3f93f93c489c0111bba5596147a26cb")
+      unlink(out, expand = FALSE)
     })
   }
 })

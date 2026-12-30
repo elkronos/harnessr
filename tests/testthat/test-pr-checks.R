@@ -363,7 +363,8 @@ test_that("a branch that changes every rule test has them all run", {
   bp$bare_library <- function() "bare"
   none <- withr::local_tempfile()
   bp$passed_store <- function() none
-  bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
+  # As mclapply() does, an error is a result of its own.
+  bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, function(x) try(FUN(x), silent = TRUE))
   withr::local_envvar(HARNESSR_R_NEWEST = "", HARNESSR_R_OLDEST = "", HARNESSR_R_WINDOWS = "")
   bp$cran_files <- function() "tests/testthat/test-cran.R"
   bp$depends_on_system <- function(path) path == "tests/testthat/test-cran.R"
@@ -396,6 +397,28 @@ test_that("a branch that changes every rule test has them all run", {
   expect_true(all(paste("oldest", c(mine, others)) %in% got))
   expect_true(paste("winr", mine) %in% got)
   expect_false(paste("winr", others) %in% got)
+  # A run that ends without a result has failed, and is named.
+  bp$run_one <- function(path, condition, bare, libs) {
+    if (condition == "winr") return("broken")
+    list(bad = FALSE, out = "ok")
+  }
+  out <- capture.output(bad <- bp$check_changed_tests("main", "HEAD"))
+  expect_true(bad)
+  expect_match(out, paste("FAIL winr", mine), fixed = TRUE, all = FALSE)
+})
+
+test_that("a test file that fails or stops is told from one that passes", {
+  bp <- before_push()
+  dir <- withr::local_tempdir()
+  root <- normalizePath(test_path("..", ".."))
+  skip_if_not(file.exists(file.path(root, "dev", "ci", "before-push.R")))
+  f <- file.path(dir, "test-x.R")
+  for (case in list(c("expect_true(TRUE)", FALSE), c("expect_true(FALSE)", TRUE),
+                    c("quit(status = 3L)", TRUE), c("cat('caf\\xe9'); expect_true(FALSE)", TRUE))) {
+    writeLines(sprintf("test_that('x', { %s })", case[1]), f)
+    got <- withr::with_dir(root, bp$run_one(f, "plain"))
+    expect_identical(got$bad, case[2] == "TRUE")
+  }
 })
 
 test_that("nothing is pushed without a run on the oldest R allowed and on R for Windows", {
