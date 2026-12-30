@@ -367,14 +367,14 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     pa <- scored[scored$arm == a, c("item", "run", "correct")]
     pr <- scored[scored$arm == reference, c("item", "run", "correct")]
     pm <- merge(pa, pr, by = c("item", "run"))
-    p_disc <- max(mean(pm$correct.x != pm$correct.y, na.rm = TRUE), 1 / nrow(pm))
+    p_disc <- mean(pm$correct.x != pm$correct.y, na.rm = TRUE)
     # The interval is on each task's mean over its seeds, so the MDD takes
     # the variance of that difference, not of one run's. With one seed the
-    # two are the same. The floor is one differing pair: 1 / seeds in one
-    # task, squared, over the tasks.
+    # two are the same. The floor, for the MDD alone, is one differing pair:
+    # 1 / seeds in one task, squared, over the tasks.
     d_task <- tapply(as.numeric(pm$correct.x) - as.numeric(pm$correct.y),
                      as.character(pm$item), mean, na.rm = TRUE)
-    diff_var <- if (identical(mdd_from, "runs")) p_disc else
+    diff_var <- if (identical(mdd_from, "runs")) max(p_disc, 1 / nrow(pm)) else
       min(1, max(mean(d_task^2, na.rm = TRUE), I / nrow(pm)^2, na.rm = TRUE))
     mdd <- tryCatch(hr_mdd(I, n_clusters = if (C < I) C else NULL, icc = icc,
                            p_disc = diff_var, cv = exp_cluster_cv(clusters), alpha = (1 - conf) / 2,

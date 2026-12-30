@@ -135,3 +135,17 @@ test_that("every arm that repeats the reference is left out of the family", {
   expect_identical(other$comparisons$rerun, c(FALSE, FALSE))
   expect_identical(other$comparisons$family, c(2L, 2L))
 })
+
+test_that("p_disc is 0 where no pair differs, and the MDD keeps its floor", {
+  tasks <- stats::setNames(lapply(1:20, function(i) list(ok = i %% 2 == 0)), paste0("t", 1:20))
+  runner <- function(arm, task, seed, run_dir) list(correct = task$ok, spent_usd = 0.01)
+  ex <- hr_experiment(list(ref = list(a = 0), other = list(a = 1)), tasks, runner,
+                      withr::local_tempdir(), seeds = 1:5)
+  for (from in c("tasks", "runs")) {
+    cmp <- suppressWarnings(hr_experiment_report(ex, "ref", B = 100, mdd_from = from))$comparisons
+    expect_identical(cmp$p_disc, 0)
+    floor <- if (from == "runs") 1 / 100 else 1 / (20 * 5^2)
+    expect_equal(cmp$diff_var, floor)
+    expect_equal(cmp$mdd, hr_mdd(20, p_disc = floor, alpha = 0.025)$mdd)
+  }
+})
