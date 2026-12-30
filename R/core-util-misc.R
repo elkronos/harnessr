@@ -633,9 +633,14 @@ blank_label_na <- function(v) {
 #'
 #' The generators are R's defaults, whatever RNGkind() the session has, so a
 #' seed gives the same draw in every session. A session with no state yet has
-#' only its kinds, and they are put back too.
+#' only its kinds, and they are put back too. A number past the range set.seed()
+#' takes is refused with a class.
 #' @noRd
 with_private_rng <- function(seed, expr) {
+  if (is.numeric(seed) && length(seed) == 1L && !is.na(seed) && abs(seed) > .Machine$integer.max) {
+    gr_abort(sprintf("A seed must be one number from -%d to %d.", .Machine$integer.max,
+                     .Machine$integer.max), class = "gr_bad_setting")
+  }
   kinds <- RNGkind()
   had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL

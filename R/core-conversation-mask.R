@@ -347,7 +347,8 @@ hr_unmask <- function(conv, id) {
 #' The position in the history of the turn with id `id`, or an error.
 #' @noRd
 conversation_turn_index <- function(conv, id) {
-  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id)
+  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id) &&
+    abs(id) <= .Machine$integer.max
   ids <- vapply(conv$turns, function(t) t$id, integer(1))
   i <- if (ok) match(as.integer(id), ids) else NA_integer_
   if (is.na(i)) {

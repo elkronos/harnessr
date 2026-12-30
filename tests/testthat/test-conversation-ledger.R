@@ -370,3 +370,18 @@ test_that("under masking the ledger's tokens count toward the trigger and are ne
   expect_identical(step$detail$tokens_after, led$last_tokens)
   expect_identical(led$last_tokens, sum(hr_count_tokens(sent, model = "mock-model")))
 })
+
+test_that("a ledger item id past the integer range is named as given", {
+  conv <- hr_conversation(ledger_echo(), ledger = TRUE)
+  hr_say(conv, "Use euros.")
+  hr_ledger_add(conv, "Figures in euros.", turns = 1)
+  expect_no_warning(expect_error(hr_ledger_supersede(conv, 3e9, "Figures in dollars.", turns = 1),
+                                 "item 3000000000 does not exist", class = "gr_bad_setting"))
+  # The same id in a model's proposal is logged as rejected.
+  d <- harnessr:::conv_ledger_model_delta(list(op = "edit", id = 3e9, text = "x", turns = list(1L)))
+  expect_no_warning(entry <- harnessr:::conv_ledger_delta(conv, d, "model"))
+  expect_false(entry$applied)
+  expect_identical(entry$why, "item 3000000000 does not exist")
+  expect_identical(entry$id, NA_integer_)
+  expect_identical(hr_ledger(conv)$text, "Figures in euros.")
+})

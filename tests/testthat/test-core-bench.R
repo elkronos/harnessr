@@ -982,3 +982,10 @@ test_that("a number of runs past the integer range is refused", {
   expect_no_warning(expect_error(hr_benchmark(arm, ref, runs = 3e9), "`runs` must be one whole number",
                                  class = "gr_bad_setting"))
 })
+
+test_that("a seed past the integer range is refused before any arm runs", {
+  cl <- capital_client()
+  expect_no_warning(expect_error(hr_benchmark(ask_arm(), bench_ref(), runs = 5, client = cl, seed = 3e9),
+                                 "seed", class = "gr_bad_setting"))
+  expect_length(cl$calls(), 0L)
+})
