@@ -74,6 +74,43 @@
     description = paste0("One array per distinct claim, holding the numbers of the listed ",
                          "claims that say the same thing. Every number exactly once."))))
 
+#' What a reconcile reply may state of a claim's direction, for
+#' `gr_claims(state_direction = TRUE)`.
+#' @noRd
+.gr_claim_directions <- c("benefit", "harm", "up", "down", "none", "mixed", "unclear")
+
+#' What the reconcile prompt gains when the direction is asked for. Added to
+#' the prompt, not put in it: without the setting the request has to be the one
+#' it was, since a cache and a recorded replay key on it.
+#' @noRd
+.gr_reconcile_direction_prompt <- paste0(
+  "\n\nBefore grouping, fill `readings`: for every number listed, once, how the effect that claim ",
+  "states points. Read the whole sentence, whatever its wording.\n",
+  "- 'benefit' or 'harm': the outcome got better or worse, whether its measure rose or fell.\n",
+  "- 'up' or 'down': something rose or fell, or came later or earlier, and the claim does not ",
+  "make plain whether that is good.\n",
+  "- 'none': no effect, no difference between groups, or a change no larger than chance or ",
+  "than in the comparison group.\n",
+  "- 'mixed': an effect on one outcome or group and none, or the opposite one, on another.\n",
+  "- 'unclear': you cannot tell, or the claim states no effect, such as one about methods, ",
+  "measures or gaps.\n",
+  "Side remarks, such as 'with no adverse events', do not change the reading of the effect.")
+
+#' .gr_reconcile_schema with a reading of each claim before the groups.
+#' @noRd
+.gr_reconcile_direction_schema <- list(
+  type = "object", additionalProperties = FALSE,
+  required = list("readings", "groups"),
+  properties = c(list(readings = list(
+    type = "array",
+    items = list(type = "object", additionalProperties = FALSE,
+                 required = list("claim", "effect"),
+                 properties = list(
+                   claim = list(type = "integer", description = "The number of a listed claim."),
+                   effect = list(type = "string", enum = as.list(.gr_claim_directions)))),
+    description = "One entry per listed claim: how the effect it states points.")),
+    .gr_reconcile_schema$properties))
+
 #' The claims a table of studies supports
 #'
 #' Turns an extraction table into statements about the *literature*, each naming
@@ -125,13 +162,31 @@
 #' and differ. "Improves depressive symptoms" and "reduces depressive
 #' symptoms" stay together, since a fall can be a benefit; for the same
 #' reason "improves Y" and "reduces Y" are not told apart. The words are
-#' English and the lists short, and a population outside the list is not
-#' recognised, so a merge they do not catch is still possible. The merged claim takes the wording of the member most
-#' studies support, then the one fewest contradict, then the first in a
+#' English and the lists short: they read common wordings only. "Gave no
+#' additional benefit" or "was the same with or without it" is not read as no
+#' effect, and a population outside the list is not recognised, so a merge
+#' they do not catch is still possible, and opposite findings can end up under
+#' one wording. Look for `merged with` in `note` to see what was merged. The
+#' merged claim takes the wording of the member most studies support, then the one fewest contradict, then the first in a
 #' fixed order, not the longest, so the result does not depend on
 #' the order of the table. Its `note` names every other wording it absorbed so
 #' that it can be seen, and a group mixing claims of different `kind` is warned
 #' about.
+#'
+#' With `state_direction = TRUE` the reconcile reply also states how each
+#' claim's effect points: a benefit, a harm, a rise, a fall, none, mixed or
+#' unclear. Two findings with different readings are kept apart, whatever
+#' their wording, and two with the same reading are not parted by the words
+#' they use. A benefit or a harm beside a rise or a fall can be one finding,
+#' so there the words decide, as above. A finding whose reading is unclear,
+#' missing or given twice with two answers is merged only with one worded the
+#' same. Claims of other kinds have no direction, and are merged as before. The
+#' reading is the model's own: nothing checks it, and how often it is right
+#' has not been measured. It adds no request, only a longer
+#' reply to the one that reconciles the batches, so with a single batch the
+#' setting does nothing. The check for contradicted citations
+#' (`$contradictions` of [gr_synthesise()]) reads the write-up's sentences by
+#' the word lists alone, with or without it.
 #'
 #' A batch is limited by the reply as well as by the context window, because the
 #' reply names every study it uses: with the default `max_claim_tokens` a batch
@@ -238,6 +293,11 @@
 #'   (Holm). Any other moderator the model names is "exploratory", and so is
 #'   any split of one study against one. See "Moderators" below. Naming a
 #'   column changes nothing that is sent.
+#' @param state_direction `TRUE` to have the model state each claim's direction
+#'   of effect when claims from several batches are reconciled, and to keep
+#'   findings that differ in it apart. `FALSE` (the default) reads the
+#'   direction from common English wordings only, and sends what was sent
+#'   before the setting existed. See "Corpora too large for one prompt".
 #' @return An object of class `gr_claims`:
 #'   \describe{
 #'     \item{`claims`}{One row per claim: `claim_id`, `claim`, `kind`,
@@ -318,8 +378,12 @@
 gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NULL,
                       model = NULL, temperature = NULL, max_claim_tokens = 1600L,
                       include_unclear = FALSE, trace = NULL, bib = NULL, effort = NULL,
-                      unverified = c("exclude", "include"), moderators = NULL) {
+                      unverified = c("exclude", "include"), moderators = NULL,
+                      state_direction = FALSE) {
   unverified <- match.arg(unverified)
+  if (!isTRUE(state_direction) && !isFALSE(state_direction)) {
+    gr_abort("`state_direction` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.null(moderators) && (!is.character(moderators) || anyNA(moderators))) {
     gr_abort("`moderators` must be NULL or a character vector of column names.",
              class = "gr_bad_setting")
@@ -367,8 +431,12 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
       list(model = spec$model, effort = effort, temperature = temperature,
            max_claim_tokens = max_claim_tokens, include_unclear = include_unclear,
            unverified = unverified, moderators = moderators,
-           bib = unlist(bib_columns(used, bib))),
-      client = client, prompts = c("claims_system", "reconcile_system"))
+           bib = unlist(bib_columns(used, bib)),
+           # Recorded only when set: without it the settings are what they were.
+           state_direction = if (state_direction) TRUE),
+      client = client, prompts = c("claims_system", "reconcile_system"),
+      texts = if (state_direction) c(reconcile_direction = .gr_reconcile_direction_prompt)
+              else character(0))
     x
   }
   # The rule every corpus stage follows (as_parent_trace()): a given trace is
@@ -521,7 +589,7 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   }
   # Claims can repeat only across batches that returned some.
   final <- if (sum(vapply(raw, function(r) NROW(r) > 0L, logical(1))) > 1L) {
-    claims_reconcile(checked$claims, question, client, spec, trace)
+    claims_reconcile(checked$claims, question, client, spec, trace, stated = state_direction)
   } else checked$claims
   # A merge changes which studies sit on each side of a claim, so a moderator
   # that told a member's two sides apart may not tell the merged claim's apart.
@@ -555,10 +623,12 @@ claims_per_batch <- function(reply) {
 
 #' What a reconcile reply for `n` claims can take: every claim number once, with
 #' its comma and the brackets of its group. About two tokens a claim; six, to be
-#' generous, since a reply cut off here leaves every claim unmerged.
+#' generous, since a reply cut off here leaves every claim unmerged. `stated`:
+#' a reading of each claim too, `{"claim":12,"effect":"benefit"}`, about eleven
+#' tokens, given sixteen.
 #' @noRd
-reconcile_reply_tokens <- function(n) {
-  as.integer(200L + 6L * n)
+reconcile_reply_tokens <- function(n, stated = FALSE) {
+  as.integer(200L + (if (isTRUE(stated)) 22L else 6L) * n)
 }
 
 #' What went wrong with a call that returned nothing usable, as a phrase
@@ -732,8 +802,11 @@ claim_rows <- function(x) {
 #' Whenever the claims come back unmerged for a reason other than "nothing to
 #' merge", the result carries `attr(, "unmerged") = TRUE`, which gr_claims()
 #' records on the object.
+#'
+#' `stated`: the reply also states each claim's direction, which
+#' claim_split_group() then goes by.
 #' @noRd
-claims_reconcile <- function(claims, question, client, spec, trace) {
+claims_reconcile <- function(claims, question, client, spec, trace, stated = FALSE) {
   n <- nrow(claims)
   if (n < 2L) return(reindex_claims(claims))
   unmerged <- function(why, class = "gr_claims_unmerged") {
@@ -748,12 +821,14 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
   # Sized by the claims, as the draw is sized by its studies: the reply names
   # every claim once, so a fixed limit cut off the reply for a large corpus and
   # every claim came back unmerged. hr_call() clamps it to what the model can emit.
-  cap <- max(as.integer(spec$max_answer_tokens), reconcile_reply_tokens(n))
+  cap <- max(as.integer(spec$max_answer_tokens), reconcile_reply_tokens(n, stated))
   msgs <- list(
-    list(role = "system", content = .gr_prompts$reconcile_system),
+    list(role = "system", content = paste0(.gr_prompts$reconcile_system,
+                                           if (stated) .gr_reconcile_direction_prompt)),
     list(role = "user", content = paste0("Review question: ", question)),
     list(role = "user", content = paste0("<claims>\n", listed, "\n</claims>")))
-  res <- gr_call_json(client, msgs, schema = .gr_reconcile_schema, schema_name = "claim_groups",
+  res <- gr_call_json(client, msgs, schema_name = "claim_groups",
+                      schema = if (stated) .gr_reconcile_direction_schema else .gr_reconcile_schema,
                       model = spec$model, max_output = cap, temperature = spec$temperature,
                       trace = trace, label = "claims.reconcile", effort = spec$effort)
   if (is_refused(res$result)) {
@@ -804,10 +879,14 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
   # Claims that differ in direction or in population are different claims,
   # whatever the reply grouped: "improves Y in adults" and "does not improve Y"
   # or "improves Y in children" cannot share one wording. Enforced here, by
-  # counting words, since the prompt saying so did not stop a merge.
+  # counting words or by the direction the reply stated, since the prompt
+  # saying so did not stop a merge.
+  directions <- if (stated) claim_readings(json_field(res$value, "readings", scalar = FALSE), n)
+  why <- paste0("differs in direction or population",
+                if (stated) ", or its direction was not clear")
   apart <- list()
   parts <- lapply(clean, function(v) {
-    sp <- claim_split_group(claims, v)
+    sp <- claim_split_group(claims, v, directions)
     if (length(sp) > 1L) apart[[length(apart) + 1L]] <<- sp
     sp
   })
@@ -816,15 +895,16 @@ claims_reconcile <- function(claims, question, client, spec, trace) {
   for (sp in apart) {
     for (k in seq_along(sp)) {
       others <- unlist(sp[-k], use.names = FALSE)
-      kept_apart[sp[[k]]] <- sprintf("kept apart from %s: differs in direction or population",
-                                     paste(sprintf("'%s'", claims$claim[others]), collapse = "; "))
+      kept_apart[sp[[k]]] <- sprintf("kept apart from %s: %s",
+                                     paste(sprintf("'%s'", claims$claim[others]), collapse = "; "),
+                                     why)
     }
   }
   if (length(apart)) {
     gr_warn(sprintf(paste0("The reconcile pass grouped claims that differ in direction or in ",
-                           "population; %d group(s) were split so that each says one thing. ",
+                           "population%s; %d group(s) were split so that each says one thing. ",
                            "Their `note` names the claims they were kept apart from."),
-                    length(apart)),
+                    if (stated) ", or whose direction was not clear" else "", length(apart)),
             class = "gr_claims_kept_apart")
   }
   # A finding, a method and a gap cannot "say the same thing"; a group mixing
@@ -1021,22 +1101,60 @@ claim_population <- function(text) {
   })
 }
 
+#' The direction a reconcile reply stated for each of `n` claims, or NA where
+#' it gave none, said "unclear", or gave a claim two different ones. A number
+#' that was not listed is passed over.
+#' @noRd
+claim_readings <- function(x, n) {
+  out <- rep(NA_character_, n)
+  if (!is.data.frame(x) || !nrow(x)) return(out)
+  id <- suppressWarnings(as.integer(x[["claim"]]))
+  effect <- as.character(x[["effect"]])
+  for (i in intersect(seq_len(n), id)) {
+    e <- unique(effect[id %in% i])
+    if (length(e) == 1L && !e %in% "unclear") out[i] <- e
+  }
+  out
+}
+
+#' Whether two findings with these stated directions can be one claim: TRUE or
+#' FALSE, or NA where the two are on different axes (a benefit and a fall), so
+#' that the words have to say. A direction that is not known (NA) agrees with
+#' none, not even another unknown one.
+#' @noRd
+readings_agree <- function(a, b) {
+  if (is.na(a) || is.na(b)) return(FALSE)
+  if (a == b) return(TRUE)
+  axis <- c(benefit = 1L, harm = 1L, up = 2L, down = 2L)[c(a, b)]
+  if (anyNA(axis) || axis[1] == axis[2]) FALSE else NA
+}
+
 #' A reconcile group split so that no two members of a part differ in
 #' direction (between two findings) or in population (both naming one, and
 #' not the same). Members are placed in a fixed order of their wording, each
 #' into the first part it agrees with, so the split does not depend on the
-#' order of the table. Returns a list of the parts, as row numbers.
+#' order of the table. `directions` is what the reply stated of each claim
+#' (claim_readings()), or NULL to read the direction from the words alone.
+#' Returns a list of the parts, as row numbers.
 #' @noRd
-claim_split_group <- function(claims, v) {
+claim_split_group <- function(claims, v, directions = NULL) {
   if (length(v) < 2L) return(list(v))
-  v <- v[order(lower_text(gsub("[[:space:]]+", " ", trimws(claims$claim[v]))),
-               lengths(claims$.support[v]), method = "radix")]
+  key <- lower_text(gsub("[[:space:]]+", " ", trimws(claims$claim[v])))
+  o <- order(key, lengths(claims$.support[v]), method = "radix")
+  v <- v[o]
+  key <- key[o]
   pol <- claim_polarity(claims$claim[v])
   pop <- claim_population(paste(claims$claim[v], ifelse(is.na(claims$scope[v]), "",
                                                         claims$scope[v])))
   finding <- claims$kind[v] == "finding"
   agree <- function(i, j) {
-    if (finding[i] && finding[j] && !polarity_agree(pol[i, ], pol[j, ])) return(FALSE)
+    if (finding[i] && finding[j]) {
+      # One wording is one direction, whatever was stated of it.
+      same <- if (is.null(directions)) NA else if (identical(key[i], key[j])) TRUE else
+        readings_agree(directions[v[i]], directions[v[j]])
+      if (is.na(same)) same <- polarity_agree(pol[i, ], pol[j, ])
+      if (!same) return(FALSE)
+    }
     if (length(pop[[i]]) && length(pop[[j]]) && !identical(pop[[i]], pop[[j]])) return(FALSE)
     TRUE
   }

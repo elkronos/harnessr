@@ -397,12 +397,12 @@ test_that("gr_screen() and gr_extract() take it through `...`", {
 })
 
 test_that("gr_claims(), gr_outline() and gr_synthesise() take it at the end of their arguments", {
-  # gr_claims() gained `unverified` and `moderators` after it, gr_outline()
+  # gr_claims() gained `unverified`, `moderators` and `state_direction` after it, gr_outline()
   # `alternatives` and `choice`, and gr_synthesise() the settings that were constants and
   # then `revision_check`, `context_policy` and `context_order`; all
   # are past every argument an existing call can reach by position.
-  expect_identical(utils::tail(names(formals(gr_claims)), 3L),
-                   c("effort", "unverified", "moderators"))
+  expect_identical(utils::tail(names(formals(gr_claims)), 4L),
+                   c("effort", "unverified", "moderators", "state_direction"))
   expect_identical(utils::tail(names(formals(gr_outline)), 3L),
                    c("effort", "alternatives", "choice"))
   expect_identical(utils::tail(names(formals(gr_synthesise)), 8L),

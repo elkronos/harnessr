@@ -373,6 +373,7 @@ test_that("every schema the claims layer sends obeys the strict-mode rules", {
   expect_gte(length(unique(sent)), 3L)
   for (s in unique(sent)) expect_identical(strict_problems(s), character(0))
   for (s in list(harnessr:::.gr_claims_schema, harnessr:::.gr_reconcile_schema,
+                 harnessr:::.gr_reconcile_direction_schema,
                  harnessr:::.gr_outline_schema)) {
     expect_identical(strict_problems(s), character(0))
   }
