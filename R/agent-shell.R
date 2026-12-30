@@ -2679,6 +2679,270 @@ ag_shell_awk <- function(args, dyn = FALSE) {
          count("(?<!\\|)\\|&?\\s*getline") > length(in_lit) || out_built)
 }
 
+#' The commands a `sed`, `git`, `sort` or `rg` call is told to run
+#'
+#' GNU sed runs the text of its `e` command, and with the `e` flag of `s` or
+#' an `e` alone the line it has made, which is not known here. git runs an
+#' alias that starts with `!`, the program some settings name, and the
+#' commands given to `bisect run`, `difftool -x`, `grep -O`, `rebase -x` and
+#' `submodule foreach`. `sort --compress-program` and `rg --pre` name a
+#' program. A command or a setting in a file is not seen.
+#' @param verb The command.
+#' @param args,adyn The words after it, and whether each is left to the shell.
+#' @return A list: `cmds`, command texts; `words`, the places in `args` of a
+#'   command given as words; and `opaque`, whether one runs that is not known.
+#' @noRd
+ag_shell_told <- function(verb, args, adyn) {
+  out <- list(cmds = character(0), words = integer(0), opaque = FALSE)
+  if (verb == "sed") {
+    got <- ag_shell_sed_runs(args, adyn)
+    out[names(got)] <- got
+  } else if (verb == "git") {
+    got <- ag_shell_git_runs(args)
+    out[names(got)] <- got
+  } else if (verb == "sort") {
+    out$cmds <- ag_shell_opt_values(args, "", "--compress-program", 4L, skip = c("-k", "-t", "-o", "-S", "-T"))
+  } else if (verb == "rg") {
+    skip <- c("-e", "-f", "-g", "-t", "-T", "-A", "-B", "-C", "-m", "-r")
+    out$cmds <- c(ag_shell_opt_values(args, "", "--pre", 5L, skip = skip),
+                  ag_shell_opt_values(args, "", "--hostname-bin", 14L, skip = skip))
+  }
+  out
+}
+
+#' The values an option is given among a command's words, up to a `--`
+#' @param args The words.
+#' @param short,long The option's two forms; `short` may be `""`.
+#' @param min The characters of `long` that are enough to name it.
+#' @param attached Whether the value is taken only when it is in the same word.
+#' @param skip Other options that take the next word.
+#' @noRd
+ag_shell_opt_values <- function(args, short, long, min, attached = FALSE, skip = character(0)) {
+  out <- character(0)
+  i <- 1L
+  while (i <= length(args) && args[i] != "--") {
+    a <- args[i]
+    name <- sub("=.*$", "", a)
+    is_long <- nchar(name) >= min && startsWith(long, name)
+    is_short <- nzchar(short) && startsWith(a, short)
+    if (is_long && name != a) {
+      out <- c(out, substring(a, nchar(name) + 2L))
+    } else if (is_short && a != short) {
+      out <- c(out, substring(a, nchar(short) + 1L))
+    } else if ((is_long || is_short) && !attached) {
+      if (i < length(args)) out <- c(out, args[i + 1L])
+      i <- i + 1L
+    } else if (a %in% skip) {
+      i <- i + 1L
+    }
+    i <- i + 1L
+  }
+  out[nzchar(out)]
+}
+
+#' The commands a git call is told to run (see ag_shell_told())
+#' @noRd
+ag_shell_git_runs <- function(args) {
+  runs <- paste0("^(diff\\.external|diff\\..*\\.(textconv|command)|core\\.(editor|sshcommand|fsmonitor)|",
+                 "sequence\\.editor|filter\\..*\\.(clean|smudge|process)|(difftool|mergetool)\\..*\\.cmd)$")
+  config <- function(key, value) {
+    if (!nzchar(value)) return(NULL)
+    # An alias with no `!` is a git command.
+    if (grepl("^alias\\.", key, ignore.case = TRUE)) {
+      return(if (startsWith(value, "!")) substring(value, 2L) else paste("git", value))
+    }
+    if (grepl(runs, key, ignore.case = TRUE) && !tolower(value) %in% c("true", "false")) value
+  }
+  cmds <- character(0)
+  i <- 1L
+  while (i <= length(args) && startsWith(args[i], "-")) {
+    if (args[i] == "-c" && i < length(args) && grepl("=", args[i + 1L], fixed = TRUE)) {
+      cmds <- c(cmds, config(sub("=.*$", "", args[i + 1L]), sub("^[^=]*=", "", args[i + 1L])))
+    }
+    i <- i + if (args[i] %in% ag_shell_opts_with_arg$git) 2L else 1L
+  }
+  if (i > length(args)) return(list(cmds = cmds))
+  a <- args[-seq_len(i)]
+  words <- integer(0)
+  if (args[i] == "config") {
+    at <- grep(paste0("^alias\\.|", runs), a, ignore.case = TRUE)[1]
+    if (!is.na(at) && at < length(a)) cmds <- c(cmds, config(a[at], a[at + 1L]))
+  } else if (args[i] == "bisect") {
+    if (length(a) > 1L && a[1] == "run") words <- i + seq_along(a)[-1]
+  } else if (args[i] == "submodule") {
+    at <- match("foreach", a)
+    if (!is.na(at)) {
+      rest <- seq_along(a) > at
+      rest <- which(rest & cumsum(rest & !startsWith(a, "-")) > 0L)
+      # One word is given to a shell; more are a command and its words.
+      if (length(rest) == 1L) cmds <- c(cmds, a[rest]) else words <- i + rest
+    }
+  } else if (args[i] == "difftool") {
+    cmds <- c(cmds, ag_shell_opt_values(a, "-x", "--extcmd", 5L, skip = "-t"))
+  } else if (args[i] == "rebase") {
+    cmds <- c(cmds, ag_shell_opt_values(a, "-x", "--exec", 4L, skip = c("-s", "-X", "-C")))
+  } else if (args[i] == "grep") {
+    cmds <- c(cmds, ag_shell_opt_values(a, "-O", "--open-files-in-pager", 4L, attached = TRUE,
+                                        skip = c("-e", "-f", "-A", "-B", "-C", "-m")))
+  }
+  list(cmds = cmds, words = words)
+}
+
+#' The commands the scripts of a sed call run (see ag_shell_told()). The
+#' script is read from `-e` options, or is the first operand.
+#' @noRd
+ag_shell_sed_runs <- function(args, adyn) {
+  # What the shell fills in is one mark, which stands for a number at most.
+  args[adyn] <- gsub(ag_shell_expansion, "\001", args[adyn])
+  given <- character(0)
+  operand <- NULL
+  file <- FALSE
+  i <- 1L
+  while (i <= length(args)) {
+    a <- args[i]
+    nxt <- if (i < length(args)) args[i + 1L] else ""
+    if (a == "--") {
+      if (is.null(operand) && i < length(args)) operand <- nxt
+      break
+    }
+    if (a == "--sandbox") return(list())
+    if (grepl("^--e(x[a-z]*)?(=|$)", a)) {
+      given <- c(given, if (grepl("=", a, fixed = TRUE)) sub("^[^=]*=", "", a) else nxt)
+      if (!grepl("=", a, fixed = TRUE)) i <- i + 1L
+    } else if (grepl("^--fi[a-z]*(=|$)", a)) {
+      file <- TRUE
+      if (!grepl("=", a, fixed = TRUE)) i <- i + 1L
+    } else if (grepl("^-[^-]", a)) {
+      # Letters up to one that takes the rest of the word, or the next one.
+      rest <- sub("^-[^efli]*", "", a)
+      letter <- substr(rest, 1L, 1L)
+      value <- substring(rest, 2L)
+      if (letter %in% c("e", "f", "l") && !nzchar(value)) {
+        value <- nxt
+        i <- i + 1L
+      }
+      if (letter == "e") given <- c(given, value)
+      if (letter == "f") file <- TRUE
+    } else if (!startsWith(a, "--") && is.null(operand)) {
+      operand <- a
+    }
+    i <- i + 1L
+  }
+  if (!length(given) && !file) given <- operand
+  if (!length(given)) return(list())
+  ag_shell_sed_script(paste(given, collapse = "\n"))
+}
+
+#' The commands one sed script runs, read as GNU sed reads it. Reading stops
+#' at what is no sed command, which sed refuses too.
+#' @param text The script, with `\001` for each part the shell fills in.
+#' @noRd
+ag_shell_sed_script <- function(text) {
+  ch <- strsplit(text, "", fixed = TRUE)[[1]]
+  n <- length(ch)
+  i <- 1L
+  cmds <- character(0)
+  opaque <- FALSE
+  digits <- c(0:9, "\001")
+  blanks <- c(" ", "\t")
+  at <- function(k) if (k <= n) ch[k] else ""
+  skip <- function(set) while (i <= n && ch[i] %in% set) i <<- i + 1L
+  upto <- function(set) while (i <= n && !ch[i] %in% set) i <<- i + 1L
+  # To the end of the line, over a line break behind a backslash.
+  line <- function() {
+    from <- i
+    while (i <= n && ch[i] != "\n") i <<- i + if (ch[i] == "\\") 2L else 1L
+    if (from > n) "" else paste(ch[seq.int(from, length.out = min(i, n + 1L) - from)], collapse = "")
+  }
+  # Past the next `delim`. In a pattern, one inside brackets is text.
+  # Brackets with no close are looked for once, so a long script stays linear.
+  closes <- TRUE
+  classes <- TRUE
+  past <- function(delim, pattern) {
+    while (i <= n && ch[i] != delim) {
+      step <- if (ch[i] == "\\") 2L else 1L
+      if (pattern && closes && ch[i] == "[") {
+        k <- i + 1L
+        if (at(k) == "^") k <- k + 1L
+        if (at(k) == "]") k <- k + 1L
+        while (k <= n && ch[k] != "]") {
+          if (classes && ch[k] == "[" && at(k + 1L) %in% c(":", ".", "=")) {
+            end <- k + 2L
+            while (end < n && !(ch[end] == ch[k + 1L] && ch[end + 1L] == "]")) end <- end + 1L
+            if (end < n) k <- end + 1L else classes <<- FALSE
+          }
+          k <- k + 1L
+        }
+        if (k <= n) step <- k - i + 1L else closes <<- FALSE
+      }
+      i <<- i + step
+    }
+    i <<- i + 1L
+  }
+  address <- function() {
+    c <- at(i)
+    if (c %in% c("$", "+", "~", digits)) {
+      i <<- i + 1L
+      skip(c(digits, "~"))
+    } else if (c %in% c("/", "\\")) {
+      if (c == "\\") i <<- i + 1L
+      delim <- at(i)
+      i <<- i + 1L
+      past(delim, TRUE)
+      skip(c("I", "M"))
+    }
+    skip(blanks)
+  }
+  repeat {
+    skip(c(blanks, "\n", "\r", ";", "}"))
+    if (i > n) break
+    if (!ch[i] %in% c("+", "~")) address()
+    if (at(i) == ",") {
+      i <- i + 1L
+      skip(blanks)
+      address()
+    }
+    skip(c("!", blanks))
+    c <- at(i)
+    i <- i + 1L
+    if (c %in% c("{", "}")) next
+    if (c == "#") {
+      upto("\n")
+    } else if (c == "e") {
+      skip(blanks)
+      run <- line()
+      # The text may stand on the next line, behind a backslash.
+      plain <- sub("^\\\\[ \t]*\n?[ \t]*", "", run)
+      if (nzchar(plain)) cmds <- c(cmds, unique(c(plain, gsub("\\\\(.)", "\\1", plain)))) else opaque <- TRUE
+    } else if (c %in% c("a", "i", "c", "r", "R", "w", "W", "v")) {
+      line()
+    } else if (c %in% c("b", "t", "T", ":")) {
+      skip(blanks)
+      upto(c(blanks, ";", "\n", if (c != ":") "}"))
+    } else if (c %in% c("s", "y")) {
+      delim <- at(i)
+      i <- i + 1L
+      past(delim, c == "s")
+      past(delim, FALSE)
+      if (i > n + 1L) break
+      while (c == "s" && at(i) %in% c("g", "p", "i", "I", "m", "M", "e", digits)) {
+        if (ch[i] == "e") opaque <- TRUE
+        i <- i + 1L
+      }
+      if (c == "s" && at(i) == "w") line()
+      skip(blanks)
+      if (!at(i) %in% c("", ";", "}", "\n", "#", "\r")) break
+    } else if (c %in% c("=", "d", "D", "g", "G", "h", "H", "n", "N", "p", "P", "x", "z", "F", "l", "L", "q", "Q")) {
+      skip(c(blanks, digits))
+      if (!at(i) %in% c("", ";", "}", "\n", "#", "\r")) break
+    } else {
+      break
+    }
+  }
+  # A part the shell fills in is left to it in the command as well.
+  list(cmds = gsub("\001", "$v", cmds, fixed = TRUE), opaque = opaque)
+}
+
 #' Whether a shell command writes to a protected path
 #'
 #' Judges each write the command makes: an output redirection, or a writing
@@ -3971,6 +4235,14 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
       fed_awk <- if (by_xargs) ag_shell_awk_fed(args, token) else "none"
       if (fed_awk == "read") out <- c(out, unread(verb, args, NULL))
       if (fed_awk == "pasted") out <- c(out, unread(verb, args, "brace_expansion"))
+    } else if (verb %in% c("sed", "git", "sort", "rg")) {
+      told <- ag_shell_told(verb, args, adyn)
+      for (s in unique(told$cmds)) out <- c(out, ag_shell_commands(s, depth + 1L, work = work))
+      if (told$opaque) out <- c(out, unread(verb, args, "sed_command"))
+      at <- told$words
+      if (length(at)) {
+        out <- c(out, emit(args[at], adyn[at], ab[at], aq[at], character(0), FALSE, execs = execs, k = k))
+      }
     }
     out
   }
@@ -4102,7 +4374,7 @@ ag_shell_far <- function(x, deep = FALSE) {
 #' installs from the network), each the name of what matched or `NA`; and
 #' `opaque`, why a command could not be read (`dynamic_command`,
 #' `nested_too_deep`, `shell_reads_pipe`, `unclosed_substitution`,
-#' `brace_expansion` or `awk_command`)
+#' `brace_expansion`, `awk_command` or `sed_command`)
 #' or `NA`. Only
 #' commands the line runs are judged (see ag_shell_commands()), and R code
 #' those commands run, for package installs and for system() calls of a

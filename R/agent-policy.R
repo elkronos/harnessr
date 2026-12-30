@@ -57,12 +57,16 @@ ag_protected_default <- function() {
 #'     network tool through `system()`.}
 #'   \item{`opaque`}{A shell command the rules above cannot read asks a
 #'     person, so in an automated run it is denied: one whose name is left
-#'     to the shell (`$CMD`, `$(which curl)`), or one nested in `sh -c` or
-#'     `eval` more than three deep. The rules fail closed, not open.}
+#'     to the shell (`$CMD`, `$(which curl)`), one nested in `sh -c` or
+#'     `eval` more than three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail closed, not open.}
 #'   These judge the commands a line runs, not its text: a word inside code
 #'   being written to a file, or a variable named `nc`, is not a command.
 #'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
-#'   substitutions are read inside.
+#'   substitutions are read inside, and so is a command that another is given
+#'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
+#'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
+#'   `git rebase -x`, `git submodule foreach`, `sort --compress-program` and
+#'   `rg --pre`. What a script file or a makefile runs is not seen.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
@@ -604,6 +608,8 @@ ag_policy_denials <- function(policy) {
           "command directly."), hit,
           if (identical(hit, "nested_too_deep")) {
             "it nests sh -c or eval more than three deep"
+          } else if (identical(hit, "sed_command")) {
+            "sed runs the text it has made, by the `e` command or the `e` flag of `s`"
           } else "its name is left to the shell, as in $CMD or $(which x)"))
       }
     },

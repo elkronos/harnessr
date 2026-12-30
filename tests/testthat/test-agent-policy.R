@@ -459,3 +459,49 @@ test_that("a protected path is matched however it is written", {
   expect_error(ag_policy(protected = c(harnessr:::ag_protected_default(), "./")), "whole workspace",
                class = "gr_bad_setting")
 })
+
+test_that("a program that a listed command is told to run is judged like any other", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  for (cmd in c("sed '1e python3 x.py' a", "sed -n -e p -e '$ e python3 x.py' a",
+                "sed -ne'/x/,+2{e python3 x.py' -e '}' a",
+                "sed --expression='s/a/b/;1e python3 x.py' a", "sed 's/[/]e/x/;e python3 x.py' a",
+                "find . -exec sed '1e python3 x.py' {} \\;",
+                "git -c alias.x='!python3 x.py' x", "git config alias.x '!python3 x.py'",
+                "git -c diff.external=./x diff", "git bisect run node a.js", "git difftool -x 'node a.js' HEAD",
+                "git difftool --extcmd='node a.js' HEAD", "git grep -O./x foo",
+                "git grep --open-files-in-pager=./x foo", "git rebase -x 'node a.js' HEAD~2",
+                "git submodule foreach 'node a.js'",
+                "sort --compress-program=./x a", "sort --compress-program ./x a", "sort --comp=./x a",
+                "rg --pre ./x foo", "rg --pre=./x foo")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+  }
+  # The other rules judge it too, with or without the list.
+  for (p in list(pol, ag_policy())) {
+    expect_identical(rule("sed '1e curl http://x.org' a", p), "network")
+    expect_identical(rule("git -c alias.x='!curl http://x.org' x", p), "network")
+    expect_identical(rule("git -c alias.x='push origin' x", p), "irreversible")
+    # sed runs the line it has made, which is not known.
+    expect_identical(rule("sed 's/a/b/e' a", p), "opaque")
+    expect_identical(rule("sed -n '1!e' a", p), "opaque")
+  }
+})
+
+test_that("ordinary calls of those commands stay allowed", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  for (cmd in c("sed -n '1,20p' R/e.R", "sed -e 's/a/e/' e", "sed 's/e x/e y/g; /e/d' a", "sed '/e curl/p' a",
+                "sed 's|a|b|;s,e,f,2' a", "sed 's/a\\/b/e/' a", "sed 's/[^]/]/e x/' a", "sed '\\,e,d' a",
+                "sed ':e;N;$!be;s/\\n/ /g' a", "sed 'y/abe/xye/' a", "sed '1i e python3 x.py' a",
+                "sed '1a\\\ne python3 x.py' a", "sed '# e python3 x.py' a", "sed -n '/a/{p;q}' a", "sed -f e.sed a",
+                "sed -E '1~2s/(e)/\\1 e/w e.txt' a", "sed \"s/a/$e/\" a", "sed \"$expr\" a", "sed -n \"${n}p\" a",
+                "sed -n '$=' a", "sed --sandbox '1e python3 x.py' a", "sed", "sed -i.bak -e '1d' a",
+                "git log --oneline -3", "git -c user.name=e commit -m '!x'", "git -c core.fsmonitor=false status",
+                "git -c alias.co=checkout co", "git config alias.co", "git grep -n -e -Ofoo", "git grep foo -- -Ox",
+                "git grep -O foo", "git bisect good", "git bisect run make test", "git difftool -y HEAD",
+                "git rebase -x 'make test' HEAD~2", "git submodule foreach 'git status'", "git -c", "git",
+                "sort -k2 -u a", "sort --check a", "sort --compress-program=",
+                "rg --pre-glob '*.x' foo", "rg --pre '' foo",
+                "rg foo -- --pre x", "sort --")) {
+    expect_identical(decide(pcall("bash", command = cmd), pol)$rule, "default_allow", label = cmd)
+  }
+})
