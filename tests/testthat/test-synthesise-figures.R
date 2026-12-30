@@ -738,3 +738,24 @@ test_that("a bound with a no or a not before it is read the right way round", {
       "No fewer than 120 took part [study 1]. No fewer than 120 took part [study 2].")))))
   expect_identical(s$figures$backed, c(FALSE, TRUE, TRUE, FALSE))
 })
+
+test_that("a figure after the word study is checked unless it is the study's number", {
+  f <- function(s) harnessr:::figure_find(s)$written
+  expect_identical(f("In this study 860 patients improved. In each study 45% improved."),
+                   c("860", "45"))
+  expect_identical(f("In these studies 860 patients improved."), "860")
+  expect_identical(f("Our study\n1,204 patients, and one study 12.5 mg"), c("1,204", "12.5"))
+  expect_identical(f("Change per study 45 per cent"), "45")
+  # A study's number is still none.
+  for (s in c("as study 12 found", "studies 11, 12 and 14", "the studies 12 to 15", "Study 12-15",
+              "than study 12, study 14 and study 15", "In study 12.")) {
+    expect_length(f(s), 0L)
+  }
+  expect_identical(f("In study 13, 860 patients"), "860")
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  expect_warning(s <- suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(
+      "In this study 860 patients improved [study 1]. In each study 45% improved [study 1]."))),
+    class = "gr_synth_unbacked_figures")
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})

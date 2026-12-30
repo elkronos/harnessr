@@ -191,6 +191,10 @@ figure_shift <- function(x, k) {
 #' only when the word is repeated ("study 1, study 7"), or after the plural in
 #' a list that closes with "and" ("studies 11, 12 and 14"), once: "in study 3,
 #' 120 and 900 adults" and "studies 3 and 12, 120 and 900 adults" give 120.
+#'
+#' Nor is it an id after a word that says which study without its number ("in
+#' this study 860 patients", "in each study 45%"), or where it is a percentage
+#' or goes on as a longer figure: those were taken out and never checked.
 #' @noRd
 figure_unmark <- function(txt, word = "study") {
   g <- cite_grammar(word)
@@ -202,15 +206,24 @@ figure_unmark <- function(txt, word = "study") {
   bare <- function(w, plural, num) {
     sep <- sprintf("%s*(?:[,;&]|and)(?:%s*(?:and|&))?%s*", sp, sp, sp)
     closed <- sprintf("(?:%s*[,;]%s*%s)*%s*,?%s*(?:and|&)%s*%s", sp, sp, num, sp, sp, sp, num)
-    sprintf("\\b(?:%s%s+%s%s|%s%s+%s)(?:%s%s%s+%s)*", plural, sp, num, closed, w, sp, num,
-            sep, w, sp, num)
+    # One lookbehind a word: each has to know its length.
+    not_after <- function(v) paste0(sprintf("(?<!\\b%s%s)", v, sp), collapse = "")
+    several <- paste0(not_after(c("these", "those", "our", "all", "both", "most", "some", "other")),
+                      "\\b", plural)
+    single <- paste0(not_after(c("this", "that", "the", "each", "every", "our", "per", "a", "one",
+                                 "any", "another", "no", "single", "first", "second", "third",
+                                 "same", "other")), "\\b", w)
+    sprintf("(?:%s%s+%s%s|(?:%s|%s)%s+%s)(?:%s(?:%s|%s)%s+%s)*", several, sp, num, closed,
+            several, single, sp, num, sep, w, plural, sp, num)
   }
   # A range in prose may be written out, and is tried first: the dash form
   # takes "12" of "12 to 15" alone and is never asked again.
-  num <- sprintf("(?:[0-9]+%s+(?:to|through)%s+[0-9]+|%s)", sp, sp, g$number)
+  # Atomic, so that no part of a figure is taken for an id.
+  whole <- sprintf("(?![0-9]|\\.[0-9]|,[0-9]{3}(?![0-9])|%s*(?:%%|per%s?cent\\b))", sp, sp)
+  num <- sprintf("(?>[0-9]+%s+(?:to|through)%s+[0-9]+|%s)%s", sp, sp, g$number, whole)
   plural <- if (identical(word, "study")) "studies" else paste0(word, "s")
-  txt <- gsub(bare(g$word, plural, num), " ", txt, perl = TRUE, ignore.case = TRUE)
-  gsub(bare("claims?", "claims", "[0-9]+"), " ", txt, perl = TRUE, ignore.case = TRUE)
+  txt <- gsub(bare(word, plural, num), " ", txt, perl = TRUE, ignore.case = TRUE)
+  gsub(bare("claim", "claims", paste0("(?>[0-9]+)", whole)), " ", txt, perl = TRUE, ignore.case = TRUE)
 }
 
 #' The figures a text states.
