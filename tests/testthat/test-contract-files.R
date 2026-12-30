@@ -85,3 +85,9 @@ test_that("CONTRACT.md and the configuration guide name what the code has", {
   tight <- names(schema)[!vapply(schema, function(p) is.null(p$tighten_only), logical(1))]
   expect_identical(named(guide[at:end]), sort(tight))
 })
+
+test_that("NOTES-primitives.md says a chain takes a coding step in a benchmark only", {
+  rows <- grep("^\\| `ag_[a-z_]+\\(\\)` \\|.*`hr_chain\\(\\)`", root_file("NOTES-primitives.md"), value = TRUE)
+  expect_true(any(startsWith(rows, "| `ag_step()` |")))
+  expect_identical(grep("`hr_chain()` in a benchmark", rows, fixed = TRUE, value = TRUE), rows)
+})
