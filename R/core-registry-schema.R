@@ -93,7 +93,8 @@ format_settings <- function(x) {
 #'     but `TRUE` is read as `FALSE`.}
 #'   \item{`enum`}{One of `choices`, matched as [match.arg()] matches, so an
 #'     unambiguous abbreviation is accepted and the whole `choices` vector
-#'     means the first choice. Anything else is an error naming the choices.}
+#'     means the first choice. `NULL` means the default, or the first choice
+#'     when there is none. Anything else is an error naming the choices.}
 #'   \item{`string`, `file`, `module_ref`}{A single non-blank string, or
 #'     `NULL` when the default is `NULL`.}
 #'   \item{`string_vector`}{A character vector, or `NULL` when the default
@@ -485,7 +486,8 @@ param_resolve <- function(x, p, params) {
       }
       x
     },
-    enum = tryCatch(match.arg(x, p$choices), error = function(e) {
+    # match.arg() takes NULL for the first choice, not for the default.
+    enum = tryCatch(match.arg(if (is.null(x)) p$default else x, p$choices), error = function(e) {
       gr_abort(sprintf("`%s` must be one of %s.", name,
                        paste0("\"", p$choices, "\"", collapse = ", ")),
                class = "gr_bad_setting")
