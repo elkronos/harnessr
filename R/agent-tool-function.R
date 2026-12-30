@@ -124,9 +124,11 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
       warned <<- c(warned, conditionMessage(w))
       invokeRestart("muffleWarning")
     }), error = function(e) list(text = paste("Error:", conditionMessage(e)), ok = FALSE))
-    if (is.list(out) && !is.object(out) && is.character(out$text)) {
-      text <- paste(out$text, collapse = "\n")
-      ok <- !identical(out$ok, FALSE)
+    # By exact name: `$` would read `text_width` for a missing `text`.
+    given <- if (is.list(out) && !is.object(out)) out[["text", exact = TRUE]]
+    if (is.character(given)) {
+      text <- paste(given, collapse = "\n")
+      ok <- !identical(out[["ok", exact = TRUE]], FALSE)
     } else {
       text <- if (is.character(out) && !is.object(out)) paste(out, collapse = "\n")
               else paste(ag_plain_numbers(utils::capture.output(print(out))), collapse = "\n")

@@ -1041,3 +1041,30 @@ test_that("ag_experiment_runner() says how many ignored files a run's patch leav
   expect_identical(rec$ignored_files, 0L)
   expect_identical(rec$ignored_included, 1L)
 })
+
+test_that("a tool's list is read by its whole names", {
+  local_registries()
+  local_ag_tool <- function(name, fn) {
+    ag_tool(name, fn, "Test tool.")
+    ctx <- list(tools = harnessr:::ag_tool_defs(extra = name),
+                sandbox = list(diff = function() ""))
+    harnessr:::ag_tool_run(list(id = "t", name = name, arguments = "{}"), ctx)
+  }
+  o <- local_ag_tool("wide_list", function() list(text_width = "abc", n = 3))
+  expect_match(o$text, "$n", fixed = TRUE)
+  expect_match(o$text, "text_width", fixed = TRUE)
+  o <- local_ag_tool("okay_list", function() list(text = "abc", ok_count = FALSE))
+  expect_true(o$ok)
+  # A tool registered directly, as another layer does.
+  raw <- function(name, value) {
+    hr_register("tool", name, function(args, ctx) value,
+                tool = hr_tool(name, "Test tool.", list(type = "object", properties = list())))
+    ctx <- list(tools = harnessr:::ag_tool_defs(extra = name),
+                sandbox = list(diff = function() ""))
+    harnessr:::ag_tool_run(list(id = "t", name = name, arguments = "{}"), ctx)
+  }
+  expect_match(raw("raw_wide", list(text_width = "abc", n = 3))$text, "3", fixed = TRUE)
+  o <- raw("raw_kind", list(text = "abc", ok_count = FALSE, kind_of = "error"))
+  expect_true(o$ok)
+  expect_identical(o$kind, "ok")
+})
