@@ -36,8 +36,6 @@
 #' copy of the reference. The `hash` is a SHA-256 hash of the ids, payloads,
 #' labels, clusters, splits, inclusion probabilities, strata and coders;
 #' [hr_benchmark()] refuses a reference whose content no longer matches it.
-#' What an environment in an item holds is not part of the hash, since an arm
-#' may change it as it runs.
 #'
 #' @param items The items, one per element: a named list whose names are the
 #'   item ids and whose elements are the payloads the arms are given (any R
@@ -251,12 +249,11 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   ref
 }
 
-#' The content hash of a reference: everything but the hash and the lock. An
-#' arm may change what an environment in an item holds as it runs.
+#' The content hash of a reference: everything but the hash and the lock.
 #' @noRd
 reference_hash <- function(ref) {
-  hash_kept(unclass(ref)[c("ids", "items", "labels", "cluster", "split", "inclusion_prob",
-                           "strata", "coders")])
+  hr_hash(unclass(ref)[c("ids", "items", "labels", "cluster", "split", "inclusion_prob",
+                         "strata", "coders")])
 }
 
 #' A reference, checked: built by hr_reference() and not changed since.

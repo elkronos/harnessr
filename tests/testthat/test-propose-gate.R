@@ -212,17 +212,3 @@ test_that("an errored run is kept, and a new folder under the same proposal answ
   expect_identical(whole$verdict, "pass")
   expect_identical(hr_signoff(whole, rule = s$rule)$decided_by, "rule")
 })
-
-test_that("a proposal whose change holds an environment is gated and signed after a run has used it", {
-  tool <- list2env(list(calls = 0))
-  p <- hr_propose("tool", hr_contrast("new", "reference", margin = 0.1), change = list(tool = tool),
-                  hypothesis = "The tool passes as often.", search_tasks = "s01", max_usd = 5)
-  tool$calls <- 1
-  g <- hr_gate(p, gate_runs(new_rate = 1, ref_rate = 1))
-  expect_identical(g$verdict, "pass")
-  tool$calls <- 2
-  g <- unserialize(serialize(g, NULL))
-  expect_identical(hr_signoff(g, by = "A. Person")$proposal_hash, p$hash)
-  p$change$other <- TRUE
-  expect_error(hr_gate(p, gate_runs(new_rate = 1, ref_rate = 1)), "changed")
-})

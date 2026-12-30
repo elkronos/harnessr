@@ -106,7 +106,7 @@ hr_propose <- function(name, contrast, change, hypothesis, search_tasks = charac
 proposal_hash <- function(p) {
   p <- unclass(p)
   p$hash <- NULL
-  hash_kept(p)
+  hr_hash(p)
 }
 
 #' @export
@@ -732,7 +732,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
     out$arms_caps_off <- as.character(unique(unlist(lapply(two, function(a) a$caps_off))))
     out$runs_listed <- !is.null(meant)
   }
-  out$hash <- hash_kept(out)
+  out$hash <- hr_hash(out)
   structure(out, class = "hr_gate")
 }
 
@@ -1120,7 +1120,7 @@ hr_signoff <- function(gate, by, note = "", rule = NULL) {
   g <- unclass(gate)
   h <- g$hash
   g$hash <- NULL
-  if (!identical(hash_kept(g), h)) {
+  if (!identical(hr_hash(g), h)) {
     gr_abort("The gate changed after it was decided.", class = c("hr_gate_changed", "gr_bad_setting"))
   }
   if (!identical(gate$verdict, "pass")) {
@@ -1168,7 +1168,7 @@ hr_signoff <- function(gate, by, note = "", rule = NULL) {
     out$quality_loss <- max(0, -gate$estimate)
     out$quality_loss_upper <- max(0, -gate$lower)
   }
-  out$hash <- hash_kept(out)
+  out$hash <- hr_hash(out)
   structure(out, class = "hr_signoff")
 }
 

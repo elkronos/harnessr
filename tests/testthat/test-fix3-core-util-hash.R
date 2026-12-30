@@ -83,59 +83,6 @@ test_that("hr_hash() is the same hash in every session for marked values", {
   expect_identical(hr_hash(list(a = 1, b = "x")), "b3fd7dc6a2430b1c04ea9130b7b95fada01f741dd5d6ba376a3c1dc2ce784eef")
 })
 
-test_that("hr_hash() tells apart values that differ deep in a list", {
-  nest <- function(x, n) {
-    for (i in seq_len(n)) x <- list(x)
-    x
-  }
-  differ(nest(1, 40), nest(2, 40))
-  differ(nest(1, 40), nest(1, 41))
-  differ(nest(1, 300), nest(2, 300))
-  # A list class whose `[[` gives the class back.
-  differ(package_version("1.2"), package_version("1.3"))
-  expect_identical(hr_hash(package_version("1.2")), hr_hash(package_version("1.2")))
-  differ(nest(list(1, a = 2), 900), nest(list(2, a = 1), 900))
-  differ(nest(list(NULL, "x"), 40), nest(list("x", NULL), 40))
-  expect_identical(hr_hash(nest(1, 40), exact = FALSE), hr_hash(nest(2, 40), exact = FALSE))
-})
-
-test_that("hr_hash() tells apart S4 objects and environments", {
-  where <- new.env()
-  methods::setClass("HrHashP", methods::representation(x = "numeric"), where = where)
-  methods::setClass("HrHashN", contains = "numeric", methods::representation(u = "character"), where = where)
-  on.exit(for (cl in c("HrHashP", "HrHashN")) methods::removeClass(cl, where = where))
-  p <- function(x) methods::new(methods::getClass("HrHashP", where = where), x = x)
-  n <- function(x, u) methods::new(methods::getClass("HrHashN", where = where), x, u = u)
-  differ(p(1), p(2))
-  expect_identical(hr_hash(p(1)), hr_hash(p(1)))
-  differ(n(1, "a"), n(1, "b"))
-  differ(n(1, "a"), n(2, "a"))
-  a <- list2env(list(a = 1))
-  b <- list2env(list(a = 2))
-  differ(a, b)
-  # By what they hold, so the same value has the same hash.
-  expect_identical(hr_hash(a), hr_hash(list2env(list(a = 1))))
-  differ(new.env(), a)
-  differ(globalenv(), baseenv())
-  # One that holds itself, or a function made in it, ends.
-  ring <- function(v) {
-    e <- list2env(list(a = v))
-    e$self <- e
-    e$f <- eval(quote(function() a), e)
-    e
-  }
-  differ(ring(1), ring(2))
-  expect_identical(hr_hash(ring(1)), hr_hash(ring(1)))
-  # No code runs to read one.
-  ran <- 0L
-  b <- new.env()
-  makeActiveBinding("now", function() ran <<- ran + 1L, b)
-  expect_match(hr_hash(b), "^[0-9a-f]{64}$")
-  expect_identical(ran, 0L)
-  delayedAssign("late", stop("no value"), assign.env = b)
-  expect_match(hr_hash(b), "^[0-9a-f]{64}$")
-})
-
 test_that("hr_hash() tells apart code that differs in a number's last digits or in quotes", {
   one <- eval(quote(function() 0.1234567890123456), globalenv())
   two <- eval(quote(function() 0.1234567890123457), globalenv())
@@ -177,59 +124,6 @@ test_that("hr_hash() takes a date-time as its instant, whatever the time zone", 
   one <- task_hash(lt)
   Sys.setenv(TZ = "America/Chicago")
   expect_identical(task_hash(lt), one)
-})
-
-test_that("an arm or a task that holds an S4 object has one hash in every session and after it has run", {
-  where <- new.env()
-  methods::setClass("HrHashS", methods::representation(f = "function", ref = "environment", n = "numeric"),
-                    where = where)
-  on.exit(methods::removeClass("HrHashS", where = where))
-  # Each call makes a function and an environment with another address, as
-  # another session does.
-  made <- function(n = 1, code = quote(function() p)) {
-    ref <- list2env(list(n = 0))
-    methods::new(methods::getClass("HrHashS", where = where), f = eval(code, list2env(list(p = 1))), ref = ref, n = n)
-  }
-  run <- eval(quote(function(item, client, trace, seed) 1), globalenv())
-  holds <- function(o) eval(quote(function(item, client, trace, seed) o), list2env(list(o = o), parent = globalenv()))
-  hashes <- list(
-    params = function(o) hr_arm("a", run, params = list(o = o))$hash,
-    closure = function(o) hr_arm("a", holds(o))$hash,
-    task = function(o) harnessr:::exp_task_hash(list(id = "a", o = list(o))),
-    other = function(o) harnessr:::exp_arm_hash(list(name = "a", o = list(o))))
-  for (h in hashes) {
-    o <- made()
-    before <- h(o)
-    expect_identical(h(made()), before)
-    o@ref$n <- 1
-    expect_identical(h(o), before)
-    expect_false(identical(h(made(n = 2)), before))
-    expect_false(identical(h(made(code = quote(function() p + 1))), before))
-  }
-  # An environment by itself in a plain list arm, too.
-  e <- new.env()
-  before <- hashes$other(e)
-  e$n <- 1
-  expect_identical(hashes$other(e), before)
-  expect_identical(hashes$other(new.env()), before)
-})
-
-test_that("hr_hash() finds an environment it has read by its address, whatever its class", {
-  one <- new.env()
-  two <- structure(new.env(), class = "HrHashClassed")
-  seen <- new.env()
-  hash_seen <- harnessr:::hash_seen
-  expect_identical(hash_seen(one, seen), NA_integer_)
-  expect_identical(hash_seen(NULL, seen), NA_integer_)
-  harnessr:::hash_see(one, seen)
-  harnessr:::hash_see(two, seen)
-  expect_identical(hash_seen(two, seen), 2L)
-  expect_identical(hash_seen(one, seen), 1L)
-  expect_identical(hash_seen(new.env(), seen), NA_integer_)
-  # Which environment two places share is part of the value.
-  differ(list(one, one), list(one, new.env()))
-  shared <- function(e, f) list(e, f, eval(quote(function() 1), e))
-  expect_identical(hr_hash(shared(one, two)), hr_hash(shared(new.env(), structure(new.env(), class = "HrHashClassed"))))
 })
 
 test_that("hr_hash() gives code one hash whatever its place in a file, keep.source and the locale", {
