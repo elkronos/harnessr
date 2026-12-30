@@ -961,8 +961,9 @@ hr_scores_coders <- function(scores) {
 #'   `"majority"`, `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where
 #'   the raters disagreed and the rule left `value` `NA`). Attributes: `rule`,
 #'   `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
-#'   (the number of items whose raters gave more than one value), and the
-#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`.
+#'   (the number of items whose raters gave more than one value), the
+#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
+#'   `scores_sha256`, a hash of the items, raters, values and scale read.
 #' @section Errors:
 #' `adjudication` with a rule other than `"adjudicated"`, of the wrong form,
 #' naming an item twice or an item `scores` does not hold, or holding a value
@@ -1032,6 +1033,7 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
   attr(out, "scale") <- attr(scores, "scale", exact = TRUE)
   attr(out, "rubric_sha256") <- attr(scores, "rubric_sha256", exact = TRUE)
   attr(out, "source_sha256") <- attr(scores, "source_sha256", exact = TRUE)
+  attr(out, "scores_sha256") <- scores_used_sha256(scores)
   class(out) <- c("hr_scores_consensus", "data.frame")
   out
 }
@@ -1139,7 +1141,9 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #'   `config_hash` is each result's. Each item at most once.
 #' @param consensus The rule for [hr_scores_consensus()] (`"majority"`,
 #'   `"unanimous"` or `"adjudicated"`), or an `hr_scores_consensus` table
-#'   built from `scores`, such as one with an adjudication.
+#'   built from `scores`, such as one with an adjudication. Its items,
+#'   raters, values and scale must be those of `scores`, in any order: a
+#'   table with some rows left out counts as other scores.
 #' @param judge_config The [hr_judge_config()] the verdicts were made under.
 #'   Required: a verdict carries its configuration's `config_hash` but not
 #'   its `rubric_sha256`, so the rubric check needs the configuration
@@ -1214,10 +1218,17 @@ hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge
   if (is.character(consensus) && length(consensus) == 1L && !is.na(consensus)) {
     cons <- hr_scores_consensus(scores, rule = consensus)
   } else if (inherits(consensus, "hr_scores_consensus")) {
-    if (!identical(attr(consensus, "source_sha256", exact = TRUE),
-                   attr(scores, "source_sha256", exact = TRUE))) {
+    # One file can hold several score columns, so the hash of the source is
+    # read only for a consensus saved without the hash of its scores.
+    made <- attr(consensus, "scores_sha256", exact = TRUE)
+    same <- if (is.null(made)) {
+      identical(attr(consensus, "source_sha256", exact = TRUE), attr(scores, "source_sha256", exact = TRUE))
+    } else {
+      identical(made, scores_used_sha256(scores))
+    }
+    if (!same) {
       scores_setting(paste("`consensus` was built from other scores than `scores` (their",
-                           "source_sha256 differs). Build it from `scores`."))
+                           "hashes differ). Build it from `scores`."))
     }
     cons <- consensus
   } else {
@@ -1242,6 +1253,19 @@ hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge
   attr(out, "rubric_check") <- rubric_check
   attr(out, "imported_utc") <- attr(scores, "imported_utc", exact = TRUE)
   out
+}
+
+#' A hash of the scores a view reads: each item, rater and value, whatever the
+#' order of the rows, and the scale.
+#' @noRd
+scores_used_sha256 <- function(scores) {
+  cells <- data.frame(item = scores_ids(scores$item_id), rater = scores_ids(scores$rater_id),
+                      value = scores_ids(scores$value), stringsAsFactors = FALSE)
+  cells <- cells[order(cells$item, cells$rater, cells$value, method = "radix"), , drop = FALSE]
+  sc <- attr(scores, "scale", exact = TRUE)
+  canonical_sha256(list(item = I(cells$item), rater = I(cells$rater), value = I(cells$value),
+                        numeric = is.numeric(scores$value),
+                        scale = I(if (inherits(sc, "hr_rubric")) sc$rubric_sha256 else as.character(sc))))
 }
 
 #' Stop unless `scores` is an hr_scores table with its fixed columns.

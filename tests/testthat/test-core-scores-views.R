@@ -415,3 +415,27 @@ test_that("part of a scores table keeps its scale however it is taken", {
   expect_identical(s[, "value"], s$value)
   expect_identical(s[1:2, "item_id", drop = FALSE]$item_id, c("q01", "q02"))
 })
+
+test_that("a consensus of another column of the same file is refused", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  d <- data.frame(item_id = rep(c("q1", "q2"), 2), rater_id = rep(c("a", "b"), each = 2),
+                  acc = "pass", flu = "fail")
+  write.csv(d, f, row.names = FALSE)
+  acc <- hr_scores_read(f, value = "acc", scale = c("pass", "fail"))
+  flu <- hr_scores_read(f, value = "flu", scale = c("pass", "fail"))
+  cfg <- hr_judge_config("mock-judge", "Right?", mode = "grade")
+  judged <- data.frame(item_id = c("q1", "q2"), judge = "pass")
+  pair <- function(s, cons) suppressMessages(hr_scores_judge_labels(s, judged, cons, judge_config = cfg))
+  expect_error(pair(acc, hr_scores_consensus(flu)), "other scores", class = "gr_bad_setting")
+  expect_error(pair(acc, hr_scores_consensus(acc[acc$rater_id == "a", ])), "other scores",
+               class = "gr_bad_setting")
+  # The order of the rows makes no difference, nor when the file was read.
+  again <- hr_scores_read(f, value = "acc", scale = c("pass", "fail"), source = "again")
+  expect_identical(pair(acc, hr_scores_consensus(again[4:1, ]))$human, c("pass", "pass"))
+  # One made before the scores had a hash of their own is known by its file.
+  old <- hr_scores_consensus(acc)
+  attr(old, "scores_sha256") <- NULL
+  expect_identical(pair(acc, old)$human, c("pass", "pass"))
+  attr(old, "source_sha256") <- "other"
+  expect_error(pair(acc, old), "other scores", class = "gr_bad_setting")
+})
