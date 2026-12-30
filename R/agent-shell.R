@@ -4338,6 +4338,58 @@ ag_shell_far <- function(x, deep = FALSE) {
   }, NA))
 }
 
+# The words that make a package manager fetch, by its name: its subcommand, or
+# two words where the first is a group (`uv pip install`). Words that work
+# with what is there already (`npm run`, `cargo build`) are not here.
+ag_shell_fetching <- local({
+  dnf <- c("install", "reinstall", "localinstall", "groupinstall", "update", "upgrade", "downgrade",
+           "download", "makecache", "check-update", "distro-sync", "builddep", "group install")
+  conda <- c("install", "create", "update", "upgrade", "env create", "env update")
+  apt <- c("install", "reinstall", "update", "upgrade", "dist-upgrade", "full-upgrade", "build-dep",
+           "source", "download")
+  list(npm = c("install", "i", "in", "add", "ci", "clean-install", "install-test", "it",
+               "install-ci-test", "cit", "update", "up", "upgrade"),
+       yarn = c("add", "install", "up", "upgrade", "dlx", "global add"),
+       pnpm = c("add", "install", "i", "update", "up", "upgrade", "fetch", "dlx"),
+       bun = c("add", "install", "i", "update"),
+       pip = c("install", "download", "wheel"),
+       pipx = c("install", "upgrade"), poetry = c("install", "add", "update"),
+       uv = c("add", "sync", "lock", "pip install", "pip sync", "pip compile", "tool install",
+              "tool upgrade", "python install"),
+       conda = conda, mamba = conda, micromamba = conda, dnf = dnf, yum = dnf, microdnf = dnf,
+       zypper = c("install", "in", "update", "up", "refresh", "ref"),
+       apk = c("add", "fetch", "update", "upgrade"), apt = apt, `apt-get` = apt, aptitude = apt,
+       brew = c("install", "reinstall", "fetch", "tap", "update", "upgrade"),
+       gem = c("install", "fetch", "update"), bundle = c("install", "update"),
+       cargo = c("install", "add", "fetch", "update"), go = c("get", "mod download"))
+})
+
+#' Whether a package manager's command line fetches from the network
+#' @param v The command.
+#' @param a Its words.
+#' @noRd
+ag_shell_fetches <- function(v, a) {
+  if (grepl("^pip[0-9.]*$", v)) v <- "pip"
+  words <- ag_shell_fetching[[v]]
+  if (is.null(words)) return(FALSE)
+  # The options before the subcommand, with the values of the common ones.
+  takes <- c("--prefix", "-w", "--workspace", "--registry", "--cwd", "--dir", "--filter",
+             "--directory", "--project", "--cache-dir", "--config", "--config-file", "-c",
+             "--enablerepo", "--disablerepo", "--repo", "--releasever", "--installroot", "-o",
+             "--option", "-t", "--target-release", "-X", "--repository", "-p", "--root", "--proxy",
+             "--log", "--timeout", "--retries", if (v %in% c("npm", "pnpm")) "-C")
+  bare <- character(0)
+  while (length(a) && length(bare) < 2L) {
+    if (startsWith(a[1], "-")) {
+      a <- a[-seq_len(min(length(a), if (a[1] %in% takes) 2L else 1L))]
+    } else {
+      bare <- c(bare, a[1])
+      a <- a[-1]
+    }
+  }
+  length(bare) > 0L && any(c(bare[1], paste(bare, collapse = " ")) %in% words)
+}
+
 #' The first risk a command line carries, by rule: `irreversible` (it reaches
 #' outside the workspace or cannot be undone) and `network` (it fetches or
 #' installs from the network), each the name of what matched or `NA`; and
@@ -4377,7 +4429,10 @@ ag_shell_risks <- function(cmd) {
       if (s == "remote") irreversible <- first(irreversible, "git_remote")
       if (s == "config" && any(a %in% c("--global", "--system")))
         irreversible <- first(irreversible, "git_config_global")
-      if (s %in% c("clone", "fetch", "pull")) network <- first(network, "git_fetch")
+      if (s %in% c("clone", "fetch", "pull", "ls-remote") ||
+          (s == "submodule" && any(a[!startsWith(a, "-")][-1] %in% c("add", "update")))) {
+        network <- first(network, "git_fetch")
+      }
     }
     if (v == "rm" && ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a))))
       irreversible <- first(irreversible, "rm_root")
@@ -4397,9 +4452,17 @@ ag_shell_risks <- function(cmd) {
     if (v == "rsync" && any(grepl("^(rsync://|[^/=-][^/]*:)", a))) network <- first(network, "fetch")
     if ((grepl("^pip[0-9.]*$", v) || v %in% c("npm", "brew", "apt", "apt-get", "gem", "cargo")) &&
         "install" %in% a) network <- first(network, "install")
-    if (grepl("^python", v) && "install" %in% a &&
-        ((any(grepl("^-[A-Za-z]*m$", a)) && any(a %in% c("pip", "pip3"))) || any(grepl("^-[A-Za-z]*mpip3?$", a))))
+    # `yarn` alone installs, too.
+    if (ag_shell_fetches(v, a) || (v == "yarn" && !any(!startsWith(a, "-")) &&
+                                   !any(a %in% c("-v", "--version", "-h", "--help")))) {
       network <- first(network, "install")
+    }
+    if (grepl("^python", v)) {
+      pip <- which(grepl("^-[A-Za-z]*mpip3?$", a) |
+                     (a %in% c("pip", "pip3") & grepl("^-[A-Za-z]*m$", c("", a)[seq_along(a)])))[1]
+      if (!is.na(pip) && ("install" %in% a || ag_shell_fetches("pip", a[-seq_len(pip)])))
+        network <- first(network, "install")
+    }
     code <- paste(ag_shell_r_code(c), collapse = "\n")
     if (nzchar(code)) {
       if (grepl(paste0("\\b(install\\.packages|update\\.packages|remotes::|devtools::install|pak::|",

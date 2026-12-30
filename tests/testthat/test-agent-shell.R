@@ -186,3 +186,27 @@ test_that("the command behind a less common wrapper is judged", {
   # A name that is only mentioned runs nothing.
   expect_true(is.na(risks("grep -r su R/ && echo strace git push")$irreversible))
 })
+
+test_that("the everyday commands that fetch are network commands", {
+  for (cmd in c("git submodule update --init --recursive", "git submodule add u", "git ls-remote http://x",
+                "git -C sub submodule --quiet update")) {
+    expect_identical(risks(cmd)$network, "git_fetch", label = cmd)
+  }
+  for (cmd in c("npm ci", "npm i", "npm add x", "npm --prefix web ci", "npm install", "yarn add x", "yarn",
+                "yarn --frozen-lockfile", "pnpm install", "pnpm add x", "bun add x", "uv pip install x",
+                "uv sync", "uv add x", "conda install x", "conda create -n e r-base", "mamba install x",
+                "dnf install x", "dnf -y upgrade", "yum install x", "apk add x", "apk --no-cache add x",
+                "apt-get update", "apt-get -y update", "pip download x", "pip3 wheel x",
+                "python -m pip download x", "python3 -m pip install x", "python3 -mpip install x",
+                "brew upgrade", "cargo fetch", "go get x", "bundle install", "poetry install")) {
+    expect_identical(risks(cmd)$network, "install", label = cmd)
+  }
+  # These work with what is there, or only name such a word.
+  for (cmd in c("npm run build", "npm test", "npm ls", "npm run ci", "yarn test", "yarn run add",
+                "yarn --version", "pnpm run i", "uv pip list", "cargo build", "cargo test", "go build ./...",
+                "go mod tidy -h", "conda list", "conda run -n e make install", "apk info", "dnf list installed",
+                "pip list", "pip show wheel", "python -m pytest", "python x.py pip download",
+                "git submodule status", "git submodule foreach ls", "git log update", "make install")) {
+    expect_true(is.na(risks(cmd)$network), label = cmd)
+  }
+})
