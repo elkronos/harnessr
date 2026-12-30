@@ -97,11 +97,14 @@ print.hr_tool_fn <- function(x, ...) {
 #'   or `NULL` (the default) for the session's, as in [hr_call()], which also
 #'   drops it for a model that takes none.
 #' @param continue_cut Whether to ask once for the rest of a reply that was
-#'   cut off at the output cap, and return the two joined. `FALSE` by
-#'   default: the loop stops with `"cut_off"`.
+#'   cut off at the output cap, and return the two joined, also when the
+#'   model calls a tool before it goes on. `FALSE` by default: the loop stops
+#'   with `"cut_off"`.
 #' @return A list of class `hr_tool_loop`:
 #'   \describe{
-#'     \item{`text`}{The model's last reply, `""` when it gave none.}
+#'     \item{`text`}{The model's last reply, `""` when it gave none. When
+#'       `stop` names a cap or an error, that is what the model wrote beside
+#'       its last tool call, not an answer.}
 #'     \item{`stop`}{Why the loop ended: `"answered"`, `"cut_off"` (the
 #'       reply ended at the output cap, or the provider ended it early, so
 #'       `text` is not all of it),
@@ -201,7 +204,13 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   text <- ""
   stop_reason <- NA_character_
   error <- NA_character_
-  begun <- NULL  # the start of a reply that was cut off and is being continued
+  # A reply cut off and continued is one reply. `begun` is what the model
+  # wrote of it before `text`, kept over the tool calls it makes on the way.
+  # `asked` is TRUE from the request for the rest until a tool call is made,
+  # and `part` when `text` came with that call and so belongs to `begun` next.
+  begun <- ""
+  asked <- FALSE
+  part <- FALSE
   repeat {
     if (step >= max_steps) {
       stop_reason <- "steps"
@@ -223,6 +232,8 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       step <- step - is_refused(res)
       break
     }
+    if (part) begun <- paste0(begun, text)
+    part <- FALSE
     text <- as_chr1(res$text, "")
     calls <- res$tool_calls
     msg <- list(role = "assistant", content = text)
@@ -231,8 +242,10 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
     messages <- c(messages, list(msg))
     if (!length(calls)) {
       cut <- identical(as_chr1(res$finish_reason, ""), "length")
-      if (cut && continue_cut && is.null(begun)) {
-        begun <- text
+      if (cut && continue_cut && !asked) {
+        begun <- paste0(begun, text)
+        text <- ""
+        asked <- TRUE
         hr_trace_event(trace, "guard", guard = "truncated", outcome = "continued")
         messages <- c(messages, list(list(role = "user", content = paste(
           "Your reply was cut off at the output limit. Continue from where it stopped."))))
@@ -243,7 +256,8 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       if (cut) hr_trace_event(trace, "guard", guard = "truncated", outcome = "stopped")
       break
     }
-    begun <- NULL
+    part <- asked
+    asked <- FALSE
     for (call in calls) {
       started <- Sys.time()
       hr_progress(paste("tool", as_chr1(call$name, "?")), event = "start")
@@ -258,17 +272,11 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       messages <- c(messages, list(list(role = "tool", tool_call_id = call$id,
                                         content = out$text)))
     }
-    text <- ""
   }
-  # A continued reply is one reply: its start goes back in front, also when
-  # the rest never came.
-  if (!is.null(begun)) {
-    if (stop_reason %in% c("answered", "cut_off")) text <- paste0(begun, text)
-    else {
-      text <- begun
-      if (!identical(stop_reason, "error")) stop_reason <- "cut_off"
-    }
-  }
+  # The start of a continued reply goes back in front, also when the rest
+  # never came.
+  text <- paste0(begun, text)
+  if (asked && !stop_reason %in% c("answered", "error")) stop_reason <- "cut_off"
   calls_df <- if (length(calls_log)) do.call(rbind, calls_log) else
     data.frame(step = integer(0), name = character(0), arguments = character(0),
                ok = logical(0), chars = integer(0), stringsAsFactors = FALSE)

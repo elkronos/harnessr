@@ -135,3 +135,39 @@ test_that("a reply cut off at the output cap is not reported as finished", {
   expect_error(hr_tool_loop(script(list("x")), ask, add_tool(), continue_cut = NA),
                class = "gr_bad_setting")
 })
+
+test_that("a continued reply keeps its start when the model calls a tool on the way", {
+  cut <- function(text) gr_result(TRUE, text, finish_reason = "length")
+  run <- function(replies, ...) {
+    n <- 0L
+    cl <- hr_mock_client(function(m, p) replies[[n <<- n + 1L]])
+    hr_tool_loop(cl, ask, add_tool(), model = "mock-model", continue_cut = TRUE, ...)
+  }
+  uses <- function(text = "") {
+    gr_result(TRUE, text, tool_calls = list(list(id = "c1", name = "add", arguments = '{"a": 2, "b": 3}')))
+  }
+  out <- run(list(cut("Part one, "), uses(), "part two."))
+  expect_identical(out$stop, "answered")
+  expect_identical(out$text, "Part one, part two.")
+  # What the model wrote beside the call is part of the reply as well.
+  out <- run(list(cut("Part one, "), uses("part two, "), "part three."))
+  expect_identical(out$text, "Part one, part two, part three.")
+  # A cap after the call: nothing is lost and nothing comes twice.
+  out <- run(list(cut("Part one, "), uses("part two, ")), max_steps = 2)
+  expect_identical(out$stop, "steps")
+  expect_identical(out$text, "Part one, part two, ")
+  # A reply cut off after the tool call is continued once too.
+  out <- run(list(cut("A"), uses("B"), cut("C"), "D"))
+  expect_identical(out$stop, "answered")
+  expect_identical(out$text, "ABCD")
+})
+
+test_that("a loop stopped by a cap returns the text of the last reply", {
+  said <- function(text) {
+    list(reply = text, tool_calls = list(list(id = text, name = "add", arguments = '{"a": 2, "b": 3}')))
+  }
+  out <- hr_tool_loop(hr_script_client(list(said("thinking"), said("more"))), ask, add_tool(),
+                      model = "mock-model", max_steps = 2)
+  expect_identical(out$stop, "steps")
+  expect_identical(out$text, "more")
+})
