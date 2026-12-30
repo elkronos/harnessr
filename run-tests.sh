@@ -128,7 +128,8 @@ fi
 # --- install the package ---------------------------------------------------
 echo
 echo "Installing harnessr..."
-LOG=$(mktemp)
+# With a template, since on macOS a plain mktemp does not use TMPDIR.
+LOG=$(mktemp "${TMPDIR:-/tmp}/harnessr-install.XXXXXX")
 R CMD INSTALL "$PKG" -l "$LIB" --no-byte-compile >"$LOG" 2>&1 || {
   echo "ERROR: install failed. Last 25 lines of $LOG:" >&2
   tail -25 "$LOG" >&2

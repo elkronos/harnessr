@@ -559,15 +559,21 @@ test_that("a README block with too few or too many output lines is stale", {
 
 test_that("run-tests.sh keeps the log of a failed install in a file of its own", {
   pr_checks()
+  skip_on_os("windows")
+  skip_if(!nzchar(Sys.which("bash")), "bash is not available")
   root <- normalizePath(test_path("..", ".."), winslash = "/")
   bin <- withr::local_tempdir()
   tmp <- withr::local_tempdir()
+  elsewhere <- withr::local_tempdir()
   # Stand-ins for R and Rscript: the library is asked for by name, and no package is missing.
   stand_in <- function(name, ...) {
     writeBin(charToRaw(paste0(c("#!/bin/sh", ...), "\n", collapse = "")), file.path(bin, name))
     Sys.chmod(file.path(bin, name), "755")
   }
   stand_in("Rscript", 'case "$*" in *R_LIBS_USER*) echo "$TMPDIR" ;; esac')
+  # As on macOS, where mktemp without a template does not use TMPDIR.
+  stand_in("mktemp", sprintf('[ $# -gt 0 ] || set -- "%s/tmp.XXXXXX"', elsewhere),
+           sprintf('exec "%s" "$@"', Sys.which("mktemp")))
   run <- function(install) {
     stand_in("R", "echo what the install said", install)
     withr::with_dir(root, withr::with_envvar(c(TMPDIR = tmp), withr::with_path(bin, suppressWarnings(
@@ -576,7 +582,7 @@ test_that("run-tests.sh keeps the log of a failed install in a file of its own",
   out <- run("exit 0")
   expect_true("Installed." %in% out)
   expect_null(attr(out, "status"))
-  expect_length(list.files(tmp), 0L)
+  expect_length(list.files(c(tmp, elsewhere)), 0L)
   out <- run("exit 1")
   expect_identical(attr(out, "status"), 1L)
   log <- list.files(tmp, full.names = TRUE)
