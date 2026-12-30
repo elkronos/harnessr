@@ -760,3 +760,29 @@ test_that("gr_recheck() leaves a citation the batch check refused, as gr_synthes
   # A write-up that refused nothing has no such field.
   expect_false("section_refused" %in% names(recheck_mood_size()$s))
 })
+
+test_that("gr_recheck() checks a subheading inside a section as that section is checked", {
+  s <- recheck_mood_size(paste0("One trial enrolled 120 people [study 1].\n\n### Detail\n\n",
+                                "Also harm [study 2]."))$s
+  expect_match(s$text, "Also harm [study 2]", fixed = TRUE)
+  check <- function(text = s$text_marked, from = s) suppressWarnings(gr_recheck(from, text))
+  same <- check()
+  expect_identical(same$text, s$text)
+  expect_identical(same$references, s$references)
+  expect_identical(same$recheck$unsupplied, 2L)
+  # Study 3 was shown to Mood, not to Size.
+  ed <- sub("harm [study 2]", "harm [study 3]", s$text_marked, fixed = TRUE)
+  expect_identical(check(ed)$recheck$unsupplied, 3L)
+  expect_match(check(ed)$text, "harm [study 3]", fixed = TRUE)
+  # Moved into the section that was shown the study, it is a citation there.
+  detail <- "### Detail\n\nAlso harm [study 2]."
+  moved <- sub("\n\n## Size", paste0("\n\n", detail, "\n\n## Size"),
+               sub(paste0("\n\n", detail), "", s$text_marked, fixed = TRUE), fixed = TRUE)
+  expect_length(check(moved)$recheck$unsupplied, 0L)
+  expect_match(check(moved)$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  # A heading the write-up did not have is held to no section, however often
+  # the text is checked.
+  added <- check(sub("### Detail", "### Harms", s$text_marked, fixed = TRUE))
+  expect_match(added$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  expect_identical(check(added$text_marked, from = added)$text, added$text)
+})

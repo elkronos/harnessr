@@ -149,6 +149,53 @@ clause_points <- function(clauses, claim) {
   }, logical(1)))
 }
 
+#' The headings of a text, with the number of `#` before each.
+#' @noRd
+text_headings <- function(lines) {
+  h <- lines[grepl("^#{1,6}[[:space:]]", lines)]
+  data.frame(name = trimws(sub("[ \t]+#+[ \t]*$", "", sub("^#{1,6}[[:space:]]+", "", h))),
+             level = nchar(sub("^(#+).*$", "\\1", h)), stringsAsFactors = FALSE)
+}
+
+#' The headings a write-up had inside its sections: the `###` ones a model
+#' wrote in a section's text. Read from the sections as drafted and from the
+#' published text; once that has been edited, from what the first recheck kept.
+#' @noRd
+synth_subheadings <- function(x) {
+  kept <- x[["recheck", exact = TRUE]][["subheadings"]]
+  if (!is.null(kept)) return(kept)
+  s <- x$sections
+  body <- s[["text_marked"]] %||% s[["text"]]
+  texts <- c(if (length(body)) paste0("## ", s$section, "\n\n", body, collapse = "\n\n"),
+             if (is.null(x[["recheck", exact = TRUE]])) x$text_marked)
+  inside <- lapply(texts, function(t) {
+    h <- text_headings(strsplit(t, "\n", fixed = TRUE)[[1]])
+    own <- h$level <= 2L & h$name %in% s$section
+    h$name[!own & cumsum(own) > 0L]
+  })
+  unique(as.character(unlist(inside)))
+}
+
+#' The section each heading of an edited text stands in, whose studies its
+#' text is checked against; NA for a heading the write-up did not have. One it
+#' had inside a section belongs to the section it now stands under.
+#' @noRd
+heading_sections <- function(heads, sections, sub) {
+  out <- rep(NA_character_, nrow(heads))
+  current <- NA_character_
+  for (i in seq_len(nrow(heads))) {
+    name <- heads$name[i]
+    if (name %in% sections && (heads$level[i] <= 2L || !name %in% sub)) {
+      current <- name
+    } else if (!name %in% sub) {
+      if (heads$level[i] <= 2L) current <- NA_character_
+      next
+    }
+    out[i] <- current
+  }
+  out
+}
+
 #' Check and render an edited write-up again
 #'
 #' [gr_synthesise()] keeps `$text_marked`, the write-up with its `[study N]`
@@ -167,7 +214,8 @@ clause_points <- function(clauses, claim) {
 #' citation of it written into the same section by hand stays a marker too, as
 #' the two cannot be told apart. A heading the
 #' write-up did not have is checked against every study any section was
-#' shown. A study cited honestly under one heading keeps its rendered
+#' shown; a subheading it had inside a section is checked as that section is. A
+#' study cited honestly under one heading keeps its rendered
 #' citation and its reference even where another heading cites it without
 #' being shown it. The figures are checked against the rows their sentence
 #' cites, with the `style` and `figure_bands` the write-up was made with, as
@@ -191,8 +239,9 @@ clause_points <- function(clauses, claim) {
 #'   rendered from it, and `references`, `figures`, `sentences`, `uncited`
 #'   and `contradictions` worked out again, and `recheck`, a list of
 #'   `unknown` (studies cited that are not in the table), `unsupplied`
-#'   (studies cited under a heading whose section was not shown them) and
-#'   `unparsed` (citations the check cannot read).
+#'   (studies cited under a heading whose section was not shown them),
+#'   `unparsed` (citations the check cannot read) and `subheadings` (the
+#'   headings the write-up had inside its sections).
 #' @seealso [gr_synthesise()]
 #' @export
 #' @examples
@@ -234,8 +283,8 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   lines <- strsplit(text_marked, "\n", fixed = TRUE)[[1]]
   is_head <- grepl("^#{1,6}[[:space:]]", lines)
   group <- cumsum(is_head)
-  heads <- c(NA_character_,
-             trimws(sub("[ \t]+#+[ \t]*$", "", sub("^#{1,6}[[:space:]]+", "", lines[is_head]))))
+  sub <- synth_subheadings(x)
+  heads <- c(NA_character_, heading_sections(text_headings(lines), as.character(x$sections$section), sub))
   unsupplied <- integer(0)
   # The studies some piece rendered: a study one heading cites without being
   # shown it, and another cites honestly, is cited by the published text and
@@ -298,6 +347,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$uncited <- synth_uncited(used, ok, sec_st)
   x$contradictions <- contradiction_flags(text_marked, x$claims, x$claim_sections,
                                           sections = x$sections$section)
-  x$recheck <- list(unknown = unknown, unsupplied = unsupplied, unparsed = unparsed)
+  x$recheck <- list(unknown = unknown, unsupplied = unsupplied, unparsed = unparsed,
+                    subheadings = sub)
   x
 }
