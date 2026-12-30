@@ -44,7 +44,9 @@
 #'     no `NA`), `claim` and `kind`; `studies` a data frame with a unique
 #'     `study` number; `support` a data frame of `claim_id`, `study` and `role`
 #'     (`"supports"` or `"contradicts"`) whose claims and studies are in
-#'     `claims` and `studies`.}
+#'     `claims` and `studies`. The columns `n_support` and `n_contradict` are
+#'     counted from `support` when `claims` lacks them, and `moderator` and
+#'     `scope` are then `NA`.}
 #'   \item{synthesis}{`text` is one string; `studies`, when present, a data
 #'     frame with a unique `study` number; every study in `citations` one of
 #'     them; `claims`, when present, a valid claims object.}
@@ -52,7 +54,7 @@
 #'
 #' @param x The object to check.
 #' @return `x`, invisibly: for a screening, extraction, claims or
-#'   synthesis object, after the fields an older version lacked are filled.
+#'   synthesis object, after the fields it lacks are filled.
 #' @family corpus functions
 #' @export
 #' @examples
