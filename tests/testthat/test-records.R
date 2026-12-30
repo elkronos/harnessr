@@ -432,3 +432,36 @@ test_that("works that share a DOI are not merged when title and author both diff
   expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
   expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
 })
+
+# One BibTeX article and the same paper from an RIS export that has no DOI.
+bib_and_ris <- function(bib, ris = character(0), env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  writeLines(bib, file.path(dir, "a.bib"))
+  if (length(ris)) writeLines(c(ris, "ER  - "), file.path(dir, "b.ris"))
+  gr_records(dir)$records
+}
+
+test_that("a BibTeX @string macro is replaced by its text", {
+  r <- bib_and_ris(c(
+    "@string{ann = \"Annals\"}",
+    "@STRING(JCP = ann # \" of Medicine\")",
+    "@article{a, title = {Sleep and memory in older adults}, author = {Smith, J.},",
+    "  journal = jcp, year = 2019, doi = {10.1000/abc123}}",
+    "@article{b, title = {Diet and mood in younger adults}, author = {Jones, K.},",
+    "  journal = {jcp}, year = 2020}",
+    "@article{c, title = {Work and rest in nursing staff}, author = {Brown, L.},",
+    "  journal = \"The \" # ANN # \" of Care\", year = 2021}",
+    "@article{d, title = {Noise and hearing in factories}, author = {Green, P.},",
+    "  journal = Nature Medicine, year = 2021}"),
+    c("TY  - JOUR", "TI  - Sleep and memory in older adults", "AU  - Smith, J.", "PY  - 2019",
+      "JO  - Annals of Medicine"))
+  expect_identical(r$venue, c("Annals of Medicine", "jcp", "The Annals of Care", "Nature Medicine",
+                              "Annals of Medicine"))
+  expect_identical(r$duplicate_of, c(NA, NA, NA, NA, 1L))
+})
+
+test_that("a file that defines a BibTeX macro twice uses the definition above each entry", {
+  r <- bib_and_ris(c("@string{j = {First Journal}}", "@article{a, title = {One}, journal = j}",
+                     "@string{j = {Second Journal}}", "@article{b, title = {Two}, journal = j}"))
+  expect_identical(r$venue, c("First Journal", "Second Journal"))
+})

@@ -436,8 +436,12 @@ records_from_medline <- function(lines, source_file) {
 #'
 #' The parenthesis form, `@article( key, ... )`, is valid BibTeX and is read
 #' too. Only the brace form was, and the other was dropped without a word.
+#'
+#' Each body is named by its type in lower case. With `strings = TRUE` the
+#' `@string` bodies are returned too, in their place among the entries, for the
+#' macros they define.
 #' @noRd
-bib_entries <- function(txt) {
+bib_entries <- function(txt, strings = FALSE) {
   txt <- paste(txt, collapse = "\n")
   starts <- gregexpr("@[A-Za-z]+[[:space:]]*[{(]", txt, perl = TRUE, useBytes = TRUE)[[1]]
   if (starts[1] == -1L) return(list())
@@ -480,7 +484,8 @@ bib_entries <- function(txt) {
   out <- vector("list", length(starts))
   last_close <- 0L
   for (idx in seq_along(starts)) {
-    if (types[idx] %in% .gr_bib_skip) next
+    macro <- identical(types[idx], "string")
+    if (types[idx] %in% .gr_bib_skip && !(strings && macro)) next
     if (paren[idx]) {
       # "@who (2020)" inside an abstract is a sentence, not an entry.
       if (starts[idx] < last_close) next
@@ -502,6 +507,7 @@ bib_entries <- function(txt) {
       if (!grepl("=", probe, fixed = TRUE, useBytes = TRUE)) next
     }
     if (is.na(close)) {
+      if (macro) next                             # no record is lost with it
       # Silently dropping it removed a study from the review (from the counts,
       # from screening and from the flow diagram) with nothing to notice.
       gr_warn(sprintf(paste0("A BibTeX @%s entry beginning on line %d has no closing ",
@@ -515,6 +521,7 @@ bib_entries <- function(txt) {
     last_close <- max(last_close, close)
     out[[idx]] <- body
   }
+  names(out) <- types
   out[!vapply(out, is.null, logical(1))]
 }
 
@@ -535,8 +542,12 @@ bib_entries <- function(txt) {
 #' does in BibTeX. A value ends where its braces or quotes close, so a
 #' hand-edited file that left out the comma before the next field still reads
 #' that field.
+#'
+#' `macros` holds the texts that `@string` blocks define, by lower-case name. A
+#' bare part that is one of those names stands for its text; a braced or quoted
+#' part never does.
 #' @noRd
-bib_fields <- function(body) {
+bib_fields <- function(body, macros = list()) {
   ch <- strsplit(body, "", fixed = TRUE)[[1]]
   n <- length(ch)
   if (!n) return(list())
@@ -591,7 +602,8 @@ bib_fields <- function(body) {
         nxt <- regexpr("[[:space:]]+[[:alnum:]_:.+-]+[[:space:]]*=", text(v, e))
         if (nxt > 0L) e <- v + nxt - 2L
         while (e > v && ws[e]) e <- e - 1L
-        parts <- c(parts, text(v, e))
+        bare <- text(v, e)
+        parts <- c(parts, macros[[tolower(bare)]] %||% bare)
       }
       nx <- after(solid, e)
       v <- if (!is.na(nx) && ch[nx] == "#" && top[nx]) after(solid, nx) else NA_integer_
@@ -755,8 +767,17 @@ bib_split_names <- function(v) {
 
 #' @noRd
 records_from_bib <- function(txt, source_file) {
-  entries <- bib_entries(txt)
-  if (!length(entries)) return(empty_records())
+  entries <- bib_entries(txt, strings = TRUE)
+  # Each entry is read with the macros defined above it, as BibTeX reads them:
+  # `journal = jcp` was recorded as the journal "jcp".
+  macros <- list()
+  read <- vector("list", length(entries))
+  for (i in seq_along(entries)) {
+    read[[i]] <- bib_fields(entries[[i]], macros)
+    if (names(entries)[i] == "string") macros[names(read[[i]])] <- read[[i]]
+  }
+  read <- read[names(entries) != "string"]
+  if (!length(read)) return(empty_records())
   clean <- function(v, nm) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
     if (!nm %in% c("file", "url", "doi")) v <- bib_unlatex(v)
@@ -766,8 +787,7 @@ records_from_bib <- function(txt, source_file) {
     v <- gsub("\\\\([&%$#_{}])", "\\1", v, perl = TRUE)
     trimws(gsub("[{}]", "", v))
   }
-  rows <- lapply(entries, function(body) {
-    fields <- bib_fields(body)
+  rows <- lapply(read, function(fields) {
     tags <- lapply(names(fields), function(nm) {
       v <- trimws(fields[[nm]])
       if (!identical(nm, "author")) return(clean(v, nm))
