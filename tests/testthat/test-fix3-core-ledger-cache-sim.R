@@ -150,3 +150,17 @@ test_that("a request with no start time is placed between the ones around it", {
   # With no time at all they are a second apart, from zero.
   expect_equal(sim(rep(NA_real_, 3))$at_s, c(0, 1, 2))
 })
+
+test_that("a request reads only what an earlier one wrote, whatever the order of the rows", {
+  sim <- function(at) hr_cache_sim(fix3_sim_at(at), fix3_sim_prices, ttl_s = 300)
+  got <- sim(c(100, 0))
+  expect_identical(got$at_s, c(100, 0))
+  expect_identical(got$write_tokens > 0, c(FALSE, TRUE))
+  expect_identical(got$hit_tokens > 0, c(TRUE, FALSE))
+  # Further apart than an entry lives, both write.
+  far <- sim(c(1000, 0))
+  expect_identical(far$hit_tokens, c(0, 0))
+  expect_identical(far$step, 1:2)
+  # Rows with one time keep their order.
+  expect_identical(sim(c(5, 5))$hit_tokens > 0, c(FALSE, TRUE))
+})

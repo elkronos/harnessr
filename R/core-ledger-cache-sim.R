@@ -224,7 +224,8 @@ cache_sim_times <- function(at) {
 #' the prefix up to it holds at least `min_prefix` tokens. A later request
 #' reads the longest of its own prefixes that an earlier request wrote and
 #' that was written or read within `ttl_s` seconds; a read keeps the entry
-#' alive. Caches are kept apart by model.
+#' alive. Caches are kept apart by model. Requests are taken in the order of
+#' their start times, whatever the order of the rows.
 #'
 #' A failed request that used no tokens, such as one the provider refused
 #' with an HTTP 400, is left out: it was not billed and wrote no cache. A
@@ -312,7 +313,9 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
   # the token count of each text, and each model's last segments.
   memo <- new.env(parent = emptyenv())
   last <- list()
-  for (r in seq_len(nrow(requests))) {
+  # In time order, as a trace of parallel or folded work is not: a request
+  # reads nothing a later one wrote. Rows of one time keep their order.
+  for (r in order(at)) {
     mdl <- model %||% as_chr1(requests$model[r], NA_character_)
     mkey <- paste0("m:", as_chr1(mdl, ""))
     seg <- cache_sim_segments(requests$prompt[[r]], requests$tools[[r]], mdl, tool_tokens,
