@@ -2291,15 +2291,27 @@ ag_read_result <- function(run_dir) {
 #' The user's settings for line ends in the checkout `top`, as options for
 #' ag_git(), which reads none of the user's own. The files there were written
 #' under them, so a patch fits only when git knows them. Reading a setting
-#' runs no hook and no filter.
+#' runs no hook and no filter. The user's attributes file sets line ends too:
+#' the one a setting names, else the one git reads by default.
 #' @noRd
 ag_line_ends <- function(top) {
-  unlist(lapply(c("core.autocrlf", "core.eol"), function(key) {
-    v <- ag_without_git_context(suppressWarnings(
-      system2(Sys.which("git"), shQuote(c("-C", top, "config", "--get", key)), stdout = TRUE,
+  get <- function(...) {
+    ag_without_git_context(suppressWarnings(
+      system2(Sys.which("git"), shQuote(c("-C", top, "config", ...)), stdout = TRUE,
               stderr = FALSE)))
+  }
+  ends <- unlist(lapply(c("core.autocrlf", "core.eol"), function(key) {
+    v <- get("--get", key)
     if (length(v) == 1L && grepl("^[A-Za-z0-9]+$", v)) c("-c", paste0(key, "=", v))
   }))
+  own <- get("--path", "--get", "core.attributesFile")
+  if (length(own) != 1L) {
+    base <- Sys.getenv("XDG_CONFIG_HOME")
+    if (!nzchar(base)) base <- file.path(Sys.getenv("HOME"), ".config")
+    own <- file.path(base, "git", "attributes")
+    if (!file.exists(own)) own <- ""
+  }
+  c(ends, if (nzchar(own)) c("-c", paste0("core.attributesFile=", own)))
 }
 
 #' Apply `patch` to the working tree of `repo` after checking that it

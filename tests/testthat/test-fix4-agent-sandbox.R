@@ -183,3 +183,41 @@ test_that("a run file with test_parse and no test has no test", {
   res <- ag_run_file(f)
   expect_identical(res$status, "submitted")
 })
+
+test_that("the user's own git attributes do not change a sandbox's diff", {
+  home <- withr::local_tempdir()
+  dir.create(file.path(home, "git"))
+  writeLines("*.txt text", file.path(home, "git", "attributes"))
+  withr::local_envvar(XDG_CONFIG_HOME = home)
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("a.txt" = "one\ntwo\n")))
+  on.exit(sb$dispose(), add = TRUE)
+  writeBin(charToRaw("one\r\ntwo\r\n"), file.path(sb$root, "a.txt"))
+  expect_match(sb$diff(), "+one\r", fixed = TRUE)
+})
+
+test_that("a patch is applied to a checkout whose line ends the user's git attributes made", {
+  home <- withr::local_tempdir()
+  dir.create(file.path(home, "git"))
+  own <- file.path(home, "git", "attributes")
+  patch <- "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
+  checkout <- function() {
+    repo <- harnessr:::ag_toy_repo(list("a.txt" = "one\n"))
+    writeBin(charToRaw("one\r\n"), file.path(repo, "a.txt"))
+    repo
+  }
+  now <- function(repo) rawToChar(readBin(file.path(repo, "a.txt"), "raw", 100L))
+  writeLines("*.txt text eol=crlf", own)
+  # The file git reads with no setting at all, then one a setting names.
+  withr::with_envvar(c(XDG_CONFIG_HOME = home, GIT_CONFIG_GLOBAL = withr::local_tempfile(lines = "[core]")), {
+    repo <- checkout()
+    expect_no_warning(expect_true(harnessr:::ag_apply_patch(repo, patch)))
+    expect_identical(now(repo), "two\r\n")
+  })
+  set <- withr::local_tempfile(lines = c(
+    "[core]", paste0("\tattributesFile = ", normalizePath(own, winslash = "/"))))
+  withr::with_envvar(c(GIT_CONFIG_GLOBAL = set), {
+    repo <- checkout()
+    expect_no_warning(expect_true(harnessr:::ag_apply_patch(repo, patch)))
+    expect_identical(now(repo), "two\r\n")
+  })
+})
