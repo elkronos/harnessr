@@ -488,3 +488,25 @@ test_that("each task of a swarm is held at its own dollar cap", {
   expect_equal(s$spent_usd, c(2, 2))
   expect_identical(s$status, c("submitted", "submitted"))
 })
+
+test_that("the old name of a moved file is read where git writes it quoted", {
+  repo <- tool_repo()
+  moved <- function(from, to) {
+    paste0("diff --git ", from[1], " ", to[1], "\nsimilarity index 100%\nrename from ", from[2],
+           "\nrename to ", to[2], "\n")
+  }
+  accent <- moved(c('"a/tests/\\303\\251.R"', '"tests/\\303\\251.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(accent), c("R/n.R", "tests/\u00e9.R"))
+  tab <- moved(c('"a/tests/a\\tb.R"', '"tests/a\\tb.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(tab), c("R/n.R", "tests/a\tb.R"))
+  expect_error(harnessr:::ag_step_start(accent, ag_task(repo, "Go on.", id = "t"), "two"),
+               "changes a protected file", class = "ag_step_failed")
+  # Added, removed, changed and binary files are listed once each, as before.
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$remove("R/a.R")
+  sb$write("R/b.R", "g <- 1\n")
+  sb$write("R/new.R", "h <- 1\n")
+  writeBin(as.raw(c(1, 0, 2, 255)), file.path(sb$root, "x.bin"))
+  expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/b.R", "R/new.R", "x.bin"))
+})
