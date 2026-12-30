@@ -127,3 +127,19 @@ test_that("a page that calls itself UTF-16 and holds no zero byte is not read as
   expect_identical(harnessr:::html_encoding(both)$enc, "windows-1251")
   expect_identical(harnessr:::html_encoding(page("<meta charset=\"utf-16\">"), "utf-16le")$enc, "utf-16le")
 })
+
+test_that("an extractor registered for an extension with its dot is used", {
+  local_registries()
+  fn <- function(path, opts) data.frame(text = "Read by the extractor registered with a dot.")
+  gr_register_extractor("dotted", c(".Zzdot", " .txt"), fn)
+  f <- tempfile(fileext = ".zzdot")
+  g <- tempfile(fileext = ".txt")
+  on.exit(unlink(c(f, g), expand = FALSE))
+  writeLines("The file's own words, which are not read.", f)
+  writeLines("The file's own words, which are not read.", g)
+  for (p in c(f, g)) {
+    expect_match(quiet(gr_ingest(p, cache = FALSE))$text, "registered with a dot", fixed = TRUE)
+  }
+  ext <- subset(gr_extractors(), name == "dotted")$extensions
+  expect_identical(ext, "zzdot, txt")
+})

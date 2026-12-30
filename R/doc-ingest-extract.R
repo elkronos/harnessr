@@ -21,7 +21,8 @@
 #' Register a document extractor
 #'
 #' @param name Short name for the extractor.
-#' @param extensions Character vector of file extensions it claims.
+#' @param extensions Character vector of file extensions it claims, in either
+#'   case, with or without the leading dot.
 #' @param fn Function of `(path, opts)` returning a data frame with columns
 #'   `text`, and optionally `page`, `section`, `kind`. `fn` can list the pages
 #'   it could not turn into text in `attr(result, "gr_unread_pages")`;
@@ -42,7 +43,9 @@
 #' subset(gr_extractors(), name == "tsv")
 gr_register_extractor <- function(name, extensions, fn, description = "") {
   if (!is.function(fn)) gr_abort("`fn` must be a function of (path, opts).")
-  registry_set("extractors", name, list(name = name, extensions = tolower(extensions),
+  # Files are looked up by tools::file_ext(), which gives no dot.
+  extensions <- sub("^\\.", "", tolower(trimws(extensions)))
+  registry_set("extractors", name, list(name = name, extensions = extensions,
                                         fn = fn, description = description,
                                         registered = registration_stamp()), state = gr_state)
 }
