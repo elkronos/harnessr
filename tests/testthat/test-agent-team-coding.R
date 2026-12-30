@@ -342,3 +342,12 @@ test_that("a coding agent at its own limit has failed, whatever the team has lef
     expect_match(run$told[2], "does not cover its first request", fixed = TRUE)
   }
 })
+
+test_that("a patch to a path the task protects as ./path is not one to start from", {
+  repo <- team_repo()
+  patch <- paste0("diff --git a/R/a.R b/R/a.R\n--- a/R/a.R\n+++ b/R/a.R\n",
+                  "@@ -1 +1 @@\n-f <- function(x) x + 0\n+f <- function(x) x + 1\n")
+  start <- function(...) harnessr:::ag_step_start(patch, ag_task(repo, "Change g().", ...), "two")
+  expect_type(start(), "character")
+  expect_error(start(protected = "./R/a.R"), "changes a protected file, R/a.R", class = "ag_step_failed")
+})

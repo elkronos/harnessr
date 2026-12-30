@@ -442,3 +442,20 @@ test_that("a rule that allows does not keep a later rule from denying or asking"
   d <- decide(view, ag_policy(rules = list(a = say("allow", "fine"), b = say("allow", "also"))))
   expect_identical(d[c("decision", "rule", "reason")], list(decision = "allow", rule = "a", reason = "fine"))
 })
+
+test_that("a protected path is matched however it is written", {
+  pol <- ag_policy(protected = c(harnessr:::ag_protected_default(), "./R/keep.R", "data\\raw/", "inst//./x.R"))
+  expect_true(all(c("R/keep.R", "data/raw/", "inst/x.R") %in% pol$protected))
+  for (p in c("R/keep.R", "./R/keep.R", "data/raw/a.csv", "inst/x.R")) {
+    d <- decide(pcall("edit", path = p, old_text = "a", new_text = "b"), pol)
+    expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "protected_path"), label = p)
+  }
+  d <- decide(pcall("bash", command = "echo 1 > R/keep.R"), pol)
+  expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "protected_write"))
+  expect_identical(decide(pcall("edit", path = "R/a.R", old_text = "a", new_text = "b"), pol)$decision, "allow")
+  # The default paths in another form are the default paths.
+  same <- ag_policy(protected = paste0("./", harnessr:::ag_protected_default()))
+  expect_setequal(same$protected, harnessr:::ag_protected_default())
+  expect_error(ag_policy(protected = c(harnessr:::ag_protected_default(), "./")), "whole workspace",
+               class = "gr_bad_setting")
+})

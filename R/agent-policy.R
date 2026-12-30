@@ -91,7 +91,8 @@ ag_protected_default <- function() {
 #' model runs therefore also need the container sandbox (see [ag_sandbox()]).
 #'
 #' @param protected Paths a run may not change. A path ending in `/` covers
-#'   everything under it.
+#'   everything under it. A leading `./` counts for nothing, and a backslash is
+#'   read as a slash.
 #' @param network Whether a network command asks a person (`TRUE`) instead
 #'   of being denied (`FALSE`). It never allows one outright, so an automated
 #'   run denies it either way, and the container and seatbelt sandboxes deny
@@ -136,6 +137,7 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   if (!is.character(protected) || anyNA(protected)) {
     ag_abort("`protected` must be a character vector of paths.", "gr_bad_setting")
   }
+  protected <- ag_policy_clean(protected)
   for (nm in c("network", "automated", "new_tests")) {
     v <- get(nm)
     if (!is.logical(v) || length(v) != 1L || is.na(v)) {
@@ -176,6 +178,20 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
                  allowlist = if (!is.null(allowlist)) sort(unique(allowlist)),
                  new_tests = new_tests),
             class = "ag_policy")
+}
+
+#' Protected paths in the one form a call's path is compared in: slashes, and
+#' no `./` step or doubled slash. "./" alone would come out empty.
+#' @noRd
+ag_policy_clean <- function(protected) {
+  k <- grep("\\\\|//|(^|/)[.]/", protected, useBytes = TRUE)
+  if (!length(k)) return(protected)
+  x <- sub("^[.]/", "", gsub("/+([.]/+)*", "/", gsub("\\", "/", protected[k], fixed = TRUE)))
+  if (!all(nzchar(x))) {
+    ag_abort("`protected` may not name the whole workspace: name the paths in it.", "gr_bad_setting")
+  }
+  protected[k] <- x
+  protected
 }
 
 #' @export
