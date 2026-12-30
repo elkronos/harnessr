@@ -451,7 +451,7 @@ partial_reasons <- function(x) {
               format(get("call_cap_reached"), scientific = FALSE)),
     if (!is.null(get("cost_cap_reached")))
       sprintf("stopped at the $%s spending limit",
-              format(get("cost_cap_reached"), scientific = FALSE)),
+              doc_plain_numbers(format(get("cost_cap_reached"), scientific = FALSE))),
     limit_reason(x),
     if (length(get("cited_unknown")))
       sprintf("cites chunk(s) never sent: %s", paste(id_text(get("cited_unknown")), collapse = ", ")),

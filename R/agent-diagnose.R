@@ -539,10 +539,10 @@ ag_diag_findings <- function(runs, issues) {
     } else sprintf(paste0("%s tokens were written to the prompt cache again after %d ",
                                  "lost cache(s), %d of them just after a compaction; normal ",
                                  "cache writes were %s."),
-                          format(sum(runs$tokens_rewritten), big.mark = ","),
+                          format(sum(runs$tokens_rewritten), big.mark = ",", decimal.mark = "."),
                           sum(runs$cache_rewrites), sum(after),
                           format(max(0, sum(runs$tokens_cache_write) - sum(runs$tokens_rewritten)),
-                                 big.mark = ",")))
+                                 big.mark = ",", decimal.mark = ".")))
   }
   if (sum(runs$repeat_views)) {
     out <- c(out, sprintf("%d view(s) repeated the same lines of a file no call had changed.",
@@ -567,7 +567,7 @@ ag_diag_findings <- function(runs, issues) {
     out <- c(out, paste0(
       sprintf(paste0("Of %s second(s) in all, %.0f%% went waiting on the model, %.0f%% on ",
                      "tools (%.0f%% on test runs the model asked for)"),
-              format(round(total), big.mark = ","), share(timed$model_s), share(timed$tool_s),
+              format(round(total), big.mark = ",", decimal.mark = "."), share(timed$model_s), share(timed$tool_s),
               share(timed$test_s)),
       if (sum(timed$gate_runs) > untimed) {
         sprintf(", %.0f%% on the harness's own test runs", share(timed$gate_s))

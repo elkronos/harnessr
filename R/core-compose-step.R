@@ -494,8 +494,17 @@ hr_settings <- function(x) {
 #' # A single step takes the setting's own name.
 #' attr(hr_set(gr_step_retrieve(), top_k = 2), "resolved")$top_k
 hr_set <- function(x, ...) {
-  steps <- settings_steps(x, "hr_set")
   changes <- list(...)
+  # A setting named x is matched to the argument, and the step is in `...`.
+  if (!missing(x) && !inherits(x, c("hr_step", "hr_arm")) && length(changes)) {
+    i <- if (is.null(names(changes))) 1L else match("", names(changes))
+    if (!is.na(i) && inherits(changes[[i]], c("hr_step", "hr_arm"))) {
+      step <- changes[[i]]
+      changes <- c(list(x = x), changes[-i])
+      x <- step
+    }
+  }
+  steps <- settings_steps(x, "hr_set")
   if (!length(changes)) return(x)
   single <- !inherits(x, "hr_arm")
   given <- names(changes)

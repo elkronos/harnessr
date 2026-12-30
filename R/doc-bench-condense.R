@@ -236,8 +236,8 @@ condense_value <- function(measure, i, seed, shift = 0L) {
   switch(measure,
          budget = sprintf("%d.%d", 12L + base, (i + seed + shift) %% 9L + 1L),
          staff = as.character(140L + 3L * base + i),
-         area = format(2000L + 37L * base + 11L * i, big.mark = ","),
-         visits = format(10000L + 211L * base + 13L * i, big.mark = ","))
+         area = format(2000L + 37L * base + 11L * i, big.mark = ",", decimal.mark = "."),
+         visits = format(10000L + 211L * base + 13L * i, big.mark = ",", decimal.mark = "."))
 }
 
 #' Plant the facts, lures and correction in a list of paragraphs.

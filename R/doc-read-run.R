@@ -334,7 +334,7 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
   }
   budget <- chk$budget
   if (is.null(budget) || !is.finite(budget)) return(invisible(NULL))
-  limit_txt <- format(budget, scientific = FALSE)
+  limit_txt <- doc_plain_numbers(format(budget, scientific = FALSE))
   unpriced <- chk$unpriced
   models_txt <- function(u) if (length(u) == 1L) sprintf("Model '%s' has", u)
                             else sprintf("Models %s have", paste0("'", u, "'", collapse = ", "))
@@ -383,7 +383,7 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
                             "hr_options(max_cost_usd = ...), or use a reader that sends only the ",
                             "chunks it picks, such as recipe = \"needle\"."),
                      spec$reader, fmt_usd(input_cost), n,
-                     format(tok, big.mark = ",", scientific = FALSE), already_txt, limit_txt),
+                     format(tok, big.mark = ",", decimal.mark = ".", scientific = FALSE), already_txt, limit_txt),
              class = "gr_cost_cap", limit = "cost")
   }
   if (identical(limit, "worst")) {

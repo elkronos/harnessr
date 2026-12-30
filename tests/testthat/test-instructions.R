@@ -110,3 +110,44 @@ test_that("a comment in a fenced code block does not end the rules", {
   expect_identical(rules("- Run it", "  as shown:", "  ```sh", "  # first", "  ```", "  each time.", "- Two."),
                    c("Run it as shown: ```sh # first ``` each time.", "Two."))
 })
+
+test_that("a pattern finds its files under a root with pattern characters in its name", {
+  root <- file.path(withr::local_tempdir(), "repo[1] {a}")
+  dir.create(file.path(root, ".cursor", "rules"), recursive = TRUE)
+  writeLines("- A rule.", file.path(root, ".cursor", "rules", "a.md"))
+  ins <- hr_instructions(root, c(".cursor/rules/*", ".cursor/rules/[a].md"))
+  expect_identical(ins$files$file, ".cursor/rules/a.md")
+  expect_match(ins$text, "A rule.", fixed = TRUE)
+})
+
+instruction_rules_of <- function(...) harnessr:::instruction_rules(paste(c(...), collapse = "\n"))
+
+test_that("a rules heading may have a colon, closing marks, emphasis or a number", {
+  for (h in c("## Rules:", "## Rules ##", "## **Rules**", "## 2. Rules", "### 1.2 __Hard rules:__ ###",
+              "# 3) *Safety*:", "## **4. Constraints**", "## Rules")) {
+    expect_identical(instruction_rules_of(h, "- a", "## Other", "- b"), "a", info = h)
+  }
+  for (h in c("## Rules of thumb", "## Rules: a history", "## Rules#", "## Our rules")) {
+    expect_identical(instruction_rules_of(h, "- a"), character(), info = h)
+  }
+})
+
+test_that("a horizontal rule is not a constraint", {
+  expect_identical(instruction_rules_of("## Rules", "- Never a", "* * *", "- yes,", "  it is", "- - -", " ---",
+                                        "***", "  * *\t*  ", "- * is a star"),
+                   c("Never a", "yes, it is", "* is a star"))
+})
+
+test_that("an instruction file with a NUL byte is refused by name", {
+  root <- withr::local_tempdir()
+  file <- file.path(root, "CLAUDE.md")
+  writeBin(as.raw(c(0xff, 0xfe, 0x61, 0x00, 0x62, 0x00)), file)
+  expect_error(hr_instructions(root), "'CLAUDE.md' is not valid UTF-8", class = "hr_bad_instructions")
+  writeBin(as.raw(c(0x61, 0x00, 0x62)), file)
+  expect_error(hr_instructions(root), "'CLAUDE.md' is not valid UTF-8", class = "hr_bad_instructions")
+  # NUL bytes at the end only are padding, and an empty file is one.
+  writeBin(as.raw(c(0x61, 0x62, 0x00, 0x00)), file)
+  expect_match(hr_instructions(root)$text, "ab$")
+  writeBin(raw(), file)
+  expect_identical(nrow(hr_instructions(root)$files), 1L)
+})

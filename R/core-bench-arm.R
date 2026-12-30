@@ -917,7 +917,9 @@ print.hr_arm <- function(x, ...) {
   if (!is.null(x$derived_from)) cat(sprintf("  derived from: %s\n", x$derived_from))
   if (length(x$params)) {
     vals <- vapply(x$params, function(v) {
-      if (is.atomic(v) && length(v) == 1L) as.character(v) else sprintf("<%s>", class(v)[1])
+      if (!is.atomic(v) || length(v) != 1L) return(sprintf("<%s>", class(v)[1]))
+      # With a class, as.character() leaves out a unit.
+      if (is.object(v)) param_text(unname(v)) else as.character(v)
     }, character(1))
     cat("  params:", paste(sprintf("%s = %s", names(x$params), vals), collapse = ", "), "\n")
   }

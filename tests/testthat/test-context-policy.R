@@ -503,3 +503,26 @@ test_that("a read packer cuts a piece with the policy's marker", {
                              "findings")$text,
                    hr_truncate_tokens(cp_paras, 40))
 })
+
+test_that("the notice takes no more room than the pinned pieces leave", {
+  text <- function(n) paste(rep("word", n), collapse = " ")
+  for (overflow in c("marker", "stubs")) for (line in c(TRUE, FALSE)) {
+    if (overflow == "marker" && !line) next
+    pol <- hr_context_policy(pin = "q", disclose_subset = line, overflow = overflow)
+    said <- character()
+    for (n in c(10, 25, 40, 45, 50)) {
+      pieces <- c(q = text(n), a = text(60), b = text(60))
+      need <- hr_count_tokens(pieces[["q"]])
+      for (budget in need + c(0, 1, 2, 5, 10, 20, 40)) {
+        fit <- hr_context_fit(pieces, budget, pol)
+        expect_true(fit$fits)
+        expect_lte(fit$tokens, budget)
+        expect_identical(fit$pieces[["q"]], pieces[["q"]])
+        said <- c(said, fit$notice)
+      }
+    }
+    expect_true(any(nzchar(said)))
+  }
+  # Pinned pieces over the budget by themselves do not fit, as before.
+  expect_false(hr_context_fit(c(q = text(60), a = "x"), 10, hr_context_policy(pin = "q"))$fits)
+})

@@ -255,7 +255,8 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     (if (identical(screening[["screen_on", exact = TRUE]], "abstracts")) extraction$records) %||%
     screening$records %||% extraction$records
   review <- !is.null(screening) || !is.null(extraction) || !is.null(synthesis)
-  body <- c(
+  # Every number in the report has a point, whatever the session's options say.
+  body <- doc_plain_numbers(c(
     audit_header(title, question, protocol, screening, extraction, synthesis, answer,
                  claims = claims %||% synthesis$claims),
     audit_answer(answer),
@@ -278,7 +279,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     audit_caveats(screening = !is.null(screening), answer = !is.null(answer),
                   quotes = review || answer_has_quotes(answer),
                   values = !is.null(extraction), written = !is.null(synthesis))
-  )
+  ))
   write_utf8_lines(c(audit_head(title), body, "</body>", "</html>"), path)
   gr_msg(sprintf("Audit report written to %s", path))
   if (isTRUE(open)) audit_open(path)
@@ -1205,7 +1206,8 @@ audit_figures <- function(synthesis, revised = FALSE) {
 #' @noRd
 figure_rows_shown <- function(x) {
   if (!is.null(x$chance)) {
-    x$chance <- ifelse(is.na(x$chance), NA_character_, formatC(signif(x$chance, 2), format = "g"))
+    x$chance <- ifelse(is.na(x$chance), NA_character_, 
+                       formatC(signif(x$chance, 2), format = "g", decimal.mark = "."))
   }
   x
 }
@@ -2031,9 +2033,11 @@ request_table <- function(trace) {
   # than add them up to nothing.
   timed <- !is.na(df$seconds)
   took <- if (!any(timed)) "their times were not recorded"
-          else sprintf("%s seconds in all%s", format(round(sum(df$seconds[timed]), 1), nsmall = 1),
+          else sprintf("%s seconds in all%s", 
+                       format(round(sum(df$seconds[timed]), 1), nsmall = 1, decimal.mark = "."),
                        if (all(timed)) "" else sprintf(" for the %d that were timed", sum(timed)))
-  df$usd <- ifelse(is.na(df$usd), NA_character_, formatC(df$usd, format = "f", digits = 6))
+  df$usd <- ifelse(is.na(df$usd), NA_character_,
+                   formatC(df$usd, format = "f", digits = 6, decimal.mark = "."))
   df$seconds <- round(df$seconds, 2)
   # `effort` is there only when a request carried one (as.data.frame.gr_trace).
   keep <- intersect(c("step", "stage", "model", "effort", "ok", "cached", "tokens_in",
@@ -2072,7 +2076,7 @@ audit_corpus <- function(x) {
   }
   if (!is.null(tab$cost_usd)) {
     tab$cost_usd <- ifelse(is.na(tab$cost_usd), NA_character_,
-                           formatC(as.numeric(tab$cost_usd), format = "f", digits = 4))
+                           formatC(as.numeric(tab$cost_usd), format = "f", digits = 4, decimal.mark = "."))
     # Where each cost's prices came from, next to it, as in the cost table.
     if (!is.null(s[["priced"]])) {
       prices <- ifelse(s$priced %in% TRUE,

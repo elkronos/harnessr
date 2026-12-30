@@ -212,7 +212,7 @@ ag_report_tokens <- function(m) {
   n <- function(x) {
     x <- suppressWarnings(as.numeric(unlist(x)))
     if (length(x) != 1L || is.na(x)) return("not known")
-    format(x, big.mark = ",", scientific = FALSE)
+    format(x, big.mark = ",", decimal.mark = ".", scientific = FALSE)
   }
   sprintf("%s in (%s read from the cache, %s written to it), %s out",
           n(m$tokens_in), n(m$tokens_cached), n(m$tokens_cache_write), n(m$tokens_out))
@@ -367,7 +367,7 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Stopped because", r$stop_reason %ag||% ""),
             row("Steps", r$steps), row("Model calls", r$calls),
             row("Spent", if (is.na(r$spent_usd %ag||% NA)) "not known"
-                else sprintf("%s US dollars", format(r$spent_usd, nsmall = 2))),
+                else sprintf("%s US dollars", format(r$spent_usd, nsmall = 2, decimal.mark = "."))),
             row("Policy denials", r$denials %ag||% 0),
             if (length(r$approvals)) row("Asked for approval", ag_approvals_text(r$approvals)),
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),

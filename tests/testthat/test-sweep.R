@@ -201,3 +201,106 @@ test_that("a 64-bit integer column of a grid is swept as its values", {
   listed <- hr_sweep(gr_arm("needle"), list(top_k = as_int64(c(2, 8))))
   expect_identical(names(listed), names(arms(as.numeric)))
 })
+
+test_that("settings that agree to seven digits are swept under names that tell them apart", {
+  arm <- function(v, k = 1) hr_arm("x", function(item, ctx) v, params = list(k = k))
+  close <- c(0.12345671, 0.12345672, 0.5)
+  expect_identical(names(hr_sweep(arm, list(v = close))), c("x:v=0.12345671", "x:v=0.12345672", "x:v=0.5"))
+  expect_identical(names(hr_sweep(arm, list(v = close[1:2]), name = "y")), c("y:v=0.12345671", "y:v=0.12345672"))
+  # Fifteen digits are not always enough, in one value or in several.
+  near <- c(0.1, 0.1 + 2^-56)
+  expect_length(unique(names(hr_sweep(arm, list(v = near)))), 2L)
+  expect_length(unique(names(hr_sweep(arm, list(v = list(c(near[1], 1), c(near[2], 1)))))), 2L)
+  bench <- structure(data.frame(arm = c("a", "b"), param.v = close[1:2], param.k = 1:2),
+                     class = c("hr_bench", "data.frame"))
+  expect_identical(harnessr:::sweep_setting_diff(bench, c("param.v", "param.k"), "b", "a"),
+                   "v: 0.12345671 vs 0.12345672; k: 1 vs 2")
+  # Names given by hand are not changed.
+  expect_error(hr_sweep(arm, list(v = close[1:2]), name = c("a", "a")), "repeated: a", class = "hr_bad_arm")
+})
+
+test_that("a date that was swept is a date in the benchmark's column, as text", {
+  local_quiet()
+  arm <- function(d) hr_arm("x", function(item, ctx) format(d))
+  col <- function(d) unique(bench_quiet(hr_sweep(arm, data.frame(d = d)))$param.d)
+  expect_identical(col(as.Date("2026-01-01") + 0:1), c("2026-01-01", "2026-01-02"))
+  expect_identical(col(as.POSIXct("2026-01-01 10:30:00", tz = "UTC")), "2026-01-01 10:30:00 UTC")
+  # An arm without the setting has none, and so has a missing date.
+  sets <- list(a = list(d = as.Date("2026-01-01")), b = list(d = as.Date(NA)), c = list(k = 1))
+  arms <- lapply(sets, function(s) harnessr:::arm_annotate(hr_arm("m", function(item, ctx) 1), settings = s))
+  out <- harnessr:::bench_param_columns(data.frame(arm = c("c", "b", "a")), arms)
+  expect_identical(out$param.d, c(NA, NA, "2026-01-01"))
+  expect_identical(out$param.k, c(1, NA, NA))
+})
+
+test_that("a time difference is swept with its unit", {
+  local_quiet()
+  arm <- function(d) hr_arm("x", function(item, ctx) format(d), params = list(d = format(d)))
+  waits <- as.difftime(c(5, 6), units = "mins")
+  for (grid in list(data.frame(d = waits), list(d = waits))) {
+    arms <- hr_sweep(arm, grid)
+    expect_identical(names(arms), c("x:d=5 mins", "x:d=6 mins"))
+    # What the arm was given, not only what it is called.
+    expect_identical(arms[[1]]$params$d, "5 mins")
+    expect_identical(unique(bench_quiet(arms)$param.d), c("5 mins", "6 mins"))
+  }
+  # A column's own names are not a setting's.
+  named <- data.frame(k = 1:2)
+  named$d <- c(a = 1, b = 2)
+  expect_identical(names(hr_sweep(arm, named["d"])), c("x:d=1", "x:d=2"))
+  expect_identical(harnessr:::sweep_row(named, 2L), list(k = 2L, d = 2))
+})
+
+test_that("rows that differ only in a unit or a time zone are both kept", {
+  local_quiet()
+  waits <- list(as.difftime(1, units = "mins"), as.difftime(1, units = "hours"))
+  noon <- list(as.POSIXct("2026-01-01 12:00:00", tz = "UTC"),
+               as.POSIXct("2026-01-01 12:00:00", tz = "Etc/GMT+5"))
+  arms <- list(
+    recorded = function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d)),
+    captured = function(d) hr_arm("m", function(item, ctx) format(d)),
+    nested = function(d) { h <- function() list(d)[[1]]; hr_arm("m", function(item, ctx) format(h())) },
+    chain = function(d) hr_chain(say = hr_step("say", function(input, ctx) format(d)), name = "m"))
+  for (nm in names(arms)) {
+    expect_no_message(got <- hr_sweep(arms[[nm]], list(d = waits)), class = "hr_sweep_collapsed")
+    expect_named(got, c("m:d=1 mins", "m:d=1 hours"), info = nm)
+    expect_no_message(got <- hr_sweep(arms[[nm]], list(d = noon)), class = "hr_sweep_collapsed")
+    expect_length(got, 2L)
+    expect_match(names(got)[1], "^m:d=2026-01-01 12:00:00 UTC$", info = nm)
+    # A row that repeats another, or that the arm ignores, is still dropped.
+    expect_message(got <- hr_sweep(arms[[nm]], list(d = waits[c(1, 1)])), class = "hr_sweep_collapsed")
+    expect_named(got, "m:d=1 mins", info = nm)
+  }
+  expect_message(got <- hr_sweep(function(d) hr_arm("m", function(item, ctx) "a"), list(d = waits)),
+                 class = "hr_sweep_collapsed")
+  expect_length(got, 1L)
+  # Whole and double days are one date.
+  days <- list(structure(20454L, class = "Date"), structure(20454, class = "Date"))
+  expect_message(hr_sweep(arms$recorded, list(d = days)), class = "hr_sweep_collapsed")
+  # The benchmark's own warning reads the same comparison.
+  two <- list(a = arms$captured(waits[[1]]), b = arms$captured(waits[[2]]))
+  expect_no_warning(harnessr:::warn_same_config(two), class = "hr_same_config")
+  expect_warning(harnessr:::warn_same_config(two[c(1, 1)]), class = "hr_same_config")
+  # An arm with no such value has the configuration hash it had.
+  plain <- hr_arm("m", function(item, ctx) "a", params = list(k = 1))
+  parts <- harnessr:::arm_parts(plain, values = TRUE)[c("run", "params", "derived_from", "version")]
+  expect_identical(harnessr:::arm_config(plain), hr_hash(parts))
+})
+
+test_that("one clock time in two zones that share an abbreviation needs names given by hand", {
+  local_quiet()
+  arm <- function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d))
+  noon <- list(as.POSIXct("2026-01-01 12:00:00", tz = "Asia/Shanghai"),
+               as.POSIXct("2026-01-01 12:00:00", tz = "America/Chicago"))
+  expect_error(hr_sweep(arm, list(d = noon)), "Give `name` one string per row", class = "hr_bad_arm")
+  expect_no_message(got <- hr_sweep(arm, list(d = noon), name = c("china", "chicago")),
+                    class = "hr_sweep_collapsed")
+  expect_named(got, c("china", "chicago"))
+})
+
+test_that("a printed arm gives a setting with its unit", {
+  arm <- hr_arm("m", function(item, ctx) "a",
+                params = list(d = as.difftime(5, units = "mins"), on = as.Date("2026-01-01"),
+                              at = as.POSIXct("2026-01-01 12:00:00", tz = "UTC"), f = factor("x"), k = 0.5))
+  expect_output(print(arm), "d = 5 mins, on = 2026-01-01, at = 2026-01-01 12:00:00 UTC, f = x, k = 0.5", fixed = TRUE)
+})
