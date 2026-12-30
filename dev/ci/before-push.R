@@ -370,6 +370,9 @@ check_newest <- function(rscript = Sys.getenv("HARNESSR_R_NEWEST")) {
 # Rscript.exe of R for Windows, under Wine where this is not Windows.
 other_r <- c(newest = "HARNESSR_R_NEWEST", oldest = "HARNESSR_R_OLDEST", winr = "HARNESSR_R_WINDOWS")
 
+# A program R starts inherits these, and another R must not load its packages.
+own_libraries <- c("R_LIBS_SITE=", "R_LIBS_USER=", "R_HOME=")
+
 oldest_allowed <- function() {
   sub(".*R [(]>= *([0-9]+[.][0-9]+).*", "\\1", read.dcf("DESCRIPTION", "Depends")[1L])
 }
@@ -413,7 +416,7 @@ library_for <- function(rscript) {
   code <- sprintf(paste0("install.packages('.', lib = '%s', repos = NULL, type = 'source', INSTALL_opts = ",
                          "c('--no-docs', '--no-byte-compile', '--no-test-load', '--no-multiarch'))"), lib)
   log <- file.path(lib, "install.log")
-  suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = log, stderr = log, env = "R_LIBS="))
+  suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = log, stderr = log, env = c("R_LIBS=", own_libraries)))
   if (!file.exists(file.path(lib, "harnessr", "Meta", "package.rds"))) {
     cat(utils::tail(readLines(log, warn = FALSE), 20L), sep = "\n")
     stop("The package could not be installed with ", rscript, ".", call. = FALSE)
@@ -513,7 +516,7 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
   if (condition == "cran") env <- c(env, "NOT_CRAN=false", paste0("PATH=", shQuote(cran_path())))
   if (condition %in% names(other_r)) {
     rscript <- Sys.getenv(other_r[[condition]])
-    env <- paste0("R_LIBS=", shQuote(libs[[condition]]))
+    env <- c(paste0("R_LIBS=", shQuote(libs[[condition]])), own_libraries)
   }
   log <- suppressWarnings(system2(rscript, f, stdout = TRUE, stderr = TRUE, env = env))
   bad <- !is.null(attr(log, "status"))
