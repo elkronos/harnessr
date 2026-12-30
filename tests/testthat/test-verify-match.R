@@ -335,3 +335,15 @@ test_that("verify = TRUE checks a skim answer's quotations and records the shado
   expect_length(st, 1L)
   expect_identical(st[[1]]$detail$failed, nrow(a$evidence))
 })
+
+test_that("an escaped surrogate pair in a quotation is one character", {
+  un <- harnessr:::json_unescape
+  expect_identical(un("Mood \\ud83d\\ude00 improved"), "Mood \U0001F600 improved")
+  expect_identical(un("\\uD83D\\uDE00\\uD83D\\uDE01"), "\U0001F600\U0001F601")
+  expect_identical(un("caf\\u00e9 \\ud83d\\ude00"), "caf\u00e9 \U0001F600")
+  # Half a pair is no character: left as it was written.
+  expect_identical(un("a \\ud83d b"), "a \\ud83d b")
+  expect_identical(un("a \\ude00\\u00e9"), "a \\ude00\u00e9")
+  r <- ms("Mood \\ud83d\\ude00 improved in adults", "Mood \U0001F600 improved in adults")
+  expect_identical(r$status, "verbatim")
+})

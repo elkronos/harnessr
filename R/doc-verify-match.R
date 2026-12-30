@@ -85,14 +85,23 @@ normalise_quote_text <- function(x) {
 }
 
 #' Undo the escaping a JSON string adds, for a quotation copied out of a
-#' reply that was escaped twice. Only the escapes JSON defines.
+#' reply that was escaped twice. Only the escapes JSON defines. A character
+#' past U+FFFF is two escapes, a surrogate pair, read as one; half a pair
+#' stands for no character and stays as it was written.
 #' @noRd
 json_unescape <- function(x) {
   vapply(x, function(s) {
     if (grepl("\\u", s, fixed = TRUE)) {
-      m <- gregexpr("\\\\u[0-9A-Fa-f]{4}", s, perl = TRUE)
+      m <- gregexpr(paste0("\\\\u[Dd][89ABab][0-9A-Fa-f]{2}\\\\u[Dd][C-Fc-f][0-9A-Fa-f]{2}|",
+                           "\\\\u[0-9A-Fa-f]{4}"), s, perl = TRUE)
       regmatches(s, m) <- list(vapply(regmatches(s, m)[[1]], function(h) {
-        intToUtf8(strtoi(substr(h, 3L, 6L), 16L))
+        cp <- strtoi(substr(h, 3L, 6L), 16L)
+        if (nchar(h) == 12L) {
+          cp <- 65536L + (cp - 55296L) * 1024L + strtoi(substr(h, 9L, 12L), 16L) - 56320L
+        } else if (cp >= 55296L && cp <= 57343L) {
+          return(h)
+        }
+        intToUtf8(cp)
       }, character(1)))
     }
     s <- gsub("\\\\", "\001", s, fixed = TRUE)
