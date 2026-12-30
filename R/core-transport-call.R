@@ -1675,6 +1675,14 @@ handler_result <- function(out, model, prompt_tokens) {
     counted <- reply_counted_text(txt, calls)
     if (is.list(usage) && is.null(usage$provenance) && nzchar(counted) &&
         identical(as_int1(usage$input, NA_integer_), 0L) &&
+    # A reply with neither text nor calls is no answer, whoever built it: the
+    # rule a handler's "" is held to below.
+    if (isTRUE(out$ok) && !length(calls) && !nzchar(trimws(txt))) {
+      out$ok <- FALSE
+      txt <- ""
+      if (is.null(out$error)) out$error <- "empty completion"
+      if (is.na(as_chr1(out$finish_reason, NA_character_))) out$finish_reason <- "empty"
+    }
         identical(as_int1(usage$output, NA_integer_), 0L)) {
       usage <- NULL
     }

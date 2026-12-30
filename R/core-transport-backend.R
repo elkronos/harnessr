@@ -56,7 +56,8 @@
 #' @section Failures come back as results:
 #' A handler that raises is caught and reported as a failed [gr_result], the
 #' same as an HTTP error, so one bad chunk does not abort a run. A handler that
-#' returns `""` is treated as an empty completion, which this package reports as
+#' returns `""`, or a successful [gr_result] with no text and no tool calls, is
+#' treated as an empty completion, which this package reports as
 #' `ok = FALSE` rather than passing `""` downstream as evidence.
 #'
 #' @seealso [hr_ellmer_client()], [hr_client()], [hr_mock_client()],

@@ -212,3 +212,25 @@ test_that("a request step keeps no credentials of its client's address", {
   expect_identical(rec$base_url, "https://gw.example.org/v1")
   expect_identical(cl$base_url, "https://alice:hunter2pw@gw.example.org/v1")
 })
+
+test_that("an empty reply a handler returns as a gr_result is a failure", {
+  ask <- function(res, ...) hr_call(hr_backend_client(function(m, p) res), "q", model = "gpt-4o-mini", ...)
+  got <- ask(gr_result(TRUE, text = " \n", usage = list(input = 12L, output = 3L)))
+  expect_false(got$ok)
+  expect_identical(got$text, "")
+  expect_identical(got$error, "empty completion")
+  expect_identical(got$finish_reason, "empty")
+  # What it used is still counted.
+  expect_identical(got$usage$input, 12L)
+  expect_identical(got$usage$output, 3L)
+  # A reason the handler gave stays.
+  got <- ask(gr_result(TRUE, text = "", finish_reason = "content_filter"))
+  expect_false(got$ok)
+  expect_identical(got$finish_reason, "content_filter")
+  # The calls are the answer of a reply that asks for tools.
+  call <- list(list(id = "c1", name = "t", arguments = "{}"))
+  got <- hr_call(hr_mock_client(function(m, p) gr_result(TRUE, text = "", tool_calls = call)), "q",
+                 tools = hr_tool("t", "d"))
+  expect_true(got$ok)
+  expect_identical(got$tool_calls[[1]]$id, "c1")
+})
