@@ -547,3 +547,52 @@ test_that("the report finds the rerun arm by its hash", {
   expect_identical(rpt$comparisons$rerun[rpt$comparisons$arm == "again"], TRUE)
   expect_true(any(grepl("read as the rerun", rpt$notes)))
 })
+
+test_that("in a C locale an experiment's record keeps settings whose text has no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE), details = list(note = bare))
+  go <- function(seeds) {
+    hr_experiment(list(a = hr_arm("a", function(item, ctx) item)), list(t1 = list(q = bare)), runner, dir,
+                  seeds = seeds)
+  }
+  ex <- withr::with_locale(c(LC_CTYPE = "C"), {
+    go(1L)
+    go(1:2)
+  })
+  expect_identical(nrow(ex), 2L)
+  made <- jsonlite::read_json(file.path(dir, "experiment.json"))
+  expect_identical(charToRaw(made$runner$note), charToRaw(bare))
+})
+
+test_that("in a C locale the results of an experiment keep text that has no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  runner <- function(arm, task, seed, run_dir) {
+    if (seed == 2L) stop(bare)
+    c(list(correct = TRUE, note = bare, error = bare, answer = bare), stats::setNames(list(bare), bare))
+  }
+  ex <- withr::with_locale(c(LC_CTYPE = "C"), {
+    hr_experiment(list(a = hr_arm("a", function(item, ctx) item)), list(t1 = list(q = "x")), runner, dir,
+                  seeds = 1:2)
+  })
+  bytes <- function(x) lapply(x, charToRaw)
+  for (f in c("note", "answer")) expect_identical(charToRaw(ex[[f]][1]), charToRaw(bare))
+  expect_identical(bytes(ex$error), bytes(c(bare, bare)))
+  expect_true(list(charToRaw(bare)) %in% bytes(names(ex)))
+  lines <- readLines(file.path(dir, "results.jsonl"), encoding = "UTF-8")
+  hits <- lengths(regmatches(lines, gregexpr(enc2utf8("caf\u00e9"), lines, fixed = TRUE)))
+  expect_identical(hits, c(5L, 1L))
+  expect_false(any(grepl("<c3>", lines, fixed = TRUE)))
+
+  # A byte that is not UTF-8 is still replaced, and so is half of a split
+  # emoji, by the character and not by its code.
+  f <- file.path(dir, "one.jsonl")
+  withr::with_locale(c(LC_CTYPE = "C"), harnessr:::exp_append(f, list(a = bare, b = "x\xff", c = "\xed\xb0\x80")))
+  got <- jsonlite::parse_json(readLines(f, encoding = "UTF-8"))
+  expect_identical(charToRaw(got$a), charToRaw(bare))
+  expect_identical(charToRaw(got$b), charToRaw(enc2utf8("x\ufffd")))
+  expect_identical(charToRaw(got$c), charToRaw(enc2utf8("\ufffd")))
+})

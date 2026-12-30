@@ -126,3 +126,13 @@ test_that("a question specification is read by exact name", {
                quote_page = "3")
   expect_error(gr_reading_set(list(spec), "s", root), "needs `quote`", class = "gr_bad_setting")
 })
+
+test_that("an answer with no encoding mark is matched the same in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    list(harnessr:::fold_answer(bare), harnessr:::document_cluster(paste0(bare, "\n")))
+  })
+  expect_identical(charToRaw(got[[1]]), charToRaw(bare))
+  expect_identical(got[[2]], harnessr:::document_cluster(paste0(bare, "\n")))
+  expect_identical(harnessr:::fold_answer(character(0)), character(0))
+})

@@ -330,3 +330,9 @@ test_that("the check prints what it holds", {
   expect_match(out[2], "5 user turn(s)", fixed = TRUE)
   expect_match(out[3], "arms: none, mask", fixed = TRUE)
 })
+
+test_that("a reply with no encoding mark is folded the same in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::dialogue_fold(bare))
+  expect_identical(charToRaw(got), charToRaw(bare))
+})

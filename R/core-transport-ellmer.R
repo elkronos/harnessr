@@ -275,7 +275,7 @@ hr_ellmer_client <- function(chat, embed = NULL, model = NULL) {
         }
         one$chat(paste0(user, "\n\nReply with only a JSON object matching this JSON Schema, ",
                         "and nothing else:\n",
-                        jsonlite::toJSON(params$schema, auto_unbox = TRUE, null = "null",
+                        jsonlite::toJSON(label_utf8_deep(params$schema), auto_unbox = TRUE, null = "null",
                                          digits = NA)),
                  echo = "none")
       } else {

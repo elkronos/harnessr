@@ -96,8 +96,13 @@ repair_utf8 <- function(x) {
   if (!length(x) || !is.character(x)) return(x)
   bad <- which(!is.na(x) & !validUTF8(x))
   if (!length(bad)) return(x)
-  y <- gsub("\xed[\xa0-\xbf][\x80-\xbf]", "\ufffd", x[bad], useBytes = TRUE)
-  y <- iconv(y, "UTF-8", "UTF-8", sub = "\ufffd")
+  # Both made from their bytes. In a C locale iconv() writes a U+FFFD that is
+  # marked as UTF-8 as "<U+FFFD>", and R warns as it loads a function with
+  # such text in it. The pattern is \xed[\xa0-\xbf][\x80-\xbf].
+  fffd <- rawToChar(as.raw(c(0xef, 0xbf, 0xbd)))
+  half <- rawToChar(as.raw(c(0xed, 0x5b, 0xa0, 0x2d, 0xbf, 0x5d, 0x5b, 0x80, 0x2d, 0xbf, 0x5d)))
+  y <- gsub(half, fffd, x[bad], useBytes = TRUE)
+  y <- iconv(y, "UTF-8", "UTF-8", sub = fffd)
   # iconv() gives NA only when it cannot convert at all; drop what is left
   # then, as to_utf8()'s last resort does.
   gone <- is.na(y) | !validUTF8(y)

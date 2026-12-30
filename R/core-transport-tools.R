@@ -88,6 +88,7 @@ check_tools <- function(tools) {
 #' 16 or 17 digits gets them and every other number is written as before.
 #' @noRd
 wire_json <- function(x) {
+  x <- label_utf8_deep(x)
   out <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
   if (needs_more_digits(x)) {
     out <- shortest_numbers(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null",

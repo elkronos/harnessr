@@ -428,7 +428,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
     # In a file that did not parse, a canary may survive only as JSON
     # escapes it (a quote, a backslash, a newline).
     escaped <- vapply(canaries, function(k) {
-      j <- as.character(jsonlite::toJSON(k, auto_unbox = TRUE))
+      j <- as.character(jsonlite::toJSON(ag_marked(k), auto_unbox = TRUE))
       substr(j, 2L, nchar(j) - 1L)
     }, character(1), USE.NAMES = FALSE)
     in_unparsed <- canaries[vapply(escaped, function(k) {
@@ -480,7 +480,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
     # Nothing says who wrote a loose file, so a canary in it is listed as
     # seen, in either spelling, and flags the row.
     escaped <- vapply(canaries, function(k) {
-      j <- as.character(jsonlite::toJSON(k, auto_unbox = TRUE))
+      j <- as.character(jsonlite::toJSON(ag_marked(k), auto_unbox = TRUE))
       substr(j, 2L, nchar(j) - 1L)
     }, character(1), USE.NAMES = FALSE)
     seen <- union(hit(texts), canaries[vapply(escaped, function(k) {

@@ -342,3 +342,13 @@ test_that("a team that cannot work is refused when it is made", {
   expect_error(team("x", list(client = hr_mock_client(function(m, p) "x"), trace = hr_trace())),
                "cannot add its requests", class = "gr_bad_setting")
 })
+
+test_that("a team is the same step in another folder, and another when an agent differs", {
+  id <- function(job, ...) {
+    team <- ag_team(a = ag_step("a", job), b = ag_step("b", "B."), max_usd = 1, ...)
+    attr(team, "fingerprint", exact = TRUE)
+  }
+  expect_identical(id("A.", run_dir = "one"), id("A.", run_dir = "two"))
+  expect_identical(id("A."), id("A.", run_dir = "one"))
+  expect_false(id("A.") == id("Else."))
+})

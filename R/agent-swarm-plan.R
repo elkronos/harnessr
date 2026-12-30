@@ -137,7 +137,7 @@ ag_swarm_plan_text <- function(task, max_agents) {
   files <- ag_git(c("-C", task$repo, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
                     task$ref))
   Encoding(files) <- "UTF-8"
-  files <- files[!files %in% enc2utf8(names(task$hidden) %ag||% "")]
+  files <- files[!files %in% ag_enc2utf8(names(task$hidden) %ag||% "")]
   n <- length(files)
   if (n > .ag_plan_max_files) {
     files <- c(files[seq_len(.ag_plan_max_files)],

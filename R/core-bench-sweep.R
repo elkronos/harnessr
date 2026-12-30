@@ -324,7 +324,6 @@ arm_config <- function(arm) {
   cfg <- attr(arm, "hr_config", exact = TRUE)
   if (is.character(cfg) && length(cfg) == 1L && !is.na(cfg)) return(cfg)
   parts <- arm_parts(arm, values = TRUE)[c("run", "params", "derived_from", "version")]
-  parts$run <- fn_fingerprint(arm$run, values = TRUE, follow = TRUE)
   hr_hash(parts)
 }
 

@@ -52,8 +52,8 @@
 #' arm whose hash differs from the reference's warns (class
 #' `hr_rerun_differs`).
 #'
-#' The design MDD comes from [hr_mdd()] with the tasks as items, their
-#' clusters, one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over the
+#' The design MDD comes from [hr_mdd()] with the scored tasks as items, their
+#' clusters and how much those differ in size (`cv`), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over the
 #' comparisons other than the rerun (one comparison with `adjust = "none"`).
 #' The variance it is given (as `p_disc`) is that of the quantity the
 #' interval is on: with `mdd_from = "tasks"` (the default) the mean square
@@ -304,13 +304,16 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   pairs <- cbind(others, rep(reference, length(others)))
   rpt <- hr_report(bench, contrasts = pairs, B = B, conf = conf, seed = seed,
                    min_runs = min_runs)
-  items <- unique(bench$item)
+  # A task no run could score is in no interval, so it is not counted in the
+  # design either: a table holds a task with every score or with none.
+  scored <- bench[!is.na(bench$correct), , drop = FALSE]
+  items <- unique(scored$item)
   I <- length(items)
-  clusters <- unique(bench$cluster)
-  C <- length(clusters)
+  clusters <- scored$cluster[match(items, scored$item)]
+  C <- length(unique(clusters))
   # Each item's mean outcome over seeds, per arm.
   item_mean <- function(a) {
-    d <- bench[bench$arm == a, , drop = FALSE]
+    d <- scored[scored$arm == a, , drop = FALSE]
     tapply(as.numeric(d$correct), d$item, mean)[items]
   }
   ref_mean <- item_mean(reference)
@@ -351,8 +354,8 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       lo_f <- if (length(j)) fam$lower[j] else NA_real_
       up_f <- if (length(j)) fam$upper[j] else NA_real_
     }
-    pa <- bench[bench$arm == a, c("item", "run", "correct")]
-    pr <- bench[bench$arm == reference, c("item", "run", "correct")]
+    pa <- scored[scored$arm == a, c("item", "run", "correct")]
+    pr <- scored[scored$arm == reference, c("item", "run", "correct")]
     pm <- merge(pa, pr, by = c("item", "run"))
     p_disc <- max(mean(pm$correct.x != pm$correct.y, na.rm = TRUE), 1 / nrow(pm))
     # The interval is on each task's mean over its seeds, so the MDD takes
@@ -364,7 +367,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     diff_var <- if (identical(mdd_from, "runs")) p_disc else
       min(1, max(mean(d_task^2, na.rm = TRUE), I / nrow(pm)^2, na.rm = TRUE))
     mdd <- tryCatch(hr_mdd(I, n_clusters = if (C < I) C else NULL, icc = icc,
-                           p_disc = diff_var, alpha = (1 - conf) / 2,
+                           p_disc = diff_var, cv = exp_cluster_cv(clusters), alpha = (1 - conf) / 2,
                            n_contrasts = kf)$mdd,
                     error = function(e) {
                       mdd_errors <<- c(mdd_errors, conditionMessage(e))

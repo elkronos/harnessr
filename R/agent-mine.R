@@ -475,7 +475,7 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
   }
   f <- tempfile("ag-sol-", fileext = ".diff")
   on.exit(unlink(f), add = TRUE)
-  writeBin(charToRaw(enc2utf8(sol)), f)
+  writeBin(charToRaw(ag_enc2utf8(sol)), f)
   applied <- tryCatch({
     sb$track(ag_git(c("-C", sb$root, "apply", f)))
     TRUE

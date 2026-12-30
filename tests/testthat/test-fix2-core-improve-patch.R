@@ -247,3 +247,24 @@ test_that("a file may take the place of a folder, and a folder of a file, in one
                "under a file", class = "gr_bad_setting")
   expect_false(any(file.exists(file.path(drafts, c("r5.patch", "r6.patch")))))
 })
+
+test_that("a patch drafted in a C locale holds the text it was given", {
+  skip_if(!nzchar(Sys.which("git")), "git is not installed")
+  repo <- fix2_patch_repo(list("R/f.R" = "x"))
+  drafts <- tempfile("drafts-")
+  withr::defer(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  cafe <- as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9))
+  # Latin-1 bytes with no label cannot be read, so they stay as they are.
+  other <- as.raw(c(0x63, 0x61, 0x66, 0xe9))
+  patch <- withr::with_locale(c(LC_CTYPE = "C"), {
+    hr_draft_patch(list("R/f.R" = rawToChar(c(cafe, as.raw(10L), other, as.raw(10L)))), repo,
+                   drafts, "a", why = rawToChar(cafe))
+  })
+  has <- function(path, bytes) {
+    grepl(paste(bytes, collapse = " "), paste(readBin(path, "raw", file.size(path)), collapse = " "),
+          fixed = TRUE)
+  }
+  expect_true(has(patch, c(as.raw(c(0x0a, 0x2b)), cafe, as.raw(0x0a))))
+  expect_true(has(patch, c(as.raw(c(0x0a, 0x2b)), other, as.raw(0x0a))))
+  expect_true(has(file.path(drafts, "a.json"), cafe))
+})

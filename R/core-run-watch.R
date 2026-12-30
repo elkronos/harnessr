@@ -265,7 +265,7 @@ watch_send <- function(w, e) {
   write <- function(x) {
     if (is.null(w$dir)) return(NULL)
     attempt({
-      line <- mark_utf8(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA)))
+      line <- mark_utf8(as.character(jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA)))
       # As bytes: cat() writes a letter the session's locale lacks as <U+00E9>.
       con <- file(file.path(w$dir, "progress.jsonl"), open = "ab")
       tryCatch(writeLines(line, con, useBytes = TRUE), finally = close(con))

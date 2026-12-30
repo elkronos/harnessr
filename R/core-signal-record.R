@@ -258,7 +258,7 @@ signal_rows <- function(st, run_id) {
   ref_txt <- if (is.null(refs) || !length(refs)) rep(NA_character_, n) else {
     vapply(seq_len(n), function(i) {
       one <- lapply(refs, function(r) if (length(r) == 1L) r else r[[i]])
-      as.character(jsonlite::toJSON(one, auto_unbox = TRUE, null = "null", na = "null",
+      as.character(jsonlite::toJSON(label_utf8_deep(one), auto_unbox = TRUE, null = "null", na = "null",
                                     digits = NA))
     }, character(1))
   }

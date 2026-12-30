@@ -372,9 +372,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                   current = list(model.actor = model))
   out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
                         spent_usd = spent, dir = dir), class = "ag_calibration")
-  jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
-                            base_hash = hr_config_hash(base), spent_usd = spent,
-                            applied = FALSE, proposals = props),
+  jsonlite::write_json(ag_marked(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
+                                      base_hash = hr_config_hash(base), spent_usd = spent,
+                                      applied = FALSE, proposals = props)),
                        file.path(dir, "proposals.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")
   out

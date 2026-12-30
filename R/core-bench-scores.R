@@ -814,7 +814,7 @@ scores_hashed_columns <- function(data, used) {
                   format(v, "%Y-%m-%dT%H:%M:%OS6Z", tz = "UTC"))
     }
     if (inherits(v, "Date")) v <- as.character(v)
-    if (is.character(v)) v <- mark_utf8(enc2utf8(v))
+    if (is.character(v)) v <- mark_utf8(enc2utf8(label_utf8(v)))
     v <- as.vector(unclass(v))
     if (is.numeric(v) && any(is.nan(v) | is.infinite(v))) {
       # Canonical JSON has no infinite number or NaN; such a cell is written

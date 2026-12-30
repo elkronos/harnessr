@@ -245,7 +245,7 @@ ag_task_interface <- function(s, repo) {
   w <- file.path(dir, "w")
   before <- ag_interface_defs(w)
   patch <- file.path(dir, "s.diff")
-  writeBin(charToRaw(enc2utf8(s$source$solution)), patch)
+  writeBin(charToRaw(ag_enc2utf8(s$source$solution)), patch)
   # The copy is not a git repository, so git apply works on it as a plain
   # patch, relative to the folder it runs in.
   applied <- tryCatch({

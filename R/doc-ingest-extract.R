@@ -163,7 +163,10 @@ read_text_snapshot <- function(path) {
     # Only a zero after decoding is a NUL. Keep the decoded result raw
     # until this check because R strings cannot contain a NUL.
     check_wide_text_end(bytes, from)
-    decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd", toRaw = TRUE)[[1L]]
+    # U+FFFD as bytes with no mark: in a C locale iconv() writes a marked one
+    # as "<U+FFFD>".
+    decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = rawToChar(as.raw(c(0xef, 0xbf, 0xbd))),
+                     toRaw = TRUE)[[1L]]
     if (!is.null(decoded)) bytes <- decoded
   }
   list(bytes = bytes, head = head, from = from)

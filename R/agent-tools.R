@@ -32,13 +32,47 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
                  kind = kind, data = data), class = "ag_observation")
 }
 
-#' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
-#' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
-#' not valid, R 4.1 would write each bad one as the text "<e9>".
+#' enc2utf8(), leaving bytes it cannot read as they are. In a UTF-8 session
+#' an unlabelled string is UTF-8 already; when its bytes are not valid, R 4.1
+#' would write each bad one as the text "<e9>". In a C locale every R writes
+#' all bytes that are not ASCII that way, so there an unlabelled string is
+#' labelled when it is valid UTF-8, and never converted.
 #' @noRd
 ag_enc2utf8 <- function(text) {
-  if (identical(Encoding(text), "unknown") && isTRUE(l10n_info()[["UTF-8"]])) return(text)
-  enc2utf8(text)
+  bare <- Encoding(text) == "unknown"
+  as_is <- bare & (isTRUE(l10n_info()[["UTF-8"]]) | ag_c_locale())
+  if (any(bare) && !isTRUE(l10n_info()[["UTF-8"]])) text[bare] <- ag_marked(text[bare])
+  if (!all(as_is)) text[!as_is] <- enc2utf8(text[!as_is])
+  text
+}
+
+#' Whether the session's text has no encoding of its own (LC_ALL=C, as in
+#' cron or a small container).
+#' @noRd
+ag_c_locale <- function() Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+
+#' File names from the file system as text to show or join to other text. In
+#' a C locale they carry no mark, and R would write each byte that is not
+#' ASCII as a code such as <c3>: a name no file has.
+#' @noRd
+ag_shown_names <- function(x) {
+  if (!is.character(x)) return(x)
+  bare <- ag_c_locale() & Encoding(x) == "unknown" & validUTF8(x)
+  if (any(bare)) Encoding(x[bare]) <- "UTF-8"
+  x
+}
+
+#' File names from text as the file functions take them: in a C locale the
+#' bytes without their mark, since R refuses a marked name there. Windows
+#' reads the mark in every locale.
+#' @noRd
+ag_native_names <- function(x) {
+  if (!is.character(x)) return(x)
+  latin <- Encoding(x) == "latin1"
+  if (any(latin) && ag_c_locale()) x[latin] <- enc2utf8(x[latin])
+  marked <- Encoding(x) == "UTF-8"
+  if (any(marked) && ag_c_locale() && .Platform$OS.type != "windows") Encoding(x[marked]) <- "unknown"
+  x
 }
 
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
@@ -49,7 +83,9 @@ ag_enc2utf8 <- function(text) {
 ag_valid_utf8 <- function(text) {
   text <- ag_enc2utf8(text)
   if (is.na(text) || validUTF8(text)) return(text)
-  out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
+  # U+FFFD as bytes with no mark: in a C locale iconv() writes a marked one
+  # as "<U+FFFD>".
+  out <- iconv(text, "UTF-8", "UTF-8", sub = rawToChar(as.raw(c(0xef, 0xbf, 0xbd))))
   if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")
   if (is.na(out)) out <- ""
   Encoding(out) <- "UTF-8"
@@ -113,7 +149,7 @@ ag_tool_read <- function(sb, path) {
 #' character that encoding has no byte for.
 #' @noRd
 ag_file_bytes <- function(text, encoding) {
-  out <- tryCatch(suppressWarnings(iconv(enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
+  out <- tryCatch(suppressWarnings(iconv(ag_enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
                   error = function(e) NULL)
   if (is.raw(out)) out else NULL
 }
@@ -302,6 +338,9 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     }
     out <- c(out, files)
   }
+  # The names are what the model sees; the paths stay as the file system has them.
+  if (length(out)) names(out) <- ag_shown_names(names(out))
+  direct <- ag_shown_names(direct)
   if (anyDuplicated(names(out))) {
     ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
              "gr_bad_setting")
@@ -710,7 +749,7 @@ ag_parse_args <- function(json, tool) {
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
   if (is.character(json) && length(json) == 1L && trimws(json) %in% c("", "null")) json <- "{}"
-  args <- tryCatch(jsonlite::parse_json(json %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(ag_marked(json) %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) NULL)
   if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
     return(bad("they are not valid JSON."))
@@ -944,6 +983,11 @@ tool_search <- function(args, ctx) {
   limit <- ctx$search_max_hits %ag||% 100L
   files <- ag_text_files(sb, args$path %ag||% "")
   real <- attr(files, "real")
+  # From here on the names are only shown.
+  for (a in c("outside", "large", "binary", "unlisted")) {
+    if (length(attr(files, a))) attr(files, a) <- ag_shown_names(attr(files, a))
+  }
+  files <- ag_shown_names(files)
   outside <- attr(files, "outside")
   skipped <- if (length(outside)) {
     sprintf("[Not searched, because %s not stay in the workspace: %s%s.]",
@@ -988,7 +1032,8 @@ tool_view <- function(args, ctx) {
   if (dir.exists(p)) {
     entries <- list.files(p, all.files = TRUE, no.. = TRUE)
     entries <- entries[entries != ".git"]
-    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
+    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(ag_shown_names(entries), "/"),
+                    ag_shown_names(entries))
     return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)

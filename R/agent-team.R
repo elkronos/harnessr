@@ -129,7 +129,7 @@ ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NUL
     list(version = attr(a, "version", exact = TRUE), params = attr(a, "params", exact = TRUE),
          fingerprint = attr(a, "fingerprint", exact = TRUE))
   }))
-  own <- list2env(list(agents = agents, run_dir = run_dir), parent = emptyenv())
+  own <- ag_own(list(agents = agents, run_dir = run_dir))
   schema <- hr_schema(
     hr_param("rounds", "integer", default = 3L, min = 1, max = 100, help = "The most rounds."),
     hr_param("max_usd", "number", required = TRUE, min = 0, help = "The most the team may spend."))

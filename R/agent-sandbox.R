@@ -177,7 +177,7 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   # index, objects and refs. Even git -C then reads the wrong commit. Resolve
   # the arguments before changing the process environment and restore it on
   # both success and error. Keep explicit git_dir and work_tree in pre.
-  argv <- shQuote(c(pre, args))
+  argv <- shQuote(ag_native_names(c(pre, args)))
   force(stdout_file)
   force(input)
   out <- ag_without_git_context(ag_with_env(env, suppressWarnings(
@@ -542,7 +542,7 @@ sandbox_special <- function(root) {
   hits <- vapply(seq_along(ends), function(i) {
     if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
   }, character(1))
-  Encoding(hits) <- "UTF-8"
+  if (!ag_c_locale()) Encoding(hits) <- "UTF-8"
   pre <- paste0(sub("/+$", "", root), "/")
   hits <- hits[startsWith(hits, pre)]
   substring(hits, nchar(pre) + 1L)
@@ -671,7 +671,9 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
   # Each existing step must resolve inside the root, so a link cannot lead out.
   # A link that leads nowhere is refused too: a write through it would make
   # its target, wherever that is.
+  # The file system knows a name by its bytes; the messages show it as text.
   cur <- root
+  parts <- ag_native_names(parts)
   for (p in parts) {
     cur <- file.path(cur, p)
     link <- ag_readlink(cur)
@@ -794,9 +796,9 @@ sandbox_without_git <- function(sb, nested, code) {
 #' commit) that the base commit does not hold that way.
 #' @noRd
 sandbox_new_gitlinks <- function(sb) {
-  out <- ag_git_z(c("-C", sb$root, "diff", "--cached", "--raw", "-z", "--no-renames",
-                    "--no-abbrev", "HEAD"),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  out <- sandbox_git_z(c("-C", sb$root, "diff", "--cached", "--raw", "-z", "--no-renames",
+                         "--no-abbrev", "HEAD"),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   odd <- seq_along(out) %% 2L == 1L
   meta <- out[odd]
   path <- out[!odd]
@@ -904,7 +906,7 @@ sandbox_drop_unreadable <- function(sb) {
   ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
            "--ignore-unmatch", "--", closed), git_dir = sb$base_dir, work_tree = sb$root)
   ag_unlink(file.path(sb$root, closed), aside = dirname(sb$root))
-  based <- ag_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
+  based <- sandbox_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
   kept <- intersect(closed, based)
   if (length(kept)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
@@ -922,14 +924,14 @@ sandbox_drop_unreadable <- function(sb) {
 #' read then, and the result is empty with the attribute `flood`.
 #' @noRd
 sandbox_ignored_text <- function(sb) {
-  cand <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                     "--exclude-per-directory=.gitignore"),
-                   git_dir = sb$base_dir, work_tree = sb$root)
+  cand <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                          "--exclude-per-directory=.gitignore"),
+                        git_dir = sb$base_dir, work_tree = sb$root)
   cand <- cand[nzchar(cand) & !endsWith(cand, "/")]
   if (!length(cand)) return(character(0))
-  left <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                     paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
-                   git_dir = sb$base_dir, work_tree = sb$root)
+  left <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                          paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                        git_dir = sb$base_dir, work_tree = sb$root)
   cand <- setdiff(cand, left)
   full <- file.path(sb$root, cand)
   link <- ag_readlink(full)
@@ -940,22 +942,22 @@ sandbox_ignored_text <- function(sb) {
                      warning = function(w) as.raw(0L))
     !any(head == as.raw(0L))
   }, logical(1), USE.NAMES = FALSE)
-  sort(cand[text], method = "radix")
+  audit_sort(cand[text])
 }
 
 #' The new files in the index that a `.gitignore` covers: those
 #' sandbox_add_ignored() put there, so the diff holds them.
 #' @noRd
 sandbox_ignored_included <- function(sb) {
-  inc <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--cached", "--ignored",
-                    "--exclude-per-directory=.gitignore"),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  inc <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--cached", "--ignored",
+                         "--exclude-per-directory=.gitignore"),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   inc <- inc[nzchar(inc)]
   if (!length(inc)) return(character(0))
-  added <- ag_git_z(c("-C", sb$root, "diff", "--cached", "-z", "--name-only", "--no-renames",
-                      "--diff-filter=A", "HEAD"),
-                    git_dir = sb$base_dir, work_tree = sb$root)
-  sort(intersect(inc, added), method = "radix")
+  added <- sandbox_git_z(c("-C", sb$root, "diff", "--cached", "-z", "--name-only", "--no-renames",
+                           "--diff-filter=A", "HEAD"),
+                         git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(intersect(inc, added))
 }
 
 #' With `sb$ignored_into_diff` (a list of `max_files` and `max_bytes`, set
@@ -999,6 +1001,11 @@ ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
   out
 }
 
+#' ag_git_z() for names the sandbox opens, removes or compares with those it
+#' lists: as the file system has them (ag_native_names()).
+#' @noRd
+sandbox_git_z <- function(...) ag_native_names(ag_git_z(...))
+
 #' Files in the workspace that are not in the base commit and that an ignore
 #' rule keeps out of `git add -A`, so out of sandbox_diff(): by default those
 #' a `.gitignore` in the workspace covers, whether the repository's own or
@@ -1009,18 +1016,18 @@ ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
 #' @noRd
 sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
   if (!is.null(paths)) {
-    paths <- sub("/+$", "", paths[nzchar(paths)])
+    paths <- sub("/+$", "", ag_native_names(paths[nzchar(paths)]))
     if (!length(paths)) return(character(0))
   }
   # The index must hold what `git add -A` takes, or a new file that is not
   # ignored would be listed here as well.
   sandbox_add_all(sb)
-  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
-                    "--exclude-per-directory=.gitignore",
-                    if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
-                    if (length(paths)) c("--", paths)),
-                  git_dir = sb$base_dir, work_tree = sb$root)
-  sort(out[nzchar(out)], method = "radix")
+  out <- sandbox_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
+                         "--exclude-per-directory=.gitignore",
+                         if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
+                         if (length(paths)) c("--", paths)),
+                       git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(out[nzchar(out)])
 }
 
 #' Every new file the last diff() left out: those a `.gitignore` in the
@@ -1030,11 +1037,11 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
 #' leaves out.
 #' @noRd
 sandbox_left_out <- function(sb, harness = FALSE) {
-  out <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                    if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
-                    paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
-                  git_dir = sb$base_dir, work_tree = sb$root)
-  sort(out[nzchar(out)], method = "radix")
+  out <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                         if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
+                         paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                       git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(out[nzchar(out)])
 }
 
 #' Is there a link at each of `paths`?
@@ -1152,13 +1159,14 @@ sandbox_without <- function(sb, paths, code) {
 #' @noRd
 sandbox_changed <- function(sb, paths, leftovers = FALSE) {
   none <- data.frame(status = character(0), path = character(0), stringsAsFactors = FALSE)
-  paths <- sub("/+$", "", paths[nzchar(paths)])
+  # One form for all: a pattern cannot be matched on names of both kinds.
+  paths <- sub("/+$", "", ag_native_names(paths[nzchar(paths)]))
   if (!length(paths)) return(none)
   sandbox_add_all(sb)
   # -z gives status and path as separate fields, the path as it is on disk.
-  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
-                    "--name-status", "--no-renames", "HEAD", "--", paths),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  out <- sandbox_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
+                         "--name-status", "--no-renames", "HEAD", "--", paths),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   odd <- seq_along(out) %% 2L == 1L
   status <- substr(out[odd], 1L, 1L)
   path <- out[!odd]
@@ -1603,7 +1611,7 @@ ag_toy_repo <- function(files, dir = tempfile("ag-toy-")) {
   for (f in names(files)) {
     p <- file.path(dir, f)
     dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
-    writeBin(charToRaw(enc2utf8(files[[f]])), p)
+    writeBin(charToRaw(ag_enc2utf8(files[[f]])), p)
   }
   ag_git(c("-C", dir, "init", "--quiet"))
   # Forced: a file the repository's own .gitignore covers is still one of

@@ -724,7 +724,7 @@ hr_experiment_read <- function(dir) {
   }
   out <- if (!length(rows)) empty else {
     cols <- unique(c(base, unlist(lapply(rows, names))))
-    df <- as.data.frame(lapply(stats::setNames(cols, cols), function(cn) {
+    df <- lapply(stats::setNames(cols, cols), function(cn) {
       v <- lapply(rows, function(r) {
         x <- r[[cn]]
         if (is.null(x) || length(x) != 1L) NA else x
@@ -736,7 +736,9 @@ hr_experiment_read <- function(dir) {
       if (all(types %in% "logical")) return(as.logical(unlist(v)))
       if (all(types %in% c("integer", "numeric"))) return(as.numeric(unlist(v)))
       vapply(v, function(x) if (is.na(x)[1]) NA_character_ else as.character(x), character(1))
-    }), stringsAsFactors = FALSE, check.names = FALSE)
+    })
+    # Not as.data.frame(): in a C locale it writes a column's name in codes.
+    df <- structure(df, class = "data.frame", row.names = .set_row_names(length(rows)))
     df$seed <- as.integer(df$seed)
     df$correct <- as.logical(df$correct)
     df
@@ -1394,7 +1396,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   done <- file.path(dir, "results.jsonl")
   mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),
                                       file.exists(done) && file.size(done) > 0)
-  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE,
+  write_text_atomic(as.character(jsonlite::toJSON(label_utf8_deep(mf), auto_unbox = TRUE, pretty = TRUE,
                                                   digits = NA)), f)
   invisible(mf)
 }
@@ -1462,14 +1464,16 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
     d <- hr_config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
-  list(free = as.character(attr(runner, "details_free", exact = TRUE)),
-       arm_settings = settings,
-       runner = if (is.list(details)) exp_plain(details) else list(),
-       budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
-       reruns = as.list(as.character(reruns)),
-       harnessr = as.character(utils::packageVersion("harnessr")),
-       r = as.character(getRversion()),
-       options = hr_options_changed())
+  # Marked as UTF-8, to compare with what experiment.json gives back.
+  label_utf8_deep(list(
+    free = as.character(attr(runner, "details_free", exact = TRUE)),
+    arm_settings = settings,
+    runner = if (is.list(details)) exp_plain(details) else list(),
+    budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
+    reruns = as.list(as.character(reruns)),
+    harnessr = as.character(utils::packageVersion("harnessr")),
+    r = as.character(getRversion()),
+    options = hr_options_changed()))
 }
 
 #' A named list as single strings. A client becomes three entries, its
@@ -1758,8 +1762,9 @@ exp_spent_so_far <- function(run_dir, absent = 0) {
 exp_append <- function(path, rec) {
   # A string with a byte that is not UTF-8 (tool output in an error message,
   # say) would cut the line at that byte and lose the record, and with it
-  # what the run spent; the byte is replaced first.
-  line <- jsonlite::toJSON(repair_utf8_deep(rec), auto_unbox = TRUE, null = "null", na = "null",
+  # what the run spent; the byte is replaced first. Text with no encoding
+  # mark is marked: in a C locale toJSON() would write codes such as <c3>.
+  line <- jsonlite::toJSON(label_utf8_deep(repair_utf8_deep(rec)), auto_unbox = TRUE, null = "null", na = "null",
                            digits = NA)
   line <- repair_utf8(keep_utf8(line))
   size <- file.size(path)

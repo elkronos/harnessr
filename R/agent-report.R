@@ -85,10 +85,10 @@ ag_report <- function(result, path = NULL, mask = TRUE) {
   # table the run's own page has, and a resumed run's covers the whole run.
   if (is.null(result$decisions)) result$decisions <- ag_report_decisions(segs)
   if (length(segs) > 1L) result$trace_segments <- ag_report_segments(segs)
-  summary <- ag_report_summary(result, mask = mask)
+  summary <- ag_report_summary(ag_marked(result), mask = mask)
   html <- sub("<main>", paste0("<main>\n", summary), body, fixed = TRUE)
   if (identical(html, body)) html <- sub("<body>", paste0("<body>\n", summary), body, fixed = TRUE)
-  writeLines(enc2utf8(html), path, useBytes = TRUE)
+  writeLines(ag_enc2utf8(html), path, useBytes = TRUE)
   invisible(path)
 }
 

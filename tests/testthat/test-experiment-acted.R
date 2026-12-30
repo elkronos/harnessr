@@ -105,3 +105,25 @@ test_that("the task reminder matters only when a compaction restates constraints
                  choices = c("clear_tool_outputs", "restate_constraints"))
   expect_true(acted())
 })
+
+test_that("a setting is never called unused on the word of the runs that could be read", {
+  arms <- acted_arms(fresh = hr_config("automated", repair.strategy = "fresh"))
+  ex <- acted_experiment(arms, fails = FALSE)
+  lose <- function(arm, task) {
+    unlink(file.path(ex$run_dir[ex$arm == arm & ex$task == task], "trace.json"), expand = FALSE)
+  }
+  lose("fresh", "t2")
+  rpt <- acted_report(ex)
+  expect_identical(rpt$acted$result, "cannot tell")
+  expect_identical(c(rpt$acted$runs, rpt$acted$reference_runs), c(2L, 3L))
+  expect_false(rpt$comparisons$never_acted[rpt$comparisons$arm == "fresh"])
+  expect_false(any(grepl("Never acted", rpt$notes)))
+  # The same when it is a run of the reference that cannot be read.
+  ex <- acted_experiment(arms, fails = FALSE)
+  lose("ref", "t1")
+  expect_identical(acted_report(ex)$acted$result, "cannot tell")
+  # One run in which it acted is enough to say so.
+  ex <- acted_experiment(arms)
+  lose("fresh", "t2")
+  expect_identical(acted_report(ex)$acted$result, "acted")
+})

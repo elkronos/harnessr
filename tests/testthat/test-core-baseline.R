@@ -223,3 +223,23 @@ test_that("the ranker is reproducible, batches its refits and checks seed_n", {
   expect_error(hr_baseline_ranker(texts, labels, seed_n = c(0, 1)), class = "gr_bad_setting")
   expect_error(hr_baseline_ranker(texts, labels + 1), class = "gr_bad_setting")
 })
+
+test_that("the terms of accented text do not depend on the session's locale", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9, 0x74, 0x75, 0x64, 0x65)))
+  latin <- rawToChar(as.raw(c(0xe9, 0x74, 0x75, 0x64, 0x65)))
+  Encoding(latin) <- "latin1"
+  texts <- c("\u00c9TUDE one", "\u00e9tude two", paste(bare, "three"), latin)
+  Encoding(texts[3]) <- "unknown"
+  want <- "\u00e9tude"
+  here <- hr_tfidf(texts, min_df = 2)
+  expect_identical(enc2utf8(colnames(here)), want)
+  in_c <- withr::with_locale(c(LC_CTYPE = "C"), {
+    m <- hr_tfidf(texts, min_df = 2)
+    list(terms = colnames(m), m = unname(m[, 1]),
+         stray = harnessr:::baseline_tokens(rawToChar(as.raw(c(0x61, 0xe9, 0x62))))[[1]])
+  })
+  expect_identical(lapply(in_c$terms, charToRaw), list(charToRaw(want)))
+  expect_identical(in_c$m, unname(here[, 1]))
+  # A byte that is no UTF-8 parts two words, as it does elsewhere.
+  expect_identical(in_c$stray, c("a", "b"))
+})

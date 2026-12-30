@@ -189,3 +189,15 @@ test_that("`recent` and `budget` past the integer range are taken", {
   expect_error(hr_context_apply("clear_tool_outputs", m, 5000, recent = -1),
                class = "gr_bad_setting")
 })
+
+test_that("in a C locale a call is told by its path and arguments as they are, marked as UTF-8 or not", {
+  marked <- enc2utf8("{\"path\":\"caf\u00e9.R\",\"new\":\"\u00e9\"}")
+  bare <- rawToChar(charToRaw(marked))
+  key <- function(json) harnessr:::context_call_key(list(name = "edit", arguments = json))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), list(key(bare), key(marked)))
+  for (k in got) {
+    expect_identical(charToRaw(k$path), charToRaw(enc2utf8("caf\u00e9.R")))
+    expect_false(grepl("<c3>", k$sig, fixed = TRUE))
+  }
+  expect_identical(charToRaw(got[[1]]$sig), charToRaw(got[[2]]$sig))
+})

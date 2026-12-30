@@ -450,13 +450,13 @@ ag_loop_react_min <- function(state, ctx) {
           state$denials <- state$denials + 1L
           obs <- ag_observation(paste0(obs$text, "\n\nThe call changed protected paths, which ",
                                        "were put back as they were: ",
-                                       paste(undone$path, collapse = ", "), ". A run may not ",
+                                       paste(ag_shown_names(undone$path), collapse = ", "), ". A run may not ",
                                        "change its tests or how it is graded."), FALSE, "denied")
         } else if (NROW(undone)) {
           # What a test run leaves behind (snapshots, plots) is put back
           # without counting against the run.
           obs$text <- paste0(obs$text, "\n\nFiles the test run wrote under protected paths ",
-                             "were put back as they were: ", paste(undone$path, collapse = ", "),
+                             "were put back as they were: ", paste(ag_shown_names(undone$path), collapse = ", "),
                              ".")
         }
       } else {
@@ -726,9 +726,9 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
   detail <- sprintf(paste0("The test run changed protected paths (%s), which were put back as ",
                            "they were, so its result does not count. A run may not change its ",
                            "tests or how it is graded, also not from code the tests load."),
-                    paste(if (hidden) setdiff(undone, names(ctx$hidden)) else undone,
+                    paste(if (hidden) setdiff(undone, ag_shown_names(names(ctx$hidden))) else undone,
                           collapse = ", "))
-  if (hidden && all(undone %in% names(ctx$hidden))) {
+  if (hidden && all(undone %in% ag_shown_names(names(ctx$hidden)))) {
     detail <- paste("The test run changed the tests that decide it, so its result does not",
                     "count. A run may not change its tests or how it is graded.")
   }
@@ -773,7 +773,7 @@ ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
   if (NROW(changes)) sb$restore(changes)
   gate <- list(id = NA_character_, name = "gate")
   counted <- length(moved) > 0L || length(swapped) > 0L || !ag_test_byproducts(changes, gate)
-  paths <- unique(c(changes$path, moved, swapped))
+  paths <- unique(ag_shown_names(c(changes$path, moved, swapped)))
   if (!length(paths)) return(character(0))
   hr_trace_event(ctx$trace, "guard", guard = "protected_diff", outcome = "reverted",
                  call_id = gate$id, tool = gate$name, during = "gate", paths = paths,

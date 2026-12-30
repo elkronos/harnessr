@@ -98,3 +98,14 @@ test_that("a host with a trailing dot is held to the address that was checked", 
   expect_identical(seen$url, "http://start.example:8080/ok")
   expect_identical(seen$resolve, "start.example:8080:93.184.216.34")
 })
+
+test_that("in a C locale what a UTF-16 file cannot say becomes U+FFFD, not its code", {
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f, expand = FALSE))
+  # A byte-order mark, "a", half of a pair, "b".
+  writeBin(as.raw(c(0xff, 0xfe, 0x61, 0x00, 0x00, 0xdc, 0x62, 0x00)), f)
+  here <- harnessr:::read_text_snapshot(f)$bytes
+  there <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::read_text_snapshot(f)$bytes)
+  expect_identical(there, here)
+  expect_false(grepl("<U+", rawToChar(there), fixed = TRUE, useBytes = TRUE))
+})

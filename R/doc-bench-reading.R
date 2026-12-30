@@ -193,9 +193,8 @@ gr_reading_set_write <- function(set, dir) {
   }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   path <- file.path(dir, sprintf("%s-%s.json", set$name, set$version))
-  txt <- jsonlite::toJSON(unclass(set), auto_unbox = TRUE, pretty = TRUE, null = "null",
-                          digits = NA)
-  writeLines(enc2utf8(as.character(txt)), path, useBytes = TRUE)
+  # as_json() reads text with no encoding mark as UTF-8, in every locale.
+  writeLines(enc2utf8(as.character(as_json(unclass(set)))), path, useBytes = TRUE)
   path
 }
 

@@ -275,7 +275,8 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
              max_times = nodes[[n]]$max_times, at_limit = nodes[[n]]$at_limit,
              wait_for = nodes[[n]]$wait_for, input = nodes[[n]]$input,
              when = if (!is.null(nodes[[n]]$when)) {
-               fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE)
+               fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE,
+                              visited = fp_visit(nodes[[n]]$when, parts = FALSE))
              }), if (isTRUE(nodes[[n]]$named)) list(named = TRUE))
     }),
     max_usd = max_usd, version = version))

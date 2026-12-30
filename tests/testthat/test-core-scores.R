@@ -448,3 +448,10 @@ test_that("a line of spaces is skipped as an empty row, and a short row names it
   e <- tryCatch(hr_scores_read(f), hr_bad_scores = function(e) e)
   expect_identical(e$problems$reason, "The row has 1 cell; the header has 3.")
 })
+
+test_that("a column with no encoding mark is hashed the same in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  d <- data.frame(a = bare, stringsAsFactors = FALSE)
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::scores_hashed_columns(d, "a"))
+  expect_identical(hr_hash(got), hr_hash(harnessr:::scores_hashed_columns(d, "a")))
+})

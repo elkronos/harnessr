@@ -168,3 +168,17 @@ test_that("mask_secrets_walk() scans each distinct string once", {
   harnessr:::mask_secrets_walk(x)
   expect_identical(calls, 1L)
 })
+
+test_that("in a C locale a secret that is not ASCII is found in the decoded JSON text of a call", {
+  guard_on()
+  secret <- rawToChar(charToRaw(enc2utf8("not/a/real/k\u00e9y-0123456789")))
+  args <- paste0("{\"q\":\"", gsub("/", "\\/", secret, fixed = TRUE, useBytes = TRUE), "\"}")
+  Encoding(args) <- "unknown"
+  msgs <- list(list(role = "assistant", content = "",
+                    tool_calls = list(list(id = "a", name = "find", arguments = args))))
+  withr::local_envvar(DEPLOY_TOKEN = secret)
+  err <- withr::with_locale(c(LC_CTYPE = "C"), {
+    tryCatch(harnessr:::outbound_secret_check(msgs), error = function(e) class(e))
+  })
+  expect_true("hr_secret_outbound" %in% err)
+})

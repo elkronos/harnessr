@@ -164,7 +164,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   short <- rapply(settings, function(x) {
     vapply(x, function(v) isTRUE(all.equal(v, round(v, 4))), logical(1))
   }, classes = "numeric", how = "unlist")
-  listed <- jsonlite::toJSON(settings, auto_unbox = TRUE,
+  listed <- jsonlite::toJSON(label_utf8_deep(settings), auto_unbox = TRUE,
                              digits = if (all(as.logical(unlist(short)))) 4 else NA)
   msgs <- list(
     list(role = "system", content = paste(

@@ -139,3 +139,19 @@ test_that("tags travel from a specification to its task, and are checked", {
   expect_error(ag_task_set(list(bad), "tiny"), class = "gr_bad_setting")
   expect_error(ag_task(tempdir(), "x", tags = NA_character_), class = "gr_bad_setting")
 })
+
+test_that("a task set with no encoding mark on its text keeps the text and version in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  make <- function() {
+    s <- tiny_spec()
+    s$prompt <- bare
+    s$source <- list(note = bare)
+    ag_task_set(list(s), "tiny")
+  }
+  here <- make()
+  dir <- withr::local_tempdir()
+  back <- withr::with_locale(c(LC_CTYPE = "C"), ag_task_set_read(ag_task_set_write(make(), dir)))
+  expect_identical(charToRaw(back$specs[[1]]$prompt), charToRaw(bare))
+  expect_identical(charToRaw(back$specs[[1]]$source$note), charToRaw(bare))
+  expect_identical(back$version, here$version)
+})

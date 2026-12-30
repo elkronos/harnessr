@@ -425,3 +425,42 @@ test_that("equal spend keeps its interval when the correct answers picked nothin
   r <- quiet_report(scripted_study(same), "a", compare_at = "usd")$matched
   expect_true(r$gold_picked && is.na(r$lower))
 })
+
+# Two arms that differ on some seeds of some tasks; `more` tasks have no
+# score, and `cluster` gives each task's cluster.
+uneven_study <- function(n = 12, more = 0, cluster = NULL) {
+  tasks <- lapply(seq_len(n + more), function(i) {
+    c(list(i = i), if (!is.null(cluster)) list(cluster = cluster[i]))
+  })
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = if (task$i > n) NA else (task$i + (arm$name == "b") * seed) %% 3 > 0)
+  }
+  hr_experiment(list(a = list(name = "a"), b = list(name = "b")),
+                stats::setNames(tasks, paste0("t", seq_along(tasks))), runner,
+                withr::local_tempdir(.local_envir = parent.frame()), seeds = 1:5)
+}
+
+test_that("tasks with no score do not make the design look larger", {
+  few <- quiet_report(uneven_study(), "a", margin = 0.3)$comparisons
+  more <- quiet_report(uneven_study(more = 36), "a", margin = 0.3)
+  expect_identical(more$report$n_items, 12L)
+  expect_equal(more$comparisons[names(few)], few)
+  # The clusters are those of the scored tasks, too.
+  cl <- paste0("r", c(rep(1:6, each = 2), 7:42))
+  few <- quiet_report(uneven_study(cluster = cl), "a", icc = 0.1)$comparisons
+  more <- quiet_report(uneven_study(more = 36, cluster = cl), "a", icc = 0.1)$comparisons
+  expect_equal(more, few)
+})
+
+test_that("the MDD of a report counts clusters of unequal size", {
+  mdd <- function(cluster) {
+    r <- quiet_report(uneven_study(cluster = cluster), "a", icc = 0.2)$comparisons
+    c(r$mdd, r$diff_var)
+  }
+  uneven <- mdd(paste0("r", c(rep(1, 6), 2:7)))
+  sizes <- c(6, 1, 1, 1, 1, 1, 1)
+  cv <- sqrt(mean((sizes - mean(sizes))^2)) / mean(sizes)
+  expect_equal(uneven[1], hr_mdd(12, n_clusters = 7, icc = 0.2, p_disc = uneven[2], cv = cv)$mdd)
+  even <- mdd(paste0("r", rep(1:6, each = 2)))
+  expect_identical(even[1], hr_mdd(12, n_clusters = 6, icc = 0.2, p_disc = even[2])$mdd)
+})

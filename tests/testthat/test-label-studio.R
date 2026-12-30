@@ -408,3 +408,9 @@ test_that("an empty export gives an empty table", {
   expect_identical(nrow(s), 0L)
   expect_identical(attr(s, "source_sha256"), digest::digest(file = path, algo = "sha256"))
 })
+
+test_that("a rater's id and the key are hashed the same in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ls_hmac(bare, harnessr:::ls_key(bare)))
+  expect_identical(got, digest::hmac(charToRaw(bare), charToRaw(bare), algo = "sha256", serialize = FALSE))
+})

@@ -12,15 +12,16 @@
 #' Lower-cased runs of letters and digits, one character vector per text.
 #'
 #' Bytes that are not valid UTF-8 become spaces rather than stopping the
-#' regex; missing texts become empty documents.
+#' regex; missing texts become empty documents. The encoding and the case
+#' are read the same way in every locale, so the terms are too.
 #' @noRd
 baseline_tokens <- function(texts) {
-  x <- enc2utf8(as.character(texts))
+  x <- readable_utf8(texts)
   x[is.na(x)] <- ""
   bad <- !validUTF8(x)
   if (any(bad)) x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = " ")
   x[is.na(x)] <- ""
-  x <- tolower(x)
+  x <- fold_answer_case(x)
   regmatches(x, gregexpr("[\\p{L}\\p{N}]+", x, perl = TRUE))
 }
 
