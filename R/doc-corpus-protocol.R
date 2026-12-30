@@ -38,7 +38,8 @@
 #' @param fields A [gr_fields()] schema: what to extract from an included
 #'   document.
 #' @param outline The write-up, as a named character vector: names are section
-#'   headings, values say what that section has to cover.
+#'   headings, values say what that section has to cover. A heading with a
+#'   blank value is its own description, as an unnamed heading is.
 #' @param recipe The reading pipeline to default to, as in [gr_extract()].
 #' @param description One line, for [gr_protocols()].
 #' @param search A [gr_search()]: how the search was run. Optional, and kept
@@ -95,7 +96,7 @@ gr_protocol <- function(name, question = NULL, include = NULL, exclude = NULL,
     include = criteria_vector(include, "include"),
     exclude = criteria_vector(exclude, "exclude"),
     fields = fields,
-    outline = outline_vector(outline, warn = TRUE),
+    outline = outline_vector(outline, protocol = TRUE),
     recipe = recipe,
     description = as_chr1(description)
   )
@@ -328,19 +329,22 @@ criteria_vector <- function(x, what) {
 #' perfectly good outline and demanding names for it is bureaucracy.
 #'
 #' A heading is how a section is told apart, in a saved protocol and in the
-#' claims gr_outline() assigns to each, and `warn = TRUE` (a protocol being
-#' built) says when one is used twice.
+#' claims gr_outline() assigns to each, and `protocol = TRUE` (a protocol being
+#' built) says when one is used twice. It also keeps a heading given a blank
+#' brief, with the heading as its brief: the section was dropped with nothing
+#' said. gr_synthesise() drops such a heading, as its help says.
 #' @noRd
-outline_vector <- function(x, warn = FALSE) {
+outline_vector <- function(x, protocol = FALSE) {
   if (is.null(x) || !length(x)) return(character(0))
   v <- vapply(x, as_chr1, character(1), USE.NAMES = FALSE)
   nms <- names(x)
   if (is.null(nms)) nms <- rep("", length(v))
   nms[!nzchar(trimws(nms))] <- v[!nzchar(trimws(nms))]
+  if (protocol) v[!nzchar(trimws(v))] <- nms[!nzchar(trimws(v))]
   keep <- nzchar(trimws(v))
   out <- stats::setNames(unname(v[keep]), nms[keep])
   dup <- unique(names(out)[duplicated(names(out))])
-  if (warn && length(dup)) {
+  if (protocol && length(dup)) {
     gr_warn(sprintf(paste0("The outline has %s more than once. Sections are told apart by ",
                            "heading, so give each its own."),
                     paste(sprintf("'%s'", dup), collapse = ", ")), class = "gr_duplicate_heading")

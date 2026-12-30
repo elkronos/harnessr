@@ -263,3 +263,13 @@ test_that("the placeholder guard does not refuse a real protocol that says REPLA
                    fields = gr_fields(x = "Anything at all"))
   expect_error(harnessr:::check_protocol_edited(q), class = "gr_protocol_unedited")
 })
+
+test_that("a protocol keeps a section whose description is blank", {
+  p <- gr_protocol("p", question = "q", outline = c(Methods = "", Findings = "x", Limits = NA))
+  expect_identical(p$outline, c(Methods = "Methods", Findings = "x", Limits = "Limits"))
+  # Nothing to call it by, so nothing to keep.
+  expect_identical(gr_protocol("p", question = "q", outline = c("", "Findings"))$outline,
+                   c(Findings = "Findings"))
+  # A write-up given its outline directly leaves such a section out, as its help says.
+  expect_identical(harnessr:::outline_vector(c(Methods = "", Findings = "x")), c(Findings = "x"))
+})
