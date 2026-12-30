@@ -73,11 +73,14 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
     gr_abort("`proposal` must come from hr_propose(), or be NULL.", class = "gr_bad_setting")
   }
   paths <- names(files)
-  bad <- paths[grepl("^(/|~|[A-Za-z]:)", paths) | grepl("(^|/)\\.\\.(/|$)", paths)]
+  # A backslash separates folders on Windows as a slash does, so both are read
+  # as one, on every system; elsewhere it may be part of a name.
+  bad <- paths[grepl("^([/\\\\]|~|[A-Za-z]:)", paths) | grepl("(^|[/\\\\])\\.\\.([/\\\\]|$)", paths)]
   if (length(bad)) {
     gr_abort(sprintf("A path must stay inside the repository: %s.", paste(bad, collapse = ", ")),
              class = "gr_bad_setting")
   }
+  if (.Platform$OS.type == "windows") names(files) <- paths <- gsub("\\", "/", paths, fixed = TRUE)
   if (kind == "tool") {
     if (!allow_tools) {
       gr_abort(paste("Tool drafts are off: they are written only when the run configuration's",

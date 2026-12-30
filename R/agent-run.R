@@ -133,7 +133,9 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
       # An empty file is a file: test fixtures often hold empty markers.
       all(vapply(hidden, function(v) is.character(v) && length(v) == 1L && !is.na(v),
                  logical(1))) &&
-      !any(grepl("(^/|^~|^[A-Za-z]:|(^|/)\\.\\.(/|$)|(^|/)\\.git(/|$))", names(hidden)))
+      !any(grepl("(^/|^~|^[A-Za-z]:|(^|/)\\.\\.(/|$)|(^|/)\\.git(/|$))",
+                 # A backslash separates folders on Windows.
+                 gsub("\\", "/", names(hidden), fixed = TRUE)))
     if (!ok) {
       ag_abort(paste0("`hidden` must be a named list of file contents, each name a relative ",
                       "path inside the repository."), "gr_bad_setting")

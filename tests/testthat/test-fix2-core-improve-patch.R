@@ -247,3 +247,15 @@ test_that("a file may take the place of a folder, and a folder of a file, in one
                "under a file", class = "gr_bad_setting")
   expect_false(any(file.exists(file.path(drafts, c("r5.patch", "r6.patch")))))
 })
+
+test_that("a path may not leave the repository by backslashes either", {
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  for (p in c("..\\..\\target.txt", "R\\..\\..\\target.txt", "R/..\\../target.txt", "R\\..",
+              "\\target.txt", "\\\\server\\share\\target.txt", "~\\target.txt")) {
+    expect_error(hr_draft_patch(stats::setNames(list("text\n"), p), repo, drafts, "out", "why"),
+                 "must stay inside the repository", class = "gr_bad_setting", info = p)
+  }
+  expect_false(dir.exists(drafts))
+})

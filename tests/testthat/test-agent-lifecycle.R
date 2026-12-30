@@ -476,3 +476,10 @@ test_that("a preset is the harness's choice, and a store with no text keeps the 
   expect_match(bytes, "n_keys", fixed = TRUE)
   expect_false(grepl("safety.sandbox", bytes, fixed = TRUE))
 })
+
+test_that("a hidden file's name may not leave the repository by backslashes", {
+  for (nm in c("..\\..\\x.R", "tests\\..\\..\\x.R", "\\x.R", "\\\\server\\x.R", "a\\.git\\config")) {
+    expect_error(ag_task(".", "p", hidden = stats::setNames(list("x"), nm)), "relative path",
+                 class = "gr_bad_setting", info = nm)
+  }
+})
