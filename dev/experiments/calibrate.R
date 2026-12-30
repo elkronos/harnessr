@@ -15,6 +15,9 @@
 #       [seeds] defaults to 3, the fewest ag_calibrate() proposes from;
 #       [mined], how many mined tasks to use, defaults to 10.
 #
+# The grid runs go to two worker sessions, which load the installed harnessr,
+# not this tree: install the tree first (R CMD INSTALL .).
+#
 # Results: dev/experiments/runs/calibrate-<model>/ (git-ignored). Run it
 # again with the same arguments to resume after an interruption.
 
@@ -32,6 +35,19 @@ n_mined <- if (!dry && length(args) >= 5L) as.integer(args[5]) else 10L
 if (!dry && (!is.finite(max_usd) || max_usd <= 0 || max_usd > 40)) {
   stop("max_usd must be above 0 and at most 40 (the calibration budget).", call. = FALSE)
 }
+
+# A function that registers the price of the model, for this session and for
+# each worker, which knows no model registered here. It holds `entry` and
+# nothing else, and never the key.
+register_price <- function(entry) {
+  force(entry)
+  function() {
+    do.call(harnessr::hr_register_model, entry)
+    harnessr::hr_options(list(allow_unpriced = FALSE))
+    invisible(NULL)
+  }
+}
+worker_setup <- NULL
 
 grid <- data.frame(tools.catalog = c("bash_only", "bash_plus_atomic"),
                    repair.rounds = c(3L, 1L), stringsAsFactors = FALSE)
@@ -66,8 +82,8 @@ if (dry) {
   p <- prices[[model]]
   if (is.null(p)) stop("No price is recorded here for ", model, "; add it to `prices`.",
                        call. = FALSE)
-  do.call(hr_register_model, c(list(id = model, max_output = 8192L), p))
-  hr_options(list(allow_unpriced = FALSE))
+  worker_setup <- register_price(c(list(id = model, max_output = 8192L), p))
+  worker_setup()
   ws <- Sys.getenv("ANTHROPIC_WORKSPACE_ID")
   client <- hr_client(model = model, api = "messages", api_key = Sys.getenv("ANTHROPIC_API_KEY"),
                       headers = if (nzchar(ws)) c("anthropic-workspace-id" = ws))
@@ -87,7 +103,7 @@ dir <- file.path("dev", "experiments", "runs",
                  paste0("calibrate-", if (dry) "dry-run" else model))
 cal <- ag_calibrate(client, model, tasks, grid = grid, dir = dir, max_usd = max_usd,
                     base = base, seeds = seeds, sandbox = sandbox,
-                    workers = if (dry) 1L else 2L)
+                    workers = if (dry) 1L else 2L, worker_setup = worker_setup)
 print(cal)
 if (!is.null(cal$report)) {
   print(cal$report)
