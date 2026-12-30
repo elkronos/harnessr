@@ -9,7 +9,6 @@
 """The grouping is the review's argument, so group by what the claims are ABOUT -- a shared "","
 """population, a shared measure, a shared disagreement -- not by the order they are listed "","
 """Argue the claims. Do not walk through the studies one at a time -- the claims are the "","
-"""written, attached to the same claim -- do not add one, remove one, renumber one, or move one "","
 """one; name that criterion. If the excerpt does not settle the decision, answer 'unclear' -- "","
 """guess at findings. Write prose for the section only -- no heading, no preamble, no closing "","
 "- name: ""dashes: no em dashes, en dashes or ' -- '"""

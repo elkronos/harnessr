@@ -290,6 +290,10 @@ test_that("a length past the integer range is too long for the window, not dropp
                                  "No length fits", class = "gr_bad_setting"))
   expect_length(cl$calls(), 0L)
   probe <- function(lengths) hr_probe_window(cl, "probe-test", max_usd = 1, lengths = lengths)
-  expect_no_warning(huge <- probe(c(300, 3e9)))
-  expect_identical(huge, probe(c(300, 1e6)))
+  # Said to be left out, as any length too long is, with no word of a coercion.
+  said <- testthat::capture_warnings(huge <- probe(c(300, 3e9)))
+  expect_length(said, 1L)
+  expect_match(said, "Not probed.*: 3000000000 tokens")
+  expect_warning(long <- probe(c(300, 1e6)), class = "hr_probe_lengths_skipped")
+  expect_identical(huge, long)
 })
