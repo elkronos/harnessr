@@ -97,9 +97,10 @@ print.hr_tool_fn <- function(x, ...) {
 #'   or `NULL` (the default) for the session's, as in [hr_call()], which also
 #'   drops it for a model that takes none.
 #' @param continue_cut Whether to ask once for the rest of a reply that was
-#'   cut off at the output cap, and return the two joined, also when the
-#'   model calls a tool before it goes on. `FALSE` by default: the loop stops
-#'   with `"cut_off"`.
+#'   cut off at the output cap, and return the two joined. When the
+#'   model calls tools before it is done, what it writes beside each call is
+#'   part of the joined text. `FALSE` by default: the loop stops with
+#'   `"cut_off"`.
 #' @return A list of class `hr_tool_loop`:
 #'   \describe{
 #'     \item{`text`}{The model's last reply, `""` when it gave none. When
@@ -205,12 +206,12 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   stop_reason <- NA_character_
   error <- NA_character_
   # A reply cut off and continued is one reply. `begun` is what the model
-  # wrote of it before `text`, kept over the tool calls it makes on the way.
-  # `asked` is TRUE from the request for the rest until a tool call is made,
-  # and `part` when `text` came with that call and so belongs to `begun` next.
+  # wrote of it before `text`. From the first cut (`joined`) to the end of the
+  # loop, every turn adds to it, with or without a tool call. `asked` is TRUE
+  # from the request for the rest until a tool call is made.
   begun <- ""
+  joined <- FALSE
   asked <- FALSE
-  part <- FALSE
   repeat {
     if (step >= max_steps) {
       stop_reason <- "steps"
@@ -232,8 +233,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       step <- step - is_refused(res)
       break
     }
-    if (part) begun <- paste0(begun, text)
-    part <- FALSE
+    if (joined) begun <- paste0(begun, text)
     text <- as_chr1(res$text, "")
     calls <- res$tool_calls
     msg <- list(role = "assistant", content = text)
@@ -245,6 +245,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       if (cut && continue_cut && !asked) {
         begun <- paste0(begun, text)
         text <- ""
+        joined <- TRUE
         asked <- TRUE
         hr_trace_event(trace, "guard", guard = "truncated", outcome = "continued")
         messages <- c(messages, list(list(role = "user", content = paste(
@@ -256,7 +257,6 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
       if (cut) hr_trace_event(trace, "guard", guard = "truncated", outcome = "stopped")
       break
     }
-    part <- asked
     asked <- FALSE
     for (call in calls) {
       started <- Sys.time()

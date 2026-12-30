@@ -171,3 +171,29 @@ test_that("a loop stopped by a cap returns the text of the last reply", {
   expect_identical(out$stop, "steps")
   expect_identical(out$text, "more")
 })
+
+test_that("a continued reply keeps the text of every tool turn on the way", {
+  run <- function(replies, ...) {
+    n <- 0L
+    cl <- hr_mock_client(function(m, p) replies[[n <<- n + 1L]])
+    hr_tool_loop(cl, ask, add_tool(), model = "mock-model", continue_cut = TRUE, ...)
+  }
+  cut <- function(text) gr_result(TRUE, text, finish_reason = "length")
+  uses <- function(text = "") {
+    gr_result(TRUE, text, tool_calls = list(list(id = "c1", name = "add", arguments = '{"a": 2, "b": 3}')))
+  }
+  out <- run(list(cut("A "), uses("B "), uses("C "), "D"))
+  expect_identical(out$stop, "answered")
+  expect_identical(out$text, "A B C D")
+  expect_identical(run(list(cut("A "), uses(), uses("C "), "D"))$text, "A C D")
+  expect_identical(run(list(cut("A "), uses("B "), uses("C "), uses("D "), "E"))$text, "A B C D E")
+  # The same start stopped by a cap holds the same text.
+  out <- run(list(cut("A "), uses("B "), uses("C ")), max_steps = 3)
+  expect_identical(out$stop, "steps")
+  expect_identical(out$text, "A B C ")
+  # A second cut, two tool turns after the first, is continued as well.
+  out <- run(list(cut("A "), uses("B "), uses("C "), cut("D "), uses("E "), uses("F "), "G"))
+  expect_identical(out$text, "A B C D E F G")
+  # What came before the first cut is not part of the continued reply.
+  expect_identical(run(list(uses("note "), cut("A "), uses("B "), "C"))$text, "A B C")
+})
