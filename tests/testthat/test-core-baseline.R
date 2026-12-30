@@ -249,3 +249,24 @@ test_that("labels in 64-bit integers are read as their values", {
   expect_identical(harnessr:::relevance_labels(as_int64(y)), y)
   expect_identical(levels(harnessr:::baseline_labels(as_int64(c(100000, 7)), 2)), c("100000", "7"))
 })
+
+test_that("a word with decomposed accents is one term, the same as the composed one", {
+  tokens <- harnessr:::baseline_tokens
+  same <- function(apart, whole) {
+    expect_identical(lapply(tokens(apart)[[1]], charToRaw), lapply(whole, charToRaw))
+  }
+  same("E\u0301te\u0301 \u00e9t\u00e9", c("\u00e9t\u00e9", "\u00e9t\u00e9"))
+  # Two accents on one letter, and other scripts.
+  same("Nguye\u0302\u0303n", "nguy\u1ec5n")
+  same("Vie\u0323\u0302t", "vi\u1ec7t")
+  same("\u0438\u0306\u043e\u0434 \u03bb\u03bf\u0301\u03b3\u03bf\u03c2",
+       c("\u0439\u043e\u0434", "\u03bb\u03cc\u03b3\u03bf\u03c2"))
+  # A mark with no composed letter stays in its word; one alone is no term.
+  same("q\u0301a \u0301 b", c("q\u0301a", "b"))
+  same("\u0939\u093f\u0928\u094d\u0926\u0940", "\u0939\u093f\u0928\u094d\u0926\u0940")
+  expect_identical(tokens("COVID-19, plain")[[1]], c("covid", "19", "plain"))
+  m <- hr_tfidf(c("\u00c9t\u00e9", "e\u0301te\u0301 one"), min_df = 2)
+  expect_identical(enc2utf8(colnames(m)), "\u00e9t\u00e9")
+  in_c <- withr::with_locale(c(LC_CTYPE = "C"), tokens("E\u0301te\u0301")[[1]])
+  expect_identical(charToRaw(in_c), charToRaw("\u00e9t\u00e9"))
+})
