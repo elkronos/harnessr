@@ -538,7 +538,11 @@ hr_effort_log <- function(trace) {
   k <- length(log)
   if (k && is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
     # The run ended in the raised stage: settle it from what it recorded.
-    on <- strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    # By the names the state holds, since a name may hold the ", " they are
+    # joined with. A saved state without them has the joined text alone.
+    on <- if (length(st$raised_for)) st$raised_for else {
+      strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    }
     pol <- list(on = on, replies = st$replies)
     fired <- effort_fired(trace, st$from, pol, st$cut_from %||% st$from, st$stage)
     calls <- min(st$calls, attr(fired, "sent"))

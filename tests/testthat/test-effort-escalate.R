@@ -412,3 +412,16 @@ test_that("a raised request that a cap refused is not counted as sent, nor its r
   expect_identical(log$calls, 1L)
   expect_false(log$resolved)
 })
+
+test_that("a trigger whose name holds a comma is settled under its whole name", {
+  pol <- hr_effort_escalate(on = "a, b", replies = c("a, b" = "NOT"))
+  cl <- hr_mock_client("NOT")
+  tr <- hr_trace()
+  for (lab in c("p.a", "p.b")) hr_call(cl, "x", model = ee_model, trace = tr, label = lab, effort = pol)
+  expect_identical(hr_effort_log(tr)$resolved, FALSE)
+  # A saved trace without the names has only their text to go by.
+  assign("raised_for", character(0), envir = get("effort_state", envir = tr))
+  expect_identical(hr_effort_log(tr)$triggers, "a, b")
+  hr_call(cl, "x", model = ee_model, trace = tr, label = "p.c", effort = pol)
+  expect_identical(nrow(hr_effort_log(tr)), 1L)
+})
