@@ -440,3 +440,13 @@ test_that("a lower max_notes holds as soon as it is set", {
   expect_message(ag_notes(mine$dir, max_notes = 1), "3 notes are accepted, above the 1")
   expect_identical(nrow(ag_notes_review(mine)), 3L)
 })
+
+test_that("a damaged settings file of a notes folder is named", {
+  skip_if_no_agent()
+  notes <- ag_notes(notes_dir(), notes_repo())
+  writeLines("{\"accept\": \"per", file.path(notes$dir, "settings.json"))
+  expect_error(ag_notes(notes$dir), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+  expect_error(ag_notes_review(notes), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+  writeLines("3", file.path(notes$dir, "settings.json"))
+  expect_error(ag_notes_review(notes), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+})

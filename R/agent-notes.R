@@ -97,7 +97,7 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
   if (new && is.null(repo)) {
     ag_abort("Give `repo`, the repository the notes are about.", "gr_bad_setting")
   }
-  set <- if (new) list(accept = "person", max_notes = 100) else ag_note_json(f)
+  set <- if (new) list(accept = "person", max_notes = 100) else ag_note_read_settings(f)
   was <- set
   if (!is.null(repo)) {
     if (!ag_is_string(repo) || !dir.exists(repo)) {
@@ -133,6 +133,15 @@ ag_note_json <- function(path) {
   jsonlite::parse_json(ag_bytes_text(readBin(path, "raw", file.size(path))))
 }
 
+#' A file of a notes folder as a list, or an error that names it and says what
+#' to do.
+#' @noRd
+ag_note_read <- function(f, what = "note", mend = "Mend or delete the file.") {
+  x <- tryCatch(ag_note_json(f), error = function(e) NULL)
+  if (is.list(x) && length(x)) return(x)
+  ag_abort(sprintf("The %s '%s' cannot be read. %s", what, f, mend), "gr_bad_setting")
+}
+
 #' The first commits of a repository: the same in every full clone of it.
 #' @noRd
 ag_note_roots <- function(repo) ag_git(c("-C", repo, "rev-list", "--max-parents=0", "HEAD"))
@@ -142,8 +151,11 @@ ag_note_settings <- function(notes) {
   if (!inherits(notes, "ag_notes") || !file.exists(file.path(notes$dir, "settings.json"))) {
     ag_abort("`notes` must come from ag_notes().", "gr_bad_setting")
   }
-  ag_note_json(file.path(notes$dir, "settings.json"))
+  ag_note_read_settings(file.path(notes$dir, "settings.json"))
 }
+
+#' @noRd
+ag_note_read_settings <- function(f) ag_note_read(f, "settings", "Mend the file.")
 
 #' Add a line to the notes' log: what was done, by whom and when.
 #' @noRd
@@ -193,13 +205,7 @@ ag_note_unseen <- function(x) {
 #' Every note, oldest first.
 #' @noRd
 ag_note_all <- function(notes) {
-  all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE),
-                function(f) {
-                  tryCatch(ag_note_json(f), error = function(e) {
-                    ag_abort(sprintf("The note '%s' cannot be read. Mend or delete the file.", f),
-                             "gr_bad_setting")
-                  })
-                })
+  all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE), ag_note_read)
   all[order(vapply(all, function(n) n$added, ""), vapply(all, function(n) n$id, ""),
             method = "radix")]
 }
@@ -693,7 +699,7 @@ ag_notes_check_tasks <- function(arms, tasks) {
       } else file.path(dirname(s), ".notes.json")
     }))))
     for (f in from[file.exists(from)]) {
-      for (n in ag_note_json(f)) {
+      for (n in ag_note_read(f, "notes", "Write the folder again with ag_notes_folder().")) {
         for (t in tasks) {
           # "task" is the id of every task a person gave none.
           same <- (ag_is_string(n$task) && n$task != "task" && identical(n$task, t$id)) ||
