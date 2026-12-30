@@ -273,3 +273,15 @@ test_that("a protocol keeps a section whose description is blank", {
   # A write-up given its outline directly leaves such a section out, as its help says.
   expect_identical(harnessr:::outline_vector(c(Methods = "", Findings = "x")), c(Findings = "x"))
 })
+
+test_that("a protocol file may give a field as a string, and a bad one is refused by name", {
+  read <- function(part) gr_protocol_read(sprintf('{"name": "p", "question": "q", %s}', part))
+  p <- read('"fields": {"design": "The design", "n": {"description": "Number", "type": "integer"}}')
+  expect_identical(p$fields$design, gr_field("The design"))
+  expect_identical(p$fields$n, gr_field("Number", type = "integer"))
+  expect_error(read('"fields": {"design": 3}'), "'design'", class = "gr_bad_protocol")
+  expect_error(read('"fields": {"design": null}'), "'design'", class = "gr_bad_protocol")
+  # The search is read the same way.
+  expect_error(read('"search": "PubMed"'), class = "gr_bad_protocol")
+  expect_error(read('"search": {"databases": ["PubMed"]}'), "Database 1", class = "gr_bad_protocol")
+})

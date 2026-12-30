@@ -404,9 +404,19 @@ protocol_as_list <- function(p) {
 #' A gr_search back from the list protocol_as_list() wrote.
 #' @noRd
 search_from_list <- function(s) {
+  if (!is.list(s)) {
+    gr_abort("The search of the protocol must be an object, as gr_protocol_save() writes it.",
+             class = "gr_bad_protocol")
+  }
   chr <- function(v) vapply(v, function(e) if (is.null(e)) NA_character_ else as_chr1(e, NA_character_),
                             character(1), USE.NAMES = FALSE)
   db <- s$databases %||% list()
+  for (i in seq_along(db)) {
+    if (!is.list(db[[i]])) {
+      gr_abort(sprintf(paste0("Database %d of the protocol's search must be an object with ",
+                              "'source', 'query' and 'date'."), i), class = "gr_bad_protocol")
+    }
+  }
   dates <- chr(lapply(db, `[[`, "date"))
   lim <- chr(s$limits)
   gr_search(databases = stats::setNames(chr(lapply(db, `[[`, "query")), chr(lapply(db, `[[`, "source"))),
@@ -422,7 +432,15 @@ as_protocol <- function(x) {
   if (!is.list(x)) gr_abort("Expected a gr_protocol or a named list.", class = "gr_bad_protocol")
   flat <- function(v) if (is.null(v)) NULL else vapply(v, as_chr1, character(1))
   fields <- if (!length(x$fields)) NULL else {
-    do.call(gr_fields, lapply(x$fields, function(f) {
+    do.call(gr_fields, lapply(stats::setNames(seq_along(x$fields), names(x$fields)), function(i) {
+      f <- x$fields[[i]]
+      # A bare string is a description, as gr_fields() takes it.
+      if (is.character(f) && length(f) == 1L) return(gr_field(f))
+      if (!is.list(f)) {
+        gr_abort(sprintf(paste0("Field '%s' of the protocol must be a description, or an object ",
+                                "with 'description', 'type' and 'values'."),
+                         as_chr1(names(x$fields)[i], i)), class = "gr_bad_protocol")
+      }
       gr_field(as_chr1(f$description), type = as_chr1(f$type, "string"),
                values = if (length(f$values)) unlist(f$values, use.names = FALSE) else NULL)
     }))
