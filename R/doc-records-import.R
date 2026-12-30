@@ -436,8 +436,12 @@ records_from_medline <- function(lines, source_file) {
 #'
 #' The parenthesis form, `@article( key, ... )`, is valid BibTeX and is read
 #' too. Only the brace form was, and the other was dropped without a word.
+#'
+#' Each body is named by its type in lower case. With `strings = TRUE` the
+#' `@string` bodies are returned too, in their place among the entries, for the
+#' macros they define.
 #' @noRd
-bib_entries <- function(txt) {
+bib_entries <- function(txt, strings = FALSE) {
   txt <- paste(txt, collapse = "\n")
   starts <- gregexpr("@[A-Za-z]+[[:space:]]*[{(]", txt, perl = TRUE, useBytes = TRUE)[[1]]
   if (starts[1] == -1L) return(list())
@@ -477,15 +481,29 @@ bib_entries <- function(txt) {
     ok <- findInterval(cand, q) %% 2L == 0L
     if (any(ok)) cand[which(ok)[1]] else NA_integer_
   }
+  # Whether a marker begins its line and a key with its comma, or a field,
+  # follows it.
+  heads_line <- function(k) {
+    from <- c(0L, lines_at)[findInterval(starts[k], lines_at) + 1L] + 1L
+    lead <- if (from < starts[k]) rawToChar(b[from:(starts[k] - 1L)]) else ""
+    if (grepl("[^[:space:]]", lead, perl = TRUE, useBytes = TRUE)) return(FALSE)
+    grepl("^.[[:space:]]*[^[:space:],=\"{}]*[[:space:]]*[,=]",
+          rawToChar(b[open[k]:min(length(b), open[k] + 400L)]), perl = TRUE, useBytes = TRUE)
+  }
   out <- vector("list", length(starts))
   last_close <- 0L
   for (idx in seq_along(starts)) {
-    if (types[idx] %in% .gr_bib_skip) next
+    macro <- identical(types[idx], "string")
+    if (types[idx] %in% .gr_bib_skip && !(strings && macro)) next
     if (paren[idx]) {
       # "@who (2020)" inside an abstract is a sentence, not an entry.
       if (starts[idx] < last_close) next
       close <- paren_close(open[idx])
     } else {
+      # Nor is "@mention{user}" inside one: it became a record with no title.
+      # An entry that begins its own line is still read, since one stray brace
+      # can make an entry seem to enclose all those after it.
+      if (starts[idx] < last_close && !heads_line(idx)) next
       o <- match(open[idx], brace)
       # Depth moves one step at a time, so the first later brace at one level
       # below the opening brace is where it closes.
@@ -502,6 +520,7 @@ bib_entries <- function(txt) {
       if (!grepl("=", probe, fixed = TRUE, useBytes = TRUE)) next
     }
     if (is.na(close)) {
+      if (macro) next                             # no record is lost with it
       # Silently dropping it removed a study from the review (from the counts,
       # from screening and from the flow diagram) with nothing to notice.
       gr_warn(sprintf(paste0("A BibTeX @%s entry beginning on line %d has no closing ",
@@ -515,6 +534,7 @@ bib_entries <- function(txt) {
     last_close <- max(last_close, close)
     out[[idx]] <- body
   }
+  names(out) <- types
   out[!vapply(out, is.null, logical(1))]
 }
 
@@ -535,8 +555,12 @@ bib_entries <- function(txt) {
 #' does in BibTeX. A value ends where its braces or quotes close, so a
 #' hand-edited file that left out the comma before the next field still reads
 #' that field.
+#'
+#' `macros` holds the texts that `@string` blocks define, by lower-case name. A
+#' bare part that is one of those names stands for its text; a braced or quoted
+#' part never does.
 #' @noRd
-bib_fields <- function(body) {
+bib_fields <- function(body, macros = list()) {
   ch <- strsplit(body, "", fixed = TRUE)[[1]]
   n <- length(ch)
   if (!n) return(list())
@@ -591,7 +615,8 @@ bib_fields <- function(body) {
         nxt <- regexpr("[[:space:]]+[[:alnum:]_:.+-]+[[:space:]]*=", text(v, e))
         if (nxt > 0L) e <- v + nxt - 2L
         while (e > v && ws[e]) e <- e - 1L
-        parts <- c(parts, text(v, e))
+        bare <- text(v, e)
+        parts <- c(parts, macros[[tolower(bare)]] %||% bare)
       }
       nx <- after(solid, e)
       v <- if (!is.na(nx) && ch[nx] == "#" && top[nx]) after(solid, nx) else NA_integer_
@@ -696,6 +721,16 @@ bib_fields <- function(body) {
   to = c("\u00df", "\u00e6", "\u00c6", "\u0153", "\u0152", "\u00e5", "\u00c5", "\u00f8",
          "\u00d8", "\u0142", "\u0141", "\u0131", "\u0237", "\u01a1", "\u01a0", "\u01b0", "\u01af"))
 
+#' LaTeX commands that only set how text looks. The first take the text in
+#' braces and go when a brace follows; the second are switches and go with the
+#' space after them.
+#' @noRd
+.gr_tex_format <- c(
+  paste0("(?<!\\\\)\\\\(?:emph|underline|text(?:it|bf|sc|rm|tt|sl|sf|up|md|normal|superscript|subscript)|",
+         "math(?:rm|it|bf|sf))[[:space:]]*(?=\\{)"),
+  paste0("(?<!\\\\)\\\\(?:em|it|bf|sc|rm|tt|sl|sf|itshape|slshape|scshape|bfseries)",
+         "(?![A-Za-z])[[:space:]]*"))
+
 #' Turn LaTeX accents in a BibTeX value into the letters they spell.
 #'
 #' Scholar, JabRef and BibDesk write "Dvo{\\v{r}}{\\'a}k"; a database writes
@@ -710,6 +745,9 @@ bib_fields <- function(body) {
 #' non-letter; the space after it is dropped ("Stra\\ss e") unless an empty
 #' group ended it ("Pawe\\l{} Nowak"), which in LaTeX keeps the space. Eating
 #' that one too stored "Pawe\u0142Nowak", and "Wei\\ss{} and Smith" as one author.
+#'
+#' Formatting commands go last, while the braces that end them are still there:
+#' "\\emph{in vivo}" without its braces is "\\emphin vivo".
 #' @noRd
 bib_unlatex <- function(v) {
   if (is.na(v) || !grepl("\\", v, fixed = TRUE)) return(v)
@@ -731,6 +769,7 @@ bib_unlatex <- function(v) {
     }
     if (identical(v, before) || !grepl("\\", v, fixed = TRUE)) break
   }
+  for (re in .gr_tex_format) v <- gsub(re, "", v, perl = TRUE)
   mark_utf8(v)
 }
 
@@ -755,8 +794,17 @@ bib_split_names <- function(v) {
 
 #' @noRd
 records_from_bib <- function(txt, source_file) {
-  entries <- bib_entries(txt)
-  if (!length(entries)) return(empty_records())
+  entries <- bib_entries(txt, strings = TRUE)
+  # Each entry is read with the macros defined above it, as BibTeX reads them:
+  # `journal = jcp` was recorded as the journal "jcp".
+  macros <- list()
+  read <- vector("list", length(entries))
+  for (i in seq_along(entries)) {
+    read[[i]] <- bib_fields(entries[[i]], macros)
+    if (names(entries)[i] == "string") macros[names(read[[i]])] <- read[[i]]
+  }
+  read <- read[names(entries) != "string"]
+  if (!length(read)) return(empty_records())
   clean <- function(v, nm) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
     if (!nm %in% c("file", "url", "doi")) v <- bib_unlatex(v)
@@ -766,15 +814,20 @@ records_from_bib <- function(txt, source_file) {
     v <- gsub("\\\\([&%$#_{}])", "\\1", v, perl = TRUE)
     trimws(gsub("[{}]", "", v))
   }
-  rows <- lapply(entries, function(body) {
-    fields <- bib_fields(body)
+  rows <- lapply(read, function(fields) {
     tags <- lapply(names(fields), function(nm) {
       v <- trimws(fields[[nm]])
       if (!identical(nm, "author")) return(clean(v, nm))
       # BibTeX joins authors with " and "; RIS gives one per line. Normalise to
       # the RIS shape so downstream sees one convention. Split while the
       # braces that hold one name together are still there.
-      a <- vapply(bib_split_names(v), clean, character(1), nm = nm, USE.NAMES = FALSE)
+      who <- bib_split_names(v)
+      # "and others" ends a list that names only some of the authors.
+      n <- length(who)
+      if (n > 1L && grepl("^[[:space:]]*others[[:space:]]*$", who[n], ignore.case = TRUE)) {
+        who[n] <- "et al."
+      }
+      a <- vapply(who, clean, character(1), nm = nm, USE.NAMES = FALSE)
       paste(a[!is.na(a) & nzchar(a)], collapse = "; ")
     })
     names(tags) <- names(fields)

@@ -2096,9 +2096,10 @@ cited_ids <- function(text, word) {
 #' 99]", "[Chunk99]"), in bold, or in the lenticular or full-width brackets
 #' of Chinese and Japanese text. Those used to be read by neither pattern,
 #' so a chunk never sent was cited and the answer came back clean. A round
-#' bracket is prose as often as a citation and is left alone.
+#' bracket is prose as often as a citation and is left alone. With `all`, a
+#' bracket comes once for each time it is written.
 #' @noRd
-unparsed_citations <- function(text, word) {
+unparsed_citations <- function(text, word, all = FALSE) {
   txt <- as_chr1(text, "")
   g <- cite_grammar(word)
   # Either the word opens the bracket, or it stands beside a number within
@@ -2112,7 +2113,7 @@ unparsed_citations <- function(text, word) {
   loose <- regmatches(txt, gregexpr(pat, txt, perl = TRUE, ignore.case = TRUE))[[1]]
   if (!length(loose)) return(character(0))
   ok <- grepl(sprintf("^%s$", g$marker), loose, perl = TRUE, ignore.case = TRUE)
-  unique(loose[!ok])
+  if (all) loose[!ok] else unique(loose[!ok])
 }
 
 #' @noRd

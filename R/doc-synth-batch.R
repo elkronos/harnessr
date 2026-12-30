@@ -43,9 +43,12 @@
 #' @param question The review question, for framing.
 #' @param client A `gr_client`.
 #' @param model,max_section_tokens,temperature Overrides for the writing calls.
-#' @param include_unclear Write from rows whose extraction was incomplete. Off by
-#'   default: a row with nothing in it adds nothing to the write-up,
-#'   and the count of skipped rows is reported either way.
+#' @param include_unclear Write also from rows with nothing extracted, and from
+#'   rows whose extraction was incomplete (status `"incomplete"`: some of the
+#'   requests failed, and the values are from the rest of the document). Off by
+#'   default: a row with nothing in it adds nothing to the write-up, and the
+#'   count of skipped rows is reported either way. Give [gr_claims()] the same
+#'   setting, since it numbers the studies by the rows kept.
 #' @param cite_style How citations appear in the finished prose. `"auto"` (the
 #'   default) names the studies when the table can name all of them and uses
 #'   markers when it cannot. `"author-year"` asks for names and warns if they
@@ -335,6 +338,9 @@
 #'       nothing partial.}
 #'     \item{`section_studies`}{The studies each section was shown:
 #'       `section`, `study`. [gr_recheck()] reads it.}
+#'     \item{`section_refused`}{Present when a section cited a study it was not
+#'       given and the marker was left: `section`, `study`. [gr_recheck()]
+#'       leaves those markers too.}
 #'     \item{`closing`,`style`,`figure_bands`,`bib_columns`}{The closing
 #'       section, the `style` and `figure_bands` given, and the bibliographic
 #'       columns the run used, which [gr_recheck()] reads.}
@@ -956,6 +962,10 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # A reference list that was asked for and is empty, since the text cites
   # nobody: gr_recheck() cannot tell it from one that was not wanted.
   if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
+  # `section_studies` cannot say that a batch cited a study only another batch
+  # of its section was shown, and gr_recheck() rendered that citation.
+  refused <- section_studies_table(rows, "unsupplied")
+  if (nrow(refused)) out$section_refused <- refused
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace
@@ -1284,10 +1294,12 @@ synth_studies <- function(tab, include_unclear = FALSE) {
 #' A duplicate is excluded even though it has perfectly good values, because it
 #' is the same study: counting it twice is the error the whole pipeline exists to
 #' avoid, and it is the easiest one to make here, where the rows all look alike.
+#' An `"incomplete"` row has real values from the part that was read, and is kept
+#' only when `include_unclear` asks for it.
 #' @noRd
 synth_usable <- function(tab, include_unclear) {
   ok <- if (is.null(tab[["status"]])) rep(TRUE, nrow(tab)) else
-    tab[["status"]] %in% c("ok", "restored", "duplicate")
+    tab[["status"]] %in% c("ok", "restored", "duplicate", if (isTRUE(include_unclear)) "incomplete")
   # A blank duplicate_of, as a table saved with write.csv(na = "") reads back,
   # is not a duplicate, as in as_screening_table().
   dup <- as.character(tab[["duplicate_of"]] %||% rep(NA_character_, nrow(tab)))

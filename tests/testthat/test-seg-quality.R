@@ -236,3 +236,54 @@ test_that("boundaries in a 64-bit integer vector are read as 0 and 1", {
   expect_identical(gr_seg_pk(as_int64(a), as_int64(b), k = 2), gr_seg_pk(a, b, k = 2))
   expect_identical(gr_seg_windowdiff(as_int64(a), b, k = 2), gr_seg_windowdiff(a, b, k = 2))
 })
+
+recall_reference <- function() {
+  gr_qa_reference(c(rev = "What was revenue?", units = "How many units?"),
+                  documents = paste("Revenue was 45.2 million dollars in fiscal 2024.",
+                                    "The plant in Leeds made 12,400 units.", sep = "\n\n"),
+                  answers = list("45.2 million", "12,400"), split = "test")
+}
+
+test_that("gr_seg_recall is held to both its governor and what the trace has left", {
+  old <- hr_options(verbose = FALSE)
+  on.exit(hr_options(old))
+  cl <- hr_mock_client(function(messages, params) {
+    '{"propositions":["Revenue was 45.2 million dollars.","The plant made 12,400 units."]}'
+  })
+  segs <- list(a = list(method = "proposition", max_tokens = 40),
+               b = list(method = "proposition", max_tokens = 60))
+  calls <- function(run, own) {
+    tr <- hr_trace(governor = if (!is.null(run)) hr_governor(max_calls = run))
+    suppressWarnings(gr_seg_recall(recall_reference(), segs, k = 1, client = cl,
+                                   read = list(embedder = "lexical"), trace = tr,
+                                   governor = if (!is.null(own)) hr_governor(max_calls = own)))
+    tr$calls
+  }
+  expect_equal(calls(NULL, 100), 2)
+  expect_equal(calls(1, NULL), 1)
+  expect_equal(calls(1, 100), 1)
+  expect_equal(calls(100, 1), 1)
+})
+
+test_that("gr_seg_recall with no client ranks with the lexical embedder", {
+  local_registries()
+  seen <- 0L
+  gr_register_embedder("toy", function(texts, params) {
+    seen <<- seen + 1L
+    matrix(1, length(texts), 2)
+  })
+  segs <- list(one = list(method = "sentence", max_tokens = 32))
+  run <- function(...) gr_seg_recall(recall_reference(), segs, k = 1, ...)
+  hr_options(verbose = FALSE, embedder = NULL)
+  plain <- expect_no_warning(run())
+  expect_identical(plain$hits, 2L)
+  expect_identical(plain$fallback, 0L)
+  hr_options(embedder = "toy")
+  expect_identical(run(), plain)
+  expect_identical(seen, 0L)
+  # One named for the ranking is used, and a failure of it is counted.
+  run(read = list(embedder = "toy"))
+  expect_identical(seen, 2L)
+  gr_register_embedder("broken", function(texts, params) stop("no vectors"))
+  expect_identical(suppressWarnings(run(read = list(embedder = "broken")))$fallback, 2L)
+})

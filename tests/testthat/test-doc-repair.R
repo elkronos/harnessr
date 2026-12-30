@@ -511,3 +511,89 @@ test_that("a rewrite may not change the scale of a number", {
   expect_identical(out$changes$status, "reverted")
   expect_match(out$changes$check, "another scale")
 })
+
+test_that("a bad citation already in the draft does not revert an edit that adds none", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L), stringsAsFactors = FALSE)
+  text <- "One trial had 120 people [study 1]. Another agreed [study 9]. Most people improved."
+  sy <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Findings = "What"),
+                                       client = hr_mock_client(function(m, p) text)))
+  expect_null(sy$recheck)
+  edit <- list(op = "delete", sentence = sentence_no(sy, "Most people"), reason = "No study says it.")
+  out <- quiet(gr_repair(sy, edits_client(edit), max_rounds = 1))
+  expect_identical(out$changes$status, "applied")
+  expect_false(grepl("Most people", out$synthesis$text_marked, fixed = TRUE))
+  expect_match(out$synthesis$text_marked, "[study 9]", fixed = TRUE)
+  offer <- quiet(gr_repair(sy, edits_client(edit), mode = "suggest"))
+  expect_identical(offer$changes$status, "suggested")
+  accepted <- quiet(gr_accept_repairs(offer, sy, 1))
+  expect_identical(accepted$text_marked, out$synthesis$text_marked)
+  # With no edit applied the write-up comes back as it was.
+  none <- quiet(gr_repair(sy, edits_client(list(op = "delete", sentence = 999, reason = "x"))))
+  expect_identical(none$synthesis$text, sy$text)
+  expect_null(none$synthesis$recheck)
+})
+
+test_that("an edit may not cite again what the draft already cites wrongly", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L), stringsAsFactors = FALSE)
+  sy <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Size = "What", Harm = "Which"),
+                                       client = hr_mock_client(function(m, p) "Text [study 1].")))
+  sy$values <- data.frame(study = 1:2, field = "n", status = "verified",
+                          quote = c("We enrolled 120 people.", "Harm was seen in some people."),
+                          stringsAsFactors = FALSE)
+  sy$section_studies <- data.frame(section = c("Size", "Harm", "Harm"), study = c(1L, 1L, 2L))
+  sy$text_marked <- paste0(
+    "## Size\n\nMost people improved. Harm was seen [study 2]. Others left. It was so [study 9].",
+    " It held [study nine].\n\n## Harm\n\nSome were harmed [study 2]. Many were not.\n")
+  sy$recheck <- NULL
+  checked <- suppressWarnings(gr_recheck(sy))
+  sy$sentences <- checked$sentences
+  expect_identical(checked$recheck$unsupplied, 2L)
+  at <- function(p) sentence_no(sy, p)
+  why <- "the edit adds a citation that cannot be verified in this section"
+  run <- function(x, mode, ...) quiet(gr_repair(x, edits_client(list(..., reason = "x")), mode = mode,
+                                                max_rounds = 1))$changes
+  bad <- "Most people improved with harm [study 2]."
+  for (x in list(sy, checked)) {
+    for (mode in c("rewrite_flagged", "second_pass", "suggest")) {
+      got <- run(x, mode, op = "rewrite", sentence = at("Most people"), text = bad)
+      expect_identical(got$check, why, info = mode)
+      expect_identical(got$status, "reverted", info = mode)
+    }
+    # A second copy, by copying, by moving in from another section, or by quoting.
+    expect_identical(run(x, "second_pass", op = "copy", sentence = at("Harm was seen"),
+                         after = at("Others left"))$check, why)
+    expect_identical(run(x, "second_pass", op = "copy", sentence = at("It was so"),
+                         after = at("Others left"))$check, why)
+    expect_identical(run(x, "second_pass", op = "copy", sentence = at("It held"),
+                         after = at("Others left"))$check, why)
+    expect_identical(run(x, "second_pass", op = "move", sentence = at("Some were harmed"),
+                         after = at("Others left"))$check, why)
+    expect_identical(run(x, "verbatim", op = "insert_quote", sentence = at("Most people"), study = 2,
+                         quote = "Harm was seen in some people.")$check, why)
+    # What adds none is made: the same rewrite where the study was shown, a
+    # sound one beside the bad citations, and a move within the section.
+    expect_identical(run(x, "rewrite_flagged", op = "rewrite", sentence = at("Many were not"),
+                         text = "Many were not harmed [study 2].")$status, "applied")
+    expect_identical(run(x, "rewrite_flagged", op = "rewrite", sentence = at("Most people"),
+                         text = "Most people improved [study 1].")$status, "applied")
+    expect_identical(run(x, "second_pass", op = "move", sentence = at("Harm was seen"),
+                         after = at("Others left"))$status, "applied")
+  }
+})
+
+test_that("a bad citation in one section does not excuse the same one in another", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L), stringsAsFactors = FALSE)
+  sy <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Size = "What", Harm = "Which"),
+                                       client = hr_mock_client(function(m, p) "Text [study 1].")))
+  sy$section_studies <- data.frame(section = c("Size", "Harm"), study = 1L)
+  sy$text_marked <- "## Size\n\nHarm was seen [study 2]. It ended.\n\n## Harm\n\nMany were not. All left.\n"
+  sy$recheck <- NULL
+  edit <- list(op = "move", sentence = sentence_no(sy, "Harm was seen"),
+               after = sentence_no(sy, "Many were not"), reason = "x")
+  out <- quiet(gr_repair(sy, edits_client(edit), mode = "second_pass"))
+  expect_identical(out$changes$check, "the edit adds a citation that cannot be verified in this section")
+  expect_identical(out$synthesis$text_marked, sy$text_marked)
+})

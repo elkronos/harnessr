@@ -658,3 +658,78 @@ test_that("a DOI goes to no record when it could be either of two works, in any 
   expect_identical(works(list(rec("Smith, J."), rec(), rec("Jones, B."))), "1 2 3")
   expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec())), "1+2+3")
 })
+
+# One BibTeX article and the same paper from an RIS export that has no DOI.
+bib_and_ris <- function(bib, ris = character(0), env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  writeLines(bib, file.path(dir, "a.bib"))
+  if (length(ris)) writeLines(c(ris, "ER  - "), file.path(dir, "b.ris"))
+  gr_records(dir)$records
+}
+
+test_that("a BibTeX @string macro is replaced by its text", {
+  r <- bib_and_ris(c(
+    "@string{ann = \"Annals\"}",
+    "@STRING(JCP = ann # \" of Medicine\")",
+    "@article{a, title = {Sleep and memory in older adults}, author = {Smith, J.},",
+    "  journal = jcp, year = 2019, doi = {10.1000/abc123}}",
+    "@article{b, title = {Diet and mood in younger adults}, author = {Jones, K.},",
+    "  journal = {jcp}, year = 2020}",
+    "@article{c, title = {Work and rest in nursing staff}, author = {Brown, L.},",
+    "  journal = \"The \" # ANN # \" of Care\", year = 2021}",
+    "@article{d, title = {Noise and hearing in factories}, author = {Green, P.},",
+    "  journal = Nature Medicine, year = 2021}"),
+    c("TY  - JOUR", "TI  - Sleep and memory in older adults", "AU  - Smith, J.", "PY  - 2019",
+      "JO  - Annals of Medicine"))
+  expect_identical(r$venue, c("Annals of Medicine", "jcp", "The Annals of Care", "Nature Medicine",
+                              "Annals of Medicine"))
+  expect_identical(r$duplicate_of, c(NA, NA, NA, NA, 1L))
+})
+
+test_that("a file that defines a BibTeX macro twice uses the definition above each entry", {
+  r <- bib_and_ris(c("@string{j = {First Journal}}", "@article{a, title = {One}, journal = j}",
+                     "@string{j = {Second Journal}}", "@article{b, title = {Two}, journal = j}"))
+  expect_identical(r$venue, c("First Journal", "Second Journal"))
+})
+
+test_that("an @word{...} inside a BibTeX field is text, not a record", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Tweets about sleep}, author = {Smith, J.}, year = 2019,",
+    "  abstract = {Tweets were found by @mention{user} tags, simulated in @RISK {Palisade}.",
+    "  @string{b = {c}}}}",
+    "@article{b, title = {Another}, year = 2020} @article{c, title = {A third}, year = 2021}"))
+  expect_identical(r$title, c("Tweets about sleep", "Another", "A third"))
+  # An entry whose closing brace is lost encloses the ones after it when a
+  # brace too many follows. They are still entries.
+  expect_length(suppressWarnings(harnessr:::bib_entries(c(
+    "@article{a, title = {One},", "@article{b, title = {Two}}",
+    "@article{", "  c, title = {Three}}", "}"))), 3L)
+})
+
+test_that("LaTeX formatting commands are taken out of BibTeX fields", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Effects of \\emph{in vivo} dosing on cells: a trial},",
+    "  author = {Smith, J.}, year = 2019}"),
+    c("TY  - JOUR", "TI  - Effects of in vivo dosing on cells: a trial", "AU  - Smith, J.",
+      "PY  - 2019"))
+  expect_identical(r$title[1], "Effects of in vivo dosing on cells: a trial")
+  expect_identical(r$duplicate_of, c(NA, 1L))
+  r <- bib_and_ris(c(
+    "@article{a, title = {{\\em In vivo} CO\\textsubscript{2} and \\textbf{\\textit{E. coli}}}}",
+    "@article{b, title = {Na\\textsuperscript{+} in {\\bf Stra\\ss e} \\item \\emphasis}}",
+    "@article{c, title = {Paths}, url = {http://x.org/\\it/a}}"))
+  expect_identical(r$title[1:2], c("In vivo CO2 and E. coli", "Na+ in Stra\u00dfe \\item \\emphasis"))
+  expect_identical(r$url[3], "http://x.org/\\it/a")
+})
+
+test_that("\"and others\" in a BibTeX author list is et al., not a person", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {One}, author = {Smith, J. and others}, year = 2019}",
+    "@article{b, title = {Two}, author = {Smith, J. and Jones, K. and Others}, year = 2019}",
+    "@article{c, title = {Three}, author = {Smith, J. and {Others}}, year = 2019}",
+    "@article{d, title = {Four}, author = {others}, year = 2019}"))
+  expect_identical(r$authors, c("Smith, J.; et al.", "Smith, J.; Jones, K.; et al.",
+                                "Smith, J.; Others", "others"))
+  expect_identical(harnessr:::bib_key(r[1, ], list(authors = "authors", year = "year")),
+                   "Smith et al., 2019")
+})

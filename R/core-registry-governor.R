@@ -316,6 +316,10 @@ tokens_used <- function(trace) {
 #' what it has used in tokens taken off the run's limits. NULL when the parent
 #' has no governor, so the stage reads the options as it always has.
 #'
+#' `own` is a governor given for the stage itself. The stage is then held to
+#' both, because its requests count against the parent's limits whichever of the
+#' two it was started under.
+#'
 #' The calls taken off are the parent's `calls`, the count the governor checks
 #' `max_calls` against (see governor_check()): every request recorded, cache
 #' hits, replayed calls and embeddings requests included. `max_calls` used to
@@ -326,7 +330,9 @@ tokens_used <- function(trace) {
 #' trace_governor(parent) for a stage that is held to what is left of the
 #' session's limits when none is attached.
 #' @noRd
-fork_governor <- function(parent, gov = if (inherits(parent, "gr_trace")) parent[["governor"]]) {
+fork_governor <- function(parent, gov = if (inherits(parent, "gr_trace")) parent[["governor"]],
+                          own = NULL) {
+  if (!is.null(own)) return(governor_tighter(own, fork_governor(parent, gov)))
   if (!inherits(gov, "hr_governor")) return(NULL)
   cap <- finite_limit(gov$max_calls)
   if (!is.null(cap)) gov$max_calls <- max(cap - as_num1(parent$calls, 0), 0)

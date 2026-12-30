@@ -508,3 +508,114 @@ test_that("page keeps blocks without a page number as chunks of their own", {
   got <- r6_warnings(gr_segment(doc, list(method = "page", max_tokens = 200)))
   expect_length(got$warnings, 0L)
 })
+
+# ---------------------------------------------------------------------------
+# Text written without spaces: chunks hold the document's own text.
+# ---------------------------------------------------------------------------
+
+# Sentences of different lengths, so no two are alike.
+zh_sentences <- function(n) {
+  vapply(seq_len(n), function(i) paste0(
+    "\u7b2c", i, "\u9879\u8bd5\u9a8c\u5171\u6709", 100 + i,
+    "\u540d\u60a3\u8005\u53c2\u52a0", strrep("\u5e76\u5b8c\u6210", i %% 4), "\u3002"), "")
+}
+
+test_that("no segmenter puts a space the document does not have into Chinese text", {
+  s <- zh_sentences(60)
+  doc <- quiet(gr_ingest(paste0(paste(s[1:45], collapse = ""), "\n\n", paste(s[46:60], collapse = ""))))
+  cl <- hr_mock_client(function(messages, params) "x",
+                       embed_handler = function(texts, params) {
+                         t(vapply(seq_along(texts), function(i) c(cos(i), sin(i), 1), numeric(3)))
+                       })
+  for (m in c("paragraph", "sentence", "structural", "semantic", "recursive", "fixed")) {
+    for (ov in c(0, 60)) for (pk in c("greedy", "balanced")) for (mn in c(0, 100)) {
+      ch <- quiet(gr_segment(doc, list(method = m, max_tokens = 300, overlap_tokens = ov,
+                                       min_tokens = mn, packing = pk), client = cl))
+      info <- paste(m, ov, pk, mn)
+      expect_gt(nrow(ch$chunks), 1L)
+      expect_true(all(ch$chunks$tokens <= 300L), info = info)
+      # Only the paragraph break may be written otherwise.
+      flat <- gsub("[[:space:]]+", "\n\n", ch$chunks$text)
+      expect_true(all(vapply(trimws(flat), grepl, logical(1), x = doc$text, fixed = TRUE)), info = info)
+    }
+  }
+  expect_true(grepl(harnessr:::tail_by_tokens(paste(s[1:9], collapse = ""), 60),
+                    paste(s, collapse = ""), fixed = TRUE))
+})
+
+test_that("a quotation across a Chinese sentence end is in the sentence chunk", {
+  s <- zh_sentences(4)
+  q <- paste0(substring(s[2], 5), substring(s[3], 1, 9))
+  ch <- quiet(gr_segment(quiet(gr_ingest(paste(s, collapse = ""))),
+                         list(method = "sentence", max_tokens = 300)))
+  expect_identical(ch$chunks$text, paste(s, collapse = ""))
+  expect_true(grepl(q, ch$chunks$text, fixed = TRUE))
+})
+
+test_that("the space or line break the document has between sentences stays a space", {
+  th <- "\u0e1c\u0e39\u0e49\u0e1b\u0e48\u0e27\u0e22\u0e14\u0e35\u0e02\u0e36\u0e49\u0e19."
+  zh <- zh_sentences(2)
+  seg <- function(x) quiet(gr_segment(quiet(gr_ingest(x)), list(method = "sentence")))$chunks$text
+  expect_identical(seg(paste(th, th)), paste(th, th))
+  expect_identical(seg(paste(zh, collapse = "\n")), paste(zh, collapse = " "))
+  expect_identical(seg(paste0(zh[1], zh[2], " ", zh[1])), paste0(zh[1], zh[2], " ", zh[1]))
+})
+
+test_that("a chunk of joined Chinese sentences names the page its overlap starts on", {
+  s <- zh_sentences(9)
+  meta <- data.frame(page = 1:9)
+  for (b in c(FALSE, TRUE)) {
+    p <- harnessr:::pack_units(s, 90, overlap_tokens = 60, joiner = " ", meta = meta, balanced = b,
+                               tight = c(FALSE, rep(TRUE, 8)))
+    expect_gt(length(p$text), 1L)
+    for (k in seq_along(p$text)) {
+      held <- which(vapply(s, grepl, logical(1), x = p$text[k], fixed = TRUE))
+      if (length(held) > 1L) expect_true(is.na(p$meta$page[k]))
+    }
+  }
+})
+
+test_that("fixed and recursive carry overlap through text written without spaces", {
+  s <- zh_sentences(60)
+  shared <- function(a, b) {
+    k <- 0L
+    for (n in seq_len(min(nchar(a), nchar(b)))) if (endsWith(trimws(a), substr(b, 1L, n))) k <- n
+    k
+  }
+  for (txt in list(paste(s, collapse = ""),
+                   paste0("Trial report. ", paste(s[1:40], collapse = ""), "\n\n",
+                          paste(s[41:60], collapse = "")))) {
+    doc <- quiet(gr_ingest(txt))
+    for (m in c("fixed", "recursive")) {
+      ch <- quiet(gr_segment(doc, list(method = m, max_tokens = 300, overlap_tokens = 60)))$chunks
+      expect_true(all(ch$tokens <= 300L), info = m)
+      got <- vapply(seq_len(nrow(ch))[-1L], function(k) shared(ch$text[k - 1L], ch$text[k]), 0)
+      expect_true(all(got >= 10), info = paste(m, paste(got, collapse = " ")))
+      # Nothing is lost, with overlap or without.
+      for (x in s) expect_true(any(grepl(x, ch$text, fixed = TRUE)), info = x)
+      none <- quiet(gr_segment(doc, list(method = m, max_tokens = 300)))$chunks$text
+      expect_identical(gsub("[[:space:]]", "", paste(none, collapse = "")),
+                       gsub("[[:space:]]", "", doc$text))
+    }
+  }
+})
+
+test_that("a word of unspaced text is cut into its characters, in time that grows with its length", {
+  cut <- harnessr:::unspaced_parts
+  re <- sprintf("[%s][\\p{M}\\p{Lm}]*|[^%s]+", harnessr:::.gr_unspaced, harnessr:::.gr_unspaced)
+  by_match <- function(x) regmatches(x, gregexpr(re, x, perl = TRUE))[[1]]
+  # Han with a number, Thai with its vowel marks, a long vowel mark after
+  # kana and after a number, an accent after a letter and after Han, and marks first.
+  alphabet <- c("\u7b2c", "\u9879", "\u3005", "\u30b3", "\u30fc", "\u0e19", "\u0e49", "\u0e33",
+                "\u0301", "\u02b0", "a", "7", "\u3002", "-")
+  words <- c("\u7b2c12\u9879", "\u0e19\u0e49\u0e33", "\u30b3\u30fc7\u30fc", "e\u0301\u7b2c\u0301\u0301a",
+             "\u0301\u7b2c", "\u0e49\u0e49a", "a", "\u7b2c",
+             vapply(1:300, function(i) paste(alphabet[(i * c(1, 3, 7, 11, 17, 29, 41) + (i %/% 14) * 1:7) %% 14 + 1],
+                                             collapse = ""), ""))
+  for (w in words) expect_identical(cut(w), by_match(w), info = w)
+  # This took minutes when each character's place was counted from the start.
+  long <- paste(zh_sentences(8000), collapse = "")
+  took <- system.time(got <- cut(long))
+  expect_identical(paste(got, collapse = ""), long)
+  expect_lt(sum(took[1:2]), 30)
+})

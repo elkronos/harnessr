@@ -565,7 +565,7 @@ test_that("gr_recheck() renders an edited text and checks its citations again", 
 # Three studies: claim 1 (Mood) rests on 1 and 2 and is contradicted by 3;
 # claim 2 (Size) rests on study 1. The Mood section is shown 1 to 3, the Size
 # section study 1 only.
-recheck_mood_size <- function() {
+recheck_mood_size <- function(size = "One trial enrolled 120 people [study 1].") {
   tab <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 2L,
                     n_unverified = 0L, citation = c("Smith, 2019", "Lee, 2021", "Ode, 2020"),
                     finding = c("better", "better", "worse"), n = c(120L, 300L, 45L),
@@ -585,7 +585,7 @@ recheck_mood_size <- function() {
                     '"rationale":null}]}'))
     }
     all <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = " ")
-    if (grepl("Size", all)) "One trial enrolled 120 people [study 1]."
+    if (grepl("Size", all)) size
     else "Exercise improved mood [study 1] [study 2]."
   })
   cm <- suppressWarnings(suppressMessages(gr_claims(tab, question = "Q?", client = cl)))
@@ -748,4 +748,84 @@ test_that("\"cannot\" and a contraction with a curly apostrophe are read as nega
   expect_identical(null(c("Exercise cannot only improve mood but sleep",
                           "Exercise doesn\u2019t only improve mood but sleep",
                           "Exercise not only improves mood but sleep")), rep(FALSE, 3L))
+})
+
+test_that("gr_recheck() leaves a citation the batch check refused, as gr_synthesise() did", {
+  local_registries()
+  hr_register_model("recheck-small", context_window = 3000, max_output = 400,
+                    input_usd = 0, output_usd = 0)
+  n <- 40L
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:n), status = "ok", n_filled = 2L,
+                    n_unverified = 0L, authors = sprintf("Author%02d, A.", 1:n), year = 2000L + 1:n,
+                    finding = strrep("The intervention reduced the outcome modestly in adults. ", 9),
+                    stringsAsFactors = FALSE)
+  # The batch that holds study 1 also cites study 40, which it was not given.
+  cl <- hr_mock_client(function(m, p) {
+    txt <- paste(vapply(m, `[[`, "", "content"), collapse = " ")
+    if (grepl("<draft", txt, fixed = TRUE)) {
+      return(paste(trimws(regmatches(txt, gregexpr("Draft[^<]*", txt))[[1]]), collapse = " "))
+    }
+    blk <- m[[length(m)]]$content
+    ids <- as.integer(regmatches(blk, gregexpr("(?<=\\[study )[0-9]+(?=\\])", blk, perl = TRUE))[[1]])
+    if (1L %in% ids) return("Draft A: a benefit [study 1], replicated in [study 40].")
+    sprintf("Draft B: similar [study %d].", ids[1])
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(Findings = "what"), question = "Q?", client = cl,
+                           model = "recheck-small", max_section_tokens = 300))
+  expect_match(s$text, "replicated in [study 40]", fixed = TRUE)
+  expect_warning(r <- gr_recheck(s), class = "gr_recheck_citations")
+  expect_identical(r$text, s$text)
+  expect_identical(r$references, s$references)
+  expect_identical(r$uncited, s$uncited)
+  expect_identical(r$recheck$unsupplied, 40L)
+  expect_identical(s$section_refused, data.frame(section = "Findings", study = 40L))
+  # A write-up that refused nothing has no such field.
+  expect_false("section_refused" %in% names(recheck_mood_size()$s))
+})
+
+test_that("gr_recheck() checks a subheading inside a section as that section is checked", {
+  s <- recheck_mood_size(paste0("One trial enrolled 120 people [study 1].\n\n### Detail\n\n",
+                                "Also harm [study 2]."))$s
+  expect_match(s$text, "Also harm [study 2]", fixed = TRUE)
+  check <- function(text = s$text_marked, from = s) suppressWarnings(gr_recheck(from, text))
+  same <- check()
+  expect_identical(same$text, s$text)
+  expect_identical(same$references, s$references)
+  expect_identical(same$recheck$unsupplied, 2L)
+  # Study 3 was shown to Mood, not to Size.
+  ed <- sub("harm [study 2]", "harm [study 3]", s$text_marked, fixed = TRUE)
+  expect_identical(check(ed)$recheck$unsupplied, 3L)
+  expect_match(check(ed)$text, "harm [study 3]", fixed = TRUE)
+  # Moved into the section that was shown the study, it is a citation there.
+  detail <- "### Detail\n\nAlso harm [study 2]."
+  moved <- sub("\n\n## Size", paste0("\n\n", detail, "\n\n## Size"),
+               sub(paste0("\n\n", detail), "", s$text_marked, fixed = TRUE), fixed = TRUE)
+  expect_length(check(moved)$recheck$unsupplied, 0L)
+  expect_match(check(moved)$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  # A heading the write-up did not have is held to no section, however often
+  # the text is checked.
+  added <- check(sub("### Detail", "### Harms", s$text_marked, fixed = TRUE))
+  expect_match(added$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  expect_identical(check(added$text_marked, from = added)$text, added$text)
+})
+
+test_that("gr_recheck() leaves the draft's figures as gr_synthesise() found them", {
+  n <- 14L
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:n), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, citation = sprintf("Author%s, %d", letters[1:n], 2000L + 1:n),
+                    n = 100L + 1:n, stringsAsFactors = FALSE)
+  for (style in c("numeric", "author-year")) {
+    cl <- hr_mock_client(function(m, p) {
+      "Trials enrolled many people [study 12] [study 14] [study 13]. One had 101 people [study 1]."
+    })
+    s <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Findings = "Size"),
+                                        client = cl, cite_style = style))
+    expect_identical(s$figures$number, "101", info = style)
+    r <- suppressWarnings(gr_recheck(s))
+    draft <- r$figures[r$figures$stage == "draft", ]
+    expect_identical(draft$number, "101", info = style)
+    expect_identical(draft$studies, "1", info = style)
+    expect_identical(draft$basis, s$figures$basis, info = style)
+    expect_identical(r$sections, s$sections, info = style)
+  }
 })

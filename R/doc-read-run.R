@@ -486,9 +486,10 @@ default_reader_cost <- function(signature) {
 #' registered embedder such as "lexical", and a replay client or a backend
 #' client with no embed function (which hr_embed() moves to lexical vectors)
 #' send none, and there is then no counter (NULL). `embedder` is the recipe's
-#' own, which hr_embed() uses before the session's or the client's. A text in the session's embedding cache is not
-#' sent again, and with the cache on a reader finds what an earlier ensemble
-#' member embedded there. 64 texts to a request, hr_embed()'s default.
+#' own, which hr_embed() uses before the session's or the client's. A text in
+#' the session's embedding cache is not sent again, and with the cache on a
+#' reader finds what an earlier ensemble member embedded there. 64 texts to a
+#' request, hr_embed()'s default.
 #' @noRd
 embed_counter <- function(client, embedder = NULL) {
   if (!inherits(client, "gr_client") || inherits(client, "gr_replay_client")) return(NULL)

@@ -199,7 +199,8 @@
 #'   `max_claim_tokens` is the reply limit for each call, and it also sets how
 #'   many studies go into one: about `(max_claim_tokens - 400) / 40`. Raise it
 #'   for fewer, larger batches.
-#' @param include_unclear Keep rows with nothing extracted. Off by default, the
+#' @param include_unclear Keep rows with nothing extracted, and rows whose
+#'   extraction was incomplete (status `"incomplete"`). Off by default, the
 #'   same as [gr_synthesise()].
 #' @param trace An [hr_trace()] to add this stage's calls to, or `NULL`. The
 #'   calls are recorded on a trace of the stage's own, returned as `$trace`,
