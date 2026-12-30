@@ -730,3 +730,20 @@ test_that("a step needs what it reads", {
   expect_error(gr_step_retrieve()(list(question = "q", chunks = ro_rank_doc()), NULL),
                "ctx\\$client", class = "gr_bad_setting")
 })
+
+test_that("a second retrieve step keeps what the first said of its retrieval", {
+  cl <- hr_mock_client(function(m, p) "x")
+  ctx <- list(client = cl, trace = hr_trace())
+  item <- list(question = "What was revenue?", chunks = ro_rank_doc())
+  first <- gr_step_retrieve(top_k = 4, min_score = 0.99)(item, ctx)
+  expect_true(first$chunks$retrieved$below_min_score)
+  second <- gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved
+  expect_true(second$below_min_score)
+  expect_identical(second$from, 6L)
+  first$chunks$retrieved$embedding_fallback <- TRUE
+  expect_true(gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved$embedding_fallback)
+  # One retrieval that passed says nothing of either.
+  only <- gr_step_retrieve(top_k = 2)(item, ctx)$chunks$retrieved
+  expect_null(only$below_min_score)
+  expect_false(only$embedding_fallback)
+})
