@@ -786,3 +786,17 @@ test_that("a worker's record gets its name only once it is whole", {
   expect_false("record.rds" %in% saved)
   expect_length(list.files(file.path(d, "runs"), "record", recursive = TRUE, all.files = TRUE), 0L)
 })
+
+test_that("hr_experiment_metrics() refuses to group by a column it computes", {
+  x <- data.frame(arm = "a", task = c("t1", "t2"), seed = 1:2, correct = TRUE, spent_usd = 1,
+                  status = "passed", usd = 3:4, runs = 5:6, status_passed = 7:8, steps = 9:10,
+                  rounds = c("few", "many"), stringsAsFactors = FALSE)
+  for (by in c("usd", "runs", "status_passed", "rounds")) {
+    expect_error(hr_experiment_metrics(x, by = by), by, class = "gr_bad_setting")
+    expect_error(hr_experiment_metrics(x[0, ], by = c("arm", "usd")), "usd", class = "gr_bad_setting")
+  }
+  # The mean of a group is its label here, so the groups are told apart.
+  expect_equal(hr_experiment_metrics(x, by = "steps")$steps, 9:10)
+  names(x)[names(x) == "usd"] <- "price"
+  expect_equal(hr_experiment_metrics(x, by = "price")$price, 3:4)
+})

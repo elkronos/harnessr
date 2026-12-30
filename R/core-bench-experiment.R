@@ -1120,7 +1120,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' read lower than the truth; `usd_unknown` is still given.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param by The columns to group by; `"arm"` by default.
+#' @param by The columns to group by; `"arm"` by default. A column whose values
+#'   one of the computed columns below would replace, such as `usd` or `runs`,
+#'   is refused.
 #' @param unknown_usd How a run of unknown cost enters the cost columns:
 #'   `"leave_out"` (the default) or `"zero"`. See above.
 #' @return A data frame with one row per group and the columns `runs`,
@@ -1171,6 +1173,18 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
   # Columns are read by their exact name: `$` would take `status_code` for a
   # missing `status`.
   states <- sort(unique(stats::na.omit(as.character(df[["status"]] %||% character(0)))))
+  means <- c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
+             "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")
+  # A computed column would take the place of a group's own value of that name.
+  # The mean of a group is that value, unless it is text that is no number.
+  computed <- c("runs", "scored", "solved", "refusal_rate", "cap_hit_rate", "usd", "usd_per_run",
+                "usd_per_solved", "usd_unknown", if (length(states)) paste0("status_", states))
+  worded <- vapply(by, function(b) b %in% means && any(is.na(exp_num(df[[b]])) & !is.na(df[[b]])), NA)
+  taken <- by[by %in% computed | worded]
+  if (length(taken)) {
+    gr_abort(sprintf(paste("`by` names column(s) this table computes itself: %s. Rename them in",
+                           "`x` first."), paste(taken, collapse = ", ")), class = "gr_bad_setting")
+  }
   num_mean <- function(d, col) {
     if (!col %in% names(d)) return(NA_real_)
     v <- exp_num(d[[col]])
@@ -1186,10 +1200,7 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
     row$scored <- length(sc)
     row$solved <- if (length(sc)) mean(sc) else NA_real_
     for (s in states) row[[paste0("status_", s)]] <- sum(st %in% s)
-    for (col in c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
-                  "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")) {
-      row[[col]] <- num_mean(d, col)
-    }
+    for (col in means) row[[col]] <- num_mean(d, col)
     row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d[["refusals"]]))) {
       mean(exp_num(d[["refusals"]]) > 0, na.rm = TRUE)
     } else NA_real_
