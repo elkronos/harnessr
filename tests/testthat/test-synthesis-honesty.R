@@ -727,3 +727,25 @@ test_that("a moderator needs values on every cited study and counts the declared
   mt <- moderator_tests(claims, used, c("design", "setting", "age"))
   expect_equal(mt$holm_p, 3 * mt$fisher_p)
 })
+
+# How many parts claim_split_group() makes of two findings.
+finding_parts <- function(...) {
+  txt <- c(...)
+  cl <- data.frame(claim = txt, kind = "finding", scope = NA_character_, stringsAsFactors = FALSE)
+  cl$.support <- as.list(seq_along(txt))
+  length(ns$claim_split_group(cl, seq_along(txt)))
+}
+
+test_that("\"cannot\" and a contraction with a curly apostrophe are read as negations", {
+  null <- function(x) ns$claim_polarity(x)$null
+  expect_identical(null(c("Aspirin cannot improve survival", "Aspirin doesn\u2019t improve survival",
+                          "Aspirin doesn't improve survival", "Aspirin does not improve survival")),
+                   rep(TRUE, 4L))
+  expect_identical(finding_parts("Aspirin improves survival", "Aspirin cannot improve survival"), 2L)
+  expect_identical(finding_parts("Aspirin improves survival",
+                                 "Aspirin doesn\u2019t improve survival"), 2L)
+  # "only" after it still makes no null finding.
+  expect_identical(null(c("Exercise cannot only improve mood but sleep",
+                          "Exercise doesn\u2019t only improve mood but sleep",
+                          "Exercise not only improves mood but sleep")), rep(FALSE, 3L))
+})

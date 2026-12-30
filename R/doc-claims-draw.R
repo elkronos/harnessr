@@ -912,8 +912,8 @@ wording_pick <- function(claims, v) {
 #' a word for an effect ("no effect", "no significant difference"), so "with
 #' no adverse events" or "no side effects" is not a null finding.
 #' @noRd
-.gr_claim_negation <- paste0("(?:\\bnot\\b(?!\\s+only\\b)|\\bnever\\b|n't\\b|\\bfail(?:s|ed|ing)? to\\b|",
-                             "\\bneither\\b|\\bnor\\b)")
+.gr_claim_negation <- paste0("(?:(?:\\bnot\\b|\\bcannot\\b|n't\\b)(?!\\s+only\\b)|\\bnever\\b|",
+                             "\\bfail(?:s|ed|ing)? to\\b|\\bneither\\b|\\bnor\\b)")
 .gr_claim_effect_verb <- paste0("(?:improv|benefit|help|reduc|decreas|lower|increas|rais|affect|",
                                 "alter|chang|differ|work|enhanc|harm|wors|impair|boost|predict|",
                                 "associat|relat|link|influenc|impact|effective|significant|",
@@ -942,6 +942,8 @@ wording_pick <- function(claims, v) {
 claim_polarity <- function(text) {
   low <- lower_text(as.character(text))
   low[is.na(low)] <- ""
+  # "doesn\u2019t", as typeset text and many replies write it.
+  low <- gsub("\u2019", "'", low, fixed = TRUE)
   count <- function(re) vapply(gregexpr(re, low, perl = TRUE),
                                function(m) sum(m > 0L), integer(1))
   null <- Reduce(`|`, lapply(.gr_claim_null, function(re) grepl(re, low, perl = TRUE)))
