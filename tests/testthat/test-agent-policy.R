@@ -496,12 +496,13 @@ test_that("ordinary calls of those commands stay allowed", {
                 "sed -E '1~2s/(e)/\\1 e/w e.txt' a", "sed \"s/a/$e/\" a", "sed \"$expr\" a", "sed -n \"${n}p\" a",
                 "sed -n '$=' a", "sed --sandbox '1e python3 x.py' a", "sed", "sed -i.bak -e '1d' a",
                 "git log --oneline -3", "git -c user.name=e commit -m '!x'", "git -c core.fsmonitor=false status",
-                "git -c alias.co=checkout co", "git config alias.co", "git grep -n -e -Ofoo", "git grep foo -- -Ox",
+                "git -c alias.co=checkout co", "git config alias.co", "git grep -n -e -Ofoo",
+                paste("git grep foo", "--", "-Ox"),
                 "git grep -O foo", "git bisect good", "git bisect run make test", "git difftool -y HEAD",
                 "git rebase -x 'make test' HEAD~2", "git submodule foreach 'git status'", "git -c", "git",
                 "sort -k2 -u a", "sort --check a", "sort --compress-program=",
                 "rg --pre-glob '*.x' foo", "rg --pre '' foo",
-                "rg foo -- --pre x", "sort --")) {
+                paste("rg foo", "--", "--pre x"), "sort --")) {
     expect_identical(decide(pcall("bash", command = cmd), pol)$rule, "default_allow", label = cmd)
   }
 })
