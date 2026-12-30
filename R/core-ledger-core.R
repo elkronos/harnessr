@@ -202,6 +202,9 @@ hr_trace <- function(run_id = NULL, meta = list(), system = NULL, owner = NULL, 
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
   refuse_repeats(meta, "in `meta`")
+  # The version is written below. The meta of another trace, which a batch or a
+  # group starts from, has it already, and a copy of the copy would be refused.
+  if (!is.null(names(meta))) meta <- meta[!names(meta) %in% "readgpt"]
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(run_id %||% gr_new_id("run"))
   e$started <- Sys.time()

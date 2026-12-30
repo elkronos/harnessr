@@ -454,3 +454,11 @@ test_that("a failed embeddings request has a provenance", {
   expect_identical(st$attempts, 2L)
   expect_identical(st$tokens$provenance, "counted")
 })
+
+test_that("a trace can start from the meta of a trace that did so itself", {
+  one <- hr_trace(meta = list(recipe = "fast"))
+  three <- hr_trace(meta = hr_trace(meta = one$meta)$meta)
+  expect_identical(three$meta, one$meta)
+  expect_identical(names(three$meta), c("readgpt", "recipe"))
+  expect_error(hr_trace(meta = list(a = 1, a = 2)), "more than once in `meta`", class = "gr_bad_setting")
+})
