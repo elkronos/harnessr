@@ -96,9 +96,10 @@
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()], for
 #'   the run that answers, with these totals over everything the arm did:
-#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-#'   counts. It adds `edits_answer` (`"reference"`, `"method"`, `"domain"` or
-#'   `"combined"`), `edits_runs`, `edits_calls` and `edits_usd` (the editor's
+#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+#'   `refusals`, `governor_refusals` and the token counts. It adds
+#'   `edits_answer` (`"reference"`, `"method"`, `"domain"` or `"combined"`),
+#'   `edits_runs`, `edits_calls` and `edits_usd` (the editor's
 #'   requests and their cost), `edits_tried`, `edits_kept` and `edits_note`,
 #'   why it stopped where it did. The run folder holds each run in a folder
 #'   of its own, the editor's requests, and `edits.json`: each edit, whether
@@ -719,8 +720,8 @@ ag_edits_record <- function(st, answer) {
   total <- function(k) {
     sum(vapply(st$runs, function(r) as.numeric(r$rec[[k]] %ag||% NA), numeric(1)))
   }
-  for (k in intersect(c("steps", "denials", "tokens_cached", "tokens_cache_write",
-                        "tokens_reasoning", "compactions", "refusals"), names(rec))) {
+  for (k in intersect(c("steps", "denials", "tokens_cached", "tokens_cache_write", "tokens_reasoning",
+                        "compactions", "refusals", "governor_refusals"), names(rec))) {
     rec[[k]] <- total(k)
   }
   for (k in intersect(c("tokens_cached", "tokens_cache_write", "tokens_reasoning"), names(rec))) {

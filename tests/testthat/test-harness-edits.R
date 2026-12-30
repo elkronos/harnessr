@@ -451,3 +451,13 @@ test_that("an arm's cached, cache-write and reasoning tokens include its own req
   expect_equal(rec$calls, 3)
   expect_equal(counted(rec), c(50, 10, 20, 5, 3))
 })
+
+test_that("an edits arm counts the requests the governor refused in every run", {
+  got <- edits_go(edits_client(method = list(text = habit)),
+                  config = hr_config("automated", repair.rounds = 0, budget.max_calls = 5))
+  expect_identical(got$rec$edits_answer, "reference")
+  runs <- list.files(got$dir, "^result[.]json$", recursive = TRUE, full.names = TRUE)
+  refused <- vapply(runs, function(f) as.numeric(jsonlite::fromJSON(f)$metrics$governor_refusals), 0)
+  expect_gt(sum(refused), 0)
+  expect_equal(got$rec$governor_refusals, sum(refused))
+})
