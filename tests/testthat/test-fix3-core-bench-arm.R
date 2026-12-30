@@ -196,3 +196,25 @@ test_that("arms given as plain lists that differ in an attribute are two arms", 
   plain <- list(k = 1, n = NULL, d = data.frame(x = 1:2), s = list("a", factor("b")))
   expect_identical(hash(plain), hr_hash(plain))
 })
+
+test_that("what a value stores when it is only used leaves the hash of an arm as it was", {
+  # data.table writes an index on the table at the first lookup[id == 1], by
+  # reference, so into the arm as well. Written here on the arm by hand.
+  table <- structure(list(id = 1:2, v = c("x", "y")), row.names = 1:2, class = c("data.table", "data.frame"))
+  used <- function(x) structure(x, index = structure(integer(0), "__id" = integer(0)))
+  arm <- hr_arm("a", function(item, ctx) item, params = list(lookup = table, deep = list(table)))
+  later <- arm
+  later$params$lookup <- used(table)
+  later$params$deep[[1]] <- used(table)
+  expect_silent(harnessr:::check_arms(list(later)))
+  expect_identical(param_hash(used(table)), param_hash(table))
+  expect_identical(harnessr:::exp_arm_hash(list(p = used(table))), harnessr:::exp_arm_hash(list(p = table)))
+  # The key is set by a person, and an index of another class is its content.
+  expect_false(identical(param_hash(structure(table, sorted = "id")), param_hash(table)))
+  series <- function(at) structure(1:2, index = at, class = "zoo")
+  expect_false(identical(param_hash(series(1:2)), param_hash(series(3:4))))
+  # A matrix of the Matrix package keeps the factorisation that solve() made.
+  sparse <- function(...) structure(1, ..., class = structure("dsCMatrix", package = "Matrix"))
+  expect_identical(param_hash(sparse(factors = list(chol = 1))), param_hash(sparse(factors = list())))
+  expect_false(identical(param_hash(sparse(uplo = "U")), param_hash(sparse(uplo = "L"))))
+})

@@ -86,8 +86,9 @@
 #'   is a function in `params` or in a plain list the code reads. A function
 #'   inside an object with a class, such as a client, is hashed by its code
 #'   alone, since what it keeps changes as it is used. The row names and
-#'   other attributes of a value count too, except row names that are numbers
-#'   and attributes that hold an environment. An
+#'   other attributes of a value count too, except row names that are numbers,
+#'   attributes that hold an environment, and what a value stores when it is
+#'   only used, such as the index of a data.table. An
 #'   arm that reads a global prompt therefore has a new hash when that prompt
 #'   changes, whether it reads it itself, through a helper, or from inside a
 #'   function that built the arm, and the same arm has the same hash in
@@ -864,7 +865,8 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
 #' does not look at, each as fingerprint_value() gives it, or NULL. Left out
 #' are those hr_hash() writes itself, the place of code in its file, row names
 #' that are numbers (where a row stands, or stood in the table it was taken
-#' from), and an environment or a pointer, which has no content to compare. A
+#' from), an environment or a pointer, which has no content to compare, and
+#' what a value stores when it is only used (fp_used_attributes()). A
 #' function in one is given by its code alone. In the order of their names,
 #' since the order they were set in means nothing.
 #' @noRd
@@ -872,13 +874,26 @@ fp_attributes <- function(x) {
   a <- attributes(x)
   if (is.null(a)) return(NULL)
   own <- c("names", "class", "dim", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
-           if (is.numeric(a[["row.names"]])) "row.names")
+           if (is.numeric(a[["row.names"]])) "row.names", fp_used_attributes(x))
   a <- a[!names(a) %in% own]
   a <- a[!vapply(a, typeof, "") %in% c("environment", "externalptr", "weakref")]
   if (!length(a)) return(NULL)
   a <- lapply(a[fp_sort(names(a))], fingerprint_value)
   names(a) <- fp_mark_utf8(names(a))
   a
+}
+
+#' The names of the attributes in which a value keeps what was worked out from
+#' it, so the next use is faster. They are written by reference when the value
+#' is read, into the arm that holds it too, and say nothing its content does
+#' not: the index data.table makes at the first `d[id == 1]`, and the
+#' factorisations the Matrix package keeps in the `factors` slot after solve().
+#' In another class an attribute of the same name is content (the times of a
+#' zoo series are its `index`).
+#' @noRd
+fp_used_attributes <- function(x) {
+  c(if (inherits(x, "data.table")) "index",
+    if (identical(attr(class(x), "package", exact = TRUE), "Matrix")) "factors")
 }
 
 #' A value beside its fp_attributes(), for hr_hash(); without any, as it is.
