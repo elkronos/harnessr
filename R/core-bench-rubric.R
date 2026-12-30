@@ -255,10 +255,12 @@ rubric_refuse_criteria <- function() {
 #' @noRd
 rubric_now <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 
-#' Trim spaces, tabs and line ends at both ends, after CRLF becomes LF.
+#' Trim spaces, tabs and line ends at both ends, after CRLF becomes LF. Text
+#' with no encoding label is labelled first: in a C locale enc2utf8() would
+#' write its bytes as codes, and the rubric would have another hash there.
 #' @noRd
 rubric_trim <- function(x) {
-  x <- gsub("\r\n", "\n", enc2utf8(as.character(x)), fixed = TRUE)
+  x <- gsub("\r\n", "\n", enc2utf8(label_utf8(as.character(x))), fixed = TRUE)
   mark_utf8(gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", x, perl = TRUE))
 }
 

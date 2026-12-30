@@ -353,6 +353,23 @@ keep_utf8 <- function(x) {
   x
 }
 
+#' Text as UTF-8 where it can be read as text, and its bytes where not.
+#'
+#' enc2utf8() reads an unlabelled string in the session's encoding, so in a C
+#' locale it writes each byte that is not ASCII as a code such as `<c3>`, also
+#' in text that was UTF-8 all along (from readLines(), Sys.getenv() or a
+#' tool). So such text is only labelled. A string labelled latin1, or in the
+#' encoding of a session that has one, is converted. NA stays NA.
+#' @noRd
+readable_utf8 <- function(x) {
+  x <- label_utf8(as.character(x))
+  enc <- Encoding(x)
+  c_locale <- Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+  conv <- enc == "latin1" | (enc == "unknown" & !c_locale)
+  if (any(conv)) x[conv] <- keep_utf8(x[conv])
+  x
+}
+
 #' Coerce text to valid UTF-8, whatever it arrived as.
 #'
 #' Latin-1 and CP1252 exports are common in the documents this package targets,
@@ -766,7 +783,7 @@ hr_secrets_found <- function(text) {
     gr_abort("`text` must be a character vector.", class = "gr_bad_setting")
   }
   vals <- outbound_secret_values()
-  text <- enc2utf8(text[!is.na(text)])
+  text <- readable_utf8(text[!is.na(text)])
   if (!length(vals) || !length(text)) return(character(0))
   hit <- vapply(vals, function(v) any(grepl(v, text, fixed = TRUE, useBytes = TRUE)), logical(1))
   sort(unique(names(vals)[hit]))
@@ -800,7 +817,7 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
   texts <- c(texts, secret_list_texts(schema), secret_list_texts(schema_name),
              secret_list_texts(extra))
   texts <- as.character(texts)
-  texts <- enc2utf8(texts[!is.na(texts)])
+  texts <- readable_utf8(texts[!is.na(texts)])
   hit <- vapply(vals, function(v) {
     forms <- unique(c(v, secret_json_escaped(v)))
     any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
@@ -846,7 +863,7 @@ secret_json_decoded <- function(x) {
 #' @noRd
 secret_json_escaped <- function(v) {
   tryCatch({
-    j <- as.character(jsonlite::toJSON(enc2utf8(v), auto_unbox = TRUE))
+    j <- as.character(jsonlite::toJSON(readable_utf8(v), auto_unbox = TRUE))
     substr(j, 2L, nchar(j) - 1L)
   }, error = function(e) v)
 }

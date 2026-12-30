@@ -137,7 +137,7 @@ document_cluster <- function(d) {
     return(d)
   }
   content <- if (inherits(d, "gr_chunks")) d$chunks$text else d
-  paste0("doc-", substr(gr_hash(enc2utf8(as.character(content))), 1, 12))
+  paste0("doc-", substr(gr_hash(enc2utf8(mark_utf8(as.character(content)))), 1, 12))
 }
 
 #' The acceptable answers, as a list with a character vector per question
@@ -350,7 +350,7 @@ strip_cite_markers <- function(text) {
 #' Curly apostrophes and quotation marks fold to the straight ones.
 #' @noRd
 fold_answer <- function(x) {
-  x <- enc2utf8(as.character(x))
+  x <- enc2utf8(mark_utf8(as.character(x)))
   # Written as escapes, so the pattern is UTF-8 text and PCRE matches it by
   # character whatever the session's encoding.
   seps <- "\u00a0\u202f\u2009"

@@ -449,3 +449,12 @@ test_that("numbers in a rubric's examples are written in full, each on its own",
   # A number and its text are the same rubric.
   expect_identical(out(1234567.89)$rubric_sha256, out("1234567.89")$rubric_sha256)
 })
+
+test_that("a rubric read from a file has the same text and hash in a C locale", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9, 0x74, 0x75, 0x64, 0x65)))
+  here <- hr_rubric(bare)
+  in_c <- withr::with_locale(c(LC_CTYPE = "C"), hr_rubric(bare))
+  expect_identical(charToRaw(in_c$criterion), charToRaw(bare))
+  expect_identical(in_c$rubric_sha256, here$rubric_sha256)
+  expect_identical(hr_rubric("\u00e9tude")$rubric_sha256, here$rubric_sha256)
+})

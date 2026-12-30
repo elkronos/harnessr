@@ -122,7 +122,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
     }
     if (!is.null(files[[p]])) {
       dir.create(dirname(file.path(work, "new", p)), recursive = TRUE, showWarnings = FALSE)
-      writeBin(charToRaw(enc2utf8(files[[p]])), file.path(work, "new", p))
+      writeBin(charToRaw(readable_utf8(files[[p]])), file.path(work, "new", p))
       # A new file is written without the executable bit, and the patch would
       # then take it from the file it changes. Writable, so it can be removed.
       was <- file.mode(file.path(work, "old", p))
@@ -181,7 +181,7 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                  proposal_hash = if (!is.null(proposal)) proposal$hash else NULL,
                  patch_hash = hr_hash(paste(out, collapse = "\n")),
                  drafted_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3Z", tz = "UTC"))
-  jsonlite::write_json(record, file.path(dir, paste0(name, ".json")), auto_unbox = TRUE,
+  jsonlite::write_json(json_ready(record), file.path(dir, paste0(name, ".json")), auto_unbox = TRUE,
                        pretty = TRUE, null = "null")
   invisible(patch)
 }

@@ -441,7 +441,7 @@ dialogue_play <- function(item, ctx, mode, share, opts) {
 #' match.
 #' @noRd
 dialogue_fold <- function(x) {
-  x <- enc2utf8(as.character(x))
+  x <- enc2utf8(label_utf8(as.character(x)))
   x <- gsub("(?<=[0-9])[,\u00a0\u202f\u2009](?=[0-9]{3}(?![0-9]))", "", x, perl = TRUE)
   x <- gsub("[\\s\u00a0\u202f\u2009]+", " ", x, perl = TRUE)
   lower_plain(trimws(x))
