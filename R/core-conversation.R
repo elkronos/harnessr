@@ -706,17 +706,34 @@ conversation_mark_request <- function(conv, from, packed, restart) {
 
 #' The number a conversation has in its trace, which tells its steps from those
 #' of another conversation there: labels need not differ. It is given with the
-#' first step that carries it, one above the highest the trace holds.
+#' first step that carries it, one above the highest the trace holds. A trace
+#' folded into another has its conversations numbered on from the highest there
+#' (trace_fold()).
 #' @noRd
 conversation_number <- function(conv) {
-  if (is.null(conv$number)) {
-    had <- vapply(conv$trace$steps, function(s) {
-      d <- if (is.list(s)) s[["detail", exact = TRUE]]
-      as_int1(if (is.list(d)) d[["conversation", exact = TRUE]], 0L)
-    }, integer(1))
-    conv$number <- max(0L, had) + 1L
-  }
+  if (is.null(conv$number)) conv$number <- conversation_highest(conv$trace$steps) + 1L
   conv$number
+}
+
+#' The number of the conversation a step is of, or NA: a request that records
+#' its turns, or a conversation.* step. What a caller's own step holds under the
+#' same name is not one.
+#' @noRd
+conversation_step_number <- function(step) {
+  d <- if (is.list(step)) step[["detail", exact = TRUE]]
+  if (!is.list(d) || is.null(d[["conversation", exact = TRUE]])) return(NA_integer_)
+  own <- if (identical(step[["kind", exact = TRUE]], "local")) {
+    startsWith(as_chr1(step[["label", exact = TRUE]], ""), "conversation.")
+  } else {
+    !is.null(d[["turns", exact = TRUE]])
+  }
+  if (own) as_int1(d[["conversation", exact = TRUE]], NA_integer_) else NA_integer_
+}
+
+#' The highest conversation number among steps, 0 for none.
+#' @noRd
+conversation_highest <- function(steps) {
+  max(0L, vapply(steps, conversation_step_number, integer(1)), na.rm = TRUE)
 }
 
 #' Record a change to a conversation's history in its trace.
