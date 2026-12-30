@@ -330,3 +330,18 @@ test_that("a file git ignores as a secret is not packed by R CMD build", {
     expect_false(left_out(f), label = f)
   }
 })
+
+test_that("a paid check refuses an option it does not have", {
+  pr_checks()
+  script <- test_path("..", "..", "dev", "run-dialogue-check.R")
+  run <- function(...) {
+    env <- new.env(parent = globalenv())
+    args <- c("--model=m", paste0("--out=", withr::local_tempdir()), ...)
+    env$commandArgs <- function(...) args
+    env$hr_client <- function(...) stop("the client is made")
+    sys.source(script, envir = env)
+  }
+  expect_error(run("--max-cost=2"), "no option --max-cost.*--max-usd")
+  expect_error(run("--max-call=100"), "no option --max-call\\b")
+  expect_error(run("--max-usd=2", "--runs=1", "--summary-tags=refetchable"), "the client is made")
+})
