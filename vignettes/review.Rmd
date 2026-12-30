@@ -506,7 +506,9 @@ first <- gr_screen(recs, protocol, screen_on = "abstracts", concurrent = 8,
                    store = "screening-store")
 ```
 
-It needs the packages future and future.apply. Requests go out in groups of up
+It needs the packages future and future.apply. Use future 1.40.0 or later: with
+an older one, Ctrl+C can be taken for the failure of one request, and the run goes
+on. Requests go out in groups of up
 to 10 times `concurrent`, and only when the whole group fits inside the run's
 limits; near a limit it goes back to one at a time. A request to stop waits for
 the group in flight, and an interrupted group is paid for without its answers.

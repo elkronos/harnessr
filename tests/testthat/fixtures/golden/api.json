@@ -32,6 +32,34 @@
       "formals": ["repo", "name", "max_tasks = 60L", "max_r_files = 4L", "max_r_lines = 300L", "max_test_files = 3L", "prefix = \"c\"", "interface = c(\"tag\", \"state\", \"none\")"],
       "type": "function"
     },
+    "ag_notes": {
+      "formals": ["dir", "repo = NULL", "accept = NULL", "max_notes = NULL"],
+      "type": "function"
+    },
+    "ag_notes_accept": {
+      "formals": ["notes", "ids", "by"],
+      "type": "function"
+    },
+    "ag_notes_add": {
+      "formals": ["notes", "text", "files = character(0)", "by"],
+      "type": "function"
+    },
+    "ag_notes_folder": {
+      "formals": ["notes", "to", "ref = \"HEAD\""],
+      "type": "function"
+    },
+    "ag_notes_propose": {
+      "formals": ["notes", "runs", "client", "model = NULL", "max_usd = 1"],
+      "type": "function"
+    },
+    "ag_notes_remove": {
+      "formals": ["notes", "ids = NULL", "run = NULL"],
+      "type": "function"
+    },
+    "ag_notes_review": {
+      "formals": ["notes"],
+      "type": "function"
+    },
     "ag_policy": {
       "formals": ["protected = ag_protected_default()", "network = FALSE", "max_denials = 5L", "automated = TRUE", "rules = list()", "allowlist = NULL", "new_tests = FALSE"],
       "type": "function"
@@ -94,6 +122,22 @@
     },
     "ag_seatbelt_profile": {
       "formals": ["write", "deny_read = file.path(path.expand(\"~\"), .ag_seatbelt_deny_read)"],
+      "type": "function"
+    },
+    "ag_swarm": {
+      "formals": ["tasks", "client", "config = hr_config(\"automated\")", "dir", "max_usd", "workers = 2L", "model = NULL", "sandbox = NULL", "deliver = c(\"patch\", \"branch\")", "approve_rules = NULL", "planner = NULL", "retry = character(0)", "worker_setup = NULL", "..."],
+      "type": "function"
+    },
+    "ag_swarm_arm": {
+      "formals": ["config", "parts"],
+      "type": "function"
+    },
+    "ag_swarm_combine": {
+      "formals": ["swarm", "tasks = NULL", "test = NULL", "test_parse = c(\"testthat\", \"exit\")", "deliver = c(\"patch\", \"branch\")", "sandbox = NULL", "..."],
+      "type": "function"
+    },
+    "ag_swarm_planner": {
+      "formals": ["max_agents = 4L", "model = NULL", "client = NULL"],
       "type": "function"
     },
     "ag_task": {
@@ -1565,6 +1609,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.ag_notes": {
+      "class": "ag_notes",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.ag_policy": {
       "class": "ag_policy",
       "formals": ["x", "..."],
@@ -1587,6 +1636,26 @@
     },
     "print.ag_sandbox_size": {
       "class": "ag_sandbox_size",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm": {
+      "class": "ag_swarm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm_arm": {
+      "class": "ag_swarm_arm",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm_combined": {
+      "class": "ag_swarm_combined",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.ag_swarm_planner": {
+      "class": "ag_swarm_planner",
       "formals": ["x", "..."],
       "generic": "print"
     },

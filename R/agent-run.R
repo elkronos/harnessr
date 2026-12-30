@@ -195,8 +195,10 @@ ag_task_test_parse <- function(test_parse) {
 #' run of one keeps them too. Returns the paths taken out.
 #' @noRd
 ag_run_prepare <- function(sb, task) {
-  if (!identical(task$replaced, "remove") || !length(task$hidden)) return(character(0))
-  stale <- names(task$hidden)[vapply(names(task$hidden), sb$exists, logical(1))]
+  # A part of a task (ag_swarm_arm()) holds the names alone.
+  gone <- names(task$hidden) %ag||% as.character(unlist(task$removed))
+  if (!identical(task$replaced, "remove") || !length(gone)) return(character(0))
+  stale <- gone[vapply(gone, sb$exists, logical(1))]
   if (!length(stale)) return(character(0))
   sb$remove(stale)
   sb$rebase("remove the files the hidden tests replace")
@@ -486,7 +488,8 @@ ag_offline_client <- function(client) {
 #'       [hr_trace_events()] or [hr_trace_html()].}
 #'   }
 #'   The other fields are those of `result.json`.
-#' @seealso [ag_task()], [ag_resume()], [ag_policy()]; [ag_result()] to read
+#' @seealso [ag_task()], [ag_resume()], [ag_policy()]; [ag_swarm()] to run
+#'   several at once; [ag_result()] to read
 #'   a finished run back from its folder, [ag_report()] for its page,
 #'   [ag_diagnose()] for what went wrong across runs, and
 #'   `vignette("observe")`.

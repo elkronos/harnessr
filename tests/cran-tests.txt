@@ -4,12 +4,16 @@
 # files run. tests/testthat/test-cran-rules.R checks the list.
 test-agent-audit.R
 test-agent-diagnose.R
+test-agent-notes.R
 test-agent-policy.R
 test-agent-preview.R
 test-agent-sandbox-image.R
 test-agent-seatbelt.R
 test-agent-shell.R
 test-agent-size.R
+test-agent-swarm-planner.R
+test-agent-swarm-tool.R
+test-agent-swarm.R
 test-agent-tool-function.R
 test-agent-trace-mine.R
 test-answer-notes.R

@@ -20,7 +20,8 @@ bash run-tests.sh --help     # the other options
 
 The suite needs `testthat` and `withr`. Install `future` and
 `future.apply` too: without them, the tests of a parallel run's call and
-cost counts are skipped. Every test runs offline: model calls go to a mock
+cost counts are skipped. The tests of a stopped batch need `future` 1.40.0 or
+later. Every test runs offline: model calls go to a mock
 client, an R function or a local fake of the HTTP request, so no key is
 needed and no request leaves your machine. The parallel tests start worker processes, and each
 worker loads the installed harnessr, not your source tree. `run-tests.sh`
@@ -284,6 +285,16 @@ what the list above keeps out of the core and the document layer:
   default. A person may switch a limit off on purpose, with an explicit
   argument; no profile, overlay, model or default may, and a limit switched
   off is recorded in run.json, the decision log and the report.
+- Several runs at once, on separate tasks or on parts of one, each in its
+  own sandbox, under one budget that no model may change. A person divides
+  the work. A model may divide a task, and choose how many agents work on
+  it, only when a person turns that on and sets the most it may use
+  (`ag_swarm_planner()`). No run starts another, and no model passes messages
+  between runs or merges their patches.
+- Notes kept between runs (`ag_notes()`), one short fact each, which a run
+  looks up through its read-only knowledge tools and never has added to its
+  instructions. A person turns them on and accepts them, or turns on a rule
+  that does. An experiment refuses notes made from a task it scores.
 
 These rules still bind it, as they bind every layer:
 

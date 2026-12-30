@@ -12,8 +12,8 @@
 #' Agent runs as experiment runs
 #'
 #' Makes the `runner` [hr_experiment()] calls for coding-agent runs: each
-#' arm is an [hr_config()] (or an [ag_edits_arm()], which makes several runs
-#' of a task), each task an [ag_task()], and each run an
+#' arm is an [hr_config()] (or an [ag_edits_arm()] or [ag_swarm_arm()], which
+#' make several runs of a task), each task an [ag_task()], and each run an
 #' [ag_run()] in the run folder the experiment gives it. A run counts as
 #' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
 #' tests (`"submitted"`), and as not solved otherwise.
@@ -41,7 +41,9 @@
 #'   `.gitignore` covers the patch leaves out, and how many it holds; with
 #'   the first above 0 a pass may not follow from the patch alone), and
 #'   `failure_kind`, why a run that did not pass failed (`NA` for one that
-#'   passed or had no tests). [hr_experiment_bench()] uses it. The kinds:
+#'   passed or had no tests). A run with `knowledge.sources` also has
+#'   `knowledge_calls`, how often the agent looked something up there.
+#'   [hr_experiment_bench()] uses `failure_kind`. The kinds:
 #'   `"no_patch"` (no change to the code); `"tests_failed:visible"` (the
 #'   tests the model could run still failed); `"tests_failed:hidden_only"`
 #'   (the visible tests passed, the hidden ones failed);
@@ -84,8 +86,10 @@ ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
 #' the arms differ on it.
 #' @noRd
 ag_check_arms <- function(arms, model = NULL, sandbox = NULL) {
-  # An arm that edits its harness for each task runs on its configuration.
-  arms <- lapply(arms, function(a) if (inherits(a, "ag_edits_arm")) a$config else a)
+  # An arm that makes several runs of a task makes them on its configuration.
+  arms <- lapply(arms, function(a) {
+    if (inherits(a, c("ag_edits_arm", "ag_swarm_arm"))) a$config else a
+  })
   arms <- Filter(function(a) inherits(a, "hr_config"), arms)
   own <- lapply(arms, function(a) a$values[["model.actor"]])
   off <- names(arms)[vapply(own, function(m) {
@@ -117,9 +121,10 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
   warned <- FALSE
   runner <- function(arm, task, seed, run_dir) {
     edits <- inherits(arm, "ag_edits_arm")
-    if (!edits && !inherits(arm, "hr_config")) {
-      ag_abort("Each arm of an agent experiment must be an hr_config() or an ag_edits_arm().",
-               "gr_bad_setting")
+    swarm <- inherits(arm, "ag_swarm_arm")
+    if (!edits && !swarm && !inherits(arm, "hr_config")) {
+      ag_abort(paste("Each arm of an agent experiment must be an hr_config(), an ag_edits_arm()",
+                     "or an ag_swarm_arm()."), "gr_bad_setting")
     }
     if (!inherits(task, "ag_task")) {
       ag_abort("Each task of an agent experiment must be an ag_task().", "gr_bad_setting")
@@ -142,18 +147,40 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
                          "hr_cache_client(client, NULL) to sample each run."), call = NULL)))
     }
     seen <<- union(seen, task$id)
-    once <- function(config, dir) {
-      res <- do.call(ag_run, c(list(task, cl, config, model = model, run_dir = dir,
-                                    sandbox = sandbox), draw, sandbox_args))
-      list(res = res, rec = ag_runner_record(res, cl))
+    # An arm of several runs counts the look-ups of them all, and only when a
+    # person gave it something to look in.
+    looked <- 0
+    counted <- function(rec, config) {
+      if (length(config$values[["knowledge.sources"]])) rec$knowledge_calls <- looked
+      rec
     }
-    if (edits) return(ag_edits_run(arm, task, run_dir, once, cl, model))
-    once(arm, run_dir)$rec
+    once <- function(config, dir, work = task, args = sandbox_args) {
+      res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
+                                    sandbox = sandbox), draw, args))
+      rec <- ag_runner_record(res, cl)
+      if (length(config$values[["knowledge.sources"]])) looked <<- looked + ag_knowledge_calls(res)
+      list(res = res, rec = rec)
+    }
+    if (edits) return(counted(ag_edits_run(arm, task, run_dir, once, cl, model), arm$config))
+    if (swarm) {
+      # Only the merged change is handed over, not each part's.
+      each <- sandbox_args[setdiff(names(sandbox_args), "deliver")]
+      rec <- ag_swarm_run(arm, task, run_dir, function(config, dir, work, whole = FALSE) {
+        once(config, dir, work, if (whole) sandbox_args else each)
+      }, cl, model, sandbox, sandbox_args, draw)
+      return(counted(rec, arm$config))
+    }
+    rec <- once(arm, run_dir)$rec
+    counted(rec, arm)
   }
   # hr_experiment() calls this with every arm before the first run.
   attr(runner, "details") <- c(list(kind = "coding agent", client = client, model = model,
                                     sandbox = sandbox), sandbox_args)
   if (check) attr(runner, "check_arms") <- function(arms) ag_check_arms(arms, model, sandbox)
+  attr(runner, "check_tasks") <- function(arms, tasks) {
+    ag_swarm_check_tasks(arms, tasks)
+    ag_notes_check_tasks(arms, tasks)
+  }
   runner
 }
 

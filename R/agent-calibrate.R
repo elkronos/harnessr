@@ -275,6 +275,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   base_model <- base$values[["model.actor"]]
   on_model <- ag_runner_build(client, model, sandbox, sandbox_args, check = FALSE)
   on_arm <- ag_runner_build(client, NULL, sandbox, sandbox_args, check = FALSE)
+  # Before the pairing check spends anything: the runner below is a plain one.
+  ag_notes_check_tasks(c(list(base), arms), tasks)
   runner <- function(arm, task, seed, run_dir) {
     own <- if (inherits(arm, "hr_config")) arm$values[["model.actor"]] else NULL
     if (!is.null(own) && !identical(own, base_model)) {

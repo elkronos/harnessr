@@ -35,7 +35,9 @@ the model that ran, \code{caps_off} the caps that were off or could not act
 \code{.gitignore} covers the patch leaves out, and how many it holds; with
 the first above 0 a pass may not follow from the patch alone), and
 \code{failure_kind}, why a run that did not pass failed (\code{NA} for one that
-passed or had no tests). \code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses it. The kinds:
+passed or had no tests). A run with \code{knowledge.sources} also has
+\code{knowledge_calls}, how often the agent looked something up there.
+\code{\link[=hr_experiment_bench]{hr_experiment_bench()}} uses \code{failure_kind}. The kinds:
 \code{"no_patch"} (no change to the code); \code{"tests_failed:visible"} (the
 tests the model could run still failed); \code{"tests_failed:hidden_only"}
 (the visible tests passed, the hidden ones failed);
@@ -52,8 +54,8 @@ verifier that \code{verifier.kind} names turned the change down); \code{"denied"
 }
 \description{
 Makes the \code{runner} \code{\link[=hr_experiment]{hr_experiment()}} calls for coding-agent runs: each
-arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm]{ag_edits_arm()}}, which makes several runs
-of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
+arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm]{ag_edits_arm()}} or \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}, which
+make several runs of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
 \code{\link[=ag_run]{ag_run()}} in the run folder the experiment gives it. A run counts as
 solved when it ends \code{"passed"}, as unscored (\code{NA}) when the task has no
 tests (\code{"submitted"}), and as not solved otherwise.
@@ -87,6 +89,9 @@ Other agent:
 \code{\link{ag_diagnose}()},
 \code{\link{ag_edits_arm}()},
 \code{\link{ag_mine_tasks}()},
+\code{\link{ag_notes}()},
+\code{\link{ag_notes_folder}()},
+\code{\link{ag_notes_propose}()},
 \code{\link{ag_policy}()},
 \code{\link{ag_policy_check}()},
 \code{\link{ag_prompt_set}()},
@@ -102,6 +107,10 @@ Other agent:
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},
+\code{\link{ag_swarm}()},
+\code{\link{ag_swarm_arm}()},
+\code{\link{ag_swarm_combine}()},
+\code{\link{ag_swarm_planner}()},
 \code{\link{ag_task}()},
 \code{\link{ag_task_set}()},
 \code{\link{ag_task_set_review}()},

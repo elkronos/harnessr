@@ -57,8 +57,8 @@ expected to cost and take, and the smallest difference it can detect.
 The worst case is the runs times the most one run may cost: \code{run_usd}, or
 else the arm's own cap (\code{budget.max_usd}) when the arm is an
 \code{\link[=hr_config]{hr_config()}}, or is held as a whole to the configuration in its \code{config}
-field, as \code{ag_edits_arm()} is. It is always shown. When a run has no limit in dollars it
-is \code{Inf}, and the preview says so. \code{max_usd}, the budget of the whole
+field, as \code{ag_edits_arm()} and \code{ag_swarm_arm()} are. It is always shown.
+When a run has no limit in dollars it is \code{Inf}, and the preview says so. \code{max_usd}, the budget of the whole
 experiment, is set beside it and not mixed into it.
 
 The expected cost, the time and the detectable difference need numbers

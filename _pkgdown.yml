@@ -678,6 +678,11 @@ reference:
   - ag_run
   - ag_run_file
   - ag_result
+  - ag_swarm
+  - ag_swarm_combine
+  - ag_notes
+  - ag_notes_propose
+  - ag_notes_folder
   - ag_report
   - ag_diagnose
   - ag_trace_mine
@@ -727,4 +732,6 @@ reference:
   - ag_prompt_set
   - ag_experiment_runner
   - ag_edits_arm
+  - ag_swarm_arm
+  - ag_swarm_planner
   - ag_calibrate

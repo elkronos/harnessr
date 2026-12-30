@@ -53,6 +53,8 @@ Coding agent,Task and run,ag_task,agent,A repository and a task
 Coding agent,Task and run,ag_run,agent,A run
 Coding agent,Task and run,ag_resume,agent,"Stopping, resuming and replaying"
 Coding agent,Task and run,ag_replay,agent,"Stopping, resuming and replaying"
+Coding agent,Task and run,ag_swarm,agent,Several tasks at once
+Coding agent,Task and run,ag_notes,agent,Notes from earlier runs
 Coding agent,Policy and sandbox,ag_policy,agent-safety,The policy
 Coding agent,Policy and sandbox,ag_sandbox,agent-safety,Sandboxes
 Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs
@@ -64,4 +66,6 @@ Coding agent,Read a run back,ag_trace_mine,agent,What a run did
 Coding agent,Compare settings,ag_task_set,experiments,Task sets
 Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
 Coding agent,Compare settings,ag_edits_arm,experiments,An arm that edits its harness for each task
+Coding agent,Compare settings,ag_swarm_arm,experiments,A swarm as an arm
+Coding agent,Compare settings,ag_swarm_planner,experiments,Let a model divide the task
 Coding agent,Compare settings,ag_calibrate,experiments,Calibration

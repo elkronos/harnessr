@@ -95,7 +95,7 @@ you use:
 | read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
 | read scanned pages and images (OCR) | `tesseract` and `magick` |
 | connect through an ellmer chat object | `ellmer` |
-| run many requests at once | `future` and `future.apply` |
+| run many requests at once | `future` (1.40.0 or later, so that Ctrl+C stops a batch) and `future.apply` |
 | count tokens with OpenAI's own tokenizer | `reticulate`, with Python's `tiktoken` |
 | use the point-and-click app | `shiny` |
 

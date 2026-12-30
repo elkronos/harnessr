@@ -147,14 +147,7 @@ ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
   editor <- list(client = arm$client %ag||% client,
                  model = arm$model %ag||% model %ag||% config$values[["model.actor"]] %ag||%
                    ag_client_model(client))
-  # The editor's requests are held to the dollar cap too, which needs a price.
-  if (!ag_offline_client(editor$client) &&
-      is.finite(config$values[["budget.max_usd"]] %ag||% Inf) && ag_model_unpriced(editor$model)) {
-    ag_abort(sprintf(paste0("The editor's model '%s' has no registered price, so budget.max_usd ",
-                            "cannot hold what it costs. Register its prices with ",
-                            "hr_register_model(input_usd =, output_usd =)."), editor$model),
-             "ag_unsafe")
-  }
+  ag_arm_priced(editor, config, "editor")
   st <- new.env(parent = emptyenv())
   st$dir <- run_dir
   st$config <- config
@@ -167,6 +160,19 @@ ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
   st$edits <- list()
   # A request to stop, written to the arm's own folder, stops the run in hand.
   hr_watch(ag_edits_steps(st, task, once, editor), dir = run_dir)
+}
+
+#' Refuse a real model with no price for an arm's own requests (`who` makes
+#' them): they are held to the dollar cap too, which needs a price.
+#' @noRd
+ag_arm_priced <- function(asker, config, who) {
+  if (!ag_offline_client(asker$client) &&
+      is.finite(config$values[["budget.max_usd"]] %ag||% Inf) && ag_model_unpriced(asker$model)) {
+    ag_abort(sprintf(paste0("The %s's model '%s' has no registered price, so budget.max_usd ",
+                            "cannot hold what it costs. Register its prices with ",
+                            "hr_register_model(input_usd =, output_usd =)."), who, asker$model),
+             "ag_unsafe")
+  }
 }
 
 #' The steps of the arm, in order, to its record.
@@ -257,8 +263,22 @@ ag_edits_best <- function(st, among) {
 #' @noRd
 ag_edits_try <- function(st, name, texts, once) {
   config <- ag_edits_config(ag_edits_left(st), texts, file.path(st$dir, paste0(name, "-notes")))
-  dir <- file.path(st$dir, name)
-  hr_progress(paste("edits", name), event = "start")
+  got <- ag_arm_run(st, name, config, file.path(st$dir, name), once, "edits")
+  out <- list(res = got$res, rec = got$rec, visible = ag_edit_visible(ag_edit_trace_steps(got$res)))
+  # Running out of memory may have happened in the hidden tests, so it is not
+  # read as a run that did not finish.
+  out$visible$ended <- got$res$status %in% c("passed", "failed", "submitted") ||
+    identical(got$res$stop_reason, "out_of_memory")
+  st$runs[[name]] <- out
+  out
+}
+
+#' One run of an arm that makes several: run it in `dir`, count what it used
+#' in `st$used`, and keep the arm's running spend on file. Its result and
+#' record are kept in `st$runs` and returned.
+#' @noRd
+ag_arm_run <- function(st, name, config, dir, once, what) {
+  hr_progress(paste(what, name), event = "start")
   before <- st$used$usd
   # While a run is on, what the arm has spent is not known: a process that
   # dies now must not leave a smaller number behind.
@@ -278,14 +298,9 @@ ag_edits_try <- function(st, name, texts, once) {
   st$used$calls <- st$used$calls + n(r$calls)
   st$used$tokens <- st$used$tokens + n(r$tokens_in) + n(r$tokens_out)
   ag_edits_spend_file(st, st$used$usd)
-  out <- list(res = got$res, rec = r, visible = ag_edit_visible(ag_edit_trace_steps(got$res)))
-  # Running out of memory may have happened in the hidden tests, so it is not
-  # read as a run that did not finish.
-  out$visible$ended <- got$res$status %in% c("passed", "failed", "submitted") ||
-    identical(got$res$stop_reason, "out_of_memory")
-  st$runs[[name]] <- out
-  hr_progress(paste("edits", name), event = "end")
-  out
+  st$runs[[name]] <- got
+  hr_progress(paste(what, name), event = "end")
+  got
 }
 
 #' The arm's running spend, where [hr_experiment()] looks for it.
@@ -474,23 +489,34 @@ ag_edit_evidence <- function(res) {
 #' left. The parsed reply, or a string saying why there is none.
 #' @noRd
 ag_edits_ask <- function(st, name, editor, system, user, schema) {
+  ag_arm_ask(st, editor, system, user, schema, "edits", paste0("edits.", name),
+             "per-task harness edits", paste0("editor-", name, ".json"))
+}
+
+#' One request an arm makes itself, on what is left of its caps. Its cost
+#' goes into `st$used` and `st$editor`, and its trace into `file`. The reply
+#' as a list, or the reason there is none; a cap that refused it is named in
+#' `st$short`.
+#' @noRd
+ag_arm_ask <- function(st, asker, system, user, schema, schema_name, label, purpose, file,
+                       draw = list()) {
   left <- ag_edits_left(st)
   opts <- hr_config_options(left)
-  if (ag_offline_client(editor$client)) opts$offline_only <- TRUE
+  if (ag_offline_client(asker$client)) opts$offline_only <- TRUE
   old <- hr_options(opts)
   on.exit(hr_options(old), add = TRUE)
-  tr <- hr_trace(governor = hr_config_governor(left), purpose = "per-task harness edits")
+  tr <- hr_trace(governor = hr_config_governor(left), purpose = purpose)
   ag_edits_spend_file(st, NA_real_)
-  res <- hr_call(editor$client, list(list(role = "system", content = system),
-                                     list(role = "user", content = user)),
-                 model = editor$model, schema = schema, schema_name = "edits",
-                 max_output = 4000L, trace = tr, label = paste0("edits.", name))
-  hr_trace_save(tr, file.path(st$dir, paste0("editor-", name, ".json")))
+  res <- do.call(hr_call, c(list(asker$client, list(list(role = "system", content = system),
+                                                    list(role = "user", content = user)),
+                                 model = asker$model, schema = schema, schema_name = schema_name,
+                                 max_output = 4000L, trace = tr, label = label), draw))
+  hr_trace_save(tr, file.path(st$dir, file))
   cost <- hr_trace_cost(tr)
   sum0 <- function(x) sum(as.numeric(x), na.rm = TRUE)
   usd <- if (nrow(cost)) sum(cost$usd) else 0
   # A mock or a replay costs nothing, whether or not its model has a price.
-  if (is.na(usd) && ag_offline_client(editor$client)) usd <- 0
+  if (is.na(usd) && ag_offline_client(asker$client)) usd <- 0
   tokens <- c(sum0(cost$paid_in), sum0(cost$paid_out))
   st$used$usd <- st$used$usd + usd
   st$used$calls <- st$used$calls + sum0(cost$calls)
@@ -571,12 +597,16 @@ ag_edit_read <- function(v, setting, e) {
 
 #' Why a text cannot be an edit, or NULL.
 #' @noRd
-ag_edit_text_problem <- function(text) {
+ag_edit_text_problem <- function(text) ag_arm_text_problem(text, .ag_edit_max_chars)
+
+#' Why a text a model wrote for an agent cannot be used, or NULL.
+#' @noRd
+ag_arm_text_problem <- function(text, max_chars) {
   if (!is.character(text) || length(text) != 1L || is.na(text) || !nzchar(trimws(text))) {
     return("it holds no text")
   }
-  if (nchar(text) > .ag_edit_max_chars) {
-    return(sprintf("it is longer than %d characters", .ag_edit_max_chars))
+  if (nchar(text) > max_chars) {
+    return(sprintf("it is longer than %d characters", max_chars))
   }
   if (length(hr_secrets_found(text))) return("it holds the value of a credential")
   NULL

@@ -207,8 +207,10 @@ often each fired, and `hr_module_graph()` draws which are on.
 test gate and repair rounds, the caps, stopping a run (`hr_request_stop()` or
 a STOP file), resuming it (`ag_resume()`), replaying it (`ag_replay()`), the
 run folder and its report (`ag_report()`), why a run did not pass, reading one
-finished run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`), and
-the container a real-model run needs (`ag_sandbox_image()`).
+finished run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`),
+several agents at once and whether their patches work together (`ag_swarm()`,
+`ag_swarm_combine()`), notes from earlier runs (`ag_notes()`), and the
+container a real-model run needs (`ag_sandbox_image()`).
 
 **How the coding agent works**, `vignette("agent-internals")`. One run
 followed from start to end, with a diagram of each stage: making the sandbox,
@@ -237,9 +239,10 @@ agent from a script (`ag_run_file()`).
 study would cost before you run it (`hr_experiment_preview()`), comparing
 settings over tasks and seeds and at equal spend (`hr_experiment()`,
 `hr_experiment_report()`), an arm that adjusts what the agent is told to each
-task (`ag_edits_arm()`), task sets and tasks mined from a package's history
-(`ag_task_set_read()`, `ag_mine_tasks()`), calibration (`ag_calibrate()`), and
-the path from runs to a change: findings (`hr_findings()`), a proposal
+task (`ag_edits_arm()`), an arm in which several agents share a task
+(`ag_swarm_arm()`), divided by you or by a model (`ag_swarm_planner()`), task
+sets and tasks mined from a package's history (`ag_task_set_read()`,
+`ag_mine_tasks()`), calibration (`ag_calibrate()`), and the path from runs to a change: findings (`hr_findings()`), a proposal
 registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),
 sign-off (`hr_signoff()`), a drafted patch (`hr_draft_patch()`), monitoring
 (`hr_monitor()`) and planning a study (`hr_design_study()`).

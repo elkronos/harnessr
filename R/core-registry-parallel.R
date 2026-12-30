@@ -268,9 +268,12 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # by a jump.
   on.exit({
     held <- recover()
-    held <- hold_interrupts(unlink(notes, recursive = TRUE, expand = FALSE)) || held
+    held <- hold_interrupts(batch_notes_drop(notes)) || held
     if (held && !stopping) stop_run()
   }, add = TRUE)
+  # Again by itself: an interrupt between the steps above leaves that expression
+  # by a jump, and the folder would stay.
+  on.exit(hold_interrupts(batch_notes_drop(notes)), add = TRUE)
   if (inherits(trace, "gr_trace")) {
     # check = TRUE: a system that clears old files can remove the session's
     # folder from under a long run.
@@ -391,6 +394,20 @@ hold_interrupts <- function(expr) {
 #' @noRd
 batch_interrupted <- function(e) {
   inherits(e, "FutureInterruptError") && is.null(attr(e, "future", exact = TRUE))
+}
+
+#' Delete the folder of a batch's notes. A worker told to stop can still write its
+#' last note, and a folder that gains a file while it is deleted stays, so it is
+#' tried again for up to two seconds.
+#' @noRd
+batch_notes_drop <- function(notes) {
+  if (is.null(notes)) return(invisible(NULL))
+  for (i in 1:100) {
+    unlink(notes, recursive = TRUE, expand = FALSE)
+    if (!dir.exists(notes)) break
+    Sys.sleep(0.02)
+  }
+  invisible(NULL)
 }
 
 #' Count the requests of a batch that ended before it returned, from the notes
