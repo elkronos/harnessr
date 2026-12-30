@@ -109,3 +109,21 @@ test_that("in a C locale what a UTF-16 file cannot say becomes U+FFFD, not its c
   expect_identical(there, here)
   expect_false(grepl("<U+", rawToChar(there), fixed = TRUE, useBytes = TRUE))
 })
+
+test_that("a page that calls itself UTF-16 and holds no zero byte is not read as UTF-16", {
+  page <- function(...) c(charToRaw(paste0(...)), charToRaw("<p>caf"), as.raw(0xe9), charToRaw("</p>"))
+  for (cs in c("utf-16", "UTF-16LE", "utf-16be", "utf-32")) {
+    for (b in list(page("<meta charset=\"", cs, "\">"),
+                   page("<?xml version=\"1.0\" encoding=\"", cs, "\"?>"))) {
+      got <- harnessr:::html_encoding(b)
+      expect_false(grepl("16|32", got$enc), info = cs)
+      if (isTRUE(got$mend)) b <- harnessr:::mend_utf8(b)
+      txt <- iconv(rawToChar(b), got$enc, "UTF-8")
+      expect_match(txt, "caf\u00e9</p>", fixed = TRUE)
+    }
+  }
+  # Another declaration on the page still counts, and so does the server's.
+  both <- page("<?xml version=\"1.0\" encoding=\"windows-1251\"?><meta charset=\"utf-16\">")
+  expect_identical(harnessr:::html_encoding(both)$enc, "windows-1251")
+  expect_identical(harnessr:::html_encoding(page("<meta charset=\"utf-16\">"), "utf-16le")$enc, "utf-16le")
+})

@@ -296,6 +296,11 @@ charset_known <- function(x) {
 #' which is what a browser assumes. Left to itself, libxml2 read every page as
 #' UTF-8 whatever it declared, so a Windows-1252 page lost every accented
 #' letter, micro sign, dash and curly quote to U+FFFD.
+#'
+#' A page's own declaration of UTF-16 or UTF-32 is not believed when the page
+#' holds no zero byte: one that can be read as ASCII shows that it is neither.
+#' Such a page is taken for UTF-8, as a browser takes it. A server's
+#' declaration stands, since a UTF-16 page in Chinese can hold no zero byte.
 #' @noRd
 html_encoding <- function(bytes, declared = NULL) {
   head <- bytes[seq_len(min(length(bytes), 8192L))]
@@ -314,6 +319,11 @@ html_encoding <- function(bytes, declared = NULL) {
   meta <- own("<meta[^>]*charset[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   xml <- own("<\\?xml[^>]*encoding[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   says_utf8 <- FALSE
+  wide <- "^(utf-?(16|32)|ucs-?[24]|unicode|iso-10646)"
+  if (!zero) {
+    if (!is.null(meta) && grepl(wide, meta, ignore.case = TRUE)) meta <- "utf-8"
+    if (!is.null(xml) && grepl(wide, xml, ignore.case = TRUE)) xml <- "utf-8"
+  }
   for (cs in c(declared, meta, xml)) {
     cs <- charset_known(cs)
     if (identical(cs, "utf-8")) says_utf8 <- TRUE
