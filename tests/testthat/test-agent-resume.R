@@ -454,7 +454,65 @@ test_that("a checkpoint that cannot take its place stops the run", {
   expect_identical(res$status, "error")
   expect_match(res$stop_reason, "checkpoint", fixed = TRUE)
   expect_true(file.exists(file.path(rd, "result.json")))
-  expect_false(file.exists(file.path(rd, ".checkpoint.rds")))
+  # The state that could not take its place is kept for a resume.
+  expect_true(file.exists(file.path(rd, ".checkpoint.rds")))
   # What was spent is on file all the same.
   expect_true(file.exists(file.path(rd, "spent_usd.txt")))
+})
+
+# A run of searches under a cap of 6 calls, whose checkpoint cannot be
+# replaced from its fourth request on.
+stuck_run <- function(rd) {
+  forever <- lapply(1:20, function(i) ag_turn(ag_tc(paste0("s", i), "search", pattern = paste0("x", i))))
+  real <- harnessr:::ag_rename_over
+  asked <- 0L
+  local_mocked_bindings(ag_rename_over = function(from, to) {
+    if (asked >= 4L) FALSE else real(from, to)
+  }, .package = "harnessr")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  expect_warning(
+    res <- ag_run(task, ag_hook_client(forever, function(n) asked <<- n),
+                  hr_config("automated", budget.max_calls = 6), model = "mock-model", run_dir = rd),
+    "last checkpoint", fixed = TRUE)
+  expect_identical(res$status, "error")
+  expect_equal(c(res$calls, readRDS(file.path(rd, "checkpoint.rds"))$calls), c(4, 3))
+  sent <- 0L
+  list(res = res, sent = function() sent, client = ag_hook_client(forever[5:20], function(n) sent <<- n))
+}
+
+test_that("a resume after a checkpoint that could not be replaced goes on from the latest state", {
+  rd <- tempfile("ag-run-")
+  k <- stuck_run(rd)
+  res <- ag_resume(rd, k$client)
+  expect_identical(res$status, "budget")
+  expect_identical(res$calls, 6L)
+  expect_identical(k$sent(), 2L)
+  expect_equal(readRDS(file.path(rd, "checkpoint.rds"))$calls, 6)
+  expect_false(file.exists(file.path(rd, ".checkpoint.rds")))
+  # The reply to the fourth request is in the conversation.
+  expect_true(any(grepl("s4", checkpoint_messages(rd), fixed = TRUE)))
+})
+
+test_that("a resume from an older checkpoint counts what the result says was used", {
+  rd <- tempfile("ag-run-")
+  k <- stuck_run(rd)
+  # Cut short, as by a kill, or gone.
+  writeBin(as.raw(1:9), file.path(rd, ".checkpoint.rds"))
+  res <- ag_resume(rd, k$client)
+  expect_identical(res$status, "budget")
+  expect_identical(c(res$calls, k$sent()), c(6L, 2L))
+  expect_gte(res$steps, 6L)
+
+  # The spending on file counts as well, for a run killed before its result.
+  cp <- list(calls = 3, step = 3L, spent_usd = 0.1)
+  d <- tempfile("spent-")
+  dir.create(d)
+  floor_of <- function(result = NULL) harnessr:::ag_checkpoint_floor(cp, result, d)
+  expect_identical(floor_of(), cp)
+  writeLines("0.1", file.path(d, "spent_usd.txt"))
+  expect_identical(floor_of(list(calls = 3L, steps = 3L, spent_known_usd = 0.1)), cp)
+  writeLines("0.25", file.path(d, "spent_usd.txt"))
+  expect_equal(floor_of()$spent_usd, 0.25)
+  expect_equal(floor_of(list(calls = 5L, steps = 4L, spent_known_usd = 0.3))[c("calls", "step", "spent_usd")],
+               list(calls = 5, step = 4L, spent_usd = 0.3))
 })

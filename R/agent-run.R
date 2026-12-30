@@ -13,6 +13,7 @@
 #   run.json          the task, the config hash, the sandbox kind, the model
 #   config.rds        the run configuration, for resume
 #   checkpoint.rds    the loop state after the latest step, with its patch
+#                     (.checkpoint.rds: a newer one that could not replace it)
 #   trace.json        the trace (hr_trace_save()), written after every step
 #                     with the checkpoint; a resume adds trace-resume-<n>.json
 #   spill/            the full text of tool outputs that were capped
@@ -1741,13 +1742,56 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
   # Written first: it holds also when the checkpoint cannot take its place.
   total <- if (cp$spend_unknown) NA_real_ else cp$spent_usd
   writeLines(format(total, digits = 15, decimal.mark = "."), file.path(run_dir, "spent_usd.txt"))
+  # The new state stays beside the old one then, where a resume finds it.
   if (!ag_rename_over(tmp, file.path(run_dir, "checkpoint.rds"))) {
-    unlink(tmp, expand = FALSE)
-    ag_abort(sprintf(paste("The checkpoint in '%s' could not be replaced, so a resume would start",
-                           "from an older step and count too little spending."), run_dir), "ag_checkpoint_stuck")
+    ag_abort(sprintf(paste("The checkpoint in '%s' could not be replaced. The latest state is in",
+                           ".checkpoint.rds beside it, where a resume starts."), run_dir), "ag_checkpoint_stuck")
   }
   if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   sprintf("checkpoint.rds#step-%d", state$step)
+}
+
+#' The latest state a run folder holds: checkpoint.rds, or the .checkpoint.rds
+#' beside it that could not take its place, or that the run was killed before
+#' it moved. One cut short by a kill cannot be read and is passed over.
+#' @noRd
+ag_checkpoint_read <- function(run_dir) {
+  read <- function(name) suppressWarnings(readRDS(file.path(run_dir, name)))
+  beside <- if (file.exists(file.path(run_dir, ".checkpoint.rds"))) {
+    tryCatch(read(".checkpoint.rds"), error = function(e) NULL)
+  }
+  if (!is.list(beside) || is.null(beside$step)) return(read("checkpoint.rds"))
+  cp <- tryCatch(read("checkpoint.rds"), error = function(e) NULL)
+  older <- vapply(c("segment", "calls", "step"), function(k) {
+    (beside[[k]] %ag||% 0) < (cp[[k]] %ag||% 0)
+  }, NA)
+  if (any(older)) cp else beside
+}
+
+#' The checkpoint `cp` with what the run used raised to what the rest of its
+#' folder says, so a resume from an older state never gets back what was spent
+#' after it. `result` is the result.json of the segment that saved `cp`, or
+#' of a later one, or NULL.
+#' @noRd
+ag_checkpoint_floor <- function(cp, result, run_dir) {
+  num <- function(x) {
+    x <- suppressWarnings(as.numeric(x %ag||% NA_real_))
+    if (length(x) == 1L && is.finite(x)) x else 0
+  }
+  f <- file.path(run_dir, "spent_usd.txt")
+  spend <- if (file.exists(f)) readLines(f, n = 1L, warn = FALSE)
+  usd <- max(num(result$spent_known_usd), num(spend))
+  # result.json rounds the spending, so a smaller difference is none.
+  behind <- num(result$calls) > num(cp$calls) || num(result$steps) > num(cp$step) ||
+    usd > num(cp$spent_usd) + 1e-6
+  if (!behind) return(cp)
+  cp$calls <- max(num(cp$calls), num(result$calls))
+  cp$step <- as.integer(max(num(cp$step), num(result$steps)))
+  cp$spent_usd <- max(num(cp$spent_usd), usd)
+  cp$tokens <- max(num(cp$tokens), num(result$metrics$tokens_in) + num(result$metrics$tokens_out))
+  cp$elapsed_s <- max(num(cp$elapsed_s), num(result$metrics$seconds))
+  cp$spend_unknown <- isTRUE(cp$spend_unknown) || isTRUE(result$spend_unknown) || identical(spend, "NA")
+  cp
 }
 
 #' Rename `from` over `to`, trying again after each of the `pauses` (seconds):
@@ -2518,6 +2562,11 @@ print.ag_result <- function(x, ...) {
 #' run killed there keeps the reply it paid for, and its caps count it. A
 #' request the run was waiting on when it was killed is not counted: there
 #' was no reply to say what it cost, and the provider may charge for it.
+#' When `checkpoint.rds` could not be replaced (another program held it open,
+#' say), the run ends `"error"`, the newest state is in `.checkpoint.rds`
+#' beside it, and the resume starts from there. Where only the older one can
+#' be read, the caps still count what `result.json` and `spent_usd.txt` say
+#' was used.
 #'
 #' A run killed after it ended and before its result was written (while a
 #' verifier of `verifier.extra` gave its opinion, say) is finished from its
@@ -2631,11 +2680,12 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                            "run cannot resume. Start a new run instead."),
                      ag_setting(v, "prompts.set")), "ag_config_mismatch")
   }
-  cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
+  cp <- ag_checkpoint_read(run_dir)
   prior <- ag_read_result(run_dir)
   # A result an earlier segment left says nothing of the segment that saved
   # the checkpoint: that one was killed before it wrote its own.
   last <- if (!ag_result_stale(prior, cp)) prior
+  cp <- ag_checkpoint_floor(cp, last, run_dir)
   status <- last$status %ag||% cp$status
   finishing <- is.null(last) && cp$status %in% .ag_ended
   if (!finishing && !status %in% c("stopped", "error", "running")) {
@@ -2875,7 +2925,7 @@ ag_result_stale <- function(result, cp) {
 ag_result_old <- function(run_dir, result) {
   f <- file.path(run_dir, "checkpoint.rds")
   if (is.null(result) || !file.exists(f)) return(FALSE)
-  tryCatch(isTRUE(ag_result_stale(result, suppressWarnings(readRDS(f)))), error = function(e) FALSE)
+  tryCatch(isTRUE(ag_result_stale(result, ag_checkpoint_read(run_dir))), error = function(e) FALSE)
 }
 
 #' The stop reasons of an "error" run that are a verdict, not a failure: the
