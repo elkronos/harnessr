@@ -189,7 +189,11 @@ print.ag_step_result <- function(x, ...) {
   cat(sprintf("<ag_step_result> %s: %s, %s US dollars\n", x$name, x$status,
               if (is.na(x$spent_usd)) "unknown" else format(round(x$spent_usd, 4), scientific = FALSE)))
   if (nzchar(x$text)) cat(strtrim(x$text, 500L), "\n", sep = "")
-  if (nzchar(x$patch %ag||% "")) cat(sprintf("  patch: %d line(s)\n", length(strsplit(x$patch, "\n")[[1]])))
+  if (nzchar(x$patch %ag||% "")) {
+    # As bytes: a changed file need not be UTF-8.
+    n <- length(strsplit(x$patch, "\n", fixed = TRUE, useBytes = TRUE)[[1]])
+    cat(sprintf("  patch: %d line(s)\n", n))
+  }
   invisible(x)
 }
 

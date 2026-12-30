@@ -125,13 +125,17 @@ ag_brief_unquote <- function(x) {
 #' @noRd
 ag_brief_diff_files <- function(diff) {
   if (!length(diff) || !nzchar(paste(diff, collapse = ""))) return(character(0))
-  lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  heads <- substring(lines[startsWith(lines, "diff --git ")], 12L)
+  # Split as bytes: a changed file need not be UTF-8. Only the headers are
+  # read as text, so only they are labelled, with any other byte replaced.
+  lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE, useBytes = TRUE)[[1]]
+  heads <- grep("^diff --git ", lines, value = TRUE, useBytes = TRUE)
+  Encoding(heads) <- "UTF-8"
+  heads <- substring(vapply(heads, ag_valid_utf8, character(1), USE.NAMES = FALSE), 12L)
   quoted <- "\"(?:[^\"\\\\]|\\\\.)*\""
   one <- function(h) {
     # The new name is the second of the two; either may be in quotes.
     m <- regmatches(h, regexpr(paste0(quoted, "$"), h, perl = TRUE))
-    if (length(m)) return(sub("^b/", "", ag_brief_unquote(m)))
+    if (length(m)) return(sub("^b/", "", ag_valid_utf8(ag_brief_unquote(m))))
     if (startsWith(h, "\"")) return(sub("^b/", "", sub(paste0("^", quoted, " "), "", h, perl = TRUE)))
     # `a/x b/x`: when both names are the same, the name is half the text,
     # whatever it holds; else it follows the last ` b/`.
@@ -342,8 +346,11 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
   diff <- if (is.function(ctx$sandbox$diff)) tryCatch(ctx$sandbox$diff(), error = function(e) NULL)
   # Work the run was given to start from is not what an attempt changed.
   if (undone && ag_is_patch(diff) && ag_is_patch(ctx$sandbox$start)) {
-    parts <- function(d) strsplit(d, "\n(?=diff --git )", perl = TRUE, useBytes = TRUE)[[1L]]
-    diff <- paste(setdiff(trimws(parts(diff), "right"), trimws(parts(ctx$sandbox$start), "right")), collapse = "\n")
+    parts <- function(d) {
+      p <- strsplit(d, "\n(?=diff --git )", perl = TRUE, useBytes = TRUE)[[1L]]
+      sub("[ \t\r\n]+$", "", p, useBytes = TRUE)
+    }
+    diff <- paste(setdiff(parts(diff), parts(ctx$sandbox$start)), collapse = "\n")
   }
   files <- if (!is.null(diff)) ag_brief_diff_files(diff) else ag_brief_trace_files(steps)
   constraints <- as.character(unclass(ctx$constraints %ag||% character(0)))

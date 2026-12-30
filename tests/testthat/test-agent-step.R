@@ -187,3 +187,9 @@ test_that("a saved agent is not asked again", {
   expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
   expect_identical(asked, 1)
 })
+
+test_that("a result whose patch holds bytes that are not UTF-8 prints", {
+  res <- harnessr:::ag_step_result(list(name = "a"), "done", "passed", 0,
+                                   patch = "+ # caf\xe9\n+x <- 1")
+  expect_output(print(res), "patch: 2 line(s)", fixed = TRUE)
+})
