@@ -318,7 +318,10 @@
 #'       that are verified records: studies with at least one value whose
 #'       quote verified), `linked` (`TRUE` when it cites at least one verified
 #'       record; `NA` when the table cannot say) and `flag`: `"cites no
-#'       study"`, `"cites no verified record"`, or NA. When the extraction
+#'       study"`, `"cites no verified record"`, `"bold or italic text, cites no
+#'       study"` (a sentence wholly in bold or italics with more of its
+#'       paragraph after it, which may be a heading or a claim; it is not
+#'       counted as a defect), or NA. When the extraction
 #'       carried its evidence, also `document_ids`, `chunk_ids` and `pages`:
 #'       where the verified records it cites hold their verified values,
 #'       chunks and pages written `study:chunk` and `study:page`. A flag
@@ -1089,6 +1092,10 @@ print.gr_synthesis <- function(x, ...) {
                          "study, %d cite%s only studies with no verified value; see $sentences\n"),
                   none + unver, nrow(sl), none, if (none == 1L) "s" else "",
                   unver, if (unver == 1L) "s" else ""))
+    }
+    bold <- sum(sl$flag %in% .gr_emphasis_flag)
+    if (bold) {
+      cat(sprintf("  %d sentence(s) in bold or italics cite no study: headings or claims, see $sentences\n", bold))
     }
   }
   # `[[` exact for a synthesis made before the fields existed.

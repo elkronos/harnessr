@@ -434,3 +434,65 @@ test_that("the stop of a species name or an abbreviation in mid-sentence ends no
   expect_identical(s$sentences$flag, NA_character_)
   expect_identical(s$figures$studies, "1")
 })
+
+test_that("a sentence that ends inside bold or italic marks is one of its own", {
+  split <- harnessr:::split_sentences
+  spans <- function(x) trimws(harnessr:::sentence_spans(x, wrapped = TRUE))
+  next_one <- "One trial enrolled 120 people [study 1]."
+  for (x in c("**Statins save lives.**", "*Statins save lives.*", "__Statins save lives.__",
+              "***Statins save lives.***", "**\"Statins save lives.\"**", "- **Statins save lives.**",
+              "1. **Statins save lives.**", "Statins save **lives.**", "**Do statins save lives?**",
+              "**Size.**")) {
+    expect_identical(split(paste(x, next_one)), c(x, next_one), info = x)
+    expect_identical(spans(paste(x, next_one)), c(x, next_one), info = x)
+  }
+  expect_identical(split("**B rose.** **C fell.** D rose [study 2]."),
+                   c("**B rose.**", "**C fell.**", "D rose [study 2]."))
+  expect_identical(split("**B rose. C fell.** D rose [study 2]."),
+                   c("**B rose.", "C fell.**", "D rose [study 2]."))
+  expect_identical(split("**B rose.** [study 1] D rose [study 2]."),
+                   c("**B rose.** [study 1]", "D rose [study 2]."))
+  # A mark, a label or an abbreviation in bold goes with what follows it.
+  for (x in c("**1.** Smith left [study 1].", "**a.** Bell left [study 1].", "**Dr.** Smith left [study 1].",
+              "**Fig. 1.** Pain fell [study 1].", "**Table 2.** Pain fell [study 1].",
+              "**Note:** one trial fell [study 1].", "**1. Smith** left [study 1].",
+              "Growth of *Staphylococcus spp.* Smith saw [study 1].",
+              "**Did it work?** asked one trial [study 1].")) {
+    expect_length(split(x), 1L)
+    expect_length(spans(x), 1L)
+  }
+})
+
+test_that("bold text with no citation is shown apart, and is no target of a repair", {
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  syn <- function(txt) suppressMessages(gr_synthesise(tab, question = "Does it work?",
+    outline = c(F = "Effect"), client = hr_mock_client(txt)))
+  apart <- "bold or italic text, cites no study"
+  s <- syn("**Statins save lives.** One trial enrolled 120 people [study 1].")
+  expect_identical(s$sentences$flag, c(apart, NA))
+  expect_identical(s$sentences$studies, c(NA, "1"))
+  expect_identical(harnessr:::repair_flag_count(s), 0L)
+  out <- paste(utils::capture.output(print(s)), collapse = "\n")
+  expect_match(out, "1 sentence(s) in bold or italics cite no study", fixed = TRUE)
+  expect_no_match(out, "not linked to a verified record", fixed = TRUE)
+  audit <- paste(harnessr:::audit_sentences(s), collapse = "\n")
+  expect_match(audit, "1 sentence(s) in bold or italics", fixed = TRUE)
+  expect_match(audit, "Statins save lives", fixed = TRUE)
+  expect_no_match(audit, "1 sentence(s) cite no study, or only", fixed = TRUE)
+  expect_identical(syn("One trial enrolled 120 [study 1]. *Most improved.* It rose [study 1].")$sentences$flag,
+                   c(NA, apart, NA))
+  # Alone in its paragraph or last in it, or bold only in part, it is a sentence like any other.
+  for (x in c("**Statins save lives.**\n\nOne trial enrolled 120 people [study 1].",
+              "Statins save **lives.** One trial enrolled 120 people [study 1].")) {
+    s <- syn(x)
+    expect_identical(s$sentences$flag, c("cites no study", NA), info = x)
+    expect_identical(harnessr:::repair_flag_count(s), 1L, info = x)
+  }
+  expect_identical(syn("One trial enrolled 120 [study 1]. **Statins save lives.**")$sentences$flag,
+                   c(NA, "cites no study"))
+  # A revision that takes a claim out of its citation this way is still refused.
+  before <- "The drug helped [study 1]. One trial enrolled 120 people [study 1]."
+  after <- "**The drug helped all.** One trial enrolled 120 people [study 1]."
+  expect_false(harnessr:::strength_guard(before, after)$ok)
+  expect_false(is.na(harnessr:::citation_shift(before, after)))
+})

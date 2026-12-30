@@ -31,6 +31,11 @@
 #' prove the claim. The function uses the supplied evidence snapshot.
 #' Update the extraction first if a source file has changed.
 #'
+#' A sentence wholly in bold or italics that opens or stands inside a paragraph
+#' and cites nothing may be a heading or a claim. `$sentences` shows it as
+#' `"bold or italic text, cites no study"`. It is not counted as flagged and
+#' not repaired, so read it yourself.
+#'
 #' The edits are operations on whole sentences, which cannot corrupt the
 #' text they move:
 #' \describe{
@@ -256,7 +261,8 @@ repair_flagged <- function(pieces, x) {
   keys <- function(tab, take) {
     if (any(take)) key(tab$section[take], tab$sentence[take]) else character()
   }
-  flags <- c(keys(s, !is.na(s$flag)), keys(figs, bad),
+  # Bold text that may be a heading is shown in `$sentences` and is no defect.
+  flags <- c(keys(s, !is.na(s$flag) & !s$flag %in% .gr_emphasis_flag), keys(figs, bad),
              keys(x$contradictions, rep(TRUE, NROW(x$contradictions))))
   heads <- grepl("^#{1,6}[[:space:]]", pieces)
   section <- trimws(sub("^#{1,6}[[:space:]]+", "", pieces[heads]))

@@ -186,7 +186,8 @@ study_pointers <- function(values) {
 #' verified records), `linked` (TRUE when it cites at least one verified
 #' record; NA when the table cannot say which records are verified) and
 #' `flag`, why a sentence is not linked: "cites no study", "cites no verified
-#' record", or NA. With `pointers` (study_pointers()), three more columns say
+#' record", "bold or italic text, cites no study" (emphasis_leads(), which is
+#' no defect), or NA. With `pointers` (study_pointers()), three more columns say
 #' where the verified records it cites hold their verified values:
 #' `document_ids`, `chunk_ids` (as "study:chunk", so a chunk is told from
 #' another document's) and `pages` (as "study:page"), comma-joined, or NA.
@@ -200,6 +201,7 @@ sentence_links <- function(text_marked, used, verified, word = "study", pointers
     sents <- measured_sentences(pc$text[k], word)
     sents <- sents[nzchar(trimws(sents))]
     if (!length(sents)) return(NULL)
+    leads <- emphasis_leads(pc$text[k], word)
     do.call(rbind, lapply(sents, function(s) {
       ids <- intersect(cited_ids(s, word), used$study)
       ok <- verified[as.character(ids)]
@@ -210,7 +212,8 @@ sentence_links <- function(text_marked, used, verified, word = "study", pointers
                  studies = if (length(ids)) paste(sort(ids), collapse = ", ") else NA_character_,
                  verified = if (length(good)) paste(sort(good), collapse = ", ") else NA_character_,
                  linked = linked,
-                 flag = if (!length(ids)) "cites no study"
+                 flag = if (!length(ids) && trimws(s) %in% leads) .gr_emphasis_flag
+                        else if (!length(ids)) "cites no study"
                         else if (isFALSE(linked)) "cites no verified record" else NA_character_,
                  stringsAsFactors = FALSE)
       if (!is.null(pointers)) row <- cbind(row, sentence_pointers(sort(good), pointers))
