@@ -470,3 +470,17 @@ test_that("64-bit integer columns are read as their values", {
   wide$n <- as_int64(c(3, 4))
   expect_identical(hr_scores(wide, keep = "n")$n, as_int64(c(3, 4)))
 })
+
+test_that("a time difference in `seconds` is read in its own unit", {
+  d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = 1)
+  start <- as.POSIXct("2026-12-01 10:00:00", tz = "UTC")
+  d$took <- (start + c(300, 600)) - start
+  expect_identical(units(d$took), "mins")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(300, 600))
+  d$took <- as.difftime(c(0.5, 2), units = "hours")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(1800, 7200))
+  d$took <- as.difftime(c(30, NA), units = "secs")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(30, NA))
+  d$took <- as.difftime(c(-1, 2), units = "mins")
+  expect_error(hr_scores(d, seconds = "took"), "'-60' is not a number of seconds", class = "hr_bad_scores")
+})

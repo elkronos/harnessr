@@ -79,7 +79,8 @@
 #' @param started,completed `NULL`, or the names of the columns that hold
 #'   when the rater started and finished the item.
 #' @param seconds `NULL`, or the name of the column that holds the time the
-#'   rater spent, in seconds.
+#'   rater spent, in seconds. A time difference (`difftime`) in another unit
+#'   is turned into seconds.
 #' @param source `NULL`, or one string saying where the scores came from,
 #'   such as `"label-studio export 2026-12-01"`.
 #' @param keep `NULL`, or the names of other columns to keep. They come after
@@ -445,8 +446,11 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   if (is.null(seconds)) {
     secs <- rep(NA_real_, n)
   } else {
-    secs <- scores_numbers(data[[seconds]])
-    txt <- scores_cells(data[[seconds]])
+    took <- data[[seconds]]
+    # A time difference may hold minutes or hours, and says which.
+    if (inherits(took, "difftime")) units(took) <- "secs"
+    secs <- scores_numbers(took)
+    txt <- scores_cells(took)
     bad <- k[!is.na(txt[k]) & (is.na(secs[k]) | secs[k] < 0)]
     flag(bad, sprintf("`%s` '%s' is not a number of seconds, zero or more.", seconds, txt[bad]))
   }
