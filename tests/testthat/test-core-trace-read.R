@@ -575,3 +575,30 @@ test_that("a save over a private file never holds the text in a readable one", {
   expect_identical(list.files(d), "t.json")
   Sys.chmod(f, "644", use_umask = FALSE)
 })
+
+test_that("a masked trace saved again keeps the count of what was masked", {
+  local_registries()
+  key <- paste0("sk-", strrep("a1B2", 8))
+  tr <- hr_trace()
+  hr_call(hr_mock_client(paste("the key is", key)), "hi", trace = tr)
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_options(mask_secrets = TRUE)
+  hr_trace_save(tr, f)
+  n <- hr_trace_read(f)$masked_at_save
+  expect_gt(n, 0L)
+  again <- function(trace) {
+    g <- withr::local_tempfile(fileext = ".json")
+    hr_trace_save(trace, g)
+    hr_trace_read(g)$masked_at_save
+  }
+  expect_identical(again(hr_trace_read(f)), n)
+  hr_options(mask_secrets = FALSE)
+  expect_identical(again(hr_trace_read(f)), n)
+  # A file saved without masking says nothing, and one masked later starts at 0.
+  plain <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, plain)
+  expect_identical(hr_trace_read(plain)$masked_at_save, NA_integer_)
+  expect_identical(again(hr_trace_read(plain)), NA_integer_)
+  hr_options(mask_secrets = TRUE)
+  expect_identical(again(hr_trace_read(plain)), n)
+})

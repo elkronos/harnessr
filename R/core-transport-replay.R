@@ -49,7 +49,8 @@
 #' replies. [hr_options()] lists the shapes masked.
 #'
 #' A trace read back with [hr_trace_read()] can be saved again, to mask a copy
-#' for example. The copy keeps the run's `run_id`.
+#' for example. The copy keeps the run's `run_id`, and its `masked` counts the
+#' strings masked in the file it was read from as well.
 #'
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
@@ -78,6 +79,9 @@ hr_trace_save <- function(trace, path) {
     out <- m$value
     out$masked <- m$n
   }
+  # A trace read back from a masked file still holds what was masked then.
+  before <- as_int1(trace$masked_at_save, NA_integer_)
+  if (!is.na(before)) out$masked <- before + (out[["masked", exact = TRUE]] %||% 0L)
   write_text_atomic(as.character(as_json.default(out, pretty = TRUE)), path)
   invisible(path)
 }
@@ -120,10 +124,6 @@ write_text_atomic <- function(text, path) {
   mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
   cause <- NULL
   ok <- tryCatch({
-    write_lines_raw(text, tmp)
-    if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
-    file.rename(tmp, target)
-  }, error = function(e) {
     if (!is.na(mode)) {
       # Closed to others while still empty: a session killed during the write
       # would leave the text of a private file readable.
@@ -131,6 +131,10 @@ write_text_atomic <- function(text, path) {
       file.create(tmp)
       Sys.chmod(tmp, "0600", use_umask = FALSE)
     }
+    write_lines_raw(text, tmp)
+    if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
+    file.rename(tmp, target)
+  }, error = function(e) {
     cause <<- e
     FALSE
   }, warning = function(w) {
