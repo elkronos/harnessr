@@ -79,7 +79,8 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
   if (!dir.create(scratch, mode = "0700", showWarnings = FALSE)) {
     gr_abort("Could not create a private folder in `work_dir`.", class = "gr_bad_setting")
   }
-  on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
+  # `force`: a copy of a read-only file is read-only, and Windows keeps it.
+  on.exit(unlink(scratch, recursive = TRUE, force = TRUE), add = TRUE)
   previous <- hr_tokenizer()
   on.exit(hr_options(tokenizer = previous), add = TRUE)
   hr_set_tokenizer("heuristic")

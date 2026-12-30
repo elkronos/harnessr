@@ -115,7 +115,8 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")
   work <- tempfile("draft-")
-  on.exit(unlink(work, recursive = TRUE), add = TRUE)
+  # `force`: the copy of a read-only file is read-only, and Windows keeps it.
+  on.exit(unlink(work, recursive = TRUE, force = TRUE), add = TRUE)
   for (side in c("old", "new")) dir.create(file.path(work, side), recursive = TRUE)
   for (p in paths) {
     src <- file.path(repo, p)

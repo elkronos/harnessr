@@ -189,3 +189,24 @@ test_that("a source whose name has no encoding mark has the same id in a C local
   got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::source_key(bare))
   expect_identical(got, harnessr:::source_key("caf\u00e9"))
 })
+
+test_that("the private copy of a read-only source is removed where unlink() needs force", {
+  # unlink() as it is on Windows: a read-only file stays unless `force`.
+  fn <- gr_prepare_sources
+  environment(fn) <- list2env(list(unlink = function(x, recursive = FALSE, force = FALSE, ...) {
+    files <- list.files(x, recursive = TRUE, all.files = TRUE, full.names = TRUE)
+    closed <- bitwAnd(as.integer(file.mode(files)), strtoi("200", 8L)) == 0L
+    if (!force && any(closed)) return(1L)
+    base::unlink(x, recursive = recursive, force = force, ...)
+  }), parent = asNamespace("harnessr"))
+  dir <- withr::local_tempdir()
+  work <- file.path(dir, "work")
+  dir.create(work)
+  path <- file.path(dir, "a.txt")
+  writeLines("Keep invoice numbers unchanged.", path)
+  Sys.chmod(path, "0444", use_umask = FALSE)
+  on.exit(Sys.chmod(path, "0644", use_umask = FALSE), add = TRUE)
+  x <- fn(c(a = path), work_dir = work)
+  expect_identical(summary(x)$passages, 1L)
+  expect_identical(list.files(work, all.files = TRUE, no.. = TRUE), character(0))
+})
