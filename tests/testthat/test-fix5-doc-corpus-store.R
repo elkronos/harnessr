@@ -291,7 +291,6 @@ test_that("a file at a path of 1000 bytes or more is a file to the store key and
 })
 
 test_that("an entry with a name that is not ASCII is restored in a C locale, and one written there outside it", {
-  store <- withr::local_tempdir()
   # The label of a file with such a name, as basename() gives it: UTF-8 bytes
   # with no mark. The file itself has a plain name, which every system opens.
   label <- "r\xc3\xa9.txt"
@@ -302,21 +301,28 @@ test_that("an entry with a name that is not ASCII is restored in a C locale, and
     calls <<- calls + 1L
     "11 nurses"
   })
-  run <- function(question, locale) {
+  run <- function(question, locale, store) {
     withr::local_locale(c(LC_CTYPE = locale))
     calls <<- 0L
     out <- suppressMessages(gr_read_many(docs, question, "fast", client = cl, store = store))$summary
     list(status = out$status, calls = calls, answer = out$answer, label = charToRaw(out$document))
   }
+  # The other locale is the session's own. A session in a C locale takes a UTF-8
+  # one where the system has it: from C to C there is little to see.
+  withr::local_locale(c(LC_CTYPE = Sys.getlocale("LC_CTYPE")))
+  for (l in c("C.UTF-8", "en_US.UTF-8", "UTF-8")) {
+    if (!Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) break
+    suppressWarnings(Sys.setlocale("LC_CTYPE", l))
+  }
   here <- Sys.getlocale("LC_CTYPE")
   # A session in another encoding reads those bytes as its own characters.
   same <- if (isTRUE(l10n_info()[["UTF-8"]])) identity else function(x) x[c("status", "calls", "answer")]
-  for (from in c(here, "C")) for (q in c("Caf\u00e9?", "Nurses?")) {
-    q <- paste(q, if (from == "C") "C" else "here")
+  for (way in list(c(here, "C"), c("C", here))) for (q in c("Caf\u00e9?", "Nurses?")) {
+    store <- withr::local_tempdir()
     want <- list(status = "ok", calls = 1L, answer = "11 nurses", label = charToRaw(label))
-    expect_identical(same(run(q, from)), same(want))
+    expect_identical(same(run(q, way[[1L]], store)), same(want))
     want[c("status", "calls")] <- list("restored", 0L)
-    expect_identical(same(run(q, if (from == "C") here else "C")), same(want))
+    expect_identical(same(run(q, way[[2L]], store)), same(want))
   }
 })
 
