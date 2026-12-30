@@ -626,3 +626,167 @@ test_that("a protected file that cannot be put back after a test run counts agai
   expect_match(run$verdict$detail, "could not be put back", fixed = TRUE)
   expect_identical(state$denials, 1L)
 })
+
+test_that("a wrapped item and a blank line between items do not end a list of questions", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "1. First one", "   goes on", "2. Second"), c("First one goes on", "Second"))
+  expect_identical(read("Questions:", "", "- a?", "", "- b?", "", "", "- c?"), c("a?", "b?", "c?"))
+  expect_identical(read("Questions:", "1. a?", "", "   More on it.", "", "2. b?"), c("a? More on it.", "b?"))
+  expect_identical(read("Assumptions:", "- x is", "  a number", heading = "Assumptions"), "x is a number")
+  # Other text ends the list, and so does a list of another kind.
+  expect_identical(read("Questions:", "- a?", "Thanks.", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "Changes:", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "1. not one"), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Assumptions", "- b"), "a?")
+  # A list that says there is none is not followed into the next.
+  expect_identical(read("Questions:", "- None", "", "- Changed f()."), character(0))
+})
+
+test_that("an agent that adds nothing to the patch it began from is asked once more", {
+  skip_if_no_git()
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 1\n"))
+  other <- ag_sandbox(repo)
+  withr::defer(other$dispose())
+  other$write("R/a.R", "f <- function(x) x + 2\n")
+  task <- ag_task(repo, "Fix f.")
+  task$start <- jsonlite::base64_enc(charToRaw(other$diff()))
+  go <- function(script, max_steps = 20) {
+    sb <- ag_sandbox(repo)
+    withr::defer(sb$dispose())
+    harnessr:::ag_run_prepare(sb, task)
+    ctx <- harnessr:::ag_loop_ctx(hr_script_client(script, fallback = function(messages, params) "Done."), sb,
+                                  hr_trace(governor = hr_governor(max_steps = max_steps)), model = "mock-model",
+                                  context_tokens = 100000L)
+    st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+    harnessr:::ag_loop_react_min(st, ctx)
+  }
+  idle <- go(list("Nothing to do.", "Really nothing."))
+  expect_true(idle$nudged_empty)
+  expect_identical(idle$step, 2L)
+  busy <- go(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 2", new_text = "x + 3")), "Done."))
+  expect_false(busy$nudged_empty)
+  expect_identical(busy$step, 2L)
+  # With no request left to ask with, the work it began from is submitted.
+  expect_identical(go(list("Nothing to do."), max_steps = 1)$status, "submitted")
+})
+
+test_that("a wrapped item that says there is none is not a question, nor is the next numbered heading", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "- None.", "  The task was clear."), character(0))
+  expect_identical(read("Questions:", "- None.", "", "  The task was clear."), character(0))
+  expect_identical(read("Assumptions:", "1. None", "   to speak of.", heading = "Assumptions"), character(0))
+  expect_identical(read("Questions:", "- a?", "- None.", "  That is all."), "a?")
+  # A number that does not go on from the list is the next section's, and so is a title that does.
+  expect_identical(read("3. Questions", "1. a?", "", "4. Summary"), "a?")
+  expect_identical(read("## 3. Questions", "", "1. a?", "", "4. Summary of it."), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Summary", "I changed f()."), "a?")
+  expect_identical(read("2. Questions: None", "", "3. Summary"), character(0))
+  expect_identical(read("2. Assumptions", "1. x is a number", "2. y too", "", "3. Summary", heading = "Assumptions"),
+                   c("x is a number", "y too"))
+  # A loose list under a numbered heading is read to its end.
+  expect_identical(read("1. Questions", "", "1. a?", "", "2. b?", "", "3. c?"), c("a?", "b?", "c?"))
+  expect_identical(read("3. Questions", "1. a", "", "2. b", "", "3. c"), c("a", "b", "c"))
+  expect_identical(read("Questions", "1. a", "", "2. b"), c("a", "b"))
+})
+
+test_that("a finished edit whose list of questions says there are none goes on to its tests", {
+  r <- loop_run(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 1", new_text = "x + 2")),
+                     "Done.\n\nQuestions:\n- None.\n  The task was clear."),
+                on_underspecified = "stop_with_questions")
+  expect_identical(r$state$stop_reason, "finished")
+})
+
+# A run that begins from finished work, as a second coding step does.
+patch_run <- function(script, governor = hr_governor(max_steps = 20), ..., passes = NULL) {
+  tests <- if (!is.null(passes)) {
+    list("tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+         "tests/testthat/test-a.R" = sprintf("test_that('f', expect_equal(f(1), %d))\n", if (passes) 3L else 9L))
+  }
+  repo <- harnessr:::ag_toy_repo(c(list("R/a.R" = "f <- function(x) x + 1\n"), tests))
+  other <- ag_sandbox(repo)
+  sb <- ag_sandbox(repo)
+  withr::defer({
+    other$dispose()
+    sb$dispose()
+  }, envir = parent.frame())
+  other$write("R/a.R", "f <- function(x) x + 2\n")
+  task <- ag_task(repo, "Fix f.")
+  task$start <- jsonlite::base64_enc(charToRaw(other$diff()))
+  harnessr:::ag_run_prepare(sb, task)
+  seen <- new.env()
+  seen$n <- 0L
+  client <- hr_mock_client(function(messages, params) {
+    seen$n <- seen$n + 1L
+    out <- script[[min(seen$n, length(script))]]
+    if (is.character(out)) out <- gr_result(TRUE, out, usage = list(input = 1500L, output = 10L))
+    out
+  })
+  tr <- hr_trace(governor = governor)
+  args <- utils::modifyList(list(context_tokens = 100000L, max_output = 100L), list(...))
+  if (!is.null(passes)) args$test_argv <- harnessr:::ag_toy_test_argv(sb)
+  ctx <- do.call(harnessr:::ag_loop_ctx, c(list(client, sb, tr, model = "patch-model"), args))
+  st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+  out <- harnessr:::ag_loop_react_min(st, ctx)
+  list(state = out, asked = seen$n, sandbox = sb, ctx = ctx, trace = tr)
+}
+
+test_that("a limit that refuses the request to go on leaves the work a run began from to its tests", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  # One request is paid for, and each limit has no room for a second.
+  caps <- list(steps = hr_governor(max_steps = 1), calls = hr_governor(max_calls = 1),
+               cost = hr_governor(max_cost_usd = 0.02), tokens = hr_governor(max_tokens_total = 2000))
+  for (cap in names(caps)) {
+    r <- patch_run("Nothing to do.", caps[[cap]])
+    expect_identical(r$asked, 1L, label = cap)
+    expect_identical(r$state$status, "submitted", label = cap)
+    expect_identical(r$state$stop_reason, "finished", label = cap)
+    expect_identical(r$state$final_text, "Nothing to do.", label = cap)
+    expect_match(paste(hr_trace_events(r$trace)$detail, collapse = "\n"), "outcome=not_sent", fixed = TRUE)
+  }
+  # The time runs out while the model replies.
+  local_mocked_bindings(governor_late = function(trace, gov) if (as.numeric(trace$calls) > 0) 61, .package = "harnessr")
+  late <- patch_run("Nothing to do.", hr_governor(max_wall_clock_s = 60))
+  expect_identical(late$state$stop_reason, "finished")
+})
+
+test_that("the tests still judge that work, and a request that was answered is no way past a cap", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  one <- function() hr_governor(max_calls = 1)
+  expect_identical(patch_run("Done.", one(), passes = TRUE)$state$status, "passed")
+  # A repair needs a request, and there is none.
+  bad <- patch_run("Done.", one(), passes = FALSE)
+  expect_identical(bad$state$status, "budget")
+  expect_length(bad$state$rounds, 1L)
+  expect_identical(bad$asked, 1L)
+  # The model went back to work and then met the cap.
+  busy <- patch_run(list("Done.", gr_result(TRUE, "", usage = list(input = 1500L, output = 10L),
+                                            tool_calls = list(tc("c1", "view", path = "R/a.R")))),
+                    hr_governor(max_calls = 2))
+  expect_identical(busy$asked, 2L)
+  expect_identical(busy$state$status, "budget")
+  # A request to stop is still one.
+  stop_file <- tempfile("STOP")
+  withr::defer(unlink(stop_file, expand = FALSE))
+  quit <- patch_run("Done.", one(), stop_file = stop_file,
+                    checkpoint = function(state) if (state$nudged_empty) file.create(stop_file))
+  expect_identical(quit$state$stop_reason, "stop_file")
+})
+
+test_that("a resume whose cap is used up judges the work it began from, asked again or not", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  r <- patch_run("Done.", hr_governor(max_calls = 1))
+  dir <- withr::local_tempdir()
+  r$ctx$stop_file <- file.path(dir, "STOP")
+  for (asked in c(FALSE, TRUE)) {
+    cp <- list(messages = list(list(role = "user", content = "Fix f."), list(role = "assistant", content = "Done.")),
+               step = 1L, final_text = "Done.", nudged_empty = asked, asked_again = asked)
+    if (asked) cp$messages <- c(cp$messages, list(list(role = "user", content = "You have not changed any file.")))
+    state <- harnessr:::ag_state_from_checkpoint(cp, r$ctx)
+    out <- harnessr:::ag_finish_used_up("max_calls", dir)(state, r$ctx)
+    expect_identical(out$status, "submitted", label = as.character(asked))
+    expect_identical(out$final_text, "Done.")
+  }
+})

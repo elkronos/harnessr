@@ -28,7 +28,9 @@
 #' `"exact_wording"` or `"unstated_behaviour"`. With `apply = "state"`, the
 #' names the interface check found are written into the prompt instead (a
 #' sentence before the closing one), and the tag stays only for names the
-#' model found and the check did not. A model's findings never change a
+#' model found and the check did not. A tag the task already had, such as one
+#' from [ag_mine_tasks()], is taken off when its names are written in, or when
+#' neither the check nor the model finds an unstated name. A model's findings never change a
 #' prompt: they are not checked against the code, so a person reads them.
 #' [hr_findings()] reports tagged tasks apart.
 #'
@@ -70,7 +72,8 @@
 #'   the model was sent, `NA` when nothing was sent), `set`, the set with
 #'   `apply` applied, `spent_usd` (`NA` when the model has no registered
 #'   price, so the cost is not known) and `stopped`, `TRUE` when the cap
-#'   stopped the review early. `decided_by` names what judged the prompts: the rule
+#'   or another limit stopped the review early (`review_error` says which).
+#'   `decided_by` names what judged the prompts: the rule
 #'   `ag_task_interface`, and the model when one was asked.
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
@@ -118,6 +121,7 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
   rows <- list()
   specs <- set$specs
   stopped <- FALSE
+  not_sent <- "not sent: the cap was reached"
   for (i in seq_along(specs)) {
     s <- specs[[i]]
     found <- if (!is.null(s$source$solution)) ag_task_interface(s, repo) else NULL
@@ -133,11 +137,16 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       if (isTRUE(trace$budget_stop)) {
         stopped <- TRUE
         items <- NULL
-        error <- "not sent: the cap was reached"
+        # Not every refusal is for the cap: the model may not be an allowed one.
+        why <- if (length(trace$refusals)) trace$refusals[[length(trace$refusals)]]$message
+        if (!identical(trace$stop_reason, "cost") && ag_is_string(why)) {
+          not_sent <- paste("not sent:", why)
+        }
+        error <- not_sent
         chars <- c(NA_integer_, NA_integer_)
       }
     } else if (!is.null(client)) {
-      error <- "not sent: the cap was reached"
+      error <- not_sent
     }
     tags <- character(0)
     if (length(items)) {
@@ -153,6 +162,15 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       } else {
         tags <- c(tags, "unstated_names")
       }
+    }
+    # The tag the task came with goes once its names are stated, or when neither
+    # the check nor a model finds one missing. Without a model it stays: a model
+    # may have found the name it is for.
+    settled <- length(unstated$all) || (!is.null(found) && !is.null(client) && is.na(error))
+    if (identical(apply, "state") && settled && "unstated_names" %in% unlist(s$tags) &&
+        !"unstated_names" %in% tags) {
+      kept <- setdiff(as.character(unlist(s$tags)), "unstated_names")
+      s$tags <- if (length(kept)) kept
     }
     tags <- sort(unique(tags[!is.na(tags)]), method = "radix")
     if (!identical(apply, "none") && length(tags)) s$tags <- sort(unique(c(s$tags, tags)),
@@ -197,7 +215,14 @@ print.ag_task_review <- function(x, ...) {
                   sprintf("%s US dollars spent", format(signif(x$spent_usd, 3)))))
   }
   cat("\n")
-  if (isTRUE(x$stopped)) cat("The cap stopped the model review before every task was read.\n")
+  if (isTRUE(x$stopped)) {
+    why <- sub("^not sent: ", "", grep("^not sent: ", r$review_error, value = TRUE)[1])
+    if (is.na(why) || identical(why, "the cap was reached")) {
+      cat("The cap stopped the model review before every task was read.\n")
+    } else {
+      cat(sprintf("The model review stopped before every task was read: %s\n", why))
+    }
+  }
   failed <- !is.na(r$review_error) & !startsWith(r$review_error, "not sent")
   if (any(failed)) {
     cat(sprintf("%d review call(s) failed, so those tasks were not reviewed. The first: %s\n",

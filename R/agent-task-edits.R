@@ -480,7 +480,7 @@ ag_edit_evidence <- function(res) {
     } else if (is.na(r$failed)) "failed." else
       sprintf("%d failed.", r$failed))
   }, "")
-  reqs <- Filter(function(s) is.list(s$prompt) && length(s$prompt) && is.null(s$kind), steps)
+  reqs <- steps[ag_diag_own_requests(steps) & vapply(steps, ag_mine_is_request, NA)]
   ids <- unlist(lapply(steps, function(s) {
     vapply(Filter(function(cl) identical(cl$name, "run_tests"), s$tool_calls %ag||% list()),
            function(cl) as.character(cl$id %ag||% ""), character(1))

@@ -54,3 +54,19 @@ test_that("the report can be rebuilt from a run folder", {
   expect_match(html, "<h1>Agent run [^<]*: passed</h1>")
   expect_match(html, "Fixed f.", fixed = TRUE)
 })
+
+test_that("an unmasked report shows a patch with bytes that are not UTF-8", {
+  d <- withr::local_tempdir()
+  r <- fake_result("passed", d)
+  r$patch <- "+# caf\xe9 <b>\n+x <- 1\n"
+  r$final_text <- "caf\xe9 & co"
+  for (mask in c(TRUE, FALSE)) {
+    out <- ag_report(r, tempfile(fileext = ".html"), mask = mask)
+    html <- paste(readLines(out, encoding = "UTF-8"), collapse = "\n")
+    expect_true(validUTF8(html))
+    expect_true(grepl(" &lt;b&gt;\n+x &lt;- 1", html, fixed = TRUE))
+  }
+  # The last of the two is the page that is not masked.
+  expect_true(grepl("caf\ufffd &lt;b&gt;\n+x &lt;- 1", html, fixed = TRUE))
+  expect_true(grepl("caf\ufffd &amp; co", html, fixed = TRUE))
+})

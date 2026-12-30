@@ -33,6 +33,7 @@ ag_loop_state <- function(messages) {
   st$cut_text <- ""
   st$verdict <- NULL
   st$nudged_empty <- FALSE
+  st$asked_again <- FALSE
   st$warned_budget <- FALSE
   st$finish_pending <- FALSE
   st
@@ -236,14 +237,26 @@ ag_tag_sources <- function(messages) {
 #'
 #' The heading is the whole line. It may be in the singular, and have a number or
 #' "Open" before it and a count in brackets after it. Text after its colon is the
-#' first item, for "Questions" only when it asks something. An item that says
-#' there is none is left out.
+#' first item, for "Questions" only when it asks something. An item whose first
+#' line says there is none is left out, with the lines it goes on over.
+#'
+#' An item goes on over the indented lines below it. The list goes on after a
+#' blank line when an indented line or an item of the same kind follows. Under a
+#' heading with a number, "4. Summary" after a blank line may be the next heading:
+#' it is an item only when its number goes on from the item before it and it ends
+#' as a sentence does.
 #' @noRd
 ag_reply_section <- function(text, heading) {
   if (is.null(text) || !nzchar(paste(text, collapse = ""))) return(character(0))
   lines <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  head <- sprintf(paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
-                         "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$"), heading)
+  form <- paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
+                 "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$")
+  head <- sprintf(form, heading)
+  any_head <- sprintf(form, "(?:question|assumption)s")
+  none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
+  kind <- function(l) gsub("[0-9]+", "1", sub("^\\s*([-*+]|[0-9]+[.)]).*$", "\\1", l, perl = TRUE))
+  is_none <- function(x) grepl(none, x, ignore.case = TRUE, perl = TRUE)
+  number <- function(l) suppressWarnings(as.numeric(sub("^\\W*([0-9]+)[.)].*$", "\\1", l, perl = TRUE)))
   found <- regmatches(lines, regexec(head, lines, ignore.case = TRUE, perl = TRUE))
   for (i in which(lengths(found) > 0L)) {
     first <- found[[i]][2]
@@ -252,18 +265,38 @@ ag_reply_section <- function(text, heading) {
       first <- ""
     }
     out <- first[nzchar(first)]
-    listed <- FALSE
+    listed <- ""
+    blank <- FALSE
+    section <- number(lines[i])
+    last <- 0
     for (l in lines[-seq_len(i)]) {
       if (!nzchar(trimws(l))) {
-        if (listed) break else next
+        blank <- TRUE
+        next
       }
       m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
-      if (!length(m)) break
-      listed <- TRUE
-      out <- c(out, m[2])
+      indented <- grepl("^\\s", l)
+      if (nzchar(listed) && blank) {
+        # Another list, the next heading, or what follows a list that says there is none.
+        if (!indented && (!length(m) || kind(l) != listed)) break
+        if (grepl(any_head, l, ignore.case = TRUE, perl = TRUE)) break
+        if (all(is_none(out))) break
+      }
+      here <- if (length(m) && !indented) number(l) else NA
+      if (blank && isTRUE(here > section) &&
+          (here != last + 1 || !grepl("[?]|[.!]\\W*$", m[2], perl = TRUE))) break
+      if (!is.na(here)) last <- here
+      blank <- FALSE
+      if (length(m)) {
+        if (!nzchar(listed)) listed <- kind(l)
+        out <- c(out, m[2])
+      } else if (nzchar(listed) && indented) {
+        if (!is_none(out[length(out)])) out[length(out)] <- paste(out[length(out)], trimws(l))
+      } else {
+        break
+      }
     }
-    none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
-    out <- out[!grepl(none, out, ignore.case = TRUE, perl = TRUE)]
+    out <- out[!is_none(out)]
     if (length(out)) return(out)
   }
   character(0)
@@ -331,8 +364,13 @@ ag_loop_react_min <- function(state, ctx) {
     }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
-      hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
-      return(stop_with("budget", tr$stop_reason %ag||% "budget"))
+      limit <- tr$stop_reason %ag||% "budget"
+      if (isTRUE(state$asked_again)) {
+        ag_loop_unasked(state, ctx, limit)
+        next
+      }
+      hr_trace_event(tr, "cap", limit = limit, value = state$step)
+      return(stop_with("budget", limit))
     }
     state$step <- state$step + 1L
     state$messages <- ag_tag_sources(state$messages)
@@ -375,6 +413,10 @@ ag_loop_react_min <- function(state, ctx) {
       # after a refusal the run went on from, such as that of a summary.
       if (isTRUE(res$refused) || !is.null(res$retry_refused)) {
         limit <- (if (isTRUE(res$refused)) res$refusal$limit else res$retry_refused) %ag||% "budget"
+        if (isTRUE(state$asked_again) && !identical(limit, "stopped")) {
+          ag_loop_unasked(state, ctx, limit)
+          next
+        }
         hr_trace_event(tr, "cap", limit = limit, value = state$step)
         # Asked to stop after the check above and before the request went out.
         if (identical(limit, "stopped")) return(stop_with("stopped", "stop_requested"))
@@ -426,6 +468,8 @@ ag_loop_react_min <- function(state, ctx) {
       return(stop_with("error", paste("The model call failed:", res$error %ag||% res$status)))
     }
     calls <- res$tool_calls
+    # A reply that is cut off is not yet an answer to the request to go on.
+    if (length(calls) || !identical(res$finish_reason, "length")) state$asked_again <- FALSE
     msg <- list(role = "assistant", content = res$text %ag||% "")
     if (length(calls)) msg$tool_calls <- calls
     if (!identical(ctx$thinking_history, "drop")) msg$thinking <- res[["thinking", exact = TRUE]]
@@ -521,9 +565,26 @@ ag_loop_react_min <- function(state, ctx) {
   state
 }
 
+#' Go on to the test gate when a limit refused the request that would have asked
+#' the model once more (`state$asked_again`). The run began from finished work
+#' and the model had said it is done, so that work is judged as it is: a
+#' reminder that could not be sent must not end the run as out of budget.
+#' @noRd
+ag_loop_unasked <- function(state, ctx, limit) {
+  hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "not_sent",
+                 reason = sprintf("the limit on %s left no request to ask with", limit))
+  state$asked_again <- FALSE
+  state$cut_text <- ""
+  ag_loop_protect(ctx, list(id = NA_character_, name = "finish"))
+  ag_loop_gate(state, ctx)
+  ag_loop_checkpoint(state, ctx)
+  invisible(state)
+}
+
 #' What follows the model's final reply, `state$final_text`: the run stops
 #' when it asked questions and may, the model is asked once more when it
-#' changed nothing, and otherwise the test gate runs.
+#' changed nothing, and otherwise the test gate runs. The gate also runs when a
+#' limit refuses that request and the run began from a patch.
 #' @noRd
 ag_loop_finish <- function(state, ctx) {
   asked <- if (identical(ctx$on_underspecified, "stop_with_questions")) {
@@ -537,9 +598,13 @@ ag_loop_finish <- function(state, ctx) {
     state$stop_reason <- "questions"
     return(invisible(state))
   }
-  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), "")) {
+  # Work the run was given to start from is in the diff, and is no change of its own.
+  began <- ctx$sandbox$start_diff %ag||% ""
+  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), began)) {
     # Finishing with no change is most often a model that gave up early.
     state$nudged_empty <- TRUE
+    # With work to fall back on, a refusal of this request is not the end (ag_loop_unasked()).
+    state$asked_again <- nzchar(began)
     hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "nudged")
     state$messages <- c(state$messages,
                         list(list(role = "user", content = ctx$prompts$empty_patch)))

@@ -40,7 +40,9 @@
 #' @param accept Who accepts a proposed note: `"person"`, or `"tests_passed"` for
 #'   the rule above. `NULL` keeps what the folder has, `"person"` at first.
 #' @param max_notes The most accepted notes to keep, or `NULL` for what the
-#'   folder has, 100 at first.
+#'   folder has, 100 at first. A lower number takes effect at once: the oldest
+#'   notes the rule accepted are deleted until the rest fit. Notes a person
+#'   accepted stay, and a message says that they are above the limit.
 #' @param notes What `ag_notes()` returned.
 #' @param text The note: one fact, at most 300 characters.
 #' @param files The files it is about, as paths in the repository. When one
@@ -95,7 +97,7 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
   if (new && is.null(repo)) {
     ag_abort("Give `repo`, the repository the notes are about.", "gr_bad_setting")
   }
-  set <- if (new) list(accept = "person", max_notes = 100) else ag_note_json(f)
+  set <- if (new) list(accept = "person", max_notes = 100) else ag_note_read_settings(f)
   was <- set
   if (!is.null(repo)) {
     if (!ag_is_string(repo) || !dir.exists(repo)) {
@@ -121,6 +123,7 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
     ag_write_json(set, f)
     if (!identical(set$accept, was$accept)) ag_note_log(notes, "setting", accept = set$accept)
   }
+  if (!is.null(max_notes)) ag_note_trim(notes)
   notes
 }
 
@@ -128,6 +131,15 @@ ag_notes <- function(dir, repo = NULL, accept = NULL, max_notes = NULL) {
 #' @noRd
 ag_note_json <- function(path) {
   jsonlite::parse_json(ag_bytes_text(readBin(path, "raw", file.size(path))))
+}
+
+#' A file of a notes folder as a list, or an error that names it and says what
+#' to do.
+#' @noRd
+ag_note_read <- function(f, what = "note", mend = "Mend or delete the file.") {
+  x <- tryCatch(ag_note_json(f), error = function(e) NULL)
+  if (is.list(x) && length(x)) return(x)
+  ag_abort(sprintf("The %s '%s' cannot be read. %s", what, f, mend), "gr_bad_setting")
 }
 
 #' The first commits of a repository: the same in every full clone of it.
@@ -139,8 +151,11 @@ ag_note_settings <- function(notes) {
   if (!inherits(notes, "ag_notes") || !file.exists(file.path(notes$dir, "settings.json"))) {
     ag_abort("`notes` must come from ag_notes().", "gr_bad_setting")
   }
-  ag_note_json(file.path(notes$dir, "settings.json"))
+  ag_note_read_settings(file.path(notes$dir, "settings.json"))
 }
+
+#' @noRd
+ag_note_read_settings <- function(f) ag_note_read(f, "settings", "Mend the file.")
 
 #' Add a line to the notes' log: what was done, by whom and when.
 #' @noRd
@@ -193,13 +208,7 @@ ag_note_unseen <- function(x) {
 #' Every note, oldest first.
 #' @noRd
 ag_note_all <- function(notes) {
-  all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE),
-                function(f) {
-                  tryCatch(ag_note_json(f), error = function(e) {
-                    ag_abort(sprintf("The note '%s' cannot be read. Mend or delete the file.", f),
-                             "gr_bad_setting")
-                  })
-                })
+  all <- lapply(list.files(file.path(notes$dir, "notes"), "[.]json$", full.names = TRUE), ag_note_read)
   all[order(vapply(all, function(n) n$added, ""), vapply(all, function(n) n$id, ""),
             method = "radix")]
 }
@@ -251,8 +260,18 @@ ag_note_stale <- function(note, repo, commit) {
   }, NA))
 }
 
+#' A note's id: a hash of its text as it is, since `T` and `t` differ in code.
 #' @noRd
-ag_note_id <- function(text) substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+ag_note_id <- function(text) substr(hr_hash(list(text = text)), 1L, 10L)
+
+#' The id earlier versions gave a note, which took no account of letter case.
+#' NULL when the note kept under it has another text.
+#' @noRd
+ag_note_old_id <- function(notes, text) {
+  id <- substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+  f <- file.path(notes$dir, "notes", paste0(id, ".json"))
+  if (!file.exists(f) || identical(ag_note_id(ag_note_read(f)$text), ag_note_id(text))) id
+}
 
 #' @rdname ag_notes
 #' @export
@@ -272,8 +291,10 @@ ag_notes_add <- function(notes, text, files = character(0), by) {
   by <- hr_decider(by)
   id <- ag_note_id(got$text)
   # Writing over it would lose the run it came from, which experiments check.
-  if (file.exists(file.path(notes$dir, "notes", paste0(id, ".json")))) {
-    ag_abort(sprintf("That note is kept already, as '%s'. Use ag_notes_accept().", id),
+  ids <- c(id, ag_note_old_id(notes, got$text))
+  kept <- ids[file.exists(file.path(notes$dir, "notes", paste0(ids, ".json")))]
+  if (length(kept)) {
+    ag_abort(sprintf("That note is kept already, as '%s'. Use ag_notes_accept().", kept[1]),
              "gr_bad_setting")
   }
   ag_note_save(notes, list(id = id, text = got$text, blobs = blobs, status = "accepted",
@@ -368,19 +389,20 @@ ag_note_drop <- function(notes, id, why) {
 }
 
 #' Hold the accepted notes to the folder's limit. A person's stay: only those a
-#' rule accepted go, oldest first.
+#' rule accepted go, oldest first. Returns the ids of those that went.
 #' @noRd
 ag_note_trim <- function(notes) {
   max <- ag_note_settings(notes)$max_notes
   kept <- Filter(function(n) identical(n$status, "accepted"), ag_note_all(notes))
   over <- length(kept) - max
-  if (over <= 0) return(invisible(NULL))
+  if (over <= 0) return(invisible(character(0)))
   rule <- utils::head(Filter(function(n) !identical(n$by_kind, "person"), kept), over)
   for (n in rule) ag_note_drop(notes, n$id, "over_the_limit")
   if (length(rule) < over) {
     message(sprintf("%d notes are accepted, above the %d of `max_notes`. Remove some, or raise it.",
                     length(kept) - length(rule), max))
   }
+  invisible(vapply(rule, function(n) n$id, ""))
 }
 
 #' @rdname ag_notes
@@ -431,7 +453,8 @@ print.ag_notes <- function(x, ...) {
 #' @param max_usd The most all the requests of this call may cost, in US dollars.
 #' @return A data frame with a row for each note, and for each run that gave none:
 #'   `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why there is
-#'   no note. The attribute `spent_usd` holds the cost.
+#'   no note. One that begins with `"removed"` was accepted by the rule and then
+#'   deleted, because `max_notes` were kept already. The attribute `spent_usd` holds the cost.
 #' @seealso [ag_notes()], [ag_notes_folder()]
 #' @family agent
 #' @export
@@ -491,11 +514,12 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
       row(n$outcome, n$id %ag||% NA_character_, n$text %ag||% NA_character_)
     }))
   })
-  ag_note_trim(notes)
+  gone <- ag_note_trim(notes)
   out <- if (length(rows)) do.call(rbind, rows) else {
     data.frame(run = character(0), id = character(0), text = character(0), outcome = character(0),
                stringsAsFactors = FALSE)
   }
+  out$outcome[out$id %in% gone] <- "removed: accepted, but over the limit of `max_notes`"
   structure(out, spent_usd = st$used$usd)
 }
 
@@ -551,7 +575,8 @@ ag_note_take <- function(notes, set, v, meta, res) {
   id <- ag_note_id(got$text)
   seen <- vapply(ag_note_events(notes), function(e) as.character(e$id %ag||% NA), "")
   # One a person removed is not brought back by the next run that suggests it.
-  if (id %in% seen) return(c(no("the same note was kept or removed before"), got["text"]))
+  ids <- c(id, ag_note_old_id(notes, got$text))
+  if (any(ids %in% seen)) return(c(no("the same note was kept or removed before"), got["text"]))
   files <- tryCatch(ag_note_paths(v$files), gr_bad_setting = function(e) NULL)
   files <- utils::head(files, 5L)
   blobs <- if (length(files)) ag_note_run_blobs(meta, res, files)
@@ -693,7 +718,7 @@ ag_notes_check_tasks <- function(arms, tasks) {
       } else file.path(dirname(s), ".notes.json")
     }))))
     for (f in from[file.exists(from)]) {
-      for (n in ag_note_json(f)) {
+      for (n in ag_note_read(f, "notes", "Write the folder again with ag_notes_folder().")) {
         for (t in tasks) {
           # "task" is the id of every task a person gave none.
           same <- (ag_is_string(n$task) && n$task != "task" && identical(n$task, t$id)) ||

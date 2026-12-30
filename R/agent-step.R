@@ -453,7 +453,8 @@ ag_step_patch <- function(input, name) {
 ag_step_start <- function(patch, task, name, new_tests = FALSE) {
   if (!ag_is_patch(patch)) return(NULL)
   files <- ag_swarm_files(patch)
-  hit <- files[vapply(files, ag_policy_under, NA, unique(c(ag_protected_default(), task$protected)))]
+  hit <- files[vapply(files, ag_policy_under, NA,
+                      ag_policy_clean(unique(c(ag_protected_default(), task$protected))))]
   if (new_tests) hit <- hit[!vapply(hit, ag_own_test_path, NA)]
   if (length(hit)) {
     ag_step_fail(name, sprintf("the patch it would start from changes a protected file, %s", hit[1L]))

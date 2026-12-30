@@ -272,7 +272,8 @@ test_that("a real model's code does not reach a sandbox that does not isolate it
   expect_true(first$offline)
   agent$start <- first$patch
   agent$start_offline <- FALSE
-  agent$client <- hr_script_client(submit())
+  # It adds nothing to the patch, so it is asked once more.
+  agent$client <- hr_script_client(submit("Nothing to add."))
   entry <- harnessr:::ag_entry
   testthat::local_mocked_bindings(ag_entry = function(...) utils::modifyList(entry(...), list(isolates = TRUE)),
                                   .package = "harnessr")
@@ -356,4 +357,13 @@ test_that("the merged test of a team has the longest time limit of its agents", 
   got <- hr_flow(team = team, name = "f", max_usd = 5)$run(task, list(trace = hr_trace()))
   expect_true(got$passed)
   expect_equal(readRDS(file.path(got$run_dir, "config.rds"))$values[["tools.timeout_s"]], 900)
+})
+
+test_that("a patch to a path the task protects as ./path is not one to start from", {
+  repo <- team_repo()
+  patch <- paste0("diff --git a/R/a.R b/R/a.R\n--- a/R/a.R\n+++ b/R/a.R\n",
+                  "@@ -1 +1 @@\n-f <- function(x) x + 0\n+f <- function(x) x + 1\n")
+  start <- function(...) harnessr:::ag_step_start(patch, ag_task(repo, "Change g().", ...), "two")
+  expect_type(start(), "character")
+  expect_error(start(protected = "./R/a.R"), "changes a protected file, R/a.R", class = "ag_step_failed")
 })

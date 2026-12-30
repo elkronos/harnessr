@@ -57,12 +57,19 @@ ag_protected_default <- function() {
 #'     network tool through `system()`.}
 #'   \item{`opaque`}{A shell command the rules above cannot read asks a
 #'     person, so in an automated run it is denied: one whose name is left
-#'     to the shell (`$CMD`, `$(which curl)`), or one nested in `sh -c` or
-#'     `eval` more than three deep. The rules fail closed, not open.}
+#'     to the shell (`$CMD`, `$(which curl)`), one nested in `sh -c` or
+#'     `eval` more than three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail closed, not open.}
 #'   These judge the commands a line runs, not its text: a word inside code
 #'   being written to a file, or a variable named `nc`, is not a command.
 #'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
-#'   substitutions are read inside.
+#'   substitutions are read inside, and so is a command that another is given
+#'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
+#'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
+#'   `git rebase -x`, `git submodule foreach`, `sort --compress-program`,
+#'   `rg --pre` and `make SHELL=`. What a script file or a makefile runs is
+#'   not seen, nor a program that another variable given to `make` names. A
+#'   usual shell given to `make` (`/bin/bash -o pipefail`, `$SHELL`,
+#'   `$(which bash)`) is not judged; one from another folder (`./bash`) is.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
@@ -91,7 +98,8 @@ ag_protected_default <- function() {
 #' model runs therefore also need the container sandbox (see [ag_sandbox()]).
 #'
 #' @param protected Paths a run may not change. A path ending in `/` covers
-#'   everything under it.
+#'   everything under it. A leading `./` counts for nothing, and a backslash is
+#'   read as a slash.
 #' @param network Whether a network command asks a person (`TRUE`) instead
 #'   of being denied (`FALSE`). It never allows one outright, so an automated
 #'   run denies it either way, and the container and seatbelt sandboxes deny
@@ -136,6 +144,7 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   if (!is.character(protected) || anyNA(protected)) {
     ag_abort("`protected` must be a character vector of paths.", "gr_bad_setting")
   }
+  protected <- ag_policy_clean(protected)
   for (nm in c("network", "automated", "new_tests")) {
     v <- get(nm)
     if (!is.logical(v) || length(v) != 1L || is.na(v)) {
@@ -176,6 +185,20 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
                  allowlist = if (!is.null(allowlist)) sort(unique(allowlist)),
                  new_tests = new_tests),
             class = "ag_policy")
+}
+
+#' Protected paths in the one form a call's path is compared in: slashes, and
+#' no `./` step or doubled slash. "./" alone would come out empty.
+#' @noRd
+ag_policy_clean <- function(protected) {
+  k <- grep("\\\\|//|(^|/)[.]/", protected, useBytes = TRUE)
+  if (!length(k)) return(protected)
+  x <- sub("^[.]/", "", gsub("/+([.]/+)*", "/", gsub("\\", "/", protected[k], fixed = TRUE)))
+  if (!all(nzchar(x))) {
+    ag_abort("`protected` may not name the whole workspace: name the paths in it.", "gr_bad_setting")
+  }
+  protected[k] <- x
+  protected
 }
 
 #' @export
@@ -595,6 +618,8 @@ ag_policy_denials <- function(policy) {
           "command directly."), hit,
           if (identical(hit, "nested_too_deep")) {
             "it nests sh -c or eval more than three deep"
+          } else if (identical(hit, "sed_command")) {
+            "sed runs the text it has made, by the `e` command or the `e` flag of `s`"
           } else "its name is left to the shell, as in $CMD or $(which x)"))
       }
     },

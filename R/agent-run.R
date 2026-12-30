@@ -208,7 +208,12 @@ ag_run_prepare <- function(sb, task) {
   # Work an agent goes on with (ag_step(), ag_team()). It is not made the
   # base, so the run's patch holds it too, as a change from the commit.
   sb$start <- ag_task_start(task)
-  if (ag_is_patch(sb$start)) sb$reset(sb$start)
+  sb$start_diff <- NULL
+  if (ag_is_patch(sb$start)) {
+    sb$reset(sb$start)
+    # As git prints it here, which may differ from the text of the patch.
+    sb$start_diff <- sb$diff()
+  }
   as.character(stale)
 }
 
@@ -1695,7 +1700,7 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
              continuations = state$continuations, round = state$round, rounds = state$rounds,
              best = state$best, final_text = state$final_text, cut_text = state$cut_text,
              verdict = state$verdict,
-             nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
+             nudged_empty = state$nudged_empty, asked_again = state$asked_again, warned_budget = state$warned_budget,
              max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
              patch = sv$patch,
@@ -2732,7 +2737,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
     hr_trace_event(tr, "guard", guard = "unfinished_run", outcome = "finished",
                    reason = sprintf("the run was killed after it ended '%s', before its result was written",
                                     cp$status))
-  } else if (length(done) && isTRUE(state$finish_pending)) {
+  } else if (length(done) && (isTRUE(state$finish_pending) || isTRUE(state$asked_again))) {
     ag_run_loop(state, ctx, config$values, fn = ag_finish_used_up(done[1], run_dir))
   } else if (length(done)) {
     hr_trace_event(tr, "cap", limit = done[1], value = "used up before the resume")
@@ -2746,7 +2751,8 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
 }
 
 #' What a resume runs in place of the loop when the cap `limit` is used up and
-#' the model's final reply still waits for its tests: those tests, which a
+#' the model's final reply still waits for its tests, or for the request to go
+#' on that a run which began from a patch makes: those tests, which a
 #' run that was not interrupted also runs after its last request. Nothing is
 #' sent, so tests that fail end the run at the cap. The work stays as the
 #' model left it then: a fresh repair would undo it with nobody to start over.
@@ -2760,10 +2766,14 @@ ag_finish_used_up <- function(limit, run_dir) {
       state$stop_reason <- why
       return(state)
     }
-    hr_trace_event(ctx$trace, "guard", guard = "pending_gate", outcome = "run",
-                   reason = "the run stopped before the test gate gave a result")
     ctx$repair_strategy <- NULL
-    ag_loop_finish(state, ctx)
+    if (isTRUE(state$finish_pending)) {
+      hr_trace_event(ctx$trace, "guard", guard = "pending_gate", outcome = "run",
+                     reason = "the run stopped before the test gate gave a result")
+      ag_loop_finish(state, ctx)
+    }
+    # There is no request left to ask once more with.
+    if (isTRUE(state$asked_again)) ag_loop_unasked(state, ctx, limit)
     if (identical(state$status, "running")) {
       hr_trace_event(ctx$trace, "cap", limit = limit, value = "used up before the resume")
       state$status <- "budget"
@@ -2892,7 +2902,8 @@ ag_state_from_checkpoint <- function(cp, ctx) {
                                           "each was answered with a note"), closed$n))
   }
   for (f in c("step", "denials", "continuations", "round", "rounds", "best", "final_text",
-              "cut_text", "verdict", "nudged_empty", "warned_budget", "max_output", "baseline")) {
+              "cut_text", "verdict", "nudged_empty", "asked_again", "warned_budget", "max_output",
+              "baseline")) {
     if (!is.null(cp[[f]])) assign(f, cp[[f]], envir = state)
   }
   # A reply with no tool calls at the end is a final one: every other such
