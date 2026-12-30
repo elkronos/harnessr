@@ -627,10 +627,14 @@ admit_conditions <- function(v, th, alt_test, clustered = TRUE) {
     note <- ""
     # Items of one cluster are not independent, so the record's cluster
     # bootstrap bound is read where it is the smaller one. It is never read
-    # where it is larger: a rate that is the same in every cluster gives a
-    # percentile interval with no width, which is no evidence of the rate.
+    # where it is larger: a rate that is the same in every cluster has no
+    # bootstrap interval, or, in a record made before that was so, one with no
+    # width, which is no evidence of the rate.
     cl <- if (is.data.frame(v$clustered)) v$clustered[v$clustered$statistic == name, ]
-    if (!is.null(cl) && nrow(cl) == 1L && !is.na(cl$lower)) {
+    if (!is.null(cl) && nrow(cl) == 1L && is.na(cl$lower)) {
+      note <- sprintf("; the record's cluster bootstrap gave no interval%s",
+                      if (isTRUE(v$B == 0)) " (B = 0)" else "")
+    } else if (!is.null(cl) && nrow(cl) == 1L) {
       if (!clustered) {
         note <- sprintf("; the record's cluster bootstrap bound %.3f was not read (`clustered = FALSE`)",
                         cl$lower)

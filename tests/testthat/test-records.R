@@ -432,3 +432,25 @@ test_that("works that share a DOI are not merged when title and author both diff
   expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
   expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
 })
+
+test_that("named search dates go to the databases by name", {
+  db <- c(PubMed = "a", Scopus = "b")
+  s <- gr_search(db, dates = c(Scopus = "2026-01-01", PubMed = "2025-05-05"))
+  expect_identical(s$dates, c("2025-05-05", "2026-01-01"))
+  dates <- as.Date(c(Scopus = "2026-01-01", PubMed = "2025-05-05"))
+  names(dates) <- c("Scopus", "PubMed")
+  expect_identical(gr_search(db, dates = dates)$dates, c("2025-05-05", "2026-01-01"))
+  expect_error(gr_search(db, dates = c(Scopus = "2026-01-01", Embase = "2025-05-05")),
+               "Embase", class = "gr_bad_search")
+  expect_error(gr_search(db, dates = c(PubMed = "2026-01-01", PubMed = "2025-05-05")),
+               class = "gr_bad_search")
+  # No names, or one date for all, as before.
+  expect_identical(gr_search(db, dates = c("2026-01-01", "2025-05-05"))$dates,
+                   c("2026-01-01", "2025-05-05"))
+  expect_identical(gr_search(db, dates = c(PubMed = "2026-01-01"))$dates, rep("2026-01-01", 2))
+  # One source searched twice: names that repeat in the same order still fit.
+  twice <- c("2026-01-01", "2025-05-05", "2025-06-06")
+  expect_identical(gr_search(c(PubMed = "a", PubMed = "b", Scopus = "c"),
+                             dates = stats::setNames(twice, c("PubMed", "PubMed", "Scopus")))$dates,
+                   twice)
+})

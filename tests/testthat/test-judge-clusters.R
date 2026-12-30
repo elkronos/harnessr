@@ -137,3 +137,30 @@ test_that("a benchmark warns when the judge shares a family with the judged mode
   expect_silent(harnessr:::warn_judge_family(list(traced("fam-a-2")), "fam-a-2"))
   expect_silent(harnessr:::warn_judge_family(list(traced("fam-a-1")), NULL))
 })
+
+test_that("a rate that is the same in every resample of clusters has no interval", {
+  cfg <- hr_judge_config("mock-model", "Is the answer right?", mode = "grade")
+  human <- rep(c(TRUE, FALSE), each = 60)
+  judge <- human
+  judge[61:66] <- TRUE
+  labels <- data.frame(judge = judge, human = human, consistent = TRUE)
+  cl <- c(rep(1:30, each = 2), rep(1:30, each = 2))
+  v <- hr_judge_validate(cfg, labels, cluster = cl, B = 200)
+  sens <- v$clustered[v$clustered$statistic == "sensitivity", ]
+  expect_equal(sens$estimate, 1)
+  expect_true(is.na(sens$lower) && is.na(sens$upper))
+  spec <- v$clustered[v$clustered$statistic == "specificity", ]
+  expect_lt(spec$lower, spec$upper)
+  out <- utils::capture.output(print(v))
+  at <- grep("  clustered (30 clusters", out, fixed = TRUE)
+  expect_match(out[at + 2L], "sensitivity: +1.000, no interval \\(the bootstrap gave no interval\\)")
+  # The record's file keeps the missing bounds.
+  f <- tempfile(fileext = ".json")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  hr_judge_validation_save(v, f)
+  expect_equal(hr_judge_validation_read(f)$clustered, v$clustered)
+  # Admission reads the Wilson bound and says why.
+  a <- hr_judge_admit(v, sens_min = 0.9, spec_min = 0.7)
+  expect_equal(a$conditions$value[1], v$sensitivity$lower)
+  expect_match(a$conditions$reason[1], "cluster bootstrap gave no interval", fixed = TRUE)
+})

@@ -1321,7 +1321,7 @@ print.gr_records <- function(x, ...) {
 #'   the query string run against it. The query matters most; a review reporting
 #'   "we searched PubMed" without it cannot be repeated.
 #' @param dates When each search was run, as `YYYY-MM-DD`. One value, or one per
-#'   database. A database returns different records over time, so a review
+#'   database: in order, or named by database, in any order. A database returns different records over time, so a review
 #'   reports the date.
 #' @param limits Limits applied: language, publication years, study design
 #'   filters. Free text; a review states them whatever they were.
@@ -1358,9 +1358,24 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
                      paste(sprintf("'%s'", names(db)[!nzchar(trimws(db))]), collapse = ", ")),
              class = "gr_bad_search")
   }
+  named <- names(dates)
   dates <- if (is.null(dates)) NA_character_ else as.character(dates)
   if (length(dates) > 1L && length(dates) != length(db)) {
     gr_abort("`dates` must be one value, or one per database.", class = "gr_bad_search")
+  }
+  # Named dates go to the databases by name, whatever their order: taken by
+  # position, one database was reported with another's search date.
+  if (length(dates) > 1L && !is.null(named) && !identical(named, names(db))) {
+    if (anyNA(named) || anyDuplicated(named) || !setequal(named, names(db))) {
+      odd <- setdiff(union(named, names(db)), intersect(named, names(db)))
+      gr_abort(sprintf(paste0("`dates` is named, but its names are not those of `databases`, each ",
+                              "once%s. Name each date by its database, or leave them unnamed to ",
+                              "give them in order."),
+                       if (length(odd)) paste0(": ", paste(sprintf("'%s'", utils::head(odd, 5)),
+                                                           collapse = ", ")) else ""),
+               class = "gr_bad_search")
+    }
+    dates <- dates[match(names(db), named)]
   }
   bad <- dates[!is.na(dates) & !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", dates)]
   if (length(bad)) {

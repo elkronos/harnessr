@@ -340,6 +340,9 @@ seed_copies <- function(seeds) {
   id <- seeds[["record_id"]]
   out <- rep(NA_integer_, nrow(seeds))
   if (is.null(dup) || is.null(id)) return(out)
+  # Blank is not a copy: read back from a CSV, the NA of a row that is none is "".
+  if (is.factor(dup)) dup <- as.character(dup)
+  if (is.character(dup)) dup[!nzchar(trimws(dup))] <- NA_character_
   hit <- match(dup, id, incomparables = NA)
   # Only a copy of a row that is no copy itself, so a chain cannot drop both.
   hit[!is.na(hit) & !is.na(dup[hit])] <- NA_integer_

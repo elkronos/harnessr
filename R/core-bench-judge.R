@@ -367,6 +367,7 @@ print.hr_judge_config <- function(x, ...) {
 #' @param rubric The judge's question in words, or an [hr_rubric()] for
 #'   mode `"grade"` (see [hr_judge_config()]).
 #' @param schema `NULL`, or a reply schema with a string `verdict` property.
+#'   For `"grade"` a `verdict` with no `enum` needs `positive`.
 #' @param trace Optional `gr_trace` of the run the judge is part of. Its
 #'   draw index, draw scope and governor apply to the judge's requests, which
 #'   are folded into it.
@@ -376,6 +377,10 @@ print.hr_judge_config <- function(x, ...) {
 #'   0, the default, takes the draw index of `trace`, if any.
 #' @param effort Reasoning effort for the judge's requests, as in [hr_call()];
 #'   `NULL` (the default) sends none. One given is part of `config_hash`.
+#' @param positive For `"grade"`, the grade that counts as positive, as in
+#'   [hr_judge_config()]: the first allowed grade by default. It is part of
+#'   `config_hash` and changes no request or verdict. Needed when the
+#'   `verdict` of `schema` has no `enum`.
 #' @param x An `hr_judgement`.
 #' @param ... Ignored.
 #' @return An object of class `hr_judgement`, a list with
@@ -420,7 +425,8 @@ print.hr_judge_config <- function(x, ...) {
 #'          rubric = "Which candidate names the capital of France?")$outcome
 hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise"),
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
-                     trace = NULL, governor = NULL, draw_index = 0L, effort = NULL) {
+                     trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
+                     positive = NULL) {
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -434,7 +440,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   }
   if (missing(rubric)) rubric <- NULL
   cfg <- hr_judge_config(model %||% as_chr1(client$model, ""), rubric, mode = mode,
-                         orders = orders, schema = schema)
+                         orders = orders, schema = schema, positive = positive)
   # An effort is part of what the judge was, so it is part of its hash.
   if (!is.null(effort)) cfg$hash <- hr_hash(list(cfg$hash, effort))
   draw_index <- check_draw_index(draw_index)
@@ -833,7 +839,9 @@ print.hr_judgement <- function(x, ...) {
 #'   independent are too narrow. With `cluster` the record gains
 #'   `clustered`: kappa, sensitivity and specificity with percentile
 #'   intervals from a bootstrap that resamples whole clusters (`B`
-#'   resamples, `seed`), and the number of clusters. The other fields, and
+#'   resamples, `seed`), and the number of clusters. A statistic that is the
+#'   same in every resample, such as the sensitivity of a judge with no
+#'   misses, has `NA` bounds: the bootstrap gives no interval there. The other fields, and
 #'   `hash`, which covers the fields from `config_hash` to `validated_at`,
 #'   are as without it. [hr_judge_validation_save()] writes `clustered` to
 #'   the file, so a record made with `cluster` has a different
@@ -951,7 +959,8 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
 #' cluster_counts() draws them) and recomputes the three from the 2 x 2
 #' table of the drawn items. A resample with no positive or no negative item
 #' gives NA for the rate it cannot compute and is left out of that rate's
-#' interval.
+#' interval. A statistic that is the same in every resample gets no interval
+#' (NA): one with no width is no evidence that its value is known.
 #' @noRd
 validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
   cl <- as.character(cluster)
@@ -978,7 +987,7 @@ validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
   alpha <- (1 + c(-conf, conf)) / 2
   rows <- lapply(colnames(est), function(s) {
     v <- boot[, s]
-    q <- if (all(is.na(v))) c(NA_real_, NA_real_)
+    q <- if (all(is.na(v)) || diff(range(v, na.rm = TRUE)) < 1e-12) c(NA_real_, NA_real_)
          else stats::quantile(v, alpha, names = FALSE, na.rm = TRUE, type = 7)
     data.frame(statistic = s, estimate = unname(est[1, s]), lower = q[1], upper = q[2],
                stringsAsFactors = FALSE)
@@ -1385,6 +1394,11 @@ hr_judge_valid <- function(validation, judge_config) {
 #' @export
 print.hr_judge_validation <- function(x, ...) {
   f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
+  # A bootstrap interval can be missing; the line then says why.
+  fb <- function(r) {
+    if (!is.na(r$lower)) return(f(r))
+    sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
+  }
   # A record read from a file can hold any text in these fields: show control
   # and bidi characters and line ends as escapes, so the header stays one line.
   one_line <- function(s) {
@@ -1424,17 +1438,13 @@ print.hr_judge_validation <- function(x, ...) {
   if (is.data.frame(x$clustered) && nrow(x$clustered)) {
     cat(sprintf("  clustered (%d clusters, whole clusters resampled):\n", x$clustered$clusters[1]))
     for (i in seq_len(nrow(x$clustered))) {
-      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), f(x$clustered[i, ])))
+      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), fb(x$clustered[i, ])))
     }
   }
   if (!is.null(x$sensitivity_weighted)) {
-    fw <- function(r) {
-      if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
-      else f(r)
-    }
     cat("  design-weighted (inclusion probabilities vary; the rates above are unweighted):\n")
-    cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
-    cat(sprintf("    specificity, weighted ratio: %s\n", fw(x$specificity_weighted)))
+    cat(sprintf("    sensitivity, weighted ratio: %s\n", fb(x$sensitivity_weighted)))
+    cat(sprintf("    specificity, weighted ratio: %s\n", fb(x$specificity_weighted)))
   }
   if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {
@@ -1497,7 +1507,11 @@ validation_ceiling_text <- function(x) {
 #' it failed on is an `"error"` with outcome `"judge_failed"`: counting them
 #' wrong keeps the arm's accuracy from rising on the items the judge could
 #' not settle. Outputs that report their own failure, or have no text, are
-#' sorted as [hr_scorer_exact()] sorts them, with no judge call.
+#' sorted as [hr_scorer_exact()] sorts them, with no judge call. With
+#' `hr_options(secret_guard = TRUE)`, a judge request that carries a
+#' credential is not sent: its run is `"judge_failed"` as well, and the scorer
+#' warns once (class `hr_judge_secret_outbound`), naming the variable and
+#' never its value.
 #'
 #' The judge's requests are recorded in the scorer's own trace (`$trace`),
 #' held to `governor`, and never in the runs' traces, so a benchmark's cost
@@ -1676,6 +1690,7 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
   }
   jt <- hr_trace(governor = governor, meta = meta)
   stop_warned <- FALSE
+  secret_warned <- FALSE
   fn <- function(item, output, label) {
     given <- output_failure(output)
     if (!is.na(given)) return(list(correct = FALSE, outcome = NA_character_,
@@ -1685,14 +1700,28 @@ hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
       return(list(correct = FALSE, outcome = NA_character_, failure_kind = "parse_failure"))
     }
     # A number in plain digits, as hr_scorer_exact() reads it, not "1e+05".
-    accepted <- label_text(label)
+    # A blank label is no label, as hr_reference() says.
+    accepted <- blank_label_na(label_text(label))
     accepted <- accepted[!is.na(accepted)]
     if (!length(accepted)) return(list(correct = NA, outcome = NA_character_,
                                        failure_kind = NA_character_))
     ref <- if (length(accepted) == 1L) accepted
            else paste(c("Any of these is right:", paste("-", accepted)), collapse = "\n")
     refused <- length(jt$refusals)
-    j <- judge_run(cfg, text, ref, client, jt, draw_index = draw_index)
+    # A request the secret guard held back is not sent and not judged. It
+    # fails this run alone: the runs made before it are not lost.
+    j <- tryCatch(judge_run(cfg, text, ref, client, jt, draw_index = draw_index),
+                  hr_secret_outbound = function(e) e)
+    if (inherits(j, "hr_secret_outbound")) {
+      if (!secret_warned) {
+        secret_warned <<- TRUE
+        gr_warn(paste0("The secret guard held back a judge request. ", conditionMessage(j),
+                       " This run, and every later one whose request it holds back, is recorded ",
+                       "as `failure_kind = \"error\"` with outcome \"judge_failed\" and counted ",
+                       "wrong. Shown once per scorer."), class = "hr_judge_secret_outbound")
+      }
+      return(list(correct = FALSE, outcome = "judge_failed", failure_kind = "error"))
+    }
     # A judge request its governor refused is a budget stop, not a fault of
     # the judge or of the run: hr_benchmark() warns of those and hr_report()
     # counts them apart.

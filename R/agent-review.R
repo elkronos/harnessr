@@ -62,7 +62,8 @@
 #'   unstated, joined with `"; "`, `model_findings`, the model's items as
 #'   `kind: detail` joined with `"; "`, `""` when the review found nothing,
 #'   and `NA` when there was no review; `review_error`, `NA` or why a review
-#'   is missing, such as a failed call; `tags`, the tags given; `tests_cut`,
+#'   is missing, such as a failed call or a request the secret guard
+#'   (`hr_options(secret_guard = TRUE)`) held back; `tags`, the tags given; `tests_cut`,
 #'   `TRUE` when the model read only part of the hidden tests, `FALSE` when
 #'   it read them all and `NA` when no review was read; and `tests_chars`
 #'   and `tests_chars_sent`, the characters of hidden tests the task has and
@@ -423,11 +424,18 @@ ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NUL
   chars <- c(fit$total, fit$sent)
   text <- fit$text
   if (fit$sent < fit$total) text <- paste0(text, sprintf(note, fit$sent, fit$total))
-  res <- hr_call(client, list(
+  # A task whose request carries a credential is not sent, and does not end the
+  # others' reviews. The guard's message names the variable, never its value.
+  res <- tryCatch(hr_call(client, list(
     list(role = "system", content = sys),
     list(role = "user", content = paste0(head, text))),
     model = model, schema = schema, schema_name = "review", max_output = max_output,
-    trace = trace, label = paste0("task.review.", s$id))
+    trace = trace, label = paste0("task.review.", s$id)),
+    hr_secret_outbound = function(e) e)
+  if (inherits(res, "hr_secret_outbound")) {
+    return(list(items = NULL, chars = c(fit$total, NA_integer_),
+                error = paste("the call failed:", conditionMessage(res))))
+  }
   if (!isTRUE(res$ok)) {
     return(list(items = NULL, chars = chars,
                 error = paste("the call failed:", res$error %ag||% "no reason given")))

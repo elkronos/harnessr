@@ -34,8 +34,9 @@
 #' recorded `NA`, with its `failure_kind` kept.
 #'
 #' `hr_scorer_exact()` compares the output's text with the label, and is the
-#' default scorer. The text is `output` itself when it is one string, or its
-#' `answer` or `text` element when it is a list (a [gr_result] has `text`).
+#' default scorer. The text is `output` itself when it is one value, or its
+#' `answer` or `text` element when it is a list (a [gr_result] has `text`). A
+#' number, a factor or a logical there is read as text, as it is in a label.
 #' A label may hold several accepted answers; matching any one is correct.
 #' A number in a label is compared as written in plain digits, so the label
 #' `100000` accepts `"100000"` (not `"1e+05"`). With `normalise = TRUE` both sides are folded first: lower case, white
@@ -44,8 +45,8 @@
 #' * an output with a `failure_kind` element from the list above is wrong for
 #'   that reason, so an arm can report a refusal or a parse failure itself;
 #' * a [gr_result] with `ok = FALSE` is an `"error"`;
-#' * no text at all (`NULL`, `NA`, an empty string, something with no
-#'   `answer` or `text`) is a `"parse_failure"`;
+#' * no text at all (`NULL`, `NA`, an empty string, more than one value,
+#'   something with no `answer` or `text`) is a `"parse_failure"`;
 #' * the text `NOT_IN_DOCUMENT` (in any case) is `"not_in_document"` unless
 #'   the label accepts it.
 #'
@@ -274,19 +275,26 @@ output_failure <- function(output) {
   NA_character_
 }
 
-#' The text of an output: itself when it is one string, else its answer or
-#' text element. NA when there is none. The text is valid UTF-8
-#' (answer_utf8()), so every scorer that reads it can trim and match it.
+#' The text of an output: itself when it is one value, else its answer or
+#' text element. NA when there is none. A number, a factor or a logical is
+#' written as label_text() writes it in a label, so both sides are read by one
+#' rule. The text is valid UTF-8 (answer_utf8()), so every scorer that reads
+#' it can trim and match it.
 #' @noRd
 output_text <- function(output) {
-  pick <- function(x) if (is.character(x) && length(x) == 1L) answer_utf8(x) else NA_character_
-  if (is.character(output)) return(pick(output))
+  pick <- function(x) {
+    if (length(x) != 1L) return(NA_character_)
+    if (is.character(x)) return(answer_utf8(x))
+    x <- plain_int64(x)
+    if (!(is.numeric(x) || is.logical(x) || is.factor(x)) || is.na(x)) return(NA_character_)
+    answer_utf8(label_text(x))
+  }
   if (is.list(output)) {
     a <- pick(output[["answer", exact = TRUE]])
     if (!is.na(a)) return(a)
     return(pick(output[["text", exact = TRUE]]))
   }
-  NA_character_
+  pick(output)
 }
 
 #' Call a scorer and hold what it returns to the contract.

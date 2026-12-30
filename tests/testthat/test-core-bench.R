@@ -155,7 +155,7 @@ test_that("the exact scorer folds case and white space and sorts out non-answers
   expect_true(s$fn(NULL, "NYC", list(c("New York", "NYC")))$correct)
   expect_identical(s$fn(NULL, "", "Paris")$failure_kind, "parse_failure")
   expect_identical(s$fn(NULL, NULL, "Paris")$failure_kind, "parse_failure")
-  expect_identical(s$fn(NULL, 42, "Paris")$failure_kind, "parse_failure")
+  expect_identical(s$fn(NULL, c(4, 2), "Paris")$failure_kind, "parse_failure")
   expect_identical(s$fn(NULL, "not_in_document", "Paris")$failure_kind, "not_in_document")
   expect_true(s$fn(NULL, "NOT_IN_DOCUMENT", "NOT_IN_DOCUMENT")$correct)
   expect_identical(s$fn(NULL, list(answer = "x", failure_kind = "refusal"), "x")$failure_kind,
@@ -932,4 +932,46 @@ test_that("a helper is in the hash whatever the code gives a local variable of i
   differs(quote(function(item, ctx) { score <- file.path("a", "b"); score(item) }))
   differs(quote(function(item, ctx) { score <- ctx$n; list(score(item), score) }))
   differs(quote(function(item, ctx) { score <- rate(item); score(item) }))
+})
+
+test_that("coders are matched to the items by row name", {
+  codes <- c(a = "la", b = "lb")
+  build <- function(coders) {
+    hr_reference(c("b", "a"), labels = c(a = "la", b = "lb"), cluster = c("x", "y"),
+                 coders = coders)$coders
+  }
+  want <- data.frame(ann = c("lb", "la"), row.names = c("b", "a"), stringsAsFactors = FALSE)
+  m <- matrix(codes, ncol = 1L, dimnames = list(names(codes), "ann"))
+  expect_identical(build(m), want)
+  expect_identical(build(as.data.frame(m, stringsAsFactors = FALSE)), want)
+  # Names that are not the item ids are refused, as for the labels.
+  rownames(m) <- c("a", "z")
+  expect_error(build(m), "not the item ids", class = "hr_bad_reference")
+  # Without names, or with the row numbers of a data frame, the rows are in order.
+  expect_identical(build(matrix(want$ann, dimnames = list(NULL, "ann"))), want)
+  numbered <- data.frame(ann = c("x", "la", "lb"), stringsAsFactors = FALSE)[c(3, 2), , drop = FALSE]
+  expect_identical(build(numbered), want)
+})
+
+test_that("a number, a factor or a logical is an answer to the exact scorer", {
+  s <- hr_scorer_exact()
+  expect_true(s$fn("q", list(answer = 42L), 42)$correct)
+  expect_true(s$fn("q", 42, "42")$correct)
+  expect_true(s$fn("q", list(text = 1e5), 100000)$correct)
+  expect_true(s$fn("q", list(answer = TRUE), TRUE)$correct)
+  expect_true(s$fn("q", factor("Paris"), "Paris")$correct)
+  expect_identical(s$fn("q", list(answer = 41), 42)$failure_kind, "wrong")
+  # No one value is still no answer.
+  for (none in list(NA_real_, NaN, NA, c(1, 2), numeric(0), list(answer = c(1, 2)),
+                    list(answer = NA_integer_), factor(NA))) {
+    expect_identical(s$fn("q", none, 42)$failure_kind, "parse_failure")
+  }
+  arm <- hr_arm("json", function(item, ctx) {
+    ctx$call_json(item, list(type = "object", required = list("answer"),
+                             properties = list(answer = list(type = "number"))))
+  })
+  ref <- hr_reference(list(q1 = "6 x 7?", q2 = "7 x 6?"), labels = c(42, 42),
+                      cluster = c("a", "b"), split = "test")
+  b <- hr_benchmark(arm, ref, runs = 5, client = hr_mock_client('{"answer": 42}'))
+  expect_identical(b$correct, rep(TRUE, 10))
 })

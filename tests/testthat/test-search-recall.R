@@ -234,3 +234,25 @@ test_that("a tier string is always a column name, and an unused level is named a
   expect_match(e, "Tier 'c' has no seed in it at all", fixed = TRUE)
   expect_false(grepl("used to build", e, fixed = TRUE))
 })
+
+test_that("a blank duplicate_of is no copy, so seeds from a CSV count as in memory", {
+  rec <- data.frame(title = "Spaced practice and long-term retention in adults", year = "2019",
+                    doi = "10.1000/sp1", authors = "Smith, J.", stringsAsFactors = FALSE)
+  k <- data.frame(record_id = c("s1", "s2", "s3"), duplicate_of = c(NA, "s1", NA),
+                  title = c(rep("Spaced practice and long-term retention in adults", 2),
+                            "Sleep and memory consolidation in students"),
+                  year = c("2019", "2019", "2020"), doi = c("10.1000/sp1", "10.1000/sp1", NA),
+                  authors = c("Smith, J.", "Smith, J.", "Diaz, M."), stringsAsFactors = FALSE)
+  want <- gr_search_recall(rec, k)
+  expect_identical(c(want$recall$found, want$recall$n), c(1L, 2L))
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  utils::write.csv(k, f, row.names = FALSE, na = "")
+  back <- utils::read.csv(f, stringsAsFactors = FALSE)
+  expect_identical(back$duplicate_of, c("", "s1", ""))
+  got <- gr_search_recall(rec, back)
+  expect_identical(got$recall, want$recall)
+  expect_identical(got$copies$seed, 2L)
+  back$duplicate_of <- factor(c(" ", "s1", " "))
+  expect_identical(gr_search_recall(rec, back)$recall, want$recall)
+})

@@ -57,7 +57,10 @@
 #'   reference, in (0, 1]: one per item or one for all.
 #' @param strata The sampling stratum of each item, or `NULL`.
 #' @param coders The labels individual coders gave, one row per item and one
-#'   column per coder (a matrix or data frame), or `NULL`.
+#'   column per coder (a matrix or data frame), or `NULL`. Rows with names
+#'   go to the items by name, and the names must be the item ids, as
+#'   [hr_scores_coders()] gives them; without names, or with the row numbers
+#'   of a data frame, they go in order.
 #' @param reference An `hr_reference`.
 #' @return An object of class `hr_reference`: a list of `ids`, `items` (the
 #'   payloads, named by id), `labels`, `cluster`, `split`, `inclusion_prob`,
@@ -223,6 +226,19 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     if (!(is.matrix(coders) || is.data.frame(coders)) || nrow(coders) != n) {
       gr_abort(sprintf("`coders` must be a matrix or data frame with one row per item (%d).", n),
                class = "hr_bad_reference")
+    }
+    # Rows named by item id are matched by name, as the values above are. The
+    # row numbers of a data frame name no item, so its rows go by position.
+    nm <- if (is.matrix(coders)) rownames(coders) else attr(coders, "row.names")
+    if (is.character(nm)) {
+      if (anyNA(nm) || anyDuplicated(nm) || !setequal(nm, ids)) {
+        odd <- setdiff(union(nm, ids), intersect(nm, ids))
+        gr_abort(sprintf(paste0("The rows of `coders` are named, but their names are not the item ",
+                                "ids: %s. Name them by item id, or remove the row names to match ",
+                                "the items by position."), paste(utils::head(odd, 5), collapse = ", ")),
+                 class = "hr_bad_reference")
+      }
+      coders <- coders[match(ids, nm), , drop = FALSE]
     }
     coders <- as.data.frame(coders, stringsAsFactors = FALSE)
     rownames(coders) <- ids

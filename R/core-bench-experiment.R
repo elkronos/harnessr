@@ -1280,6 +1280,7 @@ exp_arm_hash <- function(arm) {
 #' value of it.
 #' @noRd
 exp_arm_value <- function(x, top = x) {
+  force(top)
   if (is.function(x)) {
     env <- environment(x)
     if (is.null(env) || nzchar(environmentName(env))) return(x)
