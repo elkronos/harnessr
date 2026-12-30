@@ -351,7 +351,6 @@ test_that("the files of a patch are read with the old names of moved ones", {
 })
 
 test_that("a planner whose own limit is below the session's reserve is asked", {
-  skip_if_no_agent()
   withr::defer(hr_options(old))
   old <- hr_options(verbose = FALSE, reserve_usd = 0.5)
   task <- ag_task(tool_repo(), "Fix f and g.", test = "testthat", id = "both")

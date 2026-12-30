@@ -116,7 +116,6 @@ test_that("an unavailable commit leaves the task interface unchecked", {
 })
 
 test_that("a review with a limit below the session's reserve is asked for", {
-  skip_if_not(nzchar(Sys.which("git")))
   withr::defer(hr_options(old))
   old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2)
   x <- review_spec()
