@@ -23,7 +23,17 @@ ctx_replay_is_artifact <- function(m, first = FALSE) {
   txt <- as_chr1(m$content, "")
   (if (first) context_constraints_form(txt) else startsWith(txt, paste0(.hr_constraints_prefix, "\n- "))) ||
     startsWith(txt, .hr_summary_prefix) ||
-    startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix)
+    startsWith(txt, .hr_snapshot_prefix) || startsWith(txt, .hr_cleared_prefix) ||
+    # By bytes, since a tool's output may be no valid text.
+    (!first && any(vapply(ctx_replay_conversation_forms(), grepl, NA, x = txt, perl = TRUE, useBytes = TRUE)))
+}
+
+#' The forms of the messages a conversation writes into its requests: a masked
+#' turn's stub, a summary, a restart and the ledger. A function, since the files
+#' they are in load later than this one.
+#' @noRd
+ctx_replay_conversation_forms <- function() {
+  c(.hr_mask_stub_form, .hr_conversation_summary_form, .hr_restart_form, .hr_ledger_block_form)
 }
 
 #' A message's identity for the replay: role, call id, calls and text.
@@ -129,7 +139,9 @@ ctx_replay_new_messages <- function(prompts) {
 #'
 #' The run's own compaction is undone first: a stubbed tool result is
 #' restored from the earlier prompt that held it, and the restatements,
-#' summaries and snapshots a strategy wrote are left out. A message the
+#' summaries and snapshots a strategy wrote are left out. So are the stubs,
+#' summaries, restart messages and ledger blocks a conversation wrote into the
+#' requests after its first. A message the
 #' run's own strategy dropped before any request sent it cannot be restored,
 #' so a trace from a run that compacted is rebuilt from what its prompts
 #' held.
@@ -275,8 +287,9 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
     if (is.null(labels)) {
       # Without `labels` only side requests are left out when the trace
       # has no loop requests, so this trace holds nothing else.
-      gr_abort(sprintf(paste0("The trace holds only summary requests, so there is no history ",
-                              "to replay. Its labels: %s. To replay them all the same, name ",
+      gr_abort(sprintf(paste0("The trace holds only summary requests or ledger proposals, ",
+                              "so there is no history to replay. Its labels: %s. ",
+                              "To replay them all the same, name ",
                               "them with `labels`."), seen),
                class = "gr_bad_setting")
     }

@@ -328,6 +328,11 @@ conv_ledger_block <- function(conv, locked = FALSE) {
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
+#' The form of a block conv_ledger_block() writes, for a replay that undoes it.
+#' @noRd
+.hr_ledger_block_form <- paste0("^Decisions ledger: what this conversation has settled so far, each item with ",
+                                "the turns it rests on\\.\n(Open questions:\n)?\\[[0-9]+\\] ")
+
 #' The ledger block put into a packed request, as one user message just
 #' before the newest turn. Earlier requests' blocks are not kept, so a
 #' prompt cache matches only up to where the previous request put its block.
