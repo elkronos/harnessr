@@ -495,3 +495,39 @@ test_that("'&', '&amp;' and 'and' in a title are one word", {
   expect_true(id(paste("Diet", rest), paste("Diet &", rest)))
   expect_false(id(paste("Sleep and", rest), paste("Diet &", rest)))
 })
+
+test_that("a duplicate without a DOI is merged whatever the order of the exports", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(year, doi = NULL, author = "Smith, J.") {
+    c("TY  - JOUR", paste0("AU  - ", author), "TI  - Sleep quality in hospital shift workers",
+      paste0("PY  - ", year), "JO  - Journal of Sleep", if (!is.null(doi)) paste0("DO  - ", doi),
+      "ER  - ")
+  }
+  # One paper: no DOI, and its DOI with the print and the online year.
+  copies <- list(A = rec(2019), B = rec(2020, "10.1000/xyz"), C = rec(2019, "10.1000/xyz"))
+  for (o in list(1:3, c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2), 3:1)) {
+    writeLines(unlist(copies[o]), ris)
+    r <- gr_records(ris)
+    # The first row is the one kept, with the DOI the others gave it.
+    expect_identical(r$records$duplicate_of, c(NA, 1L, 1L), label = paste(o, collapse = " "))
+    expect_identical(r$records$doi[1], "10.1000/xyz")
+  }
+  # Two DOIs with one title and year are still two papers, and the record
+  # without one could be either.
+  for (o in list(1:3, c(2, 1, 3), c(2, 3, 1))) {
+    writeLines(unlist(list(rec(2019), rec(2019, "10.1000/one"), rec(2019, "10.1000/two"))[o]), ris)
+    expect_true(all(is.na(gr_records(ris)$records$duplicate_of)))
+  }
+  # Another author's paper of that title stays apart, first or last.
+  other <- rec(2019, author = "Okafor, A.")
+  writeLines(c(other, unlist(copies)), ris)
+  expect_identical(gr_records(ris)$records$duplicate_of, c(NA, NA, 2L, 2L))
+  # Two copies that each lack something the DOI copy confirms.
+  bare <- list(setdiff(rec(2019), "JO  - Journal of Sleep"), setdiff(rec(2019), "AU  - Smith, J."),
+               rec(2019, "10.1000/xyz"))
+  for (o in list(1:3, c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2), 3:1)) {
+    writeLines(unlist(bare[o]), ris)
+    expect_identical(gr_records(ris)$records$duplicate_of, c(NA, 1L, 1L))
+  }
+})

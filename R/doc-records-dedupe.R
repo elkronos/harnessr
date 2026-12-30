@@ -661,14 +661,19 @@ dedupe_records <- function(recs, how, say = TRUE) {
       !isFALSE(v) && (identical(a, "yes") || isTRUE(v))
     }
   }
-  # `root` is the kept row each row belongs to. Every row is resolved to a KEPT
-  # row as it is reached, so `duplicate_of` never points at another duplicate.
+  # `root` is the row that stands for each row's work. Every row is resolved to
+  # such a row as it is reached, so `duplicate_of` never points at another
+  # duplicate.
   root <- seq_len(n)
   has_doi <- !is.na(recs$doi)
   group_doi <- has_doi
   kid <- match(key, key)
   holders <- vector("list", n)
-  for (i in seq_len(n)) {
+  # The rows with a DOI first, which join only on it, and then the rest, each
+  # against every copy of a work that has a DOI. In one pass, a row without a
+  # DOI met only the copies before it, so whether it was merged depended on
+  # the order of the exports.
+  for (i in c(which(has_doi), which(!has_doi))) {
     if (!is.na(doi_hit[i])) {
       root[i] <- root[doi_hit[i]]
     } else if (by_title && !is.na(key[i])) {
@@ -683,8 +688,12 @@ dedupe_records <- function(recs, how, say = TRUE) {
           # would have matched above).
           if (has_doi[i] && group_doi[g]) return(FALSE)
           if (multi_doi[i] && (has_doi[i] || group_doi[g])) return(FALSE)
-          strict <- has_doi[i] || group_doi[g] || !latin[i]
-          all(vapply(h[root[h] == g], function(j) same_work(i, j, strict), logical(1)))
+          # Held to more against each row with a DOI, and against the work's
+          # other rows only as two rows without one are: a copy with no
+          # authors and a copy with no venue can both be the DOI's paper.
+          all(vapply(h[root[h] == g], function(j) {
+            same_work(i, j, strict = has_doi[i] || has_doi[j] || !latin[i])
+          }, logical(1)))
         }, logical(1))
         # Two different works it could equally be is no match at all.
         if (sum(fits) == 1L) root[i] <- gs[fits]
@@ -693,6 +702,8 @@ dedupe_records <- function(recs, how, say = TRUE) {
     group_doi[root[i]] <- group_doi[root[i]] || has_doi[i]
     if (by_title && !is.na(key[i])) holders[[kid[i]]] <- c(holders[[kid[i]]], i)
   }
+  # The row kept for a work is its first, whichever was reached first.
+  root <- match(root, root)
   dup <- root != seq_len(n)
   out[dup] <- recs$record_id[root[dup]]
   out
