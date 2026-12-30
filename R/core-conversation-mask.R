@@ -57,7 +57,7 @@ check_mask_settings <- function(condense, trigger, keep, recent, tags, budget) {
   }
   list(condense = condense, trigger = as.numeric(trigger), keep = as.numeric(keep),
        recent = as.integer(recent), tags = .hr_mask_tags[.hr_mask_tags %in% tags],
-       budget = if (is.null(budget)) NULL else as.integer(floor(budget)))
+       budget = if (is.null(budget)) NULL else as.integer(min(floor(budget), .Machine$integer.max)))
 }
 
 #' The title a stub shows for a turn: the one given, or the start of the

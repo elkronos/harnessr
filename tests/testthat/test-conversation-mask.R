@@ -472,3 +472,10 @@ test_that("a new turn that names a range unmasks all of it", {
   expect_warning(hr_say(conv, "Compare turns 1 to 3 again."), class = "hr_conversation_unfit")
   expect_false(any(as.data.frame(conv)$masked[1:3]))
 })
+
+test_that("a mask budget past the integer range works as a very large one", {
+  conv <- expect_no_warning(hr_conversation(mask_echo(), condense = "mask", budget = 3e9))
+  expect_no_warning(hr_say(conv, "Hello."))
+  expect_identical(hr_say(conv, "Again.")$text, "ok 3")
+  expect_false(any(as.data.frame(conv)$masked))
+})
