@@ -188,7 +188,8 @@
 #'   last, then by the weight of the studies behind them (see [gr_claims()],
 #'   "Direction of effect"). Default `c(top = 1/3, middle = 1/3)`,
 #'   thirds, set when claims were added and untested. Each share is in
-#'   \[0, 1\] and the two add up to at most 1. At least one claim is always
+#'   \[0, 1\] and the two add up to at most 1. Without names the first is
+#'   `top`; any other name is an error. At least one claim is always
 #'   in the top tier. Used only with `claims`.
 #' @param study_weights How much each study counts when claims are ranked,
 #'   among claims whose sign tests tie (and so which tier each claim gets, see
@@ -1649,7 +1650,13 @@ check_prominence <- function(x) {
     gr_abort(paste0("`prominence` must be two shares, top and middle, each between 0 and 1 ",
                     "and adding up to at most 1."), class = "gr_bad_setting")
   }
-  nm <- names(x)
-  if (!is.null(nm) && all(c("top", "middle") %in% nm)) x <- x[c("top", "middle")]
+  if (!is.null(names(x))) {
+    # By name or by place, never a name that contradicts its place.
+    if (!setequal(names(x), names(def))) {
+      gr_abort("`prominence` takes the names top and middle, both of them, or no names.",
+               class = "gr_bad_setting")
+    }
+    x <- x[names(def)]
+  }
   stats::setNames(as.numeric(x), c("top", "middle"))
 }

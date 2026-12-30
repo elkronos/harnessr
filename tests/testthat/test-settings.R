@@ -701,3 +701,13 @@ test_that("layout_opts and cleaner_opts refuse an option given twice", {
   once <- list(references_after = 0.5, caption_wrapped = "keep")
   expect_identical(gr_ingest_spec(cleaner_opts = once)$cleaner_opts, once)
 })
+
+test_that("a misnamed prominence share is refused, not read by its place", {
+  check <- harnessr:::check_prominence
+  for (x in list(c(mid = 0.6, top = 0.3), c(top = 0.3, 0.6), c(top = 0.3, top = 0.6),
+                 c(a = 0.3, b = 0.6))) {
+    expect_error(check(x), "top and middle", class = "gr_bad_setting")
+  }
+  expect_identical(check(c(middle = 0.6, top = 0.3)), c(top = 0.3, middle = 0.6))
+  expect_identical(check(c(0.3, 0.6)), c(top = 0.3, middle = 0.6))
+})
