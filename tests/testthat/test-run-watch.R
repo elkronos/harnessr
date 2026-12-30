@@ -177,3 +177,48 @@ test_that("a run's first event is a line of its own after one a crash cut off", 
   expect_length(lines, 8L)
   expect_true(all(nzchar(lines)))
 })
+
+test_that("a run left with return() is not reported as failed", {
+  ev <- list()
+  keep <- function(e) ev[[length(ev) + 1L]] <<- e
+  f <- function() {
+    hr_watch({
+      hr_progress("x")
+      return(5)
+    }, listener = keep)
+    6
+  }
+  expect_identical(f(), 5)
+  last <- ev[[length(ev)]]
+  expect_identical(last$event, "run_end")
+  expect_false(isFALSE(last[["ok"]]))
+  expect_match(last$note, "return()", fixed = TRUE)
+  # Left by a break in the caller's loop, the same.
+  for (i in 1:2) hr_watch(break, listener = keep)
+  expect_false(isFALSE(ev[[length(ev)]][["ok"]]))
+  expect_identical(i, 1L)
+})
+
+test_that("a run left by an error, an interrupt or another jump is never reported as ok", {
+  last <- NULL
+  keep <- function(e) last <<- e
+  cond <- function(cls) structure(class = c(cls, "condition"), list(message = "", call = NULL))
+  try(hr_watch(stop("broken"), listener = keep), silent = TRUE)
+  expect_identical(last$ok, FALSE)
+  expect_identical(last$note, "broken")
+  tryCatch(hr_watch(signalCondition(cond("interrupt")), listener = keep), interrupt = function(c) NULL)
+  expect_identical(last$event, "run_end")
+  expect_identical(last$ok, FALSE)
+  expect_identical(last$note, "interrupted")
+  # Neither of these is known to be a failure or a success.
+  tryCatch(hr_watch(signalCondition(cond("mine")), listener = keep), mine = function(c) NULL)
+  expect_identical(last$event, "run_end")
+  expect_false("ok" %in% names(last))
+  withRestarts(hr_watch(invokeRestart("leave_it"), listener = keep), leave_it = function() NULL)
+  expect_identical(last$event, "run_end")
+  expect_false("ok" %in% names(last))
+  # An error the run deals with itself is no failure.
+  hr_watch(tryCatch(stop("handled"), error = function(e) 1), listener = keep)
+  expect_true(last$ok)
+  expect_null(last$note)
+})
