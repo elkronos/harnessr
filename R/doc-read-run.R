@@ -56,6 +56,7 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   # A limit that stopped an earlier read on the same trace did not stop this
   # one. The trace keeps that record unless this read is stopped too.
   if (inherits(trace, "gr_trace")) {
+    stopped_before <- trace_stop(trace)
     earlier <- list(stop = isTRUE(trace$budget_stop), reason = trace$stop_reason %||% NA_character_)
     trace$budget_stop <- FALSE
     trace$stop_reason <- NA_character_
@@ -68,6 +69,9 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   # Where this read's run starts: a trace passed in may hold other runs, and
   # new_answer() cannot tell where this one began (answer_trace()).
   from <- if (inherits(trace, "gr_trace")) read_run_start(trace)
+  # Its refusals start with its steps: from the first when the trace holds only
+  # the work that led to this read.
+  from_refusal <- if (identical(from, 1L)) 1L else length(trace$refusals) + 1L
   # And where the read itself starts, which is what its outcome is judged on: a
   # segmenter's requests that went through say nothing of the reader's.
   before <- if (inherits(trace, "gr_trace")) length(trace$steps) else 0L
@@ -98,6 +102,8 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   # own has steps numbered in that one.
   if (inherits(trace, "gr_trace") && identical(out[["trace", exact = TRUE]], trace)) {
     out$trace_steps <- c(first = from, last = length(trace$steps))
+    out <- with_run_refusals(out, trace, from_refusal, stop = trace_stop(trace),
+                             before = if (identical(from, 1L)) stopped_before)
   }
   if (isTRUE(trace$budget_stop)) {
     out$partial <- TRUE

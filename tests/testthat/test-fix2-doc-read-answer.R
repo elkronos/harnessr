@@ -172,3 +172,28 @@ test_that("a refusal in another read does not change what an answer says of its 
   a$trace_steps <- c(first = 1L, last = 2L)
   expect_true(harnessr:::only_embeddings_refused(a))
 })
+
+test_that("a document's record keeps the limit that stopped its segmenting, and a later one's does not", {
+  long <- paste(sprintf("Item %d of the plan cost %d pounds in the year.", 1:150, 100 + 1:150),
+                collapse = " ")
+  cl <- hr_mock_client(function(m, p) "Item 1 cost 101 pounds.")
+  record <- function(a) jsonlite::fromJSON(as_json(a), simplifyVector = FALSE)$trace
+  run <- function(tr, ...) {
+    suppressWarnings(suppressMessages(answer_document(long, "What did item 1 cost?", "fast",
+                                                      client = cl, trace = tr, ...)))
+  }
+  tr <- hr_trace(governor = hr_governor(max_tokens_total = 5000))
+  a <- run(tr, method = "contextual", context_source = "llm", max_tokens = 400)
+  expect_true("segment.context" %in% vapply(tr$refusals, function(r) r$label, ""))
+  n <- length(tr$refusals)
+  tr$governor <- hr_governor(max_calls = 100)
+  b <- run(tr)
+  tr$governor <- hr_governor(max_calls = tr$calls)
+  hr_call(cl, "Another question?", trace = tr)
+  expect_length(tr$refusals, n + 1L)
+  expect_length(record(a)$refusals, n)
+  expect_true(record(a)$budget_stop)
+  expect_identical(record(a)$stop_reason, "tokens")
+  expect_length(record(b)$refusals, 0L)
+  expect_false(record(b)$budget_stop)
+})

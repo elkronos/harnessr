@@ -220,6 +220,7 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
     # Where this recipe's steps start in the comparison's trace, for the answer
     # of a recipe that fails, which is made on that trace.
     start <- length(trace$steps)
+    refused <- length(trace$refusals)
     seed <- 0
     rseed <- 0
     tseed <- c(tokens_in = 0, tokens_out = 0, embed_tokens = 0)
@@ -329,6 +330,7 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
     # folded in (answer_trace()).
     if (identical(out[["trace", exact = TRUE]], trace)) {
       out$trace_steps <- c(first = start + 1L, last = length(trace$steps))
+      out <- with_run_refusals(out, trace, refused + 1L, stop = trace_stop(sub))
     }
     # A chunking is the comparison's, shared with any later recipe that cuts
     # the document the same way, so its requests belong to no recipe in the

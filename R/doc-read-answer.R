@@ -178,30 +178,43 @@ answer_trace <- function(x) {
   if (length(r) != 2L || anyNA(r)) return(tr)
   first <- max(1L, r[1L])
   last <- min(n, r[2L])
-  noted <- answer_limit(x)
+  at <- seq_along(tr$refusals)
   after <- refusal_steps(tr)
-  # gr_read() notes the limit on every answer whose read was refused a request.
-  # Without the note, a refusal after the run's last step is a later request's.
-  later <- after == last & is.null(noted) & !is.null(x[["outcome", exact = TRUE]])
-  if (first <= 1L && last >= n && !any(later)) return(tr)
-  own <- after <= last & (after >= first | first <= 1L) & !later
+  run <- attr(x, "refusals", exact = TRUE)
+  # A refused request makes no step, so where one falls among the steps cannot
+  # say whose it was at either end of a run. The run's own count can.
+  own <- if (is.null(run)) after <= last & (after >= first | first <= 1L)
+         else at >= run$first & at <= run$last & after <= last & (after >= first - 1L | first <= 1L)
+  if (first <= 1L && last >= n && all(own)) return(tr)
   out <- trace_slice(tr, if (last >= first) seq.int(first, last) else integer(0), refused = own)
-  if (!length(out$refusals)) {
-    out$budget_stop <- !is.null(noted)
-    out$stop_reason <- noted %||% NA_character_
+  # Whether a limit stopped the run, as the run left it: a refusal it recovered
+  # from is listed and stopped nothing.
+  if (!is.null(run)) {
+    stop <- run$stop %||% run$before
+    out$budget_stop <- !is.null(stop)
+    out$stop_reason <- stop %||% NA_character_
   }
   out
 }
 
-#' The limit gr_read() noted as stopping the read behind an answer, by the name
-#' a trace gives it, or NULL.
+#' Record on an answer which of its trace's refusals its run was given, and the
+#' limit that stopped the run, for answer_trace().
+#'
+#' An attribute, so the answer prints and serialises as it did. `from` is the
+#' number the run's first refusal would have; `stop` the name of the limit that
+#' stopped the read, or NULL; `before` of one that stopped the work leading to
+#' it, such as the segmentation.
 #' @noRd
-answer_limit <- function(x) {
-  n <- as.list(x[["notes", exact = TRUE]] %||% list())
-  if (!is.null(n[["limit_refused", exact = TRUE]])) return(as_chr1(n[["limit_refused", exact = TRUE]]))
-  if (!is.null(n[["cost_cap_reached", exact = TRUE]])) return("cost")
-  if (!is.null(n[["call_cap_reached", exact = TRUE]])) return("calls")
-  NULL
+with_run_refusals <- function(ans, trace, from, stop = NULL, before = NULL) {
+  attr(ans, "refusals") <- list(first = as.integer(from), last = length(trace$refusals),
+                                stop = stop, before = before)
+  ans
+}
+
+#' The limit a trace says stopped it, by name, or NULL.
+#' @noRd
+trace_stop <- function(trace) {
+  if (isTRUE(trace$budget_stop)) as_chr1(trace$stop_reason, NA_character_)
 }
 
 #' The step of a trace each of its refusals follows, 0 for one before the first.

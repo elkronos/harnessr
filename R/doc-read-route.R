@@ -106,6 +106,7 @@ answer_document <- function(source, question, recipe = "auto", client = NULL,
   # Where this run's steps start, so they can be labelled with the document and
   # the recipe once "auto" has chosen: a trace passed in may hold other runs.
   from <- length(trace$steps) + 1L
+  refused <- length(trace$refusals)
 
   # The two candidates ingest alike, so the document is read once either way.
   doc <- gr_ingest(source, first$ingest, trace = trace)
@@ -129,6 +130,9 @@ answer_document <- function(source, question, recipe = "auto", client = NULL,
   }
   chunks <- gr_segment(doc, segment_for_read(rec$segment, rec$read), client = client,
                        trace = trace)
+  # A limit that stopped the segmenter stopped this run; one that stopped an
+  # earlier run on the trace did not.
+  cut_short <- if (length(trace$refusals) > refused) trace_stop(trace)
   ans <- finish_answer(gr_read(chunks, question, client, rec$read, trace = trace),
                        doc, chunks, rec$name)
   if (auto) ans$notes$auto_recipe <- rec$name
@@ -137,6 +141,11 @@ answer_document <- function(source, question, recipe = "auto", client = NULL,
   # the answer's record (answer_trace()) covers the whole run and no other
   # on a trace passed in. Before as_json() below, which reads it.
   ans$trace_steps <- c(first = from, last = length(trace$steps))
+  # Only where gr_read() recorded its own: not for a reader's private trace.
+  read_refused <- attr(ans, "refusals", exact = TRUE)
+  if (!is.null(read_refused)) {
+    ans <- with_run_refusals(ans, trace, refused + 1L, stop = read_refused$stop, before = cut_short)
+  }
 
   switch(return,
     answer = ans,
