@@ -119,8 +119,12 @@ node_line <- function(name, node) {
 #'
 #' `ctx$once(key, make)` settles a value for the whole run: the first step to ask
 #' for `key` gets what the function `make()` returns, and every later one gets that
-#' value, in a run that goes on from `save_dir` too. [ag_step()] keeps the commit
-#' its coding agents start from there.
+#' value. A run that goes on from `save_dir` gets it too, as long as a step that
+#' asked for it before is as it was. Once the settings, the code or the input of
+#' each such step changed, as in another arm of a benchmark, the value is made
+#' again. For one that depends on none of them, `ctx$once(key, make, shared = TRUE)`
+#' keeps one value for every run of the item in that folder. [ag_step()] keeps the
+#' commit its coding agents start from that way.
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -562,20 +566,15 @@ trace_shares <- function(trace) {
 
 #' A function that answers a question once for a whole run: the first call with a
 #' key makes the value, and every later one gets that value, from another step or
-#' another process too. The answers are files in `dir`. `outer` is the one of the
-#' run this run is part of.
+#' another process too. The answers are files in `dir`, which is this run's own,
+#' so `shared` changes nothing here (see run_once_saved()).
 #' @noRd
-run_once <- function(dir = tempfile("once-"), outer = NULL) {
+run_once <- function(dir = tempfile("once-")) {
   force(dir)
-  force(outer)
-  function(key, make) {
-    file <- file.path(dir, paste0("once-", substr(hr_hash(key), 1L, 24L), ".rds"))
-    read <- function() {
-      got <- if (file.exists(file)) tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
-      if (is.list(got) && identical(names(got), "value")) got
-    }
-    if (!is.null(got <- read())) return(got$value)
-    value <- if (is.function(outer)) outer(key, make) else make()
+  function(key, make, shared = FALSE) {
+    file <- once_file(dir, key)
+    if (!is.null(got <- once_read(file))) return(got$value)
+    value <- make()
     if (flow_has_secret(flow_bytes(value))) return(value)
     dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
     # A link fails when the file is there, so of two steps that ask at the same
@@ -584,9 +583,45 @@ run_once <- function(dir = tempfile("once-"), outer = NULL) {
     on.exit(unlink(tmp, expand = FALSE))
     if (!flow_put(list(value = value), tmp)) return(value)
     suppressWarnings(file.link(tmp, file))
-    if (is.null(read())) flow_put(list(value = value), file)
-    (read() %||% list(value = value))$value
+    if (is.null(once_read(file))) flow_put(list(value = value), file)
+    (once_read(file) %||% list(value = value))$value
   }
+}
+
+#' run_once() for a step of a flow with a folder, so that an answer outlives this
+#' process. `outer` is the one of the run, which settles what its steps agree on.
+#'
+#' Arms and changed settings share the folder, and a value may depend on them. So
+#' it is kept under each step that asked for it, by that step's key (see
+#' flow_saved()), and is found again by a run that has one of those steps as it
+#' was: `steps` are the keys of this run's steps so far, this one's first. A
+#' `shared` value is kept under the question alone.
+#' @noRd
+run_once_saved <- function(dir, outer, steps) {
+  force(dir)
+  force(outer)
+  force(steps)
+  function(key, make, shared = FALSE) {
+    files <- if (isTRUE(shared)) once_file(dir, key) else
+      vapply(steps, function(s) once_file(dir, list("once by step", s, key)), "", USE.NAMES = FALSE)
+    value <- outer(key, function() {
+      for (f in files) if (!is.null(got <- once_read(f))) return(got$value)
+      make()
+    }, shared)
+    if (!identical(once_read(files[1]), list(value = value)) && !flow_has_secret(flow_bytes(value))) {
+      flow_put(list(value = value), files[1])
+    }
+    value
+  }
+}
+
+#' @noRd
+once_file <- function(dir, key) file.path(dir, paste0("once-", substr(hr_hash(key), 1L, 24L), ".rds"))
+
+#' @noRd
+once_read <- function(file) {
+  got <- if (file.exists(file)) tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
+  if (is.list(got) && identical(names(got), "value")) got
 }
 
 #' Run a flow's steps, each once its `after` steps have run or been skipped
@@ -595,10 +630,10 @@ run_once <- function(dir = tempfile("once-"), outer = NULL) {
 #' when they are done.
 #' @noRd
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
-  # With a folder, an answer outlives this process. A flow in a flow, or in a
-  # benchmark, shares the answers of what it runs in.
-  if (!is.null(saved)) base[["once"]] <- run_once(saved$dir, base[["once"]]) else
-    if (is.null(base[["once"]])) base[["once"]] <- run_once()
+  # A flow in a flow, or in a benchmark, shares the answers of what it runs in.
+  if (is.null(base[["once"]])) base[["once"]] <- run_once()
+  # The keys of the steps so far, by which a saved answer is found again.
+  keys <- character(0)
   state <- stats::setNames(rep("waiting", length(nodes)), names(nodes))
   passes <- stats::setNames(integer(length(nodes)), names(nodes))
   rounds <- passes
@@ -681,6 +716,8 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       job <- prepare(n)
       if (is.null(job)) next
       if (!is.null(saved)) {
+        job$key <- saved$key(n, nodes[[n]], job$given)
+        keys <- c(keys, job$key)
         job$file <- saved$file(n, nodes[[n]], job$given)
         got <- if (!is.null(job$file)) flow_read(job$file)
         if (!is.null(got)) {
@@ -695,6 +732,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (!is.null(saved)) for (n in names(jobs)) {
       jobs[[n]]$most <- nodes[[n]]$most
       jobs[[n]]$ledger <- saved$start(nodes[[n]])
+      jobs[[n]]$once <- list(dir = saved$dir, steps = unique(c(jobs[[n]]$key, keys)))
     }
     if (!is.null(saved) && length(jobs) > 1L) {
       marks <- flow_secret_marks()
@@ -737,6 +775,7 @@ flow_do <- function(job, ctx) {
   ctx[["step"]] <- job$name
   ctx["step_params"] <- list(job$params)
   ctx[["results"]] <- job$results
+  if (!is.null(job$once)) ctx[["once"]] <- run_once_saved(job$once$dir, ctx[["once"]], job$once$steps)
   trace <- ctx[["trace"]]
   if (!is.null(job$ledger)) {
     start <- trace$spent_usd %||% 0

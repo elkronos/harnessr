@@ -161,7 +161,7 @@ flow_env_parts <- function(env) {
 }
 
 #' The saved run of one item. `spent` is what earlier attempts spent. `file()`
-#' is where a step's result belongs, `start()` opens a ledger for a step about
+#' is where a step's result belongs, `key()` names all it could see, `start()` opens a ledger for a step about
 #' to run, `keep()` saves what it returned and gives its print, and `close()`
 #' lets another process in.
 #' @noRd
@@ -195,6 +195,7 @@ flow_saved <- function(save_dir, name, item, base) {
     dir = dir,
     spent = sum(vapply(ledgers, flow_spent, numeric(1))),
     close = function() exp_release(claim),
+    key = stem,
     file = function(n, node, given) {
       if (!node$save || node$held) return(NULL)
       file.path(dir, paste0(stem(n, node, given), ".rds"))

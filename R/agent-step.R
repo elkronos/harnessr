@@ -427,12 +427,13 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
 
 #' The commit a task starts from: what its `ref` named when a step of this run
 #' first asked. A branch that moves between two steps must not give them different
-#' code.
+#' code, and neither must a change of one step's settings between two attempts.
 #' @noRd
 ag_step_ref <- function(task, ctx) {
   if (grepl("^[0-9a-f]{40}$", task$ref)) return(task$ref)
   make <- function() ag_commit_of(task$repo, task$ref)
-  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make) else make()
+  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make, shared = TRUE) else
+    make()
 }
 
 #' The one result with a patch among what a step was given, or NULL.

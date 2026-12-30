@@ -566,3 +566,61 @@ test_that("a saved step runs again when the client's extra_body changed, and onl
   expect_identical(c(go(effort("low")), go(effort("high")), go()), c("effort low", "effort high", "effort none"))
   expect_identical(ran, 3)
 })
+
+test_that("ctx$once() gives an arm, or a flow with changed settings, a value of its own", {
+  dir <- withr::local_tempdir()
+  made <- character(0)
+  s <- hr_step("s", build = function(p) function(input, ctx) {
+    ctx$once("outline", function() {
+      made <<- c(made, p$k)
+      paste("made with", p$k)
+    })
+  }, params = list(k = "one"), schema = hr_schema(hr_param("k", "string")))
+  uses <- hr_step("uses", function(input, ctx) {
+    if (isTRUE(fail)) stop("stopped on purpose")
+    paste(input, "and", ctx$once("outline", function() "made late"))
+  })
+  fail <- FALSE
+  fl <- hr_flow(s, name = "outlines", save_dir = dir)
+  ref <- hr_reference(list(q1 = "a"), "made with one", "x", split = "test")
+  b <- suppressWarnings(suppressMessages(
+    hr_benchmark(hr_sweep(fl, data.frame(s.k = c("one", "two"))), ref, runs = 2, client = hr_mock_client("x"))))
+  right <- tapply(b$correct, b$arm, mean)
+  expect_identical(sort(as.numeric(right)), c(0, 1))
+  expect_identical(fl$run("b", list()), "made with one")
+  expect_identical(hr_set(fl, s.k = "two")$run("b", list()), "made with two")
+
+  # A run that goes on keeps the value of a step that is as it was, though the
+  # step that asks for it again is new.
+  two <- hr_flow(s, uses, name = "goes-on", save_dir = dir)
+  fail <- TRUE
+  expect_error(two$run("c", list()), "on purpose")
+  fail <- FALSE
+  made <- character(0)
+  expect_identical(two$run("c", list()), "made with one and made with one")
+  expect_length(made, 0L)
+  expect_identical(hr_set(two, s.k = "two")$run("c", list()), "made with two and made with two")
+})
+
+test_that("ctx$once() keeps a value made before its step failed, and a shared one through a change of settings", {
+  dir <- withr::local_tempdir()
+  made <- 0
+  fail <- TRUE
+  s <- hr_step("s", build = function(p) function(input, ctx) {
+    got <- ctx$once("commit", function() {
+      made <<- made + 1
+      made
+    }, shared = p$shared)
+    if (fail) stop("stopped on purpose")
+    paste(p$k, got)
+  }, params = list(k = "one", shared = FALSE),
+  schema = hr_schema(hr_param("k", "string"), hr_param("shared", "boolean")))
+  fl <- hr_flow(s, name = "commits", save_dir = dir)
+  expect_error(fl$run(1, list()), "on purpose")
+  fail <- FALSE
+  expect_identical(fl$run(1, list()), "one 1")
+  expect_identical(hr_set(fl, s.k = "two")$run(1, list()), "two 2")
+  same <- hr_set(fl, s.shared = TRUE)
+  expect_identical(same$run(1, list()), "one 3")
+  expect_identical(hr_set(same, s.k = "two")$run(1, list()), "two 3")
+})
