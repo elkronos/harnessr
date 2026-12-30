@@ -383,15 +383,12 @@ test_that("a folder that recorded a numeric cluster as the task's id is put righ
   runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
   run <- function(seeds) hr_experiment(list(a = list()), tasks, runner, d, seeds = seeds)
   run(1L)
-  # As an earlier version left it: the task's id in each line, no clusters in the manifest.
+  # As an earlier version left it: the task's id in each line.
   f <- file.path(d, "results.jsonl")
   lines <- readLines(f)
   lines <- sub("\"cluster\":\"7\"", "\"cluster\":\"t1\"", lines, fixed = TRUE)
   lines[2L] <- sub("\"cluster\":\"t1\"", "\"cluster\":\"t2\"", lines[2L], fixed = TRUE)
   writeLines(lines, f)
-  mf <- jsonlite::fromJSON(file.path(d, "experiment.json"), simplifyVector = FALSE)
-  mf$clusters <- NULL
-  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), file.path(d, "experiment.json"))
   expect_identical(hr_experiment_read(d)$cluster, c("t1", "t2", "t3"))
   expect_identical(run(1:2)$cluster, rep(c("7", "7", "t3"), 2L))
 })
@@ -510,4 +507,76 @@ test_that("a cluster that is left out again after it was recorded leaves one clu
   # A call without the task leaves its cluster as it is recorded.
   hr_experiment(list(a = list()), list(t2 = list(cluster = "x")), runner, d, seeds = 4L)
   expect_identical(unique(hr_experiment_read(d)$cluster), c("7", "x"))
+})
+
+# Makes the folder what an earlier version left for tasks whose fields are not text.
+as_left_out_before <- function(d) {
+  f <- file.path(d, "results.jsonl")
+  rows <- lapply(readLines(f), jsonlite::parse_json)
+  rows <- lapply(rows, function(r) {
+    r$cluster <- r$task
+    r[setdiff(names(r), c("tags", "family", "size", "split"))]
+  })
+  writeLines(vapply(rows, function(r) as.character(jsonlite::toJSON(r, auto_unbox = TRUE, digits = NA)), ""), f)
+  f <- file.path(d, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  writeLines(jsonlite::toJSON(mf[setdiff(names(mf), "task_fields")], auto_unbox = TRUE, digits = NA), f)
+}
+
+test_that("a study that goes on has one tag, size, family and split for all runs of a task", {
+  d <- withr::local_tempdir()
+  tasks <- lapply(stats::setNames(1:8, paste0("t", 1:8)), function(i) {
+    list(n = i, cluster = (i + 3) %/% 4, size = 10, tags = c(3, 2), family = factor("f"), split = 1L)
+  })
+  runner <- function(arm, task, seed, run_dir) list(correct = arm$good || (task$n + seed) %% 3 == 0)
+  run <- function(seeds) {
+    hr_experiment(list(a = list(good = FALSE), b = list(good = TRUE)), tasks, runner, d, seeds = seeds)
+  }
+  run(1:2)
+  as_left_out_before(d)
+  old <- hr_experiment_read(d)
+  expect_identical(unique(old$cluster), names(tasks))
+  expect_false(any(c("size", "tags") %in% names(old)))
+  out <- run(1:4)
+  expect_equal(nrow(out), 64L)
+  expect_identical(unique(out$cluster), c("1", "2"))
+  expect_identical(unique(out$size), "10")
+  expect_identical(unique(out$tags), "2;3")
+  expect_identical(unique(out$family), "f")
+  expect_identical(unique(out$split), "1")
+  expect_identical(hr_experiment_read(d)$tags, out$tags)
+  found <- hr_findings(out)
+  expect_setequal(found$by_tag$tag, c("2", "3"))
+  expect_true(all(found$by_tag$scored == 32L))
+  expect_false(any(grepl("Without the tagged tasks", found$findings, fixed = TRUE)))
+  by_size <- suppressWarnings(hr_experiment_report(out, "a", by = "size", min_runs = 2L, B = 200))$groups
+  expect_identical(unique(as.character(by_size$group)), "10")
+  # A call without the tasks leaves what is recorded for them.
+  hr_experiment(list(a = list(good = FALSE)), list(new = list(n = 1)), runner, d, seeds = 1L)
+  again <- hr_experiment_read(d)
+  expect_identical(unique(again$tags[again$task != "new"]), "2;3")
+  expect_identical(again$size[again$task == "new"], NA_character_)
+})
+
+test_that("a task with its own hash that now gives its fields as text keeps one value of each", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = seed > 1L || arm$good)
+  run <- function(task, seeds) {
+    hr_experiment(list(a = list(good = FALSE), b = list(good = TRUE)),
+                  list(t1 = c(list(hash = "h"), task), t2 = list(cluster = "x")), runner, d, seeds = seeds)
+  }
+  run(list(cluster = 1, size = 10), 1:2)
+  as_left_out_before(d)
+  out <- run(list(cluster = "1", size = "10"), 1:3)
+  mine <- out$task == "t1"
+  expect_identical(unique(out$cluster[mine]), "1")
+  expect_identical(unique(out$size[mine]), "10")
+  expect_true(all(is.na(out$size[!mine])))
+  report <- suppressWarnings(hr_experiment_report(out, "a", min_runs = 2L, B = 200))
+  expect_s3_class(report, "hr_experiment_report")
+  # A split a run was recorded under stays what it was.
+  run(list(cluster = "1", size = "10", split = "dev"), 1:4)
+  out <- run(list(cluster = "1", size = "10", split = "test"), 1:5)
+  expect_identical(unique(out$split[out$task == "t1" & out$seed < 5L]), "dev")
+  expect_identical(unique(out$split[out$task == "t1" & out$seed == 5L]), "test")
 })
