@@ -1129,9 +1129,10 @@ read_reference <- function(reference) {
     # Every column as text, then typed here. Typed by read.csv(), a name such
     # as "007" came back as 7 and a document called "NA" as missing, and
     # gr_calibrate() refused the file gr_reference() wrote. Names and ids stay
-    # as written; every other column is typed as read.csv() typed it.
+    # as written, a reviewer's too ("T" came back as TRUE); every other column
+    # is typed as read.csv() typed it.
     raw <- read_reference_csv(reference, na.strings = "", colClasses = "character")
-    as_text <- names(raw) %in% c("document", "document_id")
+    as_text <- names(raw) %in% c("document", "document_id", "reviewer")
     raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
                             as.is = TRUE)
     raw

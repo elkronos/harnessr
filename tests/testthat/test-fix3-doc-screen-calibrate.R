@@ -105,3 +105,14 @@ test_that("gr_reference() does not write over a sheet a person has filled", {
     expect_no_error(again())
   }
 })
+
+test_that("reviewer names in a sheet read from a file stay as written", {
+  path <- file.path(withr::local_tempdir(), "long.csv")
+  for (who in list(c("T", "F"), c("01", "02"))) {
+    long <- data.frame(document = rep(c("a.pdf", "b.pdf"), 2), reviewer = rep(who, each = 2),
+                       human_decision = c("include", "exclude"), stringsAsFactors = FALSE)
+    utils::write.csv(long, path, row.names = FALSE)
+    expect_identical(read_reference(path)$reviewer, long$reviewer)
+    expect_identical(names(gr_reference_consensus(path)), names(gr_reference_consensus(long)))
+  }
+})
