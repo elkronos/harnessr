@@ -445,3 +445,24 @@ test_that("allocation holds when n times a stratum passes the integer range", {
                    c(15000L, 5000L))
   expect_identical(harnessr:::review_alloc_equal(rep(1000000L, 2200L), 4400L), rep(2L, 2200L))
 })
+
+test_that("the documented recipe estimates the reportable rows when dev rows are present", {
+  ids <- sprintf("q%03d", 1:80)
+  ref <- hr_reference(stats::setNames(as.list(rep(c("no", "yes"), each = 40)), ids),
+                      labels = rep("yes", 80), cluster = ids,
+                      split = rep(c("dev", "test"), each = 40))
+  b <- suppressWarnings(hr_benchmark(hr_arm("echo", function(item, ctx) item), ref, runs = 5,
+                                     client = NULL, split = c("dev", "test")))
+  s <- hr_review_sample(b, 20, seed = 4)
+  expect_true(all(b$reportable[s$row]))
+  # People find every output of the test split right, and none of the dev one.
+  human <- rep(NA_real_, nrow(b))
+  human[s$row] <- 1
+  pi <- rep(NA_real_, nrow(b))
+  pi[s$row] <- s$inclusion_prob
+  keep <- b$reportable
+  e <- hr_judge_ppi(b$correct[keep], human[keep], inclusion_prob = pi[keep])
+  expect_equal(e$estimate, 1)
+  # With the dev rows left in, the estimate is of another population.
+  expect_lt(hr_judge_ppi(b$correct, human, inclusion_prob = pi)$estimate, 0.9)
+})

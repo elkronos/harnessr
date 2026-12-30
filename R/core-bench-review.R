@@ -63,10 +63,16 @@
 #' same seed gives the same sample whatever your random state or
 #' [RNGkind()], and your random state is left as it was.
 #'
-#' To pass the sample's probabilities to [hr_judge_ppi()], give one value
+#' To pass the sample's probabilities to [hr_judge_ppi()], fill one value
 #' per row of the benchmark, `NA` off the sample:
-#' `pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the human
-#' labels set on the same rows.
+#' `pi <- rep(NA_real_, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the
+#' human labels set on the same rows. Then keep the reportable rows only, in
+#' every vector you pass (the judge's scores, the human labels, the
+#' probabilities and any clusters): `keep <- x$reportable; pi <- pi[keep]`.
+#' Rows of the `dev` split are not in the population, so left in they would
+#' count as unlabelled items the sample could never draw, and bias the
+#' estimate. Fill before you subset, since `s$row` counts the rows of all of
+#' `x`.
 #'
 #' [hr_judge_validate()]'s plain sensitivity and specificity hold for an
 #' equal-probability sample: one stratum, or proportional allocation.
