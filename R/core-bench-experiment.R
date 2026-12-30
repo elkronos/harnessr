@@ -455,7 +455,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
           rec <- tryCatch(one(j), error = function(e) e)
-          try(saveRDS(rec, rec_file(j)), silent = TRUE)
+          try(exp_record_save(rec, rec_file(j)), silent = TRUE)
           rec
         }),
         error = function(e) e)
@@ -620,6 +620,18 @@ exp_left_spend <- function(run_dir) {
     }
   }
   exp_spent_so_far(run_dir, absent = NA_real_)
+}
+
+#' Save a worker's record for the coordinator, which reads the file as soon as
+#' it has its name: it is written beside `path` and renamed. Where the rename
+#' fails, a scanner holding the file on Windows say, it is written directly.
+#' @noRd
+exp_record_save <- function(rec, path) {
+  tmp <- file.path(dirname(path), paste0(".", basename(path)))
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  saveRDS(rec, tmp)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) saveRDS(rec, path)
+  invisible(path)
 }
 
 #' Wait for the runs of a batch whose cluster has been stopped: until each

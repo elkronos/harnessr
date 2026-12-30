@@ -768,3 +768,21 @@ test_that("an arm that holds a function made by another keeps its hash in anothe
   environment(top) <- globalenv()
   expect_identical(hash(list(top)), hr_hash(list(top)))
 })
+
+test_that("a worker's record gets its name only once it is whole", {
+  log <- withr::local_tempfile()
+  # The workers note the name each record is saved under.
+  setup <- eval(bquote(function() {
+    suppressMessages(trace("saveRDS", where = baseenv(), print = FALSE, tracer = quote(
+      cat(basename(file), "\n", file = .(normalizePath(log, "/", FALSE)), append = TRUE))))
+  }))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = 2,
+                      worker_setup = setup)
+  expect_identical(ex$correct, c(TRUE, TRUE))
+  saved <- trimws(readLines(log))
+  expect_gt(length(saved), 0L)
+  expect_false("record.rds" %in% saved)
+  expect_length(list.files(file.path(d, "runs"), "record", recursive = TRUE, all.files = TRUE), 0L)
+})
