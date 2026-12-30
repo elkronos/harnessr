@@ -104,7 +104,8 @@
 #' worker dies, has no result to report its cost. A runner that writes its
 #' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 #' as it goes has that amount counted. A missing file counts as zero for
-#' a caught error. An existing file that reports `NA` or has no usable
+#' a caught error, and means unknown spend for a worker that died: nobody
+#' knows what its run did. An existing file that reports `NA` or has no usable
 #' amount means unknown spend. The same budget rules apply as when the
 #' runner returns an unknown cost.
 #'
@@ -451,7 +452,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 paste("The worker failed:",
                                       if (inherits(rec, "condition")) conditionMessage(rec)
                                       else paste(format(rec), collapse = " ")),
-                                Sys.time())
+                                Sys.time(), absent = NA_real_)
       }
       exp_append(results, rec)
       if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
@@ -1726,11 +1727,12 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   rec
 }
 
-#' The record of a run whose runner failed.
+#' The record of a run whose runner failed. `absent` is what it spent when it
+#' left no figure: 0 for an error that was caught, NA when a worker died.
 #' @noRd
-exp_error_record <- function(g, hash, task, run_dir, msg, started) {
+exp_error_record <- function(g, hash, task, run_dir, msg, started, absent = 0) {
   rec <- exp_base_record(g, hash, task, run_dir, started)
-  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir),
+  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir, absent),
               error = msg))
 }
 

@@ -583,3 +583,20 @@ test_that("every run goes to a worker when there are workers, a batch of one too
   ex <- suppressWarnings(go(tasks, max_usd = 5, run_usd = 3))
   expect_identical(ex$status, c("error", "passed", "passed"))
 })
+
+test_that("a run whose worker died without saying what it spent has an unknown cost", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$answer, 1L)) quit(save = "no", status = 1)
+    if (identical(task$answer, 2L)) stop("caught")
+    list(correct = TRUE, spent_usd = 0.01)
+  }
+  expect_warning(ex <- hr_experiment(list(a = list()), exp_tasks(4), runner, d, seeds = 1,
+                                     workers = 2, max_usd = 5, run_usd = 1),
+                 class = "hr_experiment_unknown_spend")
+  expect_identical(ex$status, c("error", "error", "passed", "passed"))
+  # An error that was caught still counts as nothing.
+  expect_identical(ex$spent_usd[1:2], c(NA, 0))
+  expect_equal(attr(ex, "spent_usd"), 1.02)
+  expect_identical(attr(ex, "spend_unknown"), 1L)
+})
