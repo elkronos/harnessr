@@ -14,7 +14,7 @@
 "desc-a5fb5e10d7","passed","passed",FALSE,2.1,"Work around an R-devel issues","a5fb5e10d7fe5a1d5be990bef712b118c42000f1","2021-03-05"
 "desc-322c4397ce","passed","passed",FALSE,2.7,"Messages get 'descMessage' class","322c4397cee8138c65c9491d6efc9cf297188508","2021-03-05"
 "desc-6be1338537","error","error",FALSE,2.2,"Fix adding long author fields","6be133853784d572bd6f38d1767002729d8820bb","2021-03-05"
-"desc-fab566f4e9","failed","passed",TRUE,3,"Remove whitespace from dep versions in `get_deps()`","fab566f4e9c48319230af706bb4e6c708b5a9384","2021-03-05"
+"desc-fab566f4e9","failed","passed",FALSE,3,"Remove whitespace from dep versions in `get_deps()`","fab566f4e9c48319230af706bb4e6c708b5a9384","2021-03-05"
 "desc-7d662e45d0","failed","failed",FALSE,3.1,"Keep Authors@R in UTF-8","7d662e45d0c3b73b51f03e1f0bc3e54d9ec53f28","2021-03-05"
 "desc-dbfaf9aad8","failed","passed",TRUE,2.7,"Allow has_dep to use ""type"" arg with multiply listed dependencies (#97)","dbfaf9aad8937268a32581eda6f2217e4fa1aefe","2021-03-05"
 "desc-bf5b360640","failed","failed",FALSE,1.5,"Fix adding dep at right place of ordered deps","bf5b360640c2a9e067f9d0e35b5d1ed45f3888fc","2021-03-04"

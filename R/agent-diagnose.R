@@ -69,10 +69,11 @@
 #'       `tests_unrun`, `compactions`, `cache_rewrites`, `tokens_rewritten`
 #'       and `repeat_views` (views of the same lines of a file no call had
 #'       changed since; a shell command may change any file, so one resets
-#'       the count), `gate_runs` (test runs the harness made itself and
-#'       recorded: the baseline, each round of the test gate and the hidden
-#'       tests; these decide the result and are in neither `test_runs` nor
-#'       `tool_calls`), `gate_s` (their seconds; `NA` when the trace did
+#'       the count, as does an edit whose request is not on the trace; a
+#'       view whose request is not there is not counted), `gate_runs`
+#'       (test runs the harness made itself and recorded: the baseline,
+#'       each round of the test gate and the hidden tests; these decide
+#'       the result and are in neither `test_runs` nor `tool_calls`), `gate_s` (their seconds; `NA` when the trace did
 #'       not time them, and then that time is in none of the columns
 #'       above) and `trace_read` (`FALSE` when `trace.json` is missing or
 #'       a trace file could not be read; the counts read from the trace
@@ -455,19 +456,22 @@ ag_diag_run <- function(dir) {
       }
       # Repeat views: the same lines of a file no call has changed since.
       # A shell command may change anything, so it forgets every view, unless a
-      # rule kept it from running; an edit that failed changed nothing. A path
-      # is compared with its "./" steps dropped.
+      # rule kept it from running, and so does an edit whose request is not on
+      # the trace: its file is not known. An edit that failed changed nothing.
+      # A view whose request is not on the trace names no file, so it repeats
+      # none. A path is compared with its "./" steps dropped.
       p <- ag_policy_rel_path(args$path, list())
       if (!ag_is_string(p)) p <- ""
       if (identical(name, "view") && identical(status, "ok")) {
+        if (is.null(cl)) next
         key <- paste(p, args$start %ag||% "", args$end %ag||% "", sep = "|")
         if (isTRUE(views[[key]])) n_views <- n_views + 1L
         views[[key]] <- TRUE
-      } else if (name %in% c("edit", "create")) {
-        if (length(views) && identical(status, "ok")) views <- views[!startsWith(names(views), paste0(p, "|"))]
-      } else if (identical(name, "bash") &&
-                 !(identical(status, "denied") && startsWith(obs, "Denied by the policy"))) {
-        views <- list()
+      } else if (identical(name, "bash")) {
+        if (!(identical(status, "denied") && startsWith(obs, "Denied by the policy"))) views <- list()
+      } else if (name %in% c("edit", "create") && identical(status, "ok")) {
+        if (is.null(cl)) views <- list()
+        else if (length(views)) views <- views[!startsWith(names(views), paste0(p, "|"))]
       }
     }
   }

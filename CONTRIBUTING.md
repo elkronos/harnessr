@@ -23,7 +23,9 @@ The suite needs `testthat` and `withr`. Install `future` and
 cost counts are skipped. The tests of a stopped batch need `future` 1.40.0 or
 later. Every test runs offline: model calls go to a mock
 client, an R function or a local fake of the HTTP request, so no key is
-needed and no request leaves your machine. The parallel tests start worker processes, and each
+needed and no request leaves your machine. The suite is meant for a UTF-8
+locale: where the shell has none, as in some containers and cron jobs, set
+`LC_ALL` to one the machine has, such as `C.UTF-8`. The parallel tests start worker processes, and each
 worker loads the installed harnessr, not your source tree. `run-tests.sh`
 installs the package first; when you run a test file yourself, reinstall
 with `R CMD INSTALL .` before it, or the workers run the old code. The tests

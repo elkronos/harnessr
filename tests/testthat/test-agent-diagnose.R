@@ -207,3 +207,45 @@ test_that("a call that failed or was refused does not hide a repeated view", {
   expect_identical(diag_views(view, bash("denied", "x\n\nThe call changed protected paths, which "),
                               view), 0L)
 })
+
+test_that("views whose request is not on the trace are not repeat views", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  view <- function(step, id) {
+    local_step(step, event = "tool", name = "view", call_id = id, status = "ok", seconds = 0.1,
+               observation = paste("file", id))
+  }
+  diag_run(root, "unknown/seed-1", list(view(1, "c1"), view(2, "c2")))
+  diag_run(root, "known/seed-1", list(
+    model_step(1, 0, 100, list(call("c1", "view", path = "R/a.R"), call("c2", "view", path = "R/a.R"))),
+    view(2, "c1"), view(3, "c2")))
+  r <- ag_diagnose(root)$runs
+  expect_identical(r$repeat_views[r$task == "unknown"], 0L)
+  expect_identical(r$repeat_views[r$task == "known"], 1L)
+})
+
+test_that("an edit whose request is not on the trace may have changed any file", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  tool <- function(step, name, id) {
+    local_step(step, event = "tool", name = name, call_id = id, status = "ok", seconds = 0.1,
+               observation = "done")
+  }
+  ask <- function(...) {
+    model_step(1, 0, 100, list(call("c1", "view", path = "R/a.R"), ...,
+                               call("c3", "view", path = "R/a.R")))
+  }
+  for (name in c("edit", "create")) {
+    steps <- list(tool(2, "view", "c1"), tool(3, name, "c2"), tool(4, "view", "c3"))
+    diag_run(root, paste0(name, "-unknown/seed-1"), c(list(ask()), steps))
+    diag_run(root, paste0(name, "-same/seed-1"), c(list(ask(call("c2", name, path = "R/a.R"))), steps))
+    diag_run(root, paste0(name, "-other/seed-1"), c(list(ask(call("c2", name, path = "R/b.R"))), steps))
+  }
+  r <- ag_diagnose(root)$runs
+  n <- stats::setNames(r$repeat_views, r$task)
+  for (name in c("edit", "create")) {
+    expect_identical(n[[paste0(name, "-unknown")]], 0L, label = name)
+    expect_identical(n[[paste0(name, "-same")]], 0L, label = name)
+    expect_identical(n[[paste0(name, "-other")]], 1L, label = name)
+  }
+})

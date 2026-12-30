@@ -322,7 +322,7 @@ the test above checks only `hr_` names.
 | `ag_edits_arm()` | a person, for the `arms` of `hr_experiment()` | test-harness-edits.R |
 | `ag_swarm_arm()` | a person, for the `arms` of `hr_experiment()` | test-agent-swarm.R |
 | `ag_swarm_planner()` | a person, for the `parts` of `ag_swarm_arm()` or the `planner` of `ag_swarm()` | test-agent-swarm-planner.R |
-| `ag_step()` | a person, for `hr_flow()` or `hr_chain()` | test-agent-step.R, test-agent-step-coding.R |
+| `ag_step()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-step.R, test-agent-step-coding.R |
 | `ag_team()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-team.R, test-agent-team-coding.R |
 | `ag_flow_design()` | a person | test-agent-flow-design.R, test-agent-flow-design-coding.R |
 | `ag_flow_design_step()` | a person, for `hr_flow()`, or `hr_chain()` in a benchmark | test-agent-flow-design.R |

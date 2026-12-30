@@ -207,9 +207,16 @@ jobs:
               got <- tryCatch(capture.output(print(eval(parse(text = txt), envir = env))),
                               error = function(e) paste("ERROR:", conditionMessage(e)))
               want <- sub("^#> ?", "", code[grepl("^#>", code)])
-              want <- want[!grepl("^\\.\\.\\.$", want)]
-              n <- min(length(want), length(got)); checked <- checked + 1
-              differ <- which(trimws(want[seq_len(n)]) != trimws(got[seq_len(n)]))
+              # A block with a "..." line is cut short on purpose, so only the
+              # lines it shows are compared. Any other must show every line,
+              # blank ones at the end aside.
+              cut <- grepl("^\\.\\.\\.$", want); want <- want[!cut]
+              filled <- function(x) x[seq_len(max(0, which(nzchar(trimws(x)))))]
+              want <- filled(want); got <- filled(got)
+              n <- if (any(cut)) min(length(want), length(got)) else max(length(want), length(got))
+              length(want) <- n; length(got) <- n; checked <- checked + 1
+              want[is.na(want)] <- "(none)"; got[is.na(got)] <- "(none)"
+              differ <- which(trimws(want) != trimws(got))
               if (length(differ)) {
                 bad_blocks <- bad_blocks + 1
                 cat(sprintf("\nREADME block at line %d is out of date:\n", s))

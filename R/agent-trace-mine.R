@@ -172,7 +172,8 @@ ag_mine_streaks <- function(x) {
 #'   \item{`repeated_steps`}{A data frame of successful tool calls that
 #'     repeat an earlier one with the same name and arguments: `step`,
 #'     `name`, `first_step`, and `visible`, whether no compaction had cut
-#'     the earlier result by then.}
+#'     the earlier result by then. A call whose request is not on the
+#'     trace is no repeat, since its arguments are not known.}
 #'   \item{`largest_turn`}{`tool_result` (its `step`, `name` and
 #'     `tokens`), `reply` (its `step` and output `tokens`), and
 #'     `after_compaction`, the tokens each compaction left.}
@@ -287,6 +288,9 @@ ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summaris
   failed <- vapply(tdet, ag_mine_failed, logical(1))
   keys <- paste(tname, vapply(tcall, function(cl) as.character(cl$arguments %ag||% ""),
                               character(1)), sep = "\r")
+  # Nothing says what a call that is not on the trace was given, so it equals no other.
+  unknown <- vapply(tcall, is.null, NA)
+  keys[unknown] <- paste(keys[unknown], which(unknown), sep = "\r")
   rep_rows <- list()
   first_seen <- list()
   first_id <- list()

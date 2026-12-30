@@ -144,8 +144,7 @@ test_that("run-tests.sh runs every test unless --cran asks for CRAN's files", {
              file.path(tmp, "Rscript"))
   Sys.chmod(file.path(tmp, c("R", "Rscript")), "755")
   script <- file.path(tmp, "run.sh")
-  writeLines(gsub("/tmp/harnessr-install.log", file.path(tmp, "log"), readLines(sh), fixed = TRUE),
-             script)
+  writeLines(readLines(sh), script)
   ran <- function(...) {
     out <- withr::with_dir(root, withr::with_envvar(
       c(NOT_CRAN = NA, R_LIBS_USER = file.path(tmp, "lib"),

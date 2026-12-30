@@ -1597,7 +1597,8 @@ test_that("a rerank score that was never given is not a score", {
   # the threshold as a model-judged chunk no model had read.
   half <- scorer(function(ex) if (grepl("Alpha", ex)) "not json" else '{"score":0,"reason":"r"}')
   r <- quiet(gr_read(ch, "How many?", half, spec(rerank_min_score = 0)))
-  expect_false(any(grepl("Alpha", r$evidence$quote, fixed = TRUE)))
+  expect_identical(nrow(r$evidence), 3L)
+  expect_false(any(grepl("Alpha", r$evidence$text, fixed = TRUE)))
   expect_true(r$partial)          # one candidate was never judged
   expect_identical(r$notes$scoring_failures, 1L)
 

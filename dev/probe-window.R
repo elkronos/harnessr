@@ -29,8 +29,12 @@ ws <- Sys.getenv("ANTHROPIC_WORKSPACE_ID")
 client <- hr_client(model = model, api = "messages", api_key = Sys.getenv("ANTHROPIC_API_KEY"),
                     prompt_cache = "none",
                     headers = if (nzchar(ws)) c("anthropic-workspace-id" = ws))
+# Made before the first request, so that a paid result has a place to go.
+dir.create("dev/experiments/runs", recursive = TRUE, showWarnings = FALSE)
+if (file.access("dev/experiments/runs", 2L) != 0L) {
+  stop("The folder dev/experiments/runs cannot be made or written to.", call. = FALSE)
+}
 pr <- hr_probe_window(client, model, max_usd = max_usd)
 print(pr)
 print(pr$results)
-dir.create("dev/experiments/runs", recursive = TRUE, showWarnings = FALSE)
 saveRDS(pr, file.path("dev/experiments/runs", paste0("probe-", model, ".rds")))

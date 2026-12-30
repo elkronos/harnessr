@@ -163,3 +163,27 @@ test_that("a request the harness made for itself is not the agent's reply", {
     expect_false("claimed_success" %in% m$surprises$kind, info = label)
   }
 })
+
+test_that("calls whose request is not on the trace are not called repeats", {
+  tr <- hr_trace()
+  mine_tool(tr, "c1", "view", "file 1")
+  mine_tool(tr, "c2", "view", "file 2")
+  mine_tool(tr, "c3", "bash", "exit 1", status = "error")
+  mine_tool(tr, "c4", "bash", "exit 2", status = "error")
+  m <- ag_trace_mine(tr)
+  expect_identical(nrow(m$repeated_steps), 0L)
+  expect_identical(nrow(m$surprises), 0L)
+  expect_identical(m$failure_streaks$length, 2L)
+
+  # On the trace with no arguments, the same call is a repeat.
+  tr <- hr_trace()
+  mine_request(tr, "agent.step.1", list(mine_call("c1", "list", ""), mine_call("c2", "list", ""),
+                                        mine_call("c3", "bash", ""), mine_call("c4", "bash", "")))
+  mine_tool(tr, "c1", "list", "a.R")
+  mine_tool(tr, "c2", "list", "a.R")
+  mine_tool(tr, "c3", "bash", "exit 1", status = "error")
+  mine_tool(tr, "c4", "bash", "exit 1", status = "error")
+  m <- ag_trace_mine(tr)
+  expect_identical(m$repeated_steps$name, "list")
+  expect_identical(m$surprises$kind, "repeat_failure")
+})

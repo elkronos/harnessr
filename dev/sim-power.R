@@ -25,6 +25,17 @@ if (!file.exists("DESCRIPTION") || !dir.exists("R")) {
 Sys.setenv(OPENAI_API_KEY = "")
 options(width = 200)
 
+# A mistyped option must not leave its default in place unseen.
+known <- c("reps", "cores", "seed", "out")
+for (a in commandArgs(trailingOnly = TRUE)) {
+  if (!grepl("^--[A-Za-z]+=", a)) {
+    stop(sprintf("Options look like --name=value, not '%s'.", a), call. = FALSE)
+  }
+  if (!sub("^--([A-Za-z]+)=.*$", "\\1", a) %in% known) {
+    stop(sprintf("There is no option %s. The options are: %s.", sub("=.*$", "", a),
+                 paste0("--", known, collapse = ", ")), call. = FALSE)
+  }
+}
 arg <- function(name, default) {
   a <- commandArgs(trailingOnly = TRUE)
   hit <- grep(paste0("^--", name, "="), a, value = TRUE)
@@ -52,6 +63,10 @@ run_chunks <- function(design) {
   parts <- if (k > 1L && .Platform$OS.type == "unix") {
     parallel::mclapply(seq_len(k), job, mc.cores = k, mc.set.seed = FALSE)
   } else lapply(seq_len(k), job)
+  # mclapply() gives NULL for a worker that was killed, and rbind() would skip it.
+  if (any(vapply(parts, is.null, NA))) {
+    stop("A worker ended without a result, so some replicates are missing.", call. = FALSE)
+  }
   bad <- vapply(parts, inherits, logical(1), "try-error")
   if (any(bad)) stop(as.character(parts[[which(bad)[1]]]), call. = FALSE)
   do.call(rbind, parts)

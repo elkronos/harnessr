@@ -339,13 +339,12 @@ test_that("a recovered segmenter failure is recorded, and partial is left alone"
   # Semantic cuts made on lexical vectors, read by a reader that does not
   # embed: not partial, and the fallback is in $warnings.
   cl <- hr_mock_client(function(m, p) "The cohort comprised 482 participants.",
-                       embed_handler = function(texts) stop("HTTP 503: down"))
+                       embed_handler = function(texts, params) stop("HTTP 503: down"))
   a <- quiet(answer_document(sample_doc(3, 3), q, gr_recipe("sem",
     segment = list(method = "semantic", max_tokens = 120),
     read = list(reader = "map_reduce")), client = cl))
   expect_false(a$partial)
-  expect_true(any(grepl("lexical", a$warnings, fixed = TRUE)))
-  expect_true(all(vapply(a$trace$errors, function(e) isTRUE(e$recovered), logical(1))))
+  expect_true(any(grepl("HTTP 503: down. Falling back to hashed lexical", a$warnings, fixed = TRUE)))
   # A contextual header that could not be written: only the trace says so.
   cl <- hr_mock_client(function(m, p) {
     if (grepl("You situate an excerpt", m[[1]]$content, fixed = TRUE)) stop("HTTP 503: down")

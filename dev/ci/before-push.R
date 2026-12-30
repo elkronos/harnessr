@@ -114,9 +114,15 @@ check_races <- function() {
   files <- files[vapply(files, function(f) {
     any(grepl("elapsed|system[.]time|difftime|proc[.]time|max_wall_clock_s", readLines(f, warn = FALSE)))
   }, NA)]
-  out <- unlist(parallel::mclapply(files, function(f) {
+  found <- parallel::mclapply(files, function(f) {
     grep(real_seconds, found_in(f, seq_along(readLines(f, warn = FALSE))), fixed = TRUE, value = TRUE)
-  }, mc.cores = 3L))
+  }, mc.cores = 3L)
+  # mclapply() gives NULL for the files of a worker that was killed.
+  if (any(vapply(found, is.null, NA))) {
+    cat("A worker ended without a result, so not every timed test file was read. Run this again.\n")
+    return(TRUE)
+  }
+  out <- unlist(found)
   cat(if (length(out)) out else sprintf("%d timed test files read, none races the clock.", length(files)),
       sep = "\n")
   length(out) > 0L
@@ -136,7 +142,12 @@ check_layers <- function() {
   at <- "tests/testthat/fixtures/boundary/layers.csv"
   before <- readLines(at)
   on.exit(writeLines(before, at))
-  system2("Rscript", "dev/record-layers.R", stdout = FALSE, stderr = FALSE)
+  log <- suppressWarnings(system2("Rscript", "dev/record-layers.R", stdout = TRUE, stderr = TRUE))
+  if (!is.null(attr(log, "status"))) {
+    cat("dev/record-layers.R failed, so whether layers.csv is current is not known:\n")
+    cat(utils::tail(log, 20L), sep = "\n")
+    return(TRUE)
+  }
   stale <- !identical(before, readLines(at))
   cat(if (stale) "layers.csv is out of date: run dev/record-layers.R.\n" else "The layer map is current.\n")
   stale
@@ -269,8 +280,9 @@ run_one <- function(path, condition, bare = NULL) {
 check_changed_tests <- function(base, head) {
   files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
+  rest <- setdiff(rule_tests, files)
   jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
-                data.frame(path = setdiff(rule_tests, files), condition = "plain"))
+                data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
   got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i], bare),
                             mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)

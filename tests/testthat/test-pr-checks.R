@@ -345,3 +345,249 @@ test_that("a paid check refuses an option it does not have", {
   expect_error(run("--max-call=100"), "no option --max-call\\b")
   expect_error(run("--max-usd=2", "--runs=1", "--summary-tags=refetchable"), "the client is made")
 })
+
+# dev/ci/before-push.R with its functions defined and nothing run.
+before_push <- function() {
+  pr_checks()
+  root <- test_path("..", "..")
+  env <- new.env(parent = globalenv())
+  env$source <- function(file) sys.source(file.path(root, file), envir = env)
+  sys.source(file.path(root, "dev", "ci", "before-push.R"), envir = env)
+  env
+}
+
+test_that("a branch that changes every rule test has them all run", {
+  bp <- before_push()
+  others <- "tests/testthat/test-other.R"
+  jobs <- NULL
+  bp$bare_library <- function() "bare"
+  bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
+  bp$run_one <- function(path, condition, bare) {
+    jobs <<- c(jobs, paste(condition, path))
+    list(bad = FALSE, out = "ok")
+  }
+  run <- function(files) {
+    jobs <<- NULL
+    bp$git <- function(...) files
+    out <- capture.output(bad <- bp$check_changed_tests("main", "HEAD"))
+    expect_false(bad)
+    jobs
+  }
+  four <- function(files) as.vector(outer(bp$conditions, files, paste))
+  expect_setequal(run(bp$rule_tests), four(bp$rule_tests))
+  expect_setequal(run(c(others, bp$rule_tests[-1L])),
+                  c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
+  expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
+})
+
+test_that("a layer map that could not be recorded is not called current", {
+  bp <- before_push()
+  dir <- withr::local_tempdir()
+  at <- file.path(dir, "tests", "testthat", "fixtures", "boundary", "layers.csv")
+  dir.create(dirname(at), recursive = TRUE)
+  writeLines("name,layer", at)
+  run <- function(recorder) {
+    bp$system2 <- function(...) recorder()
+    withr::with_dir(dir, out <- capture.output(bad <- bp$check_layers()))
+    expect_identical(readLines(at), "name,layer")
+    list(bad = bad, out = paste(out, collapse = "\n"))
+  }
+  stopped <- run(function() structure("No layer for misc-new.R", status = 1L))
+  expect_true(stopped$bad)
+  expect_match(stopped$out, "No layer for misc-new.R", fixed = TRUE)
+  expect_no_match(stopped$out, "The layer map is current.", fixed = TRUE)
+  # A message and exit status 0 is no failure.
+  same <- run(function() "f is defined twice")
+  expect_false(same$bad)
+  expect_match(same$out, "The layer map is current.", fixed = TRUE)
+  stale <- run(function() { writeLines("other", at); character(0) })
+  expect_true(stale$bad)
+  expect_match(stale$out, "out of date", fixed = TRUE)
+})
+
+test_that("a worker that was killed is not taken for a worker that found nothing", {
+  bp <- before_push()
+  # What mclapply() gives when the first worker was killed.
+  bp$`::` <- function(pkg, name) function(X, FUN, ...) c(list(NULL), rep(list(character(0)), length(X) - 1L))
+  withr::with_dir(test_path("..", ".."), out <- capture.output(bad <- bp$check_races()))
+  expect_true(bad)
+  expect_no_match(paste(out, collapse = "\n"), "none races the clock", fixed = TRUE)
+
+  for (script in c("sim-coverage.R", "sim-power.R")) {
+    env <- new.env(parent = globalenv())
+    code <- parse(test_path("..", "..", "dev", script))
+    for (e in code) if (is.call(e) && identical(e[[2L]], quote(run_chunks))) eval(e, env)
+    env$reps <- 8
+    env$cores <- 2
+    env$seed <- env$B <- 1
+    env$.Platform <- list(OS.type = "unix")
+    env$ns <- list()
+    env$ns$sim_coverage <- env$ns$sim_power <- function(design, reps, ...) data.frame(x = seq_len(reps))
+    env$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
+    expect_identical(nrow(env$run_chunks(list())), 8L, label = script)
+    env$`::` <- function(pkg, name) function(X, FUN, ...) list(NULL, FUN(2L))
+    expect_error(env$run_chunks(list()), "ended without a result", label = script)
+  }
+})
+
+test_that("a simulation refuses an option it does not have", {
+  pr_checks()
+  root <- normalizePath(test_path("..", ".."))
+  withr::local_envvar(OPENAI_API_KEY = "")
+  withr::local_options(width = 200)
+  for (script in c("sim-coverage.R", "sim-power.R")) {
+    run <- function(...) {
+      args <- c(...)
+      env <- new.env(parent = globalenv())
+      env$commandArgs <- function(...) args
+      env$requireNamespace <- function(...) stop("the simulation starts")
+      withr::with_dir(root, sys.source(file.path("dev", script), envir = env))
+    }
+    expect_error(run("--rep=20000", "--seed=7"), "no option --rep\\b.*--reps", label = script)
+    expect_error(run("--reps=20", "--seeds=7"), "no option --seeds\\b.*--seed", label = script)
+    expect_error(run("--reps", "20"), "--name=value", label = script)
+    expect_error(run("--reps=20", "--cores=1", "--seed=7", "--out=x"), "the simulation starts",
+                 label = script)
+    expect_error(run(), "the simulation starts", label = script)
+  }
+})
+
+test_that("a package main dropped after the branch was cut is not one the branch added", {
+  pc <- pr_checks()
+  pc$base <- "main"
+  pc$head <- "branch"
+  pc$labels <- character(0)
+  suggests <- list(cut = "tools, stats", main = "stats", branch = "tools, stats")
+  pc$git <- function(...) {
+    a <- c(...)
+    if (a[1L] == "merge-base") return("cut")
+    c("Package: x", paste("Suggests:", suggests[[sub(":.*", "", a[2L])]]))
+  }
+  out <- capture.output(status <- pc$check_deps())
+  expect_identical(status, 0L)
+  expect_match(out, "No packages added", fixed = TRUE)
+  suggests$branch <- "tools, stats, utils"
+  out <- capture.output(status <- pc$check_deps())
+  expect_identical(status, 1L)
+  expect_identical(out[1L], "Added to Suggests: utils")
+})
+
+test_that("every page of open pull requests is looked at", {
+  pr_checks()
+  script <- normalizePath(test_path("..", "..", "dev", "ci", "open-prs.sh"), winslash = "/")
+  tmp <- withr::local_tempdir()
+  # A stand-in for gh with two pages of pull requests, the second in conflict.
+  gh <- c("#!/bin/sh", 'case "$*" in',
+          '  *"pulls?state=open"*) echo 1; case "$*" in *--paginate*) echo 2 ;; esac ;;',
+          '  *pulls/1*mergeable*) echo true ;;', '  *pulls/2*mergeable*) echo false ;;',
+          '  *behind_by*) echo 0 ;;', "  *) echo main ;;", "esac")
+  writeBin(charToRaw(paste0(gh, "\n", collapse = "")), file.path(tmp, "gh"))
+  Sys.chmod(file.path(tmp, "gh"), "755")
+  out <- withr::with_path(tmp, suppressWarnings(
+    system2("sh", c(shQuote(script), "o/r"), stdout = TRUE, stderr = TRUE)))
+  expect_match(out, "^ok +o/r#1 ", all = FALSE)
+  expect_match(out, "^CONFLICT +o/r#2:", all = FALSE)
+  expect_identical(attr(out, "status"), 1L)
+})
+
+test_that("a paid check makes its output folder before it sends a request", {
+  pr_checks()
+  root <- normalizePath(test_path("..", ".."))
+  dir <- withr::local_tempdir()
+  # A file where the folder would go.
+  writeLines("x", file.path(dir, "taken"))
+  writeLines("x", file.path(dir, "dev"))
+  run <- function(script, args) {
+    env <- new.env(parent = globalenv())
+    env$commandArgs <- function(...) args
+    env$hr_client <- function(...) hr_mock_client(function(messages, params) "ok")
+    env$hr_benchmark <- env$hr_probe_window <- function(...) stop("requests are sent")
+    env$hr_register_model <- env$hr_options <- function(...) NULL
+    # pkgload::load_all() would replace the package under test.
+    if (script == "probe-window.R") env$`::` <- function(pkg, name) function(...) NULL
+    withr::with_dir(dir, capture.output(sys.source(file.path(root, "dev", script), envir = env)))
+  }
+  dialogue <- function(out) run("run-dialogue-check.R", c("--model=m", paste0("--out=", out)))
+  expect_error(dialogue(file.path(dir, "taken", "out")), "cannot be made")
+  expect_error(dialogue(file.path(dir, "new")), "requests are sent")
+  expect_length(list.files(file.path(dir, "new")), 1L)
+  probe <- c("--yes", "claude-sonnet-5-5", "1")
+  expect_error(run("probe-window.R", probe), "cannot be made")
+  unlink(file.path(dir, "dev"), expand = FALSE)
+  expect_error(run("probe-window.R", probe), "requests are sent")
+})
+
+test_that("a README block with too few or too many output lines is stale", {
+  pr_checks()
+  x <- readLines(test_path("..", "..", ".github", "workflows", "tests.yaml"), warn = FALSE,
+                 encoding = "UTF-8")
+  step <- grep("name: Verify README output blocks", x, fixed = TRUE)
+  expect_length(step, 1L)
+  from <- grep("Rscript -e '", x, fixed = TRUE)
+  from <- from[from > step][1L]
+  to <- grep("^[[:space:]]*'[[:space:]]*$", x)
+  code <- parse(text = x[(from + 1L):(to[to > from][1L] - 1L)], keep.source = FALSE)
+  before <- hr_options()
+  on.exit(hr_options(before))
+  dir <- withr::local_tempdir()
+  # What the step says of a README with one block, whose last output line is blank.
+  status <- function(...) {
+    writeLines(c("```r", "list(7, 8)", paste("#>", c(...)), "```"), file.path(dir, "README.md"))
+    env <- new.env(parent = globalenv())
+    env$quit <- function(status) stop(structure(class = c("quit", "error", "condition"),
+                                                list(message = "quit", call = NULL)))
+    out <- capture.output(ok <- withr::with_dir(dir, tryCatch({
+      for (e in code) eval(e, env)
+      TRUE
+    }, quit = function(e) FALSE)))
+    list(ok = ok, out = paste(out, collapse = "\n"))
+  }
+  all <- c("[[1]]", "[1] 7", "", "[[2]]", "[1] 8")
+  expect_true(status(all)$ok)
+  expect_true(status(all, "")$ok)
+  short <- status(all[1:4])
+  expect_false(short$ok)
+  expect_match(short$out, "documented: (none)\n  actual    : [1] 8", fixed = TRUE)
+  long <- status(all, "[[3]]")
+  expect_false(long$ok)
+  expect_match(long$out, "documented: [[3]]\n  actual    : (none)", fixed = TRUE)
+  expect_false(status(sub("7", "9", all))$ok)
+  # A block cut short on purpose.
+  expect_true(status(all[1:2], "...")$ok)
+  expect_false(status("[[1]]", "[1] 9", "...")$ok)
+})
+
+test_that("run-tests.sh keeps the log of a failed install in a file of its own", {
+  pr_checks()
+  skip_on_os("windows")
+  skip_if(!nzchar(Sys.which("bash")), "bash is not available")
+  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  bin <- withr::local_tempdir()
+  tmp <- withr::local_tempdir()
+  elsewhere <- withr::local_tempdir()
+  # Stand-ins for R and Rscript: the library is asked for by name, and no package is missing.
+  stand_in <- function(name, ...) {
+    writeBin(charToRaw(paste0(c("#!/bin/sh", ...), "\n", collapse = "")), file.path(bin, name))
+    Sys.chmod(file.path(bin, name), "755")
+  }
+  stand_in("Rscript", 'case "$*" in *R_LIBS_USER*) echo "$TMPDIR" ;; esac')
+  # As on macOS, where mktemp without a template does not use TMPDIR.
+  stand_in("mktemp", sprintf('[ $# -gt 0 ] || set -- "%s/tmp.XXXXXX"', elsewhere),
+           sprintf('exec "%s" "$@"', Sys.which("mktemp")))
+  run <- function(install) {
+    stand_in("R", "echo what the install said", install)
+    withr::with_dir(root, withr::with_envvar(c(TMPDIR = tmp), withr::with_path(bin, suppressWarnings(
+      system2("bash", c("run-tests.sh", "--no-install"), stdout = TRUE, stderr = TRUE)))))
+  }
+  out <- run("exit 0")
+  expect_true("Installed." %in% out)
+  expect_null(attr(out, "status"))
+  expect_length(list.files(c(tmp, elsewhere)), 0L)
+  out <- run("exit 1")
+  expect_identical(attr(out, "status"), 1L)
+  log <- list.files(tmp, full.names = TRUE)
+  expect_length(log, 1L)
+  expect_match(out, basename(log), fixed = TRUE, all = FALSE)
+  expect_identical(utils::tail(as.character(out), 1L), "what the install said")
+  expect_identical(readLines(log), "what the install said")
+})
