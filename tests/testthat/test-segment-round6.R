@@ -599,3 +599,23 @@ test_that("fixed and recursive carry overlap through text written without spaces
     }
   }
 })
+
+test_that("a word of unspaced text is cut into its characters, in time that grows with its length", {
+  cut <- harnessr:::unspaced_parts
+  re <- sprintf("[%s][\\p{M}\\p{Lm}]*|[^%s]+", harnessr:::.gr_unspaced, harnessr:::.gr_unspaced)
+  by_match <- function(x) regmatches(x, gregexpr(re, x, perl = TRUE))[[1]]
+  # Han with a number, Thai with its vowel marks, a long vowel mark after
+  # kana and after a number, an accent after a letter and after Han, and marks first.
+  alphabet <- c("\u7b2c", "\u9879", "\u3005", "\u30b3", "\u30fc", "\u0e19", "\u0e49", "\u0e33",
+                "\u0301", "\u02b0", "a", "7", "\u3002", "-")
+  words <- c("\u7b2c12\u9879", "\u0e19\u0e49\u0e33", "\u30b3\u30fc7\u30fc", "e\u0301\u7b2c\u0301\u0301a",
+             "\u0301\u7b2c", "\u0e49\u0e49a", "a", "\u7b2c",
+             vapply(1:300, function(i) paste(alphabet[(i * c(1, 3, 7, 11, 17, 29, 41) + (i %/% 14) * 1:7) %% 14 + 1],
+                                             collapse = ""), ""))
+  for (w in words) expect_identical(cut(w), by_match(w), info = w)
+  # This took minutes when each character's place was counted from the start.
+  long <- paste(zh_sentences(8000), collapse = "")
+  took <- system.time(got <- cut(long))
+  expect_identical(paste(got, collapse = ""), long)
+  expect_lt(sum(took[1:2]), 30)
+})

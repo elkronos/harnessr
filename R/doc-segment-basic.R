@@ -60,8 +60,21 @@ seg_fixed <- function(doc, spec, client, trace) {
 #' word, punctuation) stays whole.
 #' @noRd
 unspaced_parts <- function(word) {
-  re <- sprintf("[%s][\\p{M}\\p{Lm}]*|[^%s]+", .gr_unspaced, .gr_unspaced)
-  mark_utf8(regmatches(word, gregexpr(re, word, perl = TRUE))[[1]])
+  # Read character by character: a match position in one long UTF-8 string is
+  # found by counting from its start, so a regex over the word is quadratic.
+  ch <- strsplit(mark_utf8(word), "", fixed = TRUE)[[1]]
+  u <- unique(ch)
+  is <- function(class) grepl(sprintf("^[%s]$", class), u, perl = TRUE)[match(ch, u)]
+  script <- is(.gr_unspaced)
+  mark <- is("\\p{M}\\p{Lm}")
+  at <- seq_along(ch)
+  # A mark belongs to a character of the script with only marks between them.
+  prev <- function(v) c(0L, v[-length(v)])
+  own <- mark & prev(cummax(at * script)) > 0L &
+    prev(cummax(at * script)) >= prev(cummax(at * !mark))
+  other <- !script & !own
+  starts <- (script & !own) | (other & !c(FALSE, other[-length(other)]))
+  mark_utf8(vapply(split(ch, cumsum(starts)), paste, character(1), collapse = "", USE.NAMES = FALSE))
 }
 
 #' @noRd
