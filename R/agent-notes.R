@@ -386,19 +386,20 @@ ag_note_drop <- function(notes, id, why) {
 }
 
 #' Hold the accepted notes to the folder's limit. A person's stay: only those a
-#' rule accepted go, oldest first.
+#' rule accepted go, oldest first. Returns the ids of those that went.
 #' @noRd
 ag_note_trim <- function(notes) {
   max <- ag_note_settings(notes)$max_notes
   kept <- Filter(function(n) identical(n$status, "accepted"), ag_note_all(notes))
   over <- length(kept) - max
-  if (over <= 0) return(invisible(NULL))
+  if (over <= 0) return(invisible(character(0)))
   rule <- utils::head(Filter(function(n) !identical(n$by_kind, "person"), kept), over)
   for (n in rule) ag_note_drop(notes, n$id, "over_the_limit")
   if (length(rule) < over) {
     message(sprintf("%d notes are accepted, above the %d of `max_notes`. Remove some, or raise it.",
                     length(kept) - length(rule), max))
   }
+  invisible(vapply(rule, function(n) n$id, ""))
 }
 
 #' @rdname ag_notes
@@ -449,7 +450,8 @@ print.ag_notes <- function(x, ...) {
 #' @param max_usd The most all the requests of this call may cost, in US dollars.
 #' @return A data frame with a row for each note, and for each run that gave none:
 #'   `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why there is
-#'   no note. The attribute `spent_usd` holds the cost.
+#'   no note. One that begins with `"removed"` was accepted by the rule and then
+#'   deleted, because `max_notes` were kept already. The attribute `spent_usd` holds the cost.
 #' @seealso [ag_notes()], [ag_notes_folder()]
 #' @family agent
 #' @export
@@ -509,11 +511,12 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
       row(n$outcome, n$id %ag||% NA_character_, n$text %ag||% NA_character_)
     }))
   })
-  ag_note_trim(notes)
+  gone <- ag_note_trim(notes)
   out <- if (length(rows)) do.call(rbind, rows) else {
     data.frame(run = character(0), id = character(0), text = character(0), outcome = character(0),
                stringsAsFactors = FALSE)
   }
+  out$outcome[out$id %in% gone] <- "removed: accepted, but over the limit of `max_notes`"
   structure(out, spent_usd = st$used$usd)
 }
 

@@ -493,3 +493,21 @@ test_that("notes kept or removed under the ids of earlier versions are still kno
   # The one kept says something else.
   expect_identical(take("Use t here"), "waiting")
 })
+
+test_that("a note taken off again for max_notes is not reported as accepted", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo, accept = "tests_passed", max_notes = 3)
+  for (x in c("One.", "Two.")) ag_notes_add(notes, x, by = "me")
+  two <- as.character(jsonlite::toJSON(list(notes = list(
+    list(text = "Fact 1", files = list("R/b.R")), list(text = "Fact 2", files = list("R/b.R")))), auto_unbox = TRUE))
+  run <- notes_run(repo)
+  expect_identical(run$status, "passed")
+  got <- ag_notes_propose(notes, run, hr_mock_client(function(m, p) two))
+  # There is room for one of the two.
+  gone <- startsWith(got$outcome, "removed: ")
+  expect_identical(sum(gone), 1L)
+  expect_match(got$outcome[gone], "max_notes", fixed = TRUE)
+  expect_identical(got$outcome[!gone], "accepted")
+  expect_setequal(ag_notes_review(notes)$text, c("One.", "Two.", got$text[!gone]))
+})
