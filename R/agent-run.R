@@ -1096,8 +1096,9 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
 }
 
 #' The baseline: the tests that decide the run, on the workspace before the
-#' model touches it. Hidden tests that already pass there make the task
-#' invalid: the run could pass without changing anything.
+#' model touches it, which is put back as it was afterwards. Hidden tests
+#' that already pass there make the task invalid: the run could pass without
+#' changing anything.
 #' @noRd
 ag_run_baseline <- function(ctx) {
   if (is.null(ctx$test_argv)) return(NULL)
@@ -1106,6 +1107,9 @@ ag_run_baseline <- function(ctx) {
   run <- function() sb$exec(ctx$test_argv, timeout = ctx$timeout, parse = "testthat")
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, run()) else run())
   verdict <- hr_tests_verdict(res)
+  # Tests can rewrite the repository's files. What they did is not the
+  # model's work: the run starts from the workspace as it was before them.
+  sb$reset(sb$start %ag||% "")
   invalid <- hidden && identical(verdict$status, "passed")
   hr_trace_event(ctx$trace, "guard", guard = "baseline", outcome = verdict$status,
                  detail = verdict$detail, invalid = invalid)
