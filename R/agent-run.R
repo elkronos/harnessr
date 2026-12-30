@@ -1302,7 +1302,7 @@ ag_run_claim <- function(run_dir) {
   if (!dir.create(tmp, showWarnings = FALSE)) {
     ag_abort(sprintf("Could not write to the run folder '%s'.", run_dir))
   }
-  writeLines(enc2utf8(run_dir), file.path(tmp, own), useBytes = TRUE)
+  writeLines(ag_enc2utf8(run_dir), file.path(tmp, own), useBytes = TRUE)
   if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) {
     ag_abort(sprintf(paste0("The run in '%s' is going on in another process, or was started on ",
                             "another machine. Two processes would each spend what is left of its ",
@@ -1342,7 +1342,8 @@ ag_run_host <- function() hr_hash(unname(Sys.info()[["nodename"]]))
 #' @noRd
 ag_run_owner_gone <- function(file, run_dir) {
   made_for <- tryCatch(readLines(file, warn = FALSE, encoding = "UTF-8"), error = function(e) NULL)
-  if (length(made_for) == 1L && !identical(enc2utf8(made_for), enc2utf8(run_dir))) return(TRUE)
+  # The two processes may not have the same locale.
+  if (length(made_for) == 1L && !identical(ag_enc2utf8(made_for), ag_enc2utf8(run_dir))) return(TRUE)
   who <- strsplit(basename(file), "_", fixed = TRUE)[[1]]
   pid <- suppressWarnings(as.integer(who[2]))
   if (length(who) != 3L || is.na(pid) || pid < 1L || !identical(who[1], ag_run_host())) return(FALSE)

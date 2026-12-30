@@ -353,6 +353,38 @@ test_that("a claim on a run folder counts only while its process may be alive", 
   expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
 })
 
+test_that("a claim holds between a UTF-8 session and one in a C locale", {
+  in_c <- function(code) withr::with_locale(c(LC_CTYPE = "C"), code)
+  here <- harnessr:::ag_run_host()
+  # The text of a claim is the folder's name in UTF-8, whoever wrote it.
+  claim <- file.path(withr::local_tempdir(), paste(here, Sys.getpid(), "elsewhere", sep = "_"))
+  old <- harnessr:::ag_state$claims
+  withr::defer(assign("claims", old, envir = harnessr:::ag_state))
+  assign("claims", c(old, basename(claim)), envir = harnessr:::ag_state)
+  name <- "/runs/caf\u00e9"
+  bare <- rawToChar(charToRaw(name))
+  writeBin(c(charToRaw(name), as.raw(10L)), claim)
+  expect_false(harnessr:::ag_run_owner_gone(claim, name))
+  expect_false(in_c(harnessr:::ag_run_owner_gone(claim, bare)))
+  expect_true(in_c(harnessr:::ag_run_owner_gone(claim, paste0(bare, "2"))))
+
+  # The file functions of Windows take no bare name in a C locale.
+  skip_on_os("windows")
+  rd <- file.path(normalizePath(withr::local_tempdir(), winslash = "/"), "caf\u00e9")
+  rd <- rawToChar(charToRaw(rd))
+  dir.create(rd)
+  take <- function() harnessr:::ag_run_claim(rd)
+  first <- take()
+  expect_error(in_c(take()), class = "ag_run_busy")
+  expect_true(file.exists(first))
+  harnessr:::ag_run_release(first)
+  second <- in_c(take())
+  expect_identical(readBin(second, "raw", 4096L), c(charToRaw(rd), as.raw(10L)))
+  expect_error(take(), class = "ag_run_busy")
+  harnessr:::ag_run_release(second)
+  expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
+})
+
 test_that("giving up a claim leaves the claim that another process makes meanwhile", {
   rd <- normalizePath(withr::local_tempdir(), winslash = "/")
   held <- file.path(rd, ".running")
