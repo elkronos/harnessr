@@ -503,7 +503,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   if (default_usd && length(sources) > 1L) {
     gr_msg(sprintf(paste0("This run stops once it has spent %s US dollars in all, the default. ",
                           "Set `max_total_usd` to change that; Inf switches it off."),
-                   format(max_total_usd)))
+                   format(max_total_usd, scientific = FALSE)))
   }
   if (is.null(max_total_calls) && (default_usd || is.null(max_total_usd)) && length(sources) > 1L) {
     # Doubles, not integers: 3L * 1000000000L overflows to NA, and the notice

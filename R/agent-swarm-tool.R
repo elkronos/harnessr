@@ -229,7 +229,7 @@ ag_swarm_configs <- function(config, ids, max_usd) {
     if (usd > max_usd) {
       ag_abort(sprintf(paste("One run may cost %s US dollars (budget.max_usd) and `max_usd` is %s,",
                              "so no run could start. Raise `max_usd` or lower the cap."),
-                       format(usd), format(max_usd)), "gr_bad_setting")
+                       ag_usd_text(usd), ag_usd_text(max_usd)), "gr_bad_setting")
     }
   }
   config[ids]
@@ -560,7 +560,7 @@ print.ag_swarm <- function(x, ...) {
   whole <- if (nrow(x) != attr(x, "tasks") %ag||% nrow(x)) " on the whole swarm" else ""
   cat(sprintf("<ag_swarm> %d of %d task(s) finished, %s\n", sum(done), nrow(x),
               if (is.na(usd)) "cost unknown" else
-                paste0(format(round(usd, 4)), " US dollars spent", whole)))
+                paste0(ag_usd_text(round(usd, 4)), " US dollars spent", whole)))
   plan <- attr(x, "plan")
   if (!is.null(plan)) {
     cat(sprintf("  planner: %s%s\n",

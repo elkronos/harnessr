@@ -704,7 +704,7 @@ exp_spend <- function(x, run_usd = NULL) {
 
 #' An amount for a sentence, never as 1e+05.
 #' @noRd
-exp_usd_text <- function(x) format(x, scientific = FALSE, trim = TRUE)
+exp_usd_text <- function(x, ...) format(x, scientific = FALSE, trim = TRUE, ...)
 
 #' The spending limits of this session that are stricter than the defaults a
 #' new R session starts with, as a list for hr_options(). A limit that was
@@ -933,7 +933,7 @@ print.hr_experiment <- function(x, ...) {
                     sprintf("%d of %d scored solved (%.0f%%)", sum(sc), length(sc),
                             100 * mean(sc))
                   } else "none scored",
-                  format(round(sum(cost$usd[cost$known]), 4)),
+                  exp_usd_text(round(sum(cost$usd[cost$known]), 4)),
                   if (n_unknown) sprintf(", %d run(s) of unknown cost not counted", n_unknown)
                   else ""))
     }
@@ -942,7 +942,7 @@ print.hr_experiment <- function(x, ...) {
   if (is.data.frame(left) && nrow(left)) {
     known <- exp_known_usd(left)
     cat(sprintf("  %d interrupted attempt(s) counted toward the budget: %s US dollars%s\n",
-                nrow(left), format(round(sum(known$usd[known$known]), 4)),
+                nrow(left), exp_usd_text(round(sum(known$usd[known$known]), 4)),
                 if (any(!known$known)) sprintf(", %d of unknown cost", sum(!known$known)) else ""))
   }
   if (identical(attr(x, "stopped"), "budget")) {

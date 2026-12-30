@@ -197,7 +197,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
 #' @export
 print.ag_step_result <- function(x, ...) {
   cat(sprintf("<ag_step_result> %s: %s, %s US dollars\n", x$name, x$status,
-              if (is.na(x$spent_usd)) "unknown" else format(round(x$spent_usd, 4), scientific = FALSE)))
+              if (is.na(x$spent_usd)) "unknown" else ag_usd_text(round(x$spent_usd, 4))))
   if (nzchar(x$text)) cat(strtrim(x$text, 500L), "\n", sep = "")
   if (nzchar(x$patch %ag||% "")) {
     # As bytes: a changed file need not be UTF-8.

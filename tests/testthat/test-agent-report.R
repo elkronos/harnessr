@@ -70,3 +70,21 @@ test_that("an unmasked report shows a patch with bytes that are not UTF-8", {
   expect_true(grepl("caf\ufffd &lt;b&gt;\n+x &lt;- 1", html, fixed = TRUE))
   expect_true(grepl("caf\ufffd &amp; co", html, fixed = TRUE))
 })
+
+test_that("small and large amounts of money are shown in plain digits", {
+  d <- withr::local_tempdir()
+  r <- fake_result("passed", d)
+  r$spent_usd <- 0.00004
+  expect_match(paste(utils::capture.output(print(r)), collapse = "\n"), ", 0.00004 US dollars spent", fixed = TRUE)
+  out <- ag_report(r, file.path(d, "r.html"))
+  expect_match(paste(readLines(out), collapse = "\n"), "<td>0.00004 US dollars</td>", fixed = TRUE)
+  r$spent_usd <- NA_real_
+  r$spent_known_usd <- 0.00002
+  expect_match(paste(utils::capture.output(print(r)), collapse = "\n"), "at least 0.00002 US dollars", fixed = TRUE)
+  # As before for other amounts.
+  r$spent_usd <- 1.5
+  expect_match(paste(utils::capture.output(print(r)), collapse = "\n"), ", 1.50 US dollars spent", fixed = TRUE)
+  cal <- structure(list(experiment = data.frame(arm = "a"), spent_usd = 0.0001, dir = d,
+                        proposals = data.frame()), class = "ag_calibration")
+  expect_match(utils::capture.output(print(cal))[1], "1 arm(s), 0.0001 US dollars spent", fixed = TRUE)
+})

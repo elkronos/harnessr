@@ -258,7 +258,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
            if (!is.null(base) && !is_nonblank(v$hypothesis)) "it states no hypothesis",
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
-                     format(signif(cost, 4)), format(max_usd)))
+                     exp_usd_text(signif(cost, 4)), exp_usd_text(max_usd)))
   out <- list(goal = goal, hypothesis = as_chr1(v$hypothesis, ""), new = arms$new,
               reference = arms$reference, margin = m, p_disc = p_disc, n_tasks = n_tasks,
                  seeds = as.integer(seeds), runs = runs, cost_usd = cost, max_usd = max_usd,
@@ -468,7 +468,8 @@ print.hr_study_design <- function(x, ...) {
   cat(sprintf("<hr_study_design> %s vs %s, margin %s\n  %s\n", x$new$name, x$reference$name,
               format(x$margin), x$hypothesis))
   cat(sprintf("  %d task(s) x %d seed(s) x 2 arms = %.0f runs, up to %s US dollars (budget %s)\n",
-              x$n_tasks, x$seeds, x$runs, format(signif(x$cost_usd, 4)), format(x$max_usd)))
+              x$n_tasks, x$seeds, x$runs, exp_usd_text(signif(x$cost_usd, 4)),
+              exp_usd_text(x$max_usd)))
   if (!is.null(x$set_by)) {
     cat(sprintf("  Size set by %s%s\n", switch(x$set_by,
       formula = "the closed form of hr_n_needed()",

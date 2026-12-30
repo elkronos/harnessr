@@ -73,6 +73,10 @@ ag_plain_numbers <- function(expr) {
   force(expr)
 }
 
+#' An amount of US dollars as text to show: 0.00004, never 4e-05.
+#' @noRd
+ag_usd_text <- function(x, ...) format(x, scientific = FALSE, trim = TRUE, ...)
+
 #' The shared checks of an entry registered with hr_register(): its name,
 #' description and calls. Returns the calls, unique.
 #' @noRd

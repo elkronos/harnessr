@@ -117,7 +117,7 @@ print.hr_proposal <- function(x, ...) {
               x$contrast$reference, format(x$contrast$margin),
               if (isTRUE(x$contrast$cost_test)) ", and cheaper" else ""))
   cat(sprintf("  %s\n  registered %s, at most %s US dollars, %d search task(s) held out\n",
-              x$hypothesis, x$registered_at, format(x$max_usd), length(x$search_tasks)))
+              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd), length(x$search_tasks)))
   if (!is.null(x$n_tasks)) {
     cat(sprintf("  planned on %d held-out task(s)%s\n", x$n_tasks,
                 if (is.null(x$seeds)) "" else sprintf(", %d seed(s) each", x$seeds)))
@@ -446,8 +446,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   spent_all <- sum(usd, na.rm = TRUE)
   if (spent_all > proposal$max_usd + 1e-9) {
     gr_abort(sprintf("The experiment spent %s US dollars%s, more than the %s the proposal allowed.%s",
-                     format(signif(spent_all, 4)), if (all(mine)) "" else " over all its arms",
-                     format(proposal$max_usd),
+                     exp_usd_text(signif(spent_all, 4)), if (all(mine)) "" else " over all its arms",
+                     exp_usd_text(proposal$max_usd),
                      if (all(mine)) "" else paste(" Arms made for another proposal can be left out:",
                                                   "give the rows of this contrast's two arms.")),
              class = c("hr_gate_over_budget", "gr_bad_setting"))

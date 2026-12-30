@@ -2549,10 +2549,10 @@ print.ag_result <- function(x, ...) {
   spent <- suppressWarnings(as.numeric(x$spent_usd %ag||% NA_real_))
   cat(sprintf("  %d steps, %d model calls, %s\n", as.integer(x$steps), as.integer(x$calls),
               if (length(spent) == 1L && !is.na(spent)) {
-                sprintf("%s US dollars spent", format(spent, nsmall = 2))
+                sprintf("%s US dollars spent", ag_usd_text(spent, nsmall = 2))
               } else {
                 sprintf("cost unknown (a model with no registered price; at least %s US dollars)",
-                        format(as.numeric(x$spent_known_usd %ag||% 0), nsmall = 2))
+                        ag_usd_text(as.numeric(x$spent_known_usd %ag||% 0), nsmall = 2))
               }))
   if (length(x$rounds)) {
     cat(sprintf("  test rounds: %s\n", paste(vapply(x$rounds, function(r) r$verdict, ""),

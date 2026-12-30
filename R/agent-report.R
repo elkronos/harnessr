@@ -371,7 +371,7 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Stopped because", r$stop_reason %ag||% ""),
             row("Steps", r$steps), row("Model calls", r$calls),
             row("Spent", if (is.na(r$spent_usd %ag||% NA)) "not known"
-                else sprintf("%s US dollars", format(r$spent_usd, nsmall = 2, decimal.mark = "."))),
+                else sprintf("%s US dollars", ag_usd_text(r$spent_usd, nsmall = 2, decimal.mark = "."))),
             row("Policy denials", r$denials %ag||% 0),
             if (length(r$approvals)) row("Asked for approval", ag_approvals_text(r$approvals)),
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),

@@ -300,7 +300,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   if (spent_failed >= max_usd) {
     ag_abort(sprintf(paste0("Earlier pairing checks that failed in %s spent %s US dollars, ",
                             "which leaves nothing of `max_usd` = %s. Raise `max_usd`."),
-                     dir, format(round(spent_failed, 4)), format(max_usd)),
+                     dir, ag_usd_text(round(spent_failed, 4)), ag_usd_text(max_usd)),
              "ag_pairing_not_run")
   }
   pt <- tasks[seq_len(as.integer(min(pairing_tasks, length(tasks))))]
@@ -333,11 +333,11 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     ag_abort(sprintf(paste0("The pairing check could not run: the budget admitted %d of %d ",
                             "run(s). `max_usd` = %s%s leaves too little for a run%s. Raise ",
                             "`max_usd`, or lower budget.max_usd in `base`."),
-                     length(pt) - length(not_run), length(pt), format(max_usd),
+                     length(pt) - length(not_run), length(pt), ag_usd_text(max_usd),
                      if (spent_failed > 0) sprintf(" (less %s spent by failed checks)",
-                                                   format(round(spent_failed, 4))) else "",
+                                                   ag_usd_text(round(spent_failed, 4))) else "",
                      if (is.null(run_usd)) "" else
-                       sprintf(", which may cost up to %s (budget.max_usd)", format(run_usd))),
+                       sprintf(", which may cost up to %s (budget.max_usd)", ag_usd_text(run_usd))),
              "ag_pairing_not_run")
   }
   # What the experiment's budget counted: interrupted runs too, and a run of
@@ -359,10 +359,10 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
       list(message = sprintf(paste0(
         "The budget admitted no grid run: %s US dollars were left of `max_usd` = %s%s. ",
         "There are no proposals. Raise `max_usd`, or lower budget.max_usd."),
-        format(round(max(left, 0), 4)), format(max_usd),
+        ag_usd_text(round(max(left, 0), 4)), ag_usd_text(max_usd),
         if (is.null(grid_usd)) "" else
           sprintf(" and a run may cost up to %s (the largest budget.max_usd of the arms)",
-                  format(grid_usd))),
+                  ag_usd_text(grid_usd))),
         call = sys.call())))
   }
 
@@ -446,7 +446,7 @@ ag_calibrate_quiet <- function(expr) {
 #' @export
 print.ag_calibration <- function(x, ...) {
   cat(sprintf("<ag_calibration> %d arm(s), %s US dollars spent, in %s\n",
-              length(unique(x$experiment$arm)), format(round(x$spent_usd, 4)), x$dir))
+              length(unique(x$experiment$arm)), ag_usd_text(round(x$spent_usd, 4)), x$dir))
   p <- x$proposals
   if (!nrow(p)) {
     cat("  No proposals: the budget left too little to compare.\n")

@@ -208,11 +208,11 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   hold <- 0
   over_budget <- function(est) {
     kept <- if (hold > 0) {
-      sprintf(" less the %s that `reserve_usd` keeps back", format(hold))
+      sprintf(" less the %s that `reserve_usd` keeps back", exp_usd_text(hold))
     } else ""
     gr_abort(sprintf(paste0("The probe could cost up to %s US dollars at these lengths, above ",
                             "`max_usd` (%s)%s. Raise `max_usd` or give fewer or shorter ",
-                            "`lengths`."), format(signif(est, 3)), format(max_usd), kept),
+                            "`lengths`."), exp_usd_text(signif(est, 3)), exp_usd_text(max_usd), kept),
              class = "hr_probe_over_budget")
   }
   est <- priced(rep(lengths, each = length(depths)))
@@ -276,7 +276,7 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
         gr_abort(sprintf(paste0("A probe request failed, so recall cannot be measured: %s. ",
                                 "Spent %s US dollars so far."),
                          substr(res$error %||% "no reply", 1L, 300L),
-                         format(round(tr$spent_usd %||% 0, 4))), class = "hr_probe_failed")
+                         exp_usd_text(round(tr$spent_usd %||% 0, 4))), class = "hr_probe_failed")
       }
       # A refused request was never answered, so it is neither a hit nor a
       # miss: its row says `NA`, and the length it interrupted is not scored.
@@ -421,8 +421,8 @@ print.hr_window_probe <- function(x, ...) {
     cat(sprintf("  Stored as the effective window of '%s', the entry this model uses.\n",
                 stored_as))
   }
-  cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4), decimal.mark = "."),
-              format(signif(x$estimate_usd, 3), decimal.mark = ".")))
+  cat(sprintf("  Spent %s US dollars (estimate %s).\n", exp_usd_text(round(x$spent_usd, 4), decimal.mark = "."),
+              exp_usd_text(signif(x$estimate_usd, 3), decimal.mark = ".")))
   invisible(x)
 }
 

@@ -212,7 +212,7 @@ print.ag_task_review <- function(x, ...) {
     cat(sprintf(", %d with model findings, %s",
                 sum(nzchar(r$model_findings) & !is.na(r$model_findings)),
                 if (is.na(x$spent_usd)) "cost unknown (a model with no registered price)" else
-                  sprintf("%s US dollars spent", format(signif(x$spent_usd, 3)))))
+                  sprintf("%s US dollars spent", ag_usd_text(signif(x$spent_usd, 3)))))
   }
   cat("\n")
   if (isTRUE(x$stopped)) {

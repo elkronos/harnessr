@@ -303,7 +303,7 @@ gr_route_calibrate <- function(set, root, client, dir,
       "max_calls = %s and run_usd = %s). They are left out of the accuracy and counted in ",
       "`stopped`, and %s. Raise `max_calls` or `run_usd` and calibrate again with a new `dir`."),
       sum(halted$stopped), halted$route[1], halted$bucket[1], format(max_calls),
-      format(run_usd),
+      format(run_usd, scientific = FALSE),
       if (is.na(proposal$stopped_at)) "the proposal was decided below the buckets they are in"
       else sprintf("the proposal stops before %s, where the routes were not compared in full",
                    proposal$stopped_at)),

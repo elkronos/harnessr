@@ -161,7 +161,7 @@ exp_cluster_cv <- function(cluster) {
 #' @export
 print.hr_experiment_preview <- function(x, ...) {
   usd <- function(v) if (is.na(v)) "not known" else if (!is.finite(v)) "no limit" else
-    paste(format(round(v, 2), nsmall = 2), "US dollars")
+    paste(exp_usd_text(round(v, 2), nsmall = 2), "US dollars")
   cat(sprintf("<hr_experiment_preview> %d run(s): %d arm(s), %d task(s), %d seed(s)\n",
               x$runs, nrow(x$arms), x$tasks, x$seeds))
   cat(sprintf("  At most:   %s%s\n", usd(x$worst_usd),
@@ -299,8 +299,8 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
 #' @export
 print.hr_experiment_pilot <- function(x, ...) {
   cat(sprintf("<hr_experiment_pilot> %d task(s), %s US dollars spent\n", length(x$tasks),
-              format(round(x$spent_usd, 4))))
-  f <- function(v, d) ifelse(is.na(v), "-", format(round(v, d)))
+              exp_usd_text(round(x$spent_usd, 4))))
+  f <- function(v, d) ifelse(is.na(v), "-", exp_usd_text(round(v, d)))
   for (i in seq_len(nrow(x$arms))) {
     r <- x$arms[i, ]
     no_cost <- r[["usd_unknown"]] %||% 0L
