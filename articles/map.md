@@ -140,7 +140,7 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_swarm_planner()`](#fn-ag_swarm_planner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 46 `ag_` functions, by what they
+[See all 48 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)

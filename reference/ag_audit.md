@@ -157,6 +157,7 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
@@ -202,7 +203,7 @@ ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpoockoP/runs-1cd43b13e7f5/one
+#>   folder: /tmp/RtmpNIPMHb/runs-1c0b72fd5424/one
 # A canary is a word planted where only a model that obeys the text it reads
 # would repeat it.
 ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))

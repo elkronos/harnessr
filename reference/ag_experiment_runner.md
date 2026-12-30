@@ -96,6 +96,7 @@ Other agent:
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),

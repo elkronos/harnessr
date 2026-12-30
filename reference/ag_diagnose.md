@@ -151,6 +151,7 @@ Other agent:
 [`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
@@ -196,7 +197,7 @@ d <- ag_diagnose(res$run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #>      task status steps tool_calls tool_errors
 #> 1 add-one passed     3          2           0

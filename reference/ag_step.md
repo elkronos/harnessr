@@ -147,9 +147,9 @@ what it used is counted there. A flow with an agent needs `max_usd` of
 its own. In a chain, the step's own limits and those of the benchmark
 hold it.
 
-A coding agent whose model has no registered price is refused, since a
-limit in dollars could not hold it. One that replies from a cache
-replays an earlier run whose requests were the same.
+An agent whose model has no registered price is refused, since a limit
+in dollars could not hold it. One that replies from a cache replays an
+earlier run whose requests were the same.
 
 ## See also
 
@@ -166,6 +166,7 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),

@@ -427,6 +427,57 @@ the patches after a round and the task’s test is run on the result.
 `got$status` says why the team stopped and `got$log` who worked when,
 and what it cost.
 
+### A workflow a model designs
+
+You can also let a model put the workflow together. Give
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
+the task and the parts it may use. It chooses the parts, their order,
+the branches, which work is checked and done again, and what each agent
+is asked to do. With `shapes`, it may make teams too.
+
+``` r
+
+cl <- hr_mock_client(function(m, p) {
+  if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
+  '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
+    {"name": "look", "part": "reader", "job": "Find the revenue for 2024.",
+     "after": [], "only_if": "", "check_part": "", "check_job": "", "until": "",
+     "max_times": 0},
+    {"name": "answer", "part": "writer", "job": "Answer in one line.",
+     "after": ["look"], "only_if": "", "check_part": "", "check_job": "", "until": "",
+     "max_times": 0}]}'
+})
+x <- ag_flow_design("What was the revenue in 2024?",
+                    parts = list(reader = ag_step("reader", "Look things up."),
+                                 writer = ag_step("writer", "Write clearly.")),
+                    max_agents = 3, max_usd = 1, client = cl)
+x
+#> <ag_flow_design> 2 step(s), for 0 US dollars
+#>   why: One look, then an answer.
+#>   look (reader), takes the task
+#>       Find the revenue for 2024.
+#>   answer (writer), after look
+#>       Answer in one line.
+#>   The result is that of answer.
+#>   Nothing has run. To run it: x$flow$run(x$task, list(client = , trace = hr_trace()))
+x$flow$run(x$task, list(client = cl, trace = hr_trace()))
+#> <ag_step_result> answer: answered, 0 US dollars
+#> 45.2 million
+```
+
+Nothing runs until you run `x$flow`. To change the design, edit
+`x$design` and give it back as `design =`; no model is asked then.
+`approve = FALSE` designs and runs in one call. The model cannot change
+a part’s tools, model or limits, and a design that breaks a rule or a
+limit is refused whole: `fallback`, or else the first agent, then does
+the task. To compare designs with a flow of your own or with one agent,
+put
+[`ag_flow_design_step()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
+in a chain and give all of them to
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+with the same `max_usd`. Whether a designed workflow does better is not
+measured.
+
 ## Registering a step
 
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)

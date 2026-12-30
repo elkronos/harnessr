@@ -1476,6 +1476,10 @@ a task from a file or a script. See
   : An agent as a step
 - [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md)
   : Agents that work together
+- [`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
+  [`ag_flow_design_step()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
+  [`print(`*`<ag_flow_design>`*`)`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
+  : Let a model design a workflow
 - [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
   [`print(`*`<ag_swarm_combined>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
   : Check that the patches of a swarm work together

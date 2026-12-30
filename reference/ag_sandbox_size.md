@@ -102,6 +102,7 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
@@ -142,5 +143,5 @@ source(system.file("examples", "scripted-run.R", package = "harnessr"), local = 
 # measures memory and can suggest a size.
 ag_sandbox_size(task, sandbox = "copy")$runs
 #>      task repeat_n status seconds memory_mb   oom
-#> 1 add-one        1 failed   0.545        NA FALSE
+#> 1 add-one        1 failed   0.824        NA FALSE
 ```

@@ -121,6 +121,7 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
 [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md),
@@ -164,6 +165,6 @@ writeLines("test_that('g doubles', expect_equal(g(2), 4))",
 git("add", "-A")
 git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
 ag_mine_tasks(repo, "mine")
-#> <ag_task_set> mine, version 5dc7606b206d, 1 task(s)
-#>   cc34ec55f52              Add g(), which doubles its argument Make this change in the 
+#> <ag_task_set> mine, version d412b202914c, 1 task(s)
+#>   cb7135250a8              Add g(), which doubles its argument Make this change in the 
 ```

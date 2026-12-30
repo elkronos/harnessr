@@ -169,6 +169,7 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
+[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
 [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
@@ -221,6 +222,6 @@ ag_swarm(tasks, client, dir = tempfile("swarm-"), max_usd = 6)
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    comment: no change was made
 #>   submitted    readme: no change was made
-#>   folder: /tmp/RtmpoockoP/swarm-1cd473fde432
+#>   folder: /tmp/RtmpNIPMHb/swarm-1c0b4af2bce8
 unlink(repo, recursive = TRUE)
 ```

@@ -174,10 +174,11 @@
 <td>
 <code>ubuntu-latest (R release)</code>, <code>ubuntu-latest (R oldrel-1)</code>
 </td>
-<td>Runs <code>R CMD check</code> with hard dependencies and fails on warnings</td>
+<td>
+<code>R CMD check</code> in parts, with hard dependencies</td>
 </tr><tr><td><code>R-CMD-check-macos.yaml</code></td>
 <td><code>macOS (R release)</code></td>
-<td>Runs the same package check on an Intel Mac</td>
+<td>Runs the same package check, in the same parts, on an Intel Mac</td>
 </tr><tr><td><code>tests.yaml</code></td>
 <td>
 <code>tests</code>, <code>container</code>
@@ -207,13 +208,53 @@
 <td><code>image</code></td>
 <td>builds the coding agent’s container image and runs the container tests in it, only when the pull request changes the image or the sandbox (the list is in the workflow); also weekly and by hand</td>
 </tr></tbody></table><p>The SQLite and PDF job starts a disposable PostgreSQL cluster with <code>pg_virtualenv</code> and installs English OCR data. To run the same checks on Debian or Ubuntu with PostgreSQL and the listed R packages installed, use <code>NOT_CRAN=true HARNESSR_TEST_POSTGRES=postgres pg_virtualenv Rscript dev/ci/run-tests-no-skip.R --needs=RSQLite,DBI,RPostgres,pdftools,magick,tesseract</code>. The database test creates and drops its own schema. Use a test database.</p>
-<p>For an early failure, open the failed <code>source</code> job. Its log names the test file or guide. The required <code>tests</code> check waits for all four source groups and the guides. The container check runs independently. Each package check still runs its own suite and rebuilds the guides. It runs the same test files as <code>test_check()</code> in one process per core, through <code>dev/ci/parallel-tests.R</code>, and those with a time limit afterwards, alone; without <code>HARNESSR_TEST_RUNNER</code> set, <code>tests/testthat.R</code> runs them in one session, and on CRAN only those in <code>tests/cran-tests.txt</code>, which must fit CRAN’s time limit and use every exported function. Three guides (<code>compare</code>, <code>evaluate</code>, <code>experiments</code>) are rebuilt there without running their code; <code>R CMD build</code> always runs it.</p>
-<p>The six CRAN checks also run every Monday at 05:17 UTC. Each Mac check runs in its own workflow so GitHub can retry a lost machine without waiting for another job. Macs start on Intel and use Apple silicon on even attempts. The regular Mac check uses two test processes and allows 180 minutes. Each Mac CRAN check allows 150 minutes.</p>
-<p><code>retry-macos.yaml</code> covers the package checks on macOS, Windows and Linux. It retries failed or cancelled jobs when GitHub reports that it could not assign a runner or lost contact during an unfinished step. The regular Mac check also retries network failures during setup. A completed package failure or a manual cancellation stops recovery. The retry workflow reads GitHub metadata and never checks out pull request code.</p>
+<p>For an early failure, open the failed <code>source</code> job. Its log names the test file or guide. The required <code>tests</code> check waits for all four source groups and the guides. The container check runs independently.</p>
+<p>Each package check runs in parts, through <code>package-check.yaml</code>:</p>
+<ul><li>
+<code>package</code> builds the source package with its guides, then runs <code>R CMD check</code> on it without the tests and the second build of the guides.</li>
+<li>
+<code>guides</code> takes that source package and runs <code>R CMD check</code> with the second build of the guides, the tests that read the installed guides and, alone, the tests with a time limit.</li>
+<li>
+<code>tests (1 of 3)</code> and so on run <code>R CMD check</code> with a share of the other test files: three shares on macOS, two on Windows, one on Linux.</li>
+</ul><p>Warnings fail every part. The required check, such as <code>macOS (R release)</code>, is a short job after them that fails unless every part passed. The parts are called <code>macOS (R release) parts / package</code> and so on, and <code>retry-macos.yaml</code> relies on those names. <code>part_files()</code> in <code>dev/ci/test-groups.R</code> says which part a test file is in; a new file needs no entry anywhere.</p>
+<p>A part runs its test files in one process per core, through <code>dev/ci/parallel-tests.R</code>. Together the parts run the same files as <code>test_check()</code>. Without <code>HARNESSR_TEST_RUNNER</code> set, <code>tests/testthat.R</code> runs them in one session, and on CRAN only those in <code>tests/cran-tests.txt</code>, which must fit CRAN’s time limit and use every exported function. Three guides (<code>compare</code>, <code>evaluate</code>, <code>experiments</code>) are rebuilt there without running their code; <code>R CMD build</code> always runs it.</p>
+<p>The six CRAN checks also run every Monday at 05:17 UTC. Each Mac check runs in its own workflow so GitHub can retry a lost machine without waiting for another job. Macs start on Intel and use Apple silicon on even attempts. The regular Mac check uses two test processes on each machine. Each part of it allows 60 minutes, and each Mac CRAN check 150.</p>
+<p><code>retry-macos.yaml</code> covers the package checks on macOS, Windows and Linux. It retries failed or cancelled jobs when GitHub reports that it could not assign a runner or lost contact during an unfinished step. The regular Mac check also retries network failures during setup. A completed package failure or a manual cancellation stops recovery. When a part of a check is lost, the job that requires every part fails too, and is looked past. The retry workflow reads GitHub metadata and never checks out pull request code.</p>
 <p>GitHub can show a failure until a new attempt succeeds. A completion event starts recovery for the first four attempts. Twice an hour a scheduled check also looks for missed events and longer outages on the current default branch commit. It checks the latest run of each workflow and stops after ten attempts. A prolonged outage still needs a working runner to certify the build.</p>
 <p>The branch must be up to date with main before merging. Its 21 required GitHub Actions checks include all six CRAN jobs and all five regular package checks across Linux, macOS and Windows. Run <code>Rscript dev/ci/check-package-workflows.R</code> with <code>yaml</code> installed to verify the platform settings and shared check.</p>
 <p>After installing the current source, run <code>Rscript dev/ci/test-groups.R 2 4</code> from the repository root to repeat group 2 of 4. Set <code>NOT_CRAN=true</code> to include the offline tests that skip on CRAN. To check the grouping and the final result for a missing or failed job, run <code>Rscript dev/ci/check-test-groups.R</code> with <code>yaml</code> and <code>testthat</code> installed.</p>
 <p>The runner discovers test files on each run. It uses the durations in <code>dev/ci/test-times.csv</code> to balance the groups. A new file gets the median duration until someone updates the timings. When the jobs drift apart, compare the file timestamps in the source job logs and update the weights in seconds. Keep tests that exercise shared state in the same group.</p>
+<div class="section level4">
+<h4 id="how-long-the-checks-may-take">How long the checks may take<a class="anchor" aria-label="anchor" href="#how-long-the-checks-may-take"></a></h4>
+<p>No job should take more than about 35 minutes. When one drifts past that, divide it further or make its tests faster. Do not raise its <code>timeout-minutes</code>, and do not drop a test or a check to get there. A merge waits for the slowest job, a push starts all of them again, and when GitHub loses a machine, as it does with a Mac now and then, everything that job had done is lost.</p>
+<table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Job</th>
+<th>Minutes</th>
+</tr></thead><tbody><tr><td>macOS, each part</td>
+<td>20 to 35, expected; up to 45 for <code>package</code> on a slow machine</td>
+</tr><tr><td>Windows, each part</td>
+<td>20 to 35, expected</td>
+</tr><tr><td>Linux and R 4.1, each part</td>
+<td>15 to 30, expected</td>
+</tr><tr><td>
+<code>source</code> groups and guides</td>
+<td>6 to 19</td>
+</tr><tr><td>
+<code>as CRAN</code> on macOS</td>
+<td>45 to 70: over the limit</td>
+</tr><tr><td>
+<code>as CRAN</code> on Windows</td>
+<td>30 to 50: over the limit</td>
+</tr></tbody></table><p>The expected times come from the logs of the undivided jobs; replace them once the parts have run. The CRAN checks are over because each still runs in one piece, the way CRAN checks a package: the guides are built twice in one job, and the tests run in one process.</p>
+<p>Plan with these limits:</p>
+<ul><li>GitHub runs about five Macs at once on this plan. One pull request uses all five: the two CRAN checks, two shares of the tests, and <code>package</code> or then <code>guides</code>. Another Mac job would wait for one of them.</li>
+<li>Main asks for its checks by their exact names, so a job that is divided needs a last job with the old name that requires every part.</li>
+<li>
+<code>check-package-workflows.R</code> refuses a part that allows more than 60 minutes.</li>
+</ul><p>For a change, this means:</p>
+<ul><li>Send related changes through one round of checks together, rather than as a chain of pull requests that each need a round.</li>
+<li>Run <code>dev/ci/before-push.R</code> and the whole suite before the push. When a round fails, read every failed job and fix them all in one push.</li>
+<li>Give a slow new test a smaller input. If it must be slow, add a share.</li>
+</ul><p>The run’s page on GitHub shows the time of each job. The end of a part’s log says how long its slowest group and its files with time limits took. To see one file’s time, compare the timestamps of the file summaries in a <code>source</code> job’s log, and put the seconds in <code>dev/ci/test-times.csv</code>. Shares and groups are balanced by that file.</p>
 <p>Two more workflows never run on pull requests. <code>ellmer-devel.yaml</code> runs weekly and by hand: it installs ellmer from its GitHub repository and runs every test file that exercises <code><a href="reference/hr_ellmer_client.html">hr_ellmer_client()</a></code>. <code>validation.yaml</code> runs nightly and by hand: it simulates clustered benchmarks to check the coverage of <code><a href="reference/hr_report.html">hr_report()</a></code>’s intervals (<code>dev/sim-coverage.R</code>) and checks <code><a href="reference/hr_mdd.html">hr_mdd()</a></code> against a power simulation (<code>dev/sim-power.R</code>), 2000 replicates each, and keeps the tables as an artifact.</p>
 <p>No workflow needs a repository secret. <code>OPENAI_API_KEY</code> is empty, or a dummy value for the README blocks, so a real key cannot change a result.</p>
 <p>The <code>dashes</code> step fails when a pull request adds a line with an em dash, an en dash or a double hyphen between spaces. It reads <code>R/</code>, <code>man/</code>, <code>vignettes/</code>, <code>inst/</code> (not <code>inst/extdata/</code>), <code>dev/</code>, <code>.github/</code>, the top-level Markdown files, <code>DESCRIPTION</code> and <code>_pkgdown.yml</code>, and leaves <code>tests/</code> alone. It prints each line with its file and line number. Rewrite the sentence: split it, use a colon before an explanation or a list, or put a short aside in commas or parentheses. Prompt text sent to a model keeps its double hyphens, since changing it would change requests and cache keys; those lines are listed in <code>tests/testthat/fixtures/boundary/dash-allowed.csv</code>. The list also holds the name of the <code>dashes</code> step in <code>.github/workflows/pr-checks.yaml</code>, which quotes the mark it checks for. That list may only shrink, so a row added to it fails the <code>tests</code> step until the pull request carries the label <code>tests-reviewed</code>.</p>
@@ -221,6 +262,7 @@
 <p>On every push to <code>main</code>, <code>verify-main.yaml</code> checks the previous tip, merged pull request and Git tree. Each required result must come from the expected GitHub Actions workflow for that pull request, base and head, and must have passed before merge. The run summary links to the evidence. If any proof is missing, including when the API is unavailable, all seven source and package workflows run on the pushed commit. The Monday CRAN runs always use fresh workers. Run <code>python3 dev/ci/check-merge.py</code> to test the decision.</p>
 <p>The <code>pkgdown.yaml</code> workflow builds and publishes the site from the newest push to <code>main</code>. Only a run on <code>main</code> publishes: a release does not start <code>pkgdown.yaml</code>, and a run by hand on another branch builds the site without publishing it. Each publish replaces everything on <code>gh-pages</code>.</p>
 <p><code>pr-checks.yaml</code> used to run five checks: <code>no weakened tests</code>, <code>no unreviewed dependencies</code>, <code>lint changed R files</code>, <code>no unreviewed export removals</code> and <code>no attribution in commit messages</code>. Four of them are now steps of <code>pull request checks</code>, and <code>lint changed R files</code> comes from <code>pr-lint.yaml</code>. A branch rule or ruleset that requires the old names needs updating. Do not require <code>pkgdown</code> or <code>image</code>: a pull request that changes none of their files never starts them, and a required check that never starts stays pending.</p>
+</div>
 </div>
 <div class="section level3">
 <h3 id="what-must-stay-true">What must stay true<a class="anchor" aria-label="anchor" href="#what-must-stay-true"></a></h3>
@@ -260,6 +302,7 @@
 <li>An agent loop with limits on calls, cost, tokens, steps and time, on by default. A person may switch a limit off on purpose, with an explicit argument; no profile, overlay, model or default may, and a limit switched off is recorded in run.json, the decision log and the report.</li>
 <li>Several runs at once, on separate tasks or on parts of one, each in its own sandbox, under one budget that no model may change. A person divides the work. A model may divide a task, and choose how many agents work on it, only when a person turns that on and sets the most it may use (<code><a href="reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>). No run starts another, and no model merges patches. In a flow a person wired (<code><a href="reference/hr_flow.html">hr_flow()</a></code> with <code><a href="reference/ag_step.html">ag_step()</a></code>), the harness gives an agent what the steps before it returned, as data, within one budget.</li>
 <li>Agents that send each other messages, only in a team a person made (<code><a href="reference/ag_team.html">ag_team()</a></code>). The person names the agents, who may send to whom, the most rounds and the budget. The harness carries each message as data, marked with its sender, and withholds one that holds a credential. This was “no model passes messages between runs” until a person asked for teams; the evidence is in <code>dev/design/memory-tools-flow-index.md</code>.</li>
+<li>A model designing a workflow from parts a person listed, only when that person calls <code><a href="reference/ag_flow_design.html">ag_flow_design()</a></code> or uses <code><a href="reference/ag_flow_design.html">ag_flow_design_step()</a></code>. It answers with data, which passes the checks of a flow made by hand. It cannot change a part, or go above the agents, steps, loops, rounds and cost the person set. The person sees the design first unless they turn that off.</li>
 <li>Notes kept between runs (<code><a href="reference/ag_notes.html">ag_notes()</a></code>), one short fact each, which a run looks up through its read-only knowledge tools and never has added to its instructions. A person turns them on and accepts them, or turns on a rule that does. An experiment refuses notes made from a task it scores.</li>
 </ul><p>These rules still bind it, as they bind every layer:</p>
 <ul><li>No model may register modules, or change evaluation sets, references, gates, budgets, ledgers, tests or graders.</li>

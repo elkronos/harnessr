@@ -77,6 +77,8 @@
 <li>
 <code><a href="../reference/ag_team.html">ag_team()</a></code> lets agents from <code><a href="../reference/ag_step.html">ag_step()</a></code> work together by sending messages, in rounds, within one budget: a lead with subagents, peers who all hear each other, or a network with the links you give. Git merges the patches of its coding agents and the harness tests the result. A team is a step, so it can go in a flow and be compared with one agent.</li>
 <li>
+<code><a href="../reference/ag_flow_design.html">ag_flow_design()</a></code> lets a model put a workflow together from parts you give: which parts, in what order, with which branches, loops and teams, and what each agent is asked to do. You see the design before anything runs. It cannot change a part’s tools or limits, and one that breaks a rule is refused whole. <code><a href="../reference/ag_flow_design.html">ag_flow_design_step()</a></code> designs for each item of a benchmark.</li>
+<li>
 <code>ag_step(start = "patch")</code> lets a coding agent start with the patch of the step before it applied. A repair that starts over goes back to that patch too.</li>
 <li>
 <code><a href="../reference/ag_step.html">ag_step()</a></code> makes an agent a step of a flow or a chain, with its own job, model, tools and limits: one that answers, one with read-only tools, or a coding agent in its own sandbox. What it spends counts toward the flow’s <code>max_usd</code>, which a flow with an agent needs.</li>

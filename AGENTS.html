@@ -93,6 +93,7 @@
 <li>Before every push: follow <code>dev/skills/before-push/SKILL.md</code>. It runs <code>Rscript dev/ci/before-push.R origin/main HEAD</code>, and a hook (<code>git config core.hooksPath dev/hooks</code>) refuses a commit that has not passed. A new kind of CI failure is added to its list with the fix.</li>
 <li>Stack the next pull request on one still being checked; do not wait. Its base is the lower one’s branch, and <code>dev/ci/stack-update.sh</code> brings main in once that has merged. The skill has the steps.</li>
 <li>After every merge to main, and before any other guess about a check that failed or did not start: <code>sh dev/ci/open-prs.sh &lt;owner/repo&gt;</code>, then update each pull request it lists. GitHub does not check one that conflicts with main.</li>
+<li>Keep every job on GitHub to about 35 minutes: divide a slower one, and never raise its limit or drop a check. CONTRIBUTING.md, “How long the checks may take”.</li>
 <li>Help pages: roxygen2 7.3.2, the version in DESCRIPTION. A newer roxygen rewrites every page; use 7.3.2.</li>
 <li>After an export changes: <code>Rscript dev/record-golden.R</code> (the API record) and <code>Rscript dev/record-layers.R</code> (the layer map). Read the diff: an existing export’s record may only gain, never lose.</li>
 </ul></div>
