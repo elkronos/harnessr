@@ -656,3 +656,39 @@ test_that("search leaves out a name that leaves the workspace through a link and
   expect_identical(as.character(files), "R/a.R")
   expect_identical(attr(files, "outside"), "a")
 })
+
+test_that("an argument may be of any of the types its schema lists", {
+  parse <- function(json, type, required = FALSE) {
+    tool <- list(name = "t", parameters = list(type = "object", properties = list(a = list(type = type))))
+    if (required) tool$parameters$required <- list("a")
+    harnessr:::ag_parse_args(json, tool)
+  }
+  text <- list("string", "null")
+  expect_identical(parse('{"a": "x"}', text)$a, "x")
+  expect_identical(parse('{"a": 2}', c("string", "integer"))$a, 2L)
+  expect_identical(parse('{"a": null}', text), stats::setNames(list(), character(0)))
+  expect_identical(parse('{"a": null}', text, required = TRUE), list(a = NULL))
+  no <- parse('{"a": 1.5}', list("string", "integer"))
+  expect_identical(no$kind, "bad_args")
+  expect_match(no$text, "`a` must be a JSON string or integer", fixed = TRUE)
+  # One type is checked as before, null for a required argument among it.
+  expect_identical(parse('{"a": null}', "string", required = TRUE)$kind, "bad_args")
+  expect_identical(parse('{"a": 1}', "string")$kind, "bad_args")
+  expect_identical(parse('{"a": [1]}', "array")$a, list(1L))
+})
+
+test_that("a tool with a nullable argument answers and does not end the run", {
+  skip_if_no_git()
+  tool <- hr_tool("nullable_look", "Looks.", list(type = "object",
+                                                  properties = list(a = list(type = list("string", "null")))))
+  hr_register("tool", "nullable_look", function(args, ctx) list(text = paste("got", args$a)), tool = tool)
+  withr::defer({
+    reg <- harnessr:::ag_state$tools
+    reg[["nullable_look"]] <- NULL
+    assign("tools", reg, envir = harnessr:::ag_state)
+  })
+  ctx <- tool_ctx()
+  ctx$tools <- c(ctx$tools, list(tool))
+  o <- harnessr:::ag_tool_run(list(id = "x", name = "nullable_look", arguments = '{"a": "x"}'), ctx)
+  expect_identical(o$text, "got x")
+})

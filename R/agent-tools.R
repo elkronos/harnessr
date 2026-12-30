@@ -730,15 +730,19 @@ ag_parse_args <- function(json, tool) {
   # A null for an argument that may be left out means it was left out.
   args <- args[!(vapply(args, is.null, NA) & !names(args) %in% required)]
   for (nm in names(args)) {
-    type <- props[[nm]]$type %ag||% "string"
+    # A schema may give one type or a list of them.
+    types <- as.character(unlist(props[[nm]]$type %ag||% "string"))
     v <- args[[nm]]
-    ok <- switch(type,
+    fits <- function(type) switch(type,
       string = is.character(v) && length(v) == 1L,
       integer = is.numeric(v) && length(v) == 1L && !is.na(v) && v == round(v),
       number = is.numeric(v) && length(v) == 1L && !is.na(v),
       boolean = is.logical(v) && length(v) == 1L && !is.na(v),
+      null = is.null(v),
       TRUE)
-    if (!ok) return(bad(sprintf("`%s` must be a JSON %s.", nm, type)))
+    if (length(types) && !any(vapply(types, fits, NA))) {
+      return(bad(sprintf("`%s` must be a JSON %s.", nm, paste(types, collapse = " or "))))
+    }
   }
   args
 }
