@@ -96,9 +96,12 @@ hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_token
     if (real %in% seen) next
     seen <- c(seen, real)
     raw <- readBin(real, "raw", file.size(real))
-    txt <- rawToChar(raw)
+    # rawToChar() drops NUL bytes at the end and stops at any other, as in UTF-16.
+    text_end <- max(0L, which(raw != as.raw(0L)))
+    nul <- any(raw[seq_len(text_end)] == as.raw(0L))
+    txt <- if (nul) "" else rawToChar(raw)
     Encoding(txt) <- "UTF-8"
-    if (!validUTF8(txt)) {
+    if (nul || !validUTF8(txt)) {
       gr_abort(sprintf("Instruction file '%s' is not valid UTF-8.", f),
                class = "hr_bad_instructions")
     }

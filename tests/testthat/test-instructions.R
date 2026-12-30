@@ -137,3 +137,17 @@ test_that("a horizontal rule is not a constraint", {
                                         "***", "  * *\t*  ", "- * is a star"),
                    c("Never a", "yes, it is", "* is a star"))
 })
+
+test_that("an instruction file with a NUL byte is refused by name", {
+  root <- withr::local_tempdir()
+  file <- file.path(root, "CLAUDE.md")
+  writeBin(as.raw(c(0xff, 0xfe, 0x61, 0x00, 0x62, 0x00)), file)
+  expect_error(hr_instructions(root), "'CLAUDE.md' is not valid UTF-8", class = "hr_bad_instructions")
+  writeBin(as.raw(c(0x61, 0x00, 0x62)), file)
+  expect_error(hr_instructions(root), "'CLAUDE.md' is not valid UTF-8", class = "hr_bad_instructions")
+  # NUL bytes at the end only are padding, and an empty file is one.
+  writeBin(as.raw(c(0x61, 0x62, 0x00, 0x00)), file)
+  expect_match(hr_instructions(root)$text, "ab$")
+  writeBin(raw(), file)
+  expect_identical(nrow(hr_instructions(root)$files), 1L)
+})
