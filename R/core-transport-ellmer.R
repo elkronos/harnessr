@@ -785,7 +785,7 @@ ellmer_type <- function(schema, null_in_enum = FALSE) {
       object = {
         props <- p$properties
         if (!is.list(props) || !length(props) || is.null(names(props))) return(NULL)
-        need <- as.character(unlist(p$required %||% names(props), use.names = FALSE))
+        need <- as.character(unlist(p$required, use.names = FALSE))
         fields <- list()
         for (nm in names(props)) {
           ty <- convert(props[[nm]], nm %in% need)

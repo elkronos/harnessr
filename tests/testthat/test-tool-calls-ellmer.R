@@ -72,3 +72,12 @@ test_that("limits an ellmer type cannot carry go into the field's description", 
   one <- ellmer_type_standin(list(type = "object", properties = list(n = list(type = "number", enum = 2))))
   expect_match(one$args$n$args$description, '{"enum":[2]}', fixed = TRUE)
 })
+
+test_that("a schema that names no required field gives an ellmer type of optional fields", {
+  props <- list(a = list(type = "string"), b = list(type = "integer"))
+  need <- function(schema) vapply(ellmer_type_standin(schema)$args[c("a", "b")],
+                                  function(f) f$args$required, logical(1))
+  expect_identical(need(list(type = "object", properties = props)), c(a = FALSE, b = FALSE))
+  expect_identical(need(list(type = "object", properties = props, required = list("b"))),
+                   c(a = FALSE, b = TRUE))
+})
