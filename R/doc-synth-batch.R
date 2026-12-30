@@ -338,6 +338,9 @@
 #'       nothing partial.}
 #'     \item{`section_studies`}{The studies each section was shown:
 #'       `section`, `study`. [gr_recheck()] reads it.}
+#'     \item{`section_refused`}{Present when a section cited a study it was not
+#'       given and the marker was left: `section`, `study`. [gr_recheck()]
+#'       leaves those markers too.}
 #'     \item{`closing`,`style`,`figure_bands`,`bib_columns`}{The closing
 #'       section, the `style` and `figure_bands` given, and the bibliographic
 #'       columns the run used, which [gr_recheck()] reads.}
@@ -957,6 +960,10 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # A reference list that was asked for and is empty, since the text cites
   # nobody: gr_recheck() cannot tell it from one that was not wanted.
   if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
+  # `section_studies` cannot say that a batch cited a study only another batch
+  # of its section was shown, and gr_recheck() rendered that citation.
+  refused <- section_studies_table(rows, "unsupplied")
+  if (nrow(refused)) out$section_refused <- refused
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace

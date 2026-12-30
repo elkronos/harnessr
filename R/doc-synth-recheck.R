@@ -26,11 +26,12 @@ synth_uncited <- function(used, cited, section_studies) {
              stringsAsFactors = FALSE)
 }
 
-#' The studies each section was shown, long: `section`, `study`.
+#' The studies each section was shown, long: `section`, `study`; or with
+#' `field = "unsupplied"`, those whose markers it was left with.
 #' @noRd
-section_studies_table <- function(rows) {
+section_studies_table <- function(rows, field = "shown") {
   parts <- lapply(rows, function(r) {
-    s <- as.integer(r$shown %||% integer(0))
+    s <- as.integer(r[[field]] %||% integer(0))
     if (!length(s)) return(NULL)
     data.frame(section = r$row$section[1], study = sort(unique(s)), stringsAsFactors = FALSE)
   })
@@ -160,7 +161,11 @@ clause_points <- function(clauses, claim) {
 #' The checks are those of `gr_synthesise()`. A marker naming a row that
 #' does not exist, or a study the section under whose heading it stands was
 #' not shown, is left as a marker and counted; one the check cannot read is
-#' counted. `gr_recheck()` warns about each (`gr_recheck_citations`). A heading the
+#' counted. `gr_recheck()` warns about each (`gr_recheck_citations`). So is a
+#' study that `gr_synthesise()` left as a marker in that section because the
+#' batch of studies being written from did not hold it (`$section_refused`): a
+#' citation of it written into the same section by hand stays a marker too, as
+#' the two cannot be told apart. A heading the
 #' write-up did not have is checked against every study any section was
 #' shown. A study cited honestly under one heading keeps its rendered
 #' citation and its reference even where another heading cites it without
@@ -217,6 +222,9 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   style <- x$cite_style
   sec_st <- x$section_studies
   shown_all <- if (is.data.frame(sec_st)) unique(sec_st$study) else used$study
+  # The citations gr_synthesise() left as markers, by section. Absent when there
+  # were none, and from a synthesis saved before they were kept.
+  refused <- x[["section_refused", exact = TRUE]]
 
   cited <- cited_ids(text_marked, word)
   unknown <- sort(setdiff(cited, used$study))
@@ -239,7 +247,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
     shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
       sec_st$study[sec_st$section == head] else shown_all
     here <- intersect(cited_ids(piece, word), used$study)
-    leave <- setdiff(here, shown)
+    leave <- union(setdiff(here, shown), intersect(here, refused$study[refused$section %in% head]))
     unsupplied <<- c(unsupplied, leave)
     ok <<- c(ok, setdiff(here, leave))
     render_citations(piece, used, keys, style, leave = leave)
