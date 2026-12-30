@@ -106,10 +106,11 @@
                      "dose", "section", "annex", "box", "point", "item", "criterion")
 
 #' Marks that may close after a full stop and before the space: the quote
-#' marks, brackets and emphasis of `"completely."`, `(completely.)` and
-#' `**completely.**`. As .gr_sentence_stop allows, which reads folded text.
+#' marks and brackets of `"completely."` and `(completely.)`. The marks of
+#' bold and italics are not among them: "**Size.** One trial" may open with a
+#' heading or with a claim, and the marks do not say which.
 #' @noRd
-.gr_closers <- "[\"')\\]\u201d\u2019\u00bb\u300d\u300f\uff09\u3011*_]"
+.gr_closers <- "[\"')\\]\u201d\u2019\u00bb\u300d\u300f\uff09\u3011]"
 
 #' A place just after one of `stops` and one to `most` closing marks. A
 #' lookbehind has to know its length, so each length is written out.
@@ -129,7 +130,7 @@ closed_stop <- function(stops, most = 4L) {
 #' '"Did it work?" asked one trial' goes on.
 #' @noRd
 .gr_new_sentence <- paste0("(?=(?:[-*+\u2013\u2014", .gr_bullets, "][ \t]+)?",
-                           "[\"'\u201c\u2018\u00ab\u00bf\u00a1*_(\\[]*",
+                           "[\"'\u201c\u2018\u00ab\u00bf\u00a1(\\[]*",
                            "[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])")
 
 #' How many characters of each line are its list number, 0 for a line that is
@@ -203,48 +204,6 @@ list_mark_width <- function(lines) {
   width
 }
 
-#' The heading in bold or italics that a line opens with ("**Size.** One trial
-#' enrolled 120"), after a list mark or not: how many characters of the line it
-#' ends at, 0 for none, whether it is `alone` on the line, and whether the line
-#' is a list `item`.
-#'
-#' It states nothing alone, as a "#" heading does not, so it goes with the
-#' sentence after it. A claim may be in bold too ("**Most people improved.** One
-#' trial"), and would take the citation of the next sentence. So a heading is a
-#' question, or up to three words with no figure, no number or amount in words
-#' and no verb that .gr_claim_words knows. A longer one is a sentence, which may
-#' be flagged for no reason but hides nothing.
-#' @noRd
-emphasis_heading <- function(lines) {
-  mark <- .gr_list_mark
-  m <- regexpr(paste0("^[ \t>]*(?:", mark, "[ \t]+)?([*_]{1,3})(?![ \t*_])(?:", mark, "[ \t]+)?",
-                      "([^*_\\[\r]+)(?<![ \t])\\1(?=[ \t\r]|$)"), lines, perl = TRUE)
-  end <- pmax(0L, attr(m, "match.length"))
-  from <- attr(m, "capture.start")[, 2L]
-  body <- ifelse(end > 0L, substring(lines, from, from + attr(m, "capture.length")[, 2L] - 1L), "")
-  # A script without spaces between words: each character counts as one.
-  words <- lengths(strsplit(trimws(gsub("([\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Thai}])", " \\1 ", body,
-                                        perl = TRUE)), "[ \t]+", perl = TRUE))
-  asks <- grepl("[?\uff1f][\"'\u201d\u2019)]*$", body, perl = TRUE)
-  several <- grepl(paste0("[", .gr_stops, "][^", .gr_stops, "]*[\\p{L}\\p{N}]"), body, perl = TRUE)
-  claims <- grepl(.gr_claim_words, body, perl = TRUE, ignore.case = TRUE)
-  end[several | grepl("\\p{N}", body, perl = TRUE) | words > ifelse(asks, 9L, 3L) | (claims & !asks)] <- 0L
-  list(end = end, alone = end > 0L & !nzchar(trimws(substring(lines, end + 1L))),
-       item = grepl(paste0("^[ \t>]*", mark, "[ \t]"), lines, perl = TRUE))
-}
-
-#' Words that make a short run in bold a claim ("Pain fell.", "No deaths.") and
-#' not the name of a topic ("Main results.").
-#' @noRd
-.gr_claim_words <- paste0(
-  "(?<![\\p{L}\\p{N}])(?:\\p{L}+(?:ed|n['\u2019]t)|no|none|nobody|nothing|not|never|all|most|many|few|fewer|",
-  "some|every|everyone|everybody|everything|each|both|half|nearly|almost|one|two|three|four|five|six|seven|",
-  "eight|nine|ten|eleven|twelve|twice|dozens?|hundreds?|thousands?|millions?|it|they|we|he|she|",
-  "is|are|was|were|be|been|has|have|had|do|does|did|can|may|might|will|would|could|should|must|",
-  "fell|falls?|rose|rises?|grew|grows?|got|went|came|became|felt|slept|lost|won|left|quit|kept|held|",
-  "works?|helps?|fails?|cures?|heals?|harms?|hurts?|kills?|causes?|prevents?|reduces?|improves?|lowers?|raises?|",
-  "increases?|decreases?|better|worse|safe|safer|effective|ineffective)(?![\\p{L}\\p{N}])")
-
 #' A bullet, number or letter that opens a list item, for a reader that has the
 #' item alone.
 #' @noRd
@@ -274,8 +233,7 @@ ends_line <- function(lines) {
 #' A line of citations alone belongs to what is above it. A wrapped line may
 #' start with a dash ("the effect was large\n- larger than expected"), so a dash
 #' has to follow the end of a line, or be one of several in its paragraph; for
-#' numbers and letters see list_mark_width(). What follows a heading in bold on
-#' a line of its own goes with it (emphasis_heading()). The
+#' numbers and letters see list_mark_width(). The
 #' header of a table and the line under it go with the first row, as they state
 #' nothing alone; a table whose header cites studies stays whole, since each of
 #' its rows is about them.
@@ -307,11 +265,6 @@ line_opens <- function(lines, word = "study") {
   opens <- !blank & !alone &
     (gap | after(gap) | item |
        (row & !under & !after(under) & !(whole & after(row))) | (!row & after(row)))
-  head <- emphasis_heading(lines)
-  for (i in which(head$alone & (opens | seq_len(n) == 1L))) {
-    j <- which(!blank & seq_len(n) > i)[1]
-    if (!is.na(j) && !gap[j] && !(head$item[i] && item[j])) opens[j] <- FALSE
-  }
   opens
 }
 
@@ -323,25 +276,14 @@ drop_list_numbers <- function(txt) {
   paste(substring(lines, list_mark_width(lines) + 1L), collapse = "\n")
 }
 
-#' The marks that end a sentence, and what stands for each where it ends none.
-#' @noRd
-.gr_stops <- ".!?\u3002\uff01\uff1f"
-
-#' @noRd
-.gr_masked <- "\u0001\u0005\u0006\u000e\u000f\u0010"
-
 #' Mask the stops of list marks and headings, which end no sentence.
 #'
 #' The stop of "1." did, so "1. [study 1] Smith left" was cut after the
-#' marker, and "1." alone was a sentence that cites no study. So with
-#' "**Size.** One trial": see emphasis_heading(). Its stops become the
-#' characters of `.gr_masked`, which split_sentences() turns back.
+#' marker, and "1." alone was a sentence that cites no study.
 #' @noRd
 mask_line_openers <- function(txt) {
   lines <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
-  end <- emphasis_heading(lines)$end
   width <- list_mark_width(lines)
-  lines <- paste0(chartr(.gr_stops, .gr_masked, substr(lines, 1L, end)), substring(lines, end + 1L))
   lines <- paste0(gsub(".", "\u0001", substr(lines, 1L, width), fixed = TRUE),
                   substring(lines, width + 1L))
   head <- grepl("^[ \t]*#{1,6}[ \t]", lines, perl = TRUE)
@@ -368,8 +310,8 @@ mask_line_openers <- function(txt) {
 #' follows ("in the U.S. The trial"), and a single capital after a label noun
 #' is a label, not an initial ("vitamin C. Smith reported").
 #'
-#' A quote mark, a bracket or emphasis may close between a stop and what
-#' follows it, here and in the cuts (closed_stop()).
+#' A quote mark or a bracket may close between a stop and what follows it, here
+#' and in the cuts (closed_stop()).
 #'
 #' A run of citation markers after a stop belongs to the sentence before it
 #' when a new sentence follows: in "A fell. [study 1] B rose. [study 2]" the
@@ -447,7 +389,7 @@ mask_sentence_stops <- function(txt, word = "study") {
     (past != after & grepl("^[ \t]*[.!?\u3002\uff01\uff1f]", past, perl = TRUE))
   ch <- strsplit(txt, "", fixed = TRUE)[[1]]
   # A stop masked above ends no sentence, whatever follows it.
-  real <- !grepl(paste0("[", .gr_masked, "]", .gr_closers, "*$"),
+  real <- !grepl(paste0("\u0001", .gr_closers, "*$"),
                  substring(txt, pmax(1L, from - 6L), from - 1L), perl = TRUE)
   # On a later line it belongs to the sentence above only when it has the line
   # to itself: "[Study 2] Smith found" may open a paragraph.
@@ -496,7 +438,7 @@ split_sentences <- function(txt, word = "study", blocks = TRUE) {
                                        "(?<=\u0003)\\s+"), perl = TRUE),
                   use.names = FALSE)
   parts <- gsub("\u0003", "]", gsub("\u0004", "[", parts, fixed = TRUE), fixed = TRUE)
-  parts <- trimws(chartr(.gr_masked, .gr_stops, parts))
+  parts <- trimws(gsub("\u0001", ".", parts, fixed = TRUE))
   # The ">" of a blank line in a quoted block is no sentence.
   parts[grepl("[^>]", parts)]
 }
@@ -642,11 +584,7 @@ sentence_spans <- function(txt, wrapped = FALSE) {
   masked <- mask_sentence_stops(txt)
   if (wrapped) {
     lines <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
-    opens <- line_opens(lines)
-    # A blank line goes with the line after it.
-    full <- nzchar(trimws(lines))
-    for (i in rev(which(!full))) opens[i] <- i == length(lines) || opens[i + 1L]
-    kept <- which(!opens)
+    kept <- which(!line_opens(lines) & nzchar(trimws(lines)))
     # The break before such a line, as a space.
     at <- cumsum(nchar(lines) + 1L)[kept[kept > 1L] - 1L]
     ch <- strsplit(masked, "", fixed = TRUE)[[1]]

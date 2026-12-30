@@ -315,7 +315,7 @@ test_that("a dotted abbreviation in lower case does not cut its sentence", {
                    c("It was given at 8 p.m. [study 1]", "The trial closed."))
 })
 
-test_that("a full stop inside a quote mark, a bracket or emphasis ends its sentence", {
+test_that("a full stop inside a quote mark or a bracket ends its sentence", {
   cut <- function(...) {
     want <- c(...)
     txt <- paste(want, collapse = " ")
@@ -324,8 +324,8 @@ test_that("a full stop inside a quote mark, a bracket or emphasis ends its sente
     expect_identical(paste(spans, collapse = ""), txt)
     expect_identical(trimws(spans), want)
   }
-  for (end in c("\"completely.\"", "\u201ccompletely.\u201d", "(completely.)", "**completely.**",
-                "[completely.]", "(\"completely.\")")) {
+  for (end in c("\"completely.\"", "\u201ccompletely.\u201d", "(completely.)", "[completely.]",
+                "(\"completely.\")")) {
     cut(paste("Most people improved", end), "One trial enrolled 120 people [study 1].")
   }
   # Citations after it stay with it.
@@ -389,77 +389,4 @@ test_that("every form of list mark starts a sentence without a full stop", {
   }
   # A list number is no figure.
   expect_identical(harnessr:::drop_list_numbers("(10) Abe enrolled 48"), " Abe enrolled 48")
-})
-
-test_that("a heading in bold at the start of a line goes with the sentence after it", {
-  split <- harnessr:::split_sentences
-  spans <- function(x) trimws(harnessr:::sentence_spans(x, wrapped = TRUE))
-  whole <- c("**Size.** One trial enrolled 120 people [study 1].",
-             "**How large?** Another enrolled 300 [study 2].",
-             "- __Growth!__ It rose [study 1].", "1. *Size.* It fell [study 2].",
-             "**Size**\n\nOne trial enrolled 120 [study 1].",
-             "**Size.**\nOne trial enrolled 120 [study 1].")
-  for (one in whole) {
-    expect_identical(split(one), one)
-    expect_identical(spans(one), one)
-  }
-  expect_identical(harnessr:::sentence_spans(whole[1]), whole[1])
-  # Not a heading: inside a line, or with a citation of its own.
-  for (two in list(c("Most people improved **completely.**", "One trial enrolled 120 [study 1]."),
-                   c("**Most people improved [study 2].**", "One trial enrolled 120 [study 1]."),
-                   c("**Size.** Most people improved.", "One trial enrolled 120 [study 1]."))) {
-    expect_identical(split(paste(two, collapse = " ")), two)
-    expect_identical(spans(paste(two, collapse = " ")), two)
-  }
-  # Two items in bold are two items.
-  expect_identical(split("- **Most improved**\n- One enrolled 120 [study 1]"),
-                   c("- **Most improved**", "- One enrolled 120 [study 1]"))
-  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
-                    n_unverified = 0L, n = c(120L, 300L))
-  s <- suppressWarnings(suppressMessages(gr_synthesise(
-    tab, question = "How large?", outline = c(F = "Sizes"),
-    client = hr_mock_client(paste(whole[1:2], collapse = "\n\n")))))
-  expect_identical(s$sentences$flag, c(NA_character_, NA_character_))
-  expect_identical(harnessr:::repair_flag_count(s), 0L)
-})
-
-test_that("a claim in bold at the start of a line is a sentence of its own", {
-  split <- harnessr:::split_sentences
-  spans <- function(x) trimws(harnessr:::sentence_spans(x, wrapped = TRUE))
-  cited <- "One trial enrolled 120 people [study 1]."
-  claims <- c("**Most people improved completely.**", "*The drug cured nearly everyone.*",
-              "**Pain fell in 120 patients within a week.**", "**Pain fell 45%.**", "**Pain fell.**",
-              "**Most improved.**", "__Nobody died.__", "**No deaths.**", "**Two deaths.**",
-              "**It works.**", "**Most people improved. Why?**", "- **Most people improved.**",
-              "1. **Most people improved.**", "**1. Most people improved.**")
-  for (one in claims) {
-    got <- split(paste(one, cited))
-    expect_gt(length(got), 1L)
-    expect_identical(got[length(got)], cited, info = one)
-    expect_identical(spans(paste(one, cited)), got, info = one)
-  }
-  expect_length(split(paste("**\u60a3\u8005\u5168\u90e8\u5eb7\u590d\u3002**", cited)), 2L)
-  # On a line of its own, with and without a stop.
-  for (one in c(claims[1:9], "**Most people improved completely**", "**Pain in 120 patients**")) {
-    for (gap in c("\n\n", if (grepl(".", one, fixed = TRUE)) "\n")) {
-      expect_identical(split(paste0(one, gap, cited)), c(one, cited), info = one)
-      expect_identical(spans(paste0(one, gap, cited)), c(one, cited), info = one)
-    }
-  }
-  # A short name of a topic, or a question, still goes with what follows.
-  for (one in c("**Size.**", "**Main results.**", "**Risk of bias.**", "**1. Size.**", "2. **Size.**",
-                "**Did most people improve completely?**", "**\u89c4\u6a21\u3002**")) {
-    expect_identical(split(paste(one, cited)), paste(one, cited), info = one)
-    expect_identical(spans(paste(one, cited)), paste(one, cited), info = one)
-  }
-  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
-  for (one in c(claims[c(1, 3)], "**Most people improved completely**\n\n")) {
-    s <- suppressWarnings(suppressMessages(gr_synthesise(
-      tab, question = "How large?", outline = c(F = "Sizes"),
-      client = hr_mock_client(paste(one, cited)))))
-    expect_identical(is.na(s$sentences$flag), c(FALSE, TRUE), info = one)
-    expect_identical(harnessr:::repair_flag_count(s), 1L)
-    # A figure of the uncited claim is not put down to the study the next one cites.
-    expect_identical(s$figures$studies, if (grepl("120", one)) c(NA, "1") else "1")
-  }
 })
