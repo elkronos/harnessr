@@ -329,7 +329,11 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   # The register text and the bands the write-up was checked with, so an
   # unchanged text gets the figures gr_synthesise() gave it. A synthesis saved
   # before they were kept is checked with no style and the default bands.
-  figs <- synth_figures(x$sections, text_marked, used, rendered, x$question, claims = x$claims,
+  # The sections in their marker form: `text` has the citations rendered, so a
+  # citation's number or year was read as a figure that no study backs.
+  drafted <- x$sections
+  drafted$text <- drafted[["text_marked"]] %||% drafted[["text"]]
+  figs <- synth_figures(drafted, text_marked, used, rendered, x$question, claims = x$claims,
                         assign_map = x$claim_sections, gaps = x$gaps,
                         closing = x$closing %||% NA_character_, style = x[["style", exact = TRUE]],
                         hide = hide, bands = x[["figure_bands", exact = TRUE]] %||% .gr_figure_bands)

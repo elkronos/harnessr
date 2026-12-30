@@ -786,3 +786,24 @@ test_that("gr_recheck() checks a subheading inside a section as that section is 
   expect_match(added$text, "Also harm (Lee, 2021)", fixed = TRUE)
   expect_identical(check(added$text_marked, from = added)$text, added$text)
 })
+
+test_that("gr_recheck() leaves the draft's figures as gr_synthesise() found them", {
+  n <- 14L
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:n), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, citation = sprintf("Author%s, %d", letters[1:n], 2000L + 1:n),
+                    n = 100L + 1:n, stringsAsFactors = FALSE)
+  for (style in c("numeric", "author-year")) {
+    cl <- hr_mock_client(function(m, p) {
+      "Trials enrolled many people [study 12] [study 14] [study 13]. One had 101 people [study 1]."
+    })
+    s <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Findings = "Size"),
+                                        client = cl, cite_style = style))
+    expect_identical(s$figures$number, "101", info = style)
+    r <- suppressWarnings(gr_recheck(s))
+    draft <- r$figures[r$figures$stage == "draft", ]
+    expect_identical(draft$number, "101", info = style)
+    expect_identical(draft$studies, "1", info = style)
+    expect_identical(draft$basis, s$figures$basis, info = style)
+    expect_identical(r$sections, s$sections, info = style)
+  }
+})
