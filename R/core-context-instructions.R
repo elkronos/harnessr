@@ -187,6 +187,11 @@ instruction_rules <- function(txt) {
       next
     }
     if (!inside) next
+    # A horizontal rule such as "* * *" starts as a bullet does.
+    if (!fenced[i] && grepl("^ {0,3}([-*])([ \\t]*\\1){2,}[ \\t]*$", ln, perl = TRUE)) {
+      flush()
+      next
+    }
     if (!fenced[i] && grepl("^[[:space:]]{0,3}[-*+][[:space:]]+", ln)) {
       flush()
       current <- sub("^[[:space:]]{0,3}[-*+][[:space:]]+", "", ln)

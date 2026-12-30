@@ -131,3 +131,9 @@ test_that("a rules heading may have a colon, closing marks, emphasis or a number
     expect_identical(instruction_rules_of(h, "- a"), character(), info = h)
   }
 })
+
+test_that("a horizontal rule is not a constraint", {
+  expect_identical(instruction_rules_of("## Rules", "- Never a", "* * *", "- yes,", "  it is", "- - -", " ---",
+                                        "***", "  * *\t*  ", "- * is a star"),
+                   c("Never a", "yes, it is", "* is a star"))
+})
