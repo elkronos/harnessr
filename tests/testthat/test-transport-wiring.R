@@ -394,3 +394,43 @@ test_that("a blank api_key given to a client is not replaced by the variable's k
     })
   }
 })
+
+test_that("an extra array joins the one the request already has", {
+  body <- function(api, extra_body = list(), extra = list(), system = NULL, tools = NULL) {
+    msgs <- c(if (!is.null(system)) list(list(role = "system", content = system)),
+              list(list(role = "user", content = "q")))
+    harnessr:::build_request_body(hr_client(api = api, extra_body = extra_body), msgs, "gpt-4o",
+                                  100L, NULL, NULL, "result", hr_model_info("gpt-4o"), extra,
+                                  tools = tools)
+  }
+  tool <- list(hr_tool("t", "d"))
+  web <- list(list(type = "web"))
+  for (api in c("chat", "responses", "messages")) {
+    b <- body(api, extra_body = list(tools = web), extra = list(tools = list(list(type = "x"))),
+              tools = tool)
+    expect_null(names(b$tools), info = api)
+    expect_length(b$tools, 3L)
+    expect_identical(b$tools[[2]], list(type = "web"), info = api)
+    expect_identical(b$tools[[3]], list(type = "x"), info = api)
+    # An empty array adds nothing, and NULL still removes the field.
+    expect_length(body(api, extra = list(tools = list()), tools = tool)$tools, 1L)
+    expect_null(body(api, extra = list(tools = NULL), tools = tool)$tools, info = api)
+  }
+  b <- body("messages", extra_body = list(system = list(list(type = "text", text = "EXTRA"))),
+            system = "Be brief.")
+  expect_identical(vapply(b$system, function(s) s$text, ""), c("Be brief.", "EXTRA"))
+  # Objects are merged as before, at any depth, and a value of another kind
+  # replaces the one there.
+  b <- body("chat", extra_body = list(a = list(b = 1, c = list(d = 1, e = list(1)))),
+            extra = list(a = list(c = list(d = 2, e = list(2)), b = NULL)))
+  expect_identical(b$a, list(c = list(d = 2, e = list(1, 2))))
+  expect_identical(body("chat", list(a = list(b = 1)), list(a = list(1, 2)))$a, list(1, 2))
+  expect_identical(body("chat", list(a = list(b = 1)), list(a = "x"))$a, "x")
+  # Both arrays are counted by the governor and are in the recorded hash.
+  cl <- hr_client(api = "chat", extra_body = list(tools = web))
+  req <- list(messages = list(list(role = "user", content = "q")), model = "gpt-4o",
+              params = list(prompt_tokens = 1))
+  tokens <- function(extra) harnessr:::governor_input_tokens(cl, c(req, list(extra = extra)))
+  long <- list(tools = list(list(type = paste(rep("word", 200), collapse = " "))))
+  expect_gt(tokens(long), tokens(list()) + 100)
+})

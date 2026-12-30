@@ -134,7 +134,10 @@ stop_if_no_credentials <- function(client) {
 #' @param embedding_model Default embedding model id.
 #' @param max_retries,retry_pause_base Retry policy for transient failures.
 #' @param timeout Per-request timeout in seconds.
-#' @param extra_body Named list merged into every request body. A reasoning
+#' @param extra_body Named list merged into every request body: an object is
+#'   merged field by field, the entries of an array (such as `tools`) are
+#'   added after those the request already has, and any other value replaces
+#'   the one there. A reasoning
 #'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
 #'   default; the `effort` setting of [gr_read_spec()] replaces it for the
 #'   calls it covers. Extra fields cannot replace or remove the selected

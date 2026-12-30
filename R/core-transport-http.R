@@ -243,6 +243,29 @@ message_content_text <- function(content) {
   paste(parts[nzchar(parts)], collapse = "\n")
 }
 
+#' Merge extra fields into a request body.
+#'
+#' As utils::modifyList(): an object is merged field by field, a NULL removes
+#' the field and any other value replaces the one there. But modifyList()
+#' finds no names to walk in an array and kept the old one, so a caller's
+#' `tools` vanished with no word when the request had tools of its own. The
+#' entries of an array are added after those there.
+#' @noRd
+merge_body <- function(body, extra) {
+  for (nm in names(extra)[nzchar(names(extra))]) {
+    old <- body[[nm, exact = TRUE]]
+    new <- extra[[nm, exact = TRUE]]
+    if (is.list(old) && is.list(new) && length(old)) {
+      # An empty list adds nothing to either.
+      if (!length(new)) next
+      if (is.null(names(old)) && is.null(names(new))) new <- c(old, new)
+      else if (!is.null(names(old)) && !is.null(names(new))) new <- merge_body(old, new)
+    }
+    body[[nm]] <- new
+  }
+  body
+}
+
 #' @noRd
 build_request_body <- function(client, messages, model, max_output, temperature,
                                schema, schema_name, info, extra, effort = NULL, tools = NULL) {
@@ -307,8 +330,8 @@ build_request_body <- function(client, messages, model, max_output, temperature,
   }
   # The effort between the two: over the client's default, under a field the
   # call names itself (see effort_body()). NULL leaves the body as it was.
-  body <- effort_body(utils::modifyList(body, client$extra_body %||% list()), effort, client$api)
-  body <- utils::modifyList(body, extra %||% list())
+  body <- effort_body(merge_body(body, client$extra_body), effort, client$api)
+  body <- merge_body(body, extra)
   # Token limits, cache identity and admission all use the selected model.
   # Check the final value after both sets of extra fields have been merged.
   if (!identical(body[["model", exact = TRUE]], model)) {
