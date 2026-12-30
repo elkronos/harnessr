@@ -345,3 +345,37 @@ test_that("a paid check refuses an option it does not have", {
   expect_error(run("--max-call=100"), "no option --max-call\\b")
   expect_error(run("--max-usd=2", "--runs=1", "--summary-tags=refetchable"), "the client is made")
 })
+
+# dev/ci/before-push.R with its functions defined and nothing run.
+before_push <- function() {
+  pr_checks()
+  root <- test_path("..", "..")
+  env <- new.env(parent = globalenv())
+  env$source <- function(file) sys.source(file.path(root, file), envir = env)
+  sys.source(file.path(root, "dev", "ci", "before-push.R"), envir = env)
+  env
+}
+
+test_that("a branch that changes every rule test has them all run", {
+  bp <- before_push()
+  others <- "tests/testthat/test-other.R"
+  jobs <- NULL
+  bp$bare_library <- function() "bare"
+  bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
+  bp$run_one <- function(path, condition, bare) {
+    jobs <<- c(jobs, paste(condition, path))
+    list(bad = FALSE, out = "ok")
+  }
+  run <- function(files) {
+    jobs <<- NULL
+    bp$git <- function(...) files
+    out <- capture.output(bad <- bp$check_changed_tests("main", "HEAD"))
+    expect_false(bad)
+    jobs
+  }
+  four <- function(files) as.vector(outer(bp$conditions, files, paste))
+  expect_setequal(run(bp$rule_tests), four(bp$rule_tests))
+  expect_setequal(run(c(others, bp$rule_tests[-1L])),
+                  c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
+  expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
+})

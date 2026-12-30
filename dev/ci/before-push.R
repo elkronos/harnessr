@@ -265,8 +265,9 @@ run_one <- function(path, condition, bare = NULL) {
 check_changed_tests <- function(base, head) {
   files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
+  rest <- setdiff(rule_tests, files)
   jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
-                data.frame(path = setdiff(rule_tests, files), condition = "plain"))
+                data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
   got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i], bare),
                             mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
