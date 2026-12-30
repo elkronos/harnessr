@@ -127,6 +127,7 @@ normalise_messages <- function(messages, keep_source = FALSE) {
   if (!is.list(messages) || !length(messages)) gr_abort("`messages` must be a non-empty list.")
   lapply(messages, function(m) {
     if (is.character(m)) m <- list(role = "user", content = m)
+    refuse_repeats(m, "in a message")
     role <- as_chr1(m$role, "user")
     if (!role %in% c("system", "user", "assistant", "developer", "tool")) {
       gr_abort(sprintf("Unsupported message role '%s'.", role))

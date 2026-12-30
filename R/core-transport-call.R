@@ -245,7 +245,7 @@ print.gr_result <- function(x, ...) {
 #' @param schema_name Name for the schema.
 #' @param trace Optional `gr_trace` to record this call into.
 #' @param label Short label for the trace entry.
-#' @param ... Extra top-level body fields.
+#' @param ... Extra top-level body fields, each given once.
 #' @param effort Reasoning effort for this call, or `NULL` (the default) to
 #'   send none. One string, or a character vector named by label prefix,
 #'   resolved against `label` as [gr_read_spec()] describes. Sent only when
@@ -449,6 +449,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # and a value that is no trace is refused, not ignored.
   check_trace(trace)
   trace_writable(trace)
+  refuse_repeats(schema, "in `schema`", deep = TRUE)
+  refuse_repeats(extra, "in the request's extra fields (`...`)", deep = TRUE)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)
   # A request with tools, or with tool messages, goes only to a client that

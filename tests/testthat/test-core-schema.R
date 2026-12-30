@@ -334,3 +334,11 @@ test_that("a whole number past the integer range is held at the largest integer,
   tight <- hr_schema(hr_param("cap", "integer", default = 5L, tighten_only = "lower"))
   expect_error(suppressWarnings(hr_validate(tight, list(cap = 3e9), loosen = FALSE)), class = "hr_loosened")
 })
+
+test_that("a cost's sends and a parameter's evidence take each field once", {
+  expect_error(hr_cost(1, sends = list(list(tokens = 1, tokens = 900))), "'tokens'",
+               class = "gr_bad_setting")
+  expect_error(hr_param("p", "number", default = 1, help = "h",
+                        evidence = list(status = "measured", source = "a", status = "untested")),
+               "evidence", class = "gr_bad_setting")
+})

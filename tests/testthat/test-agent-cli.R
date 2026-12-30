@@ -79,3 +79,10 @@ test_that("a run file can say a test command is read by its exit code", {
   spec$test_parse <- "junit"
   expect_error(ag_run_file(write_run_file(dir, spec)), "test_parse", class = "gr_bad_setting")
 })
+
+test_that("a run file that gives a field twice is refused", {
+  f <- tempfile(fileext = ".json")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  writeLines('{"repo": ".", "prompt": "a", "prompt": "b", "offline": true}', f)
+  expect_error(ag_run_file(f), "prompt more than once", class = "gr_bad_setting")
+})

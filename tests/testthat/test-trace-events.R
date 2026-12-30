@@ -111,3 +111,12 @@ test_that("hr_context_apply() records a compaction event when it changes the mes
   hr_context_apply("clear_tool_outputs", msgs[1], budget = 400, trace = tr)
   expect_length(tr$steps, 1L)
 })
+
+test_that("an event's field given twice is refused", {
+  tr <- hr_trace()
+  expect_error(hr_trace_event(tr, "policy", action = "bash", decision = "allow", rule = "r",
+                              call_id = "c1", decision = "deny"), "'decision'",
+               class = "gr_bad_setting")
+  expect_length(tr$steps, 0L)
+  expect_error(hr_effort_event(tr, "unclear", n = 1, n = 2), "'n'", class = "gr_bad_setting")
+})

@@ -511,3 +511,8 @@ test_that("a crash while swarm.rds is saved leaves the one before, and a bad one
   expect_error(harnessr:::ag_swarm_folder(dir, list(task), NULL), "swarm.rds", fixed = TRUE)
   expect_error(ag_swarm_combine(dir), "swarm.rds", fixed = TRUE)
 })
+
+test_that("a task's configuration given twice to a swarm is refused", {
+  two <- list(t1 = hr_config("automated"), t1 = hr_config("automated", budget.max_usd = 0.5))
+  expect_error(harnessr:::ag_swarm_configs(two, "t1", 100), "more than one", class = "gr_bad_setting")
+})

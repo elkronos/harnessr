@@ -69,7 +69,8 @@
 #' @param run A function of `(item, ctx)` returning the arm's output for one
 #'   item: what the scorer is given (see [hr_scorer()]). `item` is the item's
 #'   payload from [hr_reference()].
-#' @param params A named list of the settings that make this arm what it is.
+#' @param params A named list of the settings that make this arm what it is,
+#'   each name given once.
 #'   They are recorded with the benchmark and reach `run` as `ctx$params`.
 #' @param derived_from The name of the arm this one is built from (for an arm
 #'   that reuses another's draws offline), or `NULL`.
@@ -145,6 +146,12 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
   if (!is.list(params) || (length(params) && (is.null(names(params)) ||
                                                any(!nzchar(names(params)))))) {
     gr_abort(sprintf("`params` of arm '%s' must be a named list.", name), class = "hr_bad_arm")
+  }
+  # `ctx$params$k` would read the first of two and the record show both.
+  twice <- unique(names(params)[duplicated(names(params))])
+  if (length(twice)) {
+    gr_abort(sprintf("`params` of arm '%s' gives %s more than once; set each once.", name,
+                     paste0("'", twice, "'", collapse = ", ")), class = "hr_bad_arm")
   }
   if (inherits(derived_from, "hr_arm")) derived_from <- derived_from$name
   if (!is.null(derived_from) && !is_bench_string(derived_from)) {

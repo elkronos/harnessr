@@ -336,3 +336,8 @@ test_that("a declared value that reads like a missing one is compared as a value
   expect_identical(c(ag$table$not_reported_x, ag$table$not_reported_y), c(0L, 2L))
   expect_equal(sum(ag$pairs$x == ag$pairs$y), 2)
 })
+
+test_that("a field's level given twice is refused", {
+  expect_error(harnessr:::agreement_levels(c(a = "nominal", a = "ordinal"), "a"), "'a'",
+               class = "gr_bad_setting")
+})

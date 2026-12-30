@@ -196,6 +196,7 @@ gr_cleaners <- function() {
 gr_clean <- function(text, steps = NULL, opts = list()) {
   text <- vapply(text %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   if (!length(text)) return(text)
+  opts_once(opts, "opts")
   # Several cleaners match UTF-8 literals: the ligatures, the smart quotes, the
   # en/em dashes in `page_numbers`, the zero-width characters in `control_chars`.
   # A pattern marked UTF-8 does not match unmarked bytes in a non-UTF-8 locale,

@@ -143,3 +143,12 @@ test_that("limits past the integer range work as very large ones", {
   expect_identical(out$stop, "answered")
   expect_identical(Filter(function(m) identical(m$role, "tool"), out$messages)[[1]]$content, "5")
 })
+
+test_that("a call that gives an argument twice is answered with an error, not run", {
+  ran <- 0
+  got <- harnessr:::tool_loop_run1(list(name = "f", arguments = '{"q": "a", "q": "b"}'),
+                                   list(f = function(args) { ran <<- ran + 1; "done" }), 100)
+  expect_false(got$ok)
+  expect_match(got$text, "once")
+  expect_identical(ran, 0)
+})

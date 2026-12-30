@@ -508,3 +508,8 @@ test_that("a part named 'merged' keeps its place in the arm's totals", {
   rec <- harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list())
   expect_equal(unlist(rec[c("steps", "tokens_in", "denials", "calls")], use.names = FALSE), c(5, 150, 1, 5))
 })
+
+test_that("a part's field given twice is refused", {
+  expect_error(ag_swarm_arm(hr_config("automated"), list(t1 = list(p = list(prompt = "a", prompt = "b")))),
+               "twice", class = "gr_bad_setting")
+})

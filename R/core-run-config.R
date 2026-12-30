@@ -496,6 +496,7 @@ config_schema_build <- function() hr_schema(
   hr_param("knowledge.sources", "string_vector", default = character(0),
            help = paste("Files or folders of reference material a person curated, offered",
                         "read-only through the search_knowledge and read_knowledge tools.",
+                        "A link that leads outside its folder is left out.",
                         "Empty: no such tools."),
            evidence = ev_config("cited",
                                 "a curated set offered read-only; search is plain text, as CONTRIBUTING rules out a vector database",

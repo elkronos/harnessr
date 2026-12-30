@@ -237,6 +237,7 @@ test_that("a local-only trace without utc_offset shows its documented difference
   # Without the field, as in a file saved before it existed, it cannot.
   j <- jsonlite::read_json(f)
   j$utc_offset <- NULL
+  j$steps[[1]]$ended_utc <- NULL
   y <- hr_trace_read(j)
   expect_identical(y$tz, "unknown")
   s <- hr_trace_summary(y)

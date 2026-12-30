@@ -84,3 +84,13 @@ test_that("the same wrong answer in another case counts as the same in a C local
   expect_identical(same(), 1)
   expect_identical(withr::with_locale(c(LC_CTYPE = "C"), same()), 1)
 })
+
+test_that("an item given two strata is refused, and one given the same twice is not", {
+  b <- errcorr_rows(6, c("a", "b", "c"), 1)
+  items <- unique(b$item)
+  st <- stats::setNames(rep(c("x", "y"), 3), items)
+  expect_error(hr_error_correlation(b, strata = c(st, stats::setNames("y", items[1]))), items[1],
+               class = "gr_bad_setting")
+  expect_identical(hr_error_correlation(b, strata = c(st, st[1]))$strata,
+                   hr_error_correlation(b, strata = st)$strata)
+})

@@ -246,7 +246,7 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
 #' @noRd
 evidence_ok <- function(x) {
   one <- function(v, allowed) is.null(v) || (is.character(v) && length(v) == 1L && v %in% allowed)
-  is.list(x) && length(x$status) == 1L && is.character(x$status) &&
+  is.list(x) && !anyDuplicated(names(x)) && length(x$status) == 1L && is.character(x$status) &&
     x$status %in% .hr_evidence_status && is_nonblank(x$source) &&
     one(x$basis, .hr_evidence_basis) && one(x$confidence, .hr_evidence_confidence)
 }
@@ -575,6 +575,7 @@ hr_cost <- function(calls, calls_max = calls, tokens_in_max = 0, tokens_out_max 
     gr_abort("`sends` of a cost must be a list of list(tokens =, model =).",
              class = "gr_bad_setting")
   }
+  for (s in sends) refuse_repeats(s, "in an entry of `sends`")
   structure(list(calls = num(calls, "calls"), calls_max = num(calls_max, "calls_max"),
                  tokens_in_max = num(tokens_in_max, "tokens_in_max"),
                  tokens_out_max = num(tokens_out_max, "tokens_out_max"),

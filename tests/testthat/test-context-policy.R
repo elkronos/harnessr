@@ -526,3 +526,9 @@ test_that("the notice takes no more room than the pinned pieces leave", {
   # Pinned pieces over the budget by themselves do not fit, as before.
   expect_false(hr_context_fit(c(q = text(60), a = "x"), 10, hr_context_policy(pin = "q"))$fits)
 })
+
+test_that("titles and scores given twice for a piece are refused", {
+  p <- c(a = "x", b = "y")
+  expect_error(hr_context_fit(p, 100, titles = c(a = "1", a = "2")), "'a'", class = "gr_bad_setting")
+  expect_error(hr_context_fit(p, 100, scores = list(a = 1, a = 2)), "'a'", class = "gr_bad_setting")
+})

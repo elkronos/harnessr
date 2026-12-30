@@ -292,7 +292,8 @@ ag_own_test_path <- function(path) {
 #' @param call A tool call: a list with `name` and `arguments` (JSON text,
 #'   or the arguments already parsed, as a named list). Text that is not a
 #'   JSON object is judged as a call with no arguments: no tool runs it,
-#'   each answers that its arguments are bad.
+#'   each answers that its arguments are bad. A call that gives an argument
+#'   more than once is denied, by rule `repeated_argument`.
 #' @param ctx A list the rules may read. The default rules read
 #'   `tool_names`, the names of the tools offered (or `tools`, those names
 #'   or the tool definitions); `sandbox` and `root`, the workspace a path is
@@ -322,6 +323,12 @@ ag_policy_check <- function(policy, call, ctx = list()) {
                 reason = "The call does not name a tool."))
   }
   args <- ag_policy_args(call$arguments)
+  # The rules read the first value of a name, and what runs the call may read
+  # the last.
+  if (anyDuplicated(names(args))) {
+    return(list(decision = "deny", rule = "repeated_argument",
+                reason = "The call gives an argument more than once. Give each once."))
+  }
   rules <- c(ag_policy_denials(policy), policy$rules,
              list(default_allow = function(call, args, ctx) {
                list(decision = "allow", reason = "no rule objects")

@@ -155,3 +155,8 @@ test_that("a task set with no encoding mark on its text keeps the text and versi
   expect_identical(charToRaw(back$specs[[1]]$source$note), charToRaw(bare))
   expect_identical(back$version, here$version)
 })
+
+test_that("a task specification's field given twice is refused", {
+  spec <- list(id = "t", prompt = "a", prompt = "b", files = list("a.R" = "1"))
+  expect_error(ag_task_set(list(spec), "s"), "prompt more than once", class = "gr_bad_setting")
+})

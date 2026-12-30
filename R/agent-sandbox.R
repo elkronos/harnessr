@@ -156,10 +156,12 @@ ag_no_git_dir <- function(dir) file.path(normalizePath(dir, winslash = "/"), "no
 
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
-#' git fails.
+#' git fails. The machine's own attributes file is read only with
+#' `machine_attributes = TRUE`, for a patch to the user's checkout, whose line
+#' ends that file may have made.
 #' @noRd
 ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL,
-                   index_file = NULL) {
+                   index_file = NULL, machine_attributes = FALSE) {
   git <- Sys.which("git")
   if (!nzchar(git)) ag_abort("git is not installed; a sandbox needs it.", "ag_sandbox_error")
   # No ignore file of the user's is read either. GIT_CONFIG_GLOBAL below
@@ -167,16 +169,21 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   # ($XDG_CONFIG_HOME/git/ignore, else ~/.config/git/ignore) unless
   # core.excludesFile names another: the null device, so `git add -A` takes
   # a new file whatever that file says, and a command in the workspace that
-  # writes it cannot hide a file from the protected-path check.
+  # writes it cannot hide a file from the protected-path check. The same goes
+  # for the attributes file beside it: a `text` there would take a change of
+  # line ends out of the diff.
   null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
   pre <- c("-c", paste0("core.excludesFile=", null_device),
+           "-c", paste0("core.attributesFile=", null_device),
            if (!is.null(git_dir)) paste0("--git-dir=", git_dir),
            if (!is.null(work_tree)) paste0("--work-tree=", work_tree))
   err <- tempfile("ag-git-err-")
   on.exit(unlink(err, expand = FALSE), add = TRUE)
   # The user's git settings are not read: a hook or a filter there must not
   # run on the sandbox, and the result must not depend on them.
-  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_TERMINAL_PROMPT = "0",
+  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null",
+           if (!machine_attributes) c(GIT_ATTR_NOSYSTEM = "1"),
+           GIT_TERMINAL_PROMPT = "0",
            GIT_AUTHOR_NAME = "harnessr", GIT_AUTHOR_EMAIL = "harnessr@localhost",
            GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost",
            if (!is.null(index_file)) c(GIT_INDEX_FILE = index_file))

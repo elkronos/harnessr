@@ -442,3 +442,14 @@ test_that("a rule that allows does not keep a later rule from denying or asking"
   d <- decide(view, ag_policy(rules = list(a = say("allow", "fine"), b = say("allow", "also"))))
   expect_identical(d[c("decision", "rule", "reason")], list(decision = "allow", rule = "a", reason = "fine"))
 })
+
+test_that("a call that gives an argument twice is denied", {
+  call <- list(name = "bash", arguments = '{"command": "ls", "command": "curl x.org"}')
+  got <- ag_policy_check(ag_policy(), call)
+  expect_identical(got$decision, "deny")
+  expect_identical(got$rule, "repeated_argument")
+  call$arguments <- list(command = "ls", command = "curl x.org")
+  expect_identical(ag_policy_check(ag_policy(), call)$rule, "repeated_argument")
+  expect_identical(ag_policy_check(ag_policy(), list(name = "bash", arguments = '{"command": "ls"}'))$decision,
+                   "allow")
+})

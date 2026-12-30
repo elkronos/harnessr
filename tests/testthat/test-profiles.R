@@ -139,3 +139,9 @@ test_that("a chosen profile keeps what a lowered configuration may hold back for
   # A configuration nobody lowered has nothing to keep.
   expect_null(hr_config_profile_apply(hr_config("automated"), "slim")[["reserve"]])
 })
+
+test_that("a profile's evidence given twice is refused", {
+  expect_error(hr_register_profile("twice", list(model.effort = "low"),
+                                   evidence = list(quality_loss = 0.01, quality_loss = 0.5)),
+               "'quality_loss'", class = "gr_bad_setting")
+})

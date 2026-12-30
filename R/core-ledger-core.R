@@ -21,7 +21,7 @@
 #' [hr_trace_save()].
 #'
 #' @param run_id Optional identifier; generated when omitted.
-#' @param meta Named list of run-level metadata.
+#' @param meta Named list of run-level metadata, each name given once.
 #' @param system,owner,run_by,purpose,approved_by Who the run is for and who
 #'   ran it: the system it belongs to, the person or team accountable for that
 #'   system, the person who ran it, what it was for, and who approved it. Each
@@ -122,7 +122,8 @@
 #'   \item{`attempts`}{How many requests were sent for this one, retries
 #'     included: 0 when a cache or a recording answered it.}
 #'   \item{`started_utc`, `ended_utc`}{When the request started and ended,
-#'     ISO 8601 in UTC with a trailing `Z`.}
+#'     ISO 8601 in UTC with a trailing `Z`. A local step has `ended_utc`
+#'     alone, the time it was recorded.}
 #'   \item{`overflow`, `overflow_retry`}{Only on a request the provider
 #'     refused as longer than the model's context window: `overflow` holds
 #'     `estimate_tokens`, the local count of the prompt,
@@ -200,6 +201,7 @@ hr_trace <- function(run_id = NULL, meta = list(), system = NULL, owner = NULL, 
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
+  refuse_repeats(meta, "in `meta`")
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(run_id %||% gr_new_id("run"))
   e$started <- Sys.time()
@@ -294,6 +296,7 @@ check_actor <- function(value, where = "hr_options(actor = )") {
                      paste(bad, collapse = ", "), paste(.gr_actor_fields, collapse = ", ")),
              class = "gr_bad_option")
   }
+  refuse_repeats(value, paste("in", where), class = "gr_bad_option")
   value <- as.list(value)
   one <- vapply(value, function(v) (is.character(v) || all(is.na(v))) && length(v) == 1L,
                 logical(1))
@@ -590,9 +593,12 @@ trace_mark_recovered <- function(trace, from) {
 #' @noRd
 trace_note <- function(trace, label, detail = list()) {
   if (is.null(trace) || !inherits(trace, "gr_trace")) return(invisible(NULL))
+  # Both of one moment: local time alone says nothing of the offset, which
+  # changes during a run when the clocks do.
+  now <- Sys.time()
   step <- list(
     step = length(trace$steps) + 1L, label = as_chr1(label),
-    at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3"),
+    at = format(now, "%Y-%m-%dT%H:%M:%OS3"), ended_utc = utc_stamp(now),
     ok = TRUE, kind = "local", detail = detail
   )
   trace_push_steps(trace, list(step))
@@ -869,13 +875,13 @@ as_parent_trace <- function(trace, arg = "trace") {
 #'   it is above 0.
 #'
 #'   `elapsed_s` is the time from the run's start (`trace$started`) to the end
-#'   of its last step: a request's `ended_utc`, or the `at` time of a local
-#'   step. `at` is local time with no offset, so it is placed using the offset
+#'   of its last step, its `ended_utc`. A local step saved by an earlier
+#'   version has only `at`, local time with no offset, placed using the offset
 #'   the trace's requests show (their `at` beside their `ended_utc`), or the
 #'   `utc_offset` the trace recorded when it holds no request. It is read from
 #'   the steps, so a summary taken an hour after the run, or of a trace saved
 #'   with [saveRDS()] and read back in another time zone, gives the same
-#'   figure. A trace with local steps, no request and no `utc_offset` (one
+#'   figure. A trace with such local steps, no request and no `utc_offset` (one
 #'   made by harnessr 0.7.0) cannot place them: its `elapsed_s` is then
 #'   `request_s + local_s`. A trace with no steps gives 0.
 #'
@@ -936,11 +942,11 @@ hr_trace_summary <- function(trace) {
   )
 }
 
-#' When a step ended: its `ended_utc`, or for a step without one (a local
-#' step, or one written before the field existed) its `at`. `at` is the
-#' recording session's local time with no offset; `offset` is that session's
-#' offset from UTC in seconds, read by at_offset(), or NA to read `at` in this
-#' session's time zone. NA when neither field can be read.
+#' When a step ended: its `ended_utc`, or its `at` for a step written before
+#' its kind had that field (local steps got it later than requests). `at` is
+#' the recording session's local time with no offset; `offset` is that
+#' session's offset from UTC in seconds, read by at_offset(), or NA to read
+#' `at` in this session's time zone. NA when neither field can be read.
 #' @noRd
 step_end_time <- function(st, offset = NA_real_) {
   if (!is.list(st)) return(NA_real_)
@@ -963,8 +969,8 @@ parse_utc_stamp <- function(x) {
 }
 
 #' The offset from UTC, in seconds, of the session that recorded a trace's
-#' steps. A request step holds both `at`, local time taken as it was
-#' recorded, and `ended_utc`, taken just before; their smallest difference,
+#' steps. A step holds both `at`, local time taken as it was recorded, and
+#' `ended_utc`, taken just before or with it; their smallest difference,
 #' rounded to a quarter hour, is the offset. NA when no step holds both;
 #' trace_time_parts() then uses the offset hr_trace() recorded.
 #' @noRd
@@ -1007,11 +1013,11 @@ step_seconds <- function(st) {
 #' summary taken later, or of a trace read back from a file, gives the same
 #' figures. An empty trace has taken no time: every part is 0.
 #'
-#' A local step's `at` has no offset. It is placed by the offset the trace's
-#' requests show, else by the one hr_trace() recorded. A trace with neither
-#' (one made before the field existed) cannot place it: read in another time
-#' zone it would land hours early or late, so `elapsed` is then the measured
-#' parts, as when no end can be read.
+#' A local step without `ended_utc` has only `at`, which has no offset. It is
+#' placed by the offset the trace's requests show, else by the one hr_trace()
+#' recorded. A trace with neither (one made before the field existed) cannot
+#' place it: read in another time zone it would land hours early or late, so
+#' `elapsed` is then the measured parts, as when no end can be read.
 #' @noRd
 trace_time_parts <- function(trace) {
   steps <- Filter(is.list, trace$steps)

@@ -343,6 +343,13 @@ apply_overrides <- function(rec, overrides) {
   if (is.null(names(overrides)) || any(!nzchar(names(overrides)))) {
     gr_abort("Overrides passed through `...` must be named.")
   }
+  # Only the first of two would be used.
+  twice <- unique(names(overrides)[duplicated(names(overrides))])
+  if (length(twice)) {
+    gr_abort(sprintf("Override(s) %s given more than once; set each once.",
+                     paste0("'", twice, "'", collapse = ", ")),
+             class = c("gr_bad_override", "gr_bad_setting"))
+  }
   ing_f <- setdiff(names(formals(gr_ingest_spec)), "...")
   seg_f <- setdiff(names(formals(gr_segment_spec)), "...")
   rd_f  <- setdiff(names(formals(gr_read_spec)), "...")

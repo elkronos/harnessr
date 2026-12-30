@@ -119,6 +119,11 @@ hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
   if (length(filters) && (is.null(names(filters)) || !all(nzchar(names(filters))))) {
     gr_abort("Filters in `...` must be named: column = value.", class = "gr_bad_setting")
   }
+  if (anyDuplicated(names(filters))) {
+    gr_abort(sprintf(paste0("Column `%s` is filtered on more than once. For several values, give ",
+                            "them together: column = c(\"a\", \"b\")."),
+                     names(filters)[anyDuplicated(names(filters))]), class = "gr_bad_setting")
+  }
   if (!is.logical(all) || length(all) != 1L || is.na(all)) {
     gr_abort("`all` must be TRUE or FALSE.", class = "gr_bad_setting")
   }

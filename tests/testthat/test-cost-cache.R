@@ -91,3 +91,24 @@ test_that("a models file may give a cache-write price", {
   hr_load_models(f)
   expect_identical(hr_model_info("file-model")$cache_write_usd, 2.5)
 })
+
+test_that("the cost by model is the sum of the steps' costs when a step reports more than its input", {
+  local_registries()
+  for (rate in list(1, NULL)) {
+    hr_register_model("odd-model", context_window = 100000, max_output = 4000, input_usd = 10,
+                      output_usd = 20, cached_input_usd = rate, cache_write_usd = 12)
+    tr <- hr_trace()
+    for (i in 1:3) hr_call(hr_mock_client("ok"), "hi", model = "odd-model", trace = tr)
+    tok <- list(list(input = 100L, output = 10L, cached_input = 150L, cache_write = 40L),
+                list(input = 1000L, output = 10L, cached_input = 0L, cache_write = 0L),
+                list(input = 200L, output = 10L, cached_input = 50L, cache_write = 900L))
+    for (i in 1:3) tr$steps[[i]]$tokens <- tok[[i]]
+    cost <- hr_trace_cost(tr)
+    expect_equal(cost$usd, sum(as.data.frame(tr)$usd))
+    # The counts stay as they were reported.
+    expect_identical(cost$paid_cached_in, 200L)
+    # An unknown input still makes the cost unknown.
+    tr$steps[[2]]$tokens$input <- NULL
+    expect_identical(hr_trace_cost(tr)$usd, NA_real_)
+  }
+})

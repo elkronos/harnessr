@@ -100,6 +100,7 @@ cache_sim_prices <- function(prices) {
              class = "gr_bad_setting")
   }
   p <- as.list(prices)
+  refuse_repeats(p, "in `prices`")
   miss <- setdiff(need, names(p))
   if (length(miss)) {
     gr_abort(sprintf("`prices` needs %s (US dollars per million tokens).",
@@ -194,6 +195,25 @@ cache_sim_segments <- function(prompt, tools, model, tool_tokens, memo = NULL, p
   seg
 }
 
+#' Start times with the missing ones filled in, so that the requests keep
+#' their order: a second after the row before, but not past the next known
+#' time, and before the first known time a second apart up to it. With no time
+#' known, a second apart from zero.
+#' @noRd
+cache_sim_times <- function(at) {
+  known <- which(!is.na(at))
+  if (!length(known)) return(seq_along(at) - 1)
+  lead <- seq_len(known[1L] - 1L)
+  at[lead] <- at[known[1L]] - (known[1L] - lead)
+  for (i in which(is.na(at))) {
+    after <- at[known[known > i][1L]]
+    at[i] <- at[i - 1L] + 1
+    # A next time before the last one is out of order, and holds nothing back.
+    if (!is.na(after) && after >= at[i - 1L]) at[i] <- min(at[i], after)
+  }
+  at
+}
+
 #' What prompt caching would have cost a run
 #'
 #' `hr_cache_sim()` replays recorded requests against a prefix cache, as a
@@ -205,13 +225,16 @@ cache_sim_segments <- function(prompt, tools, model, tool_tokens, memo = NULL, p
 #' the prefix up to it holds at least `min_prefix` tokens. A later request
 #' reads the longest of its own prefixes that an earlier request wrote and
 #' that was written or read within `ttl_s` seconds; a read keeps the entry
-#' alive. Caches are kept apart by model.
+#' alive. Caches are kept apart by model. Requests are taken in the order of
+#' their start times, whatever the order of the rows.
 #'
 #' A failed request that used no tokens, such as one the provider refused
 #' with an HTTP 400, is left out: it was not billed and wrote no cache. A
 #' request answered by [hr_cache()] or a replay is simulated as if it had
 #' been sent, so a mock or replayed run can be priced. To price only what
-#' was sent, drop those rows first: `requests[!requests$cached, ]`.
+#' was sent, drop those rows first: `requests[!requests$cached, ]`. A request
+#' with no start time is placed one second after the row before it, or at the
+#' next known time when that is sooner.
 #'
 #' The tokens are counted with [hr_count_tokens()], so they differ from the
 #' provider's own counts, and a trace does not keep the tools' definitions,
@@ -283,9 +306,7 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
   }
   p <- cache_sim_prices(prices)
   requests <- cache_sim_billed(requests)
-  # Requests with no start time keep their order, one second apart.
-  at <- as.numeric(requests$at_s)
-  if (anyNA(at)) at <- ifelse(is.na(at), seq_along(at) - 1, at)
+  at <- cache_sim_times(as.numeric(requests$at_s))
   # hash -> list(tokens, last): the time the entry was last written or read.
   cache <- new.env(parent = emptyenv())
   rows <- vector("list", nrow(requests))
@@ -293,7 +314,9 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
   # the token count of each text, and each model's last segments.
   memo <- new.env(parent = emptyenv())
   last <- list()
-  for (r in seq_len(nrow(requests))) {
+  # In time order, as a trace of parallel or folded work is not: a request
+  # reads nothing a later one wrote. Rows of one time keep their order.
+  for (r in order(at)) {
     mdl <- model %||% as_chr1(requests$model[r], NA_character_)
     mkey <- paste0("m:", as_chr1(mdl, ""))
     seg <- cache_sim_segments(requests$prompt[[r]], requests$tools[[r]], mdl, tool_tokens,

@@ -38,11 +38,13 @@
 #'     step and an error; `NA` for a refusal and the budget stop.}
 #'   \item{`at`}{Character. The step's local time as the trace wrote it, with
 #'     no offset; `NA` for a refusal and the budget stop.}
-#'   \item{`at_utc`}{POSIXct in UTC. `at` placed with the offset from UTC of
-#'     the session that recorded it: the offset the trace's requests show,
-#'     else the `utc_offset` the trace holds. `NA` when neither is known, as
-#'     for a file saved by harnessr 0.7.0 with no request, and when `at` is
-#'     `NA`.}
+#'   \item{`at_utc`}{POSIXct in UTC. The step's own UTC time, its
+#'     `ended_utc`: when a local step was recorded, and when the request of an
+#'     error ended, which can be a little before `at`. For a step saved
+#'     without one, `at` placed with the offset from UTC of the session that
+#'     recorded it: the offset the trace's requests show, else the
+#'     `utc_offset` the trace holds. `NA` when neither is known, as for a
+#'     file saved by harnessr 0.7.0 with no request, and when `at` is `NA`.}
 #'   \item{`kind`}{Character. `"local"`, `"error"`, `"refusal"` or
 #'     `"budget_stop"`.}
 #'   \item{`label`}{Character. The step's label; for a refusal, the label of
@@ -97,6 +99,11 @@ hr_trace_events <- function(trace) {
   is_step <- vapply(steps, is.list, logical(1))
   offset <- at_offset(steps[is_step])
   if (is.na(offset)) offset <- as_num1(trace$utc_offset, NA_real_)
+  # Each step's own time in UTC: one offset is wrong for some of them when the
+  # clocks change during the run.
+  own_utc <- vapply(steps, function(st) {
+    if (is.list(st)) parse_utc_stamp(st[["ended_utc", exact = TRUE]]) else NA_real_
+  }, numeric(1))
   rows <- list()
   add <- function(key, step, at, kind, label, detail, note) {
     rows[[length(rows) + 1L]] <<- list(key = key, step = step, at = at, kind = kind,
@@ -147,10 +154,16 @@ hr_trace_events <- function(trace) {
   rows <- rows[order(key, seq_along(rows))]
   col <- function(f, type) vapply(rows, function(r) r[[f]], type)
   at <- col("at", character(1))
+  at_utc <- event_utc(at, offset)
+  # A row with no step, or one the trace does not hold, has no `at` either.
+  of <- col("step", integer(1))
+  of[is.na(at)] <- NA_integer_
+  own <- own_utc[of]
+  at_utc[!is.na(own)] <- event_utc_secs(own[!is.na(own)])
   data.frame(
     step = col("step", integer(1)),
     at = at,
-    at_utc = event_utc(at, offset),
+    at_utc = at_utc,
     kind = col("kind", character(1)),
     label = col("label", character(1)),
     detail = col("detail", character(1)),
@@ -165,8 +178,12 @@ hr_trace_events <- function(trace) {
 event_utc <- function(at, offset) {
   secs <- if (is.na(offset)) rep(NA_real_, length(at))
           else as.numeric(as.POSIXct(at, format = "%Y-%m-%dT%H:%M:%OS", tz = "UTC")) - offset
-  as.POSIXct(secs, origin = "1970-01-01", tz = "UTC")
+  event_utc_secs(secs)
 }
+
+#' Seconds since the epoch as a POSIXct in UTC.
+#' @noRd
+event_utc_secs <- function(secs) as.POSIXct(secs, origin = "1970-01-01", tz = "UTC")
 
 #' The note of a signal row: every signal is advisory, and one whose name
 #' says it measures agreement cannot see the errors its samples share.

@@ -627,3 +627,18 @@ test_that("floors past the integer range are read as very large ones", {
   expect_no_warning(expect_error(go(method = "isotonic", isotonic_min_items = 3e9),
                                  "at least 2147483647 graded items", class = "hr_bad_calibration"))
 })
+
+test_that("a field given twice in a calibration key is refused", {
+  graded <- data.frame(score = rep(c(0.9, 0.2), 20), correct = rep(c(TRUE, FALSE), 20),
+                       answerable = rep(c(TRUE, TRUE, TRUE, FALSE), 10))
+  key <- list(served_model = "m1", version = "1", task = "qa", format = "pdf", prompt_hash = "a",
+              effort = NA, module = "iterative")
+  twice <- c(key, list(served_model = "m2"))
+  expect_error(hr_calibrate_signal("demo", graded, twice, seed = 1, B = 0), "'served_model'",
+               class = "gr_bad_setting")
+  cal <- hr_calibrate_signal("demo", graded, key, seed = 1, B = 0)
+  expect_true(isTRUE(as.vector(hr_calibration_valid(cal, key))))
+  expect_error(hr_calibration_valid(cal, twice), "'served_model'", class = "gr_bad_setting")
+  expect_error(hr_signal("s", 1, item_id = "i", refs = list(round = 1, round = 2)), "'round'",
+               class = "gr_bad_setting")
+})

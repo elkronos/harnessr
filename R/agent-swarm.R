@@ -176,6 +176,7 @@ ag_swarm_parts <- function(x, id) {
     odd <- setdiff(names(p), c("prompt", "test", "test_parse"))
     if (length(odd)) bad("'%s' has %s, which a part does not take.", nms[i],
                          paste0("`", odd, "`", collapse = ", "))
+    if (anyDuplicated(names(p))) bad("'%s' has a field twice.", nms[i])
     test <- p[["test"]]
     if (!is.null(test) && (!is.character(test) || anyNA(test) || !length(test))) {
       bad("the `test` of '%s' must be \"testthat\" or a command as a character vector.", nms[i])

@@ -97,3 +97,14 @@ test_that("a consensus counts what the adjudicator and the rule settled", {
   expect_identical(attr(gr_reference_consensus(sheet, "any_include"), "decided"),
                    c(person = 0L, rule = 2L))
 })
+
+test_that("an actor field or a trace's own field given twice is refused", {
+  old <- hr_options("actor")
+  on.exit(hr_options(actor = old), add = TRUE)
+  expect_error(hr_options(actor = c(approved_by = "Ann", approved_by = "Bob")), "'approved_by'",
+               class = "gr_bad_option")
+  expect_error(hr_options(actor = list(owner = "Ann", owner = "Bob")), "'owner'",
+               class = "gr_bad_option")
+  expect_identical(hr_options("actor"), old)
+  expect_error(hr_trace(meta = list(study = "a", study = "b")), "'study'", class = "gr_bad_setting")
+})

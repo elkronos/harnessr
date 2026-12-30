@@ -378,6 +378,7 @@ agreement_levels <- function(levels, nms) {
     out[] <- levels
     return(out)
   }
+  opts_once(levels, "levels")
   extra <- setdiff(names(levels), nms)
   if (length(extra)) {
     gr_abort(sprintf("`levels` names field(s) not compared: %s.", paste(extra, collapse = ", ")),

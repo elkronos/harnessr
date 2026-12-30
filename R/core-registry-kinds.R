@@ -99,6 +99,7 @@ hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
       (!is.null(check) && !is.function(check))) {
     gr_abort("`get`, `set` and `check` must each be a function or NULL.")
   }
+  refuse_repeats(list(...), "in `...`")
   kinds <- hr_state$kinds
   kinds[[name]] <- c(list(name = name), list(...))
   hr_state$kinds <- kinds

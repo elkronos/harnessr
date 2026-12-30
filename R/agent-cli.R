@@ -131,6 +131,11 @@ ag_run_file <- function(path) {
                      paste(unknown, collapse = ", "), paste(.ag_run_file_fields, collapse = ", ")),
              "gr_bad_setting")
   }
+  if (anyDuplicated(names(spec))) {
+    ag_abort(sprintf("The run file gives %s more than once.",
+                     paste(unique(names(spec)[duplicated(names(spec))]), collapse = ", ")),
+             "gr_bad_setting")
+  }
   for (f in c("repo", "prompt")) {
     if (!ag_is_string(spec[[f]])) ag_abort(sprintf("The run file needs `%s`.", f), "gr_bad_setting")
   }

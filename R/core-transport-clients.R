@@ -137,7 +137,7 @@ stop_if_no_credentials <- function(client) {
 #' @param extra_body Named list merged into every request body: an object is
 #'   merged field by field, the entries of an array (such as `tools`) are
 #'   added after those the request already has, and any other value replaces
-#'   the one there. A reasoning
+#'   the one there. A field given twice is refused. A reasoning
 #'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
 #'   default; the `effort` setting of [gr_read_spec()] replaces it for the
 #'   calls it covers. Extra fields cannot replace or remove the selected
@@ -246,6 +246,7 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
   prompt_cache <- match.arg(prompt_cache)
   cache_marks <- match.arg(cache_marks)
   check_client_provider(model, api, base_url)
+  refuse_repeats(extra_body, "in `extra_body`", deep = TRUE)
   out <- structure(list(
     model            = as_chr1(model %||% hr_options("model")),
     api              = api,

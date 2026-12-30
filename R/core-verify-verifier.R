@@ -113,6 +113,7 @@ hr_verify <- function(verifier, candidate, ctx = list()) {
         else gr_abort("`verifier` must be a verifier's name or a function.",
                       class = "gr_bad_setting")
   if (!is.list(ctx)) gr_abort("`ctx` must be a list.", class = "gr_bad_setting")
+  refuse_repeats(ctx, "in `ctx`")
   got <- tryCatch(fn(candidate, ctx), error = function(e) {
     hr_verdict("error", paste("The verifier stopped:", conditionMessage(e)))
   })

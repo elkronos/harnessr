@@ -21,10 +21,13 @@
 #' under `tests/` in the same patch: a new tool comes with its tests.
 #'
 #' @param files A named list: each name a path relative to `repo`, each value
-#'   the file's proposed content as one string, or `NULL` to delete it.
+#'   the file's proposed content as one string, or `NULL` to delete it, which
+#'   must then be a file of the repository. A path may be given once, and may not pass through a link to a folder.
 #' @param repo The repository's folder.
 #' @param dir The drafts folder to write into. Created when missing.
-#' @param name The draft's name: letters, digits, `-` and `_`.
+#' @param name The draft's name: letters, digits, `-` and `_`. A name that a
+#'   draft in `dir` already has is refused: choose another, or delete the old
+#'   draft's two files.
 #' @param why One sentence on what the change is for.
 #' @param kind `"code"` or `"tool"`.
 #' @param allow_tools Whether tool drafts are allowed. When not given, the
@@ -81,6 +84,12 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
              class = "gr_bad_setting")
   }
   if (.Platform$OS.type == "windows") names(files) <- paths <- gsub("\\", "/", paths, fixed = TRUE)
+  # Only the first of two entries would be drafted.
+  twice <- paths[duplicated(patch_path_key(paths))]
+  if (length(twice)) {
+    gr_abort(sprintf("A path is given more than once: %s.", paste(unique(twice), collapse = ", ")),
+             class = "gr_bad_setting")
+  }
   if (kind == "tool") {
     if (!allow_tools) {
       gr_abort(paste("Tool drafts are off: they are written only when the run configuration's",
@@ -112,6 +121,27 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
     gr_abort(sprintf("A path may not lie under a file of the repository: %s.",
                      paste(under, collapse = ", ")), class = "gr_bad_setting")
   }
+  linked <- paths[vapply(paths, function(p) patch_through_link(repo, p, deleted), logical(1))]
+  if (length(linked)) {
+    gr_abort(sprintf("A path may not pass through a link of the repository: %s.",
+                     paste(linked, collapse = ", ")), class = "gr_bad_setting")
+  }
+  # Skipped, it would still be in the record as part of the draft.
+  absent <- paths[vapply(files, is.null, logical(1)) &
+                    !vapply(file.path(repo, paths), function(p) {
+                      (file.exists(p) && !dir.exists(p)) || path_link(p) != "none"
+                    }, logical(1))]
+  if (length(absent)) {
+    gr_abort(sprintf("A file to delete is not in the repository: %s.",
+                     paste(absent, collapse = ", ")), class = "gr_bad_setting")
+  }
+  # The earlier draft may still wait for a person's review.
+  held <- file.path(dir, paste0(name, c(".patch", ".json")))
+  if (any(file.exists(held))) {
+    gr_abort(sprintf(paste0("There is already a draft named '%s' in `dir`. Choose another name, or ",
+                            "delete its files: %s."), name,
+                     paste(held[file.exists(held)], collapse = ", ")), class = "gr_bad_setting")
+  }
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")
   work <- tempfile("draft-")
@@ -119,16 +149,21 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   for (side in c("old", "new")) dir.create(file.path(work, side), recursive = TRUE)
   for (p in paths) {
     src <- file.path(repo, p)
-    if (file.exists(src) && !dir.exists(src)) {
+    link <- patch_is_link(src)
+    if (link || (file.exists(src) && !dir.exists(src))) {
       dir.create(dirname(file.path(work, "old", p)), recursive = TRUE, showWarnings = FALSE)
-      file.copy(src, file.path(work, "old", p))
+      # A link is a link to git, whatever it leads to: a copy of the file
+      # behind it would give a patch for a file that is not there.
+      if (link) file.symlink(Sys.readlink(src), file.path(work, "old", p))
+      else file.copy(src, file.path(work, "old", p))
     }
     if (!is.null(files[[p]])) {
       dir.create(dirname(file.path(work, "new", p)), recursive = TRUE, showWarnings = FALSE)
       writeBin(charToRaw(readable_utf8(files[[p]])), file.path(work, "new", p))
       # A new file is written without the executable bit, and the patch would
       # then take it from the file it changes. Writable, so it can be removed.
-      was <- file.mode(file.path(work, "old", p))
+      # A link is replaced by a new file, and has no mode to keep.
+      was <- if (link) NA else file.mode(file.path(work, "old", p))
       if (!is.na(was)) Sys.chmod(file.path(work, "new", p), was | as.octmode("200"), use_umask = FALSE)
     }
   }
@@ -138,12 +173,22 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   # algorithm, and no outside diff program runs. Each value fixed here is
   # git's own default, so a plain setup gives the same patch as before.
   # GIT_DIFF_OPTS in the environment beats -U, so it is fixed for the call
-  # too: set here, since system2(env = ) does not work on Windows. Messages
-  # on stderr stay out of the patch text.
+  # too: set here, since system2(env = ) does not work on Windows. The same
+  # holds for git's attributes, which can make a text file a binary one: an
+  # empty file stands in for the person's, which git reads by default, and the
+  # machine's is left out. --binary writes a binary file's change in full,
+  # since git applies no patch that only says two files differ; a text file's
+  # part is the same with it. Messages on stderr stay out of the patch text.
   opts <- Sys.getenv("GIT_DIFF_OPTS", unset = NA)
   on.exit(if (is.na(opts)) Sys.unsetenv("GIT_DIFF_OPTS") else Sys.setenv(GIT_DIFF_OPTS = opts),
           add = TRUE)
-  Sys.setenv(GIT_DIFF_OPTS = "--unified=3")
+  no_attr <- Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA)
+  on.exit(if (is.na(no_attr)) Sys.unsetenv("GIT_ATTR_NOSYSTEM")
+          else Sys.setenv(GIT_ATTR_NOSYSTEM = no_attr), add = TRUE)
+  Sys.setenv(GIT_DIFF_OPTS = "--unified=3", GIT_ATTR_NOSYSTEM = "1")
+  attributes_file <- file.path(work, "attributes")
+  file.create(attributes_file)
+  attributes_file <- normalizePath(attributes_file, winslash = "/")
   err <- tempfile("draft-err-")
   on.exit(unlink(err), add = TRUE)
   # Through a file read as bytes, and written as bytes below: text mode on
@@ -158,8 +203,9 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
                                             "-c", "core.safecrlf=false",
                                             "-c", "core.abbrev=auto",
                                             "-c", "diff.suppressBlankEmpty=false",
+                                            "-c", shQuote(paste0("core.attributesFile=", attributes_file)),
                                             "diff", "--no-index", "--no-color", "--no-renames",
-                                            "--no-ext-diff", "--no-textconv",
+                                            "--no-ext-diff", "--no-textconv", "--binary",
                                             "-U3", "--inter-hunk-context=0",
                                             "--diff-algorithm=myers", "--indent-heuristic",
                                             "--src-prefix=a/", "--dst-prefix=b/", "old", "new"),
@@ -211,12 +257,32 @@ patch_under_file <- function(repo, path, deleted = character()) {
   FALSE
 }
 
+# Whether a path is a link, which git keeps as one. Not on Windows, where most
+# checkouts hold no links and R reads none: there the file is copied.
+patch_is_link <- function(path) {
+  .Platform$OS.type != "windows" && path_link(path) != "none"
+}
+
+# Whether a folder on the way to a path is a link. It may lead out of the
+# repository, and git applies no patch beyond one. A link the same call
+# deletes (`deleted`, as keys) is not in the way unless it leads to a folder,
+# whose files would be read as the repository's.
+patch_through_link <- function(repo, path, deleted = character()) {
+  parts <- strsplit(patch_path_key(path), "/", fixed = TRUE)[[1]]
+  for (i in seq_len(max(length(parts) - 1L, 0L))) {
+    rel <- paste(parts[seq_len(i)], collapse = "/")
+    up <- file.path(repo, rel)
+    if (path_link(up) != "none" && (dir.exists(up) || !rel %in% deleted)) return(TRUE)
+  }
+  FALSE
+}
+
 # Whether a path names a folder of the repository that still holds a file
 # after the call: one not deleted by it (`deleted`, as keys). A patch
 # cannot put a file where such a folder is.
 patch_folder_kept <- function(repo, path, deleted = character()) {
   at <- file.path(repo, path)
-  if (!dir.exists(at)) return(FALSE)
+  if (!dir.exists(at) || patch_is_link(at)) return(FALSE)
   key <- patch_path_key(path)
   inside <- list.files(at, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   if (!length(inside)) return(FALSE)

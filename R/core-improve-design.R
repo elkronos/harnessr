@@ -59,7 +59,8 @@
 #' @param client The client that proposes.
 #' @param goal What the study should find out, in a sentence.
 #' @param settings A named list of the settings the arms may differ in, with
-#'   their allowed values: the model picks from these and nothing else.
+#'   their allowed values, each setting once: the model picks from these and
+#'   nothing else.
 #' @param p_disc The measured share of tasks on which runs disagree, in
 #'   (0, 1).
 #' @param tasks_available How many held-out tasks there are.
@@ -122,6 +123,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     gr_abort("`settings` must be a named list of settings and their allowed values.",
              class = "gr_bad_setting")
   }
+  refuse_repeats(settings, "in `settings`", deep = TRUE)
   unit <- function(x, nm) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0 || x >= 1) {
       gr_abort(sprintf("`%s` must be a number in (0, 1).", nm), class = "gr_bad_setting")
@@ -199,6 +201,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   v <- res$value
   arms <- lapply(list(new = v$new, reference = v$reference), function(a) {
     s <- as.list(a$settings %||% list())
+    refuse_repeats(s, "in the design's settings of one arm", class = "hr_design_failed")
     off <- setdiff(names(s), names(settings))
     if (length(off)) {
       gr_abort(sprintf("The design changes a setting it may not: %s.", paste(off, collapse = ", ")),

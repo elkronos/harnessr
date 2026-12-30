@@ -54,6 +54,7 @@
 #' @noRd
 bib_columns <- function(tab, bib = NULL) {
   out <- list()
+  opts_once(bib, "bib")
   for (role in names(.gr_bib_aliases)) {
     # Membership first: `bib[[role]]` is an error for a role a named character
     # vector does not carry. NULL leaves the role to the conventional names, as

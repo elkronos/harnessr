@@ -611,6 +611,8 @@ hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores 
   if (!is.null(titles) && (!is.character(titles) || is.null(names(titles)))) {
     gr_abort("`titles` must be a character vector named by piece.", class = "gr_bad_setting")
   }
+  refuse_repeats(titles, "in `titles`")
+  refuse_repeats(scores, "in `scores`")
   pieces[is.na(pieces)] <- ""
   marker <- policy$marker %||% " ...[truncated]"
   units <- setdiff(nm, policy$pin)

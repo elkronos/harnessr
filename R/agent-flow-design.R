@@ -172,8 +172,9 @@ ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "desi
   args <- list(...)
   known <- c("about", "shapes", "conditions", "max_agents", "max_steps", "max_times", "max_rounds",
              "fallback", "model")
-  if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)))) {
-    ag_abort(sprintf("ag_flow_design_step() takes these by name: %s.", paste(known, collapse = ", ")),
+  if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)) ||
+                       anyDuplicated(names(args)))) {
+    ag_abort(sprintf("ag_flow_design_step() takes these by name, each once: %s.", paste(known, collapse = ", ")),
              "gr_bad_setting")
   }
   if (!is.null(client) && !inherits(client, "gr_client")) {

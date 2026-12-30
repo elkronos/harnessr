@@ -327,3 +327,8 @@ test_that("what a second look had sent is counted when its process ends before t
   expect_equal(during, seq_along(during))
   expect_equal(got$after[["calls"]], got$trace$calls)
 })
+
+test_that("a second model given twice is refused", {
+  expect_error(harnessr:::check_second_model(list(model = "a", model = "b"), "second_model"), "'model'",
+               class = "gr_bad_setting")
+})

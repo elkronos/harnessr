@@ -70,6 +70,11 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
   if (!is.null(args) && (!is.list(args) || (length(args) && is.null(names(args))))) {
     ag_abort("`args` must be a named list of types or schemas.", "gr_bad_setting")
   }
+  if (anyDuplicated(names(args))) {
+    ag_abort(sprintf("`args` names %s more than once.",
+                     paste0("`", unique(names(args)[duplicated(names(args))]), "`", collapse = ", ")),
+             "gr_bad_setting")
+  }
   if (!is.null(version) && !ag_is_string(version)) {
     ag_abort("`version` must be one string.", "gr_bad_setting")
   }

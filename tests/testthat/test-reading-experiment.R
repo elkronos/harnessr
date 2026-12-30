@@ -688,3 +688,9 @@ test_that("a reading run whose cap is below the session's reserve is run", {
   run(max_usd = 3, max_calls = 80)
   expect_equal(c(held$reserve_usd, held$reserve_calls), c(2, 60))
 })
+
+test_that("a question's field given twice is refused", {
+  expect_error(harnessr:::reading_spec_check(list(id = "q", document = "a.txt", question = "one?",
+                                                  question = "two?", answers = "a", quote = "a")),
+               "'question'", class = "gr_bad_setting")
+})
