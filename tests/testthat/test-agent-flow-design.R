@@ -349,3 +349,38 @@ test_that("a job with characters that do not show is refused, and line breaks ar
   plain <- paste0("Find the revenue:\r\n\t- in ", intToUtf8(0x20AC), "\n\t- caf", intToUtf8(0xE9))
   expect_identical(design_it(plan_of(one("w", "writer", plain), result = "w"))$used, "design")
 })
+
+test_that("a design whose result steps are all skipped together is refused", {
+  draft <- one("draft", "writer", "Job draft")
+  step <- function(name, only_if = "", after = "draft") one(name, "writer", paste("Job", name), after, only_if = only_if)
+  bad <- list(
+    plan_of(draft, step("fix", "not_approved"), step("polish", "not_approved"), result = c("fix", "polish")),
+    # One of them by way of a step it follows, listed first.
+    plan_of(step("polish", after = "fix"), draft, step("fix", "not_approved"), step("other", "not_approved"),
+            result = c("polish", "other")),
+    # The deciding step is the last of several.
+    plan_of(one("look", "reader", "Job look"), draft, step("fix", "not_approved", c("look", "draft")),
+            step("polish", "not_approved"), result = c("fix", "polish")))
+  for (plan in bad) {
+    x <- design_it(plan)
+    expect_identical(x$used, "fallback")
+    expect_match(x$note, "skipped together", fixed = TRUE)
+  }
+  # One that follows only such steps is skipped with them.
+  x <- design_it(plan_of(draft, step("fix", "not_approved"), step("polish", "not_approved"),
+                         step("join", after = c("fix", "polish")), result = "join"))
+  expect_match(x$note, "names only 'join', which can be skipped", fixed = TRUE)
+  good <- list(
+    plan_of(draft, step("fix", "not_approved"), step("keep", "approved"), result = c("fix", "keep")),
+    plan_of(draft, step("fix", "not_approved"), step("keep", "approved"), step("join", after = c("fix", "keep")),
+            result = "join"),
+    plan_of(draft, step("fix", "not_approved"), step("polish", "not_approved"), result = c("fix", "polish", "draft")),
+    # The same words asked of two steps are two conditions.
+    plan_of(draft, one("two", "writer", "Job two"), step("fix", "not_approved"), step("polish", "not_approved", "two"),
+            result = c("fix", "polish")),
+    plan_of(draft, step("fix", "not_approved"), step("polish", "mine"), result = c("fix", "polish")))
+  for (plan in good) {
+    x <- design_it(plan, conditions = list(mine = function(x) TRUE), max_agents = 6)
+    expect_identical(x$used, "design")
+  }
+})

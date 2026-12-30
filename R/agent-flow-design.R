@@ -595,19 +595,37 @@ ag_design_check <- function(v, set) {
   result <- unique(texts(v$result, "`result`"))
   if (!length(result)) no("`result` names no step")
   if (length(gone <- setdiff(result, nms))) no("`result` names '%s', which is not a step", substr(gone[1L], 1L, 40L))
-  # A step can be skipped when it has a condition, or follows one that can. One that
-  # follows several may follow the branches of one choice, so it is let through.
-  skips <- character(0)
-  repeat {
-    more <- nms[vapply(steps, function(s) nzchar(s$only_if) || (length(unique(s$after)) == 1L && s$after[1L] %in% skips), NA)]
-    if (setequal(more, skips)) break
-    skips <- more
-  }
-  # Two that can be skipped may be the branches of one choice.
-  if (length(result) == 1L && result %in% skips) {
-    no("`result` names only '%s', which can be skipped: name a step to use then", result)
+  # What all of them need to hold can also fail to: then none of them runs.
+  # Branches of one choice share nothing, so they are let through.
+  if (length(Reduce(intersect, ag_design_gates(steps, nms)[result]))) {
+    if (length(result) == 1L) no("`result` names only '%s', which can be skipped: name a step to use then", result)
+    no("`result` names only steps that are skipped together (%s): name a step to use then",
+       paste0("'", result, "'", collapse = ", "))
   }
   list(version = 1L, why = "", steps = steps, result = result)
+}
+
+#' By step, the conditions that must hold for it to run, each with the step it is
+#' asked of: its own, and those that everything it follows needs.
+#' @noRd
+ag_design_gates <- function(steps, nms) {
+  names(steps) <- nms
+  gates <- stats::setNames(rep(list(character(0)), length(nms)), nms)
+  # Whether it may be skipped at all, by any condition before it.
+  loose <- vapply(steps, function(s) nzchar(s$only_if), NA)
+  repeat {
+    was <- list(gates, loose)
+    for (n in nms) {
+      after <- unique(steps[[n]]$after)
+      loose[[n]] <- loose[[n]] || any(loose[intersect(after, nms)])
+      need <- if (length(after)) Reduce(intersect, lapply(after, function(a) gates[[a]]))
+      # The last of several is asked, or the last that ran when that one may not have.
+      asked <- if (length(after) && !isTRUE(loose[after[length(after)]])) after[length(after)] else after
+      own <- if (nzchar(steps[[n]]$only_if)) paste(c(steps[[n]]$only_if, asked), collapse = " ")
+      gates[[n]] <- union(own, need) %ag||% character(0)
+    }
+    if (identical(was, list(gates, loose))) return(gates)
+  }
 }
 
 #' The flow of a checked design, held to `usd`.
