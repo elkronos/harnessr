@@ -357,7 +357,7 @@ print.hr_judge_config <- function(x, ...) {
 #' @param candidates The candidates, a character vector (or a list of single
 #'   strings). Names, when every candidate has a distinct one, identify them in
 #'   `value`; otherwise their positions do. `"select"` takes 2 to 26,
-#'   `"pairwise"` exactly 2 and `"grade"` exactly 1.
+#'   `"pairwise"` exactly 2, neither named `"tie"`, and `"grade"` exactly 1.
 #' @param client A `gr_client`.
 #' @param mode `"select"`, `"grade"` or `"pairwise"`.
 #' @param reference Text the judge sees beside the candidates: evidence or a
@@ -572,6 +572,10 @@ judge_candidates <- function(candidates, mode) {
   nm <- names(candidates)
   ids <- if (!is.null(nm) && !anyNA(nm) && all(nzchar(nm)) && !anyDuplicated(nm)) nm
          else as.character(seq_len(k))
+  if (mode == "pairwise" && "tie" %in% ids) {
+    gr_abort("A candidate cannot be named 'tie' in mode \"pairwise\": that is the verdict for a tie.",
+             class = "gr_bad_setting")
+  }
   list(text = unname(candidates), ids = ids)
 }
 

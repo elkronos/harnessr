@@ -677,3 +677,15 @@ test_that("scores, labels and clusters in 64-bit integers are read as their valu
   expect_identical(got$sensitivity, want$sensitivity)
   expect_identical(got$clustered, want$clustered)
 })
+
+test_that("a pairwise candidate cannot be named as the tie verdict", {
+  n <- 0
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1
+    if (n %% 2 == 1) '{"verdict":"A","reason":"r"}' else '{"verdict":"tie","reason":"r"}'
+  })
+  judge <- function(x, mode = "pairwise") hr_judge(x, cl, mode = mode, rubric = "Which is better?")
+  expect_error(judge(c(tie = "x", b = "y")), "tie", class = "gr_bad_setting")
+  expect_identical(n, 0)
+  expect_identical(judge(c(a = "x", b = "y"))$outcome, "unresolved")
+})
