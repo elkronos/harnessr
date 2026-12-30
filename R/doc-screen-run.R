@@ -760,6 +760,7 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   parent <- as_parent_trace(trace)
   own <- hr_trace(governor = fork_governor(res$trace))
   trace_inherit_draw(own, res$trace)
+  trace_follow(parent, own)
   out <- tryCatch(
     read_corpus(src, question, again, second_model$client %||% client, store, on_error,
                 usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
