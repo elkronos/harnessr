@@ -88,7 +88,9 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
   window <- repair$shared_window
   if (length(window$index) && max(window$index) <= length(x$trace$steps) &&
       identical(window$id, hr_hash(x$trace$steps[window$index]))) {
-    x$trace <- trace_slice(x$trace, -window$index)
+    # Every refusal stays: only requests that were sent are priced there.
+    x$trace <- trace_slice(x$trace, -window$index,
+                           refused = rep(TRUE, length(x$trace$refusals)))
   }
   repair$changes$status[rows] <- "applied"
   repair$flagged_after <- repair_flag_count(x)

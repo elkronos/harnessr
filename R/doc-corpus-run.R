@@ -66,7 +66,8 @@ limit_note <- function(ans) {
 #' embeddings request. FALSE when the trace does not say.
 #' @noRd
 only_embeddings_refused <- function(ans) {
-  tr <- ans[["trace", exact = TRUE]]
+  # This run's refusals only: the trace may hold other reads.
+  tr <- if (inherits(ans, "gr_answer")) answer_trace(ans) else ans[["trace", exact = TRUE]]
   refused <- if (inherits(tr, "gr_trace")) tr$refusals else NULL
   length(refused) > 0L && all(vapply(refused, function(r) {
     is.list(r) && identical(r[["label", exact = TRUE]], "embed.request")

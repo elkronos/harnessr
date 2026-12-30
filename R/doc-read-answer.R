@@ -178,8 +178,45 @@ answer_trace <- function(x) {
   if (length(r) != 2L || anyNA(r)) return(tr)
   first <- max(1L, r[1L])
   last <- min(n, r[2L])
-  if (first <= 1L && last >= n) return(tr)
-  trace_slice(tr, if (last >= first) seq.int(first, last) else integer(0))
+  noted <- answer_limit(x)
+  after <- refusal_steps(tr)
+  # gr_read() notes the limit on every answer whose read was refused a request.
+  # Without the note, a refusal after the run's last step is a later request's.
+  later <- after == last & is.null(noted) & !is.null(x[["outcome", exact = TRUE]])
+  if (first <= 1L && last >= n && !any(later)) return(tr)
+  own <- after <= last & (after >= first | first <= 1L) & !later
+  out <- trace_slice(tr, if (last >= first) seq.int(first, last) else integer(0), refused = own)
+  if (!length(out$refusals)) {
+    out$budget_stop <- !is.null(noted)
+    out$stop_reason <- noted %||% NA_character_
+  }
+  out
+}
+
+#' The limit gr_read() noted as stopping the read behind an answer, by the name
+#' a trace gives it, or NULL.
+#' @noRd
+answer_limit <- function(x) {
+  n <- as.list(x[["notes", exact = TRUE]] %||% list())
+  if (!is.null(n[["limit_refused", exact = TRUE]])) return(as_chr1(n[["limit_refused", exact = TRUE]]))
+  if (!is.null(n[["cost_cap_reached", exact = TRUE]])) return("cost")
+  if (!is.null(n[["call_cap_reached", exact = TRUE]])) return("calls")
+  NULL
+}
+
+#' The step of a trace each of its refusals follows, 0 for one before the first.
+#' One saved before `after_step` was recorded follows the request its count of
+#' calls ends at, or the last step when that says nothing.
+#' @noRd
+refusal_steps <- function(trace) {
+  req <- which(vapply(trace$steps, function(s) is.list(s) && !identical(s$kind, "local"), logical(1)))
+  vapply(trace$refusals, function(r) {
+    if (!is.list(r)) return(length(trace$steps))
+    a <- as_int1(r[["after_step", exact = TRUE]], NA_integer_)
+    if (!is.na(a)) return(a)
+    k <- as_int1(r[["calls", exact = TRUE]], NA_integer_)
+    if (is.na(k) || k < 0L || k > length(req)) length(trace$steps) else if (k == 0L) 0L else req[k]
+  }, integer(1))
 }
 
 #' A token count as an integer when it fits, else as a whole double, as a
@@ -197,9 +234,13 @@ doc_token_count <- function(x) {
 #' embeddings request's tokens are `embed_tokens`, and a step answered from a
 #' cache costs nothing. An error is kept when it names one of the steps.
 #' Steps keep their numbers, which say where each is in the whole trace, as
-#' the errors' `step` does.
+#' the errors' `step` and the refusals' `after_step` do.
+#'
+#' `refused` says which refusals belong to the slice; by default, those that
+#' follow one of its steps. When some are left out, whether a limit stopped the
+#' run is what the ones kept say.
 #' @noRd
-trace_slice <- function(trace, idx) {
+trace_slice <- function(trace, idx, refused = NULL) {
   out <- new.env(parent = emptyenv())
   for (nm in ls(trace, all.names = TRUE)) assign(nm, get(nm, envir = trace), envir = out)
   steps <- trace$steps[idx]
@@ -232,6 +273,16 @@ trace_slice <- function(trace, idx) {
   out$spent_usd <- sum(usd)
   out$errors <- Filter(function(e) is.list(e) && as_int1(e$step, NA_integer_) %in% num,
                        trace$errors)
+  # What the replayed calls among them counted against the cost limit.
+  out$replayed_usd <- sum(vapply(req[cached], function(s) as_num1(s$budget_usd, 0), numeric(1)))
+  at <- seq_along(trace$steps)[idx]
+  if (is.null(refused)) refused <- refusal_steps(trace) %in% c(if (1L %in% at || !length(trace$steps)) 0L, at)
+  if (!all(refused)) {
+    out$refusals <- trace$refusals[refused]
+    n <- length(out$refusals)
+    out$budget_stop <- n > 0L
+    out$stop_reason <- if (n) as_chr1(out$refusals[[n]]$limit, NA_character_) else NA_character_
+  }
   class(out) <- class(trace)
   out
 }

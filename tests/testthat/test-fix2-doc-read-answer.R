@@ -113,3 +113,62 @@ test_that("one field's agreement and one criterion's status are arrays in an ans
                        keep_answers = TRUE))
   expect_identical(notes_of(x$answers[[1L]])$criteria_status, list("met"))
 })
+
+test_that("an answer's record holds only its own run's refusals and stop", {
+  long <- paste(sprintf("Item %d of the plan cost %d pounds in the year.", 1:150, 100 + 1:150),
+                collapse = " ")
+  ch <- suppressMessages(gr_segment(gr_ingest(long, gr_ingest_spec(min_chars = 1)),
+                                    list(method = "fixed", max_tokens = 400)))
+  cl <- hr_mock_client(function(m, p) "Item 1 cost 101 pounds.")
+  record <- function(a) jsonlite::fromJSON(as_json(a), simplifyVector = FALSE)$trace
+  read <- function(tr, how) {
+    suppressWarnings(suppressMessages(gr_read(ch, "What did item 1 cost?", cl, how, trace = tr)))
+  }
+  tr <- hr_trace(governor = hr_governor(max_calls = 50))
+  first <- read(tr, "stuff")
+  before <- record(first)
+  expect_false(before$budget_stop)
+  tr$governor <- hr_governor(max_tokens_total = tr$tokens_in + tr$tokens_out + 1500)
+  second <- read(tr, "refine")
+  expect_true(tr$budget_stop)
+  after <- record(first)
+  expect_false(after$budget_stop)
+  expect_null(after$stop_reason)
+  expect_length(after$refusals, 0L)
+  own <- record(second)
+  expect_true(own$budget_stop)
+  expect_identical(own$stop_reason, tr$stop_reason)
+  expect_length(own$refusals, length(tr$refusals))
+  # A read made after the limit was raised was not stopped either.
+  tr$governor <- hr_governor(max_calls = 50)
+  third <- record(read(tr, "stuff"))
+  expect_false(third$budget_stop)
+  expect_length(third$refusals, 0L)
+
+  # A request refused right after the read, with no step between, is not the read's.
+  tr <- hr_trace(governor = hr_governor(max_calls = 1))
+  clean <- read(tr, "stuff")
+  hr_call(cl, "Another question?", trace = tr)
+  expect_length(tr$refusals, 1L)
+  expect_false(record(clean)$budget_stop)
+  expect_length(record(clean)$refusals, 0L)
+})
+
+test_that("a slice of a replayed trace counts only its own steps' recorded cost", {
+  tr <- hr_trace()
+  step <- function(i, usd) list(step = i, label = "x", model = "mock", cached = TRUE, ok = TRUE,
+                                tokens = list(input = 1L, output = 1L), budget_usd = usd)
+  tr$steps <- list(step(1L, 0.25), step(2L, 0.5))
+  tr$replayed_usd <- 0.75
+  expect_equal(harnessr:::trace_slice(tr, 2L)$replayed_usd, 0.5)
+})
+
+test_that("a refusal in another read does not change what an answer says of its limit", {
+  tr <- hr_trace()
+  tr$steps <- lapply(1:4, function(i) list(step = i, label = "x", kind = "local", ok = TRUE))
+  tr$refusals <- list(list(label = "embed.request", limit = "model", after_step = 1L),
+                      list(label = "refine.revise", limit = "tokens", after_step = 4L))
+  a <- new_answer("x", "stuff", "q", 1L, tr, partial = TRUE, notes = list(limit_refused = "model"))
+  a$trace_steps <- c(first = 1L, last = 2L)
+  expect_true(harnessr:::only_embeddings_refused(a))
+})
