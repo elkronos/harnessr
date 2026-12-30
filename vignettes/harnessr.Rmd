@@ -620,7 +620,7 @@ table(factor(settings$stage, unique(settings$stage)))
 | read | 55 | `gr_read_spec()`, or by name; `gr_read_many()` for a folder | `vignette("readers")` |
 | screen | 42 | the arguments of `gr_screen()` and the functions beside it | `vignette("review")` |
 | extract | 11 | the arguments of `gr_extract()` | `vignette("review")` |
-| synthesise | 32 | the arguments of `gr_synthesise()` and the functions beside it | `vignette("review")` |
+| synthesise | 33 | the arguments of `gr_synthesise()` and the functions beside it | `vignette("review")` |
 | evaluate | 35 | the arguments of `hr_benchmark()`, `hr_report()` and `hr_judge()` | `vignette("evaluate")`, `vignette("judges")`, `vignette("compare")` |
 | conversation | 25 | the arguments of `hr_conversation()`, `hr_say()` and `hr_add_turn()` | `vignette("context")` |
 | options | 47 | `hr_options()`, for the whole session | `vignette("core")`, `vignette("models")`, `vignette("context")`, `vignette("effort")`, `vignette("runs")` |
@@ -659,7 +659,7 @@ inform them, and any change will be announced in NEWS. See "Where defaults come
 from" in `vignette("settings")`. The spending limits are the exception: they
 are safety rules and stay on.
 
-`vignette("settings")` lists all 289 with their defaults and where each
+`vignette("settings")` lists all 290 with their defaults and where each
 default came from, and `gr_settings_table()` returns them in R. The settings
 page links each setting that has a walkthrough to it; the walkthroughs are in
 ten guides, most of them near the end. Each walkthrough says what the setting
