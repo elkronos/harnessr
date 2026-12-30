@@ -277,10 +277,12 @@ sweep_grid <- function(grid) {
   grid
 }
 
-#' Row `i` of a grid as a named list; a list column gives its element.
+#' Row `i` of a grid as a named list; a list column gives its element. Any
+#' other column is cut with `[`, which keeps the unit of a time difference:
+#' `[[` has no method for one, and gave the bare number.
 #' @noRd
 sweep_row <- function(grid, i) {
-  row <- lapply(grid, function(col) if (is.list(col)) col[[i]] else col[[i]])
+  row <- lapply(grid, function(col) if (is.list(col)) col[[i]] else unname(col[i]))
   # I() leaves an AsIs class on what it wraps.
   lapply(row, function(v) { if (inherits(v, "AsIs")) class(v) <- setdiff(class(v), "AsIs"); v })
 }

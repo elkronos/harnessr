@@ -232,3 +232,21 @@ test_that("a date that was swept is a date in the benchmark's column, as text", 
   expect_identical(out$param.d, c(NA, NA, "2026-01-01"))
   expect_identical(out$param.k, c(1, NA, NA))
 })
+
+test_that("a time difference is swept with its unit", {
+  local_quiet()
+  arm <- function(d) hr_arm("x", function(item, ctx) format(d), params = list(d = format(d)))
+  waits <- as.difftime(c(5, 6), units = "mins")
+  for (grid in list(data.frame(d = waits), list(d = waits))) {
+    arms <- hr_sweep(arm, grid)
+    expect_identical(names(arms), c("x:d=5 mins", "x:d=6 mins"))
+    # What the arm was given, not only what it is called.
+    expect_identical(arms[[1]]$params$d, "5 mins")
+    expect_identical(unique(bench_quiet(arms)$param.d), c("5 mins", "6 mins"))
+  }
+  # A column's own names are not a setting's.
+  named <- data.frame(k = 1:2)
+  named$d <- c(a = 1, b = 2)
+  expect_identical(names(hr_sweep(arm, named["d"])), c("x:d=1", "x:d=2"))
+  expect_identical(harnessr:::sweep_row(named, 2L), list(k = 2L, d = 2))
+})
