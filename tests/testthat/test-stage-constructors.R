@@ -189,3 +189,19 @@ test_that("a screening and an extraction record what they ran with", {
   gr_audit_report(html, screening = s)
   expect_match(paste(readLines(html), collapse = "\n"), "not recorded: the object was made")
 })
+
+test_that("a support row with no claim or no study is refused before any call", {
+  cl <- stage_fixture("claims")
+  for (col in c("claim_id", "study")) {
+    bad <- cl
+    bad$support[[col]][1] <- NA
+    e <- expect_field(gr_validate_claims(bad), paste0("support$", col))
+    expect_match(conditionMessage(e), "must not be NA", fixed = TRUE)
+  }
+  client <- hr_mock_client(function(m, p) "A benefit [study 1].")
+  bad <- cl
+  bad$support$study[] <- NA
+  expect_error(quiet(gr_synthesise(bad$studies, outline = c(Findings = "f"), question = "Q?",
+                                   client = client, claims = bad)), class = "gr_invalid_stage")
+  expect_length(client$calls(), 0L)
+})
