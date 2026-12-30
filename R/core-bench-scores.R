@@ -684,6 +684,7 @@ scores_scale <- function(scale) {
     return(list(kind = "rubric", scale = r, values = r$levels))
   }
   if (identical(scale, "numeric")) return(list(kind = "numeric", scale = "numeric", values = NULL))
+  scale <- plain_int64(scale)
   if (is.numeric(scale)) {
     if (anyNA(scale) || any(!is.finite(scale)) || any(scale != round(scale))) {
       scores_setting("A numeric `scale` must hold whole numbers; use scale = \"numeric\" for any number.")

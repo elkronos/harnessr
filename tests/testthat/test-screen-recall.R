@@ -356,3 +356,11 @@ test_that("a sample size note writes a frame of 100,000 in digits", {
   note <- gr_screen_sample_size(prevalence = 0.0001, frame_n = 100000)$note
   expect_match(note, "the frame (100000)", fixed = TRUE)
 })
+
+test_that("the size of a frame in 64-bit integers is read as its value", {
+  size <- function(n) gr_screen_sample_size(prevalence = 0.1, frame_n = n)
+  expect_identical(size(as_int64(400)), size(400))
+  lost <- function(n) gr_screen_sample_size(frame = "excluded", max_lost = n, frame_n = 1000)
+  expect_identical(lost(as_int64(5)), lost(5))
+  expect_error(size(as_int64(c(400, 500))), "frame_n", class = "gr_bad_setting")
+})

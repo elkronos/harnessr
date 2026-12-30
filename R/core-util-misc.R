@@ -47,7 +47,7 @@ as_chr1 <- function(x, default = "") {
 as_num1 <- function(x, default = NA_real_) {
   force(x)   # see clamp(): forcing inside suppressWarnings() eats the caller's warnings
   if (is.null(x) || length(x) == 0L) return(default)
-  x <- suppressWarnings(as.numeric(x)[1])
+  x <- suppressWarnings(as.numeric(int64_numbers(x))[1])
   if (is.na(x)) default else x
 }
 

@@ -83,14 +83,18 @@ gr_stop_test <- function(screened_order, target = 0.95, alpha = 0.05, n_total = 
   if (!length(screened_order)) {
     gr_abort("`screened_order` must have at least one record.", class = "gr_bad_setting")
   }
-  miss <- is.na(screened_order)
+  # The whole order first: `[` drops the class of a 64-bit integer column when
+  # 'bit64' is not loaded, and leaves its raw bits.
+  y <- relevance_labels(screened_order, what = "screened_order", open = TRUE)
+  miss <- is.na(y)
   t_max <- sum(!miss)
   if (t_max && any(miss[seq_len(t_max)])) {
     gr_abort("`NA` in `screened_order` may only follow the screened records, at the end.",
              class = "gr_bad_setting")
   }
-  y <- relevance_labels(screened_order[seq_len(t_max)], what = "screened_order")
+  y <- y[seq_len(t_max)]
   if (is.null(n_total)) n_total <- length(screened_order)
+  if (inherits(n_total, "integer64") && length(n_total) == 1L) n_total <- as_num1(n_total)
   if (!is.numeric(n_total) || length(n_total) != 1L || is.na(n_total) ||
       !is.finite(n_total) || n_total > .Machine$integer.max ||
       n_total != round(n_total) || n_total < length(screened_order)) {

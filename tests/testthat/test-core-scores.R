@@ -484,3 +484,9 @@ test_that("a time difference in `seconds` is read in its own unit", {
   d$took <- as.difftime(c(-1, 2), units = "mins")
   expect_error(hr_scores(d, seconds = "took"), "'-60' is not a number of seconds", class = "hr_bad_scores")
 })
+
+test_that("a scale in 64-bit integers is read as its values", {
+  d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = c(1, 3))
+  make <- function(scale) hr_scores(d, scale = scale)
+  expect_identical(make(as_int64(1:3)), make(1:3))
+})

@@ -153,6 +153,9 @@ hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NU
                    power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE,
                    zero_floor = TRUE) {
   check_flag(zero_floor, "zero_floor")
+  n_items <- int64_numbers(n_items)
+  n_clusters <- int64_numbers(n_clusters)
+  m <- int64_numbers(m)
   check_positive(n_items, "n_items")
   check_whole(n_items, "n_items")
   if (!is.null(n_clusters)) {
@@ -283,7 +286,7 @@ check_flag <- function(x, what) {
 #' come from mdd_t(), once the number of clusters is known).
 #' @noRd
 mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
-  if (is.null(m)) m <- 1
+  m <- if (is.null(m)) 1 else int64_numbers(m)
   if (!is.numeric(m) || length(m) != 1L || is.na(m) || m < 1) {
     gr_abort("`m` must be one number, at least 1.", class = "gr_bad_setting")
   }

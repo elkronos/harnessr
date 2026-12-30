@@ -49,6 +49,7 @@ check_recall_target <- function(recall_target) {
 #' @noRd
 check_count_arg <- function(v, name, min = 0) {
   if (is.null(v)) return(NULL)
+  if (inherits(v, "integer64") && length(v) == 1L) v <- as_num1(v)
   if (!is.numeric(v) || length(v) != 1L || is.na(v) || !is.finite(v) || v < min ||
       v != round(v)) {
     gr_abort(sprintf("`%s` must be NULL or one whole number of at least %s.", name, format(min)),
