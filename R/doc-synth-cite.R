@@ -595,7 +595,8 @@ bib_key_letter <- function(key, year) {
 #' Replace `[study N]` with the rendered citation.
 #'
 #' Runs AFTER the citation check, so a marker pointing at a row that does not
-#' exist has already been reported and is left as it is. Rendering it would
+#' exist has already been reported and is left as it is, and only that marker:
+#' a valid one beside it is rendered. Rendering it would
 #' hide the fault this pipeline exists to surface. `leave` names rows that do
 #' exist but that the check reported all the same (a study the section was not
 #' given), and their markers are left for the same reason.
@@ -622,20 +623,29 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
   m <- gregexpr(run, text, perl = TRUE, ignore.case = TRUE)
   toks <- regmatches(text, m)[[1]]
   if (!length(toks)) return(text)
-  regmatches(text, m) <- list(vapply(toks, function(tok) {
-    # Per marker, never every number in the run: read that way "[studies 1-7]"
-    # was studies 1 and 7.
-    markers <- regmatches(tok, gregexpr(one, tok, perl = TRUE, ignore.case = TRUE))[[1]]
-    ids <- unlist(lapply(markers, cite_marker_ids, word = "study"), use.names = FALSE)
-    hit <- match(ids, used$study)
-    # An unknown row was already reported by the citation check. Leaving the
-    # marker visible is the point: rendering it would hide the fault.
-    if (!length(ids) || anyNA(hit) || any(ids %in% leave)) return(tok)
+  cite <- function(ids) {
     if (identical(style, "numeric")) return(paste0("(", paste(unique(ids), collapse = ", "), ")"))
     # Ordered as a reference list is, not as the model happened to write them,
     # and by the same key, so the two agree on every machine.
-    k <- unique(keys[hit])
+    k <- unique(keys[match(ids, used$study)])
     paste0("(", paste(k[bib_order(k)], collapse = "; "), ")")
+  }
+  regmatches(text, m) <- list(vapply(toks, function(tok) {
+    # Per marker, never every number in the run: read that way "[studies 1-7]"
+    # was studies 1 and 7.
+    at <- gregexpr(one, tok, perl = TRUE, ignore.case = TRUE)
+    markers <- regmatches(tok, at)[[1]]
+    before <- regmatches(tok, at, invert = TRUE)[[1]]
+    ids <- lapply(markers, cite_marker_ids, word = "study")
+    # An unknown row was already reported by the citation check. Leaving the
+    # marker visible is the point: rendering it would hide the fault. Its
+    # neighbours are not at fault, and each stretch of them is one citation.
+    good <- vapply(ids, function(v) length(v) > 0L && all(v %in% used$study) && !any(v %in% leave),
+                   logical(1))
+    stretch <- cumsum(c(TRUE, !(good[-1L] & good[-length(good)])))
+    paste(vapply(split(seq_along(ids), stretch), function(ix) {
+      paste0(before[ix[1L]], if (good[ix[1L]]) cite(unlist(ids[ix])) else markers[ix])
+    }, character(1)), collapse = "")
   }, character(1), USE.NAMES = FALSE))
   text
 }

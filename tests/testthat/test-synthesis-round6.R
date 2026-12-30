@@ -626,3 +626,19 @@ test_that("a role that `bib` misspells is an error before any call", {
   expect_identical(harnessr:::bib_columns(tab, list()), list())
   expect_identical(harnessr:::bib_columns(tab, list(authors = "lead")), list(authors = "lead"))
 })
+
+test_that("a citation beside one the check refused is still rendered", {
+  used <- data.frame(study = 1:3, authors = c("Smith, J.", "Garcia, M.", "Lee, K."),
+                     year = c("2019", "2020", "2021"), document = paste0(1:3, ".pdf"))
+  keys <- harnessr:::bib_keys(used, harnessr:::bib_columns(used))
+  rc <- function(x, style = "author-year", ...) harnessr:::render_citations(x, used, keys, style, ...)
+  expect_identical(rc("It rose [study 2] [study 9]."), "It rose (Garcia, 2020) [study 9].")
+  expect_identical(rc("It rose [study 9], [study 1] [study 2]; [study 3]."),
+                   "It rose [study 9], (Garcia, 2020; Lee, 2021; Smith, 2019).")
+  expect_identical(rc("It rose [study 1] [study 9] [study 2] [study 3].", "numeric"),
+                   "It rose (1) [study 9] (2, 3).")
+  expect_identical(rc("It rose [study 1] [study 3].", leave = 3L), "It rose (Smith, 2019) [study 3].")
+  # One marker is one citation, and stays whole.
+  expect_identical(rc("It rose [studies 2, 9]."), "It rose [studies 2, 9].")
+  expect_identical(rc("It rose [study 9] [study 8]."), "It rose [study 9] [study 8].")
+})
