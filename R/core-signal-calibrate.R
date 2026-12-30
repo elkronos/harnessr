@@ -545,11 +545,12 @@ pava <- function(y, w) {
   rep(val, len)
 }
 
-#' The probability a fitted map gives each score.
+#' The probability a fitted map gives each score. With method "none" the score
+#' is the probability, so one outside [0, 1] has none.
 #' @noRd
 apply_signal_map <- function(map, score) {
   switch(map$method,
-         none = as.numeric(score),
+         none = replace(as.numeric(score), !is.na(score) & (score < 0 | score > 1), NA_real_),
          platt = stats::plogis(map$a + map$b * score),
          isotonic = if (length(map$x) == 1L) rep(map$y, length(score))
                     else stats::approx(map$x, map$y, xout = score, rule = 2, ties = mean)$y)

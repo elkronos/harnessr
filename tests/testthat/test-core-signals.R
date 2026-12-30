@@ -629,3 +629,25 @@ test_that("calibration intervals do not depend on the session's order of text", 
   expect_false(is.null(got[[1]]))
   for (x in got) expect_identical(x, got[[1]])
 })
+
+test_that("with method \"none\" a score that is no probability is not acted on", {
+  g <- seeded(21, {
+    s <- stats::runif(2000)
+    data.frame(cluster = rep(1:200, each = 10), score = s,
+               correct = stats::runif(2000) < ifelse(s > 0.5, 0.99, 0.3),
+               answerable = rep(c(TRUE, TRUE, TRUE, TRUE, FALSE), 400))
+  })
+  cal <- hr_calibrate_signal("gr.iterative.can_answer", g, sig_key(), seed = 8, B = 0, method = "none")
+  cal <- hr_gate_threshold(cal, "stop", alpha = 0.15)
+  expect_equal(cal$status, "gating")
+  pol <- hr_signal_policy("gr.iterative.can_answer", "stop", on_fail = "route_person")
+  out <- hr_apply_signal(c(37, Inf, -4, 0, 1), pol, cal, sig_key())
+  expect_identical(out$p, c(NA, NA, NA, 0, 1))
+  expect_identical(out$act, c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  expect_identical(out$would_act, out$act)
+  expect_identical(out$route, ifelse(out$act, "act", "route_person"))
+  expect_match(out$reason[1:3], "not a probability")
+  expect_identical(out$reason[4:5], c("below the gate threshold", "at or above the gate threshold"))
+  # A record that gates nothing keeps its own reason.
+  expect_match(hr_apply_signal(37, pol, cal)$reason, "no run key")
+})
