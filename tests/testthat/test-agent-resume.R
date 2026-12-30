@@ -1,6 +1,7 @@
 # test-agent-resume.R: a stopped run resumes from its checkpoint and ends as
 # an uninterrupted run would; a recorded run replays to the same patch with
 # no model; another configuration is refused.
+# awkward folder: no accent, since a C locale cannot name one
 
 # Six turns: look around, fix f in two edits, look again, finish.
 resume_script <- function() {

@@ -4,6 +4,7 @@
 # R's integer range failed the tool, the view_unchanged note pointed at
 # output a compaction had removed, and edit could not match across the
 # lines of a CRLF file.
+# awkward folder: no accent, since a C locale cannot name one
 
 # A tool context on a toy repository.
 fix3_tool_ctx <- function(files, ..., env = parent.frame()) {

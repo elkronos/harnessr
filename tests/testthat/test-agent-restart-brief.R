@@ -70,7 +70,7 @@ test_that("a write inside ash, mksh or rbash is found as one inside sh is", {
 test_that("with a workspace, files come from its git status", {
   skip_if_no_git()
   ws <- withr::local_tempdir()
-  git <- function(...) system2("git", c("-C", ws, ...), stdout = FALSE, stderr = FALSE)
+  git <- function(...) system2("git", c("-C", shQuote(ws), ...), stdout = FALSE, stderr = FALSE)
   git("init", "-q")
   git("config", "user.email", "t@example.com")
   git("config", "user.name", "t")

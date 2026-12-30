@@ -5,7 +5,7 @@
 # read by its exit code; the model is told when it may add tests.
 
 fix3_git <- function(repo, ...) {
-  out <- system2("git", c("-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org",
+  out <- system2("git", c("-C", shQuote(repo), "-c", "user.name=t", "-c", "user.email=t@example.org",
                           "-c", "commit.gpgsign=false", ...), stdout = TRUE, stderr = TRUE)
   invisible(out)
 }
@@ -17,7 +17,7 @@ fix3_commit <- function(repo, file, text) {
   fix3_git(repo, "commit", "--quiet", "--no-verify", "-m", "upstream")
 }
 
-fix3_head <- function(repo) system2("git", c("-C", repo, "rev-parse", "HEAD"), stdout = TRUE)
+fix3_head <- function(repo) system2("git", c("-C", shQuote(repo), "rev-parse", "HEAD"), stdout = TRUE)
 
 # A run of `script` stopped by a STOP file at request `at`.
 fix3_stopped <- function(script, at, repo = ag_toy_fix_repo(), config = hr_config("automated")) {

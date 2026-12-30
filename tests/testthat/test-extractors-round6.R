@@ -490,7 +490,7 @@ test_that("a download is refused once it passes the size limit", {
     "        for (i in 1:2000) writeBin(chunk, con) }, silent = TRUE)",
     "  try(close(con), silent = TRUE)",
     "}"), script)
-  system2(file.path(R.home("bin"), "Rscript"), script, wait = FALSE, stdout = FALSE, stderr = FALSE)
+  system2(file.path(R.home("bin"), "Rscript"), shQuote(script), wait = FALSE, stdout = FALSE, stderr = FALSE)
   for (i in 1:100) {
     if (file.exists(portfile) && length(readLines(portfile, warn = FALSE)) == 2L) break
     Sys.sleep(0.1)

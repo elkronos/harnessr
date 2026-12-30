@@ -302,6 +302,8 @@ run_one <- function(path, condition, bare = NULL) {
     "source('dev/ci/before-push.R')",
     if (condition == "windows") sprintf("as_windows('%s')", names_log),
     "library(testthat)",
+    # A test that GitHub skips on Windows is skipped here too.
+    if (condition == "windows") "utils::assignInNamespace('system_os', function() 'windows', 'testthat')",
     sprintf(paste0("r <- as.data.frame(test_file('%s', package = 'harnessr', ",
                    "load_package = 'installed', reporter = 'check', stop_on_failure = FALSE))"), path),
     "quit(status = as.integer(!nrow(r) || any(r$failed > 0 | r$error)))")
@@ -309,7 +311,14 @@ run_one <- function(path, condition, bare = NULL) {
   writeLines(code, f)
   env <- character(0)
   if (condition == "awkward") {
-    tmp <- file.path(tempfile("odd-"), "a[b]&c-\u00e9")
+    # A test file may say what its folder cannot have: a package it installs
+    # does not load from one with "[", and a C locale cannot name an accent.
+    says <- grep("^# awkward folder: no ", readLines(path, warn = FALSE), value = TRUE)
+    name <- "a[b]&c-\u00e9"
+    if (any(grepl("no [[]", says))) name <- "a&c-\u00e9"
+    if (any(grepl("no [[] or &", says))) name <- "c-\u00e9"
+    if (any(grepl("no accent", says))) name <- "a[b]&c"
+    tmp <- file.path(tempfile("odd-"), name)
     dir.create(tmp, recursive = TRUE)
     env <- c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
   }
@@ -327,6 +336,25 @@ run_one <- function(path, condition, bare = NULL) {
                           if (bad) utils::tail(log, 40L)))
 }
 
+# What a run of a test file under a condition depends on: every file of the
+# commit but the other test files, the guides to contributors and the checks,
+# with the code that sets the condition. "" for a test that reads those too.
+passed_key <- function(path, condition, tree) {
+  text <- readLines(path, warn = FALSE)
+  reads <- "(test_path|file[.]path|normalizePath|list[.]files|readLines|source)[(]\"[.]|getwd[(]|NEWS|_pkgdown"
+  names <- unlist(regmatches(text, gregexpr("test-[A-Za-z0-9-]+[.]R\\b", sub("^ *#.*", "", text))))
+  if (path %in% rule_tests || any(grepl(reads, text)) ||
+      any(file.path("tests/testthat", setdiff(names, basename(path))) %in% sub("^[^\t]*\t", "", tree))) return("")
+  file <- sub("^[^\t]*\t", "", tree)
+  other <- grepl("^tests/testthat/test-[^/]*[.]R$", file) & file != path
+  f <- tempfile()
+  on.exit(unlink(f))
+  writeLines(c(tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)], condition,
+               deparse(run_one), if (condition == "windows") deparse(as_windows),
+               if (condition == "bare") deparse(bare_library), R.version.string), f)
+  unname(tools::md5sum(f))
+}
+
 check_changed_tests <- function(base, head) {
   files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
@@ -334,8 +362,22 @@ check_changed_tests <- function(base, head) {
   jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
                 data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
-  got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) run_one(jobs$path[i], jobs$condition[i], bare),
-                            mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
+  # A run that passed on the very same files is not made again.
+  store <- file.path(git("rev-parse", "--git-common-dir"), "before-push-tests")
+  tree <- git("ls-tree", "-r", head)
+  keys <- vapply(seq_len(nrow(jobs)), function(i) passed_key(jobs$path[i], jobs$condition[i], tree), "")
+  done <- nzchar(keys) & keys %in% (if (file.exists(store)) readLines(store))
+  if (any(done)) cat(sprintf("%d of %d test runs passed before on the same files.\n", sum(done), length(done)))
+  jobs <- jobs[!done, , drop = FALSE]
+  keys <- keys[!done]
+  if (!nrow(jobs)) return(FALSE)
+  got <- parallel::mclapply(seq_len(nrow(jobs)), function(i) {
+    out <- run_one(jobs$path[i], jobs$condition[i], bare)
+    if (!out$bad && nzchar(keys[i])) cat(paste0(keys[i], "\n"), file = store, append = TRUE)
+    # Said at once, so that the first failure can be looked at while the rest run.
+    if (out$bad) message(out$out[1])
+    out
+  }, mc.cores = min(3L, nrow(jobs)), mc.preschedule = FALSE)
   for (g in got) cat(g$out, sep = "\n")
   any(vapply(got, function(g) !is.list(g) || g$bad, NA))
 }

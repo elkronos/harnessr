@@ -1,6 +1,7 @@
 # test-fix3-agent-policy.R: defects a third review found in the tool policy.
 # R's start-up files are protected, a malformed call cannot end a run, and
 # the exported check reads what its help page says it reads.
+# awkward folder: no accent, since a C locale cannot name one
 
 p3call <- function(name, ...) {
   list(id = "c", name = name,

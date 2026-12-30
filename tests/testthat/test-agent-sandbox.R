@@ -95,7 +95,7 @@ test_that("writes show in the diff and never reach the repository; reset applies
   skip_if_no_git()
   repo <- toy()
   before <- tools::md5sum(file.path(repo, c("R/add.R", "README.md")))
-  status_before <- system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE)
+  status_before <- system2("git", c("-C", shQuote(repo), "status", "--porcelain"), stdout = TRUE)
   sb <- ag_sandbox(repo)
   withr::defer(sb$dispose())
   sb$write("R/add.R", "add <- function(a, b) a + b + 0\n")
@@ -106,7 +106,7 @@ test_that("writes show in the diff and never reach the repository; reset applies
   expect_identical(unname(tools::md5sum(file.path(repo, c("R/add.R", "README.md")))),
                    unname(before))
   expect_false(file.exists(file.path(repo, "R/new.R")))
-  expect_identical(system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE),
+  expect_identical(system2("git", c("-C", shQuote(repo), "status", "--porcelain"), stdout = TRUE),
                    status_before)
   sb$reset()
   expect_identical(sb$diff(), "")

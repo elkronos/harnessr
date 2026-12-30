@@ -2,6 +2,7 @@
 # fixture repository has a commit that fits (a fix with its test), commits
 # that must be passed over (docs only, tests only, a change to NAMESPACE),
 # and one whose test passes before the change, which verification drops.
+# awkward folder: no [, since R loads no package from a folder with one
 
 mine_fixture <- function(eol = "\n", env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)

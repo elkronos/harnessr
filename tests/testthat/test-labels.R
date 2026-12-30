@@ -594,10 +594,13 @@ test_that("a number of reviewers writes the same files as before", {
   })
   want <- test_path("fixtures", "labels")
   expect_setequal(list.files(dir), list.files(want))
+  probe <- withr::local_tempfile()
+  writeLines("", probe)
+  crlf <- file.size(probe) == 2
   bytes <- function(f) {
     b <- readBin(f, "raw", n = file.size(f))
     # writeLines() ends lines with CRLF on Windows.
-    if (.Platform$OS.type == "windows") b <- b[b != as.raw(0x0d)]
+    if (crlf) b <- b[b != as.raw(0x0d)]
     b
   }
   for (f in list.files(want)) {

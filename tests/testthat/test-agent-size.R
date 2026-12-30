@@ -53,7 +53,8 @@ test_that("a container killed for memory is marked, and a measured peak is taken
   windows <- .Platform$OS.type == "windows"
   fake <- tempfile("fake-docker-", fileext = if (windows) ".cmd" else "")
   says <- function(x) {
-    writeLines(if (windows) paste0("@echo ", x) else c("#!/bin/sh", paste("echo", x)), fake)
+    lines <- if (windows) paste0("@echo ", x) else c("#!/bin/sh", paste("echo", x))
+    writeBin(charToRaw(paste0(lines, if (windows) "\r\n" else "\n", collapse = "")), fake)
   }
   says("true")
   Sys.chmod(fake, "0755")

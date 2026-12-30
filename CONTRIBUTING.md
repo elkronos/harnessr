@@ -119,6 +119,10 @@ are what has been seen so far.
 For each cause, ask of the diff: does anything here do this in another way? The
 script cannot answer that.
 
+A test run that passed is kept in `.git/before-push-tests` and not made again while
+the package, the helpers, the fixtures and the test file are the same, so a second
+try after a small fix is short.
+
 Run the whole suite as well when the change reaches past its own test files.
 Windows and macOS themselves are only tested on GitHub. When a check there
 finds something new, add it to this list, and to the script when code can

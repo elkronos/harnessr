@@ -1,6 +1,7 @@
 # test-experiment.R: the experiment runner writes each finished run once,
 # picks up after an interruption, keeps the arms level under a budget, and
 # refuses an arm that changed under its name.
+# awkward folder: no accent, since a C locale cannot name one
 
 exp_tasks <- function(n = 3) {
   stats::setNames(lapply(seq_len(n), function(i) list(answer = i)), paste0("t", seq_len(n)))

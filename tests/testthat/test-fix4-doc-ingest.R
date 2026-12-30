@@ -167,6 +167,7 @@ test_that("an extractor registered again is the last registration for its extens
 })
 
 test_that("a product under a fraction bar is in brackets, in MathML and in Word", {
+  skip_if_not_installed("xml2")
   html <- function(...) {
     x <- xml2::read_html(paste0("<html><body><math>", ..., "</math></body></html>"))
     harnessr:::mathml_text(xml2::xml_find_first(x, "//math"))

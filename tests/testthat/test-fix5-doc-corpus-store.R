@@ -1,4 +1,5 @@
 # A store that cannot be written, and one written with other custom code.
+# awkward folder: no accent, since a C locale cannot name one
 
 fix5_nurses <- function() {
   hr_mock_client(function(m, p) {
