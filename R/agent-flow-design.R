@@ -183,7 +183,7 @@ ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "desi
   whole[names(args)] <- args
   set <- do.call(ag_design_settings, c(list(parts = parts, name = name), whole,
                                        list(max_usd = if (missing(max_usd)) NULL else max_usd)))
-  own <- list2env(list(set = set, client = client), parent = emptyenv())
+  own <- ag_own(list(set = set, client = client))
   step <- hr_step(name, build = function(p) {
     function(input, ctx) ag_design_run(own$set, p, own$client, input, ctx)
   }, params = c(list(max_usd = set$max_usd), list(fixed = ag_design_key(set, client))),

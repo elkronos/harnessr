@@ -136,9 +136,9 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   fixed <- list(kind = kind, start = start, config = if (!is.null(config)) hr_config_hash(config),
                 tools = lapply(tools, `[[`, "tool"),
                 client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
-  # In an environment, which a step's fingerprint does not look into: a new
-  # folder, or the same client made again, is the same step.
-  own <- list2env(list(client = client, run_dir = run_dir), parent = emptyenv())
+  # Out of the step's fingerprint: a new folder, or the same client made
+  # again, is the same step.
+  own <- ag_own(list(client = client, run_dir = run_dir))
   schema <- hr_schema(
     hr_param("job", "string", required = TRUE, help = "What the agent is to do."),
     hr_param("model", "string", help = "The agent's model."),
@@ -192,6 +192,11 @@ print.ag_step_result <- function(x, ...) {
   if (nzchar(x$patch %ag||% "")) cat(sprintf("  patch: %d line(s)\n", length(strsplit(x$patch, "\n")[[1]])))
   invisible(x)
 }
+
+#' What a step holds that is no part of its identity, in an environment with
+#' a class: a step's fingerprint does not look into one (see hr_arm()).
+#' @noRd
+ag_own <- function(x) structure(list2env(x, parent = emptyenv()), class = "ag_own")
 
 #' What an agent step returns.
 #' @noRd
