@@ -669,3 +669,29 @@ test_that("an agent that adds nothing to the patch it began from is asked once m
   # With no request left to ask with, the work it began from is submitted.
   expect_identical(go(list("Nothing to do."), max_steps = 1)$status, "submitted")
 })
+
+test_that("a wrapped item that says there is none is not a question, nor is the next numbered heading", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "- None.", "  The task was clear."), character(0))
+  expect_identical(read("Questions:", "- None.", "", "  The task was clear."), character(0))
+  expect_identical(read("Assumptions:", "1. None", "   to speak of.", heading = "Assumptions"), character(0))
+  expect_identical(read("Questions:", "- a?", "- None.", "  That is all."), "a?")
+  # A number that does not go on from the list is the next section's, and so is a title that does.
+  expect_identical(read("3. Questions", "1. a?", "", "4. Summary"), "a?")
+  expect_identical(read("## 3. Questions", "", "1. a?", "", "4. Summary of it."), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Summary", "I changed f()."), "a?")
+  expect_identical(read("2. Questions: None", "", "3. Summary"), character(0))
+  expect_identical(read("2. Assumptions", "1. x is a number", "2. y too", "", "3. Summary", heading = "Assumptions"),
+                   c("x is a number", "y too"))
+  # A loose list under a numbered heading is read to its end.
+  expect_identical(read("1. Questions", "", "1. a?", "", "2. b?", "", "3. c?"), c("a?", "b?", "c?"))
+  expect_identical(read("3. Questions", "1. a", "", "2. b", "", "3. c"), c("a", "b", "c"))
+  expect_identical(read("Questions", "1. a", "", "2. b"), c("a", "b"))
+})
+
+test_that("a finished edit whose list of questions says there are none goes on to its tests", {
+  r <- loop_run(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 1", new_text = "x + 2")),
+                     "Done.\n\nQuestions:\n- None.\n  The task was clear."),
+                on_underspecified = "stop_with_questions")
+  expect_identical(r$state$stop_reason, "finished")
+})
