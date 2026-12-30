@@ -250,3 +250,46 @@ test_that("a time difference is swept with its unit", {
   expect_identical(names(hr_sweep(arm, named["d"])), c("x:d=1", "x:d=2"))
   expect_identical(harnessr:::sweep_row(named, 2L), list(k = 2L, d = 2))
 })
+
+test_that("rows that differ only in a unit or a time zone are both kept", {
+  local_quiet()
+  waits <- list(as.difftime(1, units = "mins"), as.difftime(1, units = "hours"))
+  noon <- list(as.POSIXct("2026-01-01 12:00:00", tz = "UTC"),
+               as.POSIXct("2026-01-01 12:00:00", tz = "Etc/GMT+5"))
+  arms <- list(
+    recorded = function(d) hr_arm("m", function(item, ctx) format(d), params = list(d = d)),
+    captured = function(d) hr_arm("m", function(item, ctx) format(d)),
+    nested = function(d) { h <- function() list(d)[[1]]; hr_arm("m", function(item, ctx) format(h())) },
+    chain = function(d) hr_chain(say = hr_step("say", function(input, ctx) format(d)), name = "m"))
+  for (nm in names(arms)) {
+    expect_no_message(got <- hr_sweep(arms[[nm]], list(d = waits)), class = "hr_sweep_collapsed")
+    expect_named(got, c("m:d=1 mins", "m:d=1 hours"), info = nm)
+    expect_no_message(got <- hr_sweep(arms[[nm]], list(d = noon)), class = "hr_sweep_collapsed")
+    expect_length(got, 2L)
+    expect_match(names(got)[1], "^m:d=2026-01-01 12:00:00 UTC$", info = nm)
+    # A row that repeats another, or that the arm ignores, is still dropped.
+    expect_message(got <- hr_sweep(arms[[nm]], list(d = waits[c(1, 1)])), class = "hr_sweep_collapsed")
+    expect_named(got, "m:d=1 mins", info = nm)
+  }
+  expect_message(got <- hr_sweep(function(d) hr_arm("m", function(item, ctx) "a"), list(d = waits)),
+                 class = "hr_sweep_collapsed")
+  expect_length(got, 1L)
+  # Whole and double days are one date.
+  days <- list(structure(20454L, class = "Date"), structure(20454, class = "Date"))
+  expect_message(hr_sweep(arms$recorded, list(d = days)), class = "hr_sweep_collapsed")
+  # The benchmark's own warning reads the same comparison.
+  two <- list(a = arms$captured(waits[[1]]), b = arms$captured(waits[[2]]))
+  expect_no_warning(harnessr:::warn_same_config(two), class = "hr_same_config")
+  expect_warning(harnessr:::warn_same_config(two[c(1, 1)]), class = "hr_same_config")
+  # An arm with no such value has the configuration hash it had.
+  plain <- hr_arm("m", function(item, ctx) "a", params = list(k = 1))
+  parts <- harnessr:::arm_parts(plain, values = TRUE)[c("run", "params", "derived_from", "version")]
+  expect_identical(harnessr:::arm_config(plain), hr_hash(parts))
+})
+
+test_that("a printed arm gives a setting with its unit", {
+  arm <- hr_arm("m", function(item, ctx) "a",
+                params = list(d = as.difftime(5, units = "mins"), on = as.Date("2026-01-01"),
+                              at = as.POSIXct("2026-01-01 12:00:00", tz = "UTC"), f = factor("x"), k = 0.5))
+  expect_output(print(arm), "d = 5 mins, on = 2026-01-01, at = 2026-01-01 12:00:00 UTC, f = x, k = 0.5", fixed = TRUE)
+})

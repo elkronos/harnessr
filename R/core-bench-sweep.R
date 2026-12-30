@@ -46,7 +46,8 @@
 #' the same configuration when everything but their names is the same,
 #' including the values their code reads and the values read by any helper
 #' function it calls by name: a function that ignores one of its arguments
-#' builds the same arm for every value of it. A value held in an
+#' builds the same arm for every value of it. The unit of a time difference
+#' and the time zone of a date-time count as part of the value. A value held in an
 #' environment rather than read by name is not compared, and neither is a
 #' helper reached through a list or another object (`h$ask()`), whose code is
 #' compared but not the values it reads. Two such arms can look like one
@@ -69,7 +70,7 @@
 #'   settings, as `"needle:top_k=2,max_tokens=200"`; one string to use in
 #'   place of the base arm's name; or one string per row. A number is
 #'   written to 7 significant digits, or more where two arms would else
-#'   have the same name.
+#'   have the same name, and a date-time then gets its time zone.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
@@ -133,8 +134,8 @@ hr_sweep <- function(base, grid, name = NULL) {
              class = "hr_bad_arm")
   }
   named <- length(name) == n
-  label <- function(arm, row, digits = 7L) {
-    values <- vapply(row, format_setting_value, "", digits = digits)
+  label <- function(arm, row, digits = 7L, text = format_setting_value) {
+    values <- vapply(row, text, "", digits = digits)
     paste0(if (is.null(name)) arm$name else name, ":",
            paste(sprintf("%s=%s", names(row), values), collapse = ","))
   }
@@ -165,6 +166,11 @@ hr_sweep <- function(base, grid, name = NULL) {
       nms[i] <- label(built[[i]], rows[[i]], digits)
       arms[[i]] <- arm_rename(built[[i]], nms[i])
     }
+  }
+  # Still alike: the same clock time in two time zones.
+  if (!named) for (i in which(nms %in% nms[duplicated(nms)])) {
+    nms[i] <- label(built[[i]], rows[[i]], 17L, param_text)
+    arms[[i]] <- arm_rename(built[[i]], nms[i])
   }
   repeated <- unique(nms[duplicated(nms)])
   if (length(repeated)) {
@@ -336,13 +342,34 @@ arm_settings <- function(arm) {
 #' hash, else a hash of its fields other than its name. The run function is
 #' hashed with the values its code reads and, for a helper function among
 #' them, the values the helper reads, so two arms whose helpers hold
-#' different prompts are different configurations.
+#' different prompts are different configurations. A hash leaves out the unit
+#' of a time difference and the zone of a date-time, so an arm that holds
+#' either has them beside it (setting_units()).
 #' @noRd
 arm_config <- function(arm) {
   cfg <- attr(arm, "hr_config", exact = TRUE)
-  if (is.character(cfg) && length(cfg) == 1L && !is.na(cfg)) return(cfg)
   parts <- arm_parts(arm, values = TRUE)[c("run", "params", "derived_from", "version")]
-  hr_hash(parts)
+  if (is.character(cfg) && length(cfg) == 1L && !is.na(cfg)) {
+    # Not `params`: a setting given at its default is the same configuration.
+    parts <- parts["run"]
+  } else {
+    cfg <- hr_hash(parts)
+  }
+  units <- setting_units(parts)
+  if (length(units)) hr_hash(list(config = cfg, units = units)) else cfg
+}
+
+#' The numbers with a class in `x`, a list at any depth, as text that has what
+#' hr_hash() leaves out: "1 mins" and "1 hours" are both the number 1 to it.
+#' NULL when there is none. A date-time gives its offset and zone only, since
+#' the hash has its clock time.
+#' @noRd
+setting_units <- function(x) {
+  if (is.list(x)) return(unlist(lapply(unclass(x), setting_units), use.names = FALSE))
+  if (!is.object(x) || is.factor(x) || !typeof(x) %in% c("double", "integer")) return(NULL)
+  tryCatch(with_plain_numbers(if (inherits(x, "POSIXct")) format(x, "%z %Z") else {
+    as.character(format(x, digits = 15L))
+  }), error = function(e) NULL)
 }
 
 #' Attach what hr_sweep() and hr_benchmark() read to an arm. Arguments left
@@ -397,13 +424,13 @@ bench_param_columns <- function(out, arms) {
 #' digits, where an arm's name has 7, and a date-time with its time zone,
 #' which an arm's name leaves out.
 #' @noRd
-param_text <- function(v) {
+param_text <- function(v, digits = 15L) {
   if (is.null(v)) return(NA_character_)
   if (is.object(v) && is.atomic(v) && length(v) == 1L) {
     if (is.na(v)) return(NA_character_)
     if (inherits(v, "POSIXct")) return(paste(format_setting_value(v), format(v, "%Z")))
   }
-  format_setting_value(v, digits = 15L)
+  format_setting_value(v, digits = digits)
 }
 
 #' Warn, with class hr_same_config, when two arms of a benchmark resolve to
