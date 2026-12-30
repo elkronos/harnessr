@@ -39,3 +39,18 @@ test_that("the automation guide names every option as the code has it", {
   expect_identical(hr_config("automated")$values$loop.auto_resume, 0L)
   for (what in c("approve_rules = ", "loop.auto_resume", "hr_signoff(rule = )")) has(what)
 })
+
+test_that("the safety guide's examples of a command the rules cannot read are stopped", {
+  text <- readLines(file.path(guides_dir(), "agent-safety.Rmd"), warn = FALSE, encoding = "UTF-8")
+  row <- grep("^\\| `opaque` \\|", text, value = TRUE)
+  expect_length(row, 1L)
+  # The examples are the code in brackets.
+  shown <- regmatches(row, gregexpr("[(](a bare )?`[^`]+`(, a bare `[^`]+`)?[)]", row))[[1]]
+  shown <- unlist(regmatches(shown, gregexpr("`[^`]+`", shown)))
+  shown <- gsub("`", "", shown, fixed = TRUE)
+  expect_gte(length(shown), 5L)
+  for (command in shown) {
+    d <- ag_policy_check(ag_policy(), list(name = "bash", arguments = list(command = command)))
+    expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "opaque"), label = command)
+  }
+})
