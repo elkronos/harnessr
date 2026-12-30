@@ -110,9 +110,15 @@ check_races <- function() {
   files <- files[vapply(files, function(f) {
     any(grepl("elapsed|system[.]time|difftime|proc[.]time|max_wall_clock_s", readLines(f, warn = FALSE)))
   }, NA)]
-  out <- unlist(parallel::mclapply(files, function(f) {
+  found <- parallel::mclapply(files, function(f) {
     grep(real_seconds, found_in(f, seq_along(readLines(f, warn = FALSE))), fixed = TRUE, value = TRUE)
-  }, mc.cores = 3L))
+  }, mc.cores = 3L)
+  # mclapply() gives NULL for the files of a worker that was killed.
+  if (any(vapply(found, is.null, NA))) {
+    cat("A worker ended without a result, so not every timed test file was read. Run this again.\n")
+    return(TRUE)
+  }
+  out <- unlist(found)
   cat(if (length(out)) out else sprintf("%d timed test files read, none races the clock.", length(files)),
       sep = "\n")
   length(out) > 0L

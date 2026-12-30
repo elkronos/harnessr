@@ -62,6 +62,10 @@ run_chunks <- function(design) {
   parts <- if (k > 1L && .Platform$OS.type == "unix") {
     parallel::mclapply(seq_len(k), job, mc.cores = k, mc.set.seed = FALSE)
   } else lapply(seq_len(k), job)
+  # mclapply() gives NULL for a worker that was killed, and rbind() would skip it.
+  if (any(vapply(parts, is.null, NA))) {
+    stop("A worker ended without a result, so some replicates are missing.", call. = FALSE)
+  }
   bad <- vapply(parts, inherits, logical(1), "try-error")
   if (any(bad)) stop(as.character(parts[[which(bad)[1]]]), call. = FALSE)
   do.call(rbind, parts)

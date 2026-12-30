@@ -404,3 +404,28 @@ test_that("a layer map that could not be recorded is not called current", {
   expect_true(stale$bad)
   expect_match(stale$out, "out of date", fixed = TRUE)
 })
+
+test_that("a worker that was killed is not taken for a worker that found nothing", {
+  bp <- before_push()
+  # What mclapply() gives when the first worker was killed.
+  bp$`::` <- function(pkg, name) function(X, FUN, ...) c(list(NULL), rep(list(character(0)), length(X) - 1L))
+  withr::with_dir(test_path("..", ".."), out <- capture.output(bad <- bp$check_races()))
+  expect_true(bad)
+  expect_no_match(paste(out, collapse = "\n"), "none races the clock", fixed = TRUE)
+
+  for (script in c("sim-coverage.R", "sim-power.R")) {
+    env <- new.env(parent = globalenv())
+    code <- parse(test_path("..", "..", "dev", script))
+    for (e in code) if (is.call(e) && identical(e[[2L]], quote(run_chunks))) eval(e, env)
+    env$reps <- 8
+    env$cores <- 2
+    env$seed <- env$B <- 1
+    env$.Platform <- list(OS.type = "unix")
+    env$ns <- list()
+    env$ns$sim_coverage <- env$ns$sim_power <- function(design, reps, ...) data.frame(x = seq_len(reps))
+    env$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
+    expect_identical(nrow(env$run_chunks(list())), 8L, label = script)
+    env$`::` <- function(pkg, name) function(X, FUN, ...) list(NULL, FUN(2L))
+    expect_error(env$run_chunks(list()), "ended without a result", label = script)
+  }
+})
