@@ -220,8 +220,10 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' An answer that is not right gets the first of these failure kinds that
 #' applies:
 #' \describe{
-#'   \item{`"parse_failure"`}{There is no answer text: the output is not a
-#'     string or has no `answer` or `text`, or the text is blank.}
+#'   \item{`"parse_failure"`}{There is no answer text: the output is not one
+#'     value, or is a list with no `answer` or `text` of one value, or that
+#'     value is `NA` or blank. A number, a factor or a logical is read as
+#'     text, as it is in a label.}
 #'   \item{`"budget_stop"`}{The answer is `partial` and notes that a limit
 #'     stopped it: the spending limit (`cost_cap_reached`), the call limit
 #'     (`call_cap_reached`), or another limit that refused a request
