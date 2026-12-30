@@ -833,7 +833,9 @@ print.hr_judgement <- function(x, ...) {
 #'   independent are too narrow. With `cluster` the record gains
 #'   `clustered`: kappa, sensitivity and specificity with percentile
 #'   intervals from a bootstrap that resamples whole clusters (`B`
-#'   resamples, `seed`), and the number of clusters. The other fields, and
+#'   resamples, `seed`), and the number of clusters. A statistic that is the
+#'   same in every resample, such as the sensitivity of a judge with no
+#'   misses, has `NA` bounds: the bootstrap gives no interval there. The other fields, and
 #'   `hash`, which covers the fields from `config_hash` to `validated_at`,
 #'   are as without it. [hr_judge_validation_save()] writes `clustered` to
 #'   the file, so a record made with `cluster` has a different
@@ -951,7 +953,8 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
 #' cluster_counts() draws them) and recomputes the three from the 2 x 2
 #' table of the drawn items. A resample with no positive or no negative item
 #' gives NA for the rate it cannot compute and is left out of that rate's
-#' interval.
+#' interval. A statistic that is the same in every resample gets no interval
+#' (NA): one with no width is no evidence that its value is known.
 #' @noRd
 validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
   cl <- as.character(cluster)
@@ -978,7 +981,7 @@ validation_clustered <- function(cluster, pos_j, pos_h, B, conf, seed) {
   alpha <- (1 + c(-conf, conf)) / 2
   rows <- lapply(colnames(est), function(s) {
     v <- boot[, s]
-    q <- if (all(is.na(v))) c(NA_real_, NA_real_)
+    q <- if (all(is.na(v)) || diff(range(v, na.rm = TRUE)) < 1e-12) c(NA_real_, NA_real_)
          else stats::quantile(v, alpha, names = FALSE, na.rm = TRUE, type = 7)
     data.frame(statistic = s, estimate = unname(est[1, s]), lower = q[1], upper = q[2],
                stringsAsFactors = FALSE)
@@ -1385,6 +1388,11 @@ hr_judge_valid <- function(validation, judge_config) {
 #' @export
 print.hr_judge_validation <- function(x, ...) {
   f <- function(r) sprintf("%.3f [%.3f, %.3f]", r$estimate, r$lower, r$upper)
+  # A bootstrap interval can be missing; the line then says why.
+  fb <- function(r) {
+    if (!is.na(r$lower)) return(f(r))
+    sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
+  }
   # A record read from a file can hold any text in these fields: show control
   # and bidi characters and line ends as escapes, so the header stays one line.
   one_line <- function(s) {
@@ -1424,17 +1432,13 @@ print.hr_judge_validation <- function(x, ...) {
   if (is.data.frame(x$clustered) && nrow(x$clustered)) {
     cat(sprintf("  clustered (%d clusters, whole clusters resampled):\n", x$clustered$clusters[1]))
     for (i in seq_len(nrow(x$clustered))) {
-      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), f(x$clustered[i, ])))
+      cat(sprintf("    %-12s %s\n", paste0(x$clustered$statistic[i], ":"), fb(x$clustered[i, ])))
     }
   }
   if (!is.null(x$sensitivity_weighted)) {
-    fw <- function(r) {
-      if (is.na(r$lower)) sprintf("%.3f, no interval %s", r$estimate, no_interval_why(x$B))
-      else f(r)
-    }
     cat("  design-weighted (inclusion probabilities vary; the rates above are unweighted):\n")
-    cat(sprintf("    sensitivity, weighted ratio: %s\n", fw(x$sensitivity_weighted)))
-    cat(sprintf("    specificity, weighted ratio: %s\n", fw(x$specificity_weighted)))
+    cat(sprintf("    sensitivity, weighted ratio: %s\n", fb(x$sensitivity_weighted)))
+    cat(sprintf("    specificity, weighted ratio: %s\n", fb(x$specificity_weighted)))
   }
   if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {

@@ -55,11 +55,11 @@ test_that("admission tests the cluster bootstrap bound where it is the smaller o
   expect_equal(a$conditions$value[1], sens_cl)
   expect_match(a$conditions$reason[1], "cluster bootstrap interval (20 clusters)", fixed = TRUE)
   expect_match(a$conditions$reason[1], "below the Wilson interval's", fixed = TRUE)
-  # Specificity is 1 in every cluster: that interval has no width and is not
-  # read in place of the Wilson one.
+  # Specificity is 1 in every cluster: the bootstrap gives no interval, and the
+  # Wilson one is read.
   expect_equal(a$conditions$value[2], v$specificity$lower)
   expect_match(a$conditions$reason[2], "lower bound of the Wilson interval", fixed = TRUE)
-  expect_match(a$conditions$reason[2], "has no width", fixed = TRUE)
+  expect_match(a$conditions$reason[2], "cluster bootstrap gave no interval", fixed = TRUE)
   # The admission still round trips through its JSON.
   expect_identical(harnessr:::admission_read(unclass(as_json(a)))$record_sha256,
                    a$record_sha256)
