@@ -237,3 +237,34 @@ test_that("the dollars of a group's waiting answers count when a copy is read", 
   # The document that reaches `max_total_usd` is the last, as one at a time.
   expect_lte(run(max_total_usd = 11)$trace$spent_usd, 13)
 })
+
+test_that("a document that stops the run leaves the answers of its group saved", {
+  f <- vapply(1:6, function(i) {
+    p <- tempfile(fileext = ".txt")
+    writeLines(if (i == 2L) character(0) else sprintf("Study %d randomised adults to two groups.", i), p)
+    p
+  }, "")
+  withr::defer(unlink(f, expand = FALSE))
+  store <- withr::local_tempdir()
+  # The group's requests in this process, so that no worker is needed.
+  local_mocked_bindings(can_read_ahead = function(concurrent) concurrent, .package = "harnessr",
+                        gr_lapply = function(x, fn, ..., trace = NULL) lapply(x, fn, trace = trace))
+  tr <- hr_trace()
+  run <- function(files, client, ...) quiet(gr_screen(files, question = "Q?", include = "A trial", client = client,
+                                                      store = store, on_error = "stop", ...))
+  first <- abstract_screener()
+  err <- tryCatch(run(f, first, concurrent = 2, trace = tr), error = function(e) e)
+  alone <- tryCatch(quiet(gr_screen(f[2], question = "Q?", include = "A trial", client = first,
+                                    on_error = "stop")), error = function(e) e)
+  expect_s3_class(err, "error")
+  expect_identical(conditionMessage(err), conditionMessage(alone))
+  sent <- length(first$calls())
+  expect_gt(sent, 1L)
+  expect_identical(tr$calls, sent)
+  # Every document it was paid for is there.
+  before <- length(first$calls())
+  got <- run(f[-2], first, concurrent = 2)
+  expect_identical(sent, 5L)
+  expect_identical(length(first$calls()), before)
+  expect_true(all(got$table$status %in% c("ok", "restored")))
+})
