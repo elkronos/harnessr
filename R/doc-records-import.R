@@ -892,9 +892,23 @@ records_from_bib <- function(txt, source_file) {
 #' or quote, and what follows a DOI in running text is dropped: "[doi]", a full
 #' stop, comma or semicolon, and a closing bracket that nothing opened (so the
 #' last bracket of "10.1016/0022-2836(75)" stays).
+#'
+#' In a web address the DOI also ends at a "?" or "#", or at an "&" when it is
+#' itself a value in the address's query. That is settled before the escapes
+#' are decoded, since a link writes those characters of a DOI as escapes. In a
+#' bare DOI they are part of it.
 #' @noRd
 normalise_doi <- function(x) {
   x <- as.character(x)
+  link <- which(!is.na(x) & grepl("://|doi\\.org/", x, ignore.case = TRUE) & grepl("[?#]", x))
+  if (length(link)) {
+    lead <- "(?i)((?:://|\\bdoi\\.org/)[^[:space:]\"]*"
+    id <- "(?<![0-9.])10\\.[0-9]{4,9}(?:/|%2F)[^[:space:]\"?#"
+    # The second is a DOI that is itself a value in the query, as in "?id=10.1000/x&type=pdf".
+    x[link] <- sub(paste0(lead, "?", id, "]*)[?#][^[:space:]\"]*"), "\\1", x[link], perl = TRUE)
+    x[link] <- sub(paste0(lead, "[?&][^=&[:space:]\"/]+=", id, "&]*)&[^[:space:]\"]*"), "\\1", x[link],
+                   perl = TRUE)
+  }
   esc <- which(!is.na(x) & grepl("%[0-9A-Fa-f]{2}", x))
   for (i in esc) {
     x[i] <- tryCatch(mark_utf8(utils::URLdecode(x[i])), error = function(e) x[i],

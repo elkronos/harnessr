@@ -297,3 +297,24 @@ test_that("a year field that holds no year leaves the year to the next field tha
   expect_identical(year(".nbib", c("PMID- 1", "TI  - Alpha effects of sleep", "DP  - In Press",
                                    "DEP - 20200501")), "2020")
 })
+
+test_that("the query or fragment of a link is not part of its DOI", {
+  doi <- harnessr:::normalise_doi
+  plain <- "10.1000/ab.1"
+  expect_identical(doi(c("https://doi.org/10.1000/ab.1?utm_source=x", "http://dx.doi.org/10.1000/ab.1#s2",
+                         "doi.org/10.1000/ab.1?a=b", "https://doi.org/10.1000%2Fab.1?a=b#c",
+                         "https://proxy.example.org/login?url=https://doi.org/10.1000/ab.1?a=b",
+                         "https://example.org/article?id=10.1000/ab.1&type=printable",
+                         "See https://doi.org/10.1000/ab.1?a=b for it")), rep(plain, 7L))
+  # In a bare DOI, or escaped in a link, the character belongs to the DOI.
+  expect_identical(doi(c("10.1000/ab?1", "doi:10.1000/ab#1", "https://doi.org/10.1000/ab%231",
+                         "https://doi.org/10.1000/a&b")),
+                   c("10.1000/ab?1", "10.1000/ab#1", "10.1000/ab#1", "10.1000/a&b"))
+  f <- withr::local_tempfile(fileext = ".ris")
+  writeLines(c("TY  - JOUR", "TI  - Alpha effects of sleep", "PY  - 2019",
+               "DO  - https://doi.org/10.1000/ab.1?utm_source=x", "ER  - ",
+               "TY  - JOUR", "TI  - Alpha effects of sleep: a trial", "PY  - 2019",
+               "DO  - 10.1000/ab.1", "ER  - "), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(sum(!is.na(r$duplicate_of)), 1L)
+})
