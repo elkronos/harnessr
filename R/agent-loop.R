@@ -30,6 +30,7 @@ ag_loop_state <- function(messages) {
   st$status <- "running"
   st$stop_reason <- NA_character_
   st$final_text <- ""
+  st$cut_text <- ""
   st$verdict <- NULL
   st$nudged_empty <- FALSE
   st$warned_budget <- FALSE
@@ -302,6 +303,7 @@ ag_loop_react_min <- function(state, ctx) {
                      reason = "the run stopped before the test gate gave a result")
       ag_loop_finish(state, ctx)
       state$finish_pending <- FALSE
+      state$cut_text <- ""
       # What a resume could not put back is said once the model is asked again.
       if (identical(state$status, "running") && !is.null(state$resume_note)) {
         state$messages <- c(state$messages, list(state$resume_note))
@@ -415,20 +417,25 @@ ag_loop_react_min <- function(state, ctx) {
       cut <- identical(res$finish_reason, "length")
       if (cut && ctx$continue_truncated && state$continuations < ctx$max_continuations) {
         state$continuations <- state$continuations + 1L
+        state$cut_text <- paste0(state$cut_text, res$text)
         hr_trace_event(tr, "guard", guard = "truncated", outcome = "continued")
         state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$continue)))
         ag_loop_checkpoint(state, ctx)
         next
       }
       state$continuations <- 0L
-      state$final_text <- res$text %ag||% ""
+      # A reply that was cut off and continued is one reply. Its earlier parts are
+      # kept until the gate is done, for a resume that has to run it.
+      state$final_text <- paste0(state$cut_text, res$text)
       ag_loop_save_reply(state, ctx)
       ag_loop_finish(state, ctx)
+      state$cut_text <- ""
       if (identical(state$stop_reason, "questions")) return(state)
       ag_loop_checkpoint(state, ctx)
       next
     }
     state$continuations <- 0L
+    state$cut_text <- ""
     ag_loop_save_reply(state, ctx)
     nudge <- FALSE
     for (call in calls) {

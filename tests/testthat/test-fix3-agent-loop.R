@@ -328,3 +328,41 @@ test_that("a request whose retry a limit refused is still a budget stop", {
     expect_identical(state$stop_reason, if (limit == "stopped") "stop_requested" else "cost")
   }
 })
+
+test_that("a reply that was cut off and continued is read whole", {
+  skip_if_no_agent()
+  parts <- c("Questions:\n- Which database should f() use?\n- Which", " version of R should f() support?")
+  n <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1L
+    gr_result(TRUE, if (n <= 2L) parts[n] else "Done.", finish_reason = if (n == 1L) "length" else "stop",
+              usage = list(input = 50L, output = 10L))
+  })
+  res <- ag_toy_run(NULL, client = cl,
+                    config = hr_config("automated", oversight.on_underspecified = "stop_with_questions"))
+  expect_identical(res$stop_reason, "questions")
+  expect_identical(res$questions, c("Which database should f() use?", "Which version of R should f() support?"))
+  expect_identical(res$final_text, paste(parts, collapse = ""))
+})
+
+test_that("the first part of a continued reply is not lost in a stop, nor kept after it", {
+  skip_if_no_agent()
+  ctx <- fix3_ctx()
+  cp <- list(messages = list(list(role = "user", content = "Fix f."), list(role = "assistant", content = "One, "),
+                             list(role = "user", content = "Continue."), list(role = "assistant", content = "two.")),
+             cut_text = "One, ", final_text = "")
+  state <- harnessr:::ag_state_from_checkpoint(cp, ctx)
+  expect_true(state$finish_pending)
+  expect_identical(state$final_text, "One, two.")
+  # An attempt cut off and then followed by a tool call or another reply starts anew.
+  replies <- list(list("One, ", "length"), list("two.", "stop"), list("Again.", "stop"))
+  n <- 0L
+  ctx$client <- hr_mock_client(function(messages, params) {
+    n <<- n + 1L
+    gr_result(TRUE, replies[[n]][[1]], finish_reason = replies[[n]][[2]], usage = list(input = 5L, output = 5L))
+  })
+  state <- harnessr:::ag_loop_react_min(harnessr:::ag_loop_state(cp$messages[1]), utils::modifyList(ctx, list(
+    test_argv = NULL)))
+  expect_identical(n, 3L)
+  expect_identical(state$final_text, "Again.")
+})

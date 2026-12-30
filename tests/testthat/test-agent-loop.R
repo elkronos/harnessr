@@ -101,7 +101,7 @@ test_that("a reply cut off at the output limit is continued, at most twice in a 
   expect_identical(r$state$step, 3L)
   contents <- vapply(r$state$messages, `[[`, "", "content")
   expect_identical(sum(grepl("cut off at the output limit", contents)), 2L)
-  expect_identical(r$state$final_text, "part 3")
+  expect_identical(r$state$final_text, "part 1part 2part 3")
 })
 
 test_that("finishing with no change is nudged once", {
