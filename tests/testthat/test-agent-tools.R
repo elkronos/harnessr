@@ -704,3 +704,20 @@ test_that("edit refuses a text that occurs at two overlapping places", {
   o <- run_tool(ctx, "edit", list(path = "one.txt", old_text = "abab", new_text = "b"))
   expect_identical(ctx$sandbox$read("one.txt"), "b\n")
 })
+
+test_that("tidying after a test run removes the folders it made, and no other", {
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  dir.create(file.path(root, "out"))
+  dir.create(file.path(root, "keep", "deep"), recursive = TRUE)
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    dir.create(file.path(root, "snaps", "a", "b"), recursive = TRUE)
+    dir.create(file.path(root, "keep", "deep", "new"))
+    for (f in c("out/r.txt", "snaps/a/b/f", "keep/deep/new/f")) writeLines("x", file.path(root, f))
+  })
+  expect_true(dir.exists(file.path(root, "out")))
+  expect_true(dir.exists(file.path(root, "keep", "deep")))
+  expect_false(dir.exists(file.path(root, "keep", "deep", "new")))
+  expect_false(dir.exists(file.path(root, "snaps")))
+  expect_false(file.exists(file.path(root, "out", "r.txt")))
+})

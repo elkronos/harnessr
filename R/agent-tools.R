@@ -1290,7 +1290,8 @@ tool_run_tests <- function(args, ctx) {
 #' @noRd
 ag_exec_tidy <- function(sb, code, leave = character(0)) {
   before <- sb$files()
-  shut <- sandbox_closed_dirs(sb)
+  had <- sandbox_dirs(sb)
+  shut <- sandbox_closed_dirs(sb, had)
   held <- ag_tidy_hold(sb)
   on.exit({
     sandbox_open_dirs(sb$root, except = shut)
@@ -1300,12 +1301,14 @@ ag_exec_tidy <- function(sb, code, leave = character(0)) {
       # out of the workspace, and a test may leave one.
       ag_unlink(file.path(sb$root, new), aside = dirname(sb$root))
       if (is.function(sb$mark)) sb$mark(new)
-      dirs <- unique(dirname(new))
       # Folders the run made and left empty go too, deepest first.
+      dirs <- up <- unique(dirname(new))
+      while (length(up <- setdiff(dirname(up), dirs))) dirs <- c(dirs, up)
+      dirs <- setdiff(dirs, c(had, "."))
       dirs <- dirs[order(-nchar(dirs))]
       for (d in dirs) {
         p <- file.path(sb$root, d)
-        if (d != "." && dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
+        if (dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
           unlink(p, recursive = TRUE, expand = FALSE)
         }
       }

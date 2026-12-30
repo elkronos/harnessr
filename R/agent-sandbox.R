@@ -886,14 +886,20 @@ sandbox_unreadable <- function(sb) {
   files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
 }
 
-#' The workspace's folders this user may not list or enter. `git add` only
-#' warns of one and leaves it out, so the change reads as whole without it. One
-#' an ignore rule covers counts too: code can read a file in it by name, and
-#' nothing could say so.
+#' The workspace's folders this user may not list or enter, among `dirs`.
+#' `git add` only warns of one and leaves it out, so the change reads as whole
+#' without it. One an ignore rule covers counts too: code can read a file in it
+#' by name, and nothing could say so.
 #' @noRd
-sandbox_closed_dirs <- function(sb) {
+sandbox_closed_dirs <- function(sb, dirs = sandbox_dirs(sb)) {
+  dirs[file.access(file.path(sb$root, dirs), 5L) != 0L]
+}
+
+#' The workspace's folders, relative to its root, without `.git`.
+#' @noRd
+sandbox_dirs <- function(sb) {
   # Folder by folder, never into a link: what it leads to is not the run's.
-  shut <- character(0)
+  found <- character(0)
   todo <- ""
   while (length(todo)) {
     here <- if (nzchar(todo[1L])) file.path(sb$root, todo[1L]) else sb$root
@@ -904,10 +910,10 @@ sandbox_closed_dirs <- function(sb) {
     dir <- dir.exists(full) & (is.na(link) | !nzchar(link))
     sub <- if (nzchar(todo[1L])) paste0(todo[1L], "/", names[dir]) else names[dir]
     if (!any(dir)) sub <- character(0)
-    shut <- c(shut, sub[file.access(full[dir], 5L) != 0L])
+    found <- c(found, sub)
     todo <- c(todo[-1L], sub)
   }
-  shut
+  found
 }
 
 #' Take the files this user may not read out of the workspace, so the rest of
