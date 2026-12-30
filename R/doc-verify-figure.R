@@ -380,6 +380,15 @@ figure_find <- function(text, word = "study", strict = TRUE, ids = NULL, row = F
   digits <- nchar(sub("^[^.]*\\.?", "", gsub("[^0-9.]", "", written)))
   pct <- grepl(.gr_figure_pct, after, perl = TRUE, ignore.case = TRUE)
   points <- grepl(.gr_figure_points, after, perl = TRUE, ignore.case = TRUE)
+  # One sign for both ends of a range: "45-50%", "between 45 and 50%".
+  n <- length(st)
+  if (n > 1L && any(pct)) {
+    between <- substring(txt, en[-n] + 1L, st[-1L] - 1L)
+    range <- grepl("^[[:space:]]*(?:[-\u2010-\u2015\u2212]|to\\b)[[:space:]]*$", between, perl = TRUE) |
+      (grepl("^[[:space:]]+and[[:space:]]+$", between, perl = TRUE) &
+         grepl("\\bbetween[[:space:]]+$", before[-n], perl = TRUE, ignore.case = TRUE))
+    pct[-n] <- pct[-n] | (range & pct[-1L])
+  }
   hit <- regexpr(.gr_figure_scale_re, after, perl = TRUE, ignore.case = TRUE)
   sw <- rep("", length(after))
   sw[hit > 0L] <- lower_text(gsub("[^A-Za-z]", "", regmatches(after, hit)))

@@ -907,3 +907,23 @@ test_that("a figure grouped by an apostrophe or in the Indian style is read whol
   expect_identical(s$figures$number, c("3,500", "120,000", "3'500", "9,99,999"))
   expect_identical(s$figures$backed, c(TRUE, TRUE, TRUE, FALSE))
 })
+
+test_that("both ends of a range with one percent sign are percentages", {
+  pct <- function(s) { x <- harnessr:::figure_find(s); stats::setNames(x$pct, x$written) }
+  for (s in c("Rates of 45-50% were seen.", "Rates of 45\u201350% were seen.", "Rates of 45 to 50% were seen.",
+              "Rates between 45 and 50 per cent were seen.")) {
+    expect_identical(pct(s), c("45" = TRUE, "50" = TRUE), info = s)
+  }
+  expect_identical(pct("In 2019 and 45% of sites it fell."), c("2019" = FALSE, "45" = TRUE))
+  expect_identical(pct("It rose from 45 people to 50%."), c("45" = FALSE, "50" = TRUE))
+  for (s in c("Rates of 45-50% were seen.", "Rates of 45 to 50% were seen.",
+              "Rates between 45 and 50% were seen.")) {
+    expect_true(all(c(0.45, 0.5, 45, 50) %in% harnessr:::quote_numbers(s)), info = s)
+  }
+  expect_false(0.45 %in% harnessr:::quote_numbers("There were 45 and 50% left."))
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, rate = "0.45-0.50")
+  s <- suppressMessages(gr_synthesise(tab, question = "How often?", outline = c(F = "Rates"),
+    client = hr_mock_client("Rates of 45-50% were seen [study 1].")))
+  expect_identical(s$figures$number, c("45", "50"))
+  expect_identical(s$figures$backed, c(TRUE, TRUE))
+})

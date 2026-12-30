@@ -57,7 +57,8 @@ extract_verbatim_source <- function(d) {
 #'   "1.2 million", "$3bn", "$1.2 bn", "$1.2B", 3 followed by
 #'   U+4E07), in the other languages read below too ("1,2 millions", "1,2
 #'   Millionen", "1,2 millones", "1,2 Mio."), and a percentage as a proportion
-#'   ("54%", "54 per cent" and "Fifty-four percent" are also 0.54);
+#'   ("54%", "54 per cent" and "Fifty-four percent" are also 0.54, and so is
+#'   the 54 of "54-60%");
 #' * "one in five" and "1 in 5" (0.2), "two and a half" (2.5), "a quarter",
 #'   "two thirds" and the vulgar fraction signs (U+00BD and the like);
 #' * English number words (word_numbers()) or, in a quotation written in
@@ -328,6 +329,10 @@ digit_numbers <- function(s, lang = NULL) {
   pct <- paste0("\\s*(?:%|per ?cent(?![a-z])|per ?cento|por ?cie?nto|pour ?cent|prozent|",
                 "procent)")
   for (g in groups(paste0(fig, pct))) out <- c(out, figure(g[1]) / 100)
+  # The sign after a range is both ends': "45-50%", "between 45 and 50%".
+  upper <- paste0("\\s?[0-9]+(?:[.,][0-9]+)?", pct)
+  for (g in c(groups(paste0(fig, "(?:\\s?[-\u2010-\u2015]|\\sto)", upper)),
+              groups(paste0("between ", fig, "\\sand", upper)))) out <- c(out, figure(g[1]) / 100)
   # "1 in 5" is 0.2; "2 and a half" and "2" followed by a fraction sign
   # (U+00BD and the like) are 2.5.
   for (g in groups("(?<![0-9.,])([1-9][0-9]{0,2}) in ([1-9][0-9]{0,2}|1000)(?![0-9]|[.,][0-9])")) {
