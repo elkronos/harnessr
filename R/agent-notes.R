@@ -257,8 +257,18 @@ ag_note_stale <- function(note, repo, commit) {
   }, NA))
 }
 
+#' A note's id: a hash of its text as it is, since `T` and `t` differ in code.
 #' @noRd
-ag_note_id <- function(text) substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+ag_note_id <- function(text) substr(hr_hash(list(text = text)), 1L, 10L)
+
+#' The id earlier versions gave a note, which took no account of letter case.
+#' NULL when the note kept under it has another text.
+#' @noRd
+ag_note_old_id <- function(notes, text) {
+  id <- substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+  f <- file.path(notes$dir, "notes", paste0(id, ".json"))
+  if (!file.exists(f) || identical(ag_note_id(ag_note_read(f)$text), ag_note_id(text))) id
+}
 
 #' @rdname ag_notes
 #' @export
@@ -278,8 +288,10 @@ ag_notes_add <- function(notes, text, files = character(0), by) {
   by <- hr_decider(by)
   id <- ag_note_id(got$text)
   # Writing over it would lose the run it came from, which experiments check.
-  if (file.exists(file.path(notes$dir, "notes", paste0(id, ".json")))) {
-    ag_abort(sprintf("That note is kept already, as '%s'. Use ag_notes_accept().", id),
+  ids <- c(id, ag_note_old_id(notes, got$text))
+  kept <- ids[file.exists(file.path(notes$dir, "notes", paste0(ids, ".json")))]
+  if (length(kept)) {
+    ag_abort(sprintf("That note is kept already, as '%s'. Use ag_notes_accept().", kept[1]),
              "gr_bad_setting")
   }
   ag_note_save(notes, list(id = id, text = got$text, blobs = blobs, status = "accepted",
@@ -557,7 +569,8 @@ ag_note_take <- function(notes, set, v, meta, res) {
   id <- ag_note_id(got$text)
   seen <- vapply(ag_note_events(notes), function(e) as.character(e$id %ag||% NA), "")
   # One a person removed is not brought back by the next run that suggests it.
-  if (id %in% seen) return(c(no("the same note was kept or removed before"), got["text"]))
+  ids <- c(id, ag_note_old_id(notes, got$text))
+  if (any(ids %in% seen)) return(c(no("the same note was kept or removed before"), got["text"]))
   files <- tryCatch(ag_note_paths(v$files), gr_bad_setting = function(e) NULL)
   files <- utils::head(files, 5L)
   blobs <- if (length(files)) ag_note_run_blobs(meta, res, files)

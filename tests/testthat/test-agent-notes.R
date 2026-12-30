@@ -450,3 +450,46 @@ test_that("a damaged settings file of a notes folder is named", {
   writeLines("3", file.path(notes$dir, "settings.json"))
   expect_error(ag_notes_review(notes), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
 })
+
+test_that("two notes that differ in letter case are two notes", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  ag_notes_add(notes, "Pass T to f()", by = "me")
+  ag_notes_add(notes, "Pass t to f()", by = "me")
+  ag_notes_add(notes, "pass t to f()", by = "me")
+  expect_setequal(ag_notes_review(notes)$text, c("Pass T to f()", "Pass t to f()", "pass t to f()"))
+  expect_error(ag_notes_add(notes, "Pass T to f()", by = "me"), "kept already", class = "gr_bad_setting")
+  got <- ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) one_note("PASS T to f()")))
+  expect_identical(got$outcome, "waiting")
+})
+
+test_that("notes kept or removed under the ids of earlier versions are still known", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  old_id <- function(text) substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+  rename <- function(text) {
+    d <- ag_notes_review(notes)
+    f <- file.path(notes$dir, "notes", paste0(d$id[d$text == text], ".json"))
+    log <- file.path(notes$dir, "log.jsonl")
+    new <- gsub(d$id[d$text == text], old_id(text), readLines(f), fixed = TRUE)
+    lines <- gsub(d$id[d$text == text], old_id(text), readLines(log), fixed = TRUE)
+    unlink(f, expand = FALSE)
+    writeLines(new, file.path(notes$dir, "notes", paste0(old_id(text), ".json")))
+    writeLines(lines, log)
+  }
+  for (x in c("Use T here", "Drop F there")) {
+    ag_notes_add(notes, x, by = "me")
+    rename(x)
+  }
+  expect_error(ag_notes_add(notes, "Use T here", by = "me"), old_id("Use T here"), class = "gr_bad_setting")
+  ag_notes_remove(notes, old_id("Drop F there"))
+  take <- function(text) {
+    ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) one_note(text)))$outcome
+  }
+  expect_match(take("Use T here"), "kept or removed before")
+  expect_match(take("Drop F there"), "kept or removed before")
+  # The one kept says something else.
+  expect_identical(take("Use t here"), "waiting")
+})
