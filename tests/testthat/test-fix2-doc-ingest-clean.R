@@ -502,3 +502,33 @@ test_that("text a Word run holds only in its fallback is read, once", {
   expect_identical(f2_word_text(f2_run("A"), "<w:r>", alt(
     paste0("<w:drawing>", box, "</w:drawing>"), paste0("<w:pict>", box, "</w:pict>")), "</w:r>"), "A")
 })
+
+test_that("a fraction with a superscript or subscript keeps its brackets", {
+  if (!requireNamespace("xml2", quietly = TRUE)) return(succeed())
+  r <- function(s) sprintf("<m:r><m:t>%s</m:t></m:r>", s)
+  frac <- paste0("<m:f><m:num>", r("2"), "</m:num><m:den>", r("3"), "</m:den></m:f>")
+  part <- function(tag, x) sprintf("<m:%s>%s</m:%s>", tag, x, tag)
+  eq <- function(tag, base, ...) f2_word_text(part("oMath", part(tag, paste0(part("e", base), ...))))
+  sup <- part("sup", r("3")); sub <- part("sub", r("1"))
+  expect_identical(eq("sSup", frac, sup), "(2/3)^3")
+  expect_identical(eq("sSub", frac, sub), "(2/3)_1")
+  expect_identical(eq("sSubSup", frac, sub, sup), "(2/3)_1^3")
+  expect_identical(eq("sSup", paste0(r("a+"), frac), sup), "a+(2/3)^3")
+  # As the page shows them.
+  expect_identical(eq("sSup", r("a+b"), sup), "a+b^3")
+  expect_identical(eq("sSup", r("5 x 10"), sup), "5 x 10^3")
+  expect_identical(eq("sSup", part("d", part("e", frac)), sup), "(2/3)^3")
+
+  html <- function(x) {
+    sub("^The value given is ", "", f2_html(paste0("<p>The value given is <math>", x, "</math></p>"))$text)
+  }
+  half <- "<mfrac><mn>2</mn><mn>3</mn></mfrac>"
+  expect_identical(html(paste0("<msup>", half, "<mn>3</mn></msup>")), "(2/3)^3")
+  expect_identical(html(paste0("<msup><mrow><mi>a</mi><mo>+</mo>", half, "</mrow><mn>3</mn></msup>")),
+                   "a+(2/3)^3")
+  expect_identical(html(paste0("<msub>", half, "<mn>1</mn></msub>")), "(2/3)_1")
+  expect_identical(html(paste0("<msubsup>", half, "<mn>1</mn><mn>3</mn></msubsup>")), "(2/3)_1^3")
+  expect_identical(html(paste0("<msup><mrow><mo>(</mo>", half, "<mo>)</mo></mrow><mn>3</mn></msup>")),
+                   "(2/3)^3")
+  expect_identical(html("<msub><mi>k</mi><mn>1</mn></msub>"), "k1")
+})

@@ -982,8 +982,26 @@ mathml_text <- function(node) {
     # A signed number needs no brackets: "10^-5".
     if (!nzchar(s)) "" else paste0(mark, if (grepl("^[-+\u2212][0-9]+$", s, perl = TRUE)) s else wrap(s))
   }
+  # What a script stands on: a fraction in brackets, so 2/3 cubed is
+  # "(2/3)^3". Of several parts in a row it stands on the last.
+  base <- function(x) {
+    k <- xml2::xml_children(x)
+    n <- length(k)
+    if (name(x) == "mfrac") return(wrap(rd(x)))
+    if (!n || !name(x) %in% c("mrow", "mstyle", "mpadded")) return(rd(x))
+    last <- base(k[[n]])
+    rest <- row(k[-n])
+    paste0(rest, if (grepl("[0-9]$", rest) && grepl("^[0-9.]", last)) " ", last)
+  }
   below <- function(base, s) {
     if (grepl("[0-9]$", base)) script("_", s) else gsub(" ", "", s, fixed = TRUE)
+  }
+  # A subscript and what it stands on. After a bracket put on here it needs
+  # its mark: "(2/3)_1".
+  based <- function(k, s) {
+    if (!length(k)) return(below("", s))
+    b <- base(k[[1L]])
+    paste0(b, if (identical(b, rd(k[[1L]]))) below(b, s) else script("_", s))
   }
   name <- function(x) sub("^.*:", "", tolower(xml2::xml_name(x)))
   row <- function(kids) {
@@ -1004,11 +1022,12 @@ mathml_text <- function(node) {
       annotation = , `annotation-xml` = , mphantom = , mprescripts = , none = "",
       mspace = " ",
       mfrac = paste0(wrap(part(1L)), "/", wrap(part(2L))),
-      msup = , mover = paste0(part(1L), if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
+      msup = , mover = paste0(if (nm == "msup" && length(k)) base(k[[1L]]) else part(1L),
+        if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
         script("^", part(2L)) else part(2L)),
-      msub = { b <- part(1L); paste0(b, below(b, part(2L))) },
+      msub = based(k, part(2L)),
       munder = paste0(part(1L), script("_", part(2L))),
-      msubsup = { b <- part(1L); paste0(b, below(b, part(2L)), script("^", part(3L))) },
+      msubsup = paste0(based(k, part(2L)), script("^", part(3L))),
       munderover = paste0(part(1L), script("_", part(2L)), script("^", part(3L)), " "),
       msqrt = paste0("sqrt(", row(k), ")"),
       mroot = paste0("root(", part(2L), ", ", part(1L), ")"),

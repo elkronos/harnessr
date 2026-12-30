@@ -223,7 +223,8 @@ docx_math_kids <- function(x) {
 #' as "12" and a squared term "I2", a number the document never gave. Text a
 #' tracked change deleted, or moved away, is not read. Parts in parentheses are
 #' wrapped when they are more than one number or name, so "(a + b)/2" keeps
-#' its meaning.
+#' its meaning. So is a fraction with a superscript or subscript: 2/3 cubed is
+#' "(2/3)^3". Any other base is written as the page shows it, "a+b^2".
 #'
 #' A number beside a fraction, or after a superscript or subscript, is kept
 #' apart from it: "2" and 1/2 is "2 1/2". The number may be in the text around
@@ -248,6 +249,15 @@ docx_math_text <- function(node, ns) {
     if (inherits(k, "xml_missing")) return(default)
     as_chr1(xml2::xml_attr(k, "m:val", ns), default)
   }
+  # What a script stands on. Of several parts it stands on the last.
+  base <- function(x) {
+    e <- xml2::xml_find_first(x, "./m:e", ns)
+    if (inherits(e, "xml_missing")) return("")
+    k <- docx_math_kids(e)
+    n <- length(k)
+    if (!n || xml2::xml_name(k[[n]]) != "f") return(rd(e))
+    paste0(paste(vapply(k[-n], rd, character(1)), collapse = ""), wrap(rd(k[[n]])))
+  }
   script <- function(mark, s) if (nzchar(trimws(s))) paste0(mark, wrap(s), edge) else ""
   rd <- function(x) {
     nm <- xml2::xml_name(x)
@@ -259,9 +269,9 @@ docx_math_text <- function(node, ns) {
         bar <- if (identical(prop(x, "./m:fPr/m:type", ""), "noBar")) ", " else "/"
         paste0(edge, wrap(num), bar, wrap(den), edge)
       },
-      sSup = paste0(part(x, "e"), script("^", part(x, "sup"))),
-      sSub = paste0(part(x, "e"), script("_", part(x, "sub"))),
-      sSubSup = paste0(part(x, "e"), script("_", part(x, "sub")), script("^", part(x, "sup"))),
+      sSup = paste0(base(x), script("^", part(x, "sup"))),
+      sSub = paste0(base(x), script("_", part(x, "sub"))),
+      sSubSup = paste0(base(x), script("_", part(x, "sub")), script("^", part(x, "sup"))),
       sPre = paste0(script("_", part(x, "sub")), script("^", part(x, "sup")), " ", part(x, "e")),
       rad = {
         deg <- trimws(part(x, "deg"))
