@@ -637,3 +637,77 @@ test_that("an arm written at top level hashes the globals it reads", {
                       client = NULL)
   expect_identical(out$outcome, rep("changed: x", 5))
 })
+
+# An arm whose `run` is `code`, made in a fresh environment that holds `with`.
+arm_with <- function(code, with = list(), params = list()) {
+  env <- list2env(with, new.env(parent = globalenv()))
+  hr_arm("a", eval(code, env), params = params)
+}
+
+test_that("a leftover value with the name of a local variable leaves the arm's hash alone", {
+  same <- function(code, with) {
+    expect_identical(arm_with(code, with)$hash, arm_with(code)$hash, info = deparse(code)[1])
+  }
+  same(quote(function(item, ctx) {
+    out <- toupper(item)
+    for (i in 1:2) out <- paste0(out, i)
+    out
+  }), list(out = "junk", i = 3))
+  # An inner function's arguments, a helper that calls itself, two that call
+  # each other, a name both branches set, a field and a package's function.
+  same(quote(function(item, ctx) vapply(item, function(w) nchar(w), 1)), list(w = "junk"))
+  same(quote(function(item, ctx) {
+    walk <- function(n) if (n) walk(n - 1) else back(n)
+    back <- function(n) if (n) walk(n) else item
+    walk(2)
+  }), list(walk = "junk", back = "junk"))
+  same(quote(function(item, ctx) {
+    if (nchar(item) > 3) kind <- "long" else kind = "short"
+    got <- list()
+    got$kind <- kind
+    got[["n"]] <- stats::median(1:3)
+    got
+  }), list(kind = "junk", got = "junk", n = "junk", median = "junk"))
+})
+
+test_that("a value the code reads before it assigns the name is still in the arm's hash", {
+  differs <- function(code, name = "prompt") {
+    one <- arm_with(code, stats::setNames(list("A"), name))
+    two <- arm_with(code, stats::setNames(list("B"), name))
+    expect_false(identical(one$hash, two$hash), info = deparse(code)[2])
+  }
+  differs(quote(function(item, ctx) {
+    prompt <- paste(prompt, item)
+    prompt
+  }))
+  differs(quote(function(item, ctx) {
+    if (nchar(item) > 3) prompt <- "long"
+    prompt
+  }))
+  differs(quote(function(item, ctx) {
+    for (i in item) {
+      prompt <- i
+    }
+    prompt
+  }))
+  differs(quote(function(item, ctx) {
+    prompt[2] <- item
+    prompt
+  }))
+  differs(quote(function(item, ctx) {
+    ask <- function(prompt) prompt
+    paste(ask(item), prompt)
+  }))
+  differs(quote(function(item, ctx) {
+    lapply(item, function(x) prompt <- x)
+    prompt
+  }))
+  differs(quote(function(item, ctx, lead = prompt) {
+    prompt <- item
+    lead
+  }))
+  differs(quote(function(item, ctx) {
+    nchar(item) > 3 && nzchar(prompt <- "x")
+    prompt
+  }))
+})

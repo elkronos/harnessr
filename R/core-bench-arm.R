@@ -87,8 +87,10 @@
 #'   function that built the arm, and the same arm has the same hash in
 #'   every session and after [saveRDS()]. A function from a package is hashed
 #'   by its code and the package's name, and what it reads inside the
-#'   package is not followed. A value the code assigns with `<<-` (a call
-#'   counter, a log, a cache) is its state, not a setting, and is not
+#'   package is not followed. A name the code has already given a value of
+#'   its own (an argument, a loop variable, a local variable) is not looked
+#'   up; one it may read before that is. A value the code assigns with `<<-`
+#'   (a call counter, a log, a cache) is its state, not a setting, and is not
 #'   hashed, so using a helper before the arm is built does not change the
 #'   hash. A value the code reaches some other way (with [get()], from a
 #'   file, from an option) is not seen: change `version` when such a value
@@ -169,9 +171,10 @@ arm_parts <- function(arm, values = TRUE, locale_order = FALSE) {
 #' put in byte order and before its code was written without the locale:
 #' the same parts, with those names in the order of the session's locale and
 #' the code as deparse() writes it in this session. It differs from the
-#' arm's hash only when the names collate differently in the locale than by
-#' bytes ("K" and "alpha" under en_US.UTF-8), or when the code or a value
-#' it reads holds a character that is not ASCII. It is for a caller that
+#' arm's hash when the names collate differently in the locale than by
+#' bytes ("K" and "alpha" under en_US.UTF-8), when the code or a value
+#' it reads holds a character that is not ASCII, or when a name that is only
+#' local to the code (fp_reads()) had a value outside it. It is for a caller that
 #' compares a stored hash and wants to accept one recorded by an earlier
 #' version in the same locale.
 #' @noRd
@@ -216,12 +219,12 @@ fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, de
   global <- identical(env, globalenv())
   if (nzchar(nm) && !global) return(list(code = code, env = nm))
   if (!values) return(list(code = code, env = if (global) nm else "<closure>"))
-  used <- unique(c(fp_names(body(f)),
-                   unlist(lapply(formals(f), fp_names), use.names = FALSE)))
-  # A name the function takes as an argument is not read from its
-  # environment, so a global `item` or `ctx` left over from testing is not
-  # part of the arm.
-  used <- setdiff(used, names(formals(f)))
+  used <- if (isTRUE(locale_order)) {
+    setdiff(unique(c(fp_names(body(f)), unlist(lapply(formals(f), fp_names), use.names = FALSE))),
+            names(formals(f)))
+  } else {
+    fp_reads(f)
+  }
   # A name the code writes with `<<-` is its state, not a setting.
   used <- setdiff(used, fp_written(f))
   used <- used[nzchar(used)]
@@ -416,7 +419,9 @@ fp_written <- function(f) {
 #' The names an expression reads, as all.names() gives them, but without the
 #' name on the right of `$` or `@`: in `ctx$step_params$marks`, `marks` is a
 #' field, not a variable, so a variable of that name in the function's
-#' environment is not part of what the function reads.
+#' environment is not part of what the function reads. It takes no account of
+#' what the code assigns, and is kept for the earlier hash (arm_hash_locale());
+#' fp_reads() is what the hash uses now.
 #' @noRd
 fp_names <- function(e) {
   if (is.name(e)) return(as.character(e))
@@ -431,6 +436,112 @@ fp_names <- function(e) {
     return(unlist(lapply(as.list(e), fp_names), use.names = FALSE))
   }
   character()
+}
+
+#' The names a function reads from outside itself.
+#'
+#' A name is left out where the code has given it a value first: an argument
+#' of the function or of one inside it, the variable of a `for` loop, or a
+#' name assigned with `<-` or `=` on every way to that point. So a value left
+#' in the workspace with the name of a local variable is not taken for one the
+#' code reads. In doubt a name counts as read: `prompt <- paste(prompt, x)`
+#' reads the outer `prompt`, and a name set in only one branch, in a loop
+#' (which may not run) or in an argument of a call (which may never be looked
+#' at) may still be read from outside later. The name on the right of `$` or
+#' `@` is a field, and those of `pkg::name` are not looked up at all.
+#'
+#' `walk()` goes through the code in the order it runs. It takes the names
+#' that have a value so far and returns those that have one afterwards.
+#' @noRd
+fp_reads <- function(f) {
+  seen <- character()
+  read <- function(v, known) {
+    if (nzchar(v) && !v %in% known && !v %in% seen) seen <<- c(seen, v)
+  }
+  # Calls that always look at their arguments, from left to right.
+  strict <- c("(", "!", "[[", "==", "!=", "<", ">", "<=", ">=", "is.null", "length",
+              "invisible", "suppressWarnings", "suppressMessages")
+  is_def <- function(e) {
+    is.call(e) && length(e) == 3L &&
+      (identical(e[[1L]], as.name("<-")) || identical(e[[1L]], as.name("="))) &&
+      (is.name(e[[2L]]) || is.character(e[[2L]])) &&
+      is.call(e[[3L]]) && identical(e[[3L]][[1L]], as.name("function"))
+  }
+  each <- function(e, from, known) {
+    for (i in seq_along(e)) {
+      # An empty argument, as in x[, 1], is nothing to look at.
+      if (i >= from && !identical(e[[i]], quote(expr = ))) walk(e[[i]], known)
+    }
+    known
+  }
+  walk <- function(e, known) {
+    if (is.name(e)) {
+      read(as.character(e), known)
+      return(known)
+    }
+    if (is.pairlist(e) || is.expression(e)) return(each(e, 1L, known))
+    if (!is.call(e)) return(known)
+    op <- if (is.name(e[[1L]])) as.character(e[[1L]]) else ""
+    if (op %in% c("::", ":::")) return(known)
+    walk(e[[1L]], known)
+    n <- length(e)
+    if (op == "function") {
+      inner <- c(known, names(e[[2L]]))
+      walk(e[[2L]], inner)
+      walk(e[[3L]], inner)
+      return(known)
+    }
+    if (op == "{") {
+      for (i in seq_len(n)[-1L]) {
+        # Functions defined one after another may call each other: none of
+        # them can be called before the last one has its value.
+        j <- i
+        while (j <= n && is_def(e[[j]])) {
+          known <- c(known, as.character(e[[j]][[2L]]))
+          j <- j + 1L
+        }
+        known <- walk(e[[i]], known)
+      }
+      return(known)
+    }
+    if (op %in% c("<-", "=") && n == 3L) {
+      to <- e[[2L]]
+      plain <- is.name(to) || is.character(to)
+      # A function may call itself by the name it is given.
+      if (is_def(e)) known <- c(known, as.character(to))
+      known <- walk(e[[3L]], known)
+      # `x[i] <- v` reads the x there is before it makes its own.
+      if (!plain) walk(to, known)
+      return(if (plain) union(known, as.character(to)) else known)
+    }
+    if (op == "for" && n == 4L) {
+      known <- union(walk(e[[3L]], known), as.character(e[[2L]]))
+      walk(e[[4L]], known)
+      return(known)
+    }
+    if (op == "if" && n >= 3L) {
+      known <- walk(e[[2L]], known)
+      yes <- walk(e[[3L]], known)
+      return(if (n > 3L) intersect(yes, walk(e[[4L]], known)) else known)
+    }
+    if (op %in% c("while", "&&", "||") && n == 3L) {
+      known <- walk(e[[2L]], known)
+      walk(e[[3L]], known)
+      return(known)
+    }
+    if (op %in% c("$", "@") && n == 3L) return(walk(e[[2L]], known))
+    if (op %in% strict) {
+      for (i in seq_len(n)[-1L]) {
+        if (!identical(e[[i]], quote(expr = ))) known <- walk(e[[i]], known)
+      }
+      return(known)
+    }
+    each(e, 2L, known)
+  }
+  args <- names(formals(f))
+  walk(formals(f), args)
+  walk(body(f), args)
+  seen
 }
 
 #' A value with every function in it reduced to its code, so the hash of the
