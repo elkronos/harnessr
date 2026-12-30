@@ -465,3 +465,17 @@ test_that("a file that defines a BibTeX macro twice uses the definition above ea
                      "@string{j = {Second Journal}}", "@article{b, title = {Two}, journal = j}"))
   expect_identical(r$venue, c("First Journal", "Second Journal"))
 })
+
+test_that("an @word{...} inside a BibTeX field is text, not a record", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Tweets about sleep}, author = {Smith, J.}, year = 2019,",
+    "  abstract = {Tweets were found by @mention{user} tags, simulated in @RISK {Palisade}.",
+    "  @string{b = {c}}}}",
+    "@article{b, title = {Another}, year = 2020} @article{c, title = {A third}, year = 2021}"))
+  expect_identical(r$title, c("Tweets about sleep", "Another", "A third"))
+  # An entry whose closing brace is lost encloses the ones after it when a
+  # brace too many follows. They are still entries.
+  expect_length(suppressWarnings(harnessr:::bib_entries(c(
+    "@article{a, title = {One},", "@article{b, title = {Two}}",
+    "@article{", "  c, title = {Three}}", "}"))), 3L)
+})

@@ -481,6 +481,15 @@ bib_entries <- function(txt, strings = FALSE) {
     ok <- findInterval(cand, q) %% 2L == 0L
     if (any(ok)) cand[which(ok)[1]] else NA_integer_
   }
+  # Whether a marker begins its line and a key with its comma, or a field,
+  # follows it.
+  heads_line <- function(k) {
+    from <- c(0L, lines_at)[findInterval(starts[k], lines_at) + 1L] + 1L
+    lead <- if (from < starts[k]) rawToChar(b[from:(starts[k] - 1L)]) else ""
+    if (grepl("[^[:space:]]", lead, perl = TRUE, useBytes = TRUE)) return(FALSE)
+    grepl("^.[[:space:]]*[^[:space:],=\"{}]*[[:space:]]*[,=]",
+          rawToChar(b[open[k]:min(length(b), open[k] + 400L)]), perl = TRUE, useBytes = TRUE)
+  }
   out <- vector("list", length(starts))
   last_close <- 0L
   for (idx in seq_along(starts)) {
@@ -491,6 +500,10 @@ bib_entries <- function(txt, strings = FALSE) {
       if (starts[idx] < last_close) next
       close <- paren_close(open[idx])
     } else {
+      # Nor is "@mention{user}" inside one: it became a record with no title.
+      # An entry that begins its own line is still read, since one stray brace
+      # can make an entry seem to enclose all those after it.
+      if (starts[idx] < last_close && !heads_line(idx)) next
       o <- match(open[idx], brace)
       # Depth moves one step at a time, so the first later brace at one level
       # below the opening brace is where it closes.
