@@ -71,3 +71,19 @@ test_that("backticks and $( in single quotes are text, not commands", {
   expect_false(is.na(risks("$CMD --force")$opaque))
   expect_false(is.na(risks("eval \"$x\"")$opaque))
 })
+
+test_that("a file another command only takes its times or mode from is not written", {
+  protected <- c("DESCRIPTION", "tests/")
+  hit <- function(cmd) harnessr:::ag_shell_writes_protected(cmd, protected)$deny
+  for (cmd in c("touch -r DESCRIPTION out.txt", "touch -cr DESCRIPTION out.txt",
+                "touch --reference DESCRIPTION out.txt", "touch --reference=DESCRIPTION out.txt",
+                "chmod --reference DESCRIPTION out.txt", "chown --reference DESCRIPTION out.txt",
+                "truncate --reference DESCRIPTION out.txt")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+  for (cmd in c("touch DESCRIPTION", "touch -r out.txt DESCRIPTION", "touch -c DESCRIPTION",
+                "touch -d today tests/a.R", "touch -rout.txt tests/a.R", "chmod 600 DESCRIPTION",
+                "chmod --reference out.txt DESCRIPTION", "truncate -s 0 DESCRIPTION")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+})

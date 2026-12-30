@@ -1600,7 +1600,10 @@ ag_shell_opts_with_arg <- list(
                "--tmpdir", "--wd", "--workdir", "--sshlogin", "--colsep", "--memfree", "--load",
                "--nice", "--halt", "--tagstring", "--env"),
   git = c("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
-          "--config-env", "--attr-source"), truncate = c("-s", "-r"),
+          "--config-env", "--attr-source"), truncate = c("-s", "-r", "--size", "--reference"),
+  # `-r file` gives touch its times: that file is only read.
+  touch = c("-r", "-t", "-d", "-A", "--reference", "--date", "--time"),
+  chmod = "--reference", chown = c("--reference", "--from"),
   install = c("-m", "-o", "-g", "-t"), cp = c("-t"), mv = c("-t"), ln = c("-t"))
 
 # Commands that run the command given after their options, and how many
