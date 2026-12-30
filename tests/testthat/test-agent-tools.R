@@ -767,3 +767,19 @@ test_that("bash gives output just under 64 KB whole", {
   old$stdout_cut <- old$stderr_cut <- NULL
   expect_no_match(hr_command_digest(old, max_chars = 100000), "FIRST", fixed = TRUE)
 })
+
+test_that("with view_unchanged, a view that failed is not taken for one that was shown", {
+  ctx <- tool_ctx()
+  ctx$view_unchanged <- TRUE
+  writeBin(as.raw(c(0x61, 0x00, 0x62)), file.path(ctx$sandbox$root, "nul.txt"))
+  for (i in 1:2) {
+    o <- run_tool(ctx, "view", list(path = "R/a.R", start = 50))
+    expect_false(o$ok)
+    expect_match(o$text, "The file has 1 lines.", fixed = TRUE)
+    expect_identical(run_tool(ctx, "view", list(path = "nul.txt"))$kind, "not_text")
+  }
+  first <- run_tool(ctx, "view", list(path = "R/a.R"))$text
+  second <- run_tool(ctx, "view", list(path = "R/a.R"))$text
+  expect_match(first, "x + 1", fixed = TRUE)
+  expect_match(second, "has not changed", fixed = TRUE)
+})

@@ -1056,10 +1056,6 @@ tool_view <- function(args, ctx) {
     return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)
-  if (isTRUE(ctx$view_unchanged)) {
-    note <- ag_view_unchanged(sb, args, txt, ctx)
-    if (!is.null(note)) return(ag_observation(note))
-  }
   # A file that is not UTF-8 (a Latin-1 source file, say) is shown as
   # Windows-1252 or Latin-1, with a line that says so; never as NA.
   dec <- ag_file_text(txt)
@@ -1077,6 +1073,11 @@ tool_view <- function(args, ctx) {
   range <- ag_line_range(args, n)
   if (is.null(range)) {
     return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
+  }
+  # Only here is it sure that the lines are shown, now or the time before.
+  if (isTRUE(ctx$view_unchanged)) {
+    same <- ag_view_unchanged(sb, args, txt, ctx)
+    if (!is.null(same)) return(ag_observation(same))
   }
   shown <- lines[range[1]:range[2]]
   # A carriage return at a line's end cannot be seen in what is shown, so it
