@@ -155,3 +155,26 @@ test_that("hr_hash() tells apart code that differs in a number's last digits or 
   expect_false(identical(arm(eval(quote(function(item, client, trace, seed) 0.1234567890123456), globalenv())),
                          arm(eval(quote(function(item, client, trace, seed) 0.1234567890123457), globalenv()))))
 })
+
+test_that("hr_hash() takes a date-time as its instant, whatever the time zone", {
+  old <- Sys.getenv("TZ", unset = NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old))
+  at <- as.POSIXct(1.7e9, origin = "1970-01-01")
+  item <- list(id = "a", at = at)
+  hashes <- vapply(c("UTC", "America/Chicago", "Asia/Tokyo"), function(tz) {
+    Sys.setenv(TZ = tz)
+    c(hr_hash(item), hr_hash(at), hr_hash(as.POSIXlt(at)))
+  }, character(3))
+  for (i in 1:3) expect_length(unique(hashes[i, ]), 1L)
+  differ(as.POSIXct("2024-03-01 12:00", tz = "UTC"), as.POSIXct("2024-03-01 12:00", tz = "Asia/Tokyo"))
+  differ(as.POSIXlt("2024-03-01 12:00", tz = "UTC"), as.POSIXlt("2024-03-02 12:00", tz = "UTC"))
+  # The hash a session in UTC always gave.
+  Sys.setenv(TZ = "UTC")
+  expect_identical(hr_hash(at), hr_hash(at, exact = FALSE))
+  # A task's hash too, where the value goes through the fingerprint first.
+  lt <- as.POSIXlt("2024-03-01 12:00", tz = "Asia/Tokyo")
+  task_hash <- function(x) harnessr:::exp_task_hash(list(id = "a", at = x))
+  one <- task_hash(lt)
+  Sys.setenv(TZ = "America/Chicago")
+  expect_identical(task_hash(lt), one)
+})

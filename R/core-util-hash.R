@@ -54,8 +54,9 @@ with_plain_numbers <- function(expr) {
 #' recompute a key that was stored before the change.
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
-#' and a classed value such as a date-time goes in as `as.character()`
-#' prints it. An environment goes in by its name when it has one (the global
+#' and a classed value such as a date goes in as `as.character()` prints it.
+#' A date-time goes in as its instant, in UTC, whatever its time zone or the
+#' session's. An environment goes in by its name when it has one (the global
 #' environment, a package), and otherwise by what it holds; a binding that
 #' would run code to be read, and one that cannot be read, go in as the
 #' name alone. A function goes in with the name of its environment, or its
@@ -126,6 +127,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     return(hash_deep(x, prefix, envid, mark, seen))
   }
   if (is.null(x)) return(paste0(prefix, "=<null>"))
+  if (exact) x <- hash_utc(x)
   if (is.list(x) && !length(x) && !(exact && isS4(x))) return(paste0(prefix, "=<empty:", class(x)[1], ">"))
   held <- hash_open(x, prefix, exact, tag, seen)
   if (!is.null(held)) {
@@ -219,7 +221,7 @@ hash_deep <- function(x, prefix, envid, mark, seen) {
   while (length(left)) {
     item <- left[[length(left)]]
     left[[length(left)]] <- NULL
-    held <- hash_open(item[[1L]], item[[2L]], TRUE, tag, seen, deep = TRUE)
+    held <- hash_open(hash_utc(item[[1L]]), item[[2L]], TRUE, tag, seen, deep = TRUE)
     out[[length(out) + 1L]] <- if (is.null(held)) {
       hash_parts(item[[1L]], item[[2L]], 0L, envid, TRUE, mark, seen)
     } else held$head
@@ -229,6 +231,16 @@ hash_deep <- function(x, prefix, envid, mark, seen) {
     }
   }
   unlist(out, use.names = FALSE)
+}
+
+#' A date-time on the UTC clock. as.character() writes the clock time of the
+#' value's zone, or of the session's when it has none, and leaves the zone
+#' out: one instant had two hashes and two instants could share one.
+#' @noRd
+hash_utc <- function(x) {
+  if (inherits(x, "POSIXlt")) x <- as.POSIXct(x)
+  if (inherits(x, "POSIXct")) attr(x, "tzone") <- "UTC"
+  x
 }
 
 #' The place of an environment among those read so far, NA for a new one.

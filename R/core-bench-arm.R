@@ -840,6 +840,8 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
                           locale_order = locale_order))
   }
   if (is.environment(x)) return("<environment>")
+  # Before its class comes off below, which drops its time zone.
+  if (inherits(x, "POSIXlt") && !isTRUE(locale_order)) return(hash_utc(x))
   if (is.list(x) && length(x)) {
     cls <- class(x)
     follow <- follow && !is.object(x)
