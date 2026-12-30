@@ -547,3 +547,39 @@ test_that("the report finds the rerun arm by its hash", {
   expect_identical(rpt$comparisons$rerun[rpt$comparisons$arm == "again"], TRUE)
   expect_true(any(grepl("read as the rerun", rpt$notes)))
 })
+
+test_that("every run goes to a worker when there are workers, a batch of one too", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (isTRUE(task$die)) {
+      writeLines("0", file.path(run_dir, "spent_usd.txt"))
+      quit(save = "no", status = 1)
+    }
+    list(correct = identical(getOption("harnessr.test.ready"), TRUE), spent_usd = 0,
+         pid = Sys.getpid())
+  }
+  setup <- function() options(harnessr.test.ready = TRUE)
+  go <- function(tasks, dir = withr::local_tempdir(.local_envir = parent.frame()), ...) {
+    hr_experiment(list(a = list()), tasks, runner, dir, seeds = 1, workers = 2,
+                  worker_setup = setup, ...)
+  }
+  # The last of an odd number of runs.
+  ex <- go(exp_tasks(3), d)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  expect_length(list.files(file.path(d, "runs"), pattern = "[.]rds$", recursive = TRUE), 0L)
+  expect_length(list.files(file.path(d, ".experiment-pending")), 0L)
+  # The one run left on a restart.
+  ex <- go(exp_tasks(4), d)
+  expect_identical(ex$correct, rep(TRUE, 4))
+  expect_false(Sys.getpid() %in% ex$pid)
+  # A budget with no `run_usd` holds the runs to one at a time. A worker that
+  # dies with a run of its own is replaced.
+  tasks <- exp_tasks(3)
+  ex <- go(tasks, max_usd = 5)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  tasks$t1$die <- TRUE
+  ex <- suppressWarnings(go(tasks, max_usd = 5, run_usd = 3))
+  expect_identical(ex$status, c("error", "passed", "passed"))
+})

@@ -54,7 +54,8 @@
 #' sessions at a time, and this process writes each finished batch. A batch
 #' is sent only when all of it fits the budget at `run_usd` each; otherwise
 #' the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-#' one at a time. On a laptop use 2; more than 4 is refused.
+#' one at a time. A run that goes alone goes to a worker too. On a laptop use
+#' 2; more than 4 is refused.
 #'
 #' The workers are new R sessions (a socket cluster), not forks of this
 #' one: on macOS a forked R process that makes an HTTPS request aborts, so
@@ -389,7 +390,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     if (is.null(run_usd)) return(n == 1L && spent < max_usd)
     spent + n * run_usd <= max_usd + 1e-12
   }
-  parallel_ok <- workers > 1L && nrow(grid) > 1L
+  # Every run goes to a worker then, a batch of one too: only the workers
+  # have what `worker_setup` set up.
+  parallel_ok <- workers > 1L && nrow(grid) > 0L
   cl <- NULL
   if (parallel_ok) {
     cl <- exp_cluster(workers, worker_setup)
@@ -407,9 +410,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     idx <- seq.int(i, length.out = n)
     # Publish the whole batch before any worker receives it. A coordinator
     # can die after sending a job but before its worker enters the runner.
-    owners <- if (n > 1L) attr(cl, "pids")[seq_len(n)] else coordinator
+    owners <- if (parallel_ok) attr(cl, "pids")[seq_len(n)] else coordinator
     for (k in seq_along(idx)) prepare(idx[k], owners[k])
-    recs <- if (n > 1L) {
+    recs <- if (parallel_ok) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
           rec <- tryCatch(one(j), error = function(e) e)
@@ -451,7 +454,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 Sys.time())
       }
       exp_append(results, rec)
-      if (n > 1L) unlink(rec_file(idx[k]), expand = FALSE)
+      if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
       count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
     }
