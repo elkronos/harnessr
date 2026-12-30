@@ -89,11 +89,13 @@ hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_
                                                        paste(class(fn), collapse = "/"))),
     list(rule = "runs", ok = is.null(out$error),
          detail = if (is.null(out$error)) "" else as_chr1(conditionMessage(out$error), "")))
-  for (nm in names(rules)) {
+  # By place, not by name: two rules may share a name.
+  for (i in seq_along(rules)) {
+    nm <- names(rules)[i]
     rows[[length(rows) + 1L]] <- if (!is.null(out$error)) {
       list(rule = nm, ok = NA, detail = "not checked: the module did not run")
     } else {
-      c(list(rule = nm), contract_rule(rules[[nm]], out$value))
+      c(list(rule = nm), contract_rule(rules[[i]], out$value))
     }
   }
   if (!is.null(card)) rows <- c(rows, card_rules(card))

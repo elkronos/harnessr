@@ -108,3 +108,11 @@ test_that("print lists broken rules first and says when every rule passes", {
   capture.output(vis <- withVisible(print(pass)))
   expect_false(vis$visible)
 })
+
+test_that("two rules with one name are both checked", {
+  got <- hr_check_module(function(x) x, function() 2, rules = list(
+    num = is.numeric, num = function(v) stop("never")))
+  expect_identical(got$rule, c("is_function", "runs", "num", "num"))
+  expect_identical(got$ok, c(TRUE, TRUE, TRUE, FALSE))
+  expect_match(got$detail[4], "never", fixed = TRUE)
+})
