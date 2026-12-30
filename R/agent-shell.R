@@ -4486,30 +4486,54 @@ ag_shell_far <- function(x, deep = FALSE) {
 }
 
 # The words that make a package manager fetch, by its name: its subcommand, or
-# two words where the first is a group (`uv pip install`). Words that work
-# with what is there already (`npm run`, `cargo build`) are not here.
+# two words where the first is a group (`uv pip install`). A `*` stands for any
+# word (`npm init x`), and "" for no subcommand at all (`yarn`). Words that
+# work with what is there already (`npm run`, `cargo build`) are not here.
 ag_shell_fetching <- local({
   dnf <- c("install", "reinstall", "localinstall", "groupinstall", "update", "upgrade", "downgrade",
            "download", "makecache", "check-update", "distro-sync", "builddep", "group install")
   conda <- c("install", "create", "update", "upgrade", "env create", "env update")
   apt <- c("install", "reinstall", "update", "upgrade", "dist-upgrade", "full-upgrade", "build-dep",
            "source", "download")
+  image <- c("pull", "image pull", "compose pull")
   list(npm = c("install", "i", "in", "add", "ci", "clean-install", "install-test", "it",
-               "install-ci-test", "cit", "update", "up", "upgrade"),
-       yarn = c("add", "install", "up", "upgrade", "dlx", "global add"),
-       pnpm = c("add", "install", "i", "update", "up", "upgrade", "fetch", "dlx"),
-       bun = c("add", "install", "i", "update"),
+               "install-ci-test", "cit", "update", "up", "upgrade", "exec", "x", "create *", "init *"),
+       yarn = c("", "add", "install", "up", "upgrade", "dlx", "global add", "create *"),
+       pnpm = c("add", "install", "i", "update", "up", "upgrade", "fetch", "dlx", "create *"),
+       bun = c("add", "install", "i", "update", "x", "create *"),
+       npx = "*", bunx = "*", pnpx = "*", uvx = "*",
        pip = c("install", "download", "wheel"),
-       pipx = c("install", "upgrade"), poetry = c("install", "add", "update"),
+       pipx = c("install", "upgrade", "upgrade-all", "reinstall", "reinstall-all", "inject", "run"),
+       pipenv = c("install", "update", "upgrade", "sync", "lock"),
+       poetry = c("install", "add", "update", "lock", "sync", "self add", "self update"),
+       pdm = c("install", "add", "update", "lock", "sync"),
        uv = c("add", "sync", "lock", "pip install", "pip sync", "pip compile", "tool install",
-              "tool upgrade", "python install"),
+              "tool upgrade", "tool run", "python install"),
        conda = conda, mamba = conda, micromamba = conda, dnf = dnf, yum = dnf, microdnf = dnf,
        zypper = c("install", "in", "update", "up", "refresh", "ref"),
        apk = c("add", "fetch", "update", "upgrade"), apt = apt, `apt-get` = apt, aptitude = apt,
        brew = c("install", "reinstall", "fetch", "tap", "update", "upgrade"),
-       gem = c("install", "fetch", "update"), bundle = c("install", "update"),
-       cargo = c("install", "add", "fetch", "update"), go = c("get", "mod download"))
+       gem = c("install", "fetch", "update"),
+       bundle = c("", "install", "update", "add", "lock"), bundler = c("", "install", "update", "add", "lock"),
+       cargo = c("install", "add", "fetch", "update"),
+       rustup = c("update", "install", "toolchain install", "target add", "component add"),
+       go = c("get", "mod download"), composer = c("install", "update", "require", "create-project"),
+       docker = image, podman = image)
 })
+
+# The options that take the word behind them, before a package manager's
+# subcommand: long ones by any of them, short ones by the manager.
+ag_shell_fetching_takes <- c(
+  "--prefix", "--workspace", "--registry", "--cwd", "--dir", "--filter", "--directory", "--project",
+  "--cache-dir", "--config", "--config-file", "--enablerepo", "--disablerepo", "--repo", "--releasever",
+  "--installroot", "--option", "--target-release", "--repository", "--root", "--proxy", "--log",
+  "--timeout", "--retries", "--loglevel", "--cache", "--userconfig", "--python", "--color", "--gemfile")
+ag_shell_fetching_short <- list(
+  npm = c("-w", "-C"), pnpm = c("-C", "-F"), yarn = character(0), poetry = c("-C", "-P"), pdm = c("-c", "-p"),
+  dnf = "-c", yum = "-c", microdnf = "-c", apt = c("-o", "-c", "-t"), `apt-get` = c("-o", "-c", "-t"),
+  aptitude = c("-o", "-t"), apk = c("-X", "-p"), cargo = c("-C", "-Z"), go = "-C", composer = "-d",
+  npx = c("-p", "--package", "-w"), bunx = c("-p", "--package"), docker = c("-H", "-c", "-l"),
+  uvx = c("-p", "--from", "--with"))
 
 #' Whether a package manager's command line fetches from the network
 #' @param v The command.
@@ -4519,22 +4543,54 @@ ag_shell_fetches <- function(v, a) {
   if (grepl("^pip[0-9.]*$", v)) v <- "pip"
   words <- ag_shell_fetching[[v]]
   if (is.null(words)) return(FALSE)
-  # The options before the subcommand, with the values of the common ones.
-  takes <- c("--prefix", "-w", "--workspace", "--registry", "--cwd", "--dir", "--filter",
-             "--directory", "--project", "--cache-dir", "--config", "--config-file", "-c",
-             "--enablerepo", "--disablerepo", "--repo", "--releasever", "--installroot", "-o",
-             "--option", "-t", "--target-release", "-X", "--repository", "-p", "--root", "--proxy",
-             "--log", "--timeout", "--retries", if (v %in% c("npm", "pnpm")) "-C")
+  takes <- c(ag_shell_fetching_takes, ag_shell_fetching_short[[v]])
   bare <- character(0)
+  opts <- character(0)
   while (length(a) && length(bare) < 2L) {
     if (startsWith(a[1], "-")) {
+      if (!length(bare)) opts <- c(opts, a[1])
       a <- a[-seq_len(min(length(a), if (a[1] %in% takes) 2L else 1L))]
+    } else if (v == "yarn" && !length(bare) && a[1] == "workspace") {
+      # `yarn workspace web add x` runs `add` in a part of the repository.
+      a <- a[-(1:min(2L, length(a)))]
+    } else if (v %in% c("cargo", "rustup") && !length(bare) && startsWith(a[1], "+")) {
+      # The toolchain: `cargo +nightly fetch`.
+      a <- a[-1]
     } else {
       bare <- c(bare, a[1])
       a <- a[-1]
     }
   }
-  length(bare) > 0L && any(c(bare[1], paste(bare, collapse = " ")) %in% words)
+  if (!length(bare)) {
+    return("" %in% words && !any(opts %in% c("-v", "-V", "--version", "-h", "--help")))
+  }
+  # A runner told to use only what is installed.
+  if ("*" %in% words) return(!any(opts %in% c("--no-install", "--no", "--offline")))
+  # `go install ./cmd` builds what is here, `go install x@latest` fetches it.
+  if (v == "go" && bare[1] %in% c("install", "run")) {
+    return(any(grepl("^[^-].*@", c(bare[-1], if (bare[1] == "install") a))))
+  }
+  any(c(bare[1], paste(bare, collapse = " "), if (length(bare) > 1L) paste(bare[1], "*")) %in% words)
+}
+
+#' Whether a python command line runs a package manager that fetches, as
+#' `python -m pip install` and `python -m uv pip install` do
+#' @param a The words after `python`.
+#' @noRd
+ag_shell_python_fetches <- function(a) {
+  # pip in any place is enough: `python -m uv pip install`.
+  if ("install" %in% a && ((any(grepl("^-[A-Za-z]*m$", a)) && any(a %in% c("pip", "pip3"))) ||
+                           any(grepl("^-[A-Za-z]*mpip3?$", a)))) return(TRUE)
+  # The module: the options before it are python's own.
+  while (length(a) && startsWith(a[1], "-")) {
+    if (grepl("^-[A-VY-Zabd-ln-z]*c", a[1])) return(FALSE)
+    if (grepl("^-[A-VY-Zabd-ln-z]*m", a[1])) {
+      a <- c(if (!grepl("m$", a[1])) sub("^-[A-Za-z]*?m", "", a[1], perl = TRUE), a[-1])
+      return(length(a) > 0L && ag_shell_fetches(a[1], a[-1]))
+    }
+    a <- a[-seq_len(min(length(a), if (a[1] %in% c("-W", "-X")) 2L else 1L))]
+  }
+  FALSE
 }
 
 #' Words with each brace expansion written out
@@ -4654,17 +4710,8 @@ ag_shell_risks <- function(cmd) {
     if (v == "rsync" && any(grepl("^(rsync://|[^/=-][^/]*:)", a))) network <- first(network, "fetch")
     if ((grepl("^pip[0-9.]*$", v) || v %in% c("npm", "brew", "apt", "apt-get", "gem", "cargo")) &&
         "install" %in% a) network <- first(network, "install")
-    # `yarn` alone installs, too.
-    if (ag_shell_fetches(v, a) || (v == "yarn" && !any(!startsWith(a, "-")) &&
-                                   !any(a %in% c("-v", "--version", "-h", "--help")))) {
+    if (ag_shell_fetches(v, a) || (grepl("^python", v) && ag_shell_python_fetches(a)))
       network <- first(network, "install")
-    }
-    if (grepl("^python", v)) {
-      pip <- which(grepl("^-[A-Za-z]*mpip3?$", a) |
-                     (a %in% c("pip", "pip3") & grepl("^-[A-Za-z]*m$", c("", a)[seq_along(a)])))[1]
-      if (!is.na(pip) && ("install" %in% a || ag_shell_fetches("pip", a[-seq_len(pip)])))
-        network <- first(network, "install")
-    }
     code <- paste(ag_shell_r_code(c), collapse = "\n")
     if (nzchar(code)) {
       if (grepl(paste0("\\b(install\\.packages|update\\.packages|remotes::|devtools::install|pak::|",

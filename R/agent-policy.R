@@ -54,7 +54,7 @@ ag_protected_default <- function() {
 #'   \item{`network`}{A shell command that fetches or installs from the
 #'     network is denied when `network` is `FALSE`, and asks a person when it
 #'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `git submodule
-#'     update`, `pip install`, `npm ci` and what else makes a common package
+#'     update`, `pip install`, `npm ci`, `npx` and what else makes a common package
 #'     manager fetch, and R code given to `Rscript -e` that installs packages or calls a
 #'     network tool through `system()`.}
 #'   \item{`opaque`}{A shell command the rules above cannot read asks a

@@ -283,3 +283,26 @@ test_that("a find by name is judged by the files its actions reach", {
     expect_true(hit(cmd), label = cmd)
   }
 })
+
+test_that("a package manager's other ways to fetch are network commands", {
+  for (cmd in c("python -m uv pip install x", "python3 -I -m uv sync", "python -m pipenv install",
+                "python -muv add x", "python -mconda install x", "python -X dev -m pip download x",
+                "python -W ignore -m pip3 install x",
+                "go install x@latest", "go install -v example.org/x@v1", "go run x@latest", "go -C sub get x",
+                "npx x", "npx -y create-app", "npx -p x y", "bunx x", "uvx ruff", "npm exec x", "npm create vite",
+                "npm init vite", "npm --loglevel error ci", "yarn create app", "pnpm -w add x",
+                "pnpm --filter web add x", "pipx run x", "uv tool run x", "pipenv install", "pdm add x",
+                "poetry lock", "bundle add x", "bundle", "cargo +nightly fetch", "rustup update",
+                "yarn --cwd web", "yarn workspace web add x", "composer install", "docker pull x",
+                "npx x --offline")) {
+    expect_identical(risks(cmd)$network, "install", label = cmd)
+  }
+  for (cmd in c("go install ./...", "go install", "go run . a@b", "go -C sub build", "npx --no-install eslint .",
+                "npx --version", "npm init -y", "npm --prefix web run ci", "yarn --cwd web test",
+                "yarn workspace web test", "pipenv run pytest", "pdm run test", "poetry run pytest",
+                "poetry build", "bundle exec rake", "bundle --version", "cargo +nightly build", "rustup show",
+                "docker build .", "python -m uv pip list", "python -c 'x' -m pip download", "python -m venv x",
+                "python -m build --wheel", "python -Wignore x.py")) {
+    expect_true(is.na(risks(cmd)$network), label = cmd)
+  }
+})
