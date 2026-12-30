@@ -36,6 +36,7 @@ corpus_doc_trace <- function(trace, rec, question, label) {
   sub <- hr_trace(meta = list(recipe = rec$name, question = question, source = label),
                   governor = fork_governor(trace))
   trace_inherit_draw(sub, trace)
+  trace_follow(trace, sub)
   sub
 }
 

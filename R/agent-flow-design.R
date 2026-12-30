@@ -737,6 +737,7 @@ ag_design_run <- function(set, p, client, input, ctx) {
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   own <- hr_trace(governor = gov, purpose = "workflow design")
   own$draw_index <- ctx$trace$draw_index
+  ag_trace_begun(ctx, own)
   # Within a larger flow the designed one gets the input as its item, and its coding
   # agents still need the task.
   task <- if (inherits(input, "ag_task")) input else if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item

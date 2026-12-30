@@ -113,7 +113,9 @@ node_line <- function(name, node) {
 #' the run may still use, a list of `usd`, `calls` and `tokens`, each `Inf` when
 #' it has no limit. `ctx$add_trace(trace)` adds the requests of a trace of its
 #' own to the run's. `ctx$left()$governor` is a governor with what is left, for a
-#' trace of your own.
+#' trace of your own. Call `ctx$add_trace(trace, later = TRUE)` before its first
+#' request as well: with several `workers`, what the step had sent is then counted
+#' even when its process dies before it adds the trace.
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -544,11 +546,11 @@ trace_shares <- function(trace) {
       list(governor = fork_governor(trace, gov), usd = of(gov$max_cost_usd, budget_spent(trace)),
            calls = of(gov$max_calls, trace$calls), tokens = of(gov$max_tokens_total, tokens_used(trace)))
     },
-    add_trace = function(own) {
+    add_trace = function(own, later = FALSE) {
       if (!inherits(own, "gr_trace") || identical(own, trace)) {
         gr_abort("`trace` must be another trace, from hr_trace().", class = "gr_bad_setting")
       }
-      trace_absorb(trace, own)
+      if (isTRUE(later)) trace_follow(trace, own) else trace_absorb(trace, own)
     })
 }
 

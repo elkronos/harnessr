@@ -478,7 +478,8 @@ ag_team_turn <- function(st, n, inbox, share, last) {
     left$governor$max_cost_usd <- min(left$governor$max_cost_usd %ag||% Inf, left$usd)
     left
   }
-  ctx$add_trace <- function(own) {
+  ctx$add_trace <- function(own, later = FALSE) {
+    if (isTRUE(later)) return(ag_trace_begun(st$ctx, own))
     st$spent <- st$spent + (own$spent_usd %ag||% 0)
     if (is.function(st$ctx$add_trace)) st$ctx$add_trace(own)
   }

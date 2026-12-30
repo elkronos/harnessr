@@ -656,6 +656,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     }
     tr <- hr_trace(run_id = run_id, governor = hr_config_governor(config), purpose = "agent run",
                    meta = list(task = task$id, config_hash = meta$config_hash))
+    ag_run_begun(run_dir, tr)
     ag_log_setup(tr, config, config_given,
                  list(model.actor = model %ag||% ag_client_model(client), safety.sandbox = pre$sandbox),
                  args_given)
@@ -691,6 +692,15 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   ag_auto_resume(res, state, given$client, values, pre$offline, allow_uncapped,
                  approve = approve, keep_sandbox = keep_sandbox, approve_rules = approve_rules,
                  sandbox_args = given$sandbox_args)
+}
+
+#' Give the trace of a run to the agent step that asked for it, if one did. Runs
+#' within that run have folders of their own, and are not its.
+#' @noRd
+ag_run_begun <- function(run_dir, tr) {
+  asked <- ag_state$run_begun
+  same <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  if (!is.null(asked) && identical(same(asked$dir), same(run_dir))) asked$tell(tr)
 }
 
 #' `deliver` checked: "patch" or "branch".
@@ -2442,6 +2452,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                                           isTRUE(cp$reply))) last_trace))
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
+  ag_run_begun(run_dir, tr)
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
   if (!is.null(auto) && ag_stop_asked(run_dir)) {

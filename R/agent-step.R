@@ -220,6 +220,14 @@ ag_run_left <- function(ctx) {
   }
   left
 }
+
+#' Tell the run of a trace of the agent's own before its first request, so that
+#' what it sends is counted even if the process ends before it is added.
+#' @noRd
+ag_trace_begun <- function(ctx, own) {
+  if (is.function(ctx$add_trace) && "later" %in% names(formals(ctx$add_trace))) ctx$add_trace(own, later = TRUE)
+}
+
 #' An agent that answers, with tools to look things up or without. It sends
 #' its requests on a trace of its own, held to the step's limit and to what the
 #' run has left, which is then added to the run's.
@@ -233,6 +241,7 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
+  ag_trace_begun(ctx, tr)
   on.exit(if (is.function(ctx$add_trace)) ctx$add_trace(tr))
   text <- ag_step_input(input, p$max_input_chars)
   messages <- list(list(role = "system", content = hr_data_framing(p$job)),
@@ -309,6 +318,10 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   on.exit(if (is.function(ctx$add_trace)) {
     for (f in list.files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
   })
+  # ag_run() makes the traces, so it is told who asks.
+  was <- ag_state$run_begun
+  on.exit(ag_state$run_begun <- was, add = TRUE)
+  ag_state$run_begun <- list(dir = dir, tell = function(tr) ag_trace_begun(ctx, tr))
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
   # A person who stops one agent stops what comes after it too.
   if (identical(res$status, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")

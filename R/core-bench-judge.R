@@ -450,6 +450,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   # folded into `trace` when the judgement ends, or when a refusal or an error
   # ends it early, so the run's cost and the governor's count include them.
   trace_inherit_draw(jt, trace)
+  trace_follow(trace, jt)
   # Each request folded into `trace` names the judge it came from, so the
   # run's own requests can be told from its judge's (see self_judged()).
   folded <- FALSE

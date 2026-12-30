@@ -488,6 +488,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
   trace_inherit_draw(trace, parent)
+  trace_follow(parent, trace)
   # on.exit, not a line at the end: a run that aborts part-way (a cost cap, an
   # unreadable file under on_error = "stop") has still spent whatever it spent,
   # and a parent that loses it reports a review as cheaper than it was.

@@ -211,3 +211,59 @@ test_that("the run's reserve is kept from an agent once, not held back from its 
   expect_null(got$governor$reserve_usd)
   expect_null(got$governor$reserve_calls)
 })
+
+test_that("what an agent had sent is counted when its process ends before the step does", {
+  local_registries()
+  step_model(output_usd = 1000)
+  during <- list()
+  ask <- function(ctx, seen, step, answers = "ok") {
+    n <- 0
+    ctx$client <- hr_mock_client(function(m, p) {
+      n <<- n + 1
+      during[[length(during) + 1L]] <<- seen()
+      answers[[min(n, length(answers))]]
+    })
+    step("x", ctx)
+  }
+  got <- ag_in_worker(function(ctx, seen) {
+    a <- ask(ctx, seen, ag_step("a", "Say ok.", model = "step-model"))
+    # Added once, and no longer noted as on its way.
+    during$between <<- seen()
+    ask(ctx, seen, ag_step("b", "Say ok.", model = "step-model"))
+    a
+  })
+  expect_null(got$error)
+  # Each was on its way, at the most it could cost: 100 tokens of reply.
+  expect_equal(unname(during[[1]]), c(1, 0.1))
+  expect_equal(during$between[["calls"]], 1)
+  expect_equal(during[[3]][["calls"]], 2)
+  expect_equal(got$after[["calls"]], 2)
+  expect_equal(got$after[["usd"]], got$trace$spent_usd)
+  expect_false(any(c("in_flight", "open_traces") %in% ls(got$trace)))
+
+  # So is the request that designs a workflow, and a turn of a team.
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) {
+    ask(ctx, seen, ag_flow_design_step(list(a = ag_step("a", "Say ok.", model = "step-model")), max_usd = 1,
+                                       fallback = ag_step("a", "Say ok.", model = "step-model"),
+                                       model = "step-model"), c("no design", "ok"))
+  })
+  expect_null(got$error)
+  expect_equal(vapply(during, `[[`, 0, "calls"), 1:2)
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) {
+    ask(ctx, seen, ag_team(boss = ag_step("b", "Plan.", model = "step-model"),
+                           reader = ag_step("r", "Read.", model = "step-model"), max_usd = 1), "Yes.\nDONE")
+  })
+  expect_null(got$error)
+  expect_equal(vapply(during, `[[`, 0, "calls"), seq_along(during))
+  expect_equal(got$after[["calls"]], got$trace$calls)
+
+  # And a judge's, which keeps a trace of its own too.
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) ask(ctx, seen, function(input, ctx) {
+    hr_judge("An answer.", ctx$client, mode = "grade", rubric = "Is it right?", reference = "An answer.",
+             model = "step-model", trace = ctx$trace)
+  }))
+  expect_equal(during[[1]][["calls"]], 1)
+})

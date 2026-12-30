@@ -579,7 +579,9 @@ trace_draw <- function(trace) {
 #' labels, models, token counts and times, never their messages, replies or the key. It is
 #' written before each request is sent, with that request at the most it can
 #' cost (model_call() calls the item trace's `in_flight`), and again when the
-#' item ends. Only a batch that never returns is counted from these files. A
+#' item ends. A trace a step keeps of its own is in it too, from trace_follow()
+#' until it is folded into the item's. Only a batch that never returns is counted
+#' from these files. A
 #' worker that cannot see the folder or write to it keeps none.
 #' @noRd
 worker_item <- function(fn, ctx, state) {
@@ -627,9 +629,12 @@ worker_item <- function(fn, ctx, state) {
     before <- counts()
     keep <- NULL
     if (!is.null(ctx$notes) && dir.exists(ctx$notes)) {
+      open_traces <- new.env(parent = emptyenv())
       file <- tempfile("item-", tmpdir = ctx$notes, fileext = ".rds")
       keep <- function(open = NULL) tryCatch(suppressWarnings({
-        sent <- lapply(Filter(function(s) !identical(s$kind, "local"), unname(sub$steps)),
+        steps <- c(list(sub$steps), lapply(open_traces$traces, function(t) t$steps))
+        steps <- unlist(lapply(steps, unname), recursive = FALSE)
+        sent <- lapply(Filter(function(s) !identical(s$kind, "local"), steps),
                        function(s) s[intersect(c("label", "kind", "model", "cached", "tokens",
                                                  "attempts", "started_utc", "ended_utc", "seconds"),
                                                names(s))])
@@ -642,6 +647,7 @@ worker_item <- function(fn, ctx, state) {
         } else unlink(file)
       }), error = function(e) NULL)
       sub$in_flight <- keep
+      sub$open_traces <- open_traces
     }
     # Caught and handed back with the item's trace, for gr_lapply() to raise
     # once every trace is in, rather than raised here, which discarded them.
@@ -652,7 +658,9 @@ worker_item <- function(fn, ctx, state) {
     })
     if (!is.null(err)) failed <<- TRUE
     if (is.function(keep)) {
-      rm("in_flight", envir = sub)
+      # One a step never handed over is no part of the run.
+      for (t in c(list(sub), open_traces$traces)) rm(list = c("in_flight", "open_traces"), envir = t)
+      open_traces$traces <- NULL
       keep()
     }
     # The process it ran in: gr_lapply() adds back only what a worker did.
