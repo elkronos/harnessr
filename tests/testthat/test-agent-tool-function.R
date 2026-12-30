@@ -159,3 +159,12 @@ test_that("the version of a function with text that is not ASCII is the same in 
   plain <- function(path, ..., n = c("a", "b")) paste("cafe", path[1, ], n)
   expect_identical(version_of(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
 })
+
+test_that("a default of T or F makes a boolean", {
+  local_ag_tool("flag_fn", function(path, on = T, off = (F), full = FALSE) "ok", "Takes flags.")
+  props <- entry_of("flag_fn")$tool$parameters$properties
+  expect_identical(props$on, list(type = "boolean", default = TRUE))
+  expect_identical(props$off, list(type = "boolean", default = FALSE))
+  expect_identical(props$full, list(type = "boolean", default = FALSE))
+  expect_identical(props$path, list(type = "string"))
+})
