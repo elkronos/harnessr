@@ -123,6 +123,16 @@ test_that("a design can loop, branch and hold a team", {
                   one("polish", "writer", "Job polish", "draft", only_if = "not_approved"), result = c("polish", "draft"))
   got <- design_it(skip, replies = list(draft = "Good.\nAPPROVED"), approve = FALSE)
   expect_identical(got$result$text, "Good.\nAPPROVED")
+  # A step after both branches of a choice always runs.
+  both <- plan_of(one("draft", "writer", "Job draft"),
+                  one("fix", "writer", "Job fix", "draft", only_if = "not_approved"),
+                  one("polish", "writer", "Job polish", "draft", only_if = "approved"),
+                  one("merge", "writer", "Job merge", c("fix", "polish")), result = "merge")
+  for (said in c("Good.\nAPPROVED", "Bad.")) {
+    got <- design_it(both, replies = list(draft = said), approve = FALSE)
+    expect_identical(got$used, "design")
+    expect_identical(got$result$text, "From merge")
+  }
   # So does a step that was skipped with its loop.
   loop <- plan_of(one("draft", "writer", "Job draft"),
                   one("polish", "writer", "Job polish", "draft", only_if = "not_approved", check_part = "reader",
@@ -153,6 +163,8 @@ test_that("a design that breaks a rule is refused whole, and the fallback does t
     "no list of steps" = plan_of(result = "w"),
     "not one of them" = plan_of(one("w", "hacker", "Job w"), result = "w"),
     "names only 'x', which can be skipped" = plan_of(w(), one("x", "writer", "Job x", "w", only_if = "approved"), result = "x"),
+    "names only 'y', which can be skipped" = plan_of(one("x", "shout", only_if = "passed"), one("y", "shout", after = "x"),
+                                                     result = "y"),
     "above the 2 allowed" = plan_of(w(), one("x", "writer", "Job x", "w"), one("y", "writer", "Job y", "x"), result = "y"),
     "uses 3 agents" = plan_of(w(), one("x", "writer", "Job x", "w", check_part = "reader", check_job = "Job c",
                                        until = "approved", max_times = 1), result = "x"),

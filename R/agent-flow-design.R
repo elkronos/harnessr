@@ -590,10 +590,11 @@ ag_design_check <- function(v, set) {
   result <- unique(texts(v$result, "`result`"))
   if (!length(result)) no("`result` names no step")
   if (length(gone <- setdiff(result, nms))) no("`result` names '%s', which is not a step", substr(gone[1L], 1L, 40L))
-  # A step can be skipped when it has a condition, or follows only such steps.
+  # A step can be skipped when it has a condition, or follows one that can. One that
+  # follows several may follow the branches of one choice, so it is let through.
   skips <- character(0)
   repeat {
-    more <- nms[vapply(steps, function(s) nzchar(s$only_if) || (length(s$after) && all(s$after %in% skips)), NA)]
+    more <- nms[vapply(steps, function(s) nzchar(s$only_if) || (length(unique(s$after)) == 1L && s$after[1L] %in% skips), NA)]
     if (setequal(more, skips)) break
     skips <- more
   }
