@@ -596,3 +596,43 @@ test_that("a commit with no files gives an empty workspace", {
   sb$write("b.R", "2\n")
   expect_match(sb$diff(), "b.R", fixed = TRUE)
 })
+
+test_that("the wait for many files in a container fits the length of one argument", {
+  ran <- list()
+  late <- "harnessr: some workspace files may be out of date in the container."
+  local_mocked_bindings(
+    .package = "harnessr",
+    sandbox_container_preflight = function(docker) "no-such-docker",
+    sandbox_container_has_image = function(image, docker) TRUE,
+    sandbox_container_host = function(docker) NULL,
+    sandbox_container_image_id = function(...) NA_character_,
+    sandbox_container_host_size = function(...) list(host_cpus = 1, host_memory = 1),
+    sandbox_container_argv = function(docker, image, root, memory, argv, ...) argv,
+    sandbox_run_local = function(root) function(argv, timeout, parse) {
+      ran[[length(ran) + 1L]] <<- argv
+      # The first batch of files does not read back in time.
+      list(status = "passed", exit = 0L, stderr = if (length(ran) == 1L) paste0(late, "\n") else "")
+    })
+  repo <- harnessr:::ag_toy_repo(list("README.md" = "A.\n"))
+  sb <- ag_sandbox(repo, kind = "container", dir = tempfile("ag-sync-"))
+  withr::defer(sb$dispose())
+  paths <- sprintf("tests/testthat/fixtures/a folder/file-%04d.txt", 1:2000)
+  sb$pending <- stats::setNames(rep(strrep("0", 32L), 2000L), paths)
+  res <- sb$exec(c("echo", "hello"))
+  # One shell line holds the whole command, quoted, and Linux takes 128 KB.
+  size <- vapply(ran, function(a) nchar(paste(shQuote(a, type = "sh"), collapse = " "), "bytes"), 0)
+  expect_true(all(size < 100000))
+  # Every file is waited for, the newest in the command's own container.
+  text <- vapply(ran, paste, "", collapse = " ")
+  expect_true(all(vapply(paths, function(p) any(grepl(p, text, fixed = TRUE)), NA)))
+  expect_match(text[length(text)], paths[2000], fixed = TRUE)
+  expect_identical(utils::tail(ran[[length(ran)]], 2L), c("echo", "hello"))
+  expect_false(any(grepl("hello", text[-length(text)], fixed = TRUE)))
+  expect_match(res$stderr, late, fixed = TRUE)
+  expect_length(sb$pending, 0L)
+  # A few files need no container of their own.
+  ran <- list()
+  sb$write("README.md", "B.\n")
+  sb$exec("true")
+  expect_length(ran, 1L)
+})
