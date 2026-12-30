@@ -362,3 +362,22 @@ test_that("a whole number before a Word fraction is not run into its numerator",
     expect_type(half, "character")
   }
 })
+
+test_that("what a tracked change deleted from a Word file is not read, whatever it is", {
+  del <- function(...) paste0("<w:del>", ..., "</w:del>")
+  ins <- function(...) paste0("<w:ins>", ..., "</w:ins>")
+  gone <- paste0(del("<w:r><w:sym w:font=\"Symbol\" w:char=\"F0B1\"/></w:r>"),
+                 del("<w:r><w:noBreakHyphen/></w:r>"), del(f2_math(f2_mrun("x=99"))))
+  if (f2_has_xml2()) {
+    expect_identical(f2_word_text(f2_run("Mean 5 mg "), del(f2_math(f2_mrun("p=0.04"))),
+                                  ins(f2_math(f2_mrun("p=0.40")))), "Mean 5 mg p=0.40")
+    expect_identical(f2_word_text(f2_run("Dose 5"), gone, f2_run(" mg")), "Dose 5 mg")
+    ref <- function(id) sprintf("<w:r><w:footnoteReference w:id=\"%s\"/></w:r>", id)
+    note <- function(id, text) sprintf("<w:footnote w:id=\"%s\"><w:p>%s</w:p></w:footnote>", id, f2_run(text))
+    dir <- f2_docx_dir(paste0("<w:p>", f2_run("Result."), del(ref("1")), ref("2"), "</w:p>"),
+                       footnotes = paste0(note("1", "Withdrawn."), note("2", "Kept."), note("3", "Loose.")))
+    expect_identical(docx_blocks(dir)$text, c("Result.", "[Footnote 1] Kept.", "[Footnote 2] Loose."))
+  } else {
+    expect_type(gone, "character")
+  }
+})

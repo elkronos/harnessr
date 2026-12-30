@@ -73,8 +73,9 @@ docx_symbol <- function(font, code) {
 #' The text of a paragraph as it reads: runs in order, a tab or a line break as
 #' a space, a non-breaking hyphen as a hyphen, a symbol as its character, and an
 #' equation as a line of text (see `docx_math_text()`). Text in a text box
-#' belongs to the box, which is read on its own, and text a tracked change moved
-#' away is read where it was moved to.
+#' belongs to the box, which is read on its own, text a tracked change moved
+#' away is read where it was moved to, and nothing a tracked change deleted is
+#' read: not its text, nor a symbol, a hyphen or an equation.
 #'
 #' Equations were not read at all: their text is in the Office Math namespace
 #' (`m:r/m:t`), not in `w:r` runs, so an effect size typed with the equation
@@ -94,8 +95,8 @@ docx_symbol <- function(font, code) {
 #' @noRd
 docx_para_text <- function(p, ns, depth = 0L, scripts = character(0)) {
   if (!"m" %in% names(ns)) ns <- c(ns, m = .gr_math_ns)
-  own <- sprintf("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
-                 as.integer(depth))
+  own <- sprintf(paste("count(ancestor::w:txbxContent) = %d and not(ancestor::w:moveFrom)",
+                       "and not(ancestor::w:del)"), as.integer(depth))
   # One query, so runs and equations come back in document order.
   bits <- xml2::xml_find_all(p, paste0(
     ".//w:r[", own, " and not(ancestor::m:oMath)]",
@@ -380,8 +381,8 @@ docx_notes <- function(path, what, scripts = character(0), hidden = "off") {
 #' after the row that holds it. A footnote or endnote is a `footnote` block
 #' placed straight after the paragraph or row that first cites it, numbered in
 #' the order the text cites them, so it is read with what it annotates; one that
-#' nothing cites goes at the end. A text box is read after the paragraph it is
-#' anchored to.
+#' nothing cites goes at the end, and one whose citation a tracked change
+#' deleted is left out. A text box is read after the paragraph it is anchored to.
 #'
 #' `scripts` is how superscript and subscript runs are read: "mark" as what
 #' they are (see `resolve_scripts()`), "plain" as ordinary text, as before.
@@ -437,7 +438,9 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
     isTRUE(unname(heading_styles[id]))
   }
   cite_notes <- function(node) {
-    refs <- xml2::xml_find_all(node, ".//w:footnoteReference | .//w:endnoteReference", ns)
+    kept <- "[not(ancestor::w:del) and not(ancestor::w:moveFrom)]"
+    refs <- xml2::xml_find_all(node, paste0(".//w:footnoteReference", kept,
+                                            " | .//w:endnoteReference", kept), ns)
     if (!length(refs)) return(invisible(NULL))
     what <- sub("Reference$", "", xml2::xml_name(refs))
     ids <- xml2::xml_attr(refs, "w:id", ns)
@@ -522,7 +525,9 @@ docx_blocks <- function(dir, hidden = "off", scripts = "mark") {
   # Notes nothing in the text cites, still part of the document.
   current <- NA_character_
   for (w in c("footnote", "endnote")) {
-    for (id in setdiff(names(notes[[w]]), cited[[w]])) {
+    gone <- xml2::xml_attr(xml2::xml_find_all(x, sprintf("//w:del//w:%sReference", w), ns),
+                           "w:id", ns)
+    for (id in setdiff(names(notes[[w]]), c(cited[[w]], gone))) {
       cited[[w]] <- c(cited[[w]], id)
       emit(sprintf("[%s %d] %s", label[[w]], length(cited[[w]]), notes[[w]][[id]]), "footnote")
     }
