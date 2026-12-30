@@ -83,8 +83,9 @@
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()] for
 #'   the merged patch, with these totals over everything the arm did:
-#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-#'   counts. It adds `swarm_parts` (how many parts), `swarm_started`,
+#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+#'   `refusals`, `governor_refusals` and the token counts. It adds
+#'   `swarm_parts` (how many parts), `swarm_started`,
 #'   `swarm_finished` (how many ended `"passed"` or `"submitted"`),
 #'   `swarm_merged` (how many patches went in), `swarm_left_out` (the parts
 #'   that conflicted, joined with `;`), `swarm_longest_s`, `swarm_note`,
@@ -424,7 +425,8 @@ ag_swarm_record <- function(st, rec) {
               "governor_refusals")) {
     if (length(st$runs)) rec[[k]] <- add(k)
   }
-  for (k in c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning")) {
+  for (k in c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning",
+              "refusals", "governor_refusals")) {
     rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
   }
   rec$calls <- st$used$calls

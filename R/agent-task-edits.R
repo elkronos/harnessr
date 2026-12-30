@@ -514,17 +514,17 @@ ag_edits_ask <- function(st, name, editor, system, user, schema) {
              "per-task harness edits", paste0("editor-", name, ".json"))
 }
 
-#' The spend of an arm's own requests, before the first.
+#' The spend and the refusals of an arm's own requests, before the first.
 #' @noRd
 ag_arm_own_spend <- function() {
   list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0, tokens_cached = 0, tokens_cache_write = 0,
-       tokens_reasoning = 0)
+       tokens_reasoning = 0, refusals = 0, governor_refusals = 0)
 }
 
 #' One request an arm makes itself, on what is left of its caps. Its cost
-#' goes into `st$used` and `st$editor`, and its trace into `file`. The reply
-#' as a list, or the reason there is none; a cap that refused it is named in
-#' `st$short`.
+#' goes into `st$used` and `st$editor`, its refusals into `st$editor`, and its
+#' trace into `file`. The reply as a list, or the reason there is none; a cap that
+#' refused it is named in `st$short`.
 #' @noRd
 ag_arm_ask <- function(st, asker, system, user, schema, schema_name, label, purpose, file,
                        draw = list()) {
@@ -556,6 +556,8 @@ ag_arm_ask <- function(st, asker, system, user, schema, schema_name, label, purp
   st$editor$tokens_cached <- st$editor$tokens_cached + sum0(cost$paid_cached_in)
   st$editor$tokens_cache_write <- st$editor$tokens_cache_write + ag_cache_write_tokens(tr$steps)
   st$editor$tokens_reasoning <- st$editor$tokens_reasoning + sum0(cost$paid_reasoning)
+  st$editor$refusals <- st$editor$refusals + ag_refused_replies(tr$steps)
+  st$editor$governor_refusals <- st$editor$governor_refusals + length(tr$refusals)
   ag_edits_spend_file(st, st$used$usd)
   if (!isTRUE(res$ok) && isTRUE(tr$budget_stop)) {
     st$short <- sprintf("a cap refused the editor's request (%s)", tr$stop_reason %ag||% "budget")
@@ -724,7 +726,8 @@ ag_edits_record <- function(st, answer) {
                         "compactions", "refusals", "governor_refusals"), names(rec))) {
     rec[[k]] <- total(k)
   }
-  for (k in intersect(c("tokens_cached", "tokens_cache_write", "tokens_reasoning"), names(rec))) {
+  for (k in intersect(c("tokens_cached", "tokens_cache_write", "tokens_reasoning",
+                        "refusals", "governor_refusals"), names(rec))) {
     rec[[k]] <- rec[[k]] + st$editor[[k]]
   }
   rec$calls <- total("calls") + st$editor$calls

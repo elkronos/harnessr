@@ -2252,10 +2252,6 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
     }, numeric(1)))
   }
   steps <- unlist(lapply(trs, function(t) t$steps), recursive = FALSE)
-  finish <- vapply(steps, function(s) {
-    v <- s$finish_reason
-    if (is.character(v) && length(v) == 1L && !is.na(v)) v else NA_character_
-  }, character(1))
   events <- unlist(lapply(trs, function(t) {
     ev <- tryCatch(hr_trace_events(t), error = function(e) NULL)
     if (is.null(ev) || !nrow(ev)) character(0) else as.character(ev$label)
@@ -2273,8 +2269,17 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
          round(elapsed, 1)
        } else since,
        compactions = sum(events == "event.compaction"),
-       refusals = sum(finish %in% c("refusal", "content_filter")),
+       refusals = ag_refused_replies(steps),
        governor_refusals = sum(vapply(trs, function(t) length(t$refusals), integer(1))))
+}
+
+#' How many of a trace's steps hold a reply the provider marked as refused.
+#' @noRd
+ag_refused_replies <- function(steps) {
+  sum(vapply(steps, function(s) {
+    v <- s$finish_reason
+    is.character(v) && length(v) == 1L && v %in% c("refusal", "content_filter")
+  }, logical(1)))
 }
 
 #' Wall-clock seconds since `started`, a time as run.json holds it: for a
