@@ -479,3 +479,19 @@ test_that("an @word{...} inside a BibTeX field is text, not a record", {
     "@article{a, title = {One},", "@article{b, title = {Two}}",
     "@article{", "  c, title = {Three}}", "}"))), 3L)
 })
+
+test_that("LaTeX formatting commands are taken out of BibTeX fields", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Effects of \\emph{in vivo} dosing on cells: a trial},",
+    "  author = {Smith, J.}, year = 2019}"),
+    c("TY  - JOUR", "TI  - Effects of in vivo dosing on cells: a trial", "AU  - Smith, J.",
+      "PY  - 2019"))
+  expect_identical(r$title[1], "Effects of in vivo dosing on cells: a trial")
+  expect_identical(r$duplicate_of, c(NA, 1L))
+  r <- bib_and_ris(c(
+    "@article{a, title = {{\\em In vivo} CO\\textsubscript{2} and \\textbf{\\textit{E. coli}}}}",
+    "@article{b, title = {Na\\textsuperscript{+} in {\\bf Stra\\ss e} \\item \\emphasis}}",
+    "@article{c, title = {Paths}, url = {http://x.org/\\it/a}}"))
+  expect_identical(r$title[1:2], c("In vivo CO2 and E. coli", "Na+ in Stra\u00dfe \\item \\emphasis"))
+  expect_identical(r$url[3], "http://x.org/\\it/a")
+})

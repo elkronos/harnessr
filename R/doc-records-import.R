@@ -721,6 +721,16 @@ bib_fields <- function(body, macros = list()) {
   to = c("\u00df", "\u00e6", "\u00c6", "\u0153", "\u0152", "\u00e5", "\u00c5", "\u00f8",
          "\u00d8", "\u0142", "\u0141", "\u0131", "\u0237", "\u01a1", "\u01a0", "\u01b0", "\u01af"))
 
+#' LaTeX commands that only set how text looks. The first take the text in
+#' braces and go when a brace follows; the second are switches and go with the
+#' space after them.
+#' @noRd
+.gr_tex_format <- c(
+  paste0("(?<!\\\\)\\\\(?:emph|underline|text(?:it|bf|sc|rm|tt|sl|sf|up|md|normal|superscript|subscript)|",
+         "math(?:rm|it|bf|sf))[[:space:]]*(?=\\{)"),
+  paste0("(?<!\\\\)\\\\(?:em|it|bf|sc|rm|tt|sl|sf|itshape|slshape|scshape|bfseries)",
+         "(?![A-Za-z])[[:space:]]*"))
+
 #' Turn LaTeX accents in a BibTeX value into the letters they spell.
 #'
 #' Scholar, JabRef and BibDesk write "Dvo{\\v{r}}{\\'a}k"; a database writes
@@ -735,6 +745,9 @@ bib_fields <- function(body, macros = list()) {
 #' non-letter; the space after it is dropped ("Stra\\ss e") unless an empty
 #' group ended it ("Pawe\\l{} Nowak"), which in LaTeX keeps the space. Eating
 #' that one too stored "Pawe\u0142Nowak", and "Wei\\ss{} and Smith" as one author.
+#'
+#' Formatting commands go last, while the braces that end them are still there:
+#' "\\emph{in vivo}" without its braces is "\\emphin vivo".
 #' @noRd
 bib_unlatex <- function(v) {
   if (is.na(v) || !grepl("\\", v, fixed = TRUE)) return(v)
@@ -756,6 +769,7 @@ bib_unlatex <- function(v) {
     }
     if (identical(v, before) || !grepl("\\", v, fixed = TRUE)) break
   }
+  for (re in .gr_tex_format) v <- gsub(re, "", v, perl = TRUE)
   mark_utf8(v)
 }
 
