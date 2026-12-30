@@ -613,3 +613,40 @@ test_that("workers look for packages where this session does", {
                       workers = 2)
   expect_identical(ex$libs, rep(paste(.libPaths(), collapse = "\n"), 2))
 })
+
+test_that("a worker gets the helpers of the workspace that a runner calls", {
+  put <- function(name, value, env = parent.frame()) {
+    if (is.function(value)) environment(value) <- globalenv()
+    assign(name, value, envir = globalenv())
+    withr::defer(rm(list = name, envir = globalenv()), envir = env)
+  }
+  put("exp_test_limit", 1L)
+  put("exp_test_grade", function(task) task$answer > exp_test_limit)
+  put("exp_test_word", "sent")
+  put("exp_test_unused", "stays")
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = exp_test_grade(task), build = arm$build(), word = exp_test_word,
+         unused = exists("exp_test_unused"), own = inherits(hr_mock_client("x"), "gr_client"))
+  }
+  environment(runner) <- globalenv()
+  # The arm's function reaches a helper through one that a factory made.
+  put("exp_test_name", function() "built")
+  inner <- function() exp_test_name()
+  environment(inner) <- globalenv()
+  make <- function(f) { force(f); function() f() }
+  environment(make) <- globalenv()
+  setup <- function() assign("exp_test_word", "from setup", envir = globalenv())
+  environment(setup) <- globalenv()
+  go <- function(tasks = exp_tasks(2), ...) {
+    hr_experiment(list(a = list(build = make(inner))), tasks, runner,
+                  withr::local_tempdir(), seeds = 1, ...)
+  }
+  keep <- c("correct", "status", "build", "word", "own")
+  one <- as.list(go()[keep])
+  ex <- go(workers = 2)
+  expect_identical(as.list(ex[keep]), one)
+  expect_identical(ex$correct, c(FALSE, TRUE))
+  expect_identical(ex$unused, c(FALSE, FALSE))
+  # A setup may still put something else in its place.
+  expect_identical(go(workers = 2, worker_setup = setup)$word, rep("from setup", 2))
+})

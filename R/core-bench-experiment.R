@@ -68,6 +68,14 @@
 #' before its first run. A worker that dies has its runs recorded as
 #' errors and is replaced.
 #'
+#' The functions and values of your workspace that `runner`, the arms, the
+#' tasks and `worker_setup` name are sent too, with those their own code
+#' names, and the attached packages they use are attached there. They are
+#' found by name, so an object of the workspace that shares its name with a
+#' variable of theirs goes along. They are in place before `worker_setup`,
+#' which may put something else there. A helper that is only named in text, as
+#' in `get("helper")`, is not found: define it in `worker_setup`.
+#'
 #' Two kinds of [hr_options()] do reach the workers. When `offline_only` is
 #' on in this session, it is on in each worker, during `worker_setup` and
 #' after it, so the setup cannot turn it off. A spending limit stricter here
@@ -397,7 +405,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   parallel_ok <- workers > 1L && nrow(grid) > 0L
   cl <- NULL
   if (parallel_ok) {
-    cl <- exp_cluster(workers, worker_setup)
+    # Not kept here: each batch carries this frame to the workers.
+    start <- function() {
+      exp_cluster(workers, worker_setup, exp_workspace(list(runner, arms, task_list, worker_setup)))
+    }
+    cl <- start()
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
@@ -435,7 +447,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
           r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
           if (is.null(r)) failed else r
         })
-        cl <- exp_cluster(workers, worker_setup)
+        cl <- start()
       }
       out_n
     } else {
@@ -634,15 +646,61 @@ exp_strict_limits <- function() {
   out
 }
 
+#' What the functions in `x` need from this session's workspace, which does not
+#' travel with a function: `globals`, the objects there that their code names,
+#' and `packages`, the attached packages it names something of, as search()
+#' has them, the last attached last. A function they name, or hold in a list,
+#' is followed in turn. What a function finds in an environment of its own goes
+#' to a worker with it. user_globals() does this for a parallel batch with the
+#' future package, which an experiment does without.
+#' @noRd
+exp_workspace <- function(x) {
+  globals <- list()
+  packages <- character(0)
+  seen <- list()
+  attached <- setdiff(grep("^package:", search(), value = TRUE), "package:base")
+  follow <- function(v) {
+    if (is.list(v) && !is.data.frame(v)) {
+      for (el in unclass(v)) follow(el)
+    }
+    if (!is.function(v) || is.primitive(v) ||
+        any(vapply(seen, identical, logical(1), v))) return(NULL)
+    seen <<- c(seen, list(v))
+    used <- unique(c(fp_names(body(v)), unlist(lapply(formals(v), fp_names), use.names = FALSE)))
+    for (nm in setdiff(used[nzchar(used)], names(formals(v)))) {
+      env <- environment(v)
+      # As R looks a name up, out to the workspace. A package is installed
+      # there too, so the search ends at one.
+      while (!identical(env, globalenv()) && !nzchar(environmentName(env)) &&
+             !exists(nm, envir = env, inherits = FALSE)) env <- parent.env(env)
+      global <- identical(env, globalenv())
+      if (!global && nzchar(environmentName(env))) next
+      if (!exists(nm, envir = env, inherits = FALSE)) {
+        at <- Filter(function(p) exists(nm, envir = as.environment(p), inherits = FALSE), attached)
+        packages <<- c(packages, utils::head(at, 1L))
+        next
+      }
+      # NULL for an argument that was not given.
+      value <- tryCatch(get(nm, envir = env, inherits = FALSE), error = function(e) NULL)
+      if (global) globals[nm] <<- list(value)
+      follow(value)
+    }
+    NULL
+  }
+  follow(x)
+  list(globals = globals, packages = rev(intersect(attached, packages)))
+}
+
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
 #' with harnessr loaded, from this session's library paths, and `setup` run
 #' on each. A worker gets this session's
 #' stricter spending limits before `setup`, which may change them, and
-#' `offline_only`, when it is on here, before `setup` and again after it. An
+#' `offline_only`, when it is on here, before `setup` and again after it.
+#' `needs` is what exp_workspace() found, put in place before `setup`. An
 #' error of class hr_experiment_workers when they cannot start or the setup
 #' fails.
 #' @noRd
-exp_cluster <- function(n, setup = NULL) {
+exp_cluster <- function(n, setup = NULL, needs = NULL) {
   offline <- if (isTRUE(hr_options("offline_only"))) list(offline_only = TRUE)
   before <- c(exp_strict_limits(), offline)
   cl <- tryCatch(parallel::makePSOCKcluster(n), error = function(e) {
@@ -653,6 +711,14 @@ exp_cluster <- function(n, setup = NULL) {
   # worker load harnessr before it knows where to look.
   look_in <- function(paths) .libPaths(paths)
   environment(look_in) <- baseenv()
+  place <- function(needs) {
+    for (p in setdiff(needs$packages, search())) {
+      suppressWarnings(suppressPackageStartupMessages(
+        require(sub("^package:", "", p), character.only = TRUE, quietly = TRUE)))
+    }
+    for (nm in names(needs$globals)) assign(nm, needs$globals[[nm]], envir = globalenv())
+    NULL
+  }
   ok <- tryCatch({
     parallel::clusterCall(cl, look_in, .libPaths())
     parallel::clusterCall(cl, function() {
@@ -661,6 +727,7 @@ exp_cluster <- function(n, setup = NULL) {
     })
     set <- function(opts) harnessr::hr_options(opts)
     if (length(before)) parallel::clusterCall(cl, set, before)
+    if (any(lengths(needs) > 0L)) parallel::clusterCall(cl, place, needs)
     if (is.function(setup)) parallel::clusterCall(cl, setup)
     if (length(offline)) parallel::clusterCall(cl, set, offline)
     # Each worker's process id, to wait for its run when another worker dies.

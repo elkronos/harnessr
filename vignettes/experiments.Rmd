@@ -120,6 +120,7 @@ The rules the driver keeps:
   `max_usd` it counts as 0. Each case warns (`hr_experiment_unknown_spend`),
   and the result's `spend_unknown` attribute counts such runs.
 - **Workers.** `workers` (1 to 4) runs that many at a time in new R sessions.
+  The functions and values of your workspace that the runner names go with it.
   `worker_setup` runs once in each to set up what a new session lacks, such as
   a model registered with `hr_register_model()`. A session with
   `hr_options(offline_only = TRUE)` keeps its workers offline too, and

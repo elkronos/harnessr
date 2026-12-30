@@ -42,7 +42,8 @@
 #' @section Workers:
 #' With `workers` above 1 each agent runs in a new R session. This session's
 #' [hr_options()], the models the swarm uses, with their prices, and the
-#' tools and prompt sets its configurations name are sent there. Anything
+#' tools and prompt sets its configurations name are sent there, and so is
+#' what your functions name in your workspace (see [hr_experiment()]). Anything
 #' else, such as a verifier or a sandbox of your own, is set up by
 #' `worker_setup`. A worker that lacks something a configuration needs stops
 #' the swarm before its first run.
@@ -50,8 +51,7 @@
 #' @param tasks A list of [ag_task()]s with different ids, in one repository
 #'   and from one commit. With a `planner`, one [ag_task()].
 #' @param client The client every run uses, or a function of the task that
-#'   returns one. In a worker such a function does not see the variables of
-#'   your workspace: pass values in through a function that makes it.
+#'   returns one.
 #' @param config The [hr_config()] of every run, or a list of them by task
 #'   id. Each needs a dollar cap, and `safety.apply_patch` off.
 #' @param dir The swarm's folder.
