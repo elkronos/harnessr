@@ -334,3 +334,20 @@ test_that("a coding agent keeps to the time and the reply size the run has left"
   expect_identical(tr$calls, 0L)
   expect_identical(hr_options(), before)
 })
+
+test_that("a coding agent on a task with no test has neither passed nor failed one", {
+  local_registries()
+  step_model(output_usd = 100)
+  repo <- step_repo()
+  run <- function(test, script) {
+    flow <- hr_flow(fix = ag_step("fix", "Do it.", config = hr_config("automated", repair.rounds = 0),
+                                  model = "step-model", client = hr_script_client(script)),
+                    name = "f", max_usd = 2)
+    flow$run(ag_task(repo, "Make f() add one.", test = test, id = "add"), list(trace = hr_trace()))
+  }
+  got <- run(NULL, step_fix())
+  expect_identical(got$status, "submitted")
+  expect_identical(got$passed, NA)
+  expect_identical(run("testthat", step_fix())$passed, TRUE)
+  expect_identical(run("testthat", list("Nothing to do.", "Still nothing."))$passed, FALSE)
+})

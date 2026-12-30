@@ -75,7 +75,7 @@
 #' @return A step (see [hr_step()]). It returns an object of class
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
-#'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent),
+#'   tests passed; `NA` for others, and for a task with no test), `patch` and `run_dir` (for a coding agent),
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
@@ -419,7 +419,8 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   }
   if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
-                 passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
+                 passed = if (is.null(own$test)) NA else identical(res$status, "passed"),
+                 patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
                    (!ag_is_patch(agent$start) || isTRUE(agent$start_offline)))
 }
