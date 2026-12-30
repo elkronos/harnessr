@@ -845,3 +845,19 @@ test_that("quiet_temperature_drop() muffles that class alone and returns the val
   expect_warning(quiet(harnessr:::gr_warn("kept", class = "gr_other")), class = "gr_other")
   expect_no_warning(quiet(harnessr:::gr_warn("gone", class = "hr_temperature_dropped")))
 })
+
+test_that("an empty list where a schema wants an object is sent as an object", {
+  wire <- function(...) {
+    tool <- hr_tool("n", "No arguments.", list(type = "object", ...))
+    as.character(harnessr:::wire_json(harnessr:::schema_arrays(tool$parameters)))
+  }
+  expect_identical(wire(properties = list()), '{"type":"object","properties":{}}')
+  expect_identical(wire(properties = structure(list(), names = character(0))),
+                   '{"type":"object","properties":{}}')
+  # At any depth, and for a schema that allows anything.
+  expect_identical(wire(properties = list(a = list(type = "object", properties = list()), b = list())),
+                   '{"type":"object","properties":{"a":{"type":"object","properties":{}},"b":{}}}')
+  expect_identical(wire(items = list(), anyOf = list(list())), '{"type":"object","items":{},"anyOf":[{}]}')
+  # What is an array stays one, and so does data.
+  expect_identical(wire(required = list(), default = list()), '{"type":"object","required":[],"default":[]}')
+})
