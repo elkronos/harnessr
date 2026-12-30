@@ -703,7 +703,13 @@ store_snapshot_of <- function(store, parts) {
   superseded <- unlist(lapply(cand, function(h) h$supersedes), use.names = FALSE)
   tips <- cand[!names(cand) %in% superseded]
   if (!length(tips)) tips <- cand
-  tips <- tips[order(vapply(tips, function(h) as.numeric(h$n_steps), numeric(1)),
+  # The copy with the same name and tags comes first: a copy put under
+  # another name is a run of its own while this one has a snapshot to continue.
+  tags_of <- function(h) as.character(unlist(h$tags, use.names = FALSE))
+  own <- vapply(tips, function(h) {
+    identical(h$name, head$name) && identical(tags_of(h), tags_of(head))
+  }, logical(1))
+  tips <- tips[order(own, vapply(tips, function(h) as.numeric(h$n_steps), numeric(1)),
                      vapply(tips, function(h) as_chr1(h$stored_utc, ""), character(1)),
                      decreasing = TRUE, method = "radix")]
   new_steps <- parts$steps$steps

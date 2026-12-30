@@ -1181,3 +1181,34 @@ test_that("a masked store masks a run's name and tags, and refuses a record's", 
   expect_error(hr_store_put(h, store_reference(), tags = key), class = "hr_store_unmaskable")
   expect_type(hr_store_put(h, store_reference(), name = "plain", tags = "t"), "character")
 })
+
+test_that("a later snapshot continues the copy with its own name and tags", {
+  at <- 0
+  real <- harnessr:::store_envelope
+  # Each put a second after the one before, without waiting for it.
+  local_mocked_bindings(store_envelope = function(...) {
+    at <<- at + 1
+    env <- real(...)
+    env$stored_utc <- format(as.POSIXct("2026-01-01", tz = "UTC") + at, "%Y-%m-%dT%H:%M:%SZ")
+    env
+  }, .package = "harnessr")
+  s <- store_tmp()
+  cl <- hr_mock_client(store_answer)
+  tr <- store_run("First?", cl)
+  first <- hr_store_put(s, tr)
+  named <- hr_store_put(s, tr, name = "x")
+  tagged <- hr_store_put(s, tr, tags = "t")
+  invisible(hr_call(cl, "Second?", trace = tr))
+  second <- hr_store_put(s, tr)
+  expect_identical(jsonlite::read_json(store_file(s, "runs", second))$supersedes, first)
+  expect_setequal(hr_store_runs(s)$uid, c(second, named, tagged))
+  later <- hr_store_put(s, tr, name = "x")
+  expect_identical(jsonlite::read_json(store_file(s, "runs", later))$supersedes, named)
+  # With no copy of its own name, it continues the latest one, as before.
+  s2 <- store_tmp()
+  tr <- store_run("First?", cl)
+  first <- hr_store_put(s2, tr)
+  invisible(hr_call(cl, "Second?", trace = tr))
+  second <- hr_store_put(s2, tr, name = "y")
+  expect_identical(hr_store_runs(s2)$uid, second)
+})
