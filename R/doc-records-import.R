@@ -821,7 +821,13 @@ records_from_bib <- function(txt, source_file) {
       # BibTeX joins authors with " and "; RIS gives one per line. Normalise to
       # the RIS shape so downstream sees one convention. Split while the
       # braces that hold one name together are still there.
-      a <- vapply(bib_split_names(v), clean, character(1), nm = nm, USE.NAMES = FALSE)
+      who <- bib_split_names(v)
+      # "and others" ends a list that names only some of the authors.
+      n <- length(who)
+      if (n > 1L && grepl("^[[:space:]]*others[[:space:]]*$", who[n], ignore.case = TRUE)) {
+        who[n] <- "et al."
+      }
+      a <- vapply(who, clean, character(1), nm = nm, USE.NAMES = FALSE)
       paste(a[!is.na(a) & nzchar(a)], collapse = "; ")
     })
     names(tags) <- names(fields)

@@ -495,3 +495,15 @@ test_that("LaTeX formatting commands are taken out of BibTeX fields", {
   expect_identical(r$title[1:2], c("In vivo CO2 and E. coli", "Na+ in Stra\u00dfe \\item \\emphasis"))
   expect_identical(r$url[3], "http://x.org/\\it/a")
 })
+
+test_that("\"and others\" in a BibTeX author list is et al., not a person", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {One}, author = {Smith, J. and others}, year = 2019}",
+    "@article{b, title = {Two}, author = {Smith, J. and Jones, K. and Others}, year = 2019}",
+    "@article{c, title = {Three}, author = {Smith, J. and {Others}}, year = 2019}",
+    "@article{d, title = {Four}, author = {others}, year = 2019}"))
+  expect_identical(r$authors, c("Smith, J.; et al.", "Smith, J.; Jones, K.; et al.",
+                                "Smith, J.; Others", "others"))
+  expect_identical(harnessr:::bib_key(r[1, ], list(authors = "authors", year = "year")),
+                   "Smith et al., 2019")
+})
