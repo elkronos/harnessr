@@ -471,3 +471,21 @@ test_that("a package main dropped after the branch was cut is not one the branch
   expect_identical(status, 1L)
   expect_identical(out[1L], "Added to Suggests: utils")
 })
+
+test_that("every page of open pull requests is looked at", {
+  pr_checks()
+  script <- normalizePath(test_path("..", "..", "dev", "ci", "open-prs.sh"), winslash = "/")
+  tmp <- withr::local_tempdir()
+  # A stand-in for gh with two pages of pull requests, the second in conflict.
+  gh <- c("#!/bin/sh", 'case "$*" in',
+          '  *"pulls?state=open"*) echo 1; case "$*" in *--paginate*) echo 2 ;; esac ;;',
+          '  *pulls/1*mergeable*) echo true ;;', '  *pulls/2*mergeable*) echo false ;;',
+          '  *behind_by*) echo 0 ;;', "  *) echo main ;;", "esac")
+  writeBin(charToRaw(paste0(gh, "\n", collapse = "")), file.path(tmp, "gh"))
+  Sys.chmod(file.path(tmp, "gh"), "755")
+  out <- withr::with_path(tmp, suppressWarnings(
+    system2("sh", c(shQuote(script), "o/r"), stdout = TRUE, stderr = TRUE)))
+  expect_match(out, "^ok +o/r#1 ", all = FALSE)
+  expect_match(out, "^CONFLICT +o/r#2:", all = FALSE)
+  expect_identical(attr(out, "status"), 1L)
+})
