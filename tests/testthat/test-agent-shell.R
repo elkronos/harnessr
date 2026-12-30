@@ -210,3 +210,20 @@ test_that("the everyday commands that fetch are network commands", {
     expect_true(is.na(risks(cmd)$network), label = cmd)
   }
 })
+
+test_that("braces do not hide the folder a removal reaches", {
+  for (cmd in c("rm -rf /{etc,usr}", "rm -rf {/etc,/usr}", "rm -rf {/,x}", "rm {-rf,/etc}",
+                "rm -rf /{e,x}{tc,y}", "rm -rf ~/{Documents,Downloads}", "sh -c 'rm -rf /{etc,usr}'",
+                "find /{etc,usr} -delete", "rm -rf /{1..100000}",
+                "rm -rf x/{..,1..100000}/..")) {
+    expect_identical(risks(cmd)$irreversible, "rm_root", label = cmd)
+  }
+  expect_identical(risks("chmod -R 000 /{etc,usr}")$irreversible, "chmod_root")
+  expect_identical(risks("dd of=/dev/{sda,null}")$irreversible, "disk")
+  for (cmd in c("rm -rf {a,b}", "rm -rf build/{x,y}", "rm -rf x{1..9}", "rm x{1..100000}.txt",
+                "rm -rf /tmp/x{1..100}",
+                "rm -rf \"/{etc,usr}\"",
+                "rm -rf '/{etc,usr}'", "rm a/{b}", "chmod -R 700 {a,b}", "echo /{etc,usr}")) {
+    expect_true(is.na(risks(cmd)$irreversible), label = cmd)
+  }
+})

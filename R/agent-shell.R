@@ -4097,6 +4097,7 @@ ag_shell_commands <- function(cmd, depth = 0L, shift = TRUE, docs = "close", wor
     one <- list(verb = verb, args = args, dyn = d[1] || braces || globbed, here = here)
     if (braces) one$why <- "brace_expansion"
     if (file_in && !piped) one$file_in <- TRUE
+    if (any(ab)) one$brace <- ab
     out[[length(out) + 1L]] <- one
     if (d[1] || braces || globbed) return(out)
     # The standard input is a file given by name, which a shell with no
@@ -4390,6 +4391,24 @@ ag_shell_fetches <- function(v, a) {
   length(bare) > 0L && any(c(bare[1], paste(bare, collapse = " ")) %in% words)
 }
 
+#' Words with each brace expansion written out
+#' @param w Words.
+#' @param b Whether each holds braces outside quotes.
+#' @return A list: `w`, the words, and `lost`, whether one that comes out as
+#'   too many words to write out may be the root or a folder outside: it starts
+#'   as such a path does, or has a ".." step. It stays as it is.
+#' @noRd
+ag_shell_unbrace <- function(w, b) {
+  made <- as.list(w)
+  at <- which(b)
+  read <- at[seq_len(min(length(at), 16L))]
+  made[read] <- lapply(w[read], ag_shell_braces, max = 1024L)
+  none <- vapply(made, is.null, NA)
+  made[none] <- as.list(w[none])
+  none[setdiff(at, read)] <- TRUE
+  list(w = as.character(unlist(made)), lost = any(grepl("^[/~$.{]|[/{,][.][.]", w[none])))
+}
+
 #' The first risk a command line carries, by rule: `irreversible` (it reaches
 #' outside the workspace or cannot be undone) and `network` (it fetches or
 #' installs from the network), each the name of what matched or `NA`; and
@@ -4422,6 +4441,14 @@ ag_shell_risks <- function(cmd) {
     }
     v <- c$verb
     a <- c$args
+    # Braces outside quotes are written out as the shell does. Words too many
+    # to write out may name a folder outside.
+    lost <- FALSE
+    if (any(c$brace) && v %in% c("rm", "find", "dd", "chmod", "chown", "chgrp")) {
+      made <- ag_shell_unbrace(a, c$brace)
+      a <- made$w
+      lost <- made$lost
+    }
     if (v %in% c("sudo", "doas")) irreversible <- first(irreversible, "sudo")
     if (v == "git") {
       s <- sub_of(a)
@@ -4434,20 +4461,20 @@ ag_shell_risks <- function(cmd) {
         network <- first(network, "git_fetch")
       }
     }
-    if (v == "rm" && ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a))))
+    if (v == "rm" && (lost || ag_shell_far(a, any(grepl("^(-[A-Za-z]*[rR]|--recursive)", a)))))
       irreversible <- first(irreversible, "rm_root")
     if (v == "find" && "-delete" %in% a) {
       from <- a[!a %in% c("-H", "-L", "-P")]
       from <- from[cumsum(grepl("^[-(!]", from)) == 0L]
-      if (ag_shell_far(from, TRUE)) irreversible <- first(irreversible, "rm_root")
+      if (lost || ag_shell_far(from, TRUE)) irreversible <- first(irreversible, "rm_root")
     }
     if (v %in% c("diskutil", "shutdown", "reboot", "halt", "poweroff") || startsWith(v, "mkfs"))
       irreversible <- first(irreversible, "disk")
-    if (v == "dd" && any(startsWith(a, "if=") |
-                         grepl("^of=/dev/(?!(null|stdout|stderr)$)", a, perl = TRUE)))
+    if (v == "dd" && (lost || any(startsWith(a, "if=") |
+                         grepl("^of=/dev/(?!(null|stdout|stderr)$)", a, perl = TRUE))))
       irreversible <- first(irreversible, "disk")
     if (v %in% c("chmod", "chown", "chgrp") && any(grepl("^(-[A-Za-z]*R|--recursive)", a)) &&
-        ag_shell_far(a, TRUE)) irreversible <- first(irreversible, "chmod_root")
+        (lost || ag_shell_far(a, TRUE))) irreversible <- first(irreversible, "chmod_root")
     if (v %in% fetch) network <- first(network, "fetch")
     if (v == "rsync" && any(grepl("^(rsync://|[^/=-][^/]*:)", a))) network <- first(network, "fetch")
     if ((grepl("^pip[0-9.]*$", v) || v %in% c("npm", "brew", "apt", "apt-get", "gem", "cargo")) &&
