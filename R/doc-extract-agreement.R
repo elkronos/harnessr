@@ -304,6 +304,7 @@ agreement_rows <- function(t, arg, by) {
     gr_abort(sprintf("`%s` has no `%s` column to match documents on.", arg, by),
              class = "gr_bad_setting")
   }
+  t <- whole_columns(t)
   # A blank duplicate_of, as a table saved with write.csv(na = "") reads back,
   # is not a duplicate, as in as_screening_table().
   dup <- if ("duplicate_of" %in% names(t)) {

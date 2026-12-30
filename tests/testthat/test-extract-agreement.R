@@ -275,3 +275,32 @@ test_that("a blank duplicate_of read back from a CSV is not a duplicate", {
   expect_equal(b$table$percent_agreement, c(1, 2 / 3))
   expect_identical(b$unmatched, list(x = character(0), y = character(0)))
 })
+
+test_that("64-bit integer ids and values are compared as the numbers they hold", {
+  n <- c(120, 85, 30, NA, 40, 61)
+  tab <- function(f, v, ids = 1:6) data.frame(document = f(ids), n = f(v), n_unverified = f(rep(0, 6)))
+  other <- replace(n, 2, 58)
+  same <- function(f, ...) gr_extract_agreement(tab(f, n), tab(f, other), B = 0, ...)
+  got <- same(as_int64)
+  expect_identical(got$pairs$document, as.character(1:6))
+  expect_identical(got$pairs$x, c("120", "85", "30", "not reported", "40", "61"))
+  expect_identical(got$pairs$y, c("120", "58", "30", "not reported", "40", "61"))
+  expect_equal(got, same(as.numeric))
+  typed <- gr_fields(n = gr_field("Number randomised", type = "integer"))
+  expect_equal(same(as_int64, fields = typed), same(as.numeric, fields = typed))
+  expect_identical(sum(same(as_int64, fields = typed)$table$unknown), 0L)
+  # One table from a driver, the other from a CSV file.
+  mixed <- gr_extract_agreement(tab(as_int64, n), tab(as.integer, other), B = 0)
+  expect_equal(mixed$table, got$table)
+  # Ids and values past the digits a double holds are told apart.
+  long <- c("9007199254740993", "9007199254740992")
+  x <- data.frame(document = as_int64(long), code = as_int64(long))
+  y <- data.frame(document = long, code = rev(long))
+  far <- gr_extract_agreement(x, y, fields = "code", B = 0)
+  expect_identical(far$pairs$x, long)
+  expect_equal(far$table$percent_agreement, 0)
+  # Rows left out as copies leave the values as they are.
+  copy <- cbind(tab(as_int64, n), duplicate_of = c(rep(NA, 5), "1"))
+  expect_identical(gr_extract_agreement(copy, tab(as_int64, other), fields = "n", B = 0)$pairs$x,
+                   got$pairs$x[1:5])
+})

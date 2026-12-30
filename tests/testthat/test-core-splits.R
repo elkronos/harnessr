@@ -169,3 +169,17 @@ test_that("a numeric cluster id gets the same split as a double or an integer", 
   # A number that is not whole keeps as.character()'s form.
   expect_identical(harnessr:::split_id_text(c(2.5, 1e5, -0, 7)), c("2.5", "100000", "0", "7"))
 })
+
+test_that("dates and date-times are ids and clusters like any other", {
+  days <- c("2024-01-01", "2024-03-01", "2024-05-01")
+  as_text <- quiet(hr_assign_splits(1:3, cluster = days, seed = 1))
+  for (d in list(as.Date(days), structure(as.integer(as.Date(days)), class = "Date"))) {
+    got <- quiet(hr_assign_splits(1:3, cluster = d, seed = 1))
+    expect_identical(got$clusters, as_text$clusters)
+    expect_identical(got$items$split, as_text$items$split)
+  }
+  at <- as.POSIXct(c("2024-01-01 10:00:01", "2024-01-01 10:00:02"), tz = "UTC")
+  expect_identical(quiet(hr_assign_splits(at, seed = 1))$clusters$cluster, as.character(at))
+  # Other numbers with a class keep the text they had.
+  expect_identical(harnessr:::split_id_text(as.difftime(c(1e5, 2.5), units = "secs")), c("100000", "2.5"))
+})

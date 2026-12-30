@@ -280,8 +280,9 @@ rubric_labels <- function(x, what) {
     ok <- vapply(x, function(el) (is.character(el) || is.numeric(el)) && length(el) == 1L,
                  logical(1))
     if (!all(ok)) rubric_refuse(sprintf("`%s` must hold strings only.", what))
-    x <- unlist(x, use.names = FALSE)
+    x <- unlist(lapply(x, plain_int64), use.names = FALSE)
   }
+  x <- plain_int64(x)
   if (is.numeric(x)) {
     if (anyNA(x) || any(!is.finite(x)) || any(x != round(x))) {
       rubric_refuse(sprintf("`%s` must be strings or whole numbers.", what))

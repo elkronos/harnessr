@@ -80,13 +80,14 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
   if (!is.character(name) || length(name) != 1L || !is_nonblank(name)) {
     gr_abort("`name` must be one non-blank string.", class = "gr_bad_setting")
   }
+  value <- int64_numbers(value)
   type <- signal_type(value)
   n <- length(value)
   if (!is.atomic(item_id) || !length(item_id) || !length(item_id) %in% c(1L, n)) {
     gr_abort("`item_id` must have one value or one per element of `value`.",
              class = "gr_bad_setting")
   }
-  item_id <- as.character(item_id)
+  item_id <- as.character(int64_text(item_id))
   if (!is.null(refs)) {
     if (!is.list(refs) || is.null(names(refs)) || any(!nzchar(names(refs)))) {
       gr_abort("`refs` must be NULL or a named list.", class = "gr_bad_setting")
@@ -96,6 +97,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
       gr_abort(sprintf("Each element of `refs` must be one value or one per element of `value` (%s).",
                        paste(names(refs)[bad], collapse = ", ")), class = "gr_bad_setting")
     }
+    refs <- lapply(refs, plain_int64)
   }
   tr <- signal_trace(trace)
   trace_writable(tr)

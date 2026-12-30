@@ -126,6 +126,6 @@ flow_answer_read <- function(question) {
   if (!file.exists(file)) return(NULL)
   got <- tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
   if (!is.list(got) || !(isTRUE(got$approve) || isFALSE(got$approve)) || !is.list(got$value)) return(NULL)
-  got$print <- flow_print(flow_bytes(got$value))
+  got$print <- flow_print(got$value)
   got
 }

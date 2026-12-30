@@ -320,6 +320,7 @@ seg_window_error <- function(reference, hypothesis, k, wrong) {
 #' A boundary sequence as an integer vector of 0 and 1.
 #' @noRd
 seg_boundary_vector <- function(x, what) {
+  x <- whole_numbers(x)
   v <- if (is.character(x) && length(x) == 1L && !is.na(x)) {
     if (!grepl("^[01]+$", x)) {
       gr_abort(sprintf("`%s` as a string must hold only 0 and 1.", what), class = "gr_bad_setting")

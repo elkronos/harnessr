@@ -489,7 +489,7 @@ review_strata <- function(x, strata) {
   if (is.null(strata)) return(rep("all", n))
   if (is.character(strata) && length(strata) >= 1L && !anyNA(strata) &&
       all(strata %in% names(x))) {
-    cols <- lapply(strata, function(s) as.character(x[[s]]))
+    cols <- lapply(strata, function(s) as.character(int64_text(x[[s]])))
     v <- do.call(paste, c(cols, sep = " / "))
     # Two groups under one label would be drawn, and weighted, as one stratum.
     # The lengths in front of the values make a key no two groups share.
@@ -503,8 +503,9 @@ review_strata <- function(x, strata) {
                        paste(sprintf("'%s'", unique(v[first][duplicated(v[first])])),
                              collapse = ", ")), class = "gr_bad_setting")
     }
-    bad <- Reduce(`|`, lapply(strata, function(s) is.na(x[[s]])))
+    bad <- Reduce(`|`, lapply(strata, function(s) is.na(int64_text(x[[s]]))))
   } else if (is.atomic(strata) && length(strata) == n) {
+    strata <- int64_text(strata)
     v <- as.character(strata)
     bad <- is.na(strata)
   } else {
@@ -525,6 +526,7 @@ review_priority <- function(x, priority) {
   if (is.character(priority) && length(priority) == 1L && priority %in% names(x)) {
     priority <- x[[priority]]
   }
+  priority <- int64_numbers(priority)
   if (is.logical(priority)) priority <- as.numeric(priority)
   if (!is.numeric(priority) || length(priority) != n) {
     gr_abort(sprintf(paste0("`priority` must be numeric with one value per row of `x` (%d), ",

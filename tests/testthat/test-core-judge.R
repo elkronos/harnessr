@@ -658,3 +658,22 @@ test_that("hr_judge takes the positive grade, which is part of its configuration
   expect_identical(open$outcome, "answered")
   expect_error(one(positive = "maybe"), "one of the grades", class = "gr_bad_setting")
 })
+
+test_that("scores, labels and clusters in 64-bit integers are read as their values", {
+  set.seed(2)
+  judge <- sample(1:5, 200, replace = TRUE)
+  human <- ifelse(seq_len(200) <= 80, pmin(5, judge + rbinom(200, 1, 0.3)), NA)
+  cluster <- rep(1:50, 4) - 10
+  expect_identical(hr_judge_ppi(as_int64(judge), as_int64(human), cluster = as_int64(cluster)),
+                   hr_judge_ppi(judge, human, cluster = cluster))
+  cfg <- hr_judge_config("mock-judge", hr_rubric("How good?", levels = as.character(5:1),
+                                                 scale = "ordinal", pass_levels = c("4", "5")),
+                         mode = "grade")
+  lab <- data.frame(judge = judge, human = pmin(5, judge + rbinom(200, 1, 0.2)))
+  wide <- data.frame(judge = as_int64(lab$judge), human = as_int64(lab$human))
+  check <- function(l, cl) hr_judge_validate(cfg, l, B = 50, cluster = cl)
+  got <- check(wide, as_int64(cluster))
+  want <- check(lab, cluster)
+  expect_identical(got$sensitivity, want$sensitivity)
+  expect_identical(got$clustered, want$clustered)
+})

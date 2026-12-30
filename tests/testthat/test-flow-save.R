@@ -311,3 +311,174 @@ test_that("what steps pass to each other in an environment does not make a finis
   run()
   expect_identical(ran$steps, c("a", "b"))
 })
+
+test_that("the ledger counts every time its step was run", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "spending-000001.txt")
+  read <- function(...) {
+    writeLines(c(...), f)
+    harnessr:::flow_spent(f)
+  }
+  expect_identical(read("start 0", "end 0", "spent 0.25", "end 0.5"), 0.5)
+  expect_identical(read("start 0", "spent 0.25", "end 0.25", "start 0", "spent 0.5", "end 0.5"), 0.75)
+  # The second run was cut off: what it said so far, or its own limit.
+  expect_identical(read("start 0", "end 0.25", "spent 0.5"), 0.75)
+  expect_identical(read("start 2", "end 0.25", "start 1", "spent 0.5"), 1.25)
+  # A step that is run again says so, with the most it can spend.
+  unlink(f, expand = FALSE)
+  harnessr:::flow_note(f, "start", 2)
+  tr <- hr_trace()
+  job <- list(name = "s", x = 1, ledger = f, most = 2, fn = function(input, ctx) {
+    seen <<- c(seen, harnessr:::flow_spent(f))
+    ctx$trace$spent_usd <- ctx$trace$spent_usd + 0.5
+  })
+  seen <- numeric(0)
+  harnessr:::flow_do(job, list(trace = tr))
+  harnessr:::flow_do(job, list(trace = tr))
+  expect_identical(seen, c(2, 2.5))
+  expect_identical(harnessr:::flow_spent(f), 1)
+})
+
+test_that("an item is the same however R holds it, and in another locale", {
+  dir <- withr::local_tempdir()
+  n <- 0
+  count <- hr_step("count", function(input, ctx) {
+    n <<- n + 1
+    n
+  })
+  flow <- hr_flow(count, name = "held", save_dir = dir)
+  same <- list(list(1:3, c(1L, 2L, 3L)), list(as.character(1:3 + 0), c("1", "2", "3")))
+  for (pair in same) {
+    expect_identical(pair[[1]], pair[[2]])
+    expect_identical(flow$run(pair[[1]], list()), flow$run(pair[[2]], list()))
+  }
+  expect_identical(n, 2)
+  # What a step returned, too: the step after it is not run again.
+  second <- 0
+  chain <- function(value) {
+    hr_flow(a = hr_node(hr_step("a", function(input, ctx) if (value) 1:3 else c(1L, 2L, 3L)), save = FALSE),
+            b = hr_step("b", function(input, ctx) second <<- second + 1), name = "chain", save_dir = dir)
+  }
+  chain(TRUE)$run("x", list())
+  chain(FALSE)$run("x", list())
+  expect_identical(second, 1)
+  # Another process, in the C locale: the same print.
+  script <- withr::local_tempfile(fileext = ".R")
+  writeLines("cat('GOT', harnessr:::flow_print(list(a = 'hello', b = 1:3)), '\\n')", script)
+  withr::local_envvar(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep), LC_ALL = "C")
+  out <- system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE)
+  expect_match(out, paste("GOT", harnessr:::flow_print(list(a = "hello", b = 1:3))), all = FALSE, fixed = TRUE)
+})
+
+test_that("a step runs again when it gets the item in place of what came before", {
+  dir <- withr::local_tempdir()
+  up <- hr_step("up", function(input, ctx) toupper(input))
+  say <- hr_step("say", function(input, ctx) paste("got", paste(names(input), unlist(input), collapse = " ")))
+  flow <- function(...) hr_flow(up = up, say = hr_node(say, ...), name = "given", save_dir = dir)
+  expect_identical(flow(after = "up")$run("abc", list()), "got  ABC")
+  expect_identical(flow(after = "up", input = "item")$run("abc", list()), "got  abc")
+  expect_identical(flow(after = "up")$run("abc", list()), "got  ABC")
+  # So is a question to a person: an answer about one is not one about the other.
+  asks <- function(...) hr_flow(up = up, say = hr_node(say, after = "up", wait_for = "person", ...),
+                                name = "asks", save_dir = dir)
+  expect_error(asks()$run("abc", list()), class = "hr_flow_waits")
+  hr_flow_answer(dir, "say")
+  expect_identical(asks()$run("abc", list()), "got  ABC")
+  expect_error(asks(input = "item")$run("abc", list()), class = "hr_flow_waits")
+  expect_identical(hr_flow_waiting(dir)$input, list("abc"))
+})
+
+test_that("identical items are one item, however each was made", {
+  same <- function(a, b) {
+    expect_identical(a, b)
+    expect_identical(harnessr:::flow_print(a), harnessr:::flow_print(b))
+  }
+  # Rows taken from a table, and the same table read from a file.
+  d <- data.frame(id = 1:4, name = c("a", "b", "c", "d"), keep = c(TRUE, TRUE, TRUE, FALSE))
+  part <- d[d$keep, ]
+  csv <- withr::local_tempfile(fileext = ".csv")
+  utils::write.csv(part, csv, row.names = FALSE)
+  same(part, utils::read.csv(csv))
+  dir <- withr::local_tempdir()
+  n <- 0
+  flow <- hr_flow(hr_step("count", function(input, ctx) n <<- n + 1), name = "made", save_dir = dir)
+  flow$run(part, list())
+  flow$run(utils::read.csv(csv), list())
+  expect_identical(n, 1)
+  # A vector that grew, a table put in order, and attributes set in another order.
+  x <- numeric(0)
+  for (i in 1:40) x[i] <- i + 0.5
+  same(x, 1:40 + 0.5)
+  o <- d[order(-d$id), ]
+  rownames(o) <- NULL
+  same(o, data.frame(id = 4:1, name = c("d", "c", "b", "a"), keep = c(FALSE, TRUE, TRUE, TRUE)))
+  same(structure(1:2, a = 1, b = "x"), structure(1:2, b = "x", a = 1))
+  # Text in two encodings, numbers with two bit patterns, and a compiled function.
+  utf8 <- c(b = "caf\u00e9", a = NA)
+  same(iconv(utf8, "UTF-8", "latin1"), utf8)
+  same(c(0 / 0, NA, -0), c(NaN, NA, 0))
+  f <- function(x, ...) x[, 1] + sum(...)
+  same(f, compiler::cmpfun(f))
+  same(eval(parse(text = "function(a, b = 2) { a + b }", keep.source = TRUE)),
+       eval(parse(text = "function(a, b = 2) { a + b }", keep.source = FALSE)))
+})
+
+test_that("items that differ are different items", {
+  loop <- function(v) {
+    e <- new.env(parent = emptyenv())
+    e$self <- e
+    e$v <- v
+    e
+  }
+  # In an environment of their own, since this one changes as the test runs.
+  free <- function(f, ...) `environment<-`(f, list2env(list(...), parent = globalenv()))
+  make <- function(k) free(function(x) x + k, k = k)
+  items <- list(
+    NULL, list(), list(NULL), character(0), "", NA_character_, "NA", c("a", "b"), "ab", c("a", "", "b"), 1L, 1, TRUE,
+    "1", NA, NA_integer_, NA_real_, NaN, 1 + 1e-15, 1i, as.raw(1), c(a = 1), c(b = 1), list(1, 2), list(list(1), 2),
+    list(1, list(2)), list(a = 1), pairlist(a = 1), matrix(1:4, 2), 1:4, matrix(1:4, 1),
+    factor("a"), factor("a", c("a", "b")),
+    as.Date("2026-01-01"), as_int64(-1), as_int64(-2), as_int64(0), as_int64(NA), data.frame(a = 1),
+    data.frame(a = 1, row.names = "r"), quote(a), quote(a + b), quote(a - b), quote(f(x = a)), quote(f(y = a)),
+    quote(x[1, ]), quote(x[, 1]), expression(a), eval(quote(~a), globalenv()), sum, max, make(1), make(2),
+    free(function(x) x), free(function(x = 1) x), free(function(y) y), globalenv(), baseenv(), emptyenv(),
+    asNamespace("stats"), loop(1), loop(2), list("a", 1L), list(1L, "a")
+  )
+  prints <- vapply(items, harnessr:::flow_print, "")
+  expect_identical(anyDuplicated(prints), 0L)
+  expect_identical(vapply(items, harnessr:::flow_print, ""), prints)
+  expect_identical(harnessr:::flow_print(loop(1)), harnessr:::flow_print(loop(1)))
+  # Reading the value leaves it as it was.
+  e <- loop(1)
+  attr(e, "note") <- "kept"
+  harnessr:::flow_print(e)
+  expect_identical(attr(e, "note"), "kept")
+  # An argument that was not given, or that fails, is no error, and deep values are read.
+  late <- (function(a, b, ...) function() NULL)(stop("late"), , 1)
+  expect_identical(harnessr:::flow_print(late), harnessr:::flow_print(late))
+  deep <- list()
+  for (i in 1:20000) deep <- list(deep)
+  expect_match(harnessr:::flow_print(deep), "^[0-9a-f]{32}$")
+})
+
+test_that("a step runs again when it gets a list of one output in place of the output", {
+  dir <- withr::local_tempdir()
+  say <- hr_step("say", function(input, ctx) paste(if (is.list(input)) "list" else "plain", unlist(input)))
+  parts <- function(...) {
+    hr_flow(a = hr_node(hr_step("a", function(input, ctx) toupper(input)), after = character(0)),
+            b = hr_node(hr_step("b", function(input, ctx) "B"), after = character(0), when = function(x) FALSE),
+            say = hr_node(say, ...), name = "shape", save_dir = dir)
+  }
+  both <- parts(after = c("a", "b"))
+  one <- hr_flow(both, b = NULL, say = hr_node(say, after = "a"), name = "shape")
+  expect_identical(both$run("abc", list()), "list ABC")
+  expect_identical(one$run("abc", list()), "plain ABC")
+  expect_identical(both$run("abc", list()), "list ABC")
+  # A merge of one part gets a list too.
+  up <- hr_step("up", function(input, ctx) toupper(input))
+  split <- hr_step("split", function(input, ctx) input)
+  merged <- hr_flow_split(split = split, parts = list(a = up), merge = say, name = "merged", save_dir = dir)
+  plain <- hr_flow(split = split, a = up, merge = say, name = "merged", save_dir = dir)
+  expect_identical(merged$run("abc", list()), "list ABC")
+  expect_identical(plain$run("abc", list()), "plain ABC")
+})

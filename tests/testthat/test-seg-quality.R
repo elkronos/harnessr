@@ -229,3 +229,10 @@ test_that("gr_seg_recall refuses what it cannot use", {
                class = "gr_bad_setting")
   expect_identical(gr_seg_recall(ref, "sentence", split = "dev", k = 1)$hits, 1L)
 })
+
+test_that("boundaries in a 64-bit integer vector are read as 0 and 1", {
+  a <- c(0, 1, 0, 0, 1, 0)
+  b <- c(0, 0, 1, 0, 1, 0)
+  expect_identical(gr_seg_pk(as_int64(a), as_int64(b), k = 2), gr_seg_pk(a, b, k = 2))
+  expect_identical(gr_seg_windowdiff(as_int64(a), b, k = 2), gr_seg_windowdiff(a, b, k = 2))
+})

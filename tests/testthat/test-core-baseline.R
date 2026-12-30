@@ -243,3 +243,9 @@ test_that("the terms of accented text do not depend on the session's locale", {
   # A byte that is no UTF-8 parts two words, as it does elsewhere.
   expect_identical(in_c$stray, c("a", "b"))
 })
+
+test_that("labels in 64-bit integers are read as their values", {
+  y <- rep(c(1, 0), 20)
+  expect_identical(harnessr:::relevance_labels(as_int64(y)), y)
+  expect_identical(levels(harnessr:::baseline_labels(as_int64(c(100000, 7)), 2)), c("100000", "7"))
+})

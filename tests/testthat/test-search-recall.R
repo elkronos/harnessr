@@ -256,3 +256,20 @@ test_that("a blank duplicate_of is no copy, so seeds from a CSV count as in memo
   back$duplicate_of <- factor(c(" ", "s1", " "))
   expect_identical(gr_search_recall(rec, back)$recall, want$recall)
 })
+
+test_that("64-bit integer columns of records and seeds are read as their values", {
+  title <- c("Spaced practice and long-term retention", "Sleep and memory consolidation study",
+             "Interleaving mathematics problems improves scores")
+  recall <- function(f) {
+    rec <- data.frame(title = title[1:2], year = f(c(2019, 2020)), authors = "Smith, J.")
+    seeds <- data.frame(title = title[c(1, 2, 3, 3)], year = f(c(2019, 2020, 2021, 2021)),
+                        authors = "Smith, J.", record_id = f(1:4), duplicate_of = f(c(NA, NA, NA, 3)),
+                        tier = f(c(1, 1, 2, 2)))
+    gr_search_recall(rec, seeds, tier = "tier", held_out = f(1:4))
+  }
+  got <- recall(as_int64)
+  expect_identical(got$recall$tier, c("all", "1", "2"))
+  expect_identical(got$recall$found, c(2L, 2L, 0L))
+  expect_identical(got$recall$n, c(3L, 2L, 1L))
+  expect_equal(got, recall(as.integer))
+})

@@ -193,3 +193,11 @@ test_that("hr_sweep_check() finds nothing when a setting changed the requests", 
   expect_identical(nrow(hr_sweep_check(none)), 0L)
   expect_error(hr_sweep_check(data.frame(arm = "a")), class = "gr_bad_setting")
 })
+
+test_that("a 64-bit integer column of a grid is swept as its values", {
+  arms <- function(f) hr_sweep(gr_arm("needle"), data.frame(top_k = f(c(2, 8))))
+  expect_identical(names(arms(as_int64)), names(arms(as.numeric)))
+  expect_match(names(arms(as_int64)), "top_k=[28]$")
+  listed <- hr_sweep(gr_arm("needle"), list(top_k = as_int64(c(2, 8))))
+  expect_identical(names(listed), names(arms(as.numeric)))
+})

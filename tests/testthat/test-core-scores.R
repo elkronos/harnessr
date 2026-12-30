@@ -455,3 +455,45 @@ test_that("a column with no encoding mark is hashed the same in a C locale", {
   got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::scores_hashed_columns(d, "a"))
   expect_identical(hr_hash(got), hr_hash(harnessr:::scores_hashed_columns(d, "a")))
 })
+
+test_that("64-bit integer columns are read as their values", {
+  d <- data.frame(q = c(1, 1, 100000), r = c(7, 8, 7), v = c(5, 4, 1), s = c(30, 60, 90))
+  wide <- d
+  wide[] <- lapply(d, as_int64)
+  read <- function(d, ...) hr_scores(d, item = "q", rater = "r", value = "v", seconds = "s", ...)
+  for (scale in list(1:5, "numeric", NULL)) {
+    want <- read(d, scale = scale)
+    got <- read(wide, scale = scale)
+    expect_identical(as.list(got)[1:8], as.list(want)[1:8])
+    expect_identical(attr(got, "source_sha256"), attr(want, "source_sha256"))
+  }
+  # Every digit of a long id is kept, where a double may round it.
+  wide$q <- as_int64(c("9007199254740993", "9007199254740992", "-5"))
+  expect_identical(read(wide)$item_id, c("9007199254740993", "9007199254740992", "-5"))
+  wide$v[2] <- as_int64(NA)
+  expect_error(read(wide), "`v` is empty", class = "hr_bad_scores")
+  # A kept column stays as it was given.
+  wide <- data.frame(item_id = "a", rater_id = c("x", "y"), value = 1)
+  wide$n <- as_int64(c(3, 4))
+  expect_identical(hr_scores(wide, keep = "n")$n, as_int64(c(3, 4)))
+})
+
+test_that("a time difference in `seconds` is read in its own unit", {
+  d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = 1)
+  start <- as.POSIXct("2026-12-01 10:00:00", tz = "UTC")
+  d$took <- (start + c(300, 600)) - start
+  expect_identical(units(d$took), "mins")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(300, 600))
+  d$took <- as.difftime(c(0.5, 2), units = "hours")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(1800, 7200))
+  d$took <- as.difftime(c(30, NA), units = "secs")
+  expect_equal(hr_scores(d, seconds = "took")$seconds, c(30, NA))
+  d$took <- as.difftime(c(-1, 2), units = "mins")
+  expect_error(hr_scores(d, seconds = "took"), "'-60' is not a number of seconds", class = "hr_bad_scores")
+})
+
+test_that("a scale in 64-bit integers is read as its values", {
+  d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = c(1, 3))
+  make <- function(scale) hr_scores(d, scale = scale)
+  expect_identical(make(as_int64(1:3)), make(1:3))
+})

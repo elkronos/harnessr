@@ -92,3 +92,15 @@ test_that("gr_stop_test checks its inputs", {
   expect_error(gr_stop_test(c(1, 0), n_total = 1), class = "gr_bad_setting")
   expect_error(gr_stop_test(logical(0)), class = "gr_bad_setting")
 })
+
+test_that("labels and a total in 64-bit integers are read as their values", {
+  y <- c(rep(1, 20), rep(0, 60), rep(NA, 20))
+  want <- gr_stop_test(y, target = 0.8)
+  expect_false(is.na(want$stop_at))
+  expect_identical(gr_stop_test(as_int64(y), target = 0.8), want)
+  expect_identical(gr_stop_test(y, target = 0.8, n_total = as_int64(120)), gr_stop_test(y, target = 0.8, n_total = 120))
+  expect_error(gr_stop_test(as_int64(c(1, NA, 0))), "at the end", class = "gr_bad_setting")
+  expect_error(gr_stop_test(as_int64(c(1, 2))), "0 and 1", class = "gr_bad_setting")
+  expect_error(gr_stop_test(y, n_total = as_int64(99)), "n_total", class = "gr_bad_setting")
+  expect_error(gr_stop_test(y, n_total = as_int64(NA)), "n_total", class = "gr_bad_setting")
+})

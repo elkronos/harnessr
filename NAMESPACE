@@ -2,6 +2,7 @@
 
 S3method("[",gr_gaps)
 S3method("[",gr_reference_frame)
+S3method("[",hr_scores)
 S3method(as.data.frame,gr_trace)
 S3method(as.data.frame,hr_conversation)
 S3method(as.data.frame,hr_schema)

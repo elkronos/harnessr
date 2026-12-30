@@ -468,3 +468,15 @@ test_that("the documented recipe estimates the reportable rows when dev rows are
   # With the dev rows left in, the estimate is of another population.
   expect_lt(hr_judge_ppi(b$correct, human, inclusion_prob = pi)$estimate, 0.6)
 })
+
+test_that("priorities and strata in 64-bit integers are read as their values", {
+  x <- data.frame(p = c(-1, 5, 3))
+  x$wide <- as_int64(x$p)
+  expect_identical(harnessr:::review_priority(x, "wide"), x$p)
+  expect_identical(harnessr:::review_priority(x, x$wide), x$p)
+  expect_identical(harnessr:::review_strata(x, "wide"), c("-1", "5", "3"))
+  expect_identical(harnessr:::review_strata(x, x$wide), c("-1", "5", "3"))
+  expect_identical(harnessr:::exp_outcome(x, "wide"), x$p)
+  x$wide <- as_int64(c(1, 0, 1))
+  expect_true(harnessr:::exp_is_share(x, "wide"))
+})

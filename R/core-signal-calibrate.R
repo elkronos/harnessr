@@ -412,6 +412,9 @@ calibration_key <- function(key, fill = TRUE) {
 #' @noRd
 graded_items <- function(graded, signal) {
   if (!is.data.frame(graded)) gr_abort("`graded` must be a data frame.", class = "gr_bad_setting")
+  for (col in intersect(c("item_id", "cluster"), names(graded))) graded[[col]] <- int64_text(graded[[col]])
+  for (col in intersect(c("score", "value"), names(graded))) graded[[col]] <- int64_numbers(graded[[col]])
+  graded <- int64_columns(graded)
   if (!is.null(graded[["signal"]])) graded <- graded[graded[["signal"]] %in% signal, , drop = FALSE]
   # Items from hr_assign_splits() carry a `split` column. Only the
   # calibration split may fit the map and choose the gate: dev items were
