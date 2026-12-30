@@ -939,3 +939,22 @@ test_that("a field given twice in a message, a schema or a tool is refused", {
   once <- list(type = "object", properties = list(a = list(type = "string"), b = list(type = "string")))
   expect_identical(hr_tool("t", "d", once)$parameters, once)
 })
+
+test_that("the entries of an array are added to the client's however the array is written", {
+  sent <- function(client, call) {
+    body <- harnessr:::merge_body(harnessr:::merge_body(list(model = "m"), client), call)
+    as.character(jsonlite::toJSON(body$stop, auto_unbox = TRUE))
+  }
+  for (x in list(list("X", "W"), c("X", "W"), I(c("X", "W")))) {
+    for (y in list(list("Y", "Z"), c("Y", "Z"), I(c("Y", "Z")))) {
+      expect_identical(sent(list(stop = x), list(stop = y)), "[\"X\",\"W\",\"Y\",\"Z\"]")
+    }
+    expect_identical(sent(list(stop = x), list(stop = I("Y"))), "[\"X\",\"W\",\"Y\"]")
+    expect_identical(sent(list(stop = x), list(stop = character(0))), "[\"X\",\"W\"]")
+    # One bare value is not an array, so it replaces.
+    expect_identical(sent(list(stop = x), list(stop = "Y")), "\"Y\"")
+  }
+  expect_identical(sent(list(stop = "X"), list(stop = c("Y", "Z"))), "[\"Y\",\"Z\"]")
+  expect_identical(sent(list(stop = I("X")), list(stop = I("Y"))), "[\"X\",\"Y\"]")
+  expect_identical(sent(list(stop = list(a = 1)), list(stop = c("Y", "Z"))), "[\"Y\",\"Z\"]")
+})

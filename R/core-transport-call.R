@@ -245,7 +245,10 @@ print.gr_result <- function(x, ...) {
 #' @param schema_name Name for the schema.
 #' @param trace Optional `gr_trace` to record this call into.
 #' @param label Short label for the trace entry.
-#' @param ... Extra top-level body fields, each given once.
+#' @param ... Extra top-level body fields, each given once. They are merged
+#'   into the request as the client's `extra_body` is (see [hr_client()]): the
+#'   entries of an array are added after those there, whether you write it as
+#'   `list("X")`, `c("X", "Y")` or `I("X")`, and one bare value replaces.
 #' @param effort Reasoning effort for this call, or `NULL` (the default) to
 #'   send none. One string, or a character vector named by label prefix,
 #'   resolved against `label` as [gr_read_spec()] describes. Sent only when

@@ -250,12 +250,15 @@ message_content_text <- function(content) {
 #' the field and any other value replaces the one there. But modifyList()
 #' finds no names to walk in an array and kept the old one, so a caller's
 #' `tools` vanished with no word when the request had tools of its own. The
-#' entries of an array are added after those there.
+#' entries of an array are added after those there, whether the array is
+#' written as list() or as c().
 #' @noRd
 merge_body <- function(body, extra) {
   for (nm in names(extra)[nzchar(names(extra))]) {
     old <- body[[nm, exact = TRUE]]
     new <- extra[[nm, exact = TRUE]]
+    if (json_array_vector(old) && (json_array_vector(new) || is.list(new))) old <- as.list(unname(old))
+    if (json_array_vector(new) && is.list(old)) new <- as.list(unname(new))
     if (is.list(old) && is.list(new) && length(old)) {
       # An empty list adds nothing to either.
       if (!length(new)) next
@@ -265,6 +268,13 @@ merge_body <- function(body, extra) {
     body[[nm]] <- new
   }
   body
+}
+
+#' Whether `v` is a vector that is sent as a JSON array: of any length but one,
+#' which goes as a bare value unless it is in I().
+#' @noRd
+json_array_vector <- function(v) {
+  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs"))
 }
 
 #' @noRd
