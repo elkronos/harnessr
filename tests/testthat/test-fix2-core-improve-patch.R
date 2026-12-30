@@ -315,3 +315,29 @@ test_that("the person's git attributes do not reach the patch", {
     expect_identical(Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA), NA_character_)
   })
 })
+
+# Make a link, or say that this machine makes none.
+fix2_link <- function(to, at) isTRUE(suppressWarnings(file.symlink(to, at)))
+
+test_that("a path through a linked folder is refused, and nothing outside is copied", {
+  repo <- fix2_patch_repo(list("R/x.R" = "f <- function() 1"))
+  out <- tempfile("out-")
+  dir.create(out)
+  writeLines("SECRET=1", file.path(out, "s.txt"))
+  drafts <- tempfile("drafts-")
+  at <- tempfile("link-")
+  on.exit(unlink(c(repo, out, drafts, at), recursive = TRUE, expand = FALSE))
+  if (!fix2_link(out, file.path(repo, "lnk"))) return(expect_true(TRUE))
+  for (files in list(list("lnk/s.txt" = "z\n"), list("lnk/s.txt" = NULL), list("R/../lnk" = NULL),
+                     list("lnk" = NULL, "lnk/s.txt" = "z\n"), list("lnk/new/deep.txt" = "z\n"))) {
+    expect_error(hr_draft_patch(files, repo, drafts, "out", "why"), class = "gr_bad_setting",
+                 info = names(files)[1])
+  }
+  expect_error(hr_draft_patch(list("./lnk//s.txt" = "z\n"), repo, drafts, "out", "why"),
+               "through a link", class = "gr_bad_setting")
+  expect_false(dir.exists(drafts))
+  # The repository's own folder may be a link.
+  expect_true(fix2_link(repo, at))
+  path <- hr_draft_patch(list("R/x.R" = "f <- 2\n"), at, drafts, "ok", "why")
+  expect_true("+f <- 2" %in% readLines(path))
+})

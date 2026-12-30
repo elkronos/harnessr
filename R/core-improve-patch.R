@@ -22,7 +22,7 @@
 #'
 #' @param files A named list: each name a path relative to `repo`, each value
 #'   the file's proposed content as one string, or `NULL` to delete it. A path
-#'   may be given once.
+#'   may be given once, and may not pass through a link to a folder.
 #' @param repo The repository's folder.
 #' @param dir The drafts folder to write into. Created when missing.
 #' @param name The draft's name: letters, digits, `-` and `_`.
@@ -118,6 +118,11 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   if (length(under)) {
     gr_abort(sprintf("A path may not lie under a file of the repository: %s.",
                      paste(under, collapse = ", ")), class = "gr_bad_setting")
+  }
+  linked <- paths[vapply(paths, function(p) patch_through_link(repo, p, deleted), logical(1))]
+  if (length(linked)) {
+    gr_abort(sprintf("A path may not pass through a link of the repository: %s.",
+                     paste(linked, collapse = ", ")), class = "gr_bad_setting")
   }
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")
@@ -223,6 +228,20 @@ patch_under_file <- function(repo, path, deleted = character()) {
     rel <- paste(parts[seq_len(i)], collapse = "/")
     up <- file.path(repo, rel)
     if (file.exists(up) && !dir.exists(up) && !rel %in% deleted) return(TRUE)
+  }
+  FALSE
+}
+
+# Whether a folder on the way to a path is a link. It may lead out of the
+# repository, and git applies no patch beyond one. A link the same call
+# deletes (`deleted`, as keys) is not in the way unless it leads to a folder,
+# whose files would be read as the repository's.
+patch_through_link <- function(repo, path, deleted = character()) {
+  parts <- strsplit(patch_path_key(path), "/", fixed = TRUE)[[1]]
+  for (i in seq_len(max(length(parts) - 1L, 0L))) {
+    rel <- paste(parts[seq_len(i)], collapse = "/")
+    up <- file.path(repo, rel)
+    if (path_link(up) != "none" && (dir.exists(up) || !rel %in% deleted)) return(TRUE)
   }
   FALSE
 }
