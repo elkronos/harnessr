@@ -298,3 +298,57 @@ test_that("priced replay uses the cache assumptions supplied by the caller", {
   expect_error(hr_context_replay(tr, "none", 3000, prices = prices,
                                  cache_options = list(unknown = 1)), class = "gr_bad_setting")
 })
+
+test_that("the ledger proposals of a conversation are not history", {
+  cl <- hr_mock_client(function(m, p) {
+    if (grepl("ledger", m[[1]]$content, ignore.case = TRUE)) "{\"deltas\": []}" else "Noted."
+  })
+  conv <- hr_conversation(cl, ledger = TRUE, ledger_propose = TRUE)
+  hr_say(conv, "First question.")
+  hr_say(conv, "Second question.")
+  labels <- hr_trace_requests(conv$trace)$label
+  expect_identical(sum(endsWith(labels, ".ledger_propose")), 2L)
+  rp <- hr_context_replay(conv$trace, "none", budget = 3000)
+  expect_identical(nrow(rp), 2L)
+  expect_identical(attr(rp, "summary")$skipped, 2L)
+  # Two turns and a reply, and nothing of the proposals' own prompts.
+  expect_identical(rp$messages, c(1L, 3L))
+  expect_identical(nrow(hr_context_replay(conv$trace, "none", budget = 3000, labels = "ledger_propose$")), 2L)
+})
+
+test_that("what a conversation writes when it condenses is not counted beside what it replaced", {
+  cl <- hr_mock_client(function(m, p) "ok")
+  masked <- hr_conversation(cl, condense = "mask", budget = 400, mask_recent = 0)
+  hr_say(masked, "A first question about the build.")
+  hr_add_turn(masked, strrep("tool output ", 300), origin = "tool")
+  # The newest question goes out with the long result still beside it.
+  suppressWarnings(for (i in 1:3) hr_say(masked, paste("Question", i)))
+  sent <- unlist(lapply(hr_trace_requests(masked$trace)$prompt, function(p) vapply(p, `[[`, "", "content")))
+  expect_true(any(startsWith(sent, "[turn ")))
+  rp <- hr_context_replay(masked$trace, "none", budget = 1e6)
+  # Every turn but the last reply, which no request sent.
+  expect_identical(max(rp$messages), nrow(as.data.frame(masked)) - 1L)
+
+  # The forms are those the conversation's own functions write.
+  turn <- list(id = 7L, origin = "tool", text = "A \"quoted\" title\nmore")
+  forms <- list(harnessr:::mask_stub(turn, 1200),
+                harnessr:::summary_message(3:5, "They agreed."),
+                harnessr:::summary_message(c(2, 4), "They agreed."),
+                harnessr:::summary_message(4, "They agreed."),
+                harnessr:::restart_message(list(through = 4L, quotes = list(), left_out = integer(0)), list(), list()))
+  said <- c("[turn 7 omitted: we should talk about it]", "[Summary of turns", "[turn 3] is where it broke",
+            "This conversation was restarted after turn 4, I think.", "Decisions ledger: please write one.")
+  is_own <- function(x, first = FALSE) harnessr:::ctx_replay_is_artifact(list(role = "user", content = x), first)
+  for (x in forms) {
+    expect_true(is_own(x), info = x)
+    expect_false(is_own(x, first = TRUE), info = x)
+  }
+  for (x in said) expect_false(is_own(x), info = x)
+  conv <- hr_conversation(cl, ledger = TRUE)
+  hr_say(conv, "Use base R.")
+  hr_ledger_add(conv, "Base R only.", turns = 1L)
+  hr_say(conv, "Go on.")
+  hr_ledger_add(conv, "Tests first.", turns = 1L)
+  hr_say(conv, "And now?")
+  expect_identical(hr_context_replay(conv$trace, "none", budget = 1e6)$messages, c(1L, 3L, 5L))
+})

@@ -384,3 +384,19 @@ test_that("the leak check knows a task by its id, and guards ag_calibrate()", {
                class = "ag_notes_leak")
   expect_identical(asked, 0)
 })
+
+test_that("a note is asked for when `max_usd` is below the session's reserve", {
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  runs <- c(notes_run(repo)$run_dir, notes_run(repo)$run_dir)
+  asked <- 0
+  writer <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    one_note(paste("Note", asked, "is about f()."))
+  })
+  withr::defer(hr_options(old))
+  # Asking for notes sends no closing request, so nothing is held back for one.
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2, reserve_calls = 1000, max_calls = 2000)
+  expect_identical(ag_notes_propose(notes, runs, writer)$outcome, c("waiting", "waiting"))
+  expect_identical(asked, 2)
+})

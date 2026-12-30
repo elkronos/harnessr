@@ -385,3 +385,16 @@ test_that("a key set as an option reaches the workers, and a missing key stops t
   expect_no_error(ready(api = "messages"))
   expect_error(ready(), class = "gr_auth_error")
 })
+
+test_that("a planner whose own limit is below the session's reserve is asked", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, reserve_usd = 0.5, reserve_calls = 1000, max_calls = 2000)
+  task <- ag_task(tool_repo(), "Fix f and g.", test = "testthat", id = "both")
+  client <- tool_client(plan = '{"parts": [], "why": "Small."}')
+  dir <- here_dir()
+  dir.create(dir)
+  got <- harnessr:::ag_swarm_divide(list(plan_usd = 0), dir, task, small(), ag_swarm_planner(3), client,
+                                    "mock-model", max_usd = 1.2)
+  expect_identical(names(got$tasks), "both")
+  expect_length(client$calls(), 1L)
+})

@@ -679,8 +679,46 @@ format_token_count <- function(x) {
 #' The whole child or none of it: an interrupt waits until it is in. A second
 #' Ctrl+C while a stopped run folded its traces left the first one's calls out,
 #' or their cost.
+#'
+#' A child trace_follow() was told of is let go of, now that its steps are the
+#' parent's.
 #' @noRd
-trace_absorb <- function(parent, child) suspendInterrupts(trace_fold(parent, child))
+trace_absorb <- function(parent, child) {
+  suspendInterrupts({
+    trace_fold(parent, child)
+    trace_unfollow(parent, child)
+  })
+}
+
+#' Tell a run that `own`, a trace of a stage's or a step's own, will be folded
+#' into `trace` later. An item of a parallel batch notes what it sends as it
+#' goes, for a batch that never returns (see worker_item()), and these are then
+#' among it. Any other run needs no such note, and nothing happens.
+#' @noRd
+trace_follow <- function(trace, own) {
+  if (!inherits(trace, "gr_trace") || !inherits(own, "gr_trace") || identical(own, trace)) return(invisible(NULL))
+  open <- trace[["open_traces", exact = TRUE]]
+  if (!is.environment(open) || !is.null(own[["open_traces", exact = TRUE]])) return(invisible(NULL))
+  own$in_flight <- trace[["in_flight", exact = TRUE]]
+  own$open_traces <- open
+  open$traces <- c(open$traces, list(own))
+  invisible(NULL)
+}
+
+#' End what trace_follow() began, by the id of the run: a trace read back from
+#' the file it was saved in stands for the one that was followed.
+#' @noRd
+trace_unfollow <- function(parent, child) {
+  if (!inherits(parent, "gr_trace") || !inherits(child, "gr_trace")) return(invisible(NULL))
+  open <- parent[["open_traces", exact = TRUE]]
+  if (!is.environment(open)) return(invisible(NULL))
+  over <- vapply(open$traces, function(t) identical(t$run_id, child$run_id), logical(1))
+  for (t in open$traces[over]) rm(list = c("in_flight", "open_traces"), envir = t)
+  open$traces <- open$traces[!over]
+  # Noted again at once, with what is now the parent's.
+  if (is.function(parent[["in_flight", exact = TRUE]])) parent$in_flight()
+  invisible(NULL)
+}
 
 #' @noRd
 trace_fold <- function(parent, child) {

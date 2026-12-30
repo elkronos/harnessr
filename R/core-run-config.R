@@ -1126,7 +1126,9 @@ config_late_defaults <- function() {
 #' `budget.max_wall_clock_s` and `budget.max_tokens` (as `max_tokens_total`).
 #' A cap set to `Inf` is no limit. The other limits (the per-reply token
 #' ceiling, the allowed models, the reserves) come from [hr_options()] as
-#' they would for any governor.
+#' they would for any governor. When a run is given only a part of its caps,
+#' such as a part of a swarm or what an arm has left, it holds back no more
+#' than that part can cover.
 #'
 #' @param config An `hr_config`.
 #' @return An `hr_governor`.
@@ -1139,7 +1141,13 @@ hr_config_governor <- function(config) {
   config_check(config)
   v <- config$values
   lim <- function(x) if (is.finite(x)) x else NULL
+  # What lowered the caps to a remainder or a share says in `reserve` how much
+  # of it may be held back. A configuration as given has none, and a reserve
+  # above its caps is refused.
+  most <- config[["reserve"]]
+  hold <- function(k) min(hr_options(paste0("reserve_", k)), most[[k]] %||% Inf)
   hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
+              reserve_calls = hold("calls"), reserve_usd = hold("usd"),
               max_steps = lim(v$budget.max_steps),
               max_wall_clock_s = lim(v$budget.max_wall_clock_s),
               max_tokens_total = lim(v$budget.max_tokens %||% Inf))

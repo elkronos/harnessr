@@ -147,6 +147,11 @@ summary_message <- function(ids, text) {
                     restart_fmt_ids(ids), text))
 }
 
+#' The form of a message summary_message() writes, for a replay that undoes it.
+#' @noRd
+.hr_conversation_summary_form <- paste0("^\\[Summary of turns? [0-9][0-9, tonad]*, written by a summariser\\. ",
+                                        "The turns are stored whole; ask for a turn by id to see it again\\.\\]\n")
+
 #' The tokens each of `turns` counts in the view as part of a summary in
 #' `folds`: a summary's message counts at its first turn, 0 at the others,
 #' NA for a turn in no summary.

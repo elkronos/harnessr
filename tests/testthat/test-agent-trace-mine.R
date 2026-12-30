@@ -151,3 +151,15 @@ test_that("the largest reply is found, and a saved trace mines the same", {
   hr_trace_save(tr, f)
   expect_identical(ag_trace_mine(hr_trace_read(f))$largest_turn$reply$tokens, 900)
 })
+
+test_that("a request the harness made for itself is not the agent's reply", {
+  for (label in c("context.summary", "approve.review")) {
+    tr <- hr_trace()
+    mine_request(tr, "agent.step.1", list(mine_call("c1", "run_tests")), reply = "I am looking.", output = 5L)
+    mine_tool(tr, "c1", "run_tests", "1 test failed", status = "error")
+    mine_request(tr, label, reply = "The fix is done. All tests pass.", output = 900L)
+    m <- ag_trace_mine(tr)
+    expect_identical(m$largest_turn$reply$tokens, 5, info = label)
+    expect_false("claimed_success" %in% m$surprises$kind, info = label)
+  }
+})

@@ -321,9 +321,12 @@ tokens_used <- function(trace) {
 #' hits, replayed calls and embeddings requests included. `max_calls` used to
 #' be left whole, so a stage under `hr_governor(max_calls = 2)` given a trace
 #' that had already made 2 calls made a third.
+#'
+#' `gov` is the governor to take that off, by default the attached one. Give
+#' trace_governor(parent) for a stage that is held to what is left of the
+#' session's limits when none is attached.
 #' @noRd
-fork_governor <- function(parent) {
-  gov <- if (inherits(parent, "gr_trace")) parent[["governor"]]
+fork_governor <- function(parent, gov = if (inherits(parent, "gr_trace")) parent[["governor"]]) {
   if (!inherits(gov, "hr_governor")) return(NULL)
   cap <- finite_limit(gov$max_calls)
   if (!is.null(cap)) gov$max_calls <- max(cap - as_num1(parent$calls, 0), 0)

@@ -326,15 +326,30 @@ ag_edits_left <- function(st) {
   }
   # Named as given, so a profile chosen for the task cannot put them back.
   config$given <- union(config$given, names(used))
+  # The session's reserve may be more than is left. All of it is held back then.
+  if (!isTRUE(all(unlist(used[c("budget.max_usd", "budget.max_calls")]) == 0))) {
+    known <- function(x) if (is.null(x)) Inf else if (is.na(x)) 0 else x
+    config$reserve <- list(usd = min(config$reserve$usd, known(config$values[["budget.max_usd"]])),
+                           calls = min(config$reserve$calls, known(config$values[["budget.max_calls"]])))
+  }
   config
 }
+
+#' What a run on `config` holds back for closing requests: the session's reserve,
+#' and no more than what lowered the caps of `config` allows.
+#' @noRd
+ag_config_hold <- function(config, k) min(hr_options(paste0("reserve_", k)), config$reserve[[k]])
 
 #' Why no further step can start, or NULL when one can.
 #' @noRd
 ag_edits_short <- function(st) {
   if (hr_stop_requested()) return("asked to stop")
-  left <- ag_edits_left(st)$values
+  config <- ag_edits_left(st)
+  left <- config$values
   if (is.na(left[["budget.max_usd"]])) return("what the arm has spent is not known")
+  # What is held back for closing requests starts nothing.
+  left[["budget.max_usd"]] <- max(0, left[["budget.max_usd"]] - ag_config_hold(config, "usd"))
+  left[["budget.max_calls"]] <- max(0, (left[["budget.max_calls"]] %ag||% Inf) - ag_config_hold(config, "calls"))
   if (st$used$usd %in% 0) left[["budget.max_usd"]] <- Inf
   least <- c(budget.max_usd = 0, budget.max_steps = 1, budget.max_calls = 1,
              budget.max_tokens = 1, budget.max_wall_clock_s = 1)

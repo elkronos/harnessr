@@ -452,9 +452,7 @@ ag_team_turns <- function(st, due, last = FALSE) {
 #' What the team may still use: no more than its own limit and the run's.
 #' @noRd
 ag_team_left <- function(st) {
-  left <- if (is.function(st$ctx$left)) st$ctx$left() else {
-    list(governor = hr_governor(), usd = Inf, calls = Inf, tokens = Inf)
-  }
+  left <- ag_run_left(st$ctx)
   left$usd <- min(left$usd, st$p$max_usd - st$spent)
   left
 }
@@ -480,7 +478,8 @@ ag_team_turn <- function(st, n, inbox, share, last) {
     left$governor$max_cost_usd <- min(left$governor$max_cost_usd %ag||% Inf, left$usd)
     left
   }
-  ctx$add_trace <- function(own) {
+  ctx$add_trace <- function(own, later = FALSE) {
+    if (isTRUE(later)) return(ag_trace_begun(st$ctx, own))
     st$spent <- st$spent + (own$spent_usd %ag||% 0)
     if (is.function(st$ctx$add_trace)) st$ctx$add_trace(own)
   }

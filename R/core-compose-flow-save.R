@@ -225,11 +225,31 @@ flow_saved <- function(save_dir, name, item, base) {
       flow_note(ledger, "start", min(node$most %||% 0, flow_room(trace)))
       ledger
     },
-    keep = function(job, value) {
-      print <- flow_print(value)
-      if (!is.null(job$file)) flow_write(list(value = value, print = print), flow_bytes(value), job$file, job$name)
-      print
-    })
+    keep = flow_keep)
+}
+
+#' Save what a step returned, when it is one to save, and give its print.
+#' @noRd
+flow_keep <- function(job, value) {
+  print <- flow_print(value)
+  if (!is.null(job$file)) flow_write(list(value = value, print = print), flow_bytes(value), job$file, job$name)
+  print
+}
+
+#' flow_keep() from the process a step ran in, or NULL to leave it to the run's:
+#' when the step was refused by its share of the limits, so it may run again,
+#' or when this process does not have every credential a result is searched for.
+#' @noRd
+flow_keep_early <- function(job, value, trace) {
+  if (is.null(job$marks) || share_refused(trace) || !all(job$marks %in% flow_secret_marks())) return(NULL)
+  flow_keep(job, value)
+}
+
+#' The credentials flow_has_secret() looks for, each as a hash, so that two
+#' processes can tell whether they look for the same ones.
+#' @noRd
+flow_secret_marks <- function() {
+  vapply(unname(outbound_secret_values()), function(v) hr_hash(list("flow-secret", v)), "")
 }
 
 #' The ledgers of a run's steps, one file for each time a step ran for `arm`.

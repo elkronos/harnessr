@@ -163,7 +163,7 @@ print.hr_instructions <- function(x, ...) {
 
 #' The bullets under the rule headings of one Markdown text, each as one
 #' line: a bullet's wrapped lines are joined. A heading of any other name
-#' ends the section.
+#' ends the section. Nothing in a fenced code block is a heading or a bullet.
 #' @noRd
 instruction_rules <- function(txt) {
   lines <- strsplit(txt, "\r?\n")[[1]]
@@ -174,15 +174,17 @@ instruction_rules <- function(txt) {
     if (!is.null(current)) out <<- c(out, gsub("[[:space:]]+", " ", trimws(current)))
     current <<- NULL
   }
-  for (ln in lines) {
-    if (grepl("^#{1,6}[[:space:]]", ln)) {
+  fenced <- instruction_fenced(lines)
+  for (i in seq_along(lines)) {
+    ln <- lines[i]
+    if (!fenced[i] && grepl("^#{1,6}[[:space:]]", ln)) {
       flush()
       title <- trimws(sub("^#{1,6}[[:space:]]+", "", ln))
       inside <- grepl(.hr_instruction_rule_headings, tolower(title))
       next
     }
     if (!inside) next
-    if (grepl("^[[:space:]]{0,3}[-*+][[:space:]]+", ln)) {
+    if (!fenced[i] && grepl("^[[:space:]]{0,3}[-*+][[:space:]]+", ln)) {
       flush()
       current <- sub("^[[:space:]]{0,3}[-*+][[:space:]]+", "", ln)
     } else if (!is.null(current) && grepl("^[[:space:]]+[^[:space:]]", ln)) {
@@ -193,4 +195,26 @@ instruction_rules <- function(txt) {
   }
   flush()
   out[nzchar(out)]
+}
+
+#' Which lines are in a fenced code block, its fences included: from a line of
+#' three or more backticks or tildes to one with at least as many of the same
+#' mark and nothing else. One that is never closed is plain text, so a stray
+#' mark hides no rule.
+#' @noRd
+instruction_fenced <- function(lines) {
+  fence <- sub("^[[:space:]]*(`{3,}|~{3,}).*$", "\\1", lines)
+  marks <- grepl("^[[:space:]]*(`{3,}[^`]*|~{3,}.*)$", lines)
+  bare <- marks & grepl("^[[:space:]]*[`~]+[[:space:]]*$", lines)
+  fenced <- logical(length(lines))
+  i <- 1L
+  while (i <= length(lines)) {
+    end <- if (marks[i]) which(bare & seq_along(lines) > i & startsWith(fence, fence[i]))
+    if (length(end)) {
+      fenced[i:end[1]] <- TRUE
+      i <- end[1]
+    }
+    i <- i + 1L
+  }
+  fenced
 }

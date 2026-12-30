@@ -310,3 +310,20 @@ test_that("a document named by a 64-bit integer is looked up by its number", {
   expect_error(gr_resolve(s, as_int64(100000), "include", by = "A. Reviewer"),
                "starting with '100000'", fixed = TRUE, class = "gr_reference_mismatch")
 })
+
+test_that("what a second look had sent is counted when its process ends before the look does", {
+  f <- sr_files(2)
+  during <- numeric(0)
+  got <- ag_in_worker(function(ctx, seen) {
+    cl <- hr_mock_client(function(m, p) {
+      during <<- c(during, seen()[["calls"]])
+      '{"decision":"unclear","reason":"r","criterion":null,"quote":null}'
+    })
+    sr_screen(f, cl, unclear = "redraw", trace = ctx$trace)
+    TRUE
+  })
+  expect_null(got$error)
+  expect_gt(length(during), 2L)
+  expect_equal(during, seq_along(during))
+  expect_equal(got$after[["calls"]], got$trace$calls)
+})

@@ -89,6 +89,11 @@ mask_stub <- function(turn, tokens) {
           turn$id, mask_title(turn), as.integer(tokens), from, turn$id)
 }
 
+#' The form of a stub mask_stub() writes, for a replay that undoes it.
+#' @noRd
+.hr_mask_stub_form <- paste0("^\\[turn [0-9]+ omitted: \"[^\"]*\" \\([0-9]+ tokens from [a-z ]+\\)\\. ",
+                             "Ask for turn [0-9]+ by id to see it again\\.\\]$")
+
 #' The turn ids a text names as "turn 7" or "turn #7", or after the plural as
 #' a list ("turns 3 and 7", "turns 3, 5, or 7") or a range ("turns 3 to 7",
 #' "turns 3-7"). `known` are the ids of the conversation's turns: a range names

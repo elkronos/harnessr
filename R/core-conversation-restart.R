@@ -197,6 +197,11 @@ restart_commit <- function(conv, rec) {
   invisible(conv)
 }
 
+#' The form of a message restart_message() writes, for a replay that undoes it.
+#' @noRd
+.hr_restart_form <- paste0("^This conversation was restarted after turn [0-9]+\\. Its earlier turns ",
+                           "are not sent again; this message carries what they settled\\.(\n|$)")
+
 #' The restart message put into a packed request, right after the system
 #' prompt, or first when there is none.
 #' @noRd

@@ -488,6 +488,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
   trace_inherit_draw(trace, parent)
+  trace_follow(parent, trace)
   # on.exit, not a line at the end: a run that aborts part-way (a cost cap, an
   # unreadable file under on_error = "stop") has still spent whatever it spent,
   # and a parent that loses it reports a review as cheaper than it was.
@@ -579,6 +580,11 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     on.exit(for (a in ahead) if (a$trace$calls > 0L) trace_absorb(trace, a$trace),
             add = TRUE, after = FALSE)
   }
+  # The error of a document that stops the run (`on_error = "stop"`), kept while
+  # answers of its group wait: they are paid for, so the loop takes and saves
+  # them first, reads nothing more, and then raises it.
+  held <- NULL
+  answers_wait <- function() any(vapply(ahead, function(a) !is.null(a$answer), logical(1)))
   # Quietly: the loop restores it again in its turn, and warns then.
   in_store <- function(j) {
     if (!is.null(store)) {
@@ -588,6 +594,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   }
 
   for (i in seq_along(sources)) {
+    if (!is.null(held) && !answers_wait()) stop(held)
     src <- sources[[i]]
     lab <- labels[[i]]
 
@@ -833,7 +840,11 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # Not this document's failure: every document after it would fail the
       # same way, so the run stops here rather than recording each one.
       if (inherits(e, "gr_auth_error")) stop(e)
-      if (identical(on_error, "stop")) stop(e)
+      if (identical(on_error, "stop")) {
+        if (is.null(held) && !answers_wait()) stop(e)
+        if (is.null(held)) held <<- e
+        return(e)
+      }
       gr_warn(sprintf("Document '%s' failed: %s", lab, conditionMessage(e)),
               class = "gr_document_failed")
       e
@@ -850,6 +861,10 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # price precisely so that a total cannot quietly omit it; dropping the NA here
     # turned "we do not know what this cost" into "$0.0000", which then made
     # `max_total_usd` unenforceable while the run reported itself free.
+    if (!is.null(held)) {
+      stopped <- TRUE
+      stopped_why <- "the run stopped at a document that failed"
+    }
     doc_cost <- corpus_cost(sub)
     cost <- doc_cost$usd
     spent <- spent + cost
@@ -982,7 +997,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Not while a group already read is still being taken in: those documents
     # are not skipped, and the count of those that are would be wrong.
     unread <- vapply(ahead, function(a) is.null(a$answer), logical(1))
-    if (enforced && all(unread) && spent_priced + replayed >= max_total_usd) {
+    if (is.null(held) && enforced && all(unread) && spent_priced + replayed >= max_total_usd) {
       stopped <- TRUE
       if (i < length(sources)) {
         # On the run's trace, as a limit that stops a read is on the read's: a
@@ -1002,6 +1017,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       }
     }
   }
+
+  if (!is.null(held)) stop(held)
 
   # Every row has the column, so they bind: a skipped row and a failed one
   # say NA, and so does a restored one whose stored check was not made

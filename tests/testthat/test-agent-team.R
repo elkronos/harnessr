@@ -352,3 +352,15 @@ test_that("a team is the same step in another folder, and another when an agent 
   expect_identical(id("A."), id("A.", run_dir = "one"))
   expect_false(id("A.") == id("Else."))
 })
+
+test_that("an agent of a team works when its share is below the run's reserve", {
+  local_registries()
+  hr_register_model("team-priced", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 1000)
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 1)
+  cl <- team_client(list(boss = "The answer.\nDONE", reader = "45.2"))
+  got <- team_run(ag_team(boss = ag_step("b", "Plan.", model = "team-priced"),
+                          reader = ag_step("r", "Read.", model = "team-priced"), max_usd = 1), cl, max_usd = 20)
+  expect_identical(got$got$status, "done")
+  expect_identical(got$got$text, "The answer.")
+})

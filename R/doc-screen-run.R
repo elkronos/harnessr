@@ -427,7 +427,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' A group is only as large as the limits allow with every reply at its
 #' longest: the limits of the trace's [hr_governor()], `max_total_calls` and,
 #' when the model has a price, `max_total_usd`. Near a limit it goes back to
-#' one document at a time and stops where it would have stopped. Two things
+#' one document at a time and stops where it would have stopped. Under
+#' `on_error = "stop"`, the answers of the group that failed are recorded and
+#' saved before the error is raised, and nothing more is sent. Two things
 #' differ. A request to stop ([hr_request_stop()]) takes effect after the
 #' group in flight, and an interrupted group's requests are counted but its
 #' replies are lost. So are those of a group whose worker process was killed:
@@ -758,6 +760,7 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   parent <- as_parent_trace(trace)
   own <- hr_trace(governor = fork_governor(res$trace))
   trace_inherit_draw(own, res$trace)
+  trace_follow(parent, own)
   out <- tryCatch(
     read_corpus(src, question, again, second_model$client %||% client, store, on_error,
                 usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,

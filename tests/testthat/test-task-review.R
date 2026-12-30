@@ -144,3 +144,13 @@ test_that("a task whose request the secret guard holds back is an error in its r
   expect_false(any(grepl(key, sent, fixed = TRUE)))
   expect_output(print(r), "1 review call(s) failed", fixed = TRUE)
 })
+
+test_that("a review with a limit below the session's reserve is asked for", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2)
+  x <- review_spec()
+  cl <- hr_mock_client(function(m, p) "{\"items\": []}")
+  r <- ag_task_set_review(ag_task_set(list(x$spec), "rv"), x$repo, client = cl, model = "mock-model", max_usd = 1)
+  expect_s3_class(r, "ag_task_review")
+  expect_length(cl$calls(), 1L)
+})
