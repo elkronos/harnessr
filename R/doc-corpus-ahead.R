@@ -39,35 +39,47 @@ corpus_doc_trace <- function(trace, rec, question, label) {
   sub
 }
 
-#' What the answers of a group the loop has not taken yet have cost: requests,
-#' and US dollars where a price is known. They are on their own traces, so the
-#' run's trace does not show them.
+#' What a trace adds to a corpus run's own counters: its cost as corpus_cost()
+#' splits it, and what its replayed calls cost when they were recorded.
+#' @noRd
+corpus_spend <- function(trace) {
+  c(corpus_cost(trace), list(replayed = as_num1(trace$replayed_usd, 0)))
+}
+
+#' What the documents of a group the loop has not taken yet have cost, those
+#' only segmented included: requests, and US dollars where a price is known.
+#' They are on their own traces, so the run's trace does not show them.
 #' @noRd
 ahead_cost <- function(ahead) {
   calls <- usd <- 0
-  for (a in ahead) if (!is.null(a$answer)) {
+  for (a in ahead) if (as_num1(a$trace$calls, 0) > 0) {
     calls <- calls + as_num1(a$trace$calls, 0)
-    usd <- usd + corpus_cost(a$trace)$priced + as_num1(a$trace$replayed_usd, 0)
+    cost <- corpus_spend(a$trace)
+    usd <- usd + cost$priced + cost$replayed
   }
   c(calls = calls, usd = usd)
 }
 
-#' The run's governor for a document read by itself while answers of a group
-#' wait: what the run has left, less what those answers used.
+#' The run's governor for a document read by itself while others of a group
+#' wait: what the run has left, less what those used.
 #' @noRd
 ahead_governor <- function(trace, ahead) {
   gov <- fork_governor(trace)
-  if (is.null(gov)) return(NULL)
-  # The time limit is a clock and not a sum: it stays as the run has it.
-  left <- gov$max_wall_clock_s
-  for (a in ahead) if (!is.null(a$answer)) {
-    used <- a$trace$governor
-    a$trace$governor <- gov
-    gov <- fork_governor(a$trace)
-    a$trace$governor <- used
-  }
-  gov$max_wall_clock_s <- left
+  for (a in ahead) if (as_num1(a$trace$calls, 0) > 0) gov <- governor_less(gov, a$trace)
   gov
+}
+
+#' A governor less what `trace` used of its limits, or NULL without one. The
+#' time limit is a clock and not a sum, so it stays as it is.
+#' @noRd
+governor_less <- function(gov, trace) {
+  if (is.null(gov)) return(NULL)
+  own <- trace$governor
+  on.exit(trace$governor <- own)
+  trace$governor <- gov
+  out <- fork_governor(trace)
+  out$max_wall_clock_s <- gov$max_wall_clock_s
+  out
 }
 
 #' The hash two sources with the same cleaned text share.
@@ -85,7 +97,8 @@ corpus_text_hash <- function(doc) {
 #'
 #' NULL when it is a copy (`is_copy(hash)`), which nothing should segment, or
 #' when it fails: the loop then reads it as usual and reports what happened.
-#' A failure after a segmenter's own requests leaves their cost with `trace`.
+#' A failure after a segmenter's own requests leaves their cost with `trace`,
+#' and on `sub` for the caller to count against the run's ceilings.
 #' @noRd
 prepare_document <- function(src, rec, client, trace, sub, is_copy) {
   held <- list()
@@ -169,7 +182,9 @@ screen_worst <- function(chunks, question, client, spec) {
 #' (`doc`, `hash`, `chunks`, `trace`, `warnings`, `answer` or the error it ended
 #' with, `seconds`), and `upto`, the last source in it or passed over. One that
 #' was prepared and did not fit is in it without an `answer`: the loop reads
-#' it, and nothing its segmenter was paid for is paid for again.
+#' it, and nothing its segmenter was paid for is paid for again. `failed` is
+#' what documents that could not be prepared cost all the same (corpus_spend()
+#' of each). That is on the run's trace already, and in no other count.
 #'
 #' A group whose worker process was killed has no answers either. Under
 #' `on_error = "continue"` its documents are in `read` without one and `lost`
@@ -183,8 +198,13 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
   # What is left of each limit on the run. Limits that hold for one document
   # at a time (no governor) are not the group's to share.
   least <- function(...) min(Inf, vapply(list(...), as_num1, numeric(1), Inf), na.rm = TRUE)
-  room <- c(calls = least(gov$max_calls, calls_left), usd = least(gov$max_cost_usd, usd_left),
-            tokens = least(gov$max_tokens_total))
+  limits <- function() {
+    c(calls = least(gov$max_calls, calls_left), usd = least(gov$max_cost_usd, usd_left),
+      tokens = least(gov$max_tokens_total))
+  }
+  room <- limits()
+  paid <- FALSE
+  failed <- list()
   ready <- list()
   most <- c(calls = 0, usd = 0, tokens = 0)
   hashes <- character(0)
@@ -192,11 +212,29 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
   spare <- NULL
   j <- from
   while (j <= length(sources) && length(ready) < concurrent * .gr_ahead_each) {
+    # What preparing the documents before this one cost is gone from the group's
+    # room, so that a segmenter that asks a model cannot pass a limit here.
+    if (paid && any(room <= 0)) break
     held <- stored(j)
     hashes <- c(hashes, held$doc_hash)
-    d <- if (is.null(held)) {
-      prepare_document(sources[[j]], rec, client, trace,
-                       corpus_doc_trace(trace, rec, question, labels[[j]]), copy)
+    d <- NULL
+    if (is.null(held)) {
+      own <- corpus_doc_trace(trace, rec, question, labels[[j]])
+      if (paid && !is.null(gov)) {
+        time <- own$governor$max_wall_clock_s
+        own$governor <- gov
+        own$governor$max_wall_clock_s <- time
+      }
+      d <- prepare_document(sources[[j]], rec, client, trace, own, copy)
+      if (own$calls > 0L) {
+        paid <- TRUE
+        cost <- corpus_spend(own)
+        if (is.null(d)) failed <- c(failed, list(cost))
+        if (!is.null(gov)) gov <- governor_less(gov, own)
+        if (!is.null(calls_left)) calls_left <- calls_left - own$calls
+        if (!is.null(usd_left)) usd_left <- usd_left - cost$priced - cost$replayed
+        room <- limits()
+      }
     }
     if (!is.null(d)) {
       # Shares are equal, so each document needs room for the largest.
@@ -211,9 +249,10 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
     }
     j <- j + 1L
   }
-  out <- list(read = c(ready, spare), upto = if (is.null(spare)) j - 1L else j)
+  out <- list(read = c(ready, spare), upto = if (is.null(spare)) j - 1L else j, failed = failed)
   n <- length(ready)
-  if (n < 2L) return(out)
+  # The last preparations may have used room the group was counted into.
+  if (n < 2L || (paid && any(n * most > room))) return(out)
 
   # Without a governor each document has the limits for one read, so the group
   # has that many times them, and each item's equal share is its own.
@@ -251,7 +290,7 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
                     as.integer(group$calls)), class = "gr_group_lost")
     taken <- TRUE
     trace_absorb(trace, group)
-    out$lost <- corpus_cost(group)
+    out$lost <- corpus_spend(group)
     return(out)
   }
   taken <- TRUE
