@@ -346,3 +346,26 @@ test_that("refine asks for citations in every request that writes the answer or 
   expect_identical(systems(refine_state = "ledger"),
                    c(rep(pr$refine_ledger_system, 3L), pr$answer_system))
 })
+
+test_that("a DROP line drops every finding it lists, or counts the part it could not read", {
+  led <- c("a", "b", "c", "d")
+  for (ln in c("DROP 1, 2, and 3", "DROP 1, 2, & 3", "DROP 1; 2; 3", "DROP 1/2/3", "DROP 1, 2; and 3.",
+               "DROP 1, finding 2 and finding 3", "DROP 1-2, and 3 (superseded)", "**DROP 1, 2, and 3**",
+               "DROP 1, 2, and 3 - superseded")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(e$ledger, "d", label = ln)
+    expect_identical(c(e$applied, e$ignored, e$unparsed), c(3L, 0L, 0L), label = ln)
+  }
+  # A number that opens an explanation is not dropped, and is counted.
+  for (ln in c("DROP 2; finding 3 covers it", "DROP 2, and 3 covers it", "DROP 2; 3.5 mg was a typo",
+               "DROP 2 (superseded), 3", "DROP 2; DROP 3", "DROP 2, REPLACE 3: x", "DROP 2; ADD: x")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(e$ledger, c("a", "c", "d"), label = ln)
+    expect_identical(c(e$applied, e$ignored, e$unparsed), c(1L, 1L, 0L), label = ln)
+  }
+  # An explanation that names no further finding is not counted.
+  for (ln in c("DROP 2 (superseded)", "DROP 2, superseded by the new figure", "DROP 2 because it is wrong")) {
+    expect_identical(ledger_edits(led, ln)[c("ledger", "applied", "ignored")],
+                     list(ledger = c("a", "c", "d"), applied = 1L, ignored = 0L), label = ln)
+  }
+})
