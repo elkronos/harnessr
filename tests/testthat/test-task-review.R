@@ -122,3 +122,23 @@ test_that("a task set is reviewed the same from a folder inside its repository",
   expect_true(r$review$interface_checked)
   expect_identical(r$review$unstated, "g(); f(scale = )")
 })
+
+test_that("the interface check sees a new function passed by name, and a new operator", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  x$spec$source$solution <- paste(
+    "diff --git a/R/a.R b/R/a.R", "--- a/R/a.R", "+++ b/R/a.R", "@@ -1 +1,8 @@", " f <- function(x) x",
+    "+newfn <- function(y) y", "+`%plus%` <- function(a, b) a + b", "+local_one <- function() 1",
+    "+arg_one <- function() 1", "+field_one <- function() 1", "+loop_one <- function() 1",
+    "+other <- function() 1", "", sep = "\n")
+  x$spec$hidden <- list("tests/testthat/test-s.R" = paste(
+    "test_that('s', {", "  sapply(1:3, newfn)", "  1 %plus% 2", "  other()",
+    # Names the test makes itself, and the fields of a list, are not the package's.
+    "  local_one <- 1", "  print(local_one)", "  (function(arg_one) arg_one)(1)",
+    "  for (loop_one in 1:2) print(loop_one)", "  print(list(1)$field_one)", "})", sep = "\n"))
+  set <- ag_task_set(list(x$spec), "rv")
+  expect_identical(ag_task_set_review(set, x$repo)$review$unstated, "%plus%; newfn(); other()")
+  stated <- ag_task_set_review(set, x$repo, apply = "state")$set
+  expect_match(stated$specs[[1]]$prompt, "the functions `%plus%`, `newfn()`, `other()`", fixed = TRUE)
+  expect_identical(ag_task_set_review(stated, x$repo)$review$unstated, "")
+})

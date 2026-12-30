@@ -285,8 +285,10 @@ ag_interface_defs <- function(dir) {
   out
 }
 
-#' The functions test code calls, by name or through `::`/`:::`, and the
-#' argument names it passes to each.
+#' The functions test code uses: called by name or through `::`/`:::`, used as
+#' an operator, or named as a value (`sapply(x, f)`), and the argument names it
+#' passes to each. A name the test gives a value or an argument of its own is
+#' its own, unless it is called.
 #' @noRd
 ag_interface_uses <- function(texts) {
   calls <- character(0)
@@ -298,7 +300,8 @@ ag_interface_uses <- function(texts) {
                    error = function(e) NULL)
     if (is.null(pd) || !nrow(pd)) next
     pd <- pd[order(pd$line1, pd$col1), , drop = FALSE]
-    calls <- c(calls, pd$text[pd$token == "SYMBOL_FUNCTION_CALL"])
+    calls <- c(calls, pd$text[pd$token %in% c("SYMBOL_FUNCTION_CALL", "SPECIAL")],
+               ag_interface_values(pd))
     # pkg:::f, used without a call (f <- pkg:::f) or as a value.
     ns <- which(pd$token %in% c("NS_GET", "NS_GET_INT"))
     nxt <- ns + 1L
@@ -316,7 +319,33 @@ ag_interface_uses <- function(texts) {
       if (length(fn)) args[[fn[1]]] <- unique(c(args[[fn[1]]], pd$text[i]))
     }
   }
-  list(calls = unique(calls), args = args)
+  # A name in backticks is the name without them.
+  list(calls = unique(gsub("^`|`$", "", calls)), args = args)
+}
+
+#' The names test code reads as values, from its parse data in the order of the
+#' text: not the fields of a list, nor what the test assigns, loops over or
+#' takes as an argument.
+#' @noRd
+ag_interface_values <- function(pd) {
+  pd <- pd[pd$terminal & pd$token != "COMMENT", , drop = FALSE]
+  n <- nrow(pd)
+  before <- c("", pd$token[-n])
+  after <- c(pd$token[-1L], "")
+  sym <- pd$token == "SYMBOL" & !before %in% c("'$'", "'@'")
+  own <- pd$token == "SYMBOL_FORMALS" |
+    (sym & (after %in% c("LEFT_ASSIGN", "EQ_ASSIGN", "IN") | before == "RIGHT_ASSIGN"))
+  setdiff(pd$text[sym], pd$text[own])
+}
+
+#' Whether a function's name is an operator's (`%in%`).
+#' @noRd
+ag_interface_operator <- function(x) grepl("^%.*%$", x)
+
+#' Functions as text names them: `f()`, and an operator as it is written.
+#' @noRd
+ag_interface_label <- function(x) {
+  if (length(x)) ifelse(ag_interface_operator(x), x, paste0(x, "()"))
 }
 
 #' The names an interface check found that the prompt does not mention.
@@ -325,6 +354,8 @@ ag_interface_unstated <- function(found, prompt) {
   # Named as a whole word: "g" inside "change" does not name g(), and neither
   # does "g.default". Dots with no name after them end a sentence.
   said <- function(x) {
+    # An operator's own signs end its name, with or without a space around it.
+    if (ag_interface_operator(x)) return(grepl(x, prompt, fixed = TRUE))
     esc <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
     grepl(paste0("(^|[^A-Za-z0-9._])", esc, "(?![A-Za-z0-9_]|[.]+[A-Za-z0-9_])"), prompt,
           perl = TRUE)
@@ -335,7 +366,7 @@ ag_interface_unstated <- function(found, prompt) {
     a <- Filter(Negate(said), found$args[[fn]])
     if (length(a)) args[[fn]] <- a
   }
-  all <- c(if (length(fns)) paste0(fns, "()"),
+  all <- c(ag_interface_label(fns),
            unlist(lapply(names(args), function(fn) paste0(fn, "(", args[[fn]], " = )"))))
   list(fns = fns, args = args, all = all)
 }
@@ -347,7 +378,7 @@ ag_interface_state <- function(prompt, unstated) {
   q <- function(x) paste0("`", x, "`")
   parts <- c(if (length(unstated$fns)) paste0(
     if (length(unstated$fns) == 1L) "the function " else "the functions ",
-    paste(q(paste0(unstated$fns, "()")), collapse = ", ")),
+    paste(q(ag_interface_label(unstated$fns)), collapse = ", ")),
     vapply(names(unstated$args), function(fn) paste0(
       if (length(unstated$args[[fn]]) == 1L) "the argument " else "the arguments ",
       paste(q(unstated$args[[fn]]), collapse = ", "), " of ", q(paste0(fn, "()"))), ""))
