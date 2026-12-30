@@ -412,6 +412,8 @@ pack_units_balanced <- function(units, max_tokens, overlap_tokens, min_tokens, j
 #' left.
 #' @noRd
 balanced_nearest_ends <- function(utk, k) {
+  # In doubles: tokens times chunks passes the integer range on a long text.
+  utk <- as.numeric(utk)
   cum <- cumsum(utk)
   ends <- integer(0)
   for (g in seq_len(k - 1L)) {
@@ -438,6 +440,7 @@ balanced_nearest_ends <- function(utk, k) {
 balanced_min_max_ends <- function(utk, k) {
   n <- length(utk)
   if (n < k) return(NULL)
+  utk <- as.numeric(utk)
   fill <- function(cap) {
     ends <- integer(0); run <- 0
     for (i in seq_len(n)) {
