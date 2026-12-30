@@ -465,3 +465,33 @@ test_that("HTML markup in a title hides neither a duplicate nor its file", {
   expect_identical(harnessr:::plain_title(c("<i>a</i> &amp; b", NA, "p < 0.05")),
                    c("a & b", NA, "p < 0.05"))
 })
+
+test_that("'&', '&amp;' and 'and' in a title are one word", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(title) {
+    c("TY  - JOUR", "AU  - Smith, J.", paste0("TI  - ", title), "PY  - 2020", "ER  - ")
+  }
+  rest <- "exercise in older adults with type 2 diabetes"
+  writeLines(c(rec(paste("Diet &", rest)), rec(paste("Diet and", rest)),
+               rec(paste("Diet &amp;", rest))), ris)
+  expect_identical(gr_records(ris)$records$duplicate_of, c(NA, 1L, 1L))
+  # A file is found however its name writes the word, or leaves it out.
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  for (title in c("Diet &", "Diet and")) {
+    for (name in c("Diet &", "Diet and", if (title == "Diet &") "Diet _")) {
+      f <- file.path(pdfs, paste0(name, " ", rest, ".txt"))
+      file.create(f)
+      writeLines(rec(paste(title, rest)), ris)
+      expect_identical(basename(gr_records(ris, files = pdfs)$records$file), basename(f))
+      unlink(f, expand = FALSE)
+    }
+  }
+  # The check of a document against its record.
+  id <- function(text, title) harnessr:::record_identity(text, title)
+  expect_true(id(paste("Diet and", rest), paste("Diet &", rest)))
+  expect_true(id(paste("Diet &", rest), paste("Diet and", rest)))
+  expect_true(id(paste("Diet", rest), paste("Diet &", rest)))
+  expect_false(id(paste("Sleep and", rest), paste("Diet &", rest)))
+})

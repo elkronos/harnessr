@@ -175,11 +175,17 @@ title_key <- function(x) {
 }
 
 #' The key of a record's title: title_key() of the title without the HTML
-#' markup some exports carry, whose letters are none of the title's. Every
-#' comparison of record titles uses this one, or two of them disagree on
-#' which records are one work.
+#' markup some exports carry, whose letters are none of the title's, and with
+#' "&" read as "and". Every comparison of record titles uses this one, or two
+#' of them disagree on which records are one work.
 #' @noRd
-record_title_key <- function(x) title_key(plain_title(mark_utf8(as.character(x))))
+record_title_key <- function(x) title_key(spell_amp(plain_title(mark_utf8(as.character(x)))))
+
+#' "&" written as the word: one database's "Diet & exercise" is another's
+#' "Diet and exercise". A file name or a text compared with a
+#' record_title_key() is spelled the same way.
+#' @noRd
+spell_amp <- function(x) gsub("&", " and ", x, fixed = TRUE)
 
 #' Words that make an author an organisation rather than a person.
 #'
