@@ -132,7 +132,12 @@ check_layers <- function() {
   at <- "tests/testthat/fixtures/boundary/layers.csv"
   before <- readLines(at)
   on.exit(writeLines(before, at))
-  system2("Rscript", "dev/record-layers.R", stdout = FALSE, stderr = FALSE)
+  log <- suppressWarnings(system2("Rscript", "dev/record-layers.R", stdout = TRUE, stderr = TRUE))
+  if (!is.null(attr(log, "status"))) {
+    cat("dev/record-layers.R failed, so whether layers.csv is current is not known:\n")
+    cat(utils::tail(log, 20L), sep = "\n")
+    return(TRUE)
+  }
   stale <- !identical(before, readLines(at))
   cat(if (stale) "layers.csv is out of date: run dev/record-layers.R.\n" else "The layer map is current.\n")
   stale

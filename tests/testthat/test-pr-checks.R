@@ -379,3 +379,28 @@ test_that("a branch that changes every rule test has them all run", {
                   c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
   expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
 })
+
+test_that("a layer map that could not be recorded is not called current", {
+  bp <- before_push()
+  dir <- withr::local_tempdir()
+  at <- file.path(dir, "tests", "testthat", "fixtures", "boundary", "layers.csv")
+  dir.create(dirname(at), recursive = TRUE)
+  writeLines("name,layer", at)
+  run <- function(recorder) {
+    bp$system2 <- function(...) recorder()
+    withr::with_dir(dir, out <- capture.output(bad <- bp$check_layers()))
+    expect_identical(readLines(at), "name,layer")
+    list(bad = bad, out = paste(out, collapse = "\n"))
+  }
+  stopped <- run(function() structure("No layer for misc-new.R", status = 1L))
+  expect_true(stopped$bad)
+  expect_match(stopped$out, "No layer for misc-new.R", fixed = TRUE)
+  expect_no_match(stopped$out, "The layer map is current.", fixed = TRUE)
+  # A message and exit status 0 is no failure.
+  same <- run(function() "f is defined twice")
+  expect_false(same$bad)
+  expect_match(same$out, "The layer map is current.", fixed = TRUE)
+  stale <- run(function() { writeLines("other", at); character(0) })
+  expect_true(stale$bad)
+  expect_match(stale$out, "out of date", fixed = TRUE)
+})
