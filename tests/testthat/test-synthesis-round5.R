@@ -407,3 +407,20 @@ test_that("a full stop does not make an author out of a field that names none", 
   row <- data.frame(authors = "Not stated.", year = 2019)
   expect_identical(harnessr:::bib_key(row, list(authors = "authors", year = "year")), NA_character_)
 })
+
+test_that("gr_recheck() does not go on saying that a citation it rendered is a marker", {
+  write <- c(Trials = "A benefit [study 1], with a 40% cut in deaths [study 3].",
+             Replication = "It replicated [study 3]. In other words, it was found again.")
+  swap <- function(d) {
+    d <- sub(", with a 40% cut in deaths [study 3]", "", d, fixed = TRUE)
+    d <- sub(" In other words, it was found again.", "", d, fixed = TRUE)
+    sub("It replicated [study 3].", "It replicated, with a 40% cut in deaths [study 3].", d,
+        fixed = TRUE)
+  }
+  s <- r5s_synth(r5s_client(write, revise = swap), cite_style = "author-year", coherence = "cut")
+  expect_identical(s$unrendered, 3L)
+  r <- quiet(gr_recheck(s))
+  expect_match(r$text, "Lee & Petrov, 2021", fixed = TRUE)
+  expect_identical(r$unrendered, integer(0))
+  expect_false(any(grepl("left as a marker", capture.output(print(r)), fixed = TRUE)))
+})

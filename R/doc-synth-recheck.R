@@ -273,7 +273,8 @@ bad_citations <- function(x, text_marked) {
 #' cites, with the `style` and `figure_bands` the write-up was made with, as
 #' the revised text of a write-up is (`stage` `"edited"` in `$figures`); the
 #' sentences are linked to verified records again; and `$uncited` and
-#' `$contradictions` are worked out again. The sections, their counts and
+#' `$contradictions` are worked out again, and `$unrendered` is emptied, since
+#' every citation that passes is rendered. The sections, their counts and
 #' `$draft` are left as written: they describe the draft, not the edit.
 #' For a synthesis saved before `$section_studies` was kept, `shown` in
 #' `$uncited` is `NA`, since what each section was shown is not known. A
@@ -390,6 +391,9 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$text_marked <- text_marked
   x$text <- append_references(published, refs)
   x$references <- refs
+  # It names studies the earlier text left as markers. Every honest citation of
+  # this one was rendered above, and the rest are in `$recheck`.
+  x$unrendered <- integer(0)
   x$list_if_cited <- if (wanted && !length(refs)) TRUE
   x$figures <- ft
   x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),
