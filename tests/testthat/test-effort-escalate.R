@@ -358,3 +358,24 @@ test_that("hr_effort_check() says a comparison was not tested, and why, on budge
   expect_false(anyNA(clean$contrasts$verdict))
   expect_false(any(grepl("not tested", capture.output(print(clean)), fixed = TRUE)))
 })
+
+test_that("a reply trigger with a name of its own raises the next stage", {
+  sent <- function(pol) {
+    tr <- hr_trace()
+    cl <- hr_mock_client("NOPE")
+    for (lab in c("plan.a", "plan.b", "plan.c")) {
+      hr_call(cl, "x", model = ee_model, trace = tr, label = lab, effort = pol)
+    }
+    ee_efforts(tr)$effort
+  }
+  expect_no_warning(pol <- hr_effort_escalate(replies = c(nothing_found = "NOPE")))
+  expect_identical(pol$on, c(hr_effort_escalate()$on, "nothing_found"))
+  expect_identical(sent(pol), c("low", "high", "low"))
+  # A built-in name adds nothing, so such a policy is as it was.
+  expect_identical(hr_effort_escalate(replies = c(unclear = "Not sure"))$on, hr_effort_escalate()$on)
+  # Left out of `on` by hand, it cannot act, and the policy says so.
+  expect_warning(pol <- hr_effort_escalate(on = "truncated", replies = c(nothing_found = "NOPE")),
+                 "nothing_found", class = "hr_effort_reply_unused")
+  expect_identical(pol$on, "truncated")
+  expect_identical(sent(pol), c("low", "low", "low"))
+})

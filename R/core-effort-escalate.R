@@ -61,7 +61,9 @@
 #' @param base The starting effort: one level, or a character vector named
 #'   by call stem.
 #' @param to The raised effort, one level.
-#' @param on The triggers that raise the next stage.
+#' @param on The triggers that raise the next stage. When not given, the names
+#'   in `replies` are added to the default. A name in `replies` that a given
+#'   `on` leaves out never raises a stage, and a warning says so.
 #' @param max_escalations The most raises in one run: a whole number, 0 or
 #'   more, or `Inf` for no limit.
 #' @param replies `NULL`, or a named character vector from trigger name to
@@ -112,6 +114,12 @@ hr_effort_escalate <- function(base = "low", to = "high", on = .hr_escalate_trig
         any(!nzchar(replies))) {
       gr_abort("`replies` must be a character vector of reply texts named by trigger.",
                class = "gr_bad_setting")
+    }
+    if (missing(on)) on <- c(on, rn)
+    idle <- setdiff(rn, on)
+    if (length(idle)) {
+      gr_warn(sprintf("`replies` names %s, which `on` leaves out, so such a reply never raises a stage.",
+                      paste0("'", idle, "'", collapse = ", ")), class = "hr_effort_reply_unused")
     }
   }
   # Inf means no limit, and a count above the integer range cannot be an
