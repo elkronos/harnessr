@@ -66,3 +66,26 @@ test_that("the child still sees the empty start-up files, not the hidden ones", 
   expect_no_match(r$stdout, "/some/profile.R", fixed = TRUE)
   expect_match(r$stdout, "R_PROFILE_USER=.*hr-cmd-renviron-")
 })
+
+test_that("hr_command_digest() never ends in a 'failures:' line with nothing under it", {
+  res <- function(counts, names) {
+    structure(list(status = "failed", exit = 1L,
+                   counts = stats::setNames(as.list(counts), c("fail", "warn", "skip", "pass")),
+                   failures = data.frame(test = names, location = "", message = "",
+                                         stringsAsFactors = FALSE),
+                   stdout = "", stderr = ""), class = "hr_command_result")
+  }
+  long <- c(strrep("a", 80), strrep("b", 80))
+  lines <- function(x) strsplit(hr_command_digest(x, max_chars = 100), "\n", fixed = TRUE)[[1]]
+  # Room for the count but not for the header above it.
+  got <- lines(res(c(1234, 1000, 100, 100), long))
+  expect_identical(got[length(got)], "(2 more failures)")
+  expect_false("failures:" %in% got)
+  # Room for neither, at every length of the counts.
+  for (k in 0:9) {
+    x <- res(c(1234, 1000, 100, 100) * 10^k, long)
+    got <- lines(x)
+    expect_false(identical(got[length(got)], "failures:"))
+    expect_lte(nchar(hr_command_digest(x, max_chars = 100)), 100L)
+  }
+})

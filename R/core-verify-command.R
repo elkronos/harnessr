@@ -947,8 +947,11 @@ hr_command_digest <- function(x, max_chars = 2000) {
       kept <- i
     }
     if (kept < length(fail_lines)) {
-      out <- c(out, sprintf("(%d more failures)", length(fail_lines) - kept))
-      if (used(out) > max_chars) out <- out[seq_len(length(out) - 1L)]
+      more <- sprintf("(%d more failures)", length(fail_lines) - kept)
+      # With no failure under it the header is no use: the count goes in its
+      # place when there is no room for both.
+      tries <- list(c(out, more), if (kept) out else c(head, more), head)
+      out <- Find(function(lines) used(lines) <= max_chars, tries)
     }
   }
   streams <- vapply(list(x$stdout, x$stderr), command_digest_stream, "")
