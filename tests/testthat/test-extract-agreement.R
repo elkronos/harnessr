@@ -275,3 +275,19 @@ test_that("a blank duplicate_of read back from a CSV is not a duplicate", {
   expect_equal(b$table$percent_agreement, c(1, 2 / 3))
   expect_identical(b$unmatched, list(x = character(0), y = character(0)))
 })
+
+test_that("a factor column is compared as its text is", {
+  x <- data.frame(document = letters[1:4], design = c("rct", "not reported", "", "cohort"))
+  y <- data.frame(document = letters[1:4], design = c("rct", "cohort", "", "cohort"))
+  fields <- gr_fields(design = gr_field("Design", type = "enum", values = c("rct", "cohort")))
+  as_factor <- function(d) {
+    d$design <- factor(d$design)
+    d
+  }
+  text <- gr_extract_agreement(x, y, fields = fields, B = 0)
+  made <- gr_extract_agreement(as_factor(x), as_factor(y), fields = fields, B = 0)
+  expect_identical(made$table, text$table)
+  expect_identical(made$pairs, text$pairs)
+  tab <- made$table
+  expect_identical(c(tab$n, tab$not_reported_x, tab$not_reported_y, tab$unknown), c(4L, 2L, 1L, 0L))
+})

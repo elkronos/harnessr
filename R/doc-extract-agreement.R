@@ -404,6 +404,9 @@ agreement_field <- function(nm, schema, a, b) {
 #' or ratio comparison uses.
 #' @noRd
 agreement_cells <- function(col, field, level, unknown_row, partial_row, nm, unknown_fields) {
+  # A factor holds the same text; read as it is, its empty and "not reported"
+  # cells passed for values that could not be read.
+  if (is.factor(col)) col <- as.character(col)
   n <- length(col)
   state <- character(n); label <- character(n); value <- vector("list", n)
   # Interval and ratio need numbers whatever the schema says the field holds.
