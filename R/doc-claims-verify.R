@@ -18,7 +18,7 @@
 #'     explanation for a real disagreement is hard for a reader to catch. The check also clears a moderator that names a real column which
 #'     does not tell the claim's two sides apart; see moderator_split().
 #' @noRd
-claims_verify <- function(got, used, cols = study_fields(used)) {
+claims_verify <- function(got, used, cols = study_fields(used), fields = NULL) {
   ids <- used$study
   drops <- list()
   note <- rep(NA_character_, nrow(got))
@@ -74,15 +74,11 @@ claims_verify <- function(got, used, cols = study_fields(used)) {
   # an RCT was kept, printed to the writer as "distinguished by: design", and
   # took the claim out of gr_gaps()' unexplained disagreements. The same
   # gr_gaps() reported that design never varies.
-  split <- claims_moderators(got[keep, , drop = FALSE], used)
+  split <- claims_moderators(got[keep, , drop = FALSE], used, fields)
   list(claims = split$claims,
        dropped = rbind(if (length(drops)) do.call(rbind, drops) else empty_dropped(),
                        split$dropped))
 }
-
-#' Values that say a study did not report the field.
-#' @noRd
-.gr_unreported <- c("", "na", "n/a", "not reported")
 
 #' The reason a moderator column fails to tell a claim's two sides apart, or NA
 #' if it tells them apart.
@@ -129,15 +125,16 @@ moderator_split <- function(used, col, sup, con, vals = moderator_values(used, c
 }
 
 #' A moderator column as moderator_split() compares it: numbers as they are,
-#' text trimmed and lower-cased, and "not reported" in any spelling as NA.
-#' NULL for a column the table does not have.
+#' text trimmed and lower-cased, and "not reported" in any wording as NA
+#' (not_reported_cells()) unless the schema, `fields`, declares it as a
+#' category. NULL for a column the table does not have.
 #' @noRd
-moderator_values <- function(used, col) {
+moderator_values <- function(used, col, fields = NULL) {
   if (!col %in% names(used)) return(NULL)
   v <- used[[col]]
   if (is.numeric(v)) return(v)
   v <- lower_text(trimws(as.character(v)))
-  v[v %in% .gr_unreported] <- NA_character_
+  v[not_reported_cells(v, fields[[col]]$values)] <- NA_character_
   v
 }
 
@@ -146,14 +143,14 @@ moderator_values <- function(used, col) {
 #' For claims whose sides changed after claims_verify() looked at them, which
 #' is what a reconcile merge does. Returns the claims and the `$dropped` rows.
 #' @noRd
-claims_moderators <- function(claims, used) {
+claims_moderators <- function(claims, used, fields = NULL) {
   drops <- list()
   # Each column normalised once, not once per claim naming it.
   seen <- list()
   for (i in seq_len(nrow(claims))) {
     m <- claims$moderator[i]
     if (is.na(m)) next
-    if (!m %in% names(seen)) seen[m] <- list(moderator_values(used, m))
+    if (!m %in% names(seen)) seen[m] <- list(moderator_values(used, m, fields))
     why <- moderator_split(used, m, claims$.support[[i]], claims$.contradict[[i]],
                            vals = seen[[m]])
     if (is.na(why)) next
@@ -215,9 +212,9 @@ empty_dropped <- function() {
 #' Holm's adjustment over the declared moderators, NA for the rest.
 #' `exploratory` is TRUE for a moderator not declared, and for any 1-vs-1
 #' split. `claims` are rows with `.support` and `.contradict`; `used` the
-#' table as the model was shown it.
+#' table as the model was shown it, and `fields` its schema, if it has one.
 #' @noRd
-moderator_tests <- function(claims, used, declared = character(0)) {
+moderator_tests <- function(claims, used, declared = character(0), fields = NULL) {
   out <- data.frame(claim_id = integer(0), moderator = character(0), declared = logical(0),
                     exploratory = logical(0), n_support = integer(0), n_contradict = integer(0),
                     fisher_p = numeric(0), min_p = numeric(0), holm_p = numeric(0),
@@ -226,7 +223,7 @@ moderator_tests <- function(claims, used, declared = character(0)) {
   if (!length(at)) return(out)
   rows <- lapply(at, function(i) {
     m <- claims$moderator[i]
-    vals <- moderator_values(used, m)
+    vals <- moderator_values(used, m, fields)
     has <- function(ids) {
       if (is.null(vals)) return(0L)
       sum(!is.na(vals[match(ids, used$study)]))

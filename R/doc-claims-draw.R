@@ -503,7 +503,8 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # accepted, and carry an explanation drawn from a column render_studies()
   # withheld precisely so it could not be used. An invented explanation for a
   # real disagreement is the most convincing error this layer can make.
-  checked <- claims_verify(got, shown, cols = study_fields(used, hide = hidden))
+  fields <- if (inherits(extraction, "gr_extraction")) extraction$fields
+  checked <- claims_verify(got, shown, cols = study_fields(used, hide = hidden), fields = fields)
   if (!nrow(checked$claims)) {
     gr_warn(paste0("Every claim was dropped in verification; see `$dropped`. The usual cause is ",
                    "a model citing study numbers that are not in the table."),
@@ -519,10 +520,10 @@ gr_claims <- function(extraction, question = NULL, protocol = NULL, client = NUL
   # A merge changes which studies sit on each side of a claim, so a moderator
   # that told a member's two sides apart may not tell the merged claim's apart.
   # Checked again on what is actually returned.
-  again <- claims_moderators(final, shown)
+  again <- claims_moderators(final, shown, fields)
   # Each moderator kept, tested: declared in advance or exploratory, with the
   # Fisher p of its split and the smallest p its margins allow.
-  tests <- moderator_tests(again$claims, shown, declared)
+  tests <- moderator_tests(again$claims, shown, declared, fields)
   again$claims$moderator_status <- moderator_status(again$claims, tests)
   ran(new_claims(again$claims, used, question, rbind(checked$dropped, again$dropped), trace,
              lost_studies, hidden = hidden, unmerged = isTRUE(attr(final, "unmerged")),

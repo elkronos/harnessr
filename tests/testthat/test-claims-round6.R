@@ -479,3 +479,23 @@ test_that("gr_gaps() counts a cell that says the value is not reported as not re
   kept <- gaps(c("not applicable", "not applicable", "not applicable", "adult"), f)
   expect_identical(nrow(kept), 0L)
 })
+
+test_that("a wording of \"not reported\" is no moderator value, unless the schema declares it", {
+  claim <- r6c_claim("It works.", 1:2, 3:4, moderator = "dose")
+  cl <- hr_mock_client(function(m, p) sprintf('{"claims":[%s]}', claim))
+  tab <- data.frame(document = sprintf("%d.pdf", 1:4), document_id = sprintf("id%d", 1:4),
+                    status = "ok", duplicate_of = NA_character_, n_filled = 1L,
+                    n_unverified = 0L, conflicts = NA_character_,
+                    dose = c("high", "high", "not stated", "Not stated."), stringsAsFactors = FALSE)
+  cm <- quiet(gr_claims(tab, question = "Q?", client = cl))
+  expect_true(is.na(cm$claims$moderator))
+  expect_match(cm$dropped$detail, "does not report it", fixed = TRUE)
+  expect_true("disagreement unexplained" %in% gr_gaps(cm)$kind)
+  # A declared category tells the sides apart.
+  used <- data.frame(study = 1:4, dose = c("high", "high", "Not applicable", "not applicable"),
+                     stringsAsFactors = FALSE)
+  f <- gr_fields(dose = gr_field("Dose", type = "enum", values = c("high", "not applicable")))
+  got <- harnessr:::claim_rows(jsonlite::fromJSON(sprintf('{"claims":[%s]}', claim))$claims)
+  expect_identical(harnessr:::claims_verify(got, used, fields = f)$claims$moderator, "dose")
+  expect_true(is.na(harnessr:::claims_verify(got, used)$claims$moderator))
+})
