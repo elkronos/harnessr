@@ -938,20 +938,42 @@ secret_json_escaped <- function(v) {
   }, error = function(e) v)
 }
 
-#' Mask every string in a nested list, as mask_secrets() does. Returns the
-#' list and how many were replaced.
+#' Mask every string in a nested list as mask_secrets() does: the values, and
+#' the text a value carries as an attribute that JSON writes, which is its
+#' names, the row names of a data frame, the levels of a factor and the slots
+#' of an S4 object. Returns the list and how many were replaced.
+#'
+#' Two names, or two row names, of one value that both become the marker are
+#' numbered, so a JSON object made from it has no key twice. Two levels
+#' become one, as two strings of a character vector read alike once masked.
+#' A masked level counts once for each value that has it, as in the JSON.
 #'
 #' A trace repeats its text: every message is in the prompt of every later
 #' request. So the distinct strings are scanned once, and only the ones
 #' that hold a secret are masked one at a time for the count.
 #' @noRd
 mask_secrets_walk <- function(x) {
+  # attr() and not names(), which a date-time list answers with its times'.
+  own_names <- function(v) if (is.list(v) || is.atomic(v)) attr(v, "names", exact = TRUE)
+  row_names <- function(v) {
+    nms <- if (is.data.frame(v)) attr(v, "row.names", exact = TRUE)
+    if (is.character(nms)) nms
+  }
+  # A pointer or an environment is changed in place, and neither is written.
+  slots <- function(v) {
+    if (isS4(v) && !typeof(v) %in% c("closure", "environment", "externalptr", "weakref")) {
+      setdiff(names(attributes(v)), "class")
+    }
+  }
   # Build the tree once. Appending each message to a shared list
   # copies the growing list for every turn of a long conversation.
   collect <- function(v) {
-    if (is.character(v)) return(as.vector(v))
-    if (is.list(v)) return(lapply(v, collect))
-    NULL
+    if (is.atomic(v) && is.null(attributes(v))) return(if (is.character(v)) v)
+    held <- if (is.character(v)) as.vector(v) else if (is.list(v)) lapply(unclass(v), collect)
+    # Most of a trace is plain lists, which have names at most.
+    if (!is.object(v)) return(list(own_names(v), held))
+    list(own_names(v), row_names(v), if (is.factor(v)) levels(v),
+         lapply(slots(v), function(s) collect(attr(v, s, exact = TRUE))), held)
   }
   leaves <- unlist(collect(x), use.names = FALSE)
   if (!length(leaves)) return(list(value = x, n = 0L))
@@ -959,40 +981,65 @@ mask_secrets_walk <- function(x) {
   # encodings; mask_secrets() gives those the same result.
   uniq <- unique(leaves)
   all <- mask_secrets(uniq)
-  masked <- rep(NA_character_, length(uniq))
-  count <- integer(length(uniq))
-  if (all$n > 0L) {
-    plain <- mask_valid_utf8(uniq)
-    changed <- which(!is.na(uniq) & all$text != plain)
-    for (i in changed) {
-      m <- mask_secrets(uniq[i])
-      masked[i] <- m$text
-      count[i] <- m$n
-    }
+  if (all$n == 0L) return(list(value = x, n = 0L))
+  secret <- uniq[which(all$text != mask_valid_utf8(uniq))]
+  each <- lapply(secret, mask_secrets)
+  masked <- vapply(each, function(m) m$text, "")
+  count <- vapply(each, function(m) m$n, 1L)
+  # How many secrets each string holds.
+  held <- function(s) {
+    at <- match(s, secret, nomatch = 0L)
+    k <- integer(length(at))
+    k[at > 0L] <- count[at]
+    k
   }
   n <- 0L
+  # Names with the ones that hold a secret masked, or NULL when none does.
+  mask_labels <- function(nms) {
+    k <- held(nms)
+    hit <- which(k > 0L)
+    if (!length(hit)) return(NULL)
+    n <<- n + sum(k)
+    new <- make.unique(c(nms[-hit], masked[match(nms[hit], secret)]), sep = " ")
+    nms[hit] <- new[length(nms) - length(hit) + seq_along(hit)]
+    nms
+  }
+  mask_levels <- function(v) {
+    new <- levels(v)
+    k <- held(new)
+    hit <- which(k > 0L)
+    if (!length(hit)) return(v)
+    n <<- n + sum(k[hit] * pmax(tabulate(v, length(new))[hit], 1L))
+    new[hit] <- masked[match(new[hit], secret)]
+    levels(v) <- new
+    v
+  }
   walk <- function(v) {
+    at <- attributes(v)
     if (is.character(v)) {
-      if (!length(v) || all$n == 0L) return(v)
-      idx <- match(as.vector(v), uniq)
-      k <- sum(count[idx])
-      if (!k) return(v)
-      n <<- n + k
-      # As mask_secrets() on the whole vector: once one string is masked,
-      # the others come back as valid UTF-8.
-      at <- attributes(v)
-      out <- mask_valid_utf8(as.vector(v))
-      hit <- count[idx] > 0L
-      out[hit] <- masked[idx[hit]]
+      hit <- held(as.vector(v))
+      if (any(hit > 0L)) {
+        n <<- n + sum(hit)
+        # As mask_secrets() on the whole vector: once one string is masked,
+        # the others come back as valid UTF-8.
+        out <- mask_valid_utf8(as.vector(v))
+        hit <- hit > 0L
+        out[hit] <- masked[match(as.vector(v)[hit], secret)]
+        attributes(out) <- at
+        v <- if (isS4(v)) asS4(out) else out
+      }
+    } else if (is.list(v)) {
+      out <- lapply(unclass(v), walk)
       attributes(out) <- at
-      return(out)
+      v <- if (isS4(v)) asS4(out) else out
+    } else if (is.factor(v)) {
+      v <- mask_levels(v)
     }
-    if (is.list(v)) {
-      at <- attributes(v)
-      out <- lapply(v, walk)
-      attributes(out) <- at
-      return(out)
-    }
+    if (is.null(at)) return(v)
+    if (!is.null(nms <- mask_labels(own_names(v)))) attr(v, "names") <- nms
+    if (!is.object(v)) return(v)
+    if (!is.null(nms <- mask_labels(row_names(v)))) attr(v, "row.names") <- nms
+    for (s in slots(v)) attr(v, s) <- walk(attr(v, s, exact = TRUE))
     v
   }
   out <- walk(x)

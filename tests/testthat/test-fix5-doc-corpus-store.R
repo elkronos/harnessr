@@ -258,3 +258,19 @@ test_that("a registered model id that is an unmarked accented letter does not st
   expect_identical(got[1L], "alpha")
   expect_length(got, 2L)
 })
+
+test_that("a cleaner that differs past the 15th digit of a number is other code to the store", {
+  local_registries()
+  code <- function(f, captured = list()) {
+    gr_register_cleaner("fix5_digits", fix5_user(f, captured))
+    harnessr:::corpus_custom_code("Some text.", gr_recipe("fast", ingest = gr_ingest_spec(clean = "fix5_digits")))
+  }
+  one <- code(function(text, opts) nchar(text) * 0.1234567890123456)
+  expect_length(one, 1L)
+  expect_false(identical(code(function(text, opts) nchar(text) * 0.1234567890123457), one))
+  # In a closure too, whose key is the same in the next session.
+  expect_identical(code(function(text, opts) nchar(text) * 0.1234567890123456, list(p = 1)), one)
+  # Code that 15 digits give back keeps the key it had.
+  plain <- function(text, opts) nchar(text) * 0.1
+  expect_identical(code(plain)[[1]][[1]], paste(deparse(plain), collapse = "\n"))
+})

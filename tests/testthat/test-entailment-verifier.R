@@ -106,3 +106,15 @@ test_that("gr_verify_evidence adds the advisory column only when asked", {
   expect_true(all(is.na(gr_verify_evidence(absent, ch, entailment = TRUE,
                                            client = ent_client("entailed"))$entailment)))
 })
+
+test_that("a missing passage is an error and costs no call", {
+  sent <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    sent <<- sent + 1L
+    '{"verdict":"entailed","quote":"NA","reason":"r"}'
+  })
+  got <- quiet(hr_verify("entailment", list(claim = "It rose.", source = NA_character_),
+                         ctx = list(client = cl)))
+  expect_identical(got$status, "error")
+  expect_identical(sent, 0L)
+})

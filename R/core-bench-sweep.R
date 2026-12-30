@@ -372,8 +372,8 @@ arm_config <- function(arm) {
 #' The numbers with a class in `x`, a list at any depth, as text that has what
 #' hr_hash() leaves out: "1 mins" and "1 hours" are both the number 1 to it.
 #' NULL when there is none. A POSIXct gives its offset and its zone's
-#' abbreviation only, since the hash has its clock time. A POSIXlt is a list
-#' of plain values and gives nothing.
+#' abbreviation only, since the hash has its instant. A POSIXlt gives nothing:
+#' fingerprint_value() has its zone.
 #' @noRd
 setting_units <- function(x) {
   if (is.list(x)) return(unlist(lapply(unclass(x), setting_units), use.names = FALSE))

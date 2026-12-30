@@ -43,7 +43,8 @@
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 #' (an API key echoed in an error, a token in a prompt) are replaced with
-#' `<masked>`, and a top-level field `masked` says how many. The trace in
+#' `<masked>`, those that are the name of a list element, a row name or a
+#' factor level included, and a top-level field `masked` says how many. The trace in
 #' your session is left as it was, and each step's `replay_key` was taken
 #' from the prompt as it was sent, so a replay of the file still finds its
 #' replies. [hr_options()] lists the shapes masked.
@@ -75,9 +76,7 @@ hr_trace_save <- function(trace, path) {
   if (isTRUE(hr_options("mask_secrets"))) {
     # Masked in the copy written, never in the trace: the steps' replay keys
     # were taken from the prompts as they were sent.
-    m <- mask_secrets_walk(out)
-    out <- m$value
-    out$masked <- m$n
+    out <- trace_save_mask(out)
   }
   # A trace read back from a masked file still holds what was masked then.
   before <- as_int1(trace$masked_at_save, NA_integer_)
@@ -104,6 +103,17 @@ trace_save_list <- function(trace) {
   if (!is.null(effort)) out$effort_state <- effort
   folded <- get0("effort_folded", envir = trace, inherits = FALSE)
   if (length(folded)) out$effort_folded <- folded
+  out
+}
+
+#' The list of trace_save_list() masked, with `masked`, how many strings were.
+#' A trace or an answer inside it is first made the plain list as_json()
+#' writes for it: the walk does not look into an environment.
+#' @noRd
+trace_save_mask <- function(out) {
+  m <- mask_secrets_walk(json_ready(out, digits = NA))
+  out <- m$value
+  out$masked <- m$n
   out
 }
 

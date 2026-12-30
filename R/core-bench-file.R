@@ -316,9 +316,7 @@ bench_trace_out <- function(tr, where) {
   if (!inherits(tr, "gr_trace")) bench_unsupported(sprintf("%s is not a trace", where))
   out <- trace_save_list(tr)
   if (isTRUE(hr_options("mask_secrets"))) {
-    m <- mask_secrets_walk(out)
-    out <- m$value
-    out$masked <- m$n
+    out <- trace_save_mask(out)
   }
   as.character(as_json.default(out, pretty = FALSE))
 }

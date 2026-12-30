@@ -301,7 +301,9 @@ score_condensation <- function(item, output, label) {
   if (!is.na(given)) return(fail(given))
   text <- output_text(output)
   if (is.na(text) || !nzchar(trimws(text))) return(fail("parse_failure"))
-  seen <- fold_answer(text)
+  # "[chunk 248]" says where a value came from and is none, as score_answer()
+  # has it.
+  seen <- fold_answer(strip_cite_markers(text))
   val <- function(nm) {
     v <- unname(label[nm])
     if (!length(v) || is.na(v)) NA_character_ else fold_answer(v)

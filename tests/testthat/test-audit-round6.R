@@ -517,3 +517,35 @@ test_that("an unstated value is qualified by the forms the check reads", {
   expect_match(r6_page(answer = x$answers[[1]]),
                "sites.&rdquo; (not in any form the check reads)", fixed = TRUE)
 })
+
+test_that("the flow counts a moderator cleared for not separating the studies", {
+  cl <- hr_mock_client(function(m, p) paste0(
+    '{"claims":[{"claim":"A.","kind":"finding","supported_by":[1],"contradicted_by":[3],',
+    '"moderator":"design","scope":null},{"claim":"B.","kind":"finding","supported_by":[1],',
+    '"contradicted_by":[2],"moderator":"nosuch","scope":null}]}'))
+  cm <- quiet(gr_claims(r6_table(), question = "Q?", client = cl))
+  expect_equal(nrow(cm$dropped), 2L)
+  fl <- gr_flow(claims = cm)
+  row <- fl[trimws(fl$stage) == "moderators cleared", ]
+  expect_identical(row$n, 2L)
+  expect_match(row$note, "does not separate", fixed = TRUE)
+})
+
+test_that("citations to rows that do not exist are counted before the results", {
+  cl <- hr_mock_client(function(m, p) "It helped [study 99].")
+  syn <- quiet(gr_synthesise(r6_table(), question = "Q?", client = cl,
+                             outline = c(One = "The first.", Two = "The second.")))
+  expect_identical(sum(syn$sections$n_unknown > 0L), 2L)
+  total <- sum(syn$sections$n_unknown)
+  h <- r6_page(synthesis = syn)
+  said <- sprintf("%d citation(s) in 2 section(s) of the write-up point at a row that does not exist",
+                  total)
+  at <- regexpr(said, h, fixed = TRUE)
+  expect_gt(at, 0L)
+  expect_lt(at, regexpr("What was written", h, fixed = TRUE))
+  # A clean run says nothing, and neither does a synthesis saved without the count.
+  syn$sections$n_unknown <- 0L
+  expect_no_match(r6_page(synthesis = syn), "of the write-up point at a row", fixed = TRUE)
+  syn$sections$n_unknown <- NULL
+  expect_no_match(r6_page(synthesis = syn), "of the write-up point at a row", fixed = TRUE)
+})

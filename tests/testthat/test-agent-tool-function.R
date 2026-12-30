@@ -124,3 +124,17 @@ test_that("a tool argument's schema given twice is refused", {
   expect_error(ag_tool("twice_args", function(a) a, "d", args = list(a = "string", a = "integer")),
                "more than once", class = "gr_bad_setting")
 })
+
+test_that("the version tells apart code that differs past the 15th digit of a number", {
+  version <- function(f) {
+    environment(f) <- globalenv()
+    local_ag_tool("probe_digits", f, "A number.")
+    entry_of("probe_digits")$version
+  }
+  one <- version(function() 0.1234567890123456)
+  expect_false(identical(version(function() 0.1234567890123457), one))
+  expect_match(one, "^[0-9a-f]{12}$")
+  # Code that 15 digits give back keeps the version it had.
+  plain <- function(x, n = 0.1) x[1, ] * n
+  expect_identical(version(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
+})

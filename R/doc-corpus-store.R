@@ -129,8 +129,22 @@ corpus_custom_code <- function(src, rec) {
   old <- options(OutDec = ".", scipen = 0)
   on.exit(options(old))
   lapply(unname(code), function(e) {
-    list(paste(deparse(e[[1L]]), collapse = "\n"), e[-1L])
+    list(corpus_code_text(e[[1L]]), e[-1L])
   })
+}
+
+#' A function's code as deparse() writes it, in one string. That text rounds a
+#' number to 15 digits, so code with one that needs more has its hr_hash(),
+#' which has every digit, as a second string. It is taken without the
+#' function's environment, whose address is another one in each session.
+#' @noRd
+corpus_code_text <- function(fn) {
+  text <- paste(deparse(fn), collapse = "\n")
+  if (is.primitive(fn)) return(text)
+  environment(fn) <- globalenv()
+  full <- hr_hash(fn)
+  # The earlier serialisation is the same text unless something was rounded.
+  if (identical(full, hr_hash(fn, exact = FALSE))) text else c(text, full)
 }
 
 #' The limits of the models a recipe reads with, where the session set them.

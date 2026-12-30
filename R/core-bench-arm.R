@@ -241,7 +241,7 @@ arm_hash_locale <- function(arm) {
 #' @noRd
 fn_fingerprint <- function(f, values = FALSE, follow = FALSE, visited = NULL, depth = 0L,
                            locale_order = FALSE) {
-  code <- deparse(if (isTRUE(locale_order)) f else fp_ascii_fn(f))
+  code <- if (isTRUE(locale_order)) deparse(f) else hash_code(fp_ascii_fn(f))
   env <- environment(f)
   if (is.null(env)) return(list(code = code, env = "<primitive>"))
   nm <- environmentName(env)
@@ -384,43 +384,47 @@ fp_ascii <- function(x) {
   x
 }
 
-#' A function with the strings and names in its code passed through
-#' fp_ascii(), for deparse() only: it is never called. The walk covers the
-#' body, the defaults and names of the arguments, and a function or a
-#' character vector placed in the code as a value. A function that needs no
-#' change is returned as it is, so its text is what deparse() always gave.
+#' Code, a call or any part of one, with the strings and names in it passed
+#' through fp_ascii(), a function or a character vector placed in it as a
+#' value included.
+#' @noRd
+fp_ascii_code <- function(e) {
+  if (is.character(e)) {
+    e[] <- fp_ascii(e)
+    if (!is.null(names(e))) names(e) <- fp_ascii(names(e))
+    return(e)
+  }
+  if (is.name(e)) {
+    nm <- as.character(e)
+    new <- fp_ascii(nm)
+    return(if (identical(new, nm) || !nzchar(new)) e else as.name(new))
+  }
+  if (is.function(e)) return(fp_ascii_fn(e))
+  if (is.call(e) || is.pairlist(e) || is.expression(e)) {
+    for (i in seq_along(e)) {
+      if (identical(e[[i]], quote(expr = )) || is.null(e[[i]])) next
+      new <- fp_ascii_code(e[[i]])
+      if (!identical(new, e[[i]])) e[[i]] <- new
+    }
+    nms <- names(e)
+    if (!is.null(nms)) {
+      new <- fp_ascii(nms)
+      if (!identical(new, nms)) names(e) <- new
+    }
+  }
+  e
+}
+
+#' A function with its code passed through fp_ascii_code(), for deparse()
+#' only: it is never called. The walk covers the body, and the defaults and
+#' names of the arguments. A function that needs no change is returned as it
+#' is, so its text is what deparse() always gave.
 #' @noRd
 fp_ascii_fn <- function(f) {
   if (is.primitive(f)) return(f)
-  walk <- function(e) {
-    if (is.character(e)) {
-      e[] <- fp_ascii(e)
-      if (!is.null(names(e))) names(e) <- fp_ascii(names(e))
-      return(e)
-    }
-    if (is.name(e)) {
-      nm <- as.character(e)
-      new <- fp_ascii(nm)
-      return(if (identical(new, nm) || !nzchar(new)) e else as.name(new))
-    }
-    if (is.function(e)) return(fp_ascii_fn(e))
-    if (is.call(e) || is.pairlist(e) || is.expression(e)) {
-      for (i in seq_along(e)) {
-        if (identical(e[[i]], quote(expr = )) || is.null(e[[i]])) next
-        new <- walk(e[[i]])
-        if (!identical(new, e[[i]])) e[[i]] <- new
-      }
-      nms <- names(e)
-      if (!is.null(nms)) {
-        new <- fp_ascii(nms)
-        if (!identical(new, nms)) names(e) <- new
-      }
-    }
-    e
-  }
-  fm <- walk(formals(f))
+  fm <- fp_ascii_code(formals(f))
   bd <- body(f)
-  if (!is.null(bd)) bd <- walk(bd)
+  if (!is.null(bd)) bd <- fp_ascii_code(bd)
   if (identical(fm, formals(f)) && identical(bd, body(f))) return(f)
   # An address for the environment would be in the text of a function placed
   # in code; the copy is deparsed, never run, so the global one will do.
@@ -852,6 +856,9 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
   }
   if (is.environment(x)) return("<environment>")
   more <- if (!isTRUE(locale_order)) fp_attributes(x)
+  # As an instant, before its class comes off below, and with it the zone it
+  # was declared in, which fp_attributes() gives.
+  if (inherits(x, "POSIXlt") && !isTRUE(locale_order)) return(fp_with_attributes(hash_utc(x), more))
   if (is.list(x) && length(x)) {
     cls <- class(x)
     shape <- attr(x, "dim", exact = TRUE)
@@ -874,8 +881,9 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
 #' that are numbers (where a row stands, or stood in the table it was taken
 #' from), an environment or a pointer, which has no content to compare, and
 #' what a value stores when it is only used (fp_used_attributes()). A
-#' function in one is given by its code alone. In the order of their names,
-#' since the order they were set in means nothing.
+#' function in one is given by its code alone. A date-time gives the time zone
+#' it was declared in, if any: hr_hash() has its instant only. In the order of
+#' their names, since the order they were set in means nothing.
 #' @noRd
 fp_attributes <- function(x) {
   a <- attributes(x)
@@ -883,6 +891,12 @@ fp_attributes <- function(x) {
   own <- c("names", "class", "dim", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
            if (is.numeric(a[["row.names"]])) "row.names", fp_used_attributes(x))
   a <- a[!names(a) %in% own]
+  if (inherits(x, "POSIXt")) {
+    a[["balanced"]] <- NULL
+    # A POSIXlt has the abbreviations of its zone after the name. One with no
+    # name is the session's, and would change the hash with the session.
+    a[["tzone"]] <- if (length(a[["tzone"]]) && nzchar(a[["tzone"]][[1L]])) a[["tzone"]][[1L]]
+  }
   a <- a[!vapply(a, typeof, "") %in% c("environment", "externalptr", "weakref")]
   if (!length(a)) return(NULL)
   a <- lapply(a[fp_sort(names(a))], fingerprint_value)

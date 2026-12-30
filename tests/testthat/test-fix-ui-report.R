@@ -215,3 +215,32 @@ test_that("private and malformed recipe values cannot enter the choice summary",
   expect_match(page, "unknown length, unknown limit", fixed = TRUE)
   expect_false(grepl("secret-count|limit 123|777 tokens|<td>fast</td>", page))
 })
+
+test_that("a named list of paths is several traces whatever its names start with", {
+  dir <- withr::local_tempdir()
+  files <- file.path(dir, c("a.json", "b.json"))
+  for (f in files) {
+    tr <- hr_trace()
+    hr_call(hr_mock_client(function(m, p) "Fine."), "Hello?", trace = tr)
+    quiet(hr_trace_save(tr, f))
+  }
+  for (nm in c("steps_a", "run_id_a")) {
+    x <- stats::setNames(as.list(files), c(nm, "b"))
+    out <- file.path(dir, paste0(nm, ".html"))
+    quiet(hr_trace_html(x, out))
+    page <- paste(readLines(out, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+    expect_match(page, "Trace 2: ", fixed = TRUE)
+  }
+})
+
+test_that("a trace file that is not there is refused as the help says, and by its number", {
+  gone <- file.path(withr::local_tempdir(), "gone.json")
+  err <- tryCatch(hr_trace_html(gone), error = identity)
+  expect_s3_class(err, "hr_report_unsupported")
+  expect_s3_class(err, "gr_replay_unreadable")
+  expect_s3_class(err, "gr_file_not_found")
+  expect_match(conditionMessage(err), "gone.json", fixed = TRUE)
+  err <- tryCatch(hr_trace_html(list(hr_trace(), gone)), error = identity)
+  expect_s3_class(err, "hr_report_unsupported")
+  expect_match(conditionMessage(err), "entry 2 of `x`", fixed = TRUE)
+})

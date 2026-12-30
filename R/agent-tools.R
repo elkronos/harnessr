@@ -713,12 +713,15 @@ ag_tool_run <- function(call, ctx) {
                            "Register it with mutates = TRUE, or fix it."), call$name),
              "ag_tool_wrote")
   }
-  if (!inherits(obs, "ag_observation") && is.list(obs) && is.character(obs$text)) {
+  if (!inherits(obs, "ag_observation") && is.list(obs) && is.character(obs[["text", exact = TRUE]])) {
     # A tool from another layer cannot build an ag_observation; a list with
-    # `text` and, if it failed, `ok = FALSE` stands for one.
-    obs <- ag_observation(obs$text, ok = !identical(obs$ok, FALSE),
-                          kind = if (is.character(obs$kind) && length(obs$kind) == 1L) obs$kind
-                                 else if (identical(obs$ok, FALSE)) "error" else "ok")
+    # `text` and, if it failed, `ok = FALSE` stands for one. By exact name:
+    # `$` would read `text_width` for a missing `text`.
+    failed <- identical(obs[["ok", exact = TRUE]], FALSE)
+    kind <- obs[["kind", exact = TRUE]]
+    obs <- ag_observation(obs[["text", exact = TRUE]], ok = !failed,
+                          kind = if (is.character(kind) && length(kind) == 1L) kind
+                                 else if (failed) "error" else "ok")
   }
   if (!inherits(obs, "ag_observation")) {
     obs <- ag_observation(paste(ag_plain_numbers(format(obs)), collapse = "\n"))
