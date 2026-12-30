@@ -747,3 +747,16 @@ test_that("a second retrieve step keeps what the first said of its retrieval", {
   expect_null(only$below_min_score)
   expect_false(only$embedding_fallback)
 })
+
+test_that("print() of an ingest, segment or read step shows what was set", {
+  shown <- function(...) capture.output(print(gr_step(...)))
+  expect_identical(shown("segment"), "<gr_step> segment (segment)")
+  expect_identical(shown("ingest"), "<gr_step> ingest (ingest)")
+  expect_identical(shown("read"), "<gr_step> read (read)")
+  expect_identical(shown("segment", method = "fixed", max_tokens = 50),
+                   "<gr_step> segment (segment): method=fixed, max_tokens=50")
+  expect_identical(shown("ingest", clean = "none", layout_opts = list(depth = 3)),
+                   "<gr_step> ingest (ingest): clean=none, layout_opts.depth=3")
+  expect_identical(shown("read", reader = "stuff", max_answer_tokens = 50),
+                   "<gr_step> read (read): reader=stuff, max_answer_tokens=50")
+})

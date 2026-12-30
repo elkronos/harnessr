@@ -174,11 +174,27 @@ gr_step_retrieve <- function(top_k = 6L, ..., name = NULL) {
 #' @export
 print.gr_step <- function(x, ...) {
   spec <- attr(x, "spec", exact = TRUE)
-  set <- if (inherits(spec, "gr_read_spec")) read_settings(spec) else list()
+  set <- step_settings(attr(x, "kind", exact = TRUE), spec)
   cat(sprintf("<gr_step> %s (%s)%s\n", attr(x, "name", exact = TRUE),
               attr(x, "kind", exact = TRUE),
               if (length(set)) paste0(": ", format_settings(set)) else ""))
   invisible(x)
+}
+
+#' The settings of a step's spec that differ from its constructor's defaults,
+#' the reader or the method first. A retrieve step has one reader and does not
+#' name it.
+#' @noRd
+step_settings <- function(kind, spec) {
+  chosen <- function(nm, default) {
+    if (!identical(spec[[nm]], default)) stats::setNames(list(spec[[nm]]), nm)
+  }
+  switch(kind,
+    ingest = c(spec_settings(spec, gr_ingest_spec(), drop = c("layout_opts", "cleaner_opts")),
+               ingest_settings(spec)),
+    segment = c(chosen("method", gr_segment_spec()$method), segment_settings(spec)),
+    read = c(chosen("reader", suppressWarnings(gr_read_spec())$reader), read_settings(spec)),
+    read_settings(spec))
 }
 
 #' The schema of gr_step_retrieve(): the ranking settings of the read schema,
