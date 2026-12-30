@@ -730,3 +730,33 @@ test_that("a step needs what it reads", {
   expect_error(gr_step_retrieve()(list(question = "q", chunks = ro_rank_doc()), NULL),
                "ctx\\$client", class = "gr_bad_setting")
 })
+
+test_that("an ensemble one member answered keeps that member's structured verdict", {
+  verdict <- ro_verdict("contradicted", "Revenue rose 12% in 2023")
+  # `retrieve` is sent one chunk, which does not hold the answer.
+  cl <- hr_mock_client(function(m, p) {
+    said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+    if (grepl("Staff numbers", said, fixed = TRUE)) return(verdict(m, p))
+    "NOT_IN_DOCUMENT"
+  })
+  ask <- function(...) {
+    quiet(gr_read(ro_premise_doc(), "Why did revenue fall in 2023?", cl,
+                  gr_read_spec("ensemble", members = c("stuff", "retrieve"), top_k = 1, ...)))
+  }
+  a <- ask(premise = TRUE, premise_verdict = "structured")
+  expect_identical(a$notes$answered_by, "stuff")
+  expect_identical(a$premise, "Revenue rose 12% in 2023.")
+  expect_identical(a$premise_verdict,
+                   list(premise_status = "contradicted", quote = "Revenue rose 12% in 2023",
+                        quote_verified = TRUE))
+  expect_true(a$notes$structured$parsed)
+  # Asked for in a sentence, there is none to keep.
+  cl <- hr_mock_client(function(m, p) {
+    said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+    if (grepl("Staff numbers", said, fixed = TRUE)) "FALSE_PREMISE: Revenue rose." else "NOT_IN_DOCUMENT"
+  })
+  b <- ask(premise = TRUE)
+  expect_identical(b$notes$answered_by, "stuff")
+  expect_null(b$premise_verdict)
+  expect_false("structured" %in% names(b$notes))
+})

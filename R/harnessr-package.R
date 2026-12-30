@@ -200,7 +200,8 @@
 #'     schema field, and `notes$structured` keeps what it said.}
 #'   \item{`premise_verdict`}{Present only under `premise = TRUE` with
 #'     `premise_verdict = "structured"` in [gr_read_spec()], for readers whose
-#'     answering request is structured: a list with `premise_status`
+#'     answering request is structured, and for an ensemble only one such
+#'     member of which answered: a list with `premise_status`
 #'     (`"holds"` or `"contradicted"`), `quote` (the passage the model gave
 #'     for a contradiction, or `NA`) and `quote_verified` (whether the quote
 #'     was found in the excerpts sent, by the check [gr_verify_evidence()]
