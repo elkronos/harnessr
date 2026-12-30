@@ -285,7 +285,7 @@ check_judge_config <- function(cfg, arg = "judge_config") {
   if (!inherits(cfg, "hr_judge_config") || !is.character(cfg$hash)) {
     gr_abort(sprintf("`%s` must come from hr_judge_config().", arg), class = "gr_bad_setting")
   }
-  if (!identical(judge_config_hash(cfg), cfg$hash)) {
+  if (!hash_same(judge_config_hash(cfg), cfg$hash)) {
     gr_abort(sprintf(paste0("`%s` was changed after hr_judge_config() built it, so its hash ",
                             "no longer describes it. Build a new one."), arg),
              class = "gr_bad_setting")
@@ -1395,10 +1395,10 @@ hr_judge_valid <- function(validation, judge_config) {
   intact <- validation_intact(validation)
   if (!isTRUE(intact)) return(no(intact))
   if (!inherits(judge_config, "hr_judge_config") ||
-      !identical(judge_config_hash(judge_config), judge_config$hash)) {
+      !hash_same(judge_config_hash(judge_config), judge_config$hash)) {
     return(no("`judge_config` is not an unchanged hr_judge_config()"))
   }
-  if (!identical(validation$config_hash, judge_config$hash)) {
+  if (!hash_same(judge_config$hash, validation$config_hash)) {
     now <- unclass(judge_config)[judge_key_parts(judge_config)]
     then <- validation$config
     parts <- union(names(now), names(then))
@@ -1821,7 +1821,7 @@ scorer_admission <- function(admission, judge_config, validation_sha256) {
   if (is.null(admission)) return(NA)
   admission_check_intact(admission)
   why <- c(
-    if (!identical(admission$config_hash, judge_config$hash)) {
+    if (!hash_same(judge_config$hash, admission$config_hash)) {
       sprintf("it was made for judge configuration %s, and this scorer uses %s",
               substr(as_chr1(admission$config_hash, "none"), 1, 12),
               substr(judge_config$hash, 1, 12))

@@ -368,6 +368,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   manifest <- exp_manifest(dir, arm_hash, task_list, seeds, tasks_changed,
                            setup = exp_setup(arms, runner, max_usd, run_usd, workers, reruns),
                            changed = changed, contrasts = contrasts, done = done)
+  # An arm keeps the hash the folder has for it, which its runs are recorded
+  # under: an earlier version may have made another (hash_same()).
+  arm_hash[] <- vapply(names(arm_hash), function(a) manifest$arms[[a]], "")
   done_keys <- if (nrow(done)) paste(done$arm, done$arm_hash, done$task, done$seed) else character(0)
   # The runs already written count toward the budget by the rule new runs
   # are counted by, so a restart stands where the first call stopped.
@@ -1741,7 +1744,8 @@ exp_task_hash <- function(task) {
 #' hashes after. `tasks_changed` is what a changed task does: "error",
 #' "warning" or "ignore". The hash first recorded for a task is kept. A
 #' manifest written before task hashes were kept gets them now, so its
-#' tasks are checked from this call on.
+#' tasks are checked from this call on. A hash an earlier version made for the
+#' same arm or task is accepted, and stays.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          setup = NULL, changed = "error", contrasts = NULL, done) {
@@ -1749,7 +1753,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   old <- if (file.exists(f)) exp_manifest_read(f) else NULL
   if (!is.null(old)) {
     for (a in intersect(names(old[["arms"]]), names(arm_hash))) {
-      if (!identical(old[["arms"]][[a]], arm_hash[[a]])) {
+      if (!hash_same(arm_hash[[a]], old[["arms"]][[a]])) {
         gr_abort(sprintf(paste0("Arm '%s' has changed since the experiment in '%s' started ",
                                 "(hash %s, now %s). Give the changed arm a new name, or use a ",
                                 "new folder."), a, dir, substr(old[["arms"]][[a]], 1, 12),
@@ -1762,7 +1766,8 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   if (!identical(tasks_changed, "ignore")) {
     for (t in intersect(names(old_th), names(task_hash))) {
       # A task may carry the hash an earlier version gave the same work.
-      if (old_th[[t]] %in% c(task_hash[[t]], attr(tasks[[t]], "hr_hash_was", exact = TRUE))) next
+      if (old_th[[t]] %in% attr(tasks[[t]], "hr_hash_was", exact = TRUE) ||
+          hash_same(task_hash[[t]], old_th[[t]])) next
       msg <- sprintf(paste0("Task '%s' has changed since the experiment in '%s' first ran it ",
                             "(hash %s, now %s), so runs before and after would be paired as ",
                             "the same work. Give the changed task a new id, or use a new ",

@@ -1179,7 +1179,7 @@ store_get_object <- function(store, uid, kind) {
     },
     reference = {
       ref <- store_value_in(obj$value, "value")
-      if (!is.list(ref) || !identical(reference_hash(ref), ref$hash)) {
+      if (!is.list(ref) || !hash_same(reference_hash(ref), ref$hash)) {
         store_corrupt(where, "the reference does not match its hash", path)
       }
       lock <- new.env(parent = emptyenv())

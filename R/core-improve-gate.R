@@ -386,7 +386,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   if (!inherits(proposal, "hr_proposal")) {
     gr_abort("`proposal` must come from hr_propose().", class = "gr_bad_setting")
   }
-  if (!identical(proposal_hash(proposal), proposal$hash)) {
+  if (!hash_same(proposal_hash(proposal), proposal$hash)) {
     gr_abort("The proposal changed after it was registered; register it again.",
              class = c("hr_proposal_changed", "gr_bad_setting"))
   }
@@ -839,7 +839,7 @@ improve_check_change <- function(proposal, arms, runs) {
   }
   if ("arm_hash" %in% names(runs)) for (a in two) {
     h <- unique(stats::na.omit(as.character(runs$arm_hash[runs$arm == a])))
-    if (length(h) && !identical(h, exp_arm_hash(arms[[a]]))) {
+    if (length(h) && !hash_same(exp_arm_hash(arms[[a]]), h)) {
       differs(sprintf("The runs of arm '%s' were not made with the configuration in `arms`.", a))
     }
   }
@@ -1147,7 +1147,7 @@ hr_signoff <- function(gate, by, note = "", rule = NULL) {
   g <- unclass(gate)
   h <- g$hash
   g$hash <- NULL
-  if (!identical(hr_hash(g), h)) {
+  if (!hash_same(hr_hash(g), h)) {
     gr_abort("The gate changed after it was decided.", class = c("hr_gate_changed", "gr_bad_setting"))
   }
   if (!identical(gate$verdict, "pass")) {

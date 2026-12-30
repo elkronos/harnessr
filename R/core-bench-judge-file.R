@@ -801,7 +801,7 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
                                 ceiling = NULL) {
   validation_check_intact(record, "record")
   check_judge_config(judge_config)
-  if (!identical(record$config_hash, judge_config$hash)) {
+  if (!hash_same(judge_config$hash, record$config_hash)) {
     why <- attr(hr_judge_valid(record, judge_config), "reason")
     gr_abort(sprintf(paste0("`judge_config` is not the configuration the record was made for: ",
                             "%s. A record holds for one configuration, so rerun it with the ",

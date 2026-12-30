@@ -263,7 +263,7 @@ check_reference <- function(reference) {
   if (!inherits(reference, "hr_reference") || !is.environment(reference$.lock)) {
     gr_abort("`reference` must come from hr_reference().", class = "hr_bad_reference")
   }
-  if (!identical(reference_hash(reference), reference$hash)) {
+  if (!hash_same(reference_hash(reference), reference$hash)) {
     gr_abort(paste0("The reference was changed after hr_reference() built it, so its hash ",
                     "no longer matches its content. Build it again with hr_reference()."),
              class = "hr_bad_reference")

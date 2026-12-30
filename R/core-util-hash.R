@@ -61,6 +61,8 @@ with_plain_numbers <- function(expr) {
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
 #' and a classed value such as a date goes in as `as.character()` prints it.
+#' A 64-bit integer (class `integer64`) goes in with every digit, whether or
+#' not 'bit64' is loaded.
 #' A date-time goes in as its instant, in UTC, whatever its time zone or the
 #' session's. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
@@ -83,10 +85,59 @@ hr_hash <- function(x, exact = TRUE) {
   if (!isTRUE(exact) && !isFALSE(exact)) {
     gr_abort("`exact` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  s <- with_plain_numbers(paste(hash_parts(x, envid = env_name, exact = exact, mark = TRUE),
-                                collapse = "\u0001"))
-  if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))
-  digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
+  # Before the state below is set: `x` may itself be made with hr_hash().
+  force(x)
+  one <- function() {
+    s <- with_plain_numbers(paste(hash_parts(x, envid = env_name, exact = exact, mark = TRUE),
+                                  collapse = "\u0001"))
+    if (!requireNamespace("digest", quietly = TRUE)) return(hash_fallback(s))
+    digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
+  }
+  .hash_state$moved <- FALSE
+  h <- one()
+  if (exact && .hash_state$moved) hash_remember(h, one)
+  h
+}
+
+#' What hr_hash() keeps between calls. `form` is the serialisation in use: 0
+#' the present one, 1 the one before it, and 2 the one before it with an
+#' integer64 as R prints it when 'bit64' is not loaded. `moved` says that the
+#' value being hashed holds something an earlier form wrote otherwise. `was` has,
+#' by hash, the hashes of the same value in forms 1 and 2.
+#' @noRd
+.hash_state <- list2env(list(form = 0L, moved = FALSE, was = new.env(parent = emptyenv())),
+                        parent = emptyenv())
+
+#' Keep the hashes an earlier version gave the value whose hash is `h`, for
+#' hash_same(). `one()` makes the hash in the form in use. A hash within a
+#' value (a step's, in a chain) stands for its earlier one too.
+#' @noRd
+hash_remember <- function(h, one) {
+  if (!is.null(.hash_state$was[[h]])) return(invisible(NULL))
+  on.exit(.hash_state$form <- 0L)
+  was <- vapply(1:2, function(form) {
+    .hash_state$form <- form
+    # The earlier form may stop on a class it could not take apart.
+    tryCatch(one(), error = function(e) h)
+  }, "")
+  if (any(was != h)) assign(h, was, envir = .hash_state$was)
+  invisible(NULL)
+}
+
+#' The hashes an earlier version gave the value whose hash is `h`, as far as
+#' this session has made `h` itself; empty when it is the same.
+#' @noRd
+hash_earlier <- function(h) {
+  if (!is.character(h) || length(h) != 1L || is.na(h) || !nzchar(h)) return(character())
+  setdiff(.hash_state$was[[h]], h)
+}
+
+#' Whether two hashes, one made now and one that was stored, are of one value.
+#' The stored one may be from a version that wrote the value otherwise: it is
+#' accepted, or a saved reference or experiment would be refused as changed.
+#' @noRd
+hash_same <- function(a, b) {
+  identical(a, b) || (is_nonblank(a) && is_nonblank(b) && (b %in% hash_earlier(a) || a %in% hash_earlier(b)))
 }
 
 #' A deterministic serialisation that carries names at every depth.
@@ -159,7 +210,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # since deparse() writes any other character by the locale.
     return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(hash_code(fp_ascii_code(x)), collapse = "\n")))
   }
-  v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
+  v <- hash_escape(tryCatch(if (exact) hash_as_text(x) else as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
   if (!exact) {
     v <- tag(v)
@@ -183,6 +234,26 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
          hash_shape(x, tag),
          if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' as.character(), with every digit of an integer64: with 'bit64' loaded that is
+#' what as.character() gives, and without it the raw bits, rounded. In an
+#' earlier form a hash that is known by another goes in as that one.
+#' @noRd
+hash_as_text <- function(x) {
+  form <- .hash_state$form
+  if (inherits(x, "integer64")) {
+    .hash_state$moved <- TRUE
+    return(if (form == 2L) as.character(unclass(x)) else split_id_text(x))
+  }
+  if (is.character(x) && length(x) == 1L && length(.hash_state$was) && nchar(x, "bytes") %in% 64L) {
+    was <- .hash_state$was[[x]]
+    if (!is.null(was)) {
+      .hash_state$moved <- TRUE
+      if (form > 0L) x[] <- was[[form]]
+    }
+  }
+  as.character(x)
 }
 
 #' A date-time on the UTC clock. as.character() writes the clock time of the

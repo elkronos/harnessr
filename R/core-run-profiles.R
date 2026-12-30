@@ -130,7 +130,7 @@ profile_signed <- function(signoff, by) {
   s <- unclass(signoff)
   h <- s$hash
   s$hash <- NULL
-  if (!identical(hr_hash(s), h)) {
+  if (!hash_same(hr_hash(s), h)) {
     gr_abort("The sign-off changed after it was signed.", class = "gr_bad_setting")
   }
   if (!is.null(by)) {

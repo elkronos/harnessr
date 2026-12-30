@@ -508,7 +508,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
   if (confirmatory || !is.null(registration)) check_no_dev(bench)
   if (!is.null(registration) &&
-      !identical(attr(bench, "reference_hash"), registration$reference_hash)) {
+      !hash_same(attr(bench, "reference_hash"), registration$reference_hash)) {
     gr_abort(paste0("The benchmark did not score the reference the contrasts were registered ",
                     "against (its reference hash differs or is missing), so the ",
                     "registration does not apply to it."), class = "hr_registration_mismatch")

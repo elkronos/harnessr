@@ -191,3 +191,41 @@ test_that("hr_hash() gives code one hash whatever its place in a file, keep.sour
   expect_identical(hr_hash(cl), here)
   differ(cl, as.call(list(quote(f), "caf<U+00E9>", as.name("x"))))
 })
+
+test_that("hr_hash() gives a 64-bit integer one hash with 'bit64' loaded or not, and every digit of it", {
+  # What 'bit64' adds when it is loaded, found from the workspace.
+  with_bit64 <- function(expr) {
+    assign("as.character.integer64", function(x, ...) as.character(harnessr:::int64_text(x)), envir = globalenv())
+    on.exit(rm("as.character.integer64", envir = globalenv()))
+    force(expr)
+  }
+  x <- as_int64(c("1", "2", "3"))
+  h <- hr_hash(x)
+  expect_identical(with_bit64(hr_hash(x)), h)
+  expect_identical(with_bit64(hr_hash(list(a = x))), hr_hash(list(a = x)))
+  big <- c("1234567890123456789", "1234567890123456788")
+  differ(as_int64(big[1]), as_int64(big[2]))
+  differ(as_int64("3"), 3)
+  # An experiment begun without 'bit64' goes on with it, and one begun by the
+  # version that hashed the raw bits goes on too.
+  run <- function(arm, task, seed, run_dir) list(score = 1, spent_usd = 0)
+  tasks <- list(a = list(id = "a", n = x), b = list(id = "b", n = x))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  first <- hr_experiment(list(m = list(k = x)), tasks, run, dir, seeds = 1L)
+  expect_identical(nrow(with_bit64(hr_experiment(list(m = list(k = x)), tasks, run, dir, seeds = 1L))), nrow(first))
+  raw <- function(v) {
+    s <- paste(c("=<list:2>", "/id=character:a", paste0("/n=integer64:", paste(as.character(unclass(v)),
+                                                                                  collapse = "\u0002"))), collapse = "\u0001")
+    digest::digest(charToRaw(enc2utf8(s)), algo = "sha256", serialize = FALSE)
+  }
+  expect_true(harnessr:::hash_same(hr_hash(list(id = "a", n = x)), raw(x)))
+  expect_false(harnessr:::hash_same(hr_hash(list(id = "a", n = x)), raw(as_int64(c("1", "2", "4")))))
+  f <- file.path(dir, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  mf$task_hashes$a <- raw(x)
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), f)
+  expect_identical(nrow(hr_experiment(list(m = list(k = x)), tasks, run, dir, seeds = 1L)), nrow(first))
+  tasks$a$n <- as_int64(c("1", "2", "4"))
+  expect_error(hr_experiment(list(m = list(k = x)), tasks, run, dir, seeds = 1L), class = "hr_experiment_changed")
+})

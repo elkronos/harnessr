@@ -975,7 +975,7 @@ check_arms <- function(arms) {
   # An arm whose hash no longer matches was changed with `$<-` after it was
   # built, and its recorded hash would describe code that did not run.
   for (a in arms) {
-    if (!identical(attr(a, "shape", exact = TRUE), arm_shape(a))) {
+    if (!hash_same(arm_shape(a), attr(a, "shape", exact = TRUE))) {
       gr_abort(sprintf("Arm '%s' was changed after hr_arm() built it; build it again.", a$name),
                class = "hr_bad_arm")
     }
