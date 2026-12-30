@@ -82,3 +82,56 @@ test_that("hr_hash() is the same hash in every session for marked values", {
   expect_identical(hr_hash(list(a = NA_character_, b = 0.1 + 0.2, c = character(0))), "b764d4158ff16d7036f3a57e855fc2b7032e8662d6ef059ddd99e66c501888d9")
   expect_identical(hr_hash(list(a = 1, b = "x")), "b3fd7dc6a2430b1c04ea9130b7b95fada01f741dd5d6ba376a3c1dc2ce784eef")
 })
+
+test_that("hr_hash() tells apart values that differ deep in a list", {
+  nest <- function(x, n) {
+    for (i in seq_len(n)) x <- list(x)
+    x
+  }
+  differ(nest(1, 40), nest(2, 40))
+  differ(nest(1, 40), nest(1, 41))
+  differ(nest(1, 300), nest(2, 300))
+  # A list class whose `[[` gives the class back.
+  differ(package_version("1.2"), package_version("1.3"))
+  expect_identical(hr_hash(package_version("1.2")), hr_hash(package_version("1.2")))
+  differ(nest(list(1, a = 2), 900), nest(list(2, a = 1), 900))
+  differ(nest(list(NULL, "x"), 40), nest(list("x", NULL), 40))
+  expect_identical(hr_hash(nest(1, 40), exact = FALSE), hr_hash(nest(2, 40), exact = FALSE))
+})
+
+test_that("hr_hash() tells apart S4 objects and environments", {
+  where <- new.env()
+  methods::setClass("HrHashP", methods::representation(x = "numeric"), where = where)
+  methods::setClass("HrHashN", contains = "numeric", methods::representation(u = "character"), where = where)
+  on.exit(for (cl in c("HrHashP", "HrHashN")) methods::removeClass(cl, where = where))
+  p <- function(x) methods::new(methods::getClass("HrHashP", where = where), x = x)
+  n <- function(x, u) methods::new(methods::getClass("HrHashN", where = where), x, u = u)
+  differ(p(1), p(2))
+  expect_identical(hr_hash(p(1)), hr_hash(p(1)))
+  differ(n(1, "a"), n(1, "b"))
+  differ(n(1, "a"), n(2, "a"))
+  a <- list2env(list(a = 1))
+  b <- list2env(list(a = 2))
+  differ(a, b)
+  # By what they hold, so the same value has the same hash.
+  expect_identical(hr_hash(a), hr_hash(list2env(list(a = 1))))
+  differ(new.env(), a)
+  differ(globalenv(), baseenv())
+  # One that holds itself, or a function made in it, ends.
+  ring <- function(v) {
+    e <- list2env(list(a = v))
+    e$self <- e
+    e$f <- eval(quote(function() a), e)
+    e
+  }
+  differ(ring(1), ring(2))
+  expect_identical(hr_hash(ring(1)), hr_hash(ring(1)))
+  # No code runs to read one.
+  ran <- 0L
+  b <- new.env()
+  makeActiveBinding("now", function() ran <<- ran + 1L, b)
+  expect_match(hr_hash(b), "^[0-9a-f]{64}$")
+  expect_identical(ran, 0L)
+  delayedAssign("late", stop("no value"), assign.env = b)
+  expect_match(hr_hash(b), "^[0-9a-f]{64}$")
+})

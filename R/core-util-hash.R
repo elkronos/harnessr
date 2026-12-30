@@ -47,7 +47,7 @@ with_plain_numbers <- function(expr) {
 #' Values that differ hash apart. A missing string is not the text `"NA"`, a
 #' double is written in full where 15 digits do not give it back, an empty
 #' vector is not an empty string, and names, dimensions and factor levels all
-#' count. Each of these is written in a form that no other value can spell,
+#' count, and so do the slots of an S4 object. Each of these is written in a form that no other value can spell,
 #' and a value that needed none of them hashes as it did before, so keys made
 #' by an earlier version are still found. `exact = FALSE` gives the earlier
 #' serialisation, in which those pairs shared a hash: use it only to
@@ -55,7 +55,12 @@ with_plain_numbers <- function(expr) {
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
 #' and a classed value such as a date-time goes in as `as.character()`
-#' prints it. Numbers are written the same whatever `options(OutDec)` and
+#' prints it. An environment goes in by its name when it has one (the global
+#' environment, a package), and otherwise by what it holds; a binding that
+#' would run code to be read, and one that cannot be read, go in as the
+#' name alone. A function goes in with the name of its environment, or its
+#' address when that has no name, so that hash holds for one session. An
+#' external pointer goes in as its class alone. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
 #' valid UTF-8 is read as UTF-8. The code of a function goes in as
 #' `deparse()` writes it, which depends on the locale when the code holds
@@ -106,28 +111,26 @@ hr_hash <- function(x, exact = TRUE) {
 #' another, and a value that hits none of the cases serialises as before.
 #' gr_hash() is frozen and passes `exact = FALSE`.
 #'
+#' `seen` keeps the environments read so far, since one can hold itself.
+#'
 #' `mark` puts each string through hash_text() before it is joined to
 #' others, so a C locale gives the hash a UTF-8 one does. gr_hash() hashes
 #' the encoding labels too, so it leaves this off.
 #' @noRd
 hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact = TRUE,
-                       mark = FALSE) {
+                       mark = FALSE, seen = new.env(parent = emptyenv())) {
   tag <- if (mark) hash_text else identity
-  if (depth > 32L) return(paste0(prefix, "=<depth>"))
+  if (depth > 32L) {
+    if (!exact) return(paste0(prefix, "=<depth>"))
+    return(hash_deep(x, prefix, envid, mark, seen))
+  }
   if (is.null(x)) return(paste0(prefix, "=<null>"))
-  if (is.list(x)) {
-    if (!length(x)) return(paste0(prefix, "=<empty:", class(x)[1], ">"))
-    nms <- names(x)
-    if (is.null(nms)) nms <- rep("", length(x))
-    nms <- hash_escape(nms)
-    if (exact) nms <- hash_list_names(nms)
-    nms <- tag(nms)
-    return(c(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
-             unlist(lapply(seq_along(x), function(i) {
-               hash_parts(x[[i]],
-                          paste0(prefix, "/", if (nzchar(nms[i])) nms[i] else i),
-                          depth + 1L, envid, exact, mark)
-             }), use.names = FALSE)))
+  if (is.list(x) && !length(x) && !(exact && isS4(x))) return(paste0(prefix, "=<empty:", class(x)[1], ">"))
+  held <- hash_open(x, prefix, exact, tag, seen)
+  if (!is.null(held)) {
+    return(c(held$head, unlist(lapply(seq_along(held$kids), function(i) {
+      hash_parts(held$kids[[i]], held$prefix[i], depth + 1L, envid, exact, mark, seen)
+    }), use.names = FALSE)))
   }
   if (is.function(x)) {
     # as.character() cannot turn a function into text, so every function used
@@ -139,7 +142,8 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # named environment (the global one, a package) goes in by name, so a key
     # built from one is the same in every session; any other by identity.
     return(paste0(prefix, "=function:", paste(deparse(x), collapse = "\n"),
-                  "@", envid(environment(x))))
+                  "@", if (is.na(at <- hash_seen(environment(x), seen))) envid(environment(x))
+                       else paste0("\u0003v", at)))
   }
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
@@ -165,6 +169,95 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
          hash_shape(x, tag),
          if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' What a list, or under `exact` an S4 object or an environment, holds, for
+#' hash_parts(): `head`, the line that opens it, `kids`, its elements, and `prefix`, the place of
+#' each. NULL for a value that holds no others. `deep` reads the elements of a
+#' list without its class: a class whose `[[` gives back the class again (a
+#' package version) would never come to an end.
+#' @noRd
+hash_open <- function(x, prefix, exact, tag, seen, deep = FALSE) {
+  if (exact && isS4(x) && !is.function(x) && typeof(x) != "environment") {
+    return(list(head = paste0(prefix, "=<S4:", class(x)[1], ">"), kids = list(hash_slots(x)),
+                prefix = paste0(prefix, "/\u0003s")))
+  }
+  if (exact && is.environment(x)) {
+    head <- paste0(prefix, "=", class(x)[1], ":")
+    at <- hash_seen(x, seen)
+    if (nzchar(environmentName(x))) return(list(head = paste0(head, tag(hash_escape(environmentName(x))))))
+    if (!is.na(at)) return(list(head = paste0(head, "\u0003v", at)))
+    seen$envs <- c(seen$envs, list(x))
+    return(list(head = paste0(head, "\u0003e"), kids = list(hash_bindings(x)),
+                prefix = paste0(prefix, "/\u0003e")))
+  }
+  if (!is.list(x) || !length(x)) return(NULL)
+  nms <- names(x)
+  if (is.null(nms)) nms <- rep("", length(x))
+  nms <- hash_escape(nms)
+  if (exact) nms <- hash_list_names(nms)
+  nms <- tag(nms)
+  at <- if (deep) .subset2 else `[[`
+  list(head = sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
+       kids = lapply(seq_along(x), function(i) at(x, i)),
+       prefix = paste0(prefix, "/", ifelse(nzchar(nms), nms, seq_along(x))))
+}
+
+#' hash_parts() for what lies more than 32 levels down, in the same form. It
+#' keeps its own list of what is left to read in place of a call for each
+#' level, since R runs out of stack before 200 of those.
+#' @noRd
+hash_deep <- function(x, prefix, envid, mark, seen) {
+  tag <- if (mark) hash_text else identity
+  out <- list()
+  left <- list(list(x, prefix))
+  while (length(left)) {
+    item <- left[[length(left)]]
+    left[[length(left)]] <- NULL
+    held <- hash_open(item[[1L]], item[[2L]], TRUE, tag, seen, deep = TRUE)
+    out[[length(out) + 1L]] <- if (is.null(held)) {
+      hash_parts(item[[1L]], item[[2L]], 0L, envid, TRUE, mark, seen)
+    } else held$head
+    # The first element last, so it is read next.
+    for (i in rev(seq_along(held$kids))) {
+      left[[length(left) + 1L]] <- list(held$kids[[i]], held$prefix[i])
+    }
+  }
+  unlist(out, use.names = FALSE)
+}
+
+#' The place of an environment among those read so far, NA for a new one.
+#' @noRd
+hash_seen <- function(env, seen) {
+  at <- which(vapply(seen$envs, identical, logical(1), env))
+  if (length(at)) at[1L] else NA_integer_
+}
+
+#' What an environment holds, by name in byte order. An active binding is not
+#' read, since that runs its code, and neither is the class definition that
+#' each object of a reference class carries.
+#' @noRd
+hash_bindings <- function(env) {
+  nms <- fp_sort(setdiff(ls(env, all.names = TRUE, sorted = FALSE), ".refClassDef"))
+  lapply(stats::setNames(nms, nms), function(nm) {
+    if (bindingIsActive(as.name(nm), env)) return(as.name("active"))
+    suppressWarnings(tryCatch(get(nm, envir = env, inherits = FALSE),
+                              error = function(e) as.name("unread")))
+  })
+}
+
+#' The slots of an S4 object by name, in byte order, and under "" the plain
+#' value it extends, when it extends one.
+#' @noRd
+hash_slots <- function(x) {
+  slots <- attributes(x)
+  slots$class <- NULL
+  slots <- slots[fp_sort(names(slots))]
+  # Attributes come off a pointer in place, so it is left alone.
+  if (typeof(x) %in% c("S4", "externalptr", "weakref")) return(slots)
+  plain <- asS4(x, FALSE)
+  attributes(plain) <- NULL
+  c(slots, list(plain))
 }
 
 #' Text as UTF-8, labelled, whatever locale the session is in.
