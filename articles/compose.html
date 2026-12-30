@@ -561,8 +561,10 @@ model, runs the tests on the draft, and asks the model once to fix a
 draft that failed. <code><a href="../reference/hr_step_command.html">hr_step_command()</a></code> (see
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>) runs the tests: it runs one program
 you name and reads its result as <code>"passed"</code> or
-<code>"failed"</code>. You write each step and their order: harnessr has
-no multi-agent orchestration, and no model picks the next step.</p>
+<code>"failed"</code>. You write each step and their order: no model
+picks the next step, and a chain does not start agents that work
+together. To run several coding agents at once, see “Several tasks at
+once” in <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
 <p>The chain has two checks:</p>
 <ul>
 <li>A visible check runs after the draft. The revise step reads its

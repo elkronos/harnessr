@@ -105,6 +105,8 @@
 <ul><li>Tests run offline. Use <code><a href="reference/hr_mock_client.html">hr_mock_client()</a></code>; never call a real model from a test.</li>
 <li>Never print a secret. Command steps hide credential variables from child processes; keep it that way.</li>
 <li>A run that spends money has caps by default: <code><a href="reference/hr_governor.html">hr_governor()</a></code> or a run configuration from <code><a href="reference/hr_config.html">hr_config()</a></code>, whose caps are on by default. A person may switch a cap off on purpose, with an explicit argument; no profile, overlay, model or default may do it for them, and a run with a cap off says so in run.json and its report. Tests still never spend money.</li>
+<li>
+<code><a href="reference/ag_swarm.html">ag_swarm()</a></code> requires a finite budget for the whole swarm, on top of each run’s caps. An experiment arm that makes several runs of a task (<code><a href="reference/ag_edits_arm.html">ag_edits_arm()</a></code>, <code><a href="reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>) holds them all together to one configuration’s caps. A model that divides a task (<code><a href="reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>) cannot raise them, or go above the number of agents a person set.</li>
 <li>Safety settings marked tighten-only may be made stricter by an automated run, never looser.</li>
 </ul></div>
 <div class="section level2">

@@ -665,12 +665,14 @@ same table, trace and cost:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_screen.html">gr_screen</a></span><span class="op">(</span><span class="va">recs</span>, <span class="va">protocol</span>, screen_on <span class="op">=</span> <span class="st">"abstracts"</span>, concurrent <span class="op">=</span> <span class="fl">8</span>,</span>
 <span>                   store <span class="op">=</span> <span class="st">"screening-store"</span><span class="op">)</span></span></code></pre></div>
-<p>It needs the packages future and future.apply. Requests go out in
-groups of up to 10 times <code>concurrent</code>, and only when the
-whole group fits inside the run’s limits; near a limit it goes back to
-one at a time. A request to stop waits for the group in flight, and an
-interrupted group is paid for without its answers. Providers limit
-requests per minute, so raise the number in steps.</p>
+<p>It needs the packages future and future.apply. Use future 1.40.0 or
+later: with an older one, Ctrl+C can be taken for the failure of one
+request, and the run goes on. Requests go out in groups of up to 10
+times <code>concurrent</code>, and only when the whole group fits inside
+the run’s limits; near a limit it goes back to one at a time. A request
+to stop waits for the group in flight, and an interrupted group is paid
+for without its answers. Providers limit requests per minute, so raise
+the number in steps.</p>
 </div>
 <div class="section level3">
 <h3 id="knowing-how-good-the-screening-is">Knowing how good the screening is<a class="anchor" aria-label="anchor" href="#knowing-how-good-the-screening-is"></a>
@@ -2360,8 +2362,8 @@ its own:</p>
 <code class="sourceCode R"><span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_audit_report.html">gr_audit_report</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, screening <span class="op">=</span> <span class="va">screened</span>,</span>
 <span>                        extraction <span class="op">=</span> <span class="va">table</span>, open <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"UTC&lt;/td&gt;"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">page</span><span class="op">)</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-29 20:30:19 UTC&lt;/td&gt;&lt;td&gt;0.9.0.9001&lt;/td&gt;&lt;/tr&gt;" </span></span>
-<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-29 20:30:21 UTC&lt;/td&gt;&lt;td&gt;0.9.0.9001&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "&lt;tr&gt;&lt;td&gt;screening&lt;/td&gt;&lt;td&gt;2026-12-30 00:24:54 UTC&lt;/td&gt;&lt;td&gt;0.9.0.9001&lt;/td&gt;&lt;/tr&gt;" </span></span>
+<span><span class="co">#&gt; [2] "&lt;tr&gt;&lt;td&gt;extraction&lt;/td&gt;&lt;td&gt;2026-12-30 00:24:56 UTC&lt;/td&gt;&lt;td&gt;0.9.0.9001&lt;/td&gt;&lt;/tr&gt;"</span></span></code></pre></div>
 <p>The report puts the failures near the top and counts them there:
 unverified quotes, documents that could not be read, screening calls
 that failed or came back in the wrong form, and citations pointing at

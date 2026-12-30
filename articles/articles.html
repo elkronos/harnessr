@@ -415,8 +415,11 @@ stopping a run (<code><a href="../reference/hr_request_stop.html">hr_request_sto
 it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>), replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>),
 the run folder and its report (<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did
 not pass, reading one finished run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a
-folder of them (<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), and the container a
-real-model run needs (<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
+folder of them (<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), several agents at once and
+whether their patches work together (<code><a href="../reference/ag_swarm.html">ag_swarm()</a></code>,
+<code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code>), notes from earlier runs
+(<code><a href="../reference/ag_notes.html">ag_notes()</a></code>), and the container a real-model run needs
+(<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
 <p><strong>How the coding agent works</strong>,
 <code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>. One run followed from start to
 end, with a diagram of each stage: making the sandbox, one tool call,
@@ -446,7 +449,9 @@ a script (<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code>
 run it (<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code>), comparing settings over
 tasks and seeds and at equal spend (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), an arm that adjusts what the agent
-is told to each task (<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>), task sets and tasks
+is told to each task (<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>), an arm in which
+several agents share a task (<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>), divided by
+you or by a model (<code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>), task sets and tasks
 mined from a package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
 <code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>), calibration
 (<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code>), and the path from runs to a change:

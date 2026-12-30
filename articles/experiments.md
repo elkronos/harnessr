@@ -75,7 +75,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmp4apHus/exp-6f307b3ff1bc
+#> <hr_experiment> 180 run(s) in /tmp/RtmpDrsIkM/exp-75d26d69fa2c
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -439,6 +439,100 @@ hold for all the arm’s runs and the editor’s requests together, so at
 most it spends what the plain arm may. `edits.json` in the run folder
 says what each edit was and why it was kept or dropped.
 
+## A swarm as an arm
+
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
+makes an arm in which several agents share a task, to measure whether
+that beats one agent. You divide the task into parts. Each part goes to
+a separate agent that starts from the same commit, and the agents do not
+talk to each other. Their patches are merged, and the task’s own tests
+judge the result. Whether this helps has not been measured here.
+
+Give the parts by task id. A part is a prompt, or a prompt with a test
+of its own:
+
+``` r
+
+parts <- list(`fix-and-document` = list(
+  fix = list(prompt = "Fix f() for negative input.", test = c("Rscript", "check-f.R"),
+             test_parse = "exit"),
+  document = "Document the return value of g()."))
+swarm <- ag_swarm_arm(ref, parts)
+swarm
+#> <ag_swarm_arm> automated profile, 1 task(s) in 2 parts
+#>   the whole arm is held to 3 US dollars and 120 calls a task
+```
+
+Every task of the experiment needs its parts in the list, or the
+experiment stops before its first run. `parts` can also be a function
+that takes the task and returns its parts. The rest is as for any arm:
+
+``` r
+
+ex <- hr_experiment(list(one = ref, one_rerun = ref, swarm = ag_swarm_arm(ref, parts)),
+                    tasks, runner, "runs/swarm", seeds = 1:5, max_usd = 60, run_usd = 3,
+                    reruns = "one_rerun")
+hr_experiment_report(ex, "one", rerun = "one_rerun")
+```
+
+Three rules keep the comparison fair:
+
+- The caps of the configuration hold for the whole swarm. Each part gets
+  an equal share of what is left, and what it does not use passes on.
+- A part never sees the hidden tests, and a part without a test of its
+  own is not given the task’s: that can fail until the other parts are
+  done.
+- The task’s tests alone decide the score. A part that failed, or whose
+  patch conflicts with an earlier one, is left out and recorded.
+
+These columns of `as.data.frame(ex)` say what happened. `swarm.json` in
+the run folder has the outcome of each part.
+
+| Column | Meaning |
+|----|----|
+| `swarm_parts`, `swarm_started`, `swarm_finished` | How many parts there were, made a model call, and ended `"passed"` or `"submitted"` |
+| `swarm_merged`, `swarm_left_out` | How many patches went in, and the parts whose patch conflicted |
+| `swarm_longest_s` | The seconds the longest part took |
+| `swarm_note` | Why a part could not start, such as a cap whose share was too small, or why a plan was refused |
+| `swarm_plan`, `swarm_plan_usd` | With a planner: `"divided"`, `"one"` or `"refused"`, and what its request cost |
+
+Read `swarm_started` before the scores. A low cap divided among several
+parts can be too small for any of them to begin, which says nothing
+about swarms. The parts run one after another, so compare
+`swarm_longest_s`, not `seconds`, with one agent’s time: with a worker
+for each part, that is the least the parts could take.
+
+### Let a model divide the task
+
+A model can decide instead of you. Give an
+[`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
+as the parts, with the most agents a task may have:
+
+``` r
+
+planned <- ag_swarm_arm(ref, ag_swarm_planner(max_agents = 4))
+planned
+#> <ag_swarm_arm> automated profile, divided by the model that runs the task among up to 4 agents
+#>   the whole arm is held to 3 US dollars and 120 calls a task
+```
+
+For each task the planner makes one request. It reads the task and the
+names of the files, then chooses one agent or several, and says what
+each does. Each agent is told its own part, what the others do and the
+whole task.
+
+You keep the limits. The planner’s request and all the agents share the
+caps of the configuration. A plan with more agents than you allow, or
+one that cannot be read, is refused, and one agent does the whole task.
+The planner cannot give an agent a test, a tool, a setting or a budget.
+
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+takes the same planner for work of your own: see “Several tasks at once”
+in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+To see whether the model divides tasks well, compare three arms: one
+agent, your own parts, and the planner’s.
+
 ## Task sets
 
 A task set is a frozen list of task specifications that experiments are
@@ -603,7 +697,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmp4apHus/cal-6f3021ff0662
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpDrsIkM/cal-75d297ca85c
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -726,7 +820,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-29T20:27:59.424Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-30T00:22:43.512Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate

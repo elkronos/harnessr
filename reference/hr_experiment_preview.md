@@ -81,7 +81,9 @@ or else the arm's own cap (`budget.max_usd`) when the arm is an
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 or is held as a whole to the configuration in its `config` field, as
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
-is. It is always shown. When a run has no limit in dollars it is `Inf`,
+and
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
+are. It is always shown. When a run has no limit in dollars it is `Inf`,
 and the preview says so. `max_usd`, the budget of the whole experiment,
 is set beside it and not mixed into it.
 

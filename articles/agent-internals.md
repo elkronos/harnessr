@@ -105,7 +105,7 @@ res
 #>   6 steps, 6 model calls, 0.00 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 9 lines
-#>   folder: /tmp/RtmpeuqNeU/run-4e1c7c86f942
+#>   folder: /tmp/Rtmpl529DV/run-504b71945d1a
 ```
 
 Six requests to the model and two rounds of tests. The stages below
@@ -553,6 +553,9 @@ comment that says what it does.
 | Caps | `core-registry-governor.R` | [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md) |
 | Settings | `core-run-config.R` | [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) |
 | The report | `agent-report.R` | [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md) |
+| Notes kept between runs | `agent-notes.R` | [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md), [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md), [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md) |
+| Several agents at once | `agent-swarm-tool.R` | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md), [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md) |
+| Several agents on one task, for an experiment | `agent-swarm.R`, `agent-swarm-plan.R` | [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md), [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md) |
 
 The loop, the sandboxes, the context strategies, the verifiers and the
 tools are all looked up by name in a registry, so you can add one of

@@ -164,7 +164,7 @@ random, so the reference and its rerun differ by noise alone and
 <span><span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"exp-"</span><span class="op">)</span></span>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">tasks</span>, <span class="va">runner</span>, <span class="va">dir</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, reruns <span class="op">=</span> <span class="st">"reference_rerun"</span><span class="op">)</span></span>
 <span><span class="va">ex</span></span>
-<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/Rtmp4apHus/exp-6f307b3ff1bc</span></span>
+<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpDrsIkM/exp-75d26d69fa2c</span></span>
 <span><span class="co">#&gt;   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars</span></span>
 <span><span class="co">#&gt;   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars</span></span></code></pre></div>
@@ -495,6 +495,125 @@ together, so at most it spends what the plain arm may.
 why it was kept or dropped.</p>
 </div>
 <div class="section level2">
+<h2 id="swarm-arm">A swarm as an arm<a class="anchor" aria-label="anchor" href="#swarm-arm"></a>
+</h2>
+<p><code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> makes an arm in which several agents
+share a task, to measure whether that beats one agent. You divide the
+task into parts. Each part goes to a separate agent that starts from the
+same commit, and the agents do not talk to each other. Their patches are
+merged, and the task’s own tests judge the result. Whether this helps
+has not been measured here.</p>
+<p>Give the parts by task id. A part is a prompt, or a prompt with a
+test of its own:</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`fix-and-document` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  fix <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>prompt <span class="op">=</span> <span class="st">"Fix f() for negative input."</span>, test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Rscript"</span>, <span class="st">"check-f.R"</span><span class="op">)</span>,</span>
+<span>             test_parse <span class="op">=</span> <span class="st">"exit"</span><span class="op">)</span>,</span>
+<span>  document <span class="op">=</span> <span class="st">"Document the return value of g()."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">swarm</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_arm.html">ag_swarm_arm</a></span><span class="op">(</span><span class="va">ref</span>, <span class="va">parts</span><span class="op">)</span></span>
+<span><span class="va">swarm</span></span>
+<span><span class="co">#&gt; &lt;ag_swarm_arm&gt; automated profile, 1 task(s) in 2 parts</span></span>
+<span><span class="co">#&gt;   the whole arm is held to 3 US dollars and 120 calls a task</span></span></code></pre></div>
+<p>Every task of the experiment needs its parts in the list, or the
+experiment stops before its first run. <code>parts</code> can also be a
+function that takes the task and returns its parts. The rest is as for
+any arm:</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>one <span class="op">=</span> <span class="va">ref</span>, one_rerun <span class="op">=</span> <span class="va">ref</span>, swarm <span class="op">=</span> <span class="fu"><a href="../reference/ag_swarm_arm.html">ag_swarm_arm</a></span><span class="op">(</span><span class="va">ref</span>, <span class="va">parts</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                    <span class="va">tasks</span>, <span class="va">runner</span>, <span class="st">"runs/swarm"</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">60</span>, run_usd <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>                    reruns <span class="op">=</span> <span class="st">"one_rerun"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_experiment_report.html">hr_experiment_report</a></span><span class="op">(</span><span class="va">ex</span>, <span class="st">"one"</span>, rerun <span class="op">=</span> <span class="st">"one_rerun"</span><span class="op">)</span></span></code></pre></div>
+<p>Three rules keep the comparison fair:</p>
+<ul>
+<li>The caps of the configuration hold for the whole swarm. Each part
+gets an equal share of what is left, and what it does not use passes
+on.</li>
+<li>A part never sees the hidden tests, and a part without a test of its
+own is not given the task’s: that can fail until the other parts are
+done.</li>
+<li>The task’s tests alone decide the score. A part that failed, or
+whose patch conflicts with an earlier one, is left out and
+recorded.</li>
+</ul>
+<p>These columns of <code>as.data.frame(ex)</code> say what happened.
+<code>swarm.json</code> in the run folder has the outcome of each
+part.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Column</th>
+<th>Meaning</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>swarm_parts</code>, <code>swarm_started</code>,
+<code>swarm_finished</code>
+</td>
+<td>How many parts there were, made a model call, and ended
+<code>"passed"</code> or <code>"submitted"</code>
+</td>
+</tr>
+<tr class="even">
+<td>
+<code>swarm_merged</code>, <code>swarm_left_out</code>
+</td>
+<td>How many patches went in, and the parts whose patch conflicted</td>
+</tr>
+<tr class="odd">
+<td><code>swarm_longest_s</code></td>
+<td>The seconds the longest part took</td>
+</tr>
+<tr class="even">
+<td><code>swarm_note</code></td>
+<td>Why a part could not start, such as a cap whose share was too small,
+or why a plan was refused</td>
+</tr>
+<tr class="odd">
+<td>
+<code>swarm_plan</code>, <code>swarm_plan_usd</code>
+</td>
+<td>With a planner: <code>"divided"</code>, <code>"one"</code> or
+<code>"refused"</code>, and what its request cost</td>
+</tr>
+</tbody>
+</table>
+<p>Read <code>swarm_started</code> before the scores. A low cap divided
+among several parts can be too small for any of them to begin, which
+says nothing about swarms. The parts run one after another, so compare
+<code>swarm_longest_s</code>, not <code>seconds</code>, with one agent’s
+time: with a worker for each part, that is the least the parts could
+take.</p>
+<div class="section level3">
+<h3 id="swarm-planner">Let a model divide the task<a class="anchor" aria-label="anchor" href="#swarm-planner"></a>
+</h3>
+<p>A model can decide instead of you. Give an
+<code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code> as the parts, with the most agents a
+task may have:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">planned</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_arm.html">ag_swarm_arm</a></span><span class="op">(</span><span class="va">ref</span>, <span class="fu"><a href="../reference/ag_swarm_planner.html">ag_swarm_planner</a></span><span class="op">(</span>max_agents <span class="op">=</span> <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">planned</span></span>
+<span><span class="co">#&gt; &lt;ag_swarm_arm&gt; automated profile, divided by the model that runs the task among up to 4 agents</span></span>
+<span><span class="co">#&gt;   the whole arm is held to 3 US dollars and 120 calls a task</span></span></code></pre></div>
+<p>For each task the planner makes one request. It reads the task and
+the names of the files, then chooses one agent or several, and says what
+each does. Each agent is told its own part, what the others do and the
+whole task.</p>
+<p>You keep the limits. The planner’s request and all the agents share
+the caps of the configuration. A plan with more agents than you allow,
+or one that cannot be read, is refused, and one agent does the whole
+task. The planner cannot give an agent a test, a tool, a setting or a
+budget.</p>
+<p><code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> takes the same planner for work of your own:
+see “Several tasks at once” in <code><a href="../articles/agent.html">vignette("agent")</a></code>. To see
+whether the model divides tasks well, compare three arms: one agent,
+your own parts, and the planner’s.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="task-sets">Task sets<a class="anchor" aria-label="anchor" href="#task-sets"></a>
 </h2>
 <p>A task set is a frozen list of task specifications that experiments
@@ -505,7 +624,7 @@ its content, so a changed prompt, test or file gives a new version.
 matches its version (<code>ag_task_set_changed</code>), and
 <code><a href="../reference/ag_task_set.html">ag_task_set_tasks()</a></code> turns the specifications into
 tasks.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">set</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set.html">ag_task_set</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  id <span class="op">=</span> <span class="st">"add-one"</span>, prompt <span class="op">=</span> <span class="st">"Make f() add one."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>,</span>
 <span>  files <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"R/a.R"</span> <span class="op">=</span> <span class="st">"f &lt;- function(x) x\n"</span>,</span>
@@ -525,7 +644,7 @@ sentence matched word for word (<code>"exact_wording"</code>): such a
 task lowers a pass rate without measuring whether the change works, and
 <code><a href="../reference/hr_findings.html">hr_findings()</a></code> reports tagged tasks apart.</p>
 <p>A toy set of six tasks ships with the package:</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_task_set.html">ag_task_set_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"agent-tasks"</span>, <span class="st">"toy.json"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;ag_task_set&gt; toy, version 93dbf18bfc82, 6 task(s)</span></span>
 <span><span class="co">#&gt;   fix-mean                 The tests of mean2() fail. Find out why and fix the function</span></span>
@@ -545,7 +664,7 @@ dropped each of the others. A task whose test run takes longer than a
 run allows (<code>run_timeout</code>, 300 seconds by default, the
 reference <code>tools.timeout_s</code>) is dropped too, since no run
 could pass it. Both read your repository and change nothing in it.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">mined</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_mine_tasks.html">ag_mine_tasks</a></span><span class="op">(</span><span class="st">"."</span>, <span class="st">"mine"</span>, max_tasks <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
 <span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set_verify.html">ag_task_set_verify</a></span><span class="op">(</span><span class="va">mined</span>, <span class="st">"."</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span>
 <span><span class="va">kept</span><span class="op">$</span><span class="va">verification</span></span>
@@ -565,7 +684,7 @@ change its prompt, since they are not checked against the code; a person
 reads them. Hidden tests too long for the model’s window are cut, and
 <code>tests_cut</code> marks those rows: a review of cut tests that
 found nothing is not a clean review.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set_review.html">ag_task_set_review</a></span><span class="op">(</span><span class="va">kept</span>, <span class="st">"."</span>, apply <span class="op">=</span> <span class="st">"state"</span>,</span>
 <span>                        client <span class="op">=</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"claude-haiku-5-5"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">r</span></span>
@@ -624,7 +743,7 @@ need <code>min_runs</code> seeds, 3 by default, as many as the default
 will be “descriptive only” and every value kept.</p>
 <p>Offline, with the scripted client from above and a small base budget
 so the runs fit <code>max_usd</code>:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_calibrate.html">ag_calibrate</a></span><span class="op">(</span><span class="va">client_for</span>, <span class="st">"mock-model"</span>, <span class="va">agent_tasks</span>,</span>
 <span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>repair.rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>, dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"cal-"</span><span class="op">)</span>,</span>
 <span>                    max_usd <span class="op">=</span> <span class="fl">1</span>, base <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, budget.max_usd <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span>,</span>
@@ -634,7 +753,7 @@ so the runs fit <code>max_usd</code>:</p>
 <span><span class="co">#&gt; comparison will be descriptive only, so this calibration can estimate but</span></span>
 <span><span class="co">#&gt; cannot propose a change. Give 3 seeds or more, or lower `min_runs`.</span></span>
 <span><span class="va">cal</span></span>
-<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/Rtmp4apHus/cal-6f3021ff0662</span></span>
+<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpDrsIkM/cal-75d297ca85c</span></span>
 <span><span class="co">#&gt;   repair.rounds                3 -&gt; keep  (too few seeds to tell: keep)</span></span>
 <span><span class="co">#&gt;   Nothing was changed; see proposals.json.</span></span></code></pre></div>
 <p>Two seeds are fewer than <code>min_runs</code>, so the calibration
@@ -643,7 +762,7 @@ propose. When no arm is detected better, read <code>cap_hit</code> and
 <code>failure_kind</code> of the runs in the calibration’s folder before
 you widen the grid: a base budget that is too small shows as
 <code>cap:max_usd</code> in every arm. With a real model:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">set</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task_set.html">ag_task_set_read</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"agent-tasks"</span>, <span class="st">"toy.json"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_calibrate.html">ag_calibrate</a></span><span class="op">(</span><span class="va">client</span>, <span class="st">"claude-sonnet-5-5"</span>, <span class="va">set</span>,</span>
 <span>                    grid <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>tools.catalog <span class="op">=</span> <span class="st">"bash_only"</span>, repair.rounds <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -678,7 +797,7 @@ its folder and says per arm what the runs show: runs scored and passed,
 the pass rate, budget stops, errors, cost, the tasks that passed under
 one seed and failed under another, and the tasks no arm passed. It
 writes nothing.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_findings.html">hr_findings</a></span><span class="op">(</span><span class="va">ex</span><span class="op">)</span></span>
 <span><span class="va">f</span><span class="op">$</span><span class="va">arms</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"scored"</span>, <span class="st">"passed"</span>, <span class="st">"pass_rate"</span>, <span class="st">"mean_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;               arm scored passed pass_rate mean_usd</span></span>
@@ -709,7 +828,7 @@ tokens went.</li>
 <code><a href="../reference/ag_audit.html">ag_audit()</a></code> on the same folder: leaked credentials and
 followed canaries (see <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>).</li>
 </ol>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_findings.html">hr_findings</a></span><span class="op">(</span><span class="va">agent_ex</span><span class="op">)</span><span class="op">$</span><span class="va">failures</span></span>
 <span><span class="co">#&gt;        arm         failure_kind Freq</span></span>
 <span><span class="co">#&gt; 1 repair-0 tests_failed:visible    2</span></span></code></pre></div>
@@ -732,7 +851,7 @@ the tasks the change was found on, and the most its test may spend. The
 proposal is hashed and time-stamped. <code><a href="../reference/hr_contrast.html">hr_contrast()</a></code> asks by
 default that the new arm also cost less per run
 (<code>cost_test = TRUE</code>).</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_propose.html">hr_propose</a></span><span class="op">(</span><span class="st">"cheaper"</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"cheaper"</span>, <span class="st">"reference"</span>, margin <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span>,</span>
 <span>                change <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>context.strategy <span class="op">=</span> <span class="st">"clear_then_summary"</span><span class="op">)</span>,</span>
 <span>                hypothesis <span class="op">=</span> <span class="st">"Summaries cost less a run and pass within 15 points."</span>,</span>
@@ -740,7 +859,7 @@ default that the new arm also cost less per run
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt; &lt;hr_proposal&gt; cheaper: cheaper vs reference, margin 0.15, and cheaper</span></span>
 <span><span class="co">#&gt;   Summaries cost less a run and pass within 15 points.</span></span>
-<span><span class="co">#&gt;   registered 2026-12-29T20:27:59.424Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
+<span><span class="co">#&gt;   registered 2026-12-30T00:22:43.512Z, at most 5 US dollars, 12 search task(s) held out</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gate">The gate<a class="anchor" aria-label="anchor" href="#gate"></a>
@@ -834,7 +953,7 @@ time instead of 2.5%. <code><a href="../reference/hr_gate.html">?hr_gate</a></co
 rates.</p>
 <p>The held-out runs here are a table of 30 tasks the search never
 used:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">4</span><span class="op">)</span></span>
 <span><span class="va">p_task</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">30</span>, <span class="fl">0.5</span>, <span class="fl">0.95</span><span class="op">)</span></span>
 <span><span class="va">held</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reference"</span>, <span class="st">"cheaper"</span><span class="op">)</span>, task <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"h"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">30</span><span class="op">)</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>,</span>
@@ -859,7 +978,7 @@ second note is there because this hand-built table has no
 started before the proposal was registered, and it uses the tasks the
 change was found on. A held-out table with one search task in it is
 refused too:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">refused</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_gate.html">hr_gate</a></span><span class="op">(</span><span class="va">p</span>, <span class="va">ex</span><span class="op">)</span>, error <span class="op">=</span> <span class="va">refused</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "hr_registration_after_scoring"</span></span>
@@ -878,7 +997,7 @@ signed. <code>by</code> is a person’s name. If a rule or a model
 decided, say so with <code><a href="../reference/hr_decider.html">hr_decider()</a></code>; the signature keeps
 which in <code>decided_by</code>
 (<code><a href="../articles/automate.html">vignette("automate")</a></code>).</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Reviewer"</span>, note <span class="op">=</span> <span class="st">"Read the held-out runs."</span><span class="op">)</span></span>
 <span><span class="va">s</span><span class="op">$</span><span class="va">by</span></span>
 <span><span class="co">#&gt; [1] "A. Reviewer"</span></span>
@@ -896,7 +1015,7 @@ stopped a run, and that the study has its planned size when the proposal
 records one. Give the gate the experiment and its <code>arms</code> so
 that it can. A rule that does not hold lists each reason, and you can
 still read the gate and sign it yourself.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rule</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_signoff_rule.html">hr_signoff_rule</a></span><span class="op">(</span><span class="st">"no-worse-by-10"</span>, by <span class="op">=</span> <span class="st">"A. Reviewer"</span>, max_margin <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span>
 <span><span class="va">rule</span></span>
 <span><span class="co">#&gt; &lt;hr_signoff_rule&gt; no-worse-by-10, set by A. Reviewer</span></span>
@@ -924,7 +1043,7 @@ test file under <code>tests/</code> in the same patch. Pass a run
 configuration as <code>config</code> and, when you give no
 <code>allow_tools</code>, its locked <code>improve.propose_tools</code>
 sets it.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"repo-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">repo</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"f &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"f.R"</span><span class="op">)</span><span class="op">)</span></span>
@@ -959,7 +1078,7 @@ other text or a partial score is refused. Runs over time are not
 randomised between configurations, so a drift can start an experiment
 but cannot justify a change. The monitor has no mode that applies one,
 and refuses <code>"apply"</code>.</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>passed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="fl">17</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">TRUE</span>, <span class="cn">FALSE</span><span class="op">)</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                   spent_usd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.10</span>, <span class="fl">20</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0.18</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.01</span>, <span class="fl">0.01</span><span class="op">)</span>, <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_monitor.html">hr_monitor</a></span><span class="op">(</span><span class="va">runs</span>, window <span class="op">=</span> <span class="fl">20</span>, mode <span class="op">=</span> <span class="st">"propose"</span><span class="op">)</span></span>
@@ -985,7 +1104,7 @@ passes equal arms with probability <code>power</code> (0.8).
 the study at <code>run_usd</code> a run, and checks it against the
 held-out tasks you have and the budget you fixed. The model chooses what
 to test, never the size or the budget. It runs nothing.</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">designer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="st">'{"hypothesis": "Clearing old output with a summary passes as often and costs less.",</span></span>
 <span><span class="st">    "new": {"name": "summary", "settings": {"context.strategy": "clear_then_summary"}},</span></span>

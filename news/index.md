@@ -256,6 +256,14 @@
   made, or the repository held, to a folder or a file of the user’s left
   that folder or file open to every account of the machine (mode 777).
 
+- A parallel batch stopped by Ctrl+C no longer leaves its temporary
+  folder behind when another Ctrl+C, or a worker’s last note, comes
+  while it cleans up.
+
+- The guides say which version of `future` parallel requests need:
+  1.40.0 or later. With an older one, Ctrl+C in a parallel batch can be
+  taken for the failure of one request, and the run goes on.
+
 ### Reading, checking and writing
 
 - A quotation that starts just after a sign the document writes with a
@@ -318,6 +326,54 @@
   that gives a claim to another study is discarded too. The check
   compares words, in English, so a reversal said in quite other words
   can still pass. \## Coding agent
+
+- **An arm in which several agents share a task.**
+  [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
+  makes an arm for
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  that gives each part of a task, as you divide it, to a separate agent.
+  It merges their patches and lets the task’s own tests judge the
+  result. The whole arm is held to one configuration’s caps, so it can
+  be compared with one agent at the same limits. The agents do not talk
+  to each other, and a patch that conflicts is left out and named.
+  Whether this beats one agent has not been measured, and nothing uses
+  it otherwise.
+
+- **A model may divide the task, when you allow it.** Give
+  `ag_swarm_planner(max_agents = 4)` as the `parts` of
+  [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
+  and a model decides for each task whether to use one agent or several,
+  how many, and what each does. A plan above your limit is refused, and
+  one agent does the task. The planner’s request counts toward the arm’s
+  caps.
+
+- **Several coding agents at once.**
+  [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+  runs a list of tasks, up to four at a time, each in its own sandbox
+  from the same commit, under one budget you must give. It returns a
+  table that puts failures and overlaps first. The same call again runs
+  only what did not finish, and `retry` names what to try again. With a
+  `planner`, a model divides one task among agents.
+
+- **Do their patches work together?**
+  [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
+  merges the patches of a swarm as git would, runs your test on the
+  result and, with `deliver = "branch"`, gives you one branch when
+  everything merged and passed. It makes no model call.
+
+- **Notes that later runs can look up.**
+  [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md)
+  has a model draw short notes on your repository from finished runs.
+  You review them, and
+  [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md)
+  gives those you accepted to a run through `knowledge.sources`. A note
+  is left out once a file it is about has changed. Accepting without
+  review is off unless you turn it on with
+  `ag_notes(accept = "tests_passed")`. An experiment refuses notes that
+  may give away its answers. Whether notes help is not measured yet.
+
+- The record of an experiment’s run that had `knowledge.sources` gains
+  `knowledge_calls`, how often the agent looked something up.
 
 - A file whose name is not ASCII and sorts first no longer stops a
   coding run,

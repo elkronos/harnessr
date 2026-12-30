@@ -709,12 +709,14 @@ first <- gr_screen(recs, protocol, screen_on = "abstracts", concurrent = 8,
                    store = "screening-store")
 ```
 
-It needs the packages future and future.apply. Requests go out in groups
-of up to 10 times `concurrent`, and only when the whole group fits
-inside the run’s limits; near a limit it goes back to one at a time. A
-request to stop waits for the group in flight, and an interrupted group
-is paid for without its answers. Providers limit requests per minute, so
-raise the number in steps.
+It needs the packages future and future.apply. Use future 1.40.0 or
+later: with an older one, Ctrl+C can be taken for the failure of one
+request, and the run goes on. Requests go out in groups of up to 10
+times `concurrent`, and only when the whole group fits inside the run’s
+limits; near a limit it goes back to one at a time. A request to stop
+waits for the group in flight, and an interrupted group is paid for
+without its answers. Providers limit requests per minute, so raise the
+number in steps.
 
 ### Knowing how good the screening is
 
@@ -2595,8 +2597,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-29 20:30:19 UTC</td><td>0.9.0.9001</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-29 20:30:21 UTC</td><td>0.9.0.9001</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-30 00:24:54 UTC</td><td>0.9.0.9001</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-30 00:24:56 UTC</td><td>0.9.0.9001</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

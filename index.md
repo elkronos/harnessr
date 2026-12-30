@@ -463,7 +463,8 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   (`agent`): a task, the sandbox, the tools and the policy, the test
   gate and repair rounds, caps, stopping, resuming and replaying a run,
   the run folder, the report, a timeline of the run from its trace,
-  diagnosing finished runs, and what a real-model run needs.
+  diagnosing finished runs, several agents at once, and what a
+  real-model run needs.
 - [How the coding agent
   works](https://elkronos.github.io/harnessr/articles/agent-internals.html)
   (`agent-internals`): one run followed from start to end with a diagram
@@ -485,7 +486,8 @@ the [map](https://elkronos.github.io/harnessr/articles/map.html).
   proposals](https://elkronos.github.io/harnessr/articles/experiments.html)
   (`experiments`): what a study would cost, comparing settings over
   tasks and seeds and at equal spend, an arm that adjusts what the agent
-  is told to each task, task sets, calibration, and the path from runs
+  is told to each task, an arm in which several agents share a task that
+  you or a model divided, task sets, calibration, and the path from runs
   to a change: findings, a proposal registered before scoring, a
   held-out gate, sign-off, a drafted patch, and monitoring.
 

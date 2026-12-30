@@ -152,6 +152,9 @@ Other agent:
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
+[`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
+[`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
 [`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md),
@@ -167,6 +170,10 @@ Other agent:
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
+[`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
+[`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md),
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
@@ -187,7 +194,7 @@ d <- ag_diagnose(res$run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 10% on tools (0% on test runs the model asked for) and 90% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #>      task status steps tool_calls tool_errors
 #> 1 add-one passed     3          2           0

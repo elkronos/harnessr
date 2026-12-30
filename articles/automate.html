@@ -165,6 +165,13 @@ refused</td>
 <td>the tests; you still merge the branch</td>
 </tr>
 <tr class="odd">
+<td>Check that several agents’ changes work together</td>
+<td>you merge the patches and run the tests</td>
+<td><code>ag_swarm_combine(deliver = "branch")</code></td>
+<td>the tests on the merged result; a conflict or a missing task makes
+no branch</td>
+</tr>
+<tr class="even">
 <td>Go on after a provider or sandbox error</td>
 <td>you call <code><a href="../reference/ag_resume.html">ag_resume()</a></code>
 </td>
@@ -173,39 +180,39 @@ refused</td>
 </td>
 <td>a rule: the kind of error, up to three times</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Settle an unclear screening</td>
 <td>it waits for <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code>
 </td>
 <td><code>gr_screen(unclear = "redraw")</code></td>
 <td>a rule: two more draws agree</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td></td>
 <td></td>
 <td><code>gr_screen(unclear = "second_model")</code></td>
 <td>a model you name</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Stop screening a ranked list</td>
 <td>you read <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code> and stop</td>
 <td><code>gr_screen(stop_rule = "act")</code></td>
 <td>a rule: the same test</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Choose between outlines</td>
 <td>you call <code><a href="../reference/gr_outline_pick.html">gr_outline_pick()</a></code>
 </td>
 <td><code>gr_outline(choice = "most_distinct")</code></td>
 <td>a rule: the outline that groups the claims most differently</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Check a revised synthesis</td>
 <td>a word-counting check, then you</td>
 <td><code>gr_synthesise(revision_check = "judge")</code></td>
 <td>a model</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Sign a change that passed its gate</td>
 <td>you call <code>hr_signoff(by = )</code>
 </td>

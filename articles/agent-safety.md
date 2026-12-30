@@ -453,6 +453,19 @@ its report. “Caps” in
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
 covers all of this.
 
+An experiment arm that makes several runs of a task
+([`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md))
+is held to the caps of its one configuration as a whole: each run gets
+only what is left of them. When you let a model divide a task
+([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)),
+it chooses how many agents to use up to the number you set, and cannot
+raise a cap.
+
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+holds each run to its own caps and the whole swarm to `max_usd`, which
+you must give. A run starts only when its full dollar cap still fits.
+
 Denials stop a run too: `safety.max_denials` (5) of them, counting
 policy denials and reverted changes to protected paths. The setting is
 tighten-only, so an automated run may lower it and never raise it. Near
@@ -478,6 +491,24 @@ ends `"passed"`, and of no other. Under `"laptop"`,
 and leave. A run can be stopped from outside:
 `hr_request_stop(run_dir)`, or a file named `STOP` in its folder, stops
 it before its next step, as `"stopped"`.
+
+## Notes between runs
+
+A note from
+[`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md)
+comes from text a repository can influence, and later runs read it. So a
+harmful note could mislead them all. These hold it back:
+
+- You accept each note before a run can see it.
+  `accept = "tests_passed"` gives this up. Leave it off for a repository
+  whose content you do not control.
+- A run looks notes up as reference material. They are not in its
+  instructions, and the policy, the sandbox and the caps hold whatever a
+  note says.
+- A note is one line of at most 300 characters. One that holds a
+  credential, or characters that do not show on the screen, is refused.
+- `ag_notes_remove(run = )` takes back every note from a run, and
+  `log.jsonl` in the notes’ folder says who accepted what, and when.
 
 ## Auditing runs
 

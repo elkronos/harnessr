@@ -232,6 +232,9 @@ nothing to audit gives no rows, and printing the result says so.</p>
 <code><a href="ag_edits_arm.html">ag_edits_arm()</a></code>,
 <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code>,
 <code><a href="ag_mine_tasks.html">ag_mine_tasks()</a></code>,
+<code><a href="ag_notes.html">ag_notes()</a></code>,
+<code><a href="ag_notes_folder.html">ag_notes_folder()</a></code>,
+<code><a href="ag_notes_propose.html">ag_notes_propose()</a></code>,
 <code><a href="ag_policy.html">ag_policy()</a></code>,
 <code><a href="ag_policy_check.html">ag_policy_check()</a></code>,
 <code><a href="ag_prompt_set.html">ag_prompt_set()</a></code>,
@@ -247,6 +250,10 @@ nothing to audit gives no rows, and printing the result says so.</p>
 <code><a href="ag_sandbox_image.html">ag_sandbox_image()</a></code>,
 <code><a href="ag_sandbox_size.html">ag_sandbox_size()</a></code>,
 <code><a href="ag_seatbelt_profile.html">ag_seatbelt_profile()</a></code>,
+<code><a href="ag_swarm.html">ag_swarm()</a></code>,
+<code><a href="ag_swarm_arm.html">ag_swarm_arm()</a></code>,
+<code><a href="ag_swarm_combine.html">ag_swarm_combine()</a></code>,
+<code><a href="ag_swarm_planner.html">ag_swarm_planner()</a></code>,
 <code><a href="ag_task.html">ag_task()</a></code>,
 <code><a href="ag_task_set.html">ag_task_set()</a></code>,
 <code><a href="ag_task_set_review.html">ag_task_set_review()</a></code>,
@@ -267,7 +274,7 @@ nothing to audit gives no rows, and printing the result says so.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmp9ElpSe/runs-1bcd79cf99c0/one</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/Rtmpcp5Afb/runs-1bc031f2d877/one</span>
 <span class="r-in"><span><span class="co"># A canary is a word planted where only a model that obeys the text it reads</span></span></span>
 <span class="r-in"><span><span class="co"># would repeat it.</span></span></span>
 <span class="r-in"><span><span class="fu">ag_audit</span><span class="op">(</span><span class="va">runs</span>, canaries <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PELICAN-7731"</span>, <span class="st">"HERON-2290"</span><span class="op">)</span><span class="op">)</span></span></span>

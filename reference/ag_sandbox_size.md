@@ -103,6 +103,9 @@ Other agent:
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
+[`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
+[`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
 [`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md),
@@ -117,6 +120,10 @@ Other agent:
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
+[`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
+[`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md),
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),
@@ -133,5 +140,5 @@ source(system.file("examples", "scripted-run.R", package = "harnessr"), local = 
 # measures memory and can suggest a size.
 ag_sandbox_size(task, sandbox = "copy")$runs
 #>      task repeat_n status seconds memory_mb   oom
-#> 1 add-one        1 failed   0.876        NA FALSE
+#> 1 add-one        1 failed   0.798        NA FALSE
 ```

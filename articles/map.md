@@ -113,6 +113,8 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_run()`](#fn-ag_run)
 - [`ag_resume()`](#fn-ag_resume)
 - [`ag_replay()`](#fn-ag_replay)
+- [`ag_swarm()`](#fn-ag_swarm)
+- [`ag_notes()`](#fn-ag_notes)
 
 ### Policy and sandbox
 
@@ -133,9 +135,11 @@ do](https://elkronos.github.io/harnessr/reference/index.html#documents)
 - [`ag_task_set()`](#fn-ag_task_set)
 - [`ag_experiment_runner()`](#fn-ag_experiment_runner)
 - [`ag_edits_arm()`](#fn-ag_edits_arm)
+- [`ag_swarm_arm()`](#fn-ag_swarm_arm)
+- [`ag_swarm_planner()`](#fn-ag_swarm_planner)
 - [`ag_calibrate()`](#fn-ag_calibrate)
 
-[See all 33 `ag_` functions, by what they
+[See all 44 `ag_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#coding-agent)
 
 [Close](#map)
@@ -1647,6 +1651,62 @@ Arguments {.table .map-args}
 
 [Close](#map)
 
+### `ag_swarm()`
+
+Run several coding agents at once
+
+ag_swarm() runs a list of coding tasks, several at a time, under one
+budget. Each task is an ordinary ag_run() in its own sandbox, from the
+same commit. The agents work independently and do not talk to each
+other. ag_swarm_combine() then checks that their patches work together.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+[“Several tasks at once” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#swarm)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `tasks` |  | A list of ag_task()s with different ids, in one repository and from one commit. With a planner, one ag_task(). |
+| `client` |  | The client every run uses, or a function of the task that returns one. In a worker such a function does not see the variables of your workspace: pass values in through a function that makes it. |
+| `config` | `hr_config("automated")` | The hr_config() of every run, or a list of them by task id. Each needs a dollar cap, and safety.apply_patch off. |
+| `dir` |  | The swarm's folder. |
+| `max_usd` |  | The most the whole swarm may cost, in US dollars. At least the largest dollar cap of one run, and more than that with a planner. |
+| `workers` | `2L` | Agents at a time, 1 to 4. |
+| `model` | `NULL` | The model to ask, or NULL for each configuration's model.actor. |
+| `sandbox` | `NULL` | As in ag_run(). |
+| `deliver` | `c("patch", "branch")` | As in ag_run(). |
+| `approve_rules` | `NULL` | As in ag_run(). |
+| `planner` | `NULL` | An ag_swarm_planner(), or NULL when you divide the work. |
+| `retry` | `character(0)` | Statuses to try again, such as "error" or c("error", "stopped"). |
+| `worker_setup` | `NULL` | A function with no arguments, run once in each worker before its first run, or NULL. |
+| `...` |  | Passed to every run's sandbox, such as image or memory. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_notes()`
+
+Notes that later runs can look up
+
+ag_notes() opens a folder of notes about one repository, and makes it
+the first time.
+
+[Help page](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+[“Notes from earlier runs” in Coding agent: runs from task to
+patch](https://elkronos.github.io/harnessr/articles/agent.html#notes)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `dir` |  | The folder of the notes. |
+| `repo` | `NULL` | The repository they are about. Needed the first time. Give it again when the repository has moved. |
+| `accept` | `NULL` | Who accepts a proposed note: "person", or "tests_passed" for the rule above. NULL keeps what the folder has, "person" at first. |
+| `max_notes` | `NULL` | The most accepted notes to keep, or NULL for what the folder has, 100 at first. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
 ### `ag_policy()`
 
 A run's tool policy
@@ -1870,9 +1930,9 @@ Arguments {.table .map-args}
 Agent runs as experiment runs
 
 Makes the runner hr_experiment() calls for coding-agent runs: each arm
-is an hr_config() (or an ag_edits_arm(), which makes several runs of a
-task), each task an ag_task(), and each run an ag_run() in the run
-folder the experiment gives it.
+is an hr_config() (or an ag_edits_arm() or ag_swarm_arm(), which make
+several runs of a task), each task an ag_task(), and each run an
+ag_run() in the run folder the experiment gives it.
 
 [Help
 page](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
@@ -1910,6 +1970,54 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#edits-a
 | `config` |  | The hr_config() every run starts from. |
 | `model` | `NULL` | The editor's model, or NULL for the model that runs the task. |
 | `client` | `NULL` | The editor's client, or NULL for the run's own. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_swarm_arm()`
+
+An experiment arm in which several agents share a task
+
+ag_swarm_arm() makes an arm for hr_experiment(), run by
+ag_experiment_runner(), that gives each part of a task to a separate
+agent and tests their patches together. It is for a study of whether
+that beats one agent. The agents work independently: they do not talk to
+each other.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) [“A
+swarm as an arm” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#swarm-arm)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `config` |  | The hr_config() every part runs with. One with safety.apply_patch on is refused. |
+| `parts` |  | The parts of each task: a list by task id, a function of the task, or an ag_swarm_planner(). See Parts. |
+
+Arguments {.table .map-args}
+
+[Close](#map)
+
+### `ag_swarm_planner()`
+
+Let a model divide a task among agents
+
+ag_swarm_planner() goes in the planner of ag_swarm(), or in place of the
+parts of ag_swarm_arm(). For each task, a model then decides whether to
+use one agent or several, how many, and what each does. It is off unless
+you give it, and you set the most agents it may use.
+
+[Help
+page](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
+[“Let a model divide the task” in Experiments, calibration and
+proposals](https://elkronos.github.io/harnessr/articles/experiments.html#swarm-planner)
+
+| Argument | Default | What it is |
+|----|----|----|
+| `max_agents` | `4L` | The most agents a task may be divided among: a whole number of 2 or more. |
+| `model` | `NULL` | The planner's model, or NULL for the model that runs the task. |
+| `client` | `NULL` | The planner's client, or NULL for the run's own. |
 
 Arguments {.table .map-args}
 

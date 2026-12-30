@@ -150,7 +150,7 @@ also give any command as a character vector.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/Rtmp1HZ8lu/toy-5a7876537a57 (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/Rtmp6K9oF4/toy-5cc659f5fa46 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -206,7 +206,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/Rtmp1HZ8lu/run-5a787f6f33fc</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmp6K9oF4/run-5cc610972dab</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -1012,6 +1012,135 @@ of a million tokens would otherwise never reach its trigger, and every
 step would resend everything.</p>
 </div>
 <div class="section level2">
+<h2 id="swarm">Several tasks at once<a class="anchor" aria-label="anchor" href="#swarm"></a>
+</h2>
+<p><code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> runs several agents at the same time, each on
+a task of its own in its own sandbox. They start from the same commit
+and do not talk to each other. You give the tasks, a folder and the most
+the whole swarm may cost:</p>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">swarm_repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"swarm-repo-"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">swarm_repo</span>, <span class="st">"R"</span><span class="op">)</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"f &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">swarm_repo</span>, <span class="st">"R"</span>, <span class="st">"f.R"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"g &lt;- function(x) x * 1"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">swarm_repo</span>, <span class="st">"R"</span>, <span class="st">"g.R"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">sgit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2</a></span><span class="op">(</span><span class="st">"git"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"-C"</span>, <span class="fu"><a href="https://rdrr.io/r/base/shQuote.html" class="external-link">shQuote</a></span><span class="op">(</span><span class="va">swarm_repo</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span>, stdout <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">sgit</span><span class="op">(</span><span class="st">"init"</span>, <span class="st">"-q"</span><span class="op">)</span></span>
+<span><span class="fu">sgit</span><span class="op">(</span><span class="st">"add"</span>, <span class="st">"."</span><span class="op">)</span></span>
+<span><span class="fu">sgit</span><span class="op">(</span><span class="st">"-c user.name=me"</span>, <span class="st">"-c user.email=me@localhost"</span>, <span class="st">"commit"</span>, <span class="st">"-q"</span>, <span class="st">"-m"</span>, <span class="st">"start"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">tasks</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">swarm_repo</span>, <span class="st">"Make f() add one."</span>, id <span class="op">=</span> <span class="st">"add"</span><span class="op">)</span>,</span>
+<span>              <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">swarm_repo</span>, <span class="st">"Make g() double."</span>, id <span class="op">=</span> <span class="st">"double"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># A stand-in for a model: a client for each task, with its replies written out.</span></span>
+<span><span class="va">stand_in</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">task</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">fix</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>add <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"R/f.R"</span>, <span class="st">"x + 0"</span>, <span class="st">"x + 1"</span><span class="op">)</span>, double <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"R/g.R"</span>, <span class="st">"x * 1"</span>, <span class="st">"x * 2"</span><span class="op">)</span><span class="op">)</span><span class="op">[[</span><span class="va">task</span><span class="op">$</span><span class="va">id</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">args</span> <span class="op">&lt;-</span> <span class="fu">jsonlite</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">toJSON</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">fix</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"path"</span>, <span class="st">"old_text"</span>, <span class="st">"new_text"</span><span class="op">)</span><span class="op">)</span>, auto_unbox <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"c1"</span>, name <span class="op">=</span> <span class="st">"edit"</span>, arguments <span class="op">=</span> <span class="va">args</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                        <span class="st">"Done."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">swarm_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"swarm-"</span><span class="op">)</span></span>
+<span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm.html">ag_swarm</a></span><span class="op">(</span><span class="va">tasks</span>, <span class="va">stand_in</span>, dir <span class="op">=</span> <span class="va">swarm_dir</span>, max_usd <span class="op">=</span> <span class="fl">6</span>, workers <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">s</span></span>
+<span><span class="co">#&gt; &lt;ag_swarm&gt; 2 of 2 task(s) finished, 0 US dollars spent</span></span>
+<span><span class="co">#&gt;   submitted    add: R/f.R</span></span>
+<span><span class="co">#&gt;   submitted    double: R/g.R</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmp6K9oF4/swarm-5cc66323c7be</span></span></code></pre></div>
+<p>With a real model, give the client itself, <code>model</code>,
+<code>sandbox = "container"</code> and up to four <code>workers</code>.
+The result is a data frame with a row for each task. Printed, it puts
+first what failed or did not start, and names tasks that changed the
+same file.</p>
+<p>Patches that are right alone can break each other.
+<code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code> merges them, runs one test on the result
+and says what was left out:</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">check</span> <span class="op">&lt;-</span> <span class="st">"source('R/f.R'); source('R/g.R'); stopifnot(f(1) == 2, g(2) == 4)"</span></span>
+<span><span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">s</span>, test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Rhome.html" class="external-link">R.home</a></span><span class="op">(</span><span class="st">"bin"</span><span class="op">)</span>, <span class="st">"Rscript"</span><span class="op">)</span>, <span class="st">"-e"</span>, <span class="va">check</span><span class="op">)</span>,</span>
+<span>                 test_parse <span class="op">=</span> <span class="st">"exit"</span>, deliver <span class="op">=</span> <span class="st">"branch"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;ag_swarm_combined&gt; passed: 2 patch(es) merged (add, double)</span></span>
+<span><span class="co">#&gt;   branch: harnessr/combined-20261230-001618-5cc651cd3087</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmp6K9oF4/swarm-5cc66323c7be/combined/try-1</span></span></code></pre></div>
+<p><code>deliver = "branch"</code> makes a branch only when every task
+finished, every patch merged and the test passed. You still merge the
+branch.</p>
+<ul>
+<li>
+<strong>The budget ran out, or you interrupted it.</strong> Make the
+same call again. It runs only what did not finish.</li>
+<li>
+<strong>Some tasks failed.</strong> Add
+<code>retry = "error"</code>, or another status, to try those again.
+Each try counts toward <code>max_usd</code>.</li>
+<li>
+<strong>You would rather not divide the work.</strong> Give one task
+and <code>planner = ag_swarm_planner(max_agents = 4)</code>. A model
+then decides whether to use one agent or several, and what each does.
+<code>ag_swarm_combine(s)</code> tests the result with the task’s own
+test.</li>
+</ul>
+<p>Whether several agents beat one on your work is worth testing before
+you rely on it: see “A swarm as an arm” in
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>.</p>
+</div>
+<div class="section level2">
+<h2 id="notes">Notes from earlier runs<a class="anchor" aria-label="anchor" href="#notes"></a>
+</h2>
+<p>An agent starts each run knowing nothing of the last.
+<code><a href="../reference/ag_notes.html">ag_notes()</a></code> keeps short notes about one repository, such as
+where something is or how a check is run, and later runs can look them
+up.</p>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">notes_repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"notes-repo-"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">notes_repo</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"area &lt;- function(w, h) w * h"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">notes_repo</span>, <span class="st">"area.R"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">ngit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2</a></span><span class="op">(</span><span class="st">"git"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"-C"</span>, <span class="fu"><a href="https://rdrr.io/r/base/shQuote.html" class="external-link">shQuote</a></span><span class="op">(</span><span class="va">notes_repo</span><span class="op">)</span>, <span class="va">...</span><span class="op">)</span>, stdout <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">ngit</span><span class="op">(</span><span class="st">"init"</span>, <span class="st">"-q"</span><span class="op">)</span></span>
+<span><span class="fu">ngit</span><span class="op">(</span><span class="st">"add"</span>, <span class="st">"."</span><span class="op">)</span></span>
+<span><span class="fu">ngit</span><span class="op">(</span><span class="st">"-c user.name=me"</span>, <span class="st">"-c user.email=me@localhost"</span>, <span class="st">"commit"</span>, <span class="st">"-q"</span>, <span class="st">"-m"</span>, <span class="st">"start"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">notes_dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"notes-"</span><span class="op">)</span></span>
+<span><span class="va">notes</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_notes.html">ag_notes</a></span><span class="op">(</span><span class="va">notes_dir</span>, repo <span class="op">=</span> <span class="va">notes_repo</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> has a model read finished runs and
+suggest notes, at most three a run. You read them and accept those that
+are true:</p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">notes_repo</span>, <span class="st">"Say what area() returns."</span><span class="op">)</span>, <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">"The product."</span><span class="op">)</span>,</span>
+<span>              run_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">notes_dir</span>, <span class="st">"a-run"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># A stand-in for a model.</span></span>
+<span><span class="va">writer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">'{"notes": [{"text": "area() takes metres.", "files": ["area.R"]}]}'</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ag_notes_propose.html">ag_notes_propose</a></span><span class="op">(</span><span class="va">notes</span>, <span class="va">run</span>, <span class="va">writer</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                                 run         id                 text outcome</span></span>
+<span><span class="co">#&gt; 1 task-20261230-001619-5cc651d9ad91 6bf389eecc area() takes metres. waiting</span></span>
+<span><span class="fu"><a href="../reference/ag_notes.html">ag_notes_accept</a></span><span class="op">(</span><span class="va">notes</span>, <span class="fu"><a href="../reference/ag_notes.html">ag_notes_review</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span><span class="op">$</span><span class="va">id</span>, by <span class="op">=</span> <span class="st">"me"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ag_notes.html">ag_notes_add</a></span><span class="op">(</span><span class="va">notes</span>, <span class="st">"Widths come first in every function."</span>, <span class="st">"area.R"</span>, by <span class="op">=</span> <span class="st">"me"</span><span class="op">)</span></span></code></pre></div>
+<p>Then give them to a run:</p>
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">note_folder</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_notes_folder.html">ag_notes_folder</a></span><span class="op">(</span><span class="va">notes</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"repo-notes"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">note_folder</span>, <span class="st">"notes.md"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "# Notes on this repository, from earlier work"        </span></span>
+<span><span class="co">#&gt; [2] "Check a note against the code before you rely on it." </span></span>
+<span><span class="co">#&gt; [3] ""                                                     </span></span>
+<span><span class="co">#&gt; [4] "- area() takes metres. (about area.R)"                </span></span>
+<span><span class="co">#&gt; [5] "- Widths come first in every function. (about area.R)"</span></span>
+<span><span class="va">cfg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, knowledge.sources <span class="op">=</span> <span class="va">note_folder</span><span class="op">)</span></span></code></pre></div>
+<ul>
+<li>A note is stale once a file it is about has changed.
+<code><a href="../reference/ag_notes_folder.html">ag_notes_folder()</a></code> leaves it out, and
+<code><a href="../reference/ag_notes.html">ag_notes_review()</a></code> marks it. Accept it again if it still
+holds.</li>
+<li>To skip the review, open the notes with
+<code>accept = "tests_passed"</code>. Notes from runs that passed their
+tests are then accepted by that rule. Read
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code> first: a passed test does not show
+that a note is true.</li>
+<li>Whether notes help on your work is worth testing. Compare an arm
+with <code>knowledge.sources</code> with one without. The column
+<code>knowledge_calls</code> says whether the agent looked anything up.
+The experiment refuses notes made from its own tasks, or from commits
+later than theirs.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="comparing-settings">Comparing settings<a class="anchor" aria-label="anchor" href="#comparing-settings"></a>
 </h2>
 <p>One run says little: a model can pass a task on one try and fail it
@@ -1022,7 +1151,7 @@ reference and a rerun of the reference with
 <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> does
 this for a grid of settings on your model and writes what it found as
 proposals; it changes nothing.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_reference_config.html">ag_reference_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reference <span class="op">=</span> <span class="va">ref</span>, reference_rerun <span class="op">=</span> <span class="va">ref</span>,</span>
 <span>             `repair-0` <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, repair.rounds <span class="op">=</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span></span>

@@ -5,8 +5,10 @@ Makes the `runner`
 calls for coding-agent runs: each arm is an
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 (or an
-[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
-which makes several runs of a task), each task an
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+or
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
+which make several runs of a task), each task an
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 and each run an
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) in
@@ -64,9 +66,10 @@ caps that were off or could not act (joined with `;`, `NA` for none),
 new files a `.gitignore` covers the patch leaves out, and how many it
 holds; with the first above 0 a pass may not follow from the patch
 alone), and `failure_kind`, why a run that did not pass failed (`NA` for
-one that passed or had no tests).
+one that passed or had no tests). A run with `knowledge.sources` also
+has `knowledge_calls`, how often the agent looked something up there.
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md)
-uses it. The kinds: `"no_patch"` (no change to the code);
+uses `failure_kind`. The kinds: `"no_patch"` (no change to the code);
 `"tests_failed:visible"` (the tests the model could run still failed);
 `"tests_failed:hidden_only"` (the visible tests passed, the hidden ones
 failed); `"tests_failed:never_ran"` (no visible test ran before the end
@@ -94,6 +97,9 @@ Other agent:
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md),
 [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+[`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
+[`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
+[`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
 [`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md),
@@ -109,6 +115,10 @@ Other agent:
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md),
+[`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
+[`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md),
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md),
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_task_set_review()`](https://elkronos.github.io/harnessr/reference/ag_task_set_review.md),

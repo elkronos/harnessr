@@ -95,7 +95,7 @@ install only what you use:
 | read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
 | read scanned pages and images (OCR) | `tesseract` and `magick` |
 | connect through an ellmer chat object | `ellmer` |
-| run many requests at once | `future` and `future.apply` |
+| run many requests at once | `future` (1.40.0 or later, so that Ctrl+C stops a batch) and `future.apply` |
 | count tokens with OpenAI’s own tokenizer | `reticulate`, with Python’s `tiktoken` |
 | use the point-and-click app | `shiny` |
 
@@ -967,7 +967,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp3vARYJ/run-9621e7d8041
+#>   folder: /tmp/Rtmp651go0/run-9cc127055117
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

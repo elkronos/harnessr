@@ -51,6 +51,7 @@ was there.
 |----|----|----|----|
 | Approve a command a coding run may use | your `approve` function answers, or the call is refused | `ag_run(approve_rules = ag_approve_rules(...))` | a rule: the exact commands you listed |
 | Hand over a passed change | you apply `patch.diff` | `ag_run(deliver = "branch")` | the tests; you still merge the branch |
+| Check that several agents’ changes work together | you merge the patches and run the tests | `ag_swarm_combine(deliver = "branch")` | the tests on the merged result; a conflict or a missing task makes no branch |
 | Go on after a provider or sandbox error | you call [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md) | `loop.auto_resume` in [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | a rule: the kind of error, up to three times |
 | Settle an unclear screening | it waits for [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md) | `gr_screen(unclear = "redraw")` | a rule: two more draws agree |
 |  |  | `gr_screen(unclear = "second_model")` | a model you name |

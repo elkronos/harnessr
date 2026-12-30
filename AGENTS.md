@@ -58,6 +58,15 @@ version. Where they differ, CONTRIBUTING.md wins.
   purpose, with an explicit argument; no profile, overlay, model or
   default may do it for them, and a run with a cap off says so in
   run.json and its report. Tests still never spend money.
+- [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+  requires a finite budget for the whole swarm, on top of each run’s
+  caps. An experiment arm that makes several runs of a task
+  ([`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md),
+  [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md))
+  holds them all together to one configuration’s caps. A model that
+  divides a task
+  ([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md))
+  cannot raise them, or go above the number of agents a person set.
 - Safety settings marked tighten-only may be made stricter by an
   automated run, never looser.
 

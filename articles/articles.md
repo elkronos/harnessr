@@ -375,6 +375,11 @@ why a run did not pass, reading one finished run
 ([`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md))
 or a folder of them
 ([`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)),
+several agents at once and whether their patches work together
+([`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
+[`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)),
+notes from earlier runs
+([`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)),
 and the container a real-model run needs
 ([`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md)).
 
@@ -425,6 +430,10 @@ comparing settings over tasks and seeds and at equal spend
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
 an arm that adjusts what the agent is told to each task
 ([`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)),
+an arm in which several agents share a task
+([`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)),
+divided by you or by a model
+([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)),
 task sets and tasks mined from a package’s history
 ([`ag_task_set_read()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md)),

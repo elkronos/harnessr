@@ -572,8 +572,11 @@ draft that failed.
 (see
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md))
 runs the tests: it runs one program you name and reads its result as
-`"passed"` or `"failed"`. You write each step and their order: harnessr
-has no multi-agent orchestration, and no model picks the next step.
+`"passed"` or `"failed"`. You write each step and their order: no model
+picks the next step, and a chain does not start agents that work
+together. To run several coding agents at once, see “Several tasks at
+once” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
 
 The chain has two checks:
 

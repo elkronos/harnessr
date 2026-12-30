@@ -44,6 +44,9 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_edits_arm.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_experiment_runner.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_mine_tasks.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_notes.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_notes_folder.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_notes_propose.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_policy.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_policy_check.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_prompt_set.html</loc></url>
@@ -60,6 +63,10 @@
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_sandbox_image.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_sandbox_size.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm_arm.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm_combine.html</loc></url>
+<url><loc>https://elkronos.github.io/harnessr/reference/ag_swarm_planner.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set.html</loc></url>
 <url><loc>https://elkronos.github.io/harnessr/reference/ag_task_set_review.html</loc></url>

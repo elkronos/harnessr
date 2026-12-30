@@ -22,18 +22,19 @@ bash run-tests.sh --help     # the other options
 
 The suite needs `testthat` and `withr`. Install `future` and
 `future.apply` too: without them, the tests of a parallel run’s call and
-cost counts are skipped. Every test runs offline: model calls go to a
-mock client, an R function or a local fake of the HTTP request, so no
-key is needed and no request leaves your machine. The parallel tests
-start worker processes, and each worker loads the installed harnessr,
-not your source tree. `run-tests.sh` installs the package first; when
-you run a test file yourself, reinstall with `R CMD INSTALL .` before
-it, or the workers run the old code. The tests workflow on GitHub runs
-the same suite, then runs the R blocks of the README, except those that
-install a package or need a PDF, a real key or ellmer, and compares the
-output each block documents with real output. It knits every guide with
-no key and no network, checks the registry counts the get started guide
-states against the registries, fails if two readers share a traversal
+cost counts are skipped. The tests of a stopped batch need `future`
+1.40.0 or later. Every test runs offline: model calls go to a mock
+client, an R function or a local fake of the HTTP request, so no key is
+needed and no request leaves your machine. The parallel tests start
+worker processes, and each worker loads the installed harnessr, not your
+source tree. `run-tests.sh` installs the package first; when you run a
+test file yourself, reinstall with `R CMD INSTALL .` before it, or the
+workers run the old code. The tests workflow on GitHub runs the same
+suite, then runs the R blocks of the README, except those that install a
+package or need a PDF, a real key or ellmer, and compares the output
+each block documents with real output. It knits every guide with no key
+and no network, checks the registry counts the get started guide states
+against the registries, fails if two readers share a traversal
 signature, and fails if any of that left a new or changed file in the
 repository that `git status` reports. Files `.gitignore` names are not
 reported, so output that matches one of its patterns (`docs/`, `*.Rout`,
@@ -306,6 +307,20 @@ what the list above keeps out of the core and the document layer:
   explicit argument; no profile, overlay, model or default may, and a
   limit switched off is recorded in run.json, the decision log and the
   report.
+- Several runs at once, on separate tasks or on parts of one, each in
+  its own sandbox, under one budget that no model may change. A person
+  divides the work. A model may divide a task, and choose how many
+  agents work on it, only when a person turns that on and sets the most
+  it may use
+  ([`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)).
+  No run starts another, and no model passes messages between runs or
+  merges their patches.
+- Notes kept between runs
+  ([`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)),
+  one short fact each, which a run looks up through its read-only
+  knowledge tools and never has added to its instructions. A person
+  turns them on and accepts them, or turns on a rule that does. An
+  experiment refuses notes made from a task it scores.
 
 These rules still bind it, as they bind every layer:
 

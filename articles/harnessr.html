@@ -203,7 +203,8 @@ you use:</p>
 <tr class="odd">
 <td>run many requests at once</td>
 <td>
-<code>future</code> and <code>future.apply</code>
+<code>future</code> (1.40.0 or later, so that Ctrl+C stops a batch)
+and <code>future.apply</code>
 </td>
 </tr>
 <tr class="even">
@@ -1161,7 +1162,7 @@ the run then says so in its record and its report. The
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/Rtmp3vARYJ/run-9621e7d8041</span></span>
+<span><span class="co">#&gt;   folder: /tmp/Rtmp651go0/run-9cc127055117</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">run</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>

@@ -331,6 +331,17 @@ record; the test above checks only `hr_` names.
 | [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md) | a person, for `ag_run(approve_rules = )` | test-agent-policy.R |
 | [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md) | [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md), [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md) | test-run-metrics.R, test-fix2-agent-tool-function.R |
 | [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md) | a person, for the `arms` of [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-harness-edits.R |
+| [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) | a person, for the `arms` of [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | test-agent-swarm.R |
+| [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md) | a person, for the `parts` of [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) or the `planner` of [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | test-agent-swarm-planner.R |
+| [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | a person | test-agent-swarm-tool.R |
+| [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md) | a person, on what [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) returned | test-agent-swarm-tool.R |
+| [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person, to open a folder of notes on a repository | test-agent-notes.R |
+| [`ag_notes_add()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person | test-agent-notes.R |
+| [`ag_notes_review()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person | test-agent-notes.R |
+| [`ag_notes_accept()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person | test-agent-notes.R |
+| [`ag_notes_remove()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a person | test-agent-notes.R |
+| [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md) | a person, on finished runs | test-agent-notes.R |
+| [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md) | a person, for `knowledge.sources` of [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | test-agent-notes.R |
 | [`ag_prompt_set()`](https://elkronos.github.io/harnessr/reference/ag_prompt_set.md) | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md), a person | test-prompt-sets.R |
 | [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person, [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md), `dev/build-toy-tasks.R` | test-task-sets.R, test-fix2-agent-tool-function.R |
 | [`ag_task_set_write()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md) | a person, `dev/build-toy-tasks.R`, `dev/mine-tasks.R` | test-task-sets.R |

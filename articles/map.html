@@ -191,6 +191,8 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_run"><code>ag_run()</code></a></li>
 <li><a class="map-box" href="#fn-ag_resume"><code>ag_resume()</code></a></li>
 <li><a class="map-box" href="#fn-ag_replay"><code>ag_replay()</code></a></li>
+<li><a class="map-box" href="#fn-ag_swarm"><code>ag_swarm()</code></a></li>
+<li><a class="map-box" href="#fn-ag_notes"><code>ag_notes()</code></a></li>
 </ul></section><section class="map-group"><h3 data-toc-skip>Policy and sandbox</h3>
 <ul>
 <li><a class="map-box" href="#fn-ag_policy"><code>ag_policy()</code></a></li>
@@ -208,8 +210,10 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_task_set"><code>ag_task_set()</code></a></li>
 <li><a class="map-box" href="#fn-ag_experiment_runner"><code>ag_experiment_runner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_edits_arm"><code>ag_edits_arm()</code></a></li>
+<li><a class="map-box" href="#fn-ag_swarm_arm"><code>ag_swarm_arm()</code></a></li>
+<li><a class="map-box" href="#fn-ag_swarm_planner"><code>ag_swarm_planner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 33 <code>ag_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 44 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
@@ -2968,6 +2972,124 @@ each guide covers.</p>
 <td>The sandbox kind to replay in; the kind the run was recorded in (the sandbox of run.json) when NULL.</td>
 </tr>
 </tbody>
+</table></article><article class="map-panel" id="fn-ag_swarm" aria-label="ag_swarm()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_swarm()</code></h3>
+<p class="map-title">Run several coding agents at once</p>
+<p>ag_swarm() runs a list of coding tasks, several at a time, under one budget. Each task is an ordinary ag_run() in its own sandbox, from the same commit. The agents work independently and do not talk to each other. ag_swarm_combine() then checks that their patches work together.</p>
+<p class="map-links"><a href="../reference/ag_swarm.html">Help page</a> <a href="agent.html#swarm">“Several tasks at once” in Coding agent: runs from task to patch</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>tasks</code></td>
+<td></td>
+<td>A list of ag_task()s with different ids, in one repository and from one commit. With a planner, one ag_task().</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td></td>
+<td>The client every run uses, or a function of the task that returns one. In a worker such a function does not see the variables of your workspace: pass values in through a function that makes it.</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td><code>hr_config("automated")</code></td>
+<td>The hr_config() of every run, or a list of them by task id. Each needs a dollar cap, and safety.apply_patch off.</td>
+</tr>
+<tr>
+<td><code>dir</code></td>
+<td></td>
+<td>The swarm's folder.</td>
+</tr>
+<tr>
+<td><code>max_usd</code></td>
+<td></td>
+<td>The most the whole swarm may cost, in US dollars. At least the largest dollar cap of one run, and more than that with a planner.</td>
+</tr>
+<tr>
+<td><code>workers</code></td>
+<td><code>2L</code></td>
+<td>Agents at a time, 1 to 4.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The model to ask, or NULL for each configuration's model.actor.</td>
+</tr>
+<tr>
+<td><code>sandbox</code></td>
+<td><code>NULL</code></td>
+<td>As in ag_run().</td>
+</tr>
+<tr>
+<td><code>deliver</code></td>
+<td><code>c("patch", "branch")</code></td>
+<td>As in ag_run().</td>
+</tr>
+<tr>
+<td><code>approve_rules</code></td>
+<td><code>NULL</code></td>
+<td>As in ag_run().</td>
+</tr>
+<tr>
+<td><code>planner</code></td>
+<td><code>NULL</code></td>
+<td>An ag_swarm_planner(), or NULL when you divide the work.</td>
+</tr>
+<tr>
+<td><code>retry</code></td>
+<td><code>character(0)</code></td>
+<td>Statuses to try again, such as "error" or c("error", "stopped").</td>
+</tr>
+<tr>
+<td><code>worker_setup</code></td>
+<td><code>NULL</code></td>
+<td>A function with no arguments, run once in each worker before its first run, or NULL.</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Passed to every run's sandbox, such as image or memory.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_notes" aria-label="ag_notes()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_notes()</code></h3>
+<p class="map-title">Notes that later runs can look up</p>
+<p>ag_notes() opens a folder of notes about one repository, and makes it the first time.</p>
+<p class="map-links"><a href="../reference/ag_notes.html">Help page</a> <a href="agent.html#notes">“Notes from earlier runs” in Coding agent: runs from task to patch</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>dir</code></td>
+<td></td>
+<td>The folder of the notes.</td>
+</tr>
+<tr>
+<td><code>repo</code></td>
+<td><code>NULL</code></td>
+<td>The repository they are about. Needed the first time. Give it again when the repository has moved.</td>
+</tr>
+<tr>
+<td><code>accept</code></td>
+<td><code>NULL</code></td>
+<td>Who accepts a proposed note: "person", or "tests_passed" for the rule above. NULL keeps what the folder has, "person" at first.</td>
+</tr>
+<tr>
+<td><code>max_notes</code></td>
+<td><code>NULL</code></td>
+<td>The most accepted notes to keep, or NULL for what the folder has, 100 at first.</td>
+</tr>
+</tbody>
 </table></article><article class="map-panel" id="fn-ag_policy" aria-label="ag_policy()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_policy()</code></h3>
 <p class="map-title">A run's tool policy</p>
@@ -3243,7 +3365,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-ag_experiment_runner" aria-label="ag_experiment_runner()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_experiment_runner()</code></h3>
 <p class="map-title">Agent runs as experiment runs</p>
-<p>Makes the runner hr_experiment() calls for coding-agent runs: each arm is an hr_config() (or an ag_edits_arm(), which makes several runs of a task), each task an ag_task(), and each run an ag_run() in the run folder the experiment gives it.</p>
+<p>Makes the runner hr_experiment() calls for coding-agent runs: each arm is an hr_config() (or an ag_edits_arm() or ag_swarm_arm(), which make several runs of a task), each task an ag_task(), and each run an ag_run() in the run folder the experiment gives it.</p>
 <p class="map-links"><a href="../reference/ag_experiment_runner.html">Help page</a> <a href="experiments.html#agent-runner">“Coding-agent runs as experiment runs” in Experiments, calibration and proposals</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -3301,6 +3423,59 @@ each guide covers.</p>
 <td><code>client</code></td>
 <td><code>NULL</code></td>
 <td>The editor's client, or NULL for the run's own.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_swarm_arm" aria-label="ag_swarm_arm()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_swarm_arm()</code></h3>
+<p class="map-title">An experiment arm in which several agents share a task</p>
+<p>ag_swarm_arm() makes an arm for hr_experiment(), run by ag_experiment_runner(), that gives each part of a task to a separate agent and tests their patches together. It is for a study of whether that beats one agent. The agents work independently: they do not talk to each other.</p>
+<p class="map-links"><a href="../reference/ag_swarm_arm.html">Help page</a> <a href="experiments.html#swarm-arm">“A swarm as an arm” in Experiments, calibration and proposals</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>config</code></td>
+<td></td>
+<td>The hr_config() every part runs with. One with safety.apply_patch on is refused.</td>
+</tr>
+<tr>
+<td><code>parts</code></td>
+<td></td>
+<td>The parts of each task: a list by task id, a function of the task, or an ag_swarm_planner(). See Parts.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_swarm_planner" aria-label="ag_swarm_planner()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_swarm_planner()</code></h3>
+<p class="map-title">Let a model divide a task among agents</p>
+<p>ag_swarm_planner() goes in the planner of ag_swarm(), or in place of the parts of ag_swarm_arm(). For each task, a model then decides whether to use one agent or several, how many, and what each does. It is off unless you give it, and you set the most agents it may use.</p>
+<p class="map-links"><a href="../reference/ag_swarm_planner.html">Help page</a> <a href="experiments.html#swarm-planner">“Let a model divide the task” in Experiments, calibration and proposals</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>max_agents</code></td>
+<td><code>4L</code></td>
+<td>The most agents a task may be divided among: a whole number of 2 or more.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The planner's model, or NULL for the model that runs the task.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>The planner's client, or NULL for the run's own.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_calibrate" aria-label="ag_calibrate()"><a class="map-close" href="#map" aria-label="Close">Close</a>

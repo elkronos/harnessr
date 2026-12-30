@@ -949,6 +949,23 @@ a task from a file or a script. See
   : Run a coding-agent task from a run file
 - [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
   : The result of a run
+- [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+  [`print(`*`<ag_swarm>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+  : Run several coding agents at once
+- [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
+  [`print(`*`<ag_swarm_combined>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
+  : Check that the patches of a swarm work together
+- [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  [`ag_notes_add()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  [`ag_notes_review()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  [`ag_notes_accept()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  [`ag_notes_remove()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  [`print(`*`<ag_notes>`*`)`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  : Notes that later runs can look up
+- [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md)
+  : Have a model draw notes from finished runs
+- [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md)
+  : Give the notes to a run
 - [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
   : The report of an agent run
 - [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
@@ -1026,6 +1043,12 @@ calibration over a grid of settings. See
   : Agent runs as experiment runs
 - [`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
   : An experiment arm that edits its harness for each task
+- [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
+  [`print(`*`<ag_swarm_arm>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
+  : An experiment arm in which several agents share a task
+- [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
+  [`print(`*`<ag_swarm_planner>`*`)`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
+  : Let a model divide a task among agents
 - [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
   [`print(`*`<ag_calibration>`*`)`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
   : Calibrate agent settings on your model

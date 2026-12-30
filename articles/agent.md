@@ -82,7 +82,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/Rtmp1HZ8lu/toy-5a7876537a57 (HEAD)
+#> <ag_task> add-one at /tmp/Rtmp6K9oF4/toy-5cc659f5fa46 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -151,7 +151,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp1HZ8lu/run-5a787f6f33fc
+#>   folder: /tmp/Rtmp6K9oF4/run-5cc610972dab
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -978,6 +978,146 @@ never fewer than 4,000: past the trigger share of it (0.7, so about
 `model.actor`, the window and the reply limit are those of the client’s
 own model. A window of a million tokens would otherwise never reach its
 trigger, and every step would resend everything.
+
+## Several tasks at once
+
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+runs several agents at the same time, each on a task of its own in its
+own sandbox. They start from the same commit and do not talk to each
+other. You give the tasks, a folder and the most the whole swarm may
+cost:
+
+``` r
+
+swarm_repo <- tempfile("swarm-repo-")
+dir.create(file.path(swarm_repo, "R"), recursive = TRUE)
+writeLines("f <- function(x) x + 0", file.path(swarm_repo, "R", "f.R"))
+writeLines("g <- function(x) x * 1", file.path(swarm_repo, "R", "g.R"))
+sgit <- function(...) invisible(system2("git", c("-C", shQuote(swarm_repo), ...), stdout = TRUE))
+sgit("init", "-q")
+sgit("add", ".")
+sgit("-c user.name=me", "-c user.email=me@localhost", "commit", "-q", "-m", "start")
+
+tasks <- list(ag_task(swarm_repo, "Make f() add one.", id = "add"),
+              ag_task(swarm_repo, "Make g() double.", id = "double"))
+
+# A stand-in for a model: a client for each task, with its replies written out.
+stand_in <- function(task) {
+  fix <- list(add = list("R/f.R", "x + 0", "x + 1"), double = list("R/g.R", "x * 1", "x * 2"))[[task$id]]
+  args <- jsonlite::toJSON(stats::setNames(fix, c("path", "old_text", "new_text")), auto_unbox = TRUE)
+  hr_script_client(list(list(reply = "", tool_calls = list(list(id = "c1", name = "edit", arguments = args))),
+                        "Done."))
+}
+swarm_dir <- tempfile("swarm-")
+s <- ag_swarm(tasks, stand_in, dir = swarm_dir, max_usd = 6, workers = 1)
+s
+#> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
+#>   submitted    add: R/f.R
+#>   submitted    double: R/g.R
+#>   folder: /tmp/Rtmp6K9oF4/swarm-5cc66323c7be
+```
+
+With a real model, give the client itself, `model`,
+`sandbox = "container"` and up to four `workers`. The result is a data
+frame with a row for each task. Printed, it puts first what failed or
+did not start, and names tasks that changed the same file.
+
+Patches that are right alone can break each other.
+[`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md)
+merges them, runs one test on the result and says what was left out:
+
+``` r
+
+check <- "source('R/f.R'); source('R/g.R'); stopifnot(f(1) == 2, g(2) == 4)"
+ag_swarm_combine(s, test = c(file.path(R.home("bin"), "Rscript"), "-e", check),
+                 test_parse = "exit", deliver = "branch")
+#> <ag_swarm_combined> passed: 2 patch(es) merged (add, double)
+#>   branch: harnessr/combined-20261230-001618-5cc651cd3087
+#>   folder: /tmp/Rtmp6K9oF4/swarm-5cc66323c7be/combined/try-1
+```
+
+`deliver = "branch"` makes a branch only when every task finished, every
+patch merged and the test passed. You still merge the branch.
+
+- **The budget ran out, or you interrupted it.** Make the same call
+  again. It runs only what did not finish.
+- **Some tasks failed.** Add `retry = "error"`, or another status, to
+  try those again. Each try counts toward `max_usd`.
+- **You would rather not divide the work.** Give one task and
+  `planner = ag_swarm_planner(max_agents = 4)`. A model then decides
+  whether to use one agent or several, and what each does.
+  `ag_swarm_combine(s)` tests the result with the task’s own test.
+
+Whether several agents beat one on your work is worth testing before you
+rely on it: see “A swarm as an arm” in
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
+
+## Notes from earlier runs
+
+An agent starts each run knowing nothing of the last.
+[`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+keeps short notes about one repository, such as where something is or
+how a check is run, and later runs can look them up.
+
+``` r
+
+notes_repo <- tempfile("notes-repo-")
+dir.create(notes_repo)
+writeLines("area <- function(w, h) w * h", file.path(notes_repo, "area.R"))
+ngit <- function(...) invisible(system2("git", c("-C", shQuote(notes_repo), ...), stdout = TRUE))
+ngit("init", "-q")
+ngit("add", ".")
+ngit("-c user.name=me", "-c user.email=me@localhost", "commit", "-q", "-m", "start")
+
+notes_dir <- tempfile("notes-")
+notes <- ag_notes(notes_dir, repo = notes_repo)
+```
+
+[`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md)
+has a model read finished runs and suggest notes, at most three a run.
+You read them and accept those that are true:
+
+``` r
+
+run <- ag_run(ag_task(notes_repo, "Say what area() returns."), hr_mock_client("The product."),
+              run_dir = file.path(notes_dir, "a-run"))
+# A stand-in for a model.
+writer <- hr_mock_client('{"notes": [{"text": "area() takes metres.", "files": ["area.R"]}]}')
+ag_notes_propose(notes, run, writer, max_usd = 1)
+#>                                 run         id                 text outcome
+#> 1 task-20261230-001619-5cc651d9ad91 6bf389eecc area() takes metres. waiting
+ag_notes_accept(notes, ag_notes_review(notes)$id, by = "me")
+ag_notes_add(notes, "Widths come first in every function.", "area.R", by = "me")
+```
+
+Then give them to a run:
+
+``` r
+
+note_folder <- ag_notes_folder(notes, file.path(tempdir(), "repo-notes"))
+readLines(file.path(note_folder, "notes.md"))
+#> [1] "# Notes on this repository, from earlier work"        
+#> [2] "Check a note against the code before you rely on it." 
+#> [3] ""                                                     
+#> [4] "- area() takes metres. (about area.R)"                
+#> [5] "- Widths come first in every function. (about area.R)"
+cfg <- hr_config("automated", knowledge.sources = note_folder)
+```
+
+- A note is stale once a file it is about has changed.
+  [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md)
+  leaves it out, and
+  [`ag_notes_review()`](https://elkronos.github.io/harnessr/reference/ag_notes.md)
+  marks it. Accept it again if it still holds.
+- To skip the review, open the notes with `accept = "tests_passed"`.
+  Notes from runs that passed their tests are then accepted by that
+  rule. Read
+  [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
+  first: a passed test does not show that a note is true.
+- Whether notes help on your work is worth testing. Compare an arm with
+  `knowledge.sources` with one without. The column `knowledge_calls`
+  says whether the agent looked anything up. The experiment refuses
+  notes made from its own tasks, or from commits later than theirs.
 
 ## Comparing settings
 
