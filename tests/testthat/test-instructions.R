@@ -110,3 +110,12 @@ test_that("a comment in a fenced code block does not end the rules", {
   expect_identical(rules("- Run it", "  as shown:", "  ```sh", "  # first", "  ```", "  each time.", "- Two."),
                    c("Run it as shown: ```sh # first ``` each time.", "Two."))
 })
+
+test_that("a pattern finds its files under a root with pattern characters in its name", {
+  root <- file.path(withr::local_tempdir(), "repo[1] {a}")
+  dir.create(file.path(root, ".cursor", "rules"), recursive = TRUE)
+  writeLines("- A rule.", file.path(root, ".cursor", "rules", "a.md"))
+  ins <- hr_instructions(root, c(".cursor/rules/*", ".cursor/rules/[a].md"))
+  expect_identical(ins$files$file, ".cursor/rules/a.md")
+  expect_match(ins$text, "A rule.", fixed = TRUE)
+})

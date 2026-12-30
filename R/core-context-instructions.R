@@ -139,7 +139,9 @@ instruction_paths <- function(root, files) {
                class = "hr_bad_instructions")
     }
     if (grepl("[*?[]", f)) {
-      hits <- Sys.glob(file.path(root, f))
+      # Only `f` is a pattern: in the root's own name these characters are plain.
+      plain <- gsub("([[*?])", "[\\1]", gsub("\\", "\\\\", root, fixed = TRUE))
+      hits <- Sys.glob(file.path(plain, f))
       hits <- hits[!dir.exists(hits)]
       out <- c(out, sort_radix(substring(hits, nchar(root) + 2L)))
     } else {
