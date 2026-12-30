@@ -793,6 +793,21 @@ bib_split_names <- function(v) {
   substring(v, c(1L, at + len), c(at - 1L, nchar(v)))
 }
 
+#' The "~" that BibTeX prints as a space. Each line but the last matches a "~"
+#' that is something else, with the text that shows it, and passes over it.
+#' @noRd
+.gr_bib_tie <- paste0(
+  "(?:",
+  # An escaped character, so "\\~" stays and the tie of "10\\%~of" is found.
+  "\\\\.",
+  # An address, up to a space or the brace or quote that closes it.
+  "|(?i:[a-z][a-z0-9+.-]*://|www\\.)[^\\s{}\"<>]*",
+  # A home folder in an address written without its start ("x.org/~smith").
+  "|/~+",
+  # "About", where a word opens: "~50 patients", "(~20 boys)". Not "{~}".
+  "|(?<![^\\s\\p{Z}\\p{Ps}])[\"'`\\p{Pi}]*~++(?!\\})",
+  ")(*SKIP)(*FAIL)|~+")
+
 #' @noRd
 records_from_bib <- function(txt, source_file) {
   entries <- bib_entries(txt, strings = TRUE)
@@ -810,10 +825,8 @@ records_from_bib <- function(txt, source_file) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
     if (!nm %in% c("file", "url", "doi")) {
       v <- mark_utf8(bib_unlatex(v))
-      # A tie is a space, and so is a line break with its indentation. Only a
-      # "~" that ties two words is one: not an escaped one, one in an address
-      # ("/~smith"), or one that says "about" ("in ~50 patients").
-      v <- gsub("(?<=[\\p{L}\\p{N}.,;:)}])~+(?=[^[:space:]])", " ", v, perl = TRUE)
+      # A tie is a space, and so is a line break with its indentation.
+      v <- gsub(.gr_bib_tie, " ", v, perl = TRUE)
       v <- gsub("[[:space:]]+", " ", v, perl = TRUE)
       if (nm == "pages") v <- gsub("-{2,}", "-", v, perl = TRUE)
     }

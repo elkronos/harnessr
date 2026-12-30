@@ -225,3 +225,32 @@ test_that("a link with percent escapes finds the file it names", {
   # An escape that is none stops nothing.
   expect_identical(fix5_match(disk, fix5_ris("A", "file:///z/%00%zz%41.pdf")), "A=-")
 })
+
+test_that("a BibTeX tie is a space after any character, and an address keeps its '~'", {
+  read <- function(title) {
+    f <- withr::local_tempfile(fileext = ".bib")
+    writeLines(enc2utf8(c("@article{k1,", paste0("  title = {", title, "},"), "  year = {2019}", "}")),
+               f, useBytes = TRUE)
+    suppressMessages(gr_records(f))$records$title
+  }
+  same <- function(title, want) expect_identical(read(title), want, label = title)
+  same("Rates of 10\\%~of pupils", "Rates of 10% of pupils")
+  same("With $p$~$<$~0.05", "With $p$ $<$ 0.05")
+  same("See \"Fig\"~2 and 'Tab'~3", "See \"Fig\" 2 and 'Tab' 3")
+  same("Mem.~\\&~Lang. of \u00e9t\u00e9~2", "Mem. & Lang. of \u00e9t\u00e9 2")
+  same("Class{~}4 of {Year}~5", "Class 4 of Year 5")
+  same("See Table~\n    2 of it", "See Table 2 of it")
+  # In an address it is a character, and before one it is a tie.
+  same("At http://x.org/a~b and www.x.org/c~d now", "At http://x.org/a~b and www.x.org/c~d now")
+  same("At~http://x.org/~a~b, or x.org/~a", "At http://x.org/~a~b, or x.org/~a")
+  # Where a word opens it says "about".
+  same("~50 pupils (~20 boys), \"~30\" girls", "~50 pupils (~20 boys), \"~30\" girls")
+  same("Some 5\\~{}m", "Some 5\\~m")
+
+  f <- withr::local_tempfile(fileext = ".bib")
+  writeLines(c("@article{k1,", "  author = {O'~Neil, B. and van~der~Berg, A.},", "  title = {T one},",
+               "  journal = {J.~Mem.~\\&~Lang.}, year = {2019}", "}"), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$authors, "O' Neil, B.; van der Berg, A.")
+  expect_identical(r$venue, "J. Mem. & Lang.")
+})
