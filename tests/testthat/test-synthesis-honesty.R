@@ -749,3 +749,28 @@ test_that("\"cannot\" and a contraction with a curly apostrophe are read as nega
                           "Exercise doesn\u2019t only improve mood but sleep",
                           "Exercise not only improves mood but sleep")), rep(FALSE, 3L))
 })
+
+test_that("a null finding is read as one whatever words stand before the effect", {
+  null <- function(...) ns$claim_polarity(c(...))$null
+  expect_identical(
+    null("The app gave no additional benefit for sleep.",
+         "No between-group difference in pain was found.",
+         "There was no statistically significant between-group difference in pain.",
+         "There was no clinically or statistically significant improvement.",
+         "The drug did not make sleep better.", "The drug didn't get sleep any better.",
+         "Scores were not higher with the app."), rep(TRUE, 7L))
+  expect_identical(finding_parts("The app improved sleep.",
+                                 "The app gave no additional benefit for sleep."), 2L)
+  expect_identical(finding_parts("The drug reduced pain.",
+                                 "No between-group difference in pain was found."), 2L)
+  expect_identical(finding_parts("The drug improved sleep.",
+                                 "The drug did not make sleep better."), 2L)
+  # Harms that did not occur, and two negations, are no null finding.
+  expect_identical(
+    null("Exercise improved mood with no side effects.", "It improved mood with no adverse effects.",
+         "It improved mood with no serious adverse effects.",
+         "It improved mood with no significant side-effects.",
+         "It improved mood with no unwanted effects.", "It improved mood with no harmful effects.",
+         "No study without a benefit was found.", "There is no doubt about benefits.",
+         "There were no dropouts and improvements were large."), rep(FALSE, 9L))
+})

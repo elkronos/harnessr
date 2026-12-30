@@ -908,9 +908,13 @@ wording_pick <- function(claims, v) {
 #' text with as many of each is unknown on that axis (NA).
 #'
 #' A negation makes a null finding only when an effect word follows it
-#' within two words ("did not significantly improve"), and "no" only before
-#' a word for an effect ("no effect", "no significant difference"), so "with
-#' no adverse events" or "no side effects" is not a null finding.
+#' within two words ("did not significantly improve") or a comparative within
+#' three ("did not make sleep better"), and "no" only before a word for an
+#' effect, with any two words between them ("no effect", "no additional
+#' benefit", "no significant between-group difference"). The words of
+#' `.gr_claim_no_null` may not stand between, so "with no adverse events" or
+#' "no side effects" is not a null finding, nor is "no study without a
+#' benefit".
 #' @noRd
 .gr_claim_negation <- paste0("(?:(?:\\bnot\\b|\\bcannot\\b|n't\\b)(?!\\s+only\\b)|\\bnever\\b|",
                              "\\bfail(?:s|ed|ing)? to\\b|\\bneither\\b|\\bnor\\b)")
@@ -918,10 +922,19 @@ wording_pick <- function(claims, v) {
                                 "alter|chang|differ|work|enhanc|harm|wors|impair|boost|predict|",
                                 "associat|relat|link|influenc|impact|effective|significant|",
                                 "protect|declin|diminish|elevat|prevent|shorten|lengthen)")
+# What a negation does not reach past: a harm, whose absence is no null
+# finding, a second negation, and a word that starts another phrase.
+.gr_claim_no_null <- paste0("(?!(?:side|adverse\\w*|harm\\w*|unwanted|undesir\\w*|untoward|unintended|",
+                            "negative|toxic\\w*|deleterious|detriment\\w*|ill|carry-?over|",
+                            "without|lack\\w*|fail\\w*|loss|doubt|longer|less|fewer|than|and|but|with|",
+                            "about|that|which|who|while|whereas)\\b)")
 .gr_claim_null <- c(
   paste0(.gr_claim_negation, "(?:\\s+[\\w-]+){0,2}?\\s+", .gr_claim_effect_verb),
-  paste0("\\bno\\s+(?:(?:statistically\\s+)?(?:significant|clear|measurable|meaningful|",
-         "detectable|reliable|overall|net|consistent|real|discernible|appreciable)\\s+)?",
+  paste0(.gr_claim_negation, "(?:\\s+", .gr_claim_no_null, "[\\w-]+){0,3}?\\s+",
+         "(?:better|worse|higher|lower|greater)\\b"),
+  paste0("\\bno\\s+(?:(?:statistically|clinically|or|significant|clear|measurable|meaningful|",
+         "detectable|reliable|overall|net|consistent|real|discernible|appreciable)\\s+)*",
+         "(?:", .gr_claim_no_null, "[\\w-]+\\s+){0,2}?",
          "(?:effects?|differences?|changes?|benefits?|improvements?|associations?|impacts?|",
          "relationships?|reductions?|increases?|gains?|advantages?|influence|evidence)\\b"),
   paste0("\\b(?:ineffective|unchanged|unaffected|unrelated|null|non-?significant|",
