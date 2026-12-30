@@ -741,3 +741,10 @@ test_that("max_calls on the given trace's governor holds for the run across clai
   expect_identical(p$calls, 2L)
   expect_true(any(vapply(p$refusals, function(r) identical(r$limit, "calls"), logical(1))))
 })
+
+test_that("a moderator of 'Not reported.' is a study that does not report it", {
+  used <- data.frame(study = 1:4, design = c("Not reported.", " NOT REPORTED ", "N/A.", "RCT."))
+  expect_identical(harnessr:::moderator_values(used, "design"), c(NA, NA, NA, "rct."))
+  expect_identical(harnessr:::moderator_split(used, "design", 1L, 4L),
+                   "the table does not report it for any supporting study")
+})
