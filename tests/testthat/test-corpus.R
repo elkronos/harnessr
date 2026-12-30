@@ -750,3 +750,19 @@ test_that("a store in a benchmark arm answers each run with a request of its own
   expect_identical(harnessr:::corpus_key(f, "Q?", rec, cl, NULL), key)
   expect_identical(harnessr:::corpus_key(f, "Q?", rec, cl, 0L), key)
 })
+
+test_that("a duplicate that made no request has no price columns of the first copy", {
+  local_registries()
+  hr_register_model("dup-priced", context_window = 100000L, max_output = 4096L,
+                    input_usd = 1, output_usd = 2)
+  dir <- withr::local_tempdir()
+  files <- file.path(dir, c("a.txt", "b.txt"))
+  for (f in files) writeLines("Revenue was 45.2 million dollars.", f)
+  s <- quiet(gr_read_many(files, "Revenue?", "fast", model = "dup-priced",
+                          client = hr_backend_client(function(m, p) "45.2", model = "dup-priced")))$summary
+  expect_identical(s$status, c("ok", "duplicate"))
+  expect_identical(s$priced, c(TRUE, NA))
+  expect_identical(is.na(s$as_of), c(FALSE, TRUE))
+  expect_identical(is.na(s$certain), c(FALSE, TRUE))
+  expect_identical(s$cost_usd[2], 0)
+})
