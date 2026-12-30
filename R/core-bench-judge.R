@@ -355,8 +355,11 @@ print.hr_judge_config <- function(x, ...) {
 #' `"failed"`.
 #'
 #' @param candidates The candidates, a character vector (or a list of single
-#'   strings). Names, when every candidate has a distinct one, identify them in
-#'   `value`; otherwise their positions do. `"select"` takes 2 to 26,
+#'   strings). A line of one that starts like a section of the judge's prompt,
+#'   such as `Reference answer:`, is sent with `> ` before it, so an answer
+#'   cannot pass for the reference or another candidate. Names, when every
+#'   candidate has a distinct one, identify them in `value`; otherwise their
+#'   positions do. `"select"` takes 2 to 26,
 #'   `"pairwise"` exactly 2, neither named `"tie"`, and `"grade"` exactly 1.
 #' @param client A `gr_client`.
 #' @param mode `"select"`, `"grade"` or `"pairwise"`.
@@ -600,6 +603,7 @@ judge_schema <- function(allowed) {
 #' The two messages of one request.
 #' @noRd
 judge_messages <- function(cfg, text, perm, reference, allowed) {
+  text <- vapply(text, judge_quote_headings, "", USE.NAMES = FALSE)
   parts <- c(sprintf("Rubric:\n%s", cfg$rubric))
   if (cfg$mode == "grade") {
     blocks <- c(sprintf("Reference answer:\n%s", reference),
@@ -614,6 +618,18 @@ judge_messages <- function(cfg, text, perm, reference, allowed) {
   }
   list(list(role = "system", content = cfg$prompt),
        list(role = "user", content = paste(parts, collapse = "\n\n")))
+}
+
+#' An answer with `> ` before each line that starts like a heading of
+#' judge_messages(), so none of its lines passes for a section of the prompt.
+#' Any other answer comes back as it is.
+#' @noRd
+judge_quote_headings <- function(text) {
+  heading <- paste0("(^|[\r\n])([ \t]*(?:rubric|reference(?: answer)?|response to grade|",
+                    "candidate [a-z]|allowed grades)[ \t]*:)")
+  if (!grepl(heading, text, ignore.case = TRUE, perl = TRUE, useBytes = TRUE)) return(text)
+  if (!validUTF8(text)) text <- to_utf8(text)
+  gsub(heading, "\\1> \\2", text, ignore.case = TRUE, perl = TRUE)
 }
 
 #' What the steps a judgement added to `jt`, after the first `from`, cost.
