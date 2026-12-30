@@ -60,7 +60,9 @@
 #'   through bash); `"tests_failed"` (none of
 #'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
 #'   such as `"guard:repeat"`; `"verifier"` (the tests passed, and the
-#'   verifier that `verifier.kind` names turned the change down); `"denied"`;
+#'   verifier that `verifier.kind` names turned the change down);
+#'   `"ignored_files"` (the tests passed with a file the patch leaves out, under
+#'   `safety.ignored_files = "fail"`); `"denied"`;
 #'   `"stopped"`; `"model_error"`; `"oom"` (the test run ran out of memory);
 #'   `"secret"` (the output carried a credential and was withheld);
 #'   `"task_invalid"`; and `"other"`.

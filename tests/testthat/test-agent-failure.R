@@ -121,6 +121,20 @@ test_that("the rules on status and events give every other kind", {
                     names(harnessr:::ag_failure_kinds())))
 })
 
+test_that("a pass that safety.ignored_files failed is ignored_files, not tests_failed", {
+  skip_if_no_agent()
+  script <- c(list(ag_turn(ag_tc("m", "bash", command = "echo 1 > R/x.dat"))), ag_fix_script())
+  res <- fk_run(script, repo = ag_toy_fix_repo(list(".gitignore" = "*.dat\n")),
+                config = hr_config("automated", safety.ignored_files = "fail"))
+  expect_identical(res$status, "failed")
+  expect_identical(res$stop_reason, "ignored_files")
+  expect_identical(res$failure_kind, "ignored_files")
+  expect_true("ignored_files" %in% names(harnessr:::ag_failure_kinds()))
+  # The reason alone says it, also when the patch holds nothing.
+  expect_identical(harnessr:::ag_failure_kind(list(status = "failed", stop_reason = "ignored_files",
+                                                   patch_lines = 0L), list()), "ignored_files")
+})
+
 test_that("a cap used up before a resume has the names of the same cap in any run", {
   kind <- function(reason) harnessr:::ag_failure_kind(list(status = "budget", stop_reason = reason), list())
   hit <- function(reason) {

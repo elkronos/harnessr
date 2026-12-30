@@ -391,6 +391,9 @@ ag_offline_client <- function(client) {
 #'     `"guard:repeat"`.}
 #'   \item{`"verifier"`}{The tests passed, and the verifier that
 #'     `verifier.kind` names turned the change down.}
+#'   \item{`"ignored_files"`}{The tests passed with a new file that a
+#'     `.gitignore` keeps out of the patch, and `safety.ignored_files` is
+#'     `"fail"`.}
 #'   \item{`"denied"`}{Too many tool calls were denied by the policy.}
 #'   \item{`"stopped"`}{The STOP file, or an interrupt, stopped the run.}
 #'   \item{`"model_error"`}{A model call failed.}
