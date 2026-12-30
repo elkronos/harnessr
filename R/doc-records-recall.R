@@ -399,7 +399,7 @@ seed_label <- function(seeds) {
 #' floor on short titles.
 #' @noRd
 recall_keys <- function(recs) {
-  tk <- title_key(recs$title)
+  tk <- record_title_key(recs$title)
   raw <- ifelse(is.na(tk) | is.na(recs$year), NA_character_, paste0(tk, "|", recs$year))
   key <- raw
   key[!is.na(tk) & nchar(tk) < 12L] <- NA_character_

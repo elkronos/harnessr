@@ -146,7 +146,7 @@ match_files <- function(recs, files) {
     sfx <- title_key(sub("^10\\.[0-9]{4,9}/", "", recs$doi[i]))
     if (is.na(sfx) || nchar(sfx) < 6L) NA_character_ else sfx
   }, character(1)))
-  tk_all <- title_key(recs$title)
+  tk_all <- record_title_key(recs$title)
   ttl_key <- settle(ifelse(is.na(tk_all) | nchar(tk_all) < 12L, NA_character_,
                            substr(tk_all, 1, 24)))
   # Route 3's other direction, a filename that is the start of a title, needs

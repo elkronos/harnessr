@@ -174,6 +174,13 @@ title_key <- function(x) {
   v
 }
 
+#' The key of a record's title: title_key() of the title without the HTML
+#' markup some exports carry, whose letters are none of the title's. Every
+#' comparison of record titles uses this one, or two of them disagree on
+#' which records are one work.
+#' @noRd
+record_title_key <- function(x) title_key(plain_title(mark_utf8(as.character(x))))
+
 #' Words that make an author an organisation rather than a person.
 #'
 #' This file's own list, not the citation code's: which records are one work
@@ -414,13 +421,13 @@ dedupe_doi <- function(recs) {
   out <- list(hit = hit, apart = integer(0), doubt = integer(0))
   rows <- which(doi %in% doi[!is.na(hit)] & !is.na(doi))
   if (!length(rows)) return(out)
-  tk <- title_key(recs$title[rows])
+  tk <- record_title_key(recs$title[rows])
   # A DOI whose rows all have one title needs no look, and is nearly every one.
   varied <- unique(doi[rows][(tk != tk[match(doi[rows], doi[rows])]) %in% TRUE | is.na(tk)])
   look <- doi[rows] %in% varied
   if (!any(look)) return(out)
   rows <- rows[look]; tk <- tk[look]
-  words <- lapply(lower_text(fold_latin(recs$title[rows])), function(v) {
+  words <- lapply(lower_text(fold_latin(plain_title(recs$title[rows]))), function(v) {
     if (is.na(v)) return(character(0))
     w <- strsplit(v, "[^\\p{L}\\p{N}]+", perl = TRUE)[[1]]
     unique(w[nchar(w) >= 4L])
@@ -533,7 +540,7 @@ dedupe_records <- function(recs, how, say = TRUE) {
     # record (Scholar, a conference index, grey literature) could never match
     # the same paper exported from Scopus with its DOI, which is the commonest
     # duplicate there is. What keeps two DOIs apart is the check below.
-    tk <- title_key(recs$title)
+    tk <- record_title_key(recs$title)
     # Short titles are not identities: "Reply", "Editorial", "Erratum" recur in
     # every journal every year. The same floor match_files() uses for a title.
     tk[!is.na(tk) & nchar(tk) < 12L] <- NA_character_

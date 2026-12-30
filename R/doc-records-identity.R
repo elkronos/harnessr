@@ -18,7 +18,7 @@
 
 #' Whether a document's opening names the record it was matched to.
 #'
-#' `TRUE` when the record's DOI or its title (as title_key(), the key
+#' `TRUE` when the record's DOI or its title (as record_title_key(), the key
 #' deduplication compares) occurs in the first .gr_identity_chars characters
 #' of the text. `FALSE` when the record has a title of 12 or more letters or
 #' digits, the floor deduplication uses, and neither it nor the DOI occurs
@@ -44,7 +44,7 @@ record_identity <- function(text, title = NA_character_, doi = NA_character_, di
       grepl(paste0("(?<![\\p{L}\\p{N}])", literal_pattern(doi),
                    "(?![\\p{L}\\p{N}]|[-._;()/:]+[\\p{L}\\p{N}])"),
             lower_text(head), perl = TRUE)) return(TRUE)
-  tk <- title_key(plain_title(as_chr1(title, NA_character_)))
+  tk <- record_title_key(as_chr1(title, NA_character_))
   hk <- title_key(head)
   if (!digits) {
     tk <- gsub("\\p{N}+", "", tk, perl = TRUE)
@@ -55,11 +55,10 @@ record_identity <- function(text, title = NA_character_, doi = NA_character_, di
   FALSE
 }
 
-#' A record title without inline HTML markup: tags out, and &amp;, &lt;,
+#' Record titles without inline HTML markup: tags out, and &amp;, &lt;,
 #' &gt;, &quot; and &#39; read as their characters.
 #' @noRd
 plain_title <- function(x) {
-  if (is.na(x)) return(x)
   x <- gsub("</?[A-Za-z][A-Za-z0-9]*(?:\\s[^<>]*)?/?>", "", x, perl = TRUE)
   from <- c("&lt;", "&gt;", "&quot;", "&#39;", "&amp;")
   to <- c("<", ">", "\"", "'", "&")

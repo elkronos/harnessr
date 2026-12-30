@@ -432,3 +432,36 @@ test_that("works that share a DOI are not merged when title and author both diff
   expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
   expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
 })
+
+test_that("HTML markup in a title hides neither a duplicate nor its file", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(title, doi = NULL) {
+    c("TY  - JOUR", "AU  - Smith, J.", paste0("TI  - ", title), "PY  - 2020",
+      if (!is.null(doi)) paste0("DO  - ", doi), "ER  - ")
+  }
+  tagged <- "<i>Escherichia coli</i> in <b>drinking</b> water"
+  writeLines(c(rec(tagged, "10.1000/ec1"), rec("Escherichia coli in drinking water")), ris)
+  r <- gr_records(ris)
+  expect_identical(r$records$duplicate_of, c(NA, 1L))
+  # The title itself is kept as the export wrote it.
+  expect_identical(r$records$title[1], tagged)
+
+  writeLines(rec(tagged), ris)
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  file.create(file.path(pdfs, "Escherichia coli in drinking water.txt"))
+  m <- gr_records(ris, files = pdfs)
+  expect_identical(basename(m$records$file), "Escherichia coli in drinking water.txt")
+  # A search is measured with the same key.
+  seed <- data.frame(title = "Escherichia coli in drinking water", year = "2020",
+                     authors = "Smith, J.", stringsAsFactors = FALSE)
+  expect_true(gr_search_recall(m, seed)$seeds$found)
+  # One DOI, one title with markup: nothing to warn about.
+  writeLines(c(rec("<strong>Sleep</strong> &quot;quality&quot; in shift workers", "10.1000/s1"),
+               rec("Sleep \"quality\" in shift workers", "10.1000/s1")), ris)
+  expect_no_warning(d <- gr_records(ris))
+  expect_identical(d$records$duplicate_of, c(NA, 1L))
+  expect_identical(harnessr:::plain_title(c("<i>a</i> &amp; b", NA, "p < 0.05")),
+                   c("a & b", NA, "p < 0.05"))
+})
