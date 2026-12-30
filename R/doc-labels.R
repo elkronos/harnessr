@@ -475,8 +475,8 @@ check_unfilled <- function(files, sheet, kind, own = character(0)) {
 #'   when there are several, the item columns, the decisions and the note,
 #'   then any columns joined from `items`. An item column named like one of
 #'   the sheet's decision or note columns (`answer`, `verdict` and so on,
-#'   often the model's own output) is joined as `model_<name>`, unless the
-#'   sheet already has a column of that name. `answerable` and `correct` are
+#'   often the model's own output), or named `reviewer`, is joined as
+#'   `model_<name>`, unless the sheet already has a column of that name. `answerable` and `correct` are
 #'   logical; `human_decision` and `verdict` are lower case; extraction values
 #'   are text as written. A pairwise result has `preferred` as `"A"`, `"B"`
 #'   or `"tie"` in candidate order and `shown_first`, the candidate shown as
@@ -745,7 +745,8 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     # An item column named like a decision is usually the model's own output
     # (its answer, or a judge's verdict), the thing the labels are compared
     # with, so it comes back as model_<name>, as a blind = FALSE sheet names it.
-    own <- c(spec$decisions, "correct", spec$note)
+    # `reviewer` too: it says who graded the row, not where the item is from.
+    own <- c("reviewer", spec$decisions, "correct", spec$note)
     for (col in setdiff(names(items), c("item_id", "id"))) {
       nm <- if (col %in% own) paste0("model_", col) else col
       if (!nm %in% names(out)) out[[nm]] <- items[[col]][at]

@@ -947,3 +947,15 @@ test_that("a field name that reads back as a model column is refused when the sh
   lab <- quiet(gr_read_labels(old, "extraction", fields = c("model_type", "n")))
   expect_identical(lab$model_type, c("logit", "probit"))
 })
+
+test_that("an item column called reviewer is not taken for the person who graded", {
+  items <- labels_qa_items()
+  items$reviewer <- c("setA", "setA", "setB", "setB")
+  path <- labels_tmp("one.csv")
+  quiet(gr_label_sheet("qa", items, path = path))
+  labels_fill(path, answerable = c("no", "no", "no", "no"))
+  lab <- quiet(gr_read_labels(path, "qa", items = items))
+  expect_null(lab[["reviewer"]])
+  expect_identical(lab$model_reviewer, items$reviewer)
+  expect_identical(unique(quiet(gr_labels_scores(lab))$rater_id), "1")
+})
