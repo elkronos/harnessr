@@ -86,7 +86,7 @@ hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs =
     gr_abort("`item_id` must have one value or one per element of `value`.",
              class = "gr_bad_setting")
   }
-  item_id <- as.character(item_id)
+  item_id <- plain_id_text(item_id)
   if (!is.null(refs)) {
     if (!is.list(refs) || is.null(names(refs)) || any(!nzchar(names(refs)))) {
       gr_abort("`refs` must be NULL or a named list.", class = "gr_bad_setting")

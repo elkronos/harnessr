@@ -537,3 +537,18 @@ test_that("the risk curve takes no scan per distinct score", {
   used <- cpu_time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
   expect_lt(used, 3)
 })
+
+test_that("a whole-number item id is recorded in plain digits", {
+  tr <- hr_trace()
+  hr_signal("s", c(0.1, 0.2, 0.3), tr, item_id = c(99999, 100000, 100001))
+  hr_signal("s", 0.5, tr, item_id = 100000L)
+  expect_identical(hr_signals(tr)$item_id, c("99999", "100000", "100001", "100000"))
+  day <- as.Date("2024-01-02")
+  expect_identical(hr_signal("s", 0.5, item_id = day)$item_id, "2024-01-02")
+  expect_identical(hr_signal("s", 0.5)$item_id, NA_character_)
+  ref <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(100000, 5), strata = c(1e5, 2))
+  expect_identical(unclass(ref)$cluster, c("100000", "5"))
+  expect_identical(unclass(ref)$strata, c("100000", "2"))
+  days <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(day, day + 1))
+  expect_identical(unclass(days)$cluster, c("2024-01-02", "2024-01-03"))
+})

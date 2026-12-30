@@ -258,6 +258,14 @@ split_id_text <- function(x) {
   out
 }
 
+#' Ids of any kind as text: split_id_text() for numbers, and a date, a time
+#' or a factor as as.character() writes it.
+#' @noRd
+plain_id_text <- function(x) {
+  x <- plain_int64(x)
+  if (is.object(x)) with_plain_numbers(as.character(x)) else split_id_text(unname(x))
+}
+
 #' A number in [0, 1) for each cluster id, from the SHA-256 digest of the
 #' seed and the id. 13 hex digits are 52 bits, which a double holds exactly,
 #' so the value is the same on every platform.
