@@ -56,7 +56,8 @@ and \code{tests_chars_sent}, the characters of hidden tests the task has and
 the model was sent, \code{NA} when nothing was sent), \code{set}, the set with
 \code{apply} applied, \code{spent_usd} (\code{NA} when the model has no registered
 price, so the cost is not known) and \code{stopped}, \code{TRUE} when the cap
-stopped the review early. \code{decided_by} names what judged the prompts: the rule
+or another limit stopped the review early (\code{review_error} says which).
+\code{decided_by} names what judged the prompts: the rule
 \code{ag_task_interface}, and the model when one was asked.
 }
 \description{
@@ -79,7 +80,9 @@ With \code{apply = "tag"}, a task with an unstated name is tagged
 \code{"exact_wording"} or \code{"unstated_behaviour"}. With \code{apply = "state"}, the
 names the interface check found are written into the prompt instead (a
 sentence before the closing one), and the tag stays only for names the
-model found and the check did not. A model's findings never change a
+model found and the check did not. A tag the task already had, such as one
+from \code{\link[=ag_mine_tasks]{ag_mine_tasks()}}, is taken off when its names are written in, or when
+neither the check nor the model finds an unstated name. A model's findings never change a
 prompt: they are not checked against the code, so a person reads them.
 \code{\link[=hr_findings]{hr_findings()}} reports tagged tasks apart.
 

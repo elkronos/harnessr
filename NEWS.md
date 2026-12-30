@@ -1264,6 +1264,81 @@
 * `run-tests.sh` writes the log of its install step to a new file of its own in
   `TMPDIR` (or `/tmp`), removes it after a successful install, and keeps it and
   names it when the install fails.
+* `ag_resume()` goes on from the latest state of a run whose checkpoint could
+  not be written or replaced, as when another program holds the file open. The
+  save is tried again, the run then ends as an error, and the state stays in
+  the run folder as `.checkpoint.rds`. This holds for a first checkpoint and
+  for a run killed just before the save ended. The caps count everything the
+  run used; a later resume counted too little.
+* A run that fails before its first step, while its sandbox, instructions or
+  baseline are made ready, leaves a `report.html`. `ag_resume()` and
+  `ag_replay()` refuse such a run with class `ag_not_resumable` and say that a
+  new run is needed.
+* An agent that starts from a patch and finishes without adding to it is asked
+  once more, as one that starts from the commit is. When a cap leaves no room
+  for that request, the work goes on to its tests and the run does not end as
+  out of budget.
+* `ag_sandbox()` leaves no folder behind when making the sandbox fails or is
+  interrupted, and `ag_sandbox_size()` removes its workspace after an error or
+  an interrupt.
+* `ag_sandbox()` works from a commit that has no files, and a repository with a
+  very long path no longer makes every sandbox warn about pax extended headers.
+* The container sandbox starts a command after any number of files changed.
+  With well over a thousand the command could not start.
+* The command rules of `ag_policy()` judge what `sed`, `git`, `sort`, `rg` and
+  `make` are told to run: the `e` command of `sed`, a git alias that starts
+  with `!`, `git bisect run`, `git rebase -x`, `git difftool -x`, `sort
+  --compress-program`, `rg --pre` and `make SHELL=`, also behind short options
+  that stand together, as in `git rebase -ix`. A `sed` command that runs the
+  text it has made is denied in an automated run. A usual shell given to
+  `make`, with its options, is allowed. The rule on protected files does not
+  read these commands.
+* The policy judges the command behind `xvfb-run`, `strace`, `ltrace`,
+  `fakeroot`, `setarch`, `unshare`, `numactl`, `prlimit`, `systemd-run`,
+  `pkexec`, `runuser` and `su -c`.
+* The rule on protected files denies a `find` that deletes or changes such a
+  file it looks for by name, path or regular expression, as in `find . -name
+  DESCRIPTION -delete`, and a `git checkout` or `git restore` of another commit
+  over a folder that holds one. A `find` that leaves the protected files out,
+  or only copies them elsewhere, is allowed.
+* The rule on protected files sees the destination of `cp`, `ln`, `install`,
+  `rsync` and `scp` when an option with a value stands behind it, and every
+  form of `sed -i`, `perl -i` and `ruby -i`. It no longer denies `touch -r`,
+  `chmod --reference` or `chown --reference` for a protected file that is only
+  read.
+* `ag_policy(protected = )` matches a path given with a leading `./`, a doubled
+  slash or backslashes, and refuses `./` alone.
+* The network rule covers `git submodule add` and `update`, `git ls-remote`,
+  `docker pull`, `go install` of a version, the fetching commands of the common
+  package managers, such as `npm ci`, `yarn add`, `uv sync` and `apt-get
+  update`, also through `python -m`, and runners that download, such as `npx`
+  and `uvx`.
+* The irreversible rule reads braces, so `rm -rf` on `/{etc,usr}` is denied. It
+  judges `find -exec rm`, and `find` piped to `xargs rm`, by the folder the
+  search starts from, as it does `find -delete`.
+* The questions and assumptions of a run's result include the items after a
+  wrapped line or a blank line in the model's list. A list that says there are
+  none is read as empty when that item wraps, and a numbered heading after the
+  list is not taken for a question.
+* `ag_notes(max_notes = )` applies a lower limit at once: the oldest notes the
+  rule accepted are deleted, and a message says when a person's notes are above
+  it. `ag_notes_propose()` reports a note that `max_notes` took off again as
+  removed, not as accepted.
+* A damaged `settings.json` in a notes folder, or `.notes.json` in a folder
+  given to runs, gives an error that names the file.
+* Two notes that differ only in letter case are two notes. New notes get other
+  ids than earlier versions gave, and notes kept or removed under the old ids
+  are still known.
+* `ag_report(mask = FALSE)` no longer stops when the patch holds bytes that are
+  not UTF-8.
+* `ag_restart_brief_from_trace()` and the evidence given to an editor of the
+  harness no longer take a reviewer's request for the agent's, which lost the
+  last test result. A brief cuts a very long first or last line of a test
+  result instead of dropping it, and restated constraints of several lines are
+  read back whole.
+* `ag_task_set_review()` says which limit held a review back, instead of always
+  naming the spending cap. With `apply = "state"` it takes the `unstated_names`
+  tag off a task once its names are stated in the prompt.
 
 # harnessr 0.9.0
 

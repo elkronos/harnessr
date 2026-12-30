@@ -40,7 +40,7 @@ The recorded commands are the model's, so they run with the isolation the
 run had: a run recorded in the container sandbox replays in one, and
 fails with an error of class \code{ag_no_container} where there is none. A run
 whose starting commit is no longer in the repository is refused (class
-\code{ag_not_resumable}).
+\code{ag_not_resumable}), and so is one that failed before its first step.
 
 For observed and adaptive repairs, replay checks the recorded decisions
 against fresh visible test results. A difference raises \code{ag_replay_mismatch}.
