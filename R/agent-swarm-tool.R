@@ -305,10 +305,13 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   if (file.exists(spent)) {
     was <- suppressWarnings(as.numeric(readLines(spent, n = 1L, warn = FALSE)))
     kept$plan_usd <- kept$plan_usd + if (length(was) && is.finite(was)) was else own
-    if (kept$plan_usd + own + cap > max_usd) {
-      ag_abort("What the planner has spent leaves too little of `max_usd`: raise it.",
-               "gr_bad_setting")
-    }
+    # Saved before the next request writes over the file, and then counted no more.
+    saveRDS(kept, file.path(dir, "swarm.rds"))
+    unlink(spent, expand = FALSE)
+  }
+  if (kept$plan_usd > 0 && kept$plan_usd + own + cap > max_usd) {
+    ag_abort("What the planner has spent leaves too little of `max_usd`: raise it.",
+             "gr_bad_setting")
   }
   dir.create(st$dir, showWarnings = FALSE)
   st$config <- config

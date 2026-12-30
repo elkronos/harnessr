@@ -370,3 +370,28 @@ test_that("a refused call leaves the tasks on file as they were", {
                    c("add", "double", "more"))
   expect_setequal(names(on_file()), c("add", "double", "more"))
 })
+
+test_that("every planner request that was cut off counts toward the budget", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  dir <- here_dir()
+  asked <- 0
+  client <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  go <- function() {
+    tryCatch({
+      ag_swarm(ag_task(repo, "Fix f and g.", id = "both"), client, small(), dir, max_usd = 4, workers = 1,
+               model = "mock-model", planner = ag_swarm_planner(3))
+      "ended"
+    }, interrupt = function(e) "cut off", error = conditionMessage)
+  }
+  expect_identical(c(go(), go(), go()), rep("cut off", 3))
+  # Three at up to 1 US dollar each, and one more would leave nothing for a run.
+  for (i in 1:2) expect_match(go(), "leaves too little")
+  expect_identical(asked, 3)
+  expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
+})
