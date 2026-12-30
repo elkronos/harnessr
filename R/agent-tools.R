@@ -212,6 +212,16 @@ ag_search_skip_note <- function(large, other, how = NULL) {
          if (!is.null(how)) paste0(" ", how), "]")
 }
 
+#' The line of a search result that names the links not followed, or NULL.
+#' @noRd
+ag_search_outside_note <- function(outside, place) {
+  if (!length(outside)) return(NULL)
+  sprintf("[Not searched, because %s not stay in %s: %s%s.]",
+          if (length(outside) == 1L) "it does" else "they do", place,
+          paste(utils::head(outside, 5L), collapse = ", "),
+          if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
+}
+
 #' The largest k from 0 to `m` for which `fits(k)` holds, when it holds for
 #' 0 and for every k below one it holds for. About log2(m) calls of `fits`.
 #' @noRd
@@ -314,10 +324,13 @@ ag_is_builtin_tool <- function(entry) {
 #' the model sees (the source's own name, then the path inside it), to its
 #' full path. Hidden folders and files over 1 MB or with NUL bytes are left
 #' out; their names are the attributes "large" and "binary", set only when
-#' there are any. A source that does not exist is an error.
+#' there are any. So is what a link in a source folder leads to outside it,
+#' since these files are read on the host: the attribute "outside" names the
+#' links, never what lies beneath one. A source may itself be a link. A source
+#' that does not exist is an error.
 #' @noRd
 ag_knowledge_files <- function(sources, pin = FALSE) {
-  out <- direct <- character(0)
+  out <- direct <- outside <- character(0)
   if (!length(sources)) return(out)
   for (s in sources) {
     if (!file.exists(s)) {
@@ -331,6 +344,9 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     base <- basename(s)
     files <- if (dir.exists(s)) {
       rel <- list.files(s, recursive = TRUE, all.files = FALSE)
+      left <- ag_knowledge_outside(s, rel)
+      outside <- c(outside, file.path(base, unique(left[!is.na(left)])))
+      rel <- rel[is.na(left)]
       stats::setNames(file.path(s, rel), file.path(base, rel))
     } else {
       direct <- c(direct, base)
@@ -341,6 +357,7 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
   # The names are what the model sees; the paths stay as the file system has them.
   if (length(out)) names(out) <- ag_shown_names(names(out))
   direct <- ag_shown_names(direct)
+  outside <- ag_shown_names(outside)
   if (anyDuplicated(names(out))) {
     ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
              "gr_bad_setting")
@@ -360,8 +377,30 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
   if (!length(files)) files <- character(0)
   if (any(large)) attr(files, "large") <- names(out)[large]
   if (any(binary)) attr(files, "binary") <- names(out)[binary]
+  if (length(outside)) {
+    attr(files, "outside") <- outside[order(audit_sort_key(outside), method = "radix")]
+  }
   if (pin) attr(files, "sha256") <- inspected[!omitted]
   files
+}
+
+#' For each file `rel` listed under the folder `root` (its resolved path), the
+#' first step of its name that leads outside the folder, or NA when none does.
+#' @noRd
+ag_knowledge_outside <- function(root, rel) {
+  pre <- paste0(sub("/+$", "", root), "/")
+  same <- if (.Platform$OS.type == "windows") tolower else identity
+  # A link that leads nowhere keeps its own name, and is left out as unreadable.
+  out <- function(p) {
+    real <- normalizePath(file.path(root, p), winslash = "/", mustWork = FALSE)
+    !startsWith(same(real), same(pre))
+  }
+  steps <- strsplit(rel, "/", fixed = TRUE)
+  paths <- lapply(steps, function(s) Reduce(function(a, b) paste0(a, "/", b), s, accumulate = TRUE))
+  # Each distinct step is resolved once.
+  all <- unique(unlist(paths, use.names = FALSE))
+  leaves <- all[vapply(all, out, NA)]
+  vapply(paths, function(p) p[p %in% leaves][1L], "")
 }
 
 #' Read a bounded amount once, including bytes beyond the initial 8 KB
@@ -384,8 +423,10 @@ ag_knowledge_hash <- function(files) {
     if (!length(files)) return(NA_character_)
     return(hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files)))))
   }
-  hr_hash(list(sha256 = attr(files, "sha256"), large = attr(files, "large"),
-               binary = attr(files, "binary")))
+  # `outside` only when there is any, so a set without links keeps its hash.
+  hr_hash(c(list(sha256 = attr(files, "sha256"), large = attr(files, "large"),
+                 binary = attr(files, "binary")),
+            if (length(attr(files, "outside"))) list(outside = attr(files, "outside"))))
 }
 
 #' @noRd
@@ -476,7 +517,8 @@ tool_search_knowledge <- function(args, ctx) {
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", nm, m, ag_search_excerpt(lines[m], args$pattern)))
     if (length(hits) > limit) break
   }
-  skipped <- ag_search_skip_note(attr(files, "large"), attr(files, "binary"))
+  skipped <- c(ag_search_outside_note(attr(files, "outside"), "the reference folder"),
+               ag_search_skip_note(attr(files, "large"), attr(files, "binary")))
   if (!length(hits)) {
     return(ag_observation(c(sprintf("No match for '%s'.", args$pattern), skipped)))
   }
@@ -498,9 +540,12 @@ tool_read_knowledge <- function(args, ctx) {
   p <- files[args$path %ag||% ""]
   if (!ag_is_string(args$path) || is.na(p)) {
     left <- args$path %ag||% "" %in% c(attr(files, "large"), attr(files, "binary"))
+    away <- args$path %ag||% "" %in% attr(files, "outside")
     return(ag_observation(sprintf(
       "No reference file '%s'.%s Use search_knowledge to find names.", args$path %ag||% "",
-      if (left) " A file of that name is over 1 MB or binary, so it is not read here." else ""),
+      if (left) " A file of that name is over 1 MB or binary, so it is not read here."
+      else if (away) " A link of that name leads outside the reference folder, so it is not read."
+      else ""),
       FALSE, "no_file"))
   }
   lines <- ag_knowledge_lines(files, args$path)
@@ -993,12 +1038,7 @@ tool_search <- function(args, ctx) {
   }
   files <- ag_shown_names(files)
   outside <- attr(files, "outside")
-  skipped <- if (length(outside)) {
-    sprintf("[Not searched, because %s not stay in the workspace: %s%s.]",
-            if (length(outside) == 1L) "it does" else "they do",
-            paste(utils::head(outside, 5L), collapse = ", "),
-            if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
-  }
+  skipped <- ag_search_outside_note(outside, "the workspace")
   has_bash <- "bash" %in% vapply(ctx$tools %ag||% list(), function(t) t$name, "")
   skipped <- c(skipped, ag_search_skip_note(
     attr(files, "large"), attr(files, "binary"),

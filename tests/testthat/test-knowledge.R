@@ -118,3 +118,43 @@ test_that("reference tools use only the bytes verified at the start", {
   writeBin(as.raw(0:2), file.path(empty, "skip"))
   expect_error(harnessr:::ag_resume_knowledge(empty, env), class = "ag_config_mismatch")
 })
+
+test_that("a link in a knowledge folder gives no file from outside it", {
+  dir <- withr::local_tempdir()
+  docs <- file.path(dir, "docs")
+  dir.create(file.path(docs, "sub"), recursive = TRUE)
+  dir.create(file.path(dir, "private"))
+  writeLines("Public.", file.path(docs, "a.md"))
+  writeLines("Deeper.", file.path(docs, "sub", "b.md"))
+  writeLines("token 1", file.path(dir, "private", "creds"))
+  before <- harnessr:::ag_knowledge_hash(harnessr:::ag_knowledge_files(docs, pin = TRUE))
+  link <- function(to, at) isTRUE(suppressWarnings(file.symlink(to, at)))
+  if (!link(file.path(dir, "private", "creds"), file.path(docs, "notes.md"))) return(expect_true(TRUE))
+  link(file.path(dir, "private"), file.path(docs, "more"))
+  files <- harnessr:::ag_knowledge_files(docs, pin = TRUE)
+  expect_identical(names(files), c("docs/a.md", "docs/sub/b.md"))
+  # Only the links are named, not what lies behind them.
+  expect_identical(attr(files, "outside"), c("docs/more", "docs/notes.md"))
+  expect_false(identical(harnessr:::ag_knowledge_hash(files), before))
+  ctx <- list(knowledge = files)
+  for (p in c("docs/notes.md", "docs/more/creds")) {
+    r <- harnessr:::tool_read_knowledge(list(path = p), ctx)
+    expect_false(r$ok)
+    expect_no_match(r$text, "token 1", fixed = TRUE)
+  }
+  expect_match(harnessr:::tool_read_knowledge(list(path = "docs/notes.md"), ctx)$text,
+               "outside", fixed = TRUE)
+  s <- paste(harnessr:::tool_search_knowledge(list(pattern = "token"), ctx)$text, collapse = "\n")
+  expect_match(s, "No match", fixed = TRUE)
+  expect_match(s, "docs/more, docs/notes.md", fixed = TRUE)
+  # A link within the folder, a source that is a link and a linked file a
+  # person names are all read.
+  unlink(file.path(docs, c("more", "notes.md")))
+  link(file.path(docs, "a.md"), file.path(docs, "c.md"))
+  link(docs, file.path(dir, "way"))
+  files <- harnessr:::ag_knowledge_files(file.path(dir, "way"))
+  expect_identical(names(files), c("docs/a.md", "docs/c.md", "docs/sub/b.md"))
+  expect_null(attr(files, "outside"))
+  link(file.path(dir, "private", "creds"), file.path(docs, "named.md"))
+  expect_length(harnessr:::ag_knowledge_files(file.path(docs, "named.md")), 1L)
+})
