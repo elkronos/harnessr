@@ -208,9 +208,10 @@ flow_saved <- function(save_dir, name, item, base) {
                                  "the value of a credential, so the question was not saved."), name, n),
                    class = c("hr_flow_unsaved", "gr_bad_setting"))
         }
-        # What the step was asked about before is not what it would get now.
-        for (old in flow_questions(dir)) if (old$step == n && old$arm == arm && is.null(old$answer)) {
-          unlink(old$file, expand = FALSE)
+        # What the step was asked about before is not what it would get now. An
+        # approval stays, since an earlier pass of a loop may read it again.
+        for (old in flow_questions(dir)) if (old$step == n && old$arm == arm && !isTRUE(old$answer$approve)) {
+          unlink(c(old$file, flow_answer_file(old$file)), expand = FALSE)
         }
         if (!flow_put(list(flow = name, step = n, asked = Sys.time(), input = x, arm = arm), question)) {
           gr_abort(sprintf("Flow '%s': the question of step '%s' could not be saved.", name, n),
