@@ -517,3 +517,16 @@ test_that("an unstated value is qualified by the forms the check reads", {
   expect_match(r6_page(answer = x$answers[[1]]),
                "sites.&rdquo; (not in any form the check reads)", fixed = TRUE)
 })
+
+test_that("the flow counts a moderator cleared for not separating the studies", {
+  cl <- hr_mock_client(function(m, p) paste0(
+    '{"claims":[{"claim":"A.","kind":"finding","supported_by":[1],"contradicted_by":[3],',
+    '"moderator":"design","scope":null},{"claim":"B.","kind":"finding","supported_by":[1],',
+    '"contradicted_by":[2],"moderator":"nosuch","scope":null}]}'))
+  cm <- quiet(gr_claims(r6_table(), question = "Q?", client = cl))
+  expect_equal(nrow(cm$dropped), 2L)
+  fl <- gr_flow(claims = cm)
+  row <- fl[trimws(fl$stage) == "moderators cleared", ]
+  expect_identical(row$n, 2L)
+  expect_match(row$note, "does not separate", fixed = TRUE)
+})
