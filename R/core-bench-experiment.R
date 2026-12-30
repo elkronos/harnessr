@@ -964,7 +964,8 @@ print.hr_experiment <- function(x, ...) {
 #' `"wrong"` when it has neither.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param arms The arms to keep, or `NULL` for all.
+#' @param arms The arms to keep, or `NULL` for all. A name the results do not
+#'   have is refused (class `gr_bad_setting`).
 #' @param balance What to leave out when the tasks do not all have the same
 #'   seeds: `"seeds"` (the default) leaves out the seeds some task lacks,
 #'   `"tasks"` the tasks that lack some seed. See above.
@@ -993,7 +994,19 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
     gr_abort("`x` has runs with a missing `task` or `seed`.", class = "gr_bad_setting")
   }
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
-  if (!is.null(arms)) df <- df[df$arm %in% arms, , drop = FALSE]
+  if (!is.null(arms)) {
+    if (is.factor(arms)) arms <- as.character(arms)
+    if (!is.character(arms)) {
+      gr_abort("`arms` must be arm names, or NULL.", class = "gr_bad_setting")
+    }
+    odd <- setdiff(arms, df$arm)
+    if (nrow(df) && length(odd)) {
+      gr_abort(sprintf("The results have no arm %s. Their arms: %s.",
+                       paste0("'", odd, "'", collapse = ", "),
+                       paste(unique(df$arm), collapse = ", ")), class = "gr_bad_setting")
+    }
+    df <- df[df$arm %in% arms, , drop = FALSE]
+  }
   notes <- character(0)
   all_arms <- unique(df$arm)
   if (!nrow(df)) gr_abort("The experiment has no finished runs.", class = "hr_bad_bench")

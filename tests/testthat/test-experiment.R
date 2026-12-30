@@ -861,3 +861,14 @@ test_that("a runner's value without a name is left out with a warning", {
     expect_identical(names(hr_experiment_read(d)), names(named))
   }
 })
+
+test_that("hr_experiment_bench() stops on an arm the results do not have", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(ref = list(k = 1), new = list(k = 2)), exp_tasks(2), runner,
+                      withr::local_tempdir(), seeds = 1)
+  expect_error(hr_experiment_bench(ex, arms = c("ref", "nwe")), "'nwe'.*ref, new", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = "nwe"), "'nwe'", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = 1), class = "gr_bad_setting")
+  expect_identical(unique(hr_experiment_bench(ex, arms = "new")$arm), "new")
+  expect_error(hr_experiment_bench(ex[0, ], arms = "new"), class = "hr_bad_bench")
+})
