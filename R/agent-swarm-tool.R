@@ -556,7 +556,9 @@ print.ag_swarm <- function(x, ...) {
 #' The patches are merged in order, as git merges branches, on the commit the
 #' swarm started from. One that conflicts with those before it is left out
 #' and named. Then the test runs once, with protected files put back first,
-#' as at the end of an [ag_run()].
+#' as at the end of an [ag_run()]. It may take as long as the longest
+#' `tools.timeout_s` of the runs allows, and has the network only when every
+#' run had it.
 #'
 #' With `deliver = "branch"` you get a branch `harnessr/<run id>` only when
 #' the tests passed and nothing is missing: every task finished and every
@@ -640,7 +642,8 @@ ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("t
   }
   task$id <- "combined"
   # Its tests and no more: nothing here may ask a model.
-  config <- ag_tests_only(readRDS(file.path(runs[[1L]]$run_dir, "config.rds")))
+  configs <- lapply(runs, function(r) readRDS(file.path(r$run_dir, "config.rds")))
+  config <- ag_merged_limits(ag_tests_only(configs[[1L]]), configs)
   at <- file.path(dir, "combined")
   n <- length(list.files(at)) + 1L
   patches <- stats::setNames(lapply(runs, `[[`, "patch"), chosen)

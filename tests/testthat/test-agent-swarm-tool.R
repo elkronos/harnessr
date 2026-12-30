@@ -510,3 +510,24 @@ test_that("the old name of a moved file is read where git writes it quoted", {
   writeBin(as.raw(c(1, 0, 2, 255)), file.path(sb$root, "x.bin"))
   expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/b.R", "R/new.R", "x.bin"))
 })
+
+test_that("the merged test of a swarm has the longest time limit of its parts and the strictest network", {
+  repo <- tool_repo()
+  for (limits in list(c(60, 900), c(900, 60))) {
+    s <- ag_swarm(two_tasks(repo), tool_client(),
+                  list(add = small(tools.timeout_s = limits[1]), double = small(tools.timeout_s = limits[2])),
+                  here_dir(), max_usd = 3, workers = 1, model = "mock-model")
+    if (limits[1] == 900) {
+      # As a run that was allowed the network would have recorded it.
+      f <- file.path(s$run_dir[1], "config.rds")
+      config <- readRDS(f)
+      config$values[["safety.network"]] <- TRUE
+      saveRDS(config, f)
+    }
+    got <- ag_swarm_combine(s, test = "testthat")
+    expect_identical(got$status, "passed")
+    used <- readRDS(file.path(got$run_dir, "config.rds"))$values
+    expect_equal(used[["tools.timeout_s"]], 900)
+    expect_false(used[["safety.network"]])
+  }
+})

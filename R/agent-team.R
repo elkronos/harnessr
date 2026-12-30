@@ -741,15 +741,12 @@ ag_team_merge <- function(st) {
 ag_team_merged <- function(st, ready) {
   first <- st$agents[[ready[1L]]]
   set <- attr(first, "ag_agent", exact = TRUE)
-  config <- ag_tests_only(set$config)
+  # What the merged code may reach is what the strictest of the agents allows.
+  configs <- lapply(st$agents[st$plan$kinds == "coding"], function(a) attr(a, "ag_agent", exact = TRUE)$config)
+  config <- ag_merged_limits(ag_tests_only(set$config), configs)
   client <- set$client() %ag||% st$ctx$client
   pre <- ag_preflight(client, config, NULL,
                       model = ag_step_model(attr(first, "resolved", exact = TRUE)$model, set$config, client))
-  # What the merged code may reach is what the strictest of the agents allows.
-  strict <- vapply(st$agents[st$plan$kinds == "coding"], function(a) {
-    isTRUE(attr(a, "ag_agent", exact = TRUE)$config$values[["safety.network"]])
-  }, NA)
-  if (!all(strict)) config$values[["safety.network"]] <- FALSE
   task <- ag_swarm_part_task(st$task, "merged", list(prompt = st$task$prompt, test = st$task$test,
                                                      test_parse = st$task$test_parse %ag||% "testthat"))
   at <- st$ctx$temp_dir %ag||% tempdir()

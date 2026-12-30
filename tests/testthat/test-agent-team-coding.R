@@ -341,3 +341,19 @@ test_that("a coding agent at its own limit has failed, whatever the team has lef
     expect_match(run$told[2], "does not cover its first request", fixed = TRUE)
   }
 })
+
+test_that("the merged test of a team has the longest time limit of its agents", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Make f() add one and g() add two.", test = "testthat", id = "add")
+  part <- function(path, new, limit) {
+    ag_step("c", "Do your part.", model = "team-model",
+            config = hr_config("automated", repair.rounds = 0, tools.timeout_s = limit),
+            client = hr_script_client(submit(edit(path, "x + 0", new))))
+  }
+  team <- ag_team(one = part("R/a.R", "x + 1", 60), two = part("R/b.R", "x + 2", 900), shape = "peers",
+                  rounds = 1, max_usd = 5)
+  got <- hr_flow(team = team, name = "f", max_usd = 5)$run(task, list(trace = hr_trace()))
+  expect_true(got$passed)
+  expect_equal(readRDS(file.path(got$run_dir, "config.rds"))$values[["tools.timeout_s"]], 900)
+})

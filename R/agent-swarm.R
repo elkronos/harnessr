@@ -288,6 +288,18 @@ ag_swarm_whole <- function(st, task, once) {
   ag_swarm_record(st, got$rec)
 }
 
+#' `config`, for a test of what several agents changed, with the limits their
+#' own `configs` agree on: the longest time any of them gave its tests, since
+#' the merged test holds theirs all, and the network only when every one had it.
+#' @noRd
+ag_merged_limits <- function(config, configs) {
+  limit <- vapply(configs, function(k) as.numeric(ag_setting(k$values, "tools.timeout_s")), 0)
+  config$values[["tools.timeout_s"]] <- max(limit)
+  open <- vapply(configs, function(k) isTRUE(k$values[["safety.network"]]), NA)
+  if (!all(open)) config$values[["safety.network"]] <- FALSE
+  config
+}
+
 #' The outcome of one part.
 #' @noRd
 ag_swarm_row <- function(got) {
