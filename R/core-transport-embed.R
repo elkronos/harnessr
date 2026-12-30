@@ -302,6 +302,9 @@ pick_embedder <- function(client, embedder = NULL) {
                   # and `allowed_models` did not stop it. A mock makes no
                   # requests and is left out.
                   mock <- inherits(client, "gr_mock_client")
+                  # Refused under hr_options(offline_only), as a chat
+                  # request to a backend function is.
+                  offline_refuse(client, params$model)
                   if (!mock) embed_governor_check(params$trace, params$model, texts)
                   started <- Sys.time()
                   flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())

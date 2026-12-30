@@ -71,3 +71,26 @@ test_that("bm25_scores() counts each term's document frequency once", {
   expect_gt(small, 0L)
   expect_lt(large / small, 3)
 })
+
+test_that("offline_only refuses a client's own embed function", {
+  old <- hr_options(offline_only = TRUE)
+  withr::defer(hr_options(old))
+  calls <- 0L
+  embed <- function(texts, params) {
+    calls <<- calls + 1L
+    matrix(as.numeric(nchar(texts)), ncol = 1)
+  }
+  cl <- hr_backend_client(function(m, p) "x", embed = embed)
+  tr <- hr_trace()
+  expect_warning(e <- hr_embed(cl, c("some text", "more"), trace = tr), "offline_only",
+                 class = "gr_embed_fallback")
+  expect_identical(attr(e, "embedding_source"), "lexical")
+  expect_error(hr_embed(cl, "some text", fallback = "error"), "offline_only")
+  expect_identical(calls, 0L)
+  expect_identical(tr$calls, 0L)
+  # A mock sends nothing and still answers.
+  m <- hr_mock_client(embed_handler = embed)
+  expect_no_warning(e <- hr_embed(m, c("some text", "more")))
+  expect_identical(attr(e, "embedding_source"), "api")
+  expect_identical(calls, 1L)
+})
