@@ -490,8 +490,8 @@ store_side_check <- function(store, kind) {
 #'
 #' @section Masking and replay:
 #' In a store created with `mask = TRUE`, each string of a run and a
-#' benchmark is masked as [hr_trace_save()] masks a trace, and `masked`
-#' records how many parts were replaced. A step keeps the `replay_key` it
+#' benchmark, its `name` and `tags` included, is masked as [hr_trace_save()]
+#' masks a trace, and `masked` records how many parts were replaced. A step keeps the `replay_key` it
 #' recorded from the prompt as it was sent, so a masked run replays. A step
 #' recorded before replay keys existed (readgpt 0.6.0) is looked up by its
 #' prompt at replay; when masking changed such a prompt, the run is stored
@@ -499,7 +499,8 @@ store_side_check <- function(store, kind) {
 #' error of class `hr_store_unreplayable`. A record (a rubric, a judge
 #' validation, a registration and the other objects) is written unchanged:
 #' masking would change what its hash covers. In a masked store, a record
-#' that holds a key-shaped string is refused with `hr_store_unmaskable`.
+#' that holds a key-shaped string, in its `name` or `tags` too, is refused
+#' with `hr_store_unmaskable`.
 #'
 #' @section The writer guard:
 #' `hr_store_put()` refuses, with an error of class `hr_store_inside_run`, a
@@ -558,11 +559,20 @@ hr_store_put <- function(store, x, name = NULL, tags = NULL) {
   }
   tags <- unname(as.character(tags))
   kind <- store_kind_of(x)
+  # A run's or a benchmark's name and tags are masked as its body is, here,
+  # so a put again is compared by the name that was written.
+  masked <- 0L
+  if (isTRUE(store$mask) && kind %in% c("run", "bench")) {
+    m <- mask_secrets_walk(list(name = name, tags = tags))
+    name <- m$value$name
+    tags <- m$value$tags
+    masked <- m$n
+  }
   if (kind == "rubric") return(invisible(store_put_rubric(store, x, name, tags)))
   store_side_check(store, kind)
   uid <- switch(kind,
-                run = store_put_run(store, x, name, tags),
-                bench = store_put_bench(store, x, name, tags),
+                run = store_put_run(store, x, name, tags, masked),
+                bench = store_put_bench(store, x, name, tags, masked),
                 store_put_object(store, kind, x, name, tags))
   invisible(uid)
 }
@@ -644,8 +654,9 @@ store_run_files <- function(store, parts) {
 }
 
 #' Put one trace: a new run, the same run again, or a later snapshot of one.
+#' `masked` is how many parts of its name and tags masking replaced.
 #' @noRd
-store_put_run <- function(store, trace, name, tags) {
+store_put_run <- function(store, trace, name, tags, masked = 0L) {
   # A run read back from this store is that run: its summary is counted again
   # on reading, so writing it would make a near copy with a new uid.
   own <- get0("store_uid", envir = trace, inherits = FALSE)
@@ -657,6 +668,7 @@ store_put_run <- function(store, trace, name, tags) {
     if (identical(h$name, name) && same_tags) return(own)
   }
   parts <- store_run_parts(store, trace, name, tags)
+  parts$head$masked <- as.integer(parts$head$masked + masked)
   uid <- store_content_sha256(parts$head)
   if (file.exists(file.path(store$path, "runs", paste0(uid, ".json")))) return(uid)
   earlier <- store_snapshot_of(store, parts)
@@ -753,9 +765,10 @@ store_snapshot_key <- function(head) {
 
 # ---- benchmarks ---------------------------------------------------------------
 
-#' Put a benchmark: its runs, then the benchmark file.
+#' Put a benchmark: its runs, then the benchmark file. `masked` is how many
+#' parts of its name and tags masking replaced.
 #' @noRd
-store_put_bench <- function(store, bench, name, tags) {
+store_put_bench <- function(store, bench, name, tags, masked = 0L) {
   if (!is.data.frame(bench)) {
     gr_abort("`x` must be an hr_benchmark() result.", class = "hr_bad_bench")
   }
@@ -776,11 +789,10 @@ store_put_bench <- function(store, bench, name, tags) {
   if (!is.null(parent) && !inherits(parent, "gr_trace")) {
     store_unsupported("attribute `trace`", "it is not a trace")
   }
-  masked <- 0L
   if (isTRUE(store$mask)) {
     m <- mask_secrets_walk(head)
     head <- m$value
-    masked <- m$n
+    masked <- masked + m$n
   }
   own <- store_bench_own(store, head, traces, parent, name, tags)
   if (!is.null(own)) return(own)
@@ -958,8 +970,9 @@ store_put_object <- function(store, kind, x, name, tags) {
   store_side_check(store, kind)
   if (identical(store$content, "none")) store_none_refuse(kind)
   body <- store_object_body(kind, x)
-  if (isTRUE(store$mask) && mask_secrets_walk(body)$n > 0L) {
-    gr_abort(sprintf(paste0("This %s holds a key-shaped string, and the store masks. A record is ",
+  if (isTRUE(store$mask) && mask_secrets_walk(list(body, name, tags))$n > 0L) {
+    gr_abort(sprintf(paste0("This %s, or its name or tags, holds a key-shaped string, and the ",
+                            "store masks. A record is ",
                             "written unchanged, since masking would change what its hash covers, ",
                             "so it was not written. Remove the key from it and put it again."),
                      gsub("_", " ", kind)),
