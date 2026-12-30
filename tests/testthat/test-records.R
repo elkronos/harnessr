@@ -531,3 +531,54 @@ test_that("a duplicate without a DOI is merged whatever the order of the exports
     expect_identical(gr_records(ris)$records$duplicate_of, c(NA, 1L, 1L))
   }
 })
+
+test_that("reading '&' as 'and' loses no file and no duplicate that the title as written finds", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  rec <- function(title, author = "Smith, J.") {
+    c("TY  - JOUR", paste0("AU  - ", author), paste0("TI  - ", title), "PY  - 2020", "ER  - ")
+  }
+  matched <- function(titles, names) {
+    f <- file.path(pdfs, paste0(names, ".txt"))
+    file.create(f)
+    on.exit(unlink(f, expand = FALSE))
+    writeLines(unlist(Map(rec, titles, c("Smith, J.", "Jones, A.")[seq_along(titles)])), ris)
+    sub("\\.txt$", "", basename(gr_records(ris, files = pdfs)$records$file))
+  }
+  # Two titles that part ways only just inside the letters a filename is
+  # compared on, which "and" for "&" would push out of them.
+  amp <- paste("Diet & exercise in older", c("adults", "adolescents"), "with diabetes")
+  word <- sub("&", "and", amp, fixed = TRUE)
+  gone <- sub("&", "_", amp, fixed = TRUE)
+  expect_identical(matched(amp, amp), amp)
+  expect_identical(matched(amp, gone), gone)
+  expect_identical(matched(amp, word), word)
+  expect_identical(matched(word, amp), amp)
+  # One of them does not take the other's file.
+  expect_identical(matched(amp[1], amp[2]), NA_character_)
+  expect_identical(matched(amp[1], word[2]), NA_character_)
+  # A file that spells one title is not contested by a title near it.
+  near <- c("Sleeping and health in night nurses", "Sleeping & health")
+  expect_identical(matched(near, near[1]), c(near[1], NA))
+  # Two works that differ in nothing else each keep the file that spells theirs.
+  expect_identical(matched(c(amp[1], word[1]), c(amp[1], word[1])), c(amp[1], word[1]))
+  # An export that dropped the "&", or the word, still has the same title.
+  dups <- function(titles) {
+    writeLines(unlist(lapply(titles, rec)), ris)
+    gr_records(ris)$records$duplicate_of
+  }
+  expect_identical(dups(c("Diet & exercise in older adults", "Diet exercise in older adults",
+                          "Diet and exercise in older adults", "Diet AND exercise in older adults")),
+                   c(NA, 1L, 1L, 1L))
+  # The word counts towards the length a title needs, and only a whole word is one.
+  expect_identical(dups(c("Diet and sleep", "Diet & sleep")), c(NA, 1L))
+  expect_identical(dups(c("Sandwich eating in Andorra", "Swich eating in orra")), c(NA_integer_, NA))
+  id <- function(text, title) harnessr:::record_identity(text, title)
+  expect_true(id("Diet exercise in older adults", "Diet and exercise in older adults"))
+  expect_true(id("Diet and sleep: a trial", "Diet & sleep"))
+  # A title too short to be missed is still not reported missing.
+  expect_identical(id("Diet sleep: a trial", "Diet & sleep"), NA)
+  expect_false(id("Another paper", "Diet and sleep"))
+})

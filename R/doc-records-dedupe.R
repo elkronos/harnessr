@@ -175,17 +175,34 @@ title_key <- function(x) {
 }
 
 #' The key of a record's title: title_key() of the title without the HTML
-#' markup some exports carry, whose letters are none of the title's, and with
-#' "&" read as "and". Every comparison of record titles uses this one, or two
-#' of them disagree on which records are one work.
+#' markup some exports carry, whose letters are none of the title's, and
+#' without "&" and the word "and", which one database writes as the other and
+#' some leave out. Every comparison of record titles uses this one, or two of
+#' them disagree on which records are one work.
+#'
+#' A title that falls under the 12 letters or digits every reader of this key
+#' asks for keeps the word, for "&" too: "Diet and sleep" is long enough, and
+#' "Diet & sleep" is the same title.
 #' @noRd
-record_title_key <- function(x) title_key(spell_amp(plain_title(mark_utf8(as.character(x)))))
+record_title_key <- function(x) {
+  key <- title_key(drop_and(plain_title(mark_utf8(as.character(x)))))
+  full <- full_title_key(x)
+  short <- is.na(key) | nchar(key) < 12L
+  key[short] <- full[short]
+  key
+}
 
-#' "&" written as the word: one database's "Diet & exercise" is another's
-#' "Diet and exercise". A file name or a text compared with a
-#' record_title_key() is spelled the same way.
+#' The same key with "and" in it, and "&" spelled so: every letter the title
+#' has, for a rule that counts them.
+#' @noRd
+full_title_key <- function(x) title_key(spell_amp(plain_title(mark_utf8(as.character(x)))))
+
+#' "&" written as the word, and "&" and the word both left out.
 #' @noRd
 spell_amp <- function(x) gsub("&", " and ", x, fixed = TRUE)
+drop_and <- function(x) {
+  gsub("(?i)(?<![\\p{L}\\p{N}])and(?![\\p{L}\\p{N}])|&", " ", x, perl = TRUE)
+}
 
 #' Words that make an author an organisation rather than a person.
 #'
@@ -441,7 +458,7 @@ dedupe_doi <- function(recs) {
   # "Behavior" and "behaviour", "effect" and "effects": the same word.
   # Words that say what kind of study it is come and go between two exports.
   stems <- lapply(words, function(w) setdiff(substr(w, 1L, 5L), .gr_design_stems))
-  latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", tk)) >= 12L
+  latin <- !is.na(tk) & nchar(gsub("[^a-z]", "", full_title_key(recs$title[rows]))) >= 12L
   fa <- record_first_author(recs$authors[rows])
   first <- record_name_words(fa$surname)
   all_names <- record_name_words(recs$authors[rows])
@@ -583,7 +600,7 @@ dedupe_records <- function(recs, how, say = TRUE) {
     # Identical generic titles are common in both, and there a surname alone is
     # thin: "Wang, L." and "Wang, H." wrote different papers, and so did two
     # authors of one name in two journals.
-    latin <- !is.na(tk) & nchar(gsub("[^a-z0-9]", "", tk)) >= 12L
+    latin <- !is.na(tk) & nchar(gsub("[^a-z0-9]", "", full_title_key(recs$title))) >= 12L
     # "Organisation" and "Organization", "Centre" and "Center": one name.
     corp_key <- vapply(forms, function(f) if (length(f)) f[1] else NA_character_, character(1))
     corp_key <- gsub("tre", "ter", gsub("z", "s", corp_key, fixed = TRUE), fixed = TRUE)
