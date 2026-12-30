@@ -34,6 +34,7 @@
 ".ag_setup_keys","agent","value"
 ".ag_stream_bytes","agent","value"
 ".ag_success_phrases","agent","value"
+".ag_team_clash","agent","value"
 ".ag_team_usable","agent","value"
 "ag_abort","agent","function"
 "ag_apply_patch","agent","function"

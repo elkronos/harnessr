@@ -322,9 +322,11 @@ ag_team_linked <- function(st) {
     }
     due <- all[all %in% c(names(st$inbox), names(st$again))]
     st$again <- list()
+    # One refused on its share of a round may be able to work alone, with all
+    # that is left.
+    if (!length(due) && length(st$refused)) due <- names(st$refused)[1L]
     if (!length(due)) {
-      # One the money did not allow still has something to read.
-      st$stop <- if (length(st$refused)) "budget" else if (all(done)) "done" else "settled"
+      st$stop <- if (all(done)) "done" else "settled"
       break
     }
   }
@@ -436,8 +438,10 @@ ag_team_turns <- function(st, due, last = FALSE) {
       # What it was sent is kept for its next turn. In a team without a lead it
       # is tried once more; with one, the lead decides.
       st$unread[[n]] <- mail
-      if (!out[[n]]$refused && !isTRUE(st$fails[[n]])) st$again[[n]] <- TRUE
-      st$fails[[n]] <- TRUE
+      if (!out[[n]]$refused) {
+        if (!isTRUE(st$fails[[n]])) st$again[[n]] <- TRUE
+        st$fails[[n]] <- TRUE
+      }
     } else st$fails[[n]] <- NULL
   }
   out
@@ -452,6 +456,10 @@ ag_team_left <- function(st) {
   left$usd <- min(left$usd, st$p$max_usd - st$spent)
   left
 }
+
+#' How the message to an agent whose patch conflicted begins.
+#' @noRd
+.ag_team_clash <- "Your patch did not merge"
 
 #' How a coding agent's run may end for its patch to be merged. Failed tests are
 #' among them: it is the merged change that has to pass.
@@ -501,7 +509,9 @@ ag_team_turn <- function(st, n, inbox, share, last) {
       # one that finished: the agent's last finished patch stands.
       usable <- res$status %in% .ag_team_usable
       if (usable || !isTRUE(st$ended[[n]] %in% .ag_team_usable)) {
-        if (!identical(res$patch, st$patches[[n]])) st$changed <- TRUE
+        # The same patch can become one to merge, when its run now finished.
+        if (!identical(res$patch, st$patches[[n]]) ||
+            usable != isTRUE(st$ended[[n]] %in% .ag_team_usable)) st$changed <- TRUE
         st$patches[n] <- list(res$patch)
         st$ended[[n]] <- res$status
         # A patch that is empty again was withdrawn, and does not come back.
@@ -629,29 +639,47 @@ ag_team_merge <- function(st) {
     return(!length(st$left_out))
   }
   # One that another was built on, and that has not changed since, is left to it.
-  holds <- function(m, a) m != a && identical(st$holds[[m]][[a]], st$patches[[a]])
-  held <- function(a, by) any(vapply(by, holds, NA, a = a))
+  held <- function(a, by) {
+    any(vapply(setdiff(by, a), function(m) identical(st$holds[[m]][[a]], st$patches[[a]]), NA))
+  }
   every <- ready
   clash <- list()
   repeat {
-    able <- setdiff(every, names(clash))
-    ready <- able[!vapply(able, held, NA, by = able)]
+    # One at a time, so of two that hold each other one stays.
+    able <- ready <- setdiff(every, names(clash))
+    for (a in able) if (held(a, ready)) ready <- setdiff(ready, a)
     res <- ag_team_merged(st, ready)
-    new <- res$left_out
-    clash <- c(clash, new)
-    # When the one that held others' work did not merge, theirs goes in alone.
-    lost <- setdiff(able, c(ready, names(new)))
-    lost <- lost[!vapply(lost, held, NA, by = setdiff(ready, names(new)))]
-    if (!length(lost)) break
+    clash <- c(clash, res$left_out)
+    # When one that held others' work did not merge, theirs goes in without it.
+    # Each time round leaves at least one agent out, so this ends.
+    safe <- setdiff(ready, names(clash))
+    repeat {
+      more <- Filter(function(a) held(a, safe), setdiff(able, c(safe, names(clash))))
+      if (!length(more)) break
+      safe <- c(safe, more)
+    }
+    if (!length(res$left_out) || !length(setdiff(able, c(safe, names(clash))))) break
   }
   st$left_out <- c(st$left_out, clash)
   st$merged <- list(patch = res$patch, passed = if (is.null(st$task$test)) NA else identical(res$status, "passed"),
                     run_dir = res$run_dir)
-  if (length(clash) && ag_is_patch(res$patch)) {
-    inside <- setdiff(ready, names(clash))
-    for (n in names(clash)) {
-      st$from[[n]] <- res$patch
-      st$pending[[n]] <- c(st$patches[inside], unlist(unname(st$holds[inside]), recursive = FALSE))
+  # An agent whose own patch is not itself in the merge starts next from the
+  # merged change: one that conflicted, and one another agent built on, which
+  # would else undo that by going on from its older work.
+  inside <- setdiff(ready, names(clash))
+  if (ag_is_patch(res$patch)) for (n in setdiff(every, inside)) {
+    st$from[[n]] <- res$patch
+    st$pending[[n]] <- c(st$patches[inside], unlist(unname(st$holds[inside]), recursive = FALSE))
+  }
+  # And one whose patch went in after all goes on from its own again.
+  for (n in intersect(inside, names(st$pending))) {
+    st$from[[n]] <- st$patches[[n]]
+    st$pending[[n]] <- NULL
+    for (box in c("inbox", "unread")) {
+      keep <- st[[box]][[n]]
+      if (is.null(keep)) next
+      keep <- keep[!(keep$from == "harness" & startsWith(keep$text, .ag_team_clash)), , drop = FALSE]
+      st[[box]][[n]] <- if (NROW(keep)) keep
     }
   }
   tell <- if (is.null(st$plan$lead)) ready else st$plan$lead
@@ -659,7 +687,7 @@ ag_team_merge <- function(st) {
     for (n in union(names(clash), tell)) {
       own <- n %in% names(clash)
       ag_team_send(st, "harness", n, if (own) {
-        paste0("Your patch did not merge with the others: ", clash[[n]], ". You now start from the ",
+        paste0(.ag_team_clash, " with the others: ", clash[[n]], ". You now start from the ",
                "merged change without it. Make your change again on top. Your patch was:\n", st$patches[[n]])
       } else {
         paste0("The patches were merged with git, but not that of ",
@@ -717,7 +745,7 @@ ag_team_result <- function(st) {
   lead <- st$plan$lead
   if (!length(st$replies) || (!is.null(lead) && is.null(st$replies[[lead]]))) {
     ag_step_fail(st$plan$name, if (identical(st$stop, "budget")) "nothing was left to spend" else
-      "none of its agents finished a turn")
+      paste(c("none of its agents finished a turn", utils::head(unlist(st$told), 1L)), collapse = ": "))
   }
   said <- vapply(st$replies, function(r) r$text, "")
   text <- if (is.null(lead)) paste(sprintf("## %s\n\n%s", names(said), said), collapse = "\n\n") else said[[lead]]

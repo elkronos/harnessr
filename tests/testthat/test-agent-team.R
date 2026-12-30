@@ -155,6 +155,25 @@ test_that("one budget holds the team, and the flow's holds the team", {
   three <- team_run(led(3), cl, max_usd = 9)$got
   expect_identical(three$status, "budget")
   expect_gt(nrow(three$messages), 1L)
+  # Refused on its share of a round, an agent works alone with all that is left.
+  hr_register_model("cheap-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 0)
+  asked <- character(0)
+  cl4 <- hr_mock_client(function(m, p) {
+    asked <<- c(asked, p$model)
+    "Fact.\nDONE"
+  })
+  net <- ag_team(a = ag_step("a", "A.", model = "team-model", max_usd = 9), b = ag_step("b", "B.", model = "cheap-model"),
+                 c = ag_step("c", "C.", model = "cheap-model"), shape = "network", rounds = 6, max_usd = 1.9,
+                 links = data.frame(from = c("a", "b"), to = "c"))
+  four <- team_run(net, cl4, max_usd = 9)$got
+  expect_identical(four$status, "done")
+  expect_true("a" %in% names(four$replies))
+  # A model the run does not allow is not a lack of money.
+  tr <- hr_trace(governor = hr_governor(allowed_models = "cheap-model"))
+  both <- ag_team(a = ag_step("a", "A.", model = "team-model"), b = ag_step("b", "B.", model = "team-model"),
+                  shape = "peers", max_usd = 5)
+  expect_error(hr_flow(team = both, name = "f", max_usd = 5)$run("x", list(client = cl, trace = tr)),
+               "none of its agents finished a turn: .*team-model", class = "ag_step_failed")
   expect_error(team_run(led(0.5), cl, max_usd = 9), "nothing was left to spend", class = "ag_step_failed")
   # A model with no price cannot be held to a limit in dollars.
   priceless <- hr_backend_client(function(m, p) "x", model = "no-such-price")
@@ -234,6 +253,19 @@ test_that("a lead's jobs are read apart, however the line is written", {
   got <- team_run(ag_team(lead = ag_step("l", "Plan."), reader = ag_step("r", "Read."), max_usd = 1), cl)$got
   expect_identical(got$text, "Found.")
   expect_match(seen$lead[2], "Write a line `TO: name` with nothing else on it", fixed = TRUE)
+})
+
+test_that("a stop a person asked for ends a team with an error, not a result", {
+  dir <- withr::local_tempdir()
+  stops <- hr_tool_fn(hr_tool("look", "Looks."), function(args) {
+    hr_request_stop(dir)
+    "seen"
+  })
+  call <- list(reply = "", tool_calls = list(list(id = "c1", name = "look", arguments = "{}")))
+  team <- ag_team(lead = ag_step("l", "Plan.", tools = stops, client = hr_script_client(list(call, "Never."))),
+                  reader = ag_step("r", "Read."), max_usd = 1)
+  expect_error(hr_watch(team_run(team, hr_mock_client(function(m, p) "x")), dir = dir),
+               "asked to stop", class = "ag_step_stopped")
 })
 
 test_that("a lead that says only DONE is asked for the answer", {

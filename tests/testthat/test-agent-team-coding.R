@@ -139,6 +139,50 @@ test_that("no finished work is lost when another agent's patch conflicts", {
   expect_match(run$got$patch, "+g <- function(x) x + 3", fixed = TRUE)
 })
 
+test_that("an agent goes on from the work that was merged", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f() and g().", id = "add")
+  # b conflicts; then a takes its change back, so b's is merged after all.
+  run <- led_team(list(c("a", "b"), "a", "b"), task = task,
+                  a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", edit("R/a.R", "x + 1", "x + 0"), "Back.",
+                                 "Nothing.", "Nothing.")),
+                  b = coder(list(edit("R/a.R", "x + 0", "x + 2"), "Mine.", edit("R/b.R", "x + 0", "x + 9"), "Both.")))
+  expect_match(run$got$patch, "+f <- function(x) x + 2", fixed = TRUE)
+  expect_match(run$got$patch, "+g <- function(x) x + 9", fixed = TRUE)
+  expect_false(any(grepl("did not merge", utils::tail(run$got$messages$text[run$got$messages$to == "b"], 1))))
+  # b builds on a's; a then changes another file and does not undo that.
+  run <- led_team(list(c("a", "b"), "b", "a"), task = task,
+                  a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", edit("R/b.R", "x + 0", "x + 9"), "And g.")),
+                  b = coder(list(edit("R/a.R", "x + 0", "x + 2"), "Mine.", edit("R/a.R", "x + 1", "x + 1 + 2"), "Top.")))
+  expect_identical(length(run$got$left_out), 0L)
+  expect_match(run$got$patch, "+f <- function(x) x + 1 + 2", fixed = TRUE)
+  expect_match(run$got$patch, "+g <- function(x) x + 9", fixed = TRUE)
+})
+
+test_that("a run cut off at its limit is merged once it finished", {
+  local_registries()
+  repo <- team_repo()
+  a <- ag_step("a", "Do it.", config = hr_config("automated", repair.rounds = 0, budget.max_steps = 1),
+               model = "team-model", client = hr_script_client(list(edit("R/a.R", "x + 0", "x + 1"), "Finished.")))
+  run <- led_team(list("a", "a"), task = ag_task(repo, "Change f().", id = "add"), a = a)
+  expect_identical(run$got$log$status[run$got$log$agent == "a"], c("budget", "submitted"))
+  expect_match(run$got$patch, "x + 1", fixed = TRUE)
+  expect_identical(length(run$got$left_out), 0L)
+})
+
+test_that("coding agents that cannot send a request stop a team on its budget", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f().", id = "add")
+  tr <- function() hr_trace(governor = hr_governor(max_tokens_total = 50))
+  step <- function() coder(submit(edit("R/a.R", "x + 0", "x + 1")))
+  expect_error(hr_flow(one = step(), name = "f", max_usd = 5)$run(task, list(trace = tr())),
+               "does not cover its first request", class = "ag_step_budget")
+  expect_error(hr_flow(t = ag_team(one = step(), two = step(), shape = "peers", max_usd = 5), name = "f", max_usd = 5)$run(
+    task, list(trace = tr())), "nothing was left to spend", class = "ag_step_failed")
+})
+
 test_that("a change an agent took back does not come back", {
   local_registries()
   repo <- team_repo()
@@ -213,6 +257,18 @@ test_that("a real model's code does not reach a sandbox that does not isolate it
                       client = hr_script_client(submit()))
   expect_error(hr_flow(written = written, go = next_one, name = "f", max_usd = 5)$run(task, list(trace = hr_trace())),
                "does not isolate", class = "ag_unsafe")
+  # One offline agent that goes on from it does not make it an offline patch.
+  agent <- list(name = "x", p = list(job = "j", max_usd = 1, max_input_chars = 1000L, model = "team-model"),
+                client = hr_script_client(submit(edit("R/a.R", "x + 0", "x + 1"))), start = NULL)
+  ctx <- list(item = task)
+  config <- hr_config("automated", repair.rounds = 0)
+  first <- harnessr:::ag_step_coding(agent, config, NULL, NULL, "", ctx)
+  expect_true(first$offline)
+  agent$start <- first$patch
+  agent$start_offline <- FALSE
+  agent$client <- hr_script_client(submit())
+  testthat::local_mocked_bindings(ag_entry = function(...) list(isolates = TRUE), .package = "harnessr")
+  expect_false(harnessr:::ag_step_coding(agent, config, NULL, NULL, "", ctx)$offline)
 })
 
 test_that("a repair that starts over keeps the patch it was given and says so", {

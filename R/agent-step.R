@@ -68,7 +68,8 @@
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
 #'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent),
-#'   `spent_usd`, and `offline` (whether a coding agent's client was offline). A
+#'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
+#'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
 #'   so is a run a person stopped.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
@@ -224,8 +225,11 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   }
   if (!status %in% c("answered", "cut_off")) {
     why <- res$error %ag||% NA_character_
-    # A limit in money, calls or tokens refused it, rather than its own steps.
-    refused <- isTRUE(res$refused) || !status %in% c("failed", "error", "steps")
+    # What refused it, if anything did: a person, a limit on what may be spent, or
+    # something more money would not change, such as a model not allowed.
+    limit <- if (!is.null(tools)) status else if (isTRUE(res$refused)) res$refusal$limit
+    if (identical(limit, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
+    refused <- isTRUE(limit %in% c("cost", "calls", "tokens", "wall_clock", "budget"))
     ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why,
                  if (refused) "ag_step_budget")
   }
@@ -285,12 +289,14 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
   # A person who stops one agent stops what comes after it too.
   if (identical(res$status, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
-  if (identical(res$status, "budget") && !isTRUE(res$steps > 0) && !ag_is_patch(res$patch)) {
+  # No request was sent, so any patch is the one it started from.
+  if (identical(res$status, "budget") && !isTRUE(res$calls > 0)) {
     ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
   }
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
                  passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
-                 offline = ag_offline_client(agent$client))
+                 offline = ag_offline_client(agent$client) &&
+                   (!ag_is_patch(agent$start) || isTRUE(agent$start_offline)))
 }
 
 #' The one result with a patch among what a step was given, or NULL.
@@ -329,6 +335,8 @@ ag_step_fail <- function(name, why, class = NULL) {
 #' are written as their codes.
 #' @noRd
 ag_valid_text <- function(x) {
+  known <- Encoding(x) != "bytes"
+  x[known] <- enc2utf8(x[known])
   bad <- !validUTF8(x)
   x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = "byte")
   x
