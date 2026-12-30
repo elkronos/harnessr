@@ -369,7 +369,8 @@ arm_rename <- function(arm, name) {
 
 #' The param.<name> columns of a benchmark, one value per row: each arm's
 #' recorded setting, NA for an arm that does not record it. A column of
-#' single values keeps their type; any other value is written as text.
+#' single values keeps their type; any other value is written as text, a
+#' date or another value with a class among them.
 #' @noRd
 bench_param_columns <- function(out, arms) {
   sets <- lapply(arms, arm_settings)
@@ -379,16 +380,27 @@ bench_param_columns <- function(out, arms) {
     vals <- lapply(sets, function(s) s[[k]])
     simple <- vapply(vals, function(v) is.null(v) ||
                        (is.atomic(v) && length(v) == 1L && is.null(names(v)) &&
-                          !is.factor(v)), logical(1))
+                          !is.object(v)), logical(1))
     col <- if (all(simple)) {
       unlist(lapply(vals, function(v) if (is.null(v)) NA else v), use.names = FALSE)
     } else {
-      vapply(vals, function(v) if (is.null(v)) NA_character_ else format_setting_value(v),
-             character(1))
+      vapply(vals, param_text, character(1))
     }
     out[[paste0("param.", k)]] <- col[at]
   }
   out
+}
+
+#' One setting's value as the text of a param.<name> column. A date-time has
+#' its time zone, which an arm's name leaves out.
+#' @noRd
+param_text <- function(v) {
+  if (is.null(v)) return(NA_character_)
+  if (is.object(v) && is.atomic(v) && length(v) == 1L) {
+    if (is.na(v)) return(NA_character_)
+    if (inherits(v, "POSIXct")) return(paste(format_setting_value(v), format(v, "%Z")))
+  }
+  format_setting_value(v)
 }
 
 #' Warn, with class hr_same_config, when two arms of a benchmark resolve to

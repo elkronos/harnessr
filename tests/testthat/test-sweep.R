@@ -218,3 +218,17 @@ test_that("settings that agree to seven digits are swept under names that tell t
   # Names given by hand are not changed.
   expect_error(hr_sweep(arm, list(v = close[1:2]), name = c("a", "a")), "repeated: a", class = "hr_bad_arm")
 })
+
+test_that("a date that was swept is a date in the benchmark's column, as text", {
+  local_quiet()
+  arm <- function(d) hr_arm("x", function(item, ctx) format(d))
+  col <- function(d) unique(bench_quiet(hr_sweep(arm, data.frame(d = d)))$param.d)
+  expect_identical(col(as.Date("2026-01-01") + 0:1), c("2026-01-01", "2026-01-02"))
+  expect_identical(col(as.POSIXct("2026-01-01 10:30:00", tz = "UTC")), "2026-01-01 10:30:00 UTC")
+  # An arm without the setting has none, and so has a missing date.
+  sets <- list(a = list(d = as.Date("2026-01-01")), b = list(d = as.Date(NA)), c = list(k = 1))
+  arms <- lapply(sets, function(s) harnessr:::arm_annotate(hr_arm("m", function(item, ctx) 1), settings = s))
+  out <- harnessr:::bench_param_columns(data.frame(arm = c("c", "b", "a")), arms)
+  expect_identical(out$param.d, c(NA, NA, "2026-01-01"))
+  expect_identical(out$param.k, c(1, NA, NA))
+})

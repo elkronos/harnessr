@@ -149,7 +149,8 @@
 #'     a run that made no request.}
 #'   \item{`param.<name>`}{One column per setting the arms record: the
 #'     settings of an arm built by [gr_arm()] (`param.recipe`,
-#'     `param.top_k` and so on) or by [hr_sweep()], `NA` for an arm that
+#'     `param.top_k` and so on) or by [hr_sweep()], a date or a time as
+#'     text, `NA` for an arm that
 #'     does not record that setting. A setting whose values are not all
 #'     single values is written as text. A benchmark of arms made by
 #'     [hr_arm()] alone has none.}
