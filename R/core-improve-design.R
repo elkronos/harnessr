@@ -206,7 +206,9 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     }
     list(name = as_chr1(a$name, ""), settings = s)
   })
-  if (identical(arms$new$settings, arms$reference$settings)) {
+  # The order of the settings says nothing.
+  by_name <- function(s) s[order(names(s), method = "radix")]
+  if (identical(by_name(arms$new$settings), by_name(arms$reference$settings))) {
     gr_abort("The design's two arms are the same.", class = "hr_design_failed")
   }
   m <- suppressWarnings(as.numeric(v$margin))
