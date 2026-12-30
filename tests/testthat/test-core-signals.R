@@ -687,3 +687,8 @@ test_that("a cluster name that is an unmarked accented letter does not stop a ca
   expect_identical(dim(got), c(3L, 4L))
   expect_false(anyNA(got[, "brier"]))
 })
+
+test_that("a round number in a signal reads as its digits", {
+  expect_identical(harnessr:::signal_flat(c(1e5, 0.5, NA)), c("100000", "0.5", NA))
+  expect_identical(harnessr:::signal_flat(list(1e5, 100000L, TRUE, NULL)), c("100000", "100000", "TRUE", NA))
+})

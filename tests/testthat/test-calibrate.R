@@ -395,3 +395,21 @@ test_that("a map with an entry moved to another name is proposed, and shown with
   expect_true(p$change)
   expect_identical(p$current, "context.trigger_fraction=0.5, 0.6")
 })
+
+test_that("a round number in a calibration key matches its digits, and a record made before still holds", {
+  graded <- data.frame(score = rep(c(0.9, 0.2), 20), correct = rep(c(TRUE, FALSE), 20),
+                       answerable = rep(c(TRUE, TRUE, TRUE, FALSE), 10))
+  key <- list(served_model = "m-2026", version = 1e5, task = "qa", format = "pdf",
+              prompt_hash = "abc", effort = NA, module = "iterative")
+  cal <- hr_calibrate_signal("demo", graded, key, seed = 1, B = 0)
+  valid <- function(version, cal) {
+    as.logical(hr_calibration_valid(cal, utils::modifyList(key, list(version = version))))
+  }
+  expect_true(valid(1e5, cal))
+  expect_true(valid(100000L, cal))
+  expect_true(valid("100000", cal))
+  expect_false(valid(100001, cal))
+  cal$key$version <- "1e+05"
+  expect_true(valid(1e5, cal))
+  expect_false(valid(200000, cal))
+})

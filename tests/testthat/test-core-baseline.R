@@ -352,3 +352,9 @@ test_that("the classifier's folds and results do not depend on the session's ord
   bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
   expect_identical(nlevels(harnessr:::baseline_labels(c(bare, "B", bare), 3)), 2L)
 })
+
+test_that("a round number is the same label held as a double or an integer", {
+  expect_identical(levels(harnessr:::baseline_labels(c(1e5, 200001), 2L)), c("100000", "200001"))
+  expect_identical(harnessr:::baseline_labels(c(1e5, 200001), 2L),
+                   harnessr:::baseline_labels(c(100000L, 200001L), 2L))
+})

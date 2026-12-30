@@ -455,7 +455,7 @@ baseline_labels <- function(labels, n) {
   if (anyNA(labels)) gr_abort("`labels` must not contain NA.", class = "gr_bad_setting")
   f <- if (is.factor(labels)) droplevels(labels) else {
     # Levels in an order every locale shares: the folds are dealt label by label in it.
-    text <- with_plain_numbers(as.character(labels))
+    text <- split_id_text(labels)
     factor(text, levels = sort_radix(unique(text)))
   }
   if (nlevels(f) < 2L) {
