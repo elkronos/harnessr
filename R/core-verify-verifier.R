@@ -71,7 +71,7 @@ print.hr_verdict <- function(x, ...) {
 #'     not count as differences. The quote must stand as whole words and
 #'     whole numbers: `"2.1 million"` is not found in `"12.1 million"`, nor
 #'     `"200'000"` in `"1'200'000"`, or the same grouped with no-break
-#'     spaces. Give
+#'     spaces. A source that is missing (`NA`) is an `"error"`. Give
 #'     `ctx = list(match = "exact")` for the plain test, which takes the
 #'     quote as a run of characters, case and all. An empty quote is an
 #'     `"error"`.}
@@ -318,7 +318,10 @@ verifier_quote <- function(candidate, ctx) {
   # By exact name: `$` would read `source_url` for a missing `source`.
   source <- candidate[["source", exact = TRUE]]
   if (is.null(source)) return(hr_verdict("error", "The candidate has no `source`."))
-  source <- paste(source, collapse = "\n")
+  # A missing source is none, not the text "NA" that paste() makes of it.
+  gone <- is.na(source)
+  if (length(gone) && all(gone)) return(hr_verdict("error", "The source is missing."))
+  source <- paste(source[!gone], collapse = "\n")
   src <- squash(fold(source))
   found <- if (match == "exact") grepl(q, src, fixed = TRUE) else {
     # The quote as given, then without a sentence mark the model added.
