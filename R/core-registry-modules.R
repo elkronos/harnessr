@@ -123,6 +123,18 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
   invisible(name)
 }
 
+#' A hash of the functions of a module a person registered, with the values
+#' they read (fn_fingerprint()), taken when it is registered. A run
+#' configuration names such a module, and the name does not say which code it
+#' stands for. NA for a built-in module, which carries no contract version:
+#' its code is the package's.
+#' @noRd
+module_code <- function(fns, contract) {
+  if (is.na(as_chr1(contract, NA_character_))) return(NA_character_)
+  fns <- fns[!vapply(fns, is.null, logical(1))]
+  hr_hash(lapply(fns, fn_fingerprint, values = TRUE, follow = TRUE))
+}
+
 #' List the registered modules of every kind
 #'
 #' `hr_modules()` returns one table across the kinds of module: each
@@ -150,7 +162,10 @@ hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, ver
 #'   the module contract it was registered under with [hr_register()], `NA`
 #'   for a module registered through its kind's own function. Just before
 #'   them comes `card`, a list column of each module's [hr_card()], `NULL`
-#'   for a module without one.
+#'   for a module without one. A verifier and a context strategy also have
+#'   `code`, a hash of the code registered with [hr_register()] and of the
+#'   values it reads, which differs when other code is registered under the
+#'   same name; it is `NA` for a built-in one.
 #' @seealso [hr_register()], `vignette("compose")`, `vignette("extending")`
 #' @family harness
 #' @export

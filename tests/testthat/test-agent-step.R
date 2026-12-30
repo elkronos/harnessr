@@ -236,3 +236,59 @@ test_that("the code a configuration only names is part of the work's identity", 
   ag_prompt_set("mine", list(empty_patch = "Two."))
   expect_false(any(ids(cfg) == first))
 })
+
+test_that("the code of a named verifier, strategy, loop or sandbox is part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  changes <- function(kind, one, two, ...) {
+    hr_register(kind, "mine", one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    hr_register(kind, "mine", two)
+    second <- ids(cfg)
+    hr_register(kind, "mine", one)
+    # The same code again is the same work.
+    expect_identical(ids(cfg), first)
+    hr_register(kind, "mine", one, version = "2")
+    expect_false(any(ids(cfg) == first))
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  passes <- function(candidate, ctx) hr_verdict("passed")
+  fails <- function(candidate, ctx) hr_verdict("failed")
+  expect_true(changes("verifier", passes, fails, verifier.kind = "mine"))
+  expect_true(changes("verifier", passes, fails, verifier.extra = "mine"))
+  # The same code with another value in it is another verifier.
+  says <- function(status) {
+    force(status)
+    function(candidate, ctx) hr_verdict(status)
+  }
+  expect_true(changes("verifier", says("passed"), says("failed"), verifier.kind = "mine"))
+  expect_true(changes("context_strategy", function(messages, ctx) list(messages = messages, events = list()),
+                      function(messages, ctx) list(messages = rev(messages), events = list()),
+                      context.strategy = "mine"))
+  expect_true(changes("loop", function(state, ctx) state, function(state, ctx) NULL, loop.kind = "mine"))
+  expect_true(changes("sandbox", function(repo, ...) repo, function(repo, ...) NULL,
+                      safety.sandbox = "mine"))
+  # One that is gone does not stop a step from being made, and a configuration
+  # that names none is known by its hash, whatever is registered.
+  cfg <- hr_config("automated", verifier.kind = "mine")
+  st <- harnessr:::hr_state
+  st$verifiers[["mine"]] <- NULL
+  expect_no_error(ids(cfg))
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+})
+
+test_that("hr_modules() lists a hash of the code of a registered verifier, and none for a built-in", {
+  local_registries()
+  hr_register("verifier", "mine", function(candidate, ctx) hr_verdict("passed"))
+  m <- hr_modules("verifier")
+  expect_match(m$code[m$name == "mine"], "^[0-9a-f]{64}$")
+  expect_identical(m$code[m$name != "mine"], rep(NA_character_, 3L))
+})

@@ -110,7 +110,7 @@ register_agent_layer <- function() {
   hr_register_kind("tool", registry = "tools",
                    get = function() ag_state$tools, set = register_agent_tool,
                    check = check_agent_tool,
-                   # Read by exp_arm_hash(), which cannot see a tool's code.
+                   # Read by exp_arm_hash(), which cannot see what this layer registers.
                    config_code = ag_config_code)
   hr_register_kind("sandbox", registry = "sandboxes",
                    get = function() ag_state$sandboxes, set = register_agent_sandbox,

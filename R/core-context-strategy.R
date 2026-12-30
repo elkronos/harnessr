@@ -942,7 +942,8 @@ register_context_strategy <- function(name, fn, ..., description = "", calls = N
                 calls = unique(calls %||% character(0)),
                 messages = !is.null(fn), conversations = !is.null(conversation),
                 conversation = conversation,
-                version = version, contract = as_chr1(contract, NA_character_))
+                version = version, contract = as_chr1(contract, NA_character_),
+                code = module_code(list(fn, conversation), contract))
   registry_set("context_strategies", name, entry, state = hr_state)
 }
 

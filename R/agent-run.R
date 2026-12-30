@@ -1262,20 +1262,39 @@ ag_extra_tool_record <- function(extra) {
 
 #' What a configuration names and does not hold: the tools of `tools.extra`,
 #' each with its definition and its version (a hash of its code when it has
-#' none), and the id of a prompt set of your own. The name is all that
-#' hr_config_hash() covers. NULL when it names none; one not registered yet is
-#' left out. The shipped prompt sets never change, so they are left out too.
+#' none), the id of a prompt set of your own, and the versions of the
+#' verifiers, context strategy, loop and sandbox you registered. The name is
+#' all that hr_config_hash() covers. NULL when it names none; one not
+#' registered yet is left out. What ships with the package is left out too:
+#' it never changes in a session.
 #' @noRd
 ag_config_code <- function(values) {
+  code_id <- function(e) e$version %ag||% hr_hash(paste(deparse(e$fn), collapse = "\n"))
   tools <- ag_state$tools[intersect(as.character(values[["tools.extra"]]), names(ag_state$tools))]
-  tools <- lapply(unname(tools), function(e) {
-    list(tool = unclass(e$tool),
-         version = e$version %ag||% hr_hash(paste(deparse(e$fn), collapse = "\n")))
-  })
+  tools <- lapply(unname(tools), function(e) list(tool = unclass(e$tool), version = code_id(e)))
   set <- values[["prompts.set"]]
   own <- if (ag_is_string(set)) ag_state$prompt_sets[[set]]
-  c(if (length(tools)) list(tools = tools),
-    if (!is.null(own)) list(prompt_set = ag_prompt_id(set, own)))
+  # The core's modules, by the version or the code hash hr_modules() lists. A
+  # built-in one has neither. The gate's own "tests" is no registered verifier.
+  core <- function(kind, names) {
+    m <- hr_modules(kind)
+    m <- m[m$name %in% names & !(is.na(m$version) & is.na(m$code)), , drop = FALSE]
+    stats::setNames(as.list(ifelse(is.na(m$version), m$code, m$version)), m$name)
+  }
+  # The agent layer's. Only a module registered by a person has a contract.
+  agent <- function(slot, name) {
+    e <- if (ag_is_string(name)) ag_state[[slot]][[name]]
+    if (ag_is_string(e$contract)) stats::setNames(list(code_id(e)), name)
+  }
+  found <- list(
+    tools = tools, prompt_set = if (!is.null(own)) ag_prompt_id(set, own),
+    verifiers = core("verifier", setdiff(c(values[["verifier.kind"]], values[["verifier.extra"]]),
+                                         "tests")),
+    context_strategy = core("context_strategy", values[["context.strategy"]]),
+    loop = agent("loops", values[["loop.kind"]]),
+    sandbox = agent("sandboxes", values[["safety.sandbox"]]))
+  found <- found[lengths(found) > 0L]
+  if (length(found)) found
 }
 
 #' The identity of a configuration's work: its hash, and with it what it names
