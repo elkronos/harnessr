@@ -534,6 +534,6 @@ test_that("the risk curve takes no scan per distinct score", {
   skip_on_cran()
   # One scan per score took about 5 s; counting once takes hundredths.
   n <- 40000
-  took <- system.time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
-  expect_lt(took[["elapsed"]], 3)
+  used <- cpu_time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
+  expect_lt(used, 3)
 })

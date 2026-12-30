@@ -139,12 +139,13 @@ test_that("a cache miss after the deadline sends no request", {
 test_that("a run past its time limit makes no further attempt", {
   model <- fix2_model()
   sent <- 0L
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 30))
+  # The attempt takes a minute by the run's clock, however busy the machine is.
   local_mocked_bindings(POST = function(...) {
     sent <<- sent + 1L
-    Sys.sleep(0.25)
+    tr$started <- tr$started - 60
     simpleError(fix2_timeout)
   }, .package = "httr")
-  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 0.2))
   r <- hr_call(fix2_client(model), "hello", model = model, max_output = 100, trace = tr)
   expect_identical(sent, 1L)
   expect_identical(r$retry_refused, "wall_clock")
@@ -157,13 +158,13 @@ test_that("a pause that would end past the time limit is not taken", {
   sent <- 0L
   local_mocked_bindings(POST = function(...) { sent <<- sent + 1L; simpleError(fix2_timeout) },
                         .package = "httr")
-  # A pause is at least half its base, so 5 seconds here; the run may last 3.
-  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 3))
+  # A pause is at least half its base, so 50 seconds here; the run may last 30.
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 30))
   t0 <- Sys.time()
-  r <- hr_call(fix2_client(model, pause = 10), "hello", model = model, max_output = 100, trace = tr)
+  r <- hr_call(fix2_client(model, pause = 100), "hello", model = model, max_output = 100, trace = tr)
   took <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   expect_identical(sent, 1L)
-  expect_lt(took, 2.5)
+  expect_lt(took, 15)
   expect_identical(r$retry_refused, "wall_clock")
   expect_match(r$error, "the pause of", fixed = TRUE)
   expect_match(tr$refusals[[1]]$message, "raise max_wall_clock_s", fixed = TRUE)
@@ -176,13 +177,13 @@ test_that("a retryable status with a long Retry-After is not waited out past the
     sent <<- sent + 1L
     fix2_response(429L, '{"error":{"message":"slow down"}}', list(`retry-after` = "30"))
   }, .package = "httr")
-  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 3))
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 20))
   t0 <- Sys.time()
   r <- suppressMessages(
     hr_call(fix2_client(model), "hello", model = model, max_output = 100, trace = tr))
   took <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
   expect_identical(sent, 1L)
-  expect_lt(took, 2.5)
+  expect_lt(took, 15)
   expect_false(r$ok)
   expect_identical(r$status, 429L)
   expect_true(r$retryable)

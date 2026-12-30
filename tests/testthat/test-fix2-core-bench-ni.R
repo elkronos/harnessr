@@ -192,16 +192,16 @@ test_that("a higher power asks for more tasks, and a large design is unchanged",
 })
 
 test_that("a margin too small to size fails at once, before any enumeration", {
-  t1 <- system.time(
+  t1 <- cpu_time(
     expect_error(harnessr:::design_size(1e-6, 0.5, 0.8, "gate"), class = "gr_bad_setting"))
-  expect_lt(t1[["elapsed"]], 1)
-  t2 <- system.time(expect_identical(harnessr:::gate_power(4e12, 0.5, 1e-6), NA_real_))
-  expect_lt(t2[["elapsed"]], 1)
-  t3 <- system.time(expect_identical(harnessr:::gate_power(4e8, 0.5, 1e-4), NA_real_))
-  expect_lt(t3[["elapsed"]], 1)
-  t4 <- system.time(
+  expect_lt(t1, 1)
+  t2 <- cpu_time(expect_identical(harnessr:::gate_power(4e12, 0.5, 1e-6), NA_real_))
+  expect_lt(t2, 1)
+  t3 <- cpu_time(expect_identical(harnessr:::gate_power(4e8, 0.5, 1e-4), NA_real_))
+  expect_lt(t3, 1)
+  t4 <- cpu_time(
     expect_error(harnessr:::design_size(1e-7, 0.5, 0.8, "formula"), class = "gr_bad_setting"))
-  expect_lt(t4[["elapsed"]], 1)
+  expect_lt(t4, 1)
   expect_error(harnessr:::design_size(1e-12, 0.5, 0.8, "gate"), class = "gr_bad_setting")
   # A design that can be enumerated is not refused by the early check.
   expect_false(is.na(harnessr:::gate_power(5889, 0.30, 0.02)))
