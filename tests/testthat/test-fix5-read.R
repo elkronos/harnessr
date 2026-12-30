@@ -419,3 +419,24 @@ test_that("a chunk that only preview's re-read sent is a chunk it sent", {
   # One that no request showed is still caught.
   expect_identical(read("preview", "45.2 million [chunk 9].")$notes$cited_unknown, 9L)
 })
+
+test_that("hierarchical does not list a chunk whose summary failed as used", {
+  ch <- new_chunks(sprintf("Paragraph %d says something of its own.", 1:3), "precomputed",
+                   gr_segment_spec(max_tokens = 32L))
+  read <- function(fail, answer = "It rose.") {
+    quiet(gr_read(ch, "Did revenue rise?", hr_mock_client(function(m, p) {
+      said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+      if (grepl("<text>", said, fixed = TRUE)) {
+        if (grepl(fail, said, fixed = TRUE)) stop("outage")
+        return("A summary.")
+      }
+      answer
+    }), "hierarchical"))
+  }
+  a <- read("Paragraph 2")
+  expect_identical(a$notes$failed_summaries, 1L)
+  expect_identical(a$chunks_used, c(1L, 3L))
+  # The chunk was sent all the same, so naming it is not an invention.
+  expect_null(read("Paragraph 2", "It rose [chunk 2].")$notes$cited_unknown)
+  expect_identical(read("no such text")$chunks_used, 1:3)
+})

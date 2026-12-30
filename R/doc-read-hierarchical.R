@@ -66,6 +66,10 @@ read_hierarchical <- function(chunks, question, client, spec, trace) {
 
   level <- 1L
   current <- count_failures(d$text, summarise(d$text, level))
+  # A chunk with no summary is not in the answer. It was sent all the same,
+  # unless a limit refused it, so citing it is not citing a chunk never sent.
+  used <- d$chunk_id[has_content(current)]
+  sent <- d$chunk_id[!attr(current, "capped")]
   current <- current[has_content(current)]
   note_level(current, level)
   if (!length(current)) {
@@ -132,7 +136,8 @@ read_hierarchical <- function(chunks, question, client, spec, trace) {
   # Summaries handed back in place of an answer are no reply to classify.
   out <- if (usable_text(res)) premise_reply(res$text, spec$premise)
          else list(text = body, premise = NULL)
-  with_structure(new_answer(out$text, "hierarchical", question, d$chunk_id, trace, premise = out$premise,
+  with_structure(new_answer(out$text, "hierarchical", question, used, trace, premise = out$premise,
+             chunks_sent = sent,
              partial = !usable_text(res) || summary_failures > 0 || truncated || cut > 0L,
              notes = c(list(chunks = nrow(d), levels = level, final_summaries = length(current),
                             failed_summaries = summary_failures, truncated_calls = cut,
