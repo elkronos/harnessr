@@ -436,3 +436,118 @@ test_that("what a test run does to tracked files is not in the patch", {
   harnessr:::ag_exec_tidy(sb, sb$write("tests/testthat/test-a.R", "# nothing\n"), leave = "tests/")
   expect_identical(sb$changed("tests/")$path, "tests/testthat/test-a.R")
 })
+
+test_that("a test run that leaves a folder where the model edited a file keeps its result", {
+  swap <- paste("withr::defer({",
+                "  unlink('../../R/a.R')",
+                "  dir.create('../../R/a.R/deep', recursive = TRUE)",
+                "}, testthat::teardown_env())", "", sep = "\n")
+  repo <- ag_toy_fix_repo(list("tests/testthat/helper-swap.R" = swap))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "+f <- function(x) x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "deleted file", fixed = TRUE)
+})
+
+test_that("a file a test run replaced with a folder is put back, the model's and the base's", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  before <- sb$diff()
+  value <- harnessr:::ag_exec_tidy(sb, {
+    unlink(file.path(sb$root, c("R/a.R", "b.txt", "d")), recursive = TRUE, expand = FALSE)
+    dir.create(file.path(sb$root, "R/a.R"))
+    dir.create(file.path(sb$root, "b.txt/deep"), recursive = TRUE)
+    writeLines("x", file.path(sb$root, "b.txt/deep/x.txt"))
+    # A file where a folder was.
+    writeLines("x", file.path(sb$root, "d"))
+    "the result"
+  })
+  expect_identical(value, "the result")
+  expect_identical(sb$diff(), before)
+  # A sandbox of someone else's may lack the functions only some callers use.
+  sb$left_out <- NULL
+  harnessr:::ag_exec_tidy(sb, sb$write("R/a.R", "theirs\n"))
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a link a test run left or changed is undone, and what it leads to is not touched", {
+  outside <- withr::local_tempdir()
+  # Windows may not allow this user to make one.
+  if (!isTRUE(suppressWarnings(file.symlink(outside, file.path(outside, "try"))))) return(expect_true(TRUE))
+  unlink(file.path(outside, "try"), expand = FALSE)
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n",
+                                        "gone.txt" = "g\n")))
+  withr::defer(sb$dispose())
+  writeLines("keep", file.path(outside, "a.R"))
+  writeLines("keep", file.path(outside, "c.txt"))
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  sb$remove("gone.txt")
+  windows <- .Platform$OS.type == "windows"
+  # R does not read a link's target as it was written on Windows.
+  if (!windows) file.symlink("b.txt", file.path(sb$root, "own"))
+  before <- sb$diff()
+  relink <- function(to, path) {
+    f <- file.path(sb$root, path)
+    unlink(f, recursive = TRUE, expand = FALSE)
+    file.symlink(to, f)
+  }
+  harnessr:::ag_exec_tidy(sb, {
+    relink(file.path(outside, "a.R"), "R/a.R")
+    relink(file.path(outside, "a.R"), "b.txt")
+    relink(outside, "d")
+    relink(file.path(sb$root, "tests"), "gone.txt")
+    if (!windows) relink("R", "own")
+  })
+  expect_identical(sb$diff(), before)
+  # The same bytes behind a link to another folder are not the file.
+  harnessr:::ag_exec_tidy(sb, {
+    dir.create(file.path(sb$root, "copy"))
+    file.copy(file.path(sb$root, "d", c("c.txt", "e.txt")), file.path(sb$root, "copy"))
+    relink(file.path(sb$root, "copy"), "d")
+  })
+  expect_identical(sb$diff(), before)
+  expect_identical(readLines(file.path(outside, "a.R")), "keep")
+  expect_setequal(list.files(outside), c("a.R", "c.txt"))
+})
+
+test_that("a hidden test file or one of the model's that a run replaced with a folder is put back", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  own <- "tests/testthat/test-own.R"
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  sb$write(own, "# mine\n")
+  before <- sb$diff()
+  as_folder <- function(p) {
+    unlink(file.path(sb$root, p), expand = FALSE)
+    dir.create(file.path(sb$root, p))
+  }
+  held <- harnessr:::ag_gate_hold(sb, own)
+  as_folder(own)
+  expect_identical(harnessr:::ag_gate_moved(sb, held), own)
+  ctx <- list(sandbox = sb, policy = ag_policy(new_tests = TRUE), trace = hr_trace())
+  expect_identical(harnessr:::ag_gate_protect(ctx, held), own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_without_own_tests(ctx, as_folder(own), own = own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), for (p in hidden) as_folder(p))
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(file.path(sb$root, hidden[2])))
+})
+
+test_that("a pipe a test run left in the place of a file does not stop the reading of the change", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  before <- sb$diff()
+  pipe_at <- function(p) {
+    f <- file.path(sb$root, p)
+    unlink(f, expand = FALSE)
+    # Where no pipe can be made the file is only gone, and comes back the same.
+    if (nzchar(Sys.which("mkfifo"))) system2("mkfifo", shQuote(f))
+  }
+  harnessr:::ag_exec_tidy(sb, for (p in c("R/a.R", "b.txt")) pipe_at(p))
+  expect_identical(sb$diff(), before)
+})

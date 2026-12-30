@@ -748,12 +748,13 @@ ag_gate_hold <- function(sb, paths) {
   held
 }
 
-#' Which of the files held by ag_gate_hold() are no longer as they were.
+#' Which of the files held by ag_gate_hold() are no longer as they were. One
+#' that cannot be read any more, such as a folder in its place, is not.
 #' @noRd
 ag_gate_moved <- function(sb, held) {
   if (!length(held)) return(character(0))
-  now <- ag_gate_hold(sb, names(held))
-  names(held)[!vapply(names(held), function(p) identical(now[[p]], held[[p]]), logical(1))]
+  same <- function(p) tryCatch(identical(ag_gate_hold(sb, p)[[p]], held[[p]]), error = function(e) FALSE)
+  names(held)[!vapply(names(held), same, logical(1))]
 }
 
 #' After the gate's test run: put back what it changed under the protected
@@ -770,7 +771,7 @@ ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
   protected <- ctx$policy$protected
   if (!length(protected) || !is.function(sb$changed) || !is.function(sb$restore)) return(swapped)
   moved <- ag_gate_moved(sb, held)
-  for (p in moved) sb$write(p, held[[p]])
+  for (p in moved) ag_put_back(sb, p, held[[p]])
   changes <- sb$changed(protected)
   changes <- changes[!(changes$status == "A" & changes$path %in% names(held)), , drop = FALSE]
   if (NROW(changes)) sb$restore(changes)
@@ -806,7 +807,7 @@ ag_without_own_tests <- function(ctx, code, own = ag_own_tests(ctx)) {
   if (!length(own)) return(force(code))
   saved <- lapply(own, sb$read)
   sb$remove(own)
-  on.exit(for (i in seq_along(own)) sb$write(own[[i]], saved[[i]]), add = TRUE)
+  on.exit(for (i in seq_along(own)) ag_put_back(sb, own[[i]], saved[[i]]), add = TRUE)
   force(code)
 }
 
@@ -1105,9 +1106,7 @@ ag_with_hidden <- function(sb, hidden, code) {
   old <- lapply(names(hidden), function(p) if (sb$exists(p)) sb$read(p))
   names(old) <- names(hidden)
   on.exit({
-    for (p in names(hidden)) {
-      if (is.null(old[[p]])) sb$remove(p) else sb$write(p, old[[p]])
-    }
+    for (p in names(hidden)) ag_put_back(sb, p, old[[p]])
   }, add = TRUE)
   for (p in names(hidden)) sb$write(p, hidden[[p]])
   force(code)

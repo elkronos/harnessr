@@ -1260,53 +1260,125 @@ ag_exec_tidy <- function(sb, code, leave = character(0)) {
 }
 
 #' The files that differ from the base, and what the diff would lose of them:
-#' `changed`, their names, and `was`, the bytes and the mode of each that is a
-#' regular file. NULL when git cannot say, as for a file that may not be read.
+#' `changed`, their names; `gone`, those that were removed; and `was`, the
+#' state of each of the others (ag_tidy_state()). NULL when git cannot say, as
+#' for a file that may not be read.
 #' @noRd
 ag_tidy_hold <- function(sb) {
   if (!is.function(sb$changed) || !is.function(sb$restore)) return(NULL)
   changed <- ag_tidy_changed(sb)
   if (is.null(changed)) return(NULL)
+  gone <- changed$path[changed$status == "D"]
   # An ignored file is in no patch, and there may be many, so none is kept.
-  keep <- setdiff(changed$path, sb$left_out())
-  link <- ag_readlink(file.path(sb$root, keep))
-  keep <- keep[is.na(link) | !nzchar(link)]
-  list(changed = changed$path, was = ag_tidy_state(sb, keep))
+  ignored <- if (is.function(sb$left_out)) sb$left_out()
+  keep <- setdiff(changed$path, c(gone, ignored))
+  was <- lapply(keep, function(p) ag_tidy_state(sb, p))
+  names(was) <- keep
+  list(changed = changed$path, gone = gone, was = Filter(Negate(is.null), was))
 }
 
 #' @noRd
 ag_tidy_changed <- function(sb) tryCatch(sb$changed("."), ag_sandbox_error = function(e) NULL)
 
-#' The bytes and the mode of each of the files `paths`, NULL for one that is not there or
-#' is no regular file.
+#' What stands at `path`: the target of a link, or the bytes and the mode of a
+#' regular file, and the real folder it is in, which tells a file from one of
+#' the same bytes behind a link. NULL for anything else, and for a link on
+#' Windows, where R cannot read the target as it was written.
 #' @noRd
-ag_tidy_state <- function(sb, paths) {
-  out <- lapply(paths, function(p) {
-    f <- file.path(sb$root, p)
-    if (file.exists(f) && !dir.exists(f)) {
-      tryCatch(list(bytes = sb$read_raw(p), mode = file.mode(f)), error = function(e) NULL)
-    }
-  })
-  names(out) <- paths
-  out
+ag_tidy_state <- function(sb, path) {
+  f <- file.path(sb$root, path)
+  folder <- normalizePath(dirname(f), winslash = "/", mustWork = FALSE)
+  if (is_link(f)) {
+    to <- Sys.readlink(f)
+    return(if (nzchar(to)) list(link = to, folder = folder))
+  }
+  if (!file.exists(f) || dir.exists(f)) return(NULL)
+  read <- if (is.function(sb$read_raw)) sb$read_raw else sb$read
+  tryCatch(list(bytes = read(path), mode = file.mode(f), folder = folder), error = function(e) NULL)
 }
 
-#' Put back what changed since ag_tidy_hold(): a file it holds as it was then,
-#' and any other as the base has it.
+#' Put back what changed since ag_tidy_hold(): a file or a link it holds as it
+#' was then, and any other as the base has it. What cannot be put back is told
+#' in a warning, so the result of the test run is not lost with it.
 #' @noRd
 ag_tidy_undo <- function(sb, held, leave = character(0)) {
   if (is.null(held)) return(invisible(NULL))
-  now <- ag_tidy_changed(sb)
-  if (is.null(now)) return(invisible(NULL))
-  ours <- function(paths) !vapply(paths, ag_policy_under, NA, protected = leave)
-  fresh <- now[!now$path %in% held$changed & ours(now$path), , drop = FALSE]
-  if (NROW(fresh)) sb$restore(fresh)
-  was <- Filter(Negate(is.null), held$was[ours(names(held$was))])
-  left <- ag_tidy_state(sb, names(was))
-  for (p in names(was)[!vapply(names(was), function(p) identical(was[[p]], left[[p]]), NA)]) {
-    sb$write(p, was[[p]]$bytes)
-    Sys.chmod(file.path(sb$root, p), was[[p]]$mode, use_umask = FALSE)
+  failed <- character(0)
+  try_back <- function(paths, code) {
+    tryCatch(force(code), error = function(e) failed <<- c(failed, paths))
   }
+  ours <- function(paths) paths[!vapply(paths, ag_policy_under, NA, protected = leave)]
+  for (p in ours(names(held$was))) {
+    was <- held$was[[p]]
+    if (identical(was, ag_tidy_state(sb, p))) next
+    try_back(p, {
+      ag_clear_way(sb, p)
+      ag_tidy_place(sb, p, was)
+    })
+  }
+  now <- ag_tidy_changed(sb)
+  if (is.null(now)) {
+    # A pipe, or a file that may not be read, in the place of one of the base
+    # stops git. With it out of the way the file counts as removed.
+    for (p in c(sandbox_special(sb$root), sandbox_unreadable(sb))) try_back(p, ag_clear_way(sb, p))
+    now <- ag_tidy_changed(sb)
+  }
+  if (!is.null(now)) {
+    # A removed file that came back is a new file, gone by now, unless it is a
+    # link to a folder of the workspace, which sb$files() does not list.
+    back <- ours(setdiff(held$gone, now$path[now$status == "D"]))
+    back <- back[is_link(file.path(sb$root, back))]
+    ag_unlink(file.path(sb$root, back), aside = dirname(sb$root))
+    if (is.function(sb$mark)) sb$mark(back)
+    fresh <- now[now$path %in% ours(setdiff(now$path, held$changed)), , drop = FALSE]
+    if (NROW(fresh)) try_back(fresh$path, sb$restore(fresh))
+  }
+  if (length(failed)) {
+    warning(sprintf("%d file(s) the test run changed could not be put back, such as '%s'.",
+                    length(failed), failed[1L]), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Write the state `was`, from ag_tidy_state(), at `path`, where nothing is.
+#' @noRd
+ag_tidy_place <- function(sb, path, was) {
+  f <- file.path(sb$root, path)
+  if (is.null(was$link)) {
+    sb$write(path, was$bytes)
+    Sys.chmod(f, was$mode, use_umask = FALSE)
+  } else {
+    if (!suppressWarnings(file.symlink(was$link, f))) {
+      ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
+    }
+    if (is.function(sb$mark)) sb$mark(path)
+  }
+  invisible(NULL)
+}
+
+#' Take away whatever stands at `path`, and a link or a file that stands where
+#' one of its folders should be. What a link leads to is not touched.
+#' @noRd
+ag_clear_way <- function(sb, path) {
+  hold <- tempfile("ag-left-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  dir.create(hold)
+  on.exit(sandbox_remove(hold), add = TRUE)
+  if (!sandbox_clear_way(sb$root, path, hold)) {
+    ag_abort(sprintf("Could not make room for '%s'.", path), "ag_sandbox_error")
+  }
+  invisible(NULL)
+}
+
+#' Put `text` back at `path` after a test run, or nothing when it is NULL. The
+#' run may have left a folder there, or a link that leads out of the workspace,
+#' which sb$write() and sb$remove() refuse.
+#' @noRd
+ag_put_back <- function(sb, path, text = NULL) {
+  f <- file.path(sb$root, path)
+  if (is.null(text) && !is_link(f) && !file.exists(f)) return(invisible(NULL))
+  escapes <- tryCatch(is.null(sb$path(path)), ag_path_escape = function(e) TRUE)
+  if (escapes || dir.exists(f) || !dir.exists(dirname(f))) ag_clear_way(sb, path)
+  if (is.null(text)) sb$remove(path) else sb$write(path, text)
   invisible(NULL)
 }
 
