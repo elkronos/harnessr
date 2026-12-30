@@ -849,7 +849,7 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
     gr_abort(sprintf(paste0("No `human` label equals the positive value (%s). Give `human` as ",
                             "logical, or as the configuration's grades."),
                      paste(encodeString(as.character(positive), quote = "\""), collapse = ", ")),
-             class = "gr_bad_setting")
+             class = c("hr_judge_too_few_labels", "gr_bad_setting"))
   }
   if (n_pos < n_pos_min || n_neg < n_neg_min) {
     gr_abort(sprintf(paste0("A judge is validated on at least %d human-positive and %d ",

@@ -1129,7 +1129,8 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
                      "Set `positive` to the value that marks a positive item."),
               quoted(positive), quoted(utils::head(seen, 5)))
     }
-    gr_abort(msg, class = "gr_bad_setting")
+    # No positive label is also too few of them, which the check reports.
+    gr_abort(msg, class = c("hr_judge_too_few_labels", "gr_bad_setting"))
   }
   # Read against the configuration's own grades, a label that is not one of
   # them ("Pass", "unclear", 7 on a scale of 5) counts as negative. That can
