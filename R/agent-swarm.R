@@ -257,7 +257,7 @@ ag_swarm_run <- function(arm, task, run_dir, once, client, model = NULL, sandbox
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$parts <- list()
   st$note <- NA_character_
   st$plan <- NA_character_
@@ -424,7 +424,9 @@ ag_swarm_record <- function(st, rec) {
               "governor_refusals")) {
     if (length(st$runs)) rec[[k]] <- add(k)
   }
-  for (k in c("tokens_in", "tokens_out")) rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  for (k in c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning")) {
+    rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  }
   rec$calls <- st$used$calls
   rec$spent_usd <- st$used$usd
   rec$seconds <- round(as.numeric(difftime(Sys.time(), st$started, units = "secs")), 1)

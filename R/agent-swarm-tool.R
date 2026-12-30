@@ -343,7 +343,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$note <- NA_character_
   parts <- ag_swarm_plan(st, task, planner, asker)
   kept$plan_usd <- kept$plan_usd + if (is.na(st$used$usd)) own else st$used$usd

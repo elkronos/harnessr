@@ -422,3 +422,32 @@ test_that("every run of the arm starts from one commit", {
   expect_true(moved)
   expect_identical(ag_base_commits(dir), rep(first, 3))
 })
+
+test_that("an arm's cached, cache-write and reasoning tokens include its own requests", {
+  detailed <- function(client) {
+    hr_mock_client(function(messages, params) {
+      r <- hr_call(client, messages)
+      r$usage <- list(input = 50L, output = 10L, cached_input = 20L, cache_write = 5L, reasoning = 3L)
+      r
+    })
+  }
+  counted <- function(rec) {
+    unlist(rec[c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning")],
+           use.names = FALSE) / rec$calls
+  }
+  x <- edits_client()
+  got <- edits_go(list(client = detailed(x$client)))
+  expect_equal(got$rec$edits_calls, 2)
+  expect_equal(counted(got$rec), c(50, 10, 20, 5, 3))
+  # A swarm's planner in the same way.
+  plan <- '{"parts": [], "why": "One is enough."}'
+  planned <- hr_mock_client(function(messages, params) {
+    if (startsWith(messages[[1]]$content, "You decide how many coding agents")) return(plan)
+    hr_call(x$client, messages)
+  })
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rec <- ag_experiment_runner(detailed(planned), model = "mock-model")(
+    ag_swarm_arm(hr_config("automated"), ag_swarm_planner()), task, 1L, withr::local_tempdir())
+  expect_equal(rec$calls, 3)
+  expect_equal(counted(rec), c(50, 10, 20, 5, 3))
+})

@@ -2213,6 +2213,15 @@ ag_trace_secrets <- function(path) {
   sort(unique(c(hr_secrets_found(lines), hr_secrets_found(strings))))
 }
 
+#' The tokens the steps of a trace wrote to the provider's cache, which
+#' hr_trace_cost() has no column for.
+#' @noRd
+ag_cache_write_tokens <- function(steps) {
+  sum(vapply(steps, function(s) {
+    if (isTRUE(s$cached)) 0 else as.numeric(s$tokens$cache_write %ag||% 0)
+  }, numeric(1)), na.rm = TRUE)
+}
+
 #' The numbers of a run that experiments compare, over every segment of a
 #' resumed run: tokens (reasoning and cached among them, as the provider
 #' reported), the seconds the run was running (`elapsed`, summed over its
@@ -2258,9 +2267,7 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
   list(tokens_in = whole(tok("paid_in")), tokens_out = whole(tok("paid_out")),
        tokens_cached = whole(tok("paid_cached_in")),
        tokens_cache_write = if (!isTRUE(complete)) NA_integer_ else
-         whole(sum(vapply(steps, function(s) {
-           if (isTRUE(s$cached)) 0 else as.numeric(s$tokens$cache_write %ag||% 0)
-         }, numeric(1)), na.rm = TRUE)),
+         whole(ag_cache_write_tokens(steps)),
        tokens_reasoning = whole(tok("paid_reasoning")),
        seconds = if (is.numeric(elapsed) && length(elapsed) == 1L && !is.na(elapsed)) {
          round(elapsed, 1)
