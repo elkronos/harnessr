@@ -496,7 +496,8 @@ ag_offline_client <- function(client) {
 #'     \item{`secrets_found`}{The names of credentials whose values turned up
 #'       in the patch, the last reply or the trace. Such a run ends
 #'       `"error"` and its patch is withheld.}
-#'     \item{`final_text`}{The model's last reply.}
+#'     \item{`final_text`}{The model's last reply, whole when it was cut off and
+#'       continued.}
 #'     \item{`run_dir`}{The run folder.}
 #'     \item{`trace`}{The run's trace, an [hr_trace()]; read it with
 #'       [hr_trace_events()] or [hr_trace_html()].}
@@ -1574,7 +1575,8 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
   cp <- list(step = state$step, status = state$status, stop_reason = state$stop_reason,
              messages = state$messages, denials = state$denials,
              continuations = state$continuations, round = state$round, rounds = state$rounds,
-             best = state$best, final_text = state$final_text, verdict = state$verdict,
+             best = state$best, final_text = state$final_text, cut_text = state$cut_text,
+             verdict = state$verdict,
              nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
              max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
@@ -2700,7 +2702,7 @@ ag_state_from_checkpoint <- function(cp, ctx) {
                                           "each was answered with a note"), closed$n))
   }
   for (f in c("step", "denials", "continuations", "round", "rounds", "best", "final_text",
-              "verdict", "nudged_empty", "warned_budget", "max_output", "baseline")) {
+              "cut_text", "verdict", "nudged_empty", "warned_budget", "max_output", "baseline")) {
     if (!is.null(cp[[f]])) assign(f, cp[[f]], envir = state)
   }
   # A reply with no tool calls at the end is a final one: every other such
@@ -2709,7 +2711,7 @@ ag_state_from_checkpoint <- function(cp, ctx) {
   last <- if (length(state$messages)) state$messages[[length(state$messages)]]
   if (identical(last$role, "assistant") && !length(last$tool_calls)) {
     state$finish_pending <- TRUE
-    state$final_text <- as.character(last$content %ag||% "")
+    state$final_text <- paste0(state$cut_text, as.character(last$content %ag||% ""))
   }
   state$status <- "running"
   state$stop_reason <- NA_character_

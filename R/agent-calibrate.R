@@ -277,8 +277,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   base_model <- base$values[["model.actor"]]
   on_model <- ag_runner_build(client, model, sandbox, sandbox_args, check = FALSE)
   on_arm <- ag_runner_build(client, NULL, sandbox, sandbox_args, check = FALSE)
-  # Before the pairing check spends anything: the runner below is a plain one.
-  ag_notes_check_tasks(c(list(base), arms), tasks)
+  # Before the pairing check spends anything: the grid's arms, on the commits
+  # its runs start from. Each hr_experiment() below checks its own.
+  ag_notes_check_tasks(arms, ag_pin_tasks(tasks, file.path(dir, "grid"), keep = FALSE))
   runner <- function(arm, task, seed, run_dir) {
     own <- if (inherits(arm, "hr_config")) arm$values[["model.actor"]] else NULL
     if (!is.null(own) && !identical(own, base_model)) {
@@ -290,6 +291,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   # What hr_experiment() compares when the folder is used again: without it
   # another model would be given the first one's results.
   attr(runner, "details") <- attr(on_model, "details", exact = TRUE)
+  attr(runner, "check_tasks") <- ag_notes_check_tasks
+  attr(runner, "start_tasks") <- ag_pin_tasks
 
   # 1. Pairing: the base configuration on a few tasks, once. Checks that
   # failed in earlier calls were set aside; what they spent still counts.

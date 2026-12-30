@@ -31,8 +31,12 @@
 #' the cut is named.
 #'
 #' A coding agent starts from its task's commit and reads an earlier agent's
-#' patch. With `start = "patch"` it starts with that patch applied, and its own
-#' patch then holds both. That needs exactly one patch among what it was given,
+#' patch. The commit is what the task's `ref` named when a step of the run first
+#' needed it, so a branch that moves meanwhile changes nothing. To go on from a
+#' newer commit, have `task` return a task with that commit as its `ref`.
+#'
+#' With `start = "patch"` an agent starts with the earlier patch applied, and its
+#' own patch then holds both. That needs exactly one patch among what it was given,
 #' or none, and one that changes a protected file is refused. It is never given a
 #' task's hidden tests, and `passed` says nothing about them.
 #'
@@ -290,6 +294,8 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     ag_abort(sprintf(paste("Agent step '%s' has no task: give `task`, a function that returns an",
                            "ag_task(), or give the flow one as its item."), agent$name), "gr_bad_setting")
   }
+  # A `ref` that names nothing is left for the run to report.
+  found$ref <- tryCatch(ag_step_ref(found, ctx), ag_sandbox_error = function(e) found$ref)
   left <- ag_run_left(ctx)
   config$reserve <- list(usd = 0, calls = 0)
   asker <- list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client))
@@ -344,6 +350,16 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
                  passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
                    (!ag_is_patch(agent$start) || isTRUE(agent$start_offline)))
+}
+
+#' The commit a task starts from: what its `ref` named when a step of this run
+#' first asked. A branch that moves between two steps must not give them different
+#' code.
+#' @noRd
+ag_step_ref <- function(task, ctx) {
+  if (grepl("^[0-9a-f]{40}$", task$ref)) return(task$ref)
+  make <- function() ag_commit_of(task$repo, task$ref)
+  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make) else make()
 }
 
 #' The one result with a patch among what a step was given, or NULL.

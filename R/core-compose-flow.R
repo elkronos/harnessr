@@ -117,6 +117,11 @@ node_line <- function(name, node) {
 #' request as well: with several `workers`, what the step had sent is then counted
 #' even when its process dies before it adds the trace.
 #'
+#' `ctx$once(key, make)` settles a value for the whole run: the first step to ask
+#' for `key` gets what the function `make()` returns, and every later one gets that
+#' value, in a run that goes on from `save_dir` too. [ag_step()] keeps the commit
+#' its coding agents start from there.
+#'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
 #' `after` steps were skipped. A step that follows several runs once each of
@@ -555,12 +560,45 @@ trace_shares <- function(trace) {
     })
 }
 
+#' A function that answers a question once for a whole run: the first call with a
+#' key makes the value, and every later one gets that value, from another step or
+#' another process too. The answers are files in `dir`. `outer` is the one of the
+#' run this run is part of.
+#' @noRd
+run_once <- function(dir = tempfile("once-"), outer = NULL) {
+  force(dir)
+  force(outer)
+  function(key, make) {
+    file <- file.path(dir, paste0("once-", substr(hr_hash(key), 1L, 24L), ".rds"))
+    read <- function() {
+      got <- if (file.exists(file)) tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
+      if (is.list(got) && identical(names(got), "value")) got
+    }
+    if (!is.null(got <- read())) return(got$value)
+    value <- if (is.function(outer)) outer(key, make) else make()
+    if (flow_has_secret(flow_bytes(value))) return(value)
+    dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+    # A link fails when the file is there, so of two steps that ask at the same
+    # moment the first one's value stands.
+    tmp <- tempfile("once-new-", tmpdir = dir)
+    on.exit(unlink(tmp, expand = FALSE))
+    if (!flow_put(list(value = value), tmp)) return(value)
+    suppressWarnings(file.link(tmp, file))
+    if (is.null(read())) flow_put(list(value = value), file)
+    (read() %||% list(value = value))$value
+  }
+}
+
 #' Run a flow's steps, each once its `after` steps have run or been skipped
 #' and any loop they are in is done, until none is left. With `workers` above
 #' 1, all that may run at one moment run together, and the next are looked for
 #' when they are done.
 #' @noRd
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
+  # With a folder, an answer outlives this process. A flow in a flow, or in a
+  # benchmark, shares the answers of what it runs in.
+  if (!is.null(saved)) base[["once"]] <- run_once(saved$dir, base[["once"]]) else
+    if (is.null(base[["once"]])) base[["once"]] <- run_once()
   state <- stats::setNames(rep("waiting", length(nodes)), names(nodes))
   passes <- stats::setNames(integer(length(nodes)), names(nodes))
   rounds <- passes

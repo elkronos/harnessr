@@ -147,6 +147,13 @@ ag_with_env <- function(vars, expr) {
   force(expr)
 }
 
+#' A git folder that is not there, for ag_git() on a patch in a folder that is no
+#' repository. git then looks for none. With a repository somewhere above, as when
+#' the temporary folder is in one, `git apply` would pass over the files and say
+#' that all went well.
+#' @noRd
+ag_no_git_dir <- function(dir) file.path(normalizePath(dir, winslash = "/"), "no-repository.git")
+
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
 #' git fails.
@@ -189,6 +196,13 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
     ag_abort(sprintf("git %s failed: %s", args[1], msg), "ag_sandbox_error")
   }
   if (is.null(stdout_file)) out else invisible(NULL)
+}
+
+#' The commit a branch, a tag or `HEAD` names now. Work of several runs asks once
+#' and gives each run the commit, since the name may move between them.
+#' @noRd
+ag_commit_of <- function(repo, ref) {
+  ag_git(c("-C", repo, "rev-parse", "--verify", paste0(ref, "^{commit}")))
 }
 
 #' Prepare the copy sandbox: a workspace from `git archive` at `ref`, and a

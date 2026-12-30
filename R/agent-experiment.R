@@ -20,6 +20,11 @@
 #' is no result: it stops the experiment with an error of class
 #' `ag_run_interrupted`, and the same call makes it again and goes on.
 #'
+#' All runs of a task start from one commit: the one its `ref` named when the
+#' experiment first ran it, kept in `start-commits.json` in the experiment's
+#' folder. A branch that moves later changes nothing. For the newer code, use a
+#' new folder.
+#'
 #' @param client The client every run uses, or a function `(arm, seed)`
 #'   that returns one, for arms that differ in model.
 #' @param model The model to ask, or `NULL` for each configuration's
@@ -184,6 +189,7 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     ag_swarm_check_tasks(arms, tasks)
     ag_notes_check_tasks(arms, tasks)
   }
+  attr(runner, "start_tasks") <- ag_pin_tasks
   runner
 }
 
@@ -197,6 +203,55 @@ ag_run_not_cut <- function(res) {
              c("ag_run_interrupted", "hr_experiment_input_changed"))
   }
   invisible(res)
+}
+
+#' Tasks with `ref` as the commit it named when the experiment in `dir` first ran
+#' them, so that runs that are compared start from the same code. The commits are
+#' kept in the folder, for a later call. Where a repository was made again its
+#' commits are others: the task then starts from what `ref` names there, with a
+#' warning when the files are not the same. A task keeps its hash. With
+#' `keep = FALSE` it only says where the tasks would start: it writes nothing and
+#' does not warn.
+#' @noRd
+ag_pin_tasks <- function(tasks, dir, keep = TRUE) {
+  f <- file.path(dir, "start-commits.json")
+  kept <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else list()
+  # The commit and its tree, or NULL for a `ref` the repository does not have:
+  # the run says so itself.
+  ask <- function(repo, ref) {
+    got <- tryCatch(ag_git(c("-C", repo, "rev-parse", paste0(ref, c("^{commit}", "^{tree}")))),
+                    error = function(e) NULL)
+    if (length(got) == 2L) list(ref = ref, commit = got[1], tree = got[2])
+  }
+  now <- list()
+  new <- FALSE
+  for (n in names(tasks)) {
+    t <- tasks[[n]]
+    if (!inherits(t, "ag_task") || !ag_is_string(t$repo) || !ag_is_string(t$ref)) next
+    if (grepl("^[0-9a-f]{40}$", t$ref)) next
+    had <- kept[[n]]
+    if (identical(had$ref, t$ref) && !is.null(ask(t$repo, had$commit))) {
+      tasks[[n]]$ref <- had$commit
+      next
+    }
+    # Tasks on one branch start together.
+    key <- paste(t$repo, t$ref)
+    if (is.null(now[[key]])) now[[key]] <- ask(t$repo, t$ref)
+    if (is.null(now[[key]])) next
+    tasks[[n]]$ref <- now[[key]]$commit
+    if (!identical(had$ref, t$ref)) {
+      kept[[n]] <- now[[key]]
+      new <- TRUE
+    } else if (keep && !identical(had$tree, now[[key]]$tree)) {
+      warning(structure(class = c("ag_start_changed", "warning", "condition"), list(
+        message = sprintf(paste("Task '%s' starts from other code than its earlier runs in '%s': commit %s is",
+                                "not in its repository, where '%s' is now %s."), n, dir,
+                          substr(had$commit, 1L, 12L), t$ref, substr(now[[key]]$commit, 1L, 12L)),
+        call = NULL)))
+    }
+  }
+  if (new && keep) ag_write_json(kept, f)
+  tasks
 }
 
 #' The record of one agent run, as [hr_experiment()] writes it.

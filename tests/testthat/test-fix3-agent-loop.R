@@ -113,13 +113,13 @@ test_that("with new_tests on, the hidden tests still run and decide", {
   expect_true(file.exists(file.path(res$run_dir, "own-tests", "tests/testthat/test-mine.R")))
 })
 
-test_that("ag_own_tests() never lists a hidden file", {
+test_that("ag_own_tests() lists a file of the model that has a hidden file's name", {
   skip_if_no_agent()
   hidden <- list("tests/testthat/test-hid.R" = "test_that('h', expect_true(TRUE))\n")
   ctx <- fix3_ctx(policy = ag_policy(new_tests = TRUE), hidden = hidden)
   ctx$sandbox$write("tests/testthat/test-mine.R", "test_that('m', expect_true(TRUE))\n")
-  ctx$sandbox$write("tests/testthat/test-hid.R", hidden[[1]])
-  expect_identical(harnessr:::ag_own_tests(ctx), "tests/testthat/test-mine.R")
+  ctx$sandbox$write("tests/testthat/test-hid.R", "test_that('mine too', expect_true(TRUE))\n")
+  expect_setequal(harnessr:::ag_own_tests(ctx), c("tests/testthat/test-mine.R", "tests/testthat/test-hid.R"))
 })
 
 test_that("the near-budget valve counts a resumed run against its whole caps", {
@@ -286,4 +286,121 @@ test_that("a reply cap given to the loop context reaches the request and grows o
   harnessr:::ag_loop_react_min(harnessr:::ag_loop_state(list(list(role = "user", content = "Go."))),
                                ctx)
   expect_identical(caps[1:2], c(1000L, 2000L))
+})
+
+test_that("a provider failure after an earlier refusal is an error, not a budget stop", {
+  skip_if_no_agent()
+  script <- list(ag_turn(ag_tc("c1", "bash", command = "seq 1 3")))
+  client <- function(retry_refused = NULL) hr_mock_client(function(messages, params) {
+    if (!any(vapply(messages, function(m) identical(m$role, "tool"), NA))) {
+      return(gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = script[[1]]$tool_calls,
+                       usage = list(input = 50L, output = 10L)))
+    }
+    gr_result(FALSE, "", error = "HTTP 503", status = 503L, retryable = TRUE)
+  })
+  local_registries()
+  hr_register_model("reviewer-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 0)
+  old <- hr_options(allowed_models = "mock-model")
+  on.exit(hr_options(old), add = TRUE)
+  cl <- client()
+  res <- ag_toy_run(NULL, client = cl, config = hr_config("automated", safety.command_allowlist = TRUE),
+                    approve_rules = ag_approve_rules("seq 1 3", reviewer = cl, reviewer_model = "reviewer-model"))
+  expect_true(res$trace$budget_stop)
+  expect_identical(res$status, "error")
+  expect_identical(res$failure_kind, "model_error")
+  # The agent's own request refused is a budget stop, and names what refused it.
+  no <- ag_toy_run(NULL, client = cl, config = hr_config("automated", budget.max_calls = 1))
+  expect_identical(no$status, "budget")
+  expect_identical(no$stop_reason, "calls")
+})
+
+test_that("a request whose retry a limit refused is still a budget stop", {
+  skip_if_no_agent()
+  ctx <- fix3_ctx()
+  for (limit in c("cost", "stopped")) {
+    local_mocked_bindings(hr_call = function(...) {
+      res <- gr_result(FALSE, "", error = "HTTP 503", status = 503L, retryable = TRUE)
+      res$retry_refused <- limit
+      res
+    }, .package = "harnessr")
+    state <- harnessr:::ag_loop_react_min(harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f."))), ctx)
+    expect_identical(state$status, if (limit == "stopped") "stopped" else "budget")
+    expect_identical(state$stop_reason, if (limit == "stopped") "stop_requested" else "cost")
+  }
+})
+
+test_that("a reply that was cut off and continued is read whole", {
+  skip_if_no_agent()
+  parts <- c("Questions:\n- Which database should f() use?\n- Which", " version of R should f() support?")
+  n <- 0L
+  cl <- hr_mock_client(function(messages, params) {
+    n <<- n + 1L
+    gr_result(TRUE, if (n <= 2L) parts[n] else "Done.", finish_reason = if (n == 1L) "length" else "stop",
+              usage = list(input = 50L, output = 10L))
+  })
+  res <- ag_toy_run(NULL, client = cl,
+                    config = hr_config("automated", oversight.on_underspecified = "stop_with_questions"))
+  expect_identical(res$stop_reason, "questions")
+  expect_identical(res$questions, c("Which database should f() use?", "Which version of R should f() support?"))
+  expect_identical(res$final_text, paste(parts, collapse = ""))
+})
+
+test_that("the first part of a continued reply is not lost in a stop, nor kept after it", {
+  skip_if_no_agent()
+  ctx <- fix3_ctx()
+  cp <- list(messages = list(list(role = "user", content = "Fix f."), list(role = "assistant", content = "One, "),
+                             list(role = "user", content = "Continue."), list(role = "assistant", content = "two.")),
+             cut_text = "One, ", final_text = "")
+  state <- harnessr:::ag_state_from_checkpoint(cp, ctx)
+  expect_true(state$finish_pending)
+  expect_identical(state$final_text, "One, two.")
+  # An attempt cut off and then followed by a tool call or another reply starts anew.
+  replies <- list(list("One, ", "length"), list("two.", "stop"), list("Again.", "stop"))
+  n <- 0L
+  ctx$client <- hr_mock_client(function(messages, params) {
+    n <<- n + 1L
+    gr_result(TRUE, replies[[n]][[1]], finish_reason = replies[[n]][[2]], usage = list(input = 5L, output = 5L))
+  })
+  state <- harnessr:::ag_loop_react_min(harnessr:::ag_loop_state(cp$messages[1]), utils::modifyList(ctx, list(
+    test_argv = NULL)))
+  expect_identical(n, 3L)
+  expect_identical(state$final_text, "Again.")
+})
+
+test_that("questions are found under the headings a model writes", {
+  read <- function(text, heading = "Questions") harnessr:::ag_reply_section(text, heading)
+  for (h in c("Questions:", "## Questions", "**Questions:**", "Question:", "Questions (2):", "### 3. Questions",
+              "Open questions:", "**Open questions (1)**:", "2. Questions")) {
+    expect_identical(read(paste0("I need one thing.\n\n", h, "\n- Which db?\n- Which R?\n\nThanks.")),
+                     c("Which db?", "Which R?"), label = h)
+  }
+  expect_identical(read("Questions: Which db?"), "Which db?")
+  expect_identical(read("**Question:** Which db?\n- Which R?"), c("Which db?", "Which R?"))
+  expect_identical(read("Questions: before I start, I need to know:\n- Which db?"), "Which db?")
+  # What asks nothing is no question.
+  for (t in c("Questions: none", "Open questions: None.", "Questions:\n- None", "Questions: no further questions",
+              "Questions about f() are in the help.", "The open questions: which db?", "Questions: see the help page.")) {
+    expect_identical(read(t), character(0), label = t)
+  }
+  expect_identical(read("Assumptions: f takes numbers", "Assumptions"), "f takes numbers")
+  expect_identical(read("Assumption (1):\n1. no NA", "Assumptions"), "no NA")
+})
+
+test_that("a model's own test with a hidden test's name is not taken for tampering", {
+  skip_if_no_agent()
+  hidden <- list("tests/testthat/test-b.R" = "test_that('hidden', expect_equal(f(2), 3))\n")
+  own <- "test_that('mine', expect_equal(f(3), 4))\n"
+  script <- c(ag_fix_script()[1:2],
+              list(ag_turn(ag_tc("c3", "create", path = "tests/testthat/test-b.R", content = own)), "Fixed f."))
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy", hidden = hidden)
+  res <- ag_run(task, hr_script_client(script, fallback = function(m, p) "Done."),
+                hr_config("laptop", safety.new_tests = TRUE, safety.unattended = TRUE),
+                model = "mock-model", run_dir = tempfile("ag-run-"))
+  expect_identical(res$status, "passed")
+  expect_length(res$rounds, 1L)
+  expect_identical(as.integer(res$denials), 0L)
+  expect_identical(as.integer(res$calls), 4L)
+  # Its file is kept beside the run and is not in the patch.
+  expect_identical(paste0(readLines(file.path(res$run_dir, "own-tests", "tests/testthat/test-b.R")), "\n"), own)
+  expect_false(grepl("test-b.R", res$patch, fixed = TRUE))
 })

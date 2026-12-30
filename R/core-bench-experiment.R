@@ -325,9 +325,13 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   # anything is written or spent.
   check_arms <- attr(runner, "check_arms", exact = TRUE)
   if (is.function(check_arms)) check_arms(arms)
-  # Or tasks an arm cannot run.
+  # Or tasks an arm cannot run. A runner may settle where the tasks start from,
+  # once for the folder, and the check is of the tasks as they will start.
+  # Nothing is kept yet: the call may still be refused.
   check_tasks <- attr(runner, "check_tasks", exact = TRUE)
-  if (is.function(check_tasks)) check_tasks(arms, task_list)
+  start_tasks <- attr(runner, "start_tasks", exact = TRUE)
+  starts <- if (is.function(start_tasks)) start_tasks(task_list, dir, keep = FALSE) else task_list
+  if (is.function(check_tasks)) check_tasks(arms, starts)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   claim <- exp_claim(dir)
@@ -367,6 +371,16 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
                drop = FALSE]
   rownames(grid) <- NULL
+  # Where the tasks that are to run start from is kept now. The hashes above
+  # are of the tasks as they were given.
+  todo <- names(task_list) %in% grid$task
+  if (is.function(start_tasks) && any(todo)) {
+    task_list[todo] <- start_tasks(task_list[todo], dir, keep = TRUE)
+    # Another start than the one checked above, since something moved meanwhile.
+    if (is.function(check_tasks) && !identical(task_list[todo], starts[todo])) {
+      check_tasks(arms, task_list[todo])
+    }
+  }
   run_dir_of <- function(i) {
     file.path(dir, "runs", grid$arm[i], grid$task[i], paste0("seed-", grid$seed[i]))
   }

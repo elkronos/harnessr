@@ -139,7 +139,7 @@ print.ag_edits_arm <- function(x, ...) {
   invisible(x)
 }
 
-#' One run of the arm. `once(config, dir)` runs the task and gives the
+#' One run of the arm. `once(config, dir, task)` runs the task and gives the
 #' result and its record; `client` and `model` are the run's own.
 #' @noRd
 ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
@@ -158,8 +158,12 @@ ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
   st$note <- NA_character_
   st$short <- NULL
   st$edits <- list()
+  # Its runs are compared, so each starts from this commit, whatever `ref`
+  # points at later.
+  task$ref <- ag_commit_of(task$repo, task$ref)
+  each <- function(config, dir) once(config, dir, task)
   # A request to stop, written to the arm's own folder, stops the run in hand.
-  hr_watch(ag_edits_steps(st, task, once, editor), dir = run_dir)
+  hr_watch(ag_edits_steps(st, task, each, editor), dir = run_dir)
 }
 
 #' Refuse a real model with no price for an arm's own requests (`who` makes

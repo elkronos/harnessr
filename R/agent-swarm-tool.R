@@ -279,9 +279,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
     ag_abort(sprintf("'%s' holds files that are not a swarm's. Give an empty or a new folder.", dir),
              "gr_bad_setting")
   }
-  base <- unique(vapply(refs, function(r) {
-    ag_git(c("-C", repo, "rev-parse", "--verify", paste0(r, "^{commit}")))
-  }, ""))
+  base <- unique(vapply(refs, function(r) ag_commit_of(repo, r), ""))
   if (length(base) > 1L) {
     ag_abort("The tasks of a swarm must start from one commit (`ref`).", "gr_bad_setting")
   }
@@ -481,9 +479,11 @@ ag_swarm_files <- function(patch) {
   f <- tempfile("ag-swarm-", fileext = ".diff")
   on.exit(unlink(f, expand = FALSE), add = TRUE)
   writeBin(ag_text_bytes(patch), f)
-  # Not from a folder of a repository: git would pass over files outside it.
+  # Not as in a folder of a repository: git would pass over files outside it.
   new <- sub("^[^\t]*\t[^\t]*\t", "",
-             ag_git_z(c("-C", tempdir(), "apply", "--numstat", "-z", f)))
+             ag_git_z(c("-C", tempdir(), "apply", "--numstat", "-z", f), git_dir = ag_no_git_dir(tempdir())))
+  # Checks on protected files read this list, so an empty one must not pass.
+  if (!length(new)) ag_abort("The files a patch changes could not be read.", "ag_sandbox_error")
   lines <- strsplit(patch, "\n", fixed = TRUE, useBytes = TRUE)[[1L]]
   old <- sub("^rename from ", "", grep("^rename from ", lines, value = TRUE, useBytes = TRUE),
              useBytes = TRUE)
