@@ -85,7 +85,9 @@ gr_extractors <- function() {
 #' Find the extractor that claims an extension.
 #'
 #' LAST registration wins, matching [hr_register_model()]'s "registered entries
-#' take precedence" rule. Scanning forwards let the built-ins keep every
+#' take precedence" rule. It is told by the number each registration is
+#' stored with (registration_stamp()), since a name registered again keeps its
+#' old place in the registry. Scanning forwards let the built-ins keep every
 #' extension forever: `gr_register_extractor("my_pdf", "pdf", ...)` appeared to
 #' succeed, showed up in `gr_extractors()`, and was then never called, because
 #' the built-in `pdf` entry was reached first. An override that silently does
@@ -93,8 +95,11 @@ gr_extractors <- function() {
 #' @noRd
 extractor_for <- function(ext) {
   reg <- registry_get("extractor")
-  for (e in rev(reg)) if (tolower(ext) %in% e$extensions) return(e)
-  NULL
+  claims <- Filter(function(e) tolower(ext) %in% e$extensions, reg)
+  if (!length(claims)) return(NULL)
+  when <- vapply(claims, function(e) as_num1(e$registered, 0), numeric(1))
+  # The last of those with the highest number, for entries that have none.
+  claims[[max(which(when == max(when)))]]
 }
 
 #' Normalise any extractor return value into the canonical block frame.

@@ -143,3 +143,24 @@ test_that("an extractor registered for an extension with its dot is used", {
   ext <- subset(gr_extractors(), name == "dotted")$extensions
   expect_identical(ext, "zzdot, txt")
 })
+
+test_that("an extractor registered again is the last registration for its extension", {
+  local_registries()
+  says <- function(what) function(path, opts) data.frame(text = paste("This was read by", what))
+  gr_register_extractor("one", "zzq", says("one"))
+  gr_register_extractor("two", "zzq", says("two"))
+  f <- tempfile(fileext = ".zzq")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines("words", f)
+  read <- function() quiet(gr_ingest(f))$text
+  expect_match(read(), "read by two", fixed = TRUE)
+  expect_identical(quiet(gr_inventory(f))$files$extractor, "two")
+  gr_register_extractor("one", "zzq", says("one, corrected"))
+  expect_match(read(), "read by one, corrected", fixed = TRUE)
+  expect_identical(quiet(gr_inventory(f))$files$extractor, "one")
+  # A built-in's name registered again takes its extension back too.
+  gr_register_extractor("mine", "md", says("mine"))
+  gr_register_extractor("md", "md", says("md"))
+  expect_identical(harnessr:::extractor_for("MD")$name, "md")
+  expect_null(harnessr:::extractor_for("zznone"))
+})
