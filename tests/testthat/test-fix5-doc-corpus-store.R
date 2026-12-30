@@ -246,3 +246,15 @@ test_that("a store's key does not depend on the session's order of text", {
   expect_identical(names(harnessr:::corpus_model_limits(rec, cl)), c("Zeta", "alpha"))
   for (k in got) expect_identical(k, got[[1]])
 })
+
+test_that("a registered model id that is an unmarked accented letter does not stop the key", {
+  local_registries()
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  for (id in c(bare, "alpha")) hr_register_model(id, context_window = 9000, max_output = 900)
+  rec <- gr_recipe("fast")
+  rec$read$model <- bare
+  rec$read$summary_model <- "alpha"
+  got <- names(harnessr:::corpus_model_limits(rec, hr_mock_client(function(m, p) "x")))
+  expect_identical(got[1L], "alpha")
+  expect_length(got, 2L)
+})

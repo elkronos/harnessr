@@ -154,7 +154,8 @@ corpus_model_limits <- function(rec, client) {
   out <- list()
   shipped <- NULL
   # The order goes into the key, so it is one that every locale shares.
-  for (id in sort(unique(as.character(ids)), method = "radix")) {
+  ids <- unique(as.character(ids))
+  for (id in ids[order(to_utf8(ids), method = "radix")]) {
     # An id the registry refuses is an error for the run to raise, not the key.
     info <- tryCatch(suppressWarnings(hr_model_info(id)), error = function(e) NULL)
     if (is.null(info) || !as_chr1(info$source, "") %in% c("registered", "alias")) next

@@ -651,3 +651,12 @@ test_that("with method \"none\" a score that is no probability is not acted on",
   # A record that gates nothing keeps its own reason.
   expect_match(hr_apply_signal(37, pol, cal)$reason, "no run key")
 })
+
+test_that("a cluster name that is an unmarked accented letter does not stop a calibration", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  cal <- data.frame(cluster = rep(c(bare, "a", "b"), 10), score = seq_len(30) / 31, p = seq_len(30) / 31,
+                    correct = rep(c(TRUE, FALSE, TRUE, TRUE, FALSE), 6), stringsAsFactors = FALSE)
+  got <- seeded(1, harnessr:::signal_boot(cal, 5L, 3L))
+  expect_identical(dim(got), c(3L, 4L))
+  expect_false(anyNA(got[, "brier"]))
+})

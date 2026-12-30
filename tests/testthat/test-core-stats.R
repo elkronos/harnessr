@@ -728,3 +728,15 @@ test_that("hr_ht_estimate()'s interval does not depend on the session's order of
   num <- function(s) hr_ht_estimate(c(1, 0, 2, 3), rep(0.5, 4), strata = s, seed = 1)
   expect_identical(num(c(1, 1, 2, 2)), num(factor(c("1", "1", "2", "2"))))
 })
+
+test_that("labels and strata that begin with an unmarked accented letter are put in order", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  x <- rep(c(bare, "b"), 10)
+  y <- rep(c(bare, "b", "b", bare), 5)
+  po <- hr_agreement(rep(c("a", "b"), 10), rep(c("a", "b", "b", "a"), 5), seed = 1)$po
+  expect_identical(hr_agreement(x, y, seed = 1)$po, po)
+  expect_identical(hr_agreement(x, factor(y == "b", c(FALSE, TRUE), c("z", "b")), seed = 1)$n, 20L)
+  expect_identical(hr_agreement(coders = data.frame(x, y), B = 20, seed = 1)$n, 20L)
+  est <- function(s) hr_ht_estimate(c(1, 0, 2, 3), rep(0.5, 4), strata = s, seed = 1)$estimate
+  expect_identical(est(c(bare, bare, "b", "b")), est(c("a", "a", "b", "b")))
+})

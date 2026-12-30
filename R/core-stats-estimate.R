@@ -155,7 +155,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
   note <- NA_character_
   # The bootstrap draws stratum by stratum, so in an order every locale shares.
   strata <- as.character(strata)
-  groups <- split(seq_len(n), factor(strata, sort(unique(strata), method = "radix")))
+  groups <- split(seq_len(n), factor(strata, sort_radix(unique(strata))))
   if (any(lengths(groups) == 1L)) {
     note <- "A stratum with one sampled unit adds no variance to the bootstrap."
   }
