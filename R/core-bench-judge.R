@@ -367,6 +367,7 @@ print.hr_judge_config <- function(x, ...) {
 #' @param rubric The judge's question in words, or an [hr_rubric()] for
 #'   mode `"grade"` (see [hr_judge_config()]).
 #' @param schema `NULL`, or a reply schema with a string `verdict` property.
+#'   For `"grade"` a `verdict` with no `enum` needs `positive`.
 #' @param trace Optional `gr_trace` of the run the judge is part of. Its
 #'   draw index, draw scope and governor apply to the judge's requests, which
 #'   are folded into it.
@@ -376,6 +377,10 @@ print.hr_judge_config <- function(x, ...) {
 #'   0, the default, takes the draw index of `trace`, if any.
 #' @param effort Reasoning effort for the judge's requests, as in [hr_call()];
 #'   `NULL` (the default) sends none. One given is part of `config_hash`.
+#' @param positive For `"grade"`, the grade that counts as positive, as in
+#'   [hr_judge_config()]: the first allowed grade by default. It is part of
+#'   `config_hash` and changes no request or verdict. Needed when the
+#'   `verdict` of `schema` has no `enum`.
 #' @param x An `hr_judgement`.
 #' @param ... Ignored.
 #' @return An object of class `hr_judgement`, a list with
@@ -420,7 +425,8 @@ print.hr_judge_config <- function(x, ...) {
 #'          rubric = "Which candidate names the capital of France?")$outcome
 hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise"),
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
-                     trace = NULL, governor = NULL, draw_index = 0L, effort = NULL) {
+                     trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
+                     positive = NULL) {
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -434,7 +440,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
   }
   if (missing(rubric)) rubric <- NULL
   cfg <- hr_judge_config(model %||% as_chr1(client$model, ""), rubric, mode = mode,
-                         orders = orders, schema = schema)
+                         orders = orders, schema = schema, positive = positive)
   # An effort is part of what the judge was, so it is part of its hash.
   if (!is.null(effort)) cfg$hash <- hr_hash(list(cfg$hash, effort))
   draw_index <- check_draw_index(draw_index)

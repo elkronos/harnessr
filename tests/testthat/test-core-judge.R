@@ -636,3 +636,25 @@ test_that("a judge request held back by the secret guard is one failed row, not 
   expect_length(j$log$sent, 20L)
   expect_false(any(grepl(key, sent, fixed = TRUE)))
 })
+
+test_that("hr_judge takes the positive grade, which is part of its configuration hash", {
+  j <- judge_client(function(txt) "fail")
+  rubric <- "Does the response contradict the reference?"
+  one <- function(...) {
+    hr_judge("Lyon", j$client, mode = "grade", reference = "Paris", model = "mock-model",
+             rubric = rubric, ...)
+  }
+  cfg <- hr_judge_config("mock-model", rubric, mode = "grade", positive = "fail")
+  got <- one(positive = "fail")
+  expect_identical(got$config_hash, cfg$hash)
+  expect_identical(got$value, "fail")
+  # The default is the first grade, with the hash it always had.
+  expect_identical(one()$config_hash, hr_judge_config("mock-model", rubric, mode = "grade")$hash)
+  # A verdict with no enum has no first grade to take.
+  schema <- list(type = "object", properties = list(verdict = list(type = "string")),
+                 required = list("verdict"))
+  expect_error(one(schema = schema), "Give `positive`", class = "gr_bad_setting")
+  open <- one(schema = schema, positive = "fail")
+  expect_identical(open$outcome, "answered")
+  expect_error(one(positive = "maybe"), "one of the grades", class = "gr_bad_setting")
+})
