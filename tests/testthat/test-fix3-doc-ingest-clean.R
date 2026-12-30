@@ -294,3 +294,14 @@ test_that("a header setting that cannot be read warns and uses its default", {
   expect_identical(run(header_min_repeats = Inf), x)
   expect_identical(f3_clean(x, "headers_footers", list(header_min_gap = Inf)), x)
 })
+
+test_that("the cleaning log has a record for each run of a step listed twice", {
+  steps <- c("collapse_whitespace", "control_chars", "collapse_whitespace")
+  out <- gr_clean("a    b    c\n\n\n\nd", steps = steps)
+  log <- attr(out, "gr_clean_log")
+  expect_identical(names(log), steps)
+  removed <- vapply(log, function(s) s$chars_removed, integer(1), USE.NAMES = FALSE)
+  expect_identical(removed, c(8L, 0L, 0L))
+  expect_identical(vapply(log, function(s) s$step, "", USE.NAMES = FALSE), steps)
+  expect_identical(attr(gr_clean("a", steps = character(0)), "gr_clean_log"), list())
+})

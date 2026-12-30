@@ -270,9 +270,11 @@ gr_clean <- function(text, steps = NULL, opts = list()) {
         as_chr1(reg[[s]]$fn(text[b], step_opts))
       }, character(1), USE.NAMES = FALSE)
     }
-    log[[s]] <- list(step = s, stage = reg[[s]]$stage, scope = reg[[s]]$scope %||% "block",
+    # One record for each run: a step may be listed twice.
+    log[[length(log) + 1L]] <- list(step = s, stage = reg[[s]]$stage, scope = reg[[s]]$scope %||% "block",
                      chars_removed = before - sum(nchar(text)))
   }
+  if (length(log)) names(log) <- steps
   attr(text, "gr_clean_log") <- log
   text
 }
