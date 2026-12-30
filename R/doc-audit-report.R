@@ -261,6 +261,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     audit_answer(answer),
     audit_protocol(protocol, extraction, screening, synthesis),
     audit_flow(screening, extraction, records, claims %||% synthesis$claims),
+    audit_unknown_rows(synthesis),
     audit_settings(screening = screening, extraction = extraction, claims = claims %||% synthesis$claims,
                    synthesis = synthesis),
     audit_identity(screening, extraction, answer),
@@ -926,6 +927,20 @@ audit_uncited <- function(synthesis) {
     html_table(un[, intersect(c("study", "document", "shown"), names(un)), drop = FALSE],
                numeric_cols = "study", caption = "Studies the published text cites nowhere",
                scope = TRUE))
+}
+
+#' How many citations in the write-up point at a row that does not exist, said
+#' before the results. NULL when there are none, or when the synthesis was
+#' saved without the count. The count is of the sections as drafted, which is
+#' not the published text when a revision was kept.
+#' @noRd
+audit_unknown_rows <- function(synthesis) {
+  n <- synthesis$sections[["n_unknown"]]
+  n <- n[!is.na(n) & n > 0L]
+  if (!length(n)) return(NULL)
+  sprintf(paste0("<p class='flag'>%d citation(s) in %d section(s) of the write-up point at a row ",
+                 "that does not exist. They are counted in the sections as first drafted; each ",
+                 "section under \"What was written\" says its own.</p>"), as.integer(sum(n)), length(n))
 }
 
 #' Sentences that cite a study contradicting the claim they state, without a
