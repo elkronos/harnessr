@@ -352,3 +352,31 @@ test_that("a claim on a run folder counts only while its process may be alive", 
   expect_true(take())
   expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
 })
+
+test_that("giving up a claim leaves the claim that another process makes meanwhile", {
+  rd <- normalizePath(withr::local_tempdir(), winslash = "/")
+  held <- file.path(rd, ".running")
+  claim <- harnessr:::ag_run_claim(rd)
+  # The second claim comes as soon as the first one's file is gone.
+  second <- NULL
+  between <- new.env(parent = asNamespace("harnessr"))
+  between$file.remove <- function(...) {
+    ok <- base::file.remove(...)
+    if (is.null(second)) second <<- tryCatch(harnessr:::ag_run_claim(rd), ag_run_busy = identity)
+    ok
+  }
+  release <- harnessr:::ag_run_release
+  environment(release) <- between
+  release(claim)
+  # Windows gives no name that is taken, by an empty folder either: the second
+  # is refused there, and the first folder goes.
+  if (inherits(second, "ag_run_busy")) {
+    expect_identical(.Platform$OS.type, "windows")
+  } else {
+    expect_true(file.exists(second))
+    expect_error(harnessr:::ag_run_claim(rd), class = "ag_run_busy")
+    harnessr:::ag_run_release(second)
+  }
+  expect_false(file.exists(held))
+  expect_length(list.files(rd, all.files = TRUE, no.. = TRUE), 0L)
+})

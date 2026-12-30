@@ -1302,12 +1302,20 @@ ag_run_claim <- function(run_dir) {
 }
 
 #' Give up a claim of ag_run_claim(). Only who removes its file removes the
-#' folder, so a claim made since is left alone.
+#' folder, and only while that is empty: on Unix another process's claim can
+#' take the place of an empty folder at once, and must be left alone.
 #' @noRd
 ag_run_release <- function(claim) {
   ag_state$claims <- setdiff(ag_state$claims, basename(claim))
   if (isTRUE(suppressWarnings(file.remove(claim)))) {
-    unlink(dirname(claim), recursive = TRUE, expand = FALSE)
+    if (identical(.Platform$OS.type, "windows")) {
+      # file.remove() removes no folder here. No rename takes the place of a
+      # folder either, an empty one included, so this one is still ours.
+      unlink(dirname(claim), recursive = TRUE, expand = FALSE)
+    } else {
+      # This fails on a folder that is not empty.
+      suppressWarnings(file.remove(dirname(claim)))
+    }
   }
   invisible(NULL)
 }
