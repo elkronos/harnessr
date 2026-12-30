@@ -379,3 +379,36 @@ test_that("a reply trigger with a name of its own raises the next stage", {
   expect_identical(pol$on, "truncated")
   expect_identical(sent(pol), c("low", "low", "low"))
 })
+
+test_that("a raised request that a cap refused is not counted as sent, nor its raise as resolved", {
+  pol <- hr_effort_escalate(replies = c(not_in_document = "NOT"))
+  cl <- hr_mock_client("NOT")
+  call <- function(tr, label) {
+    hr_call(cl, "x", model = ee_model, trace = tr, label = label, effort = pol)
+  }
+  tr <- hr_trace(governor = hr_governor(max_calls = 1))
+  call(tr, "p.a")
+  try(call(tr, "p.b"), silent = TRUE)
+  expect_identical(tr$calls, 1L)
+  log <- hr_effort_log(tr)
+  expect_identical(log$stage, "p.b")
+  expect_identical(log$calls, 0L)
+  expect_identical(log$resolved, NA)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  expect_identical(hr_effort_log(hr_trace_read(path)), log)
+  # The run goes on to another stage: the raise stays unsettled.
+  tr$governor <- hr_governor(max_calls = 10)
+  call(tr, "p.c")
+  log <- hr_effort_log(tr)
+  expect_identical(log$calls, 0L)
+  expect_identical(log$resolved, NA)
+  # Of two raised requests, the one that was sent counts.
+  tr <- hr_trace(governor = hr_governor(max_calls = 2))
+  call(tr, "p.a")
+  call(tr, "p.b")
+  try(call(tr, "p.b"), silent = TRUE)
+  log <- hr_effort_log(tr)
+  expect_identical(log$calls, 1L)
+  expect_false(log$resolved)
+})
