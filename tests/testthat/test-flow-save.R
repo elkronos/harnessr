@@ -343,3 +343,21 @@ test_that("an item is the same however R holds it, and in another locale", {
   out <- system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE)
   expect_match(out, paste("GOT", harnessr:::flow_print(list(a = "hello", b = 1:3))), all = FALSE, fixed = TRUE)
 })
+
+test_that("a step runs again when it gets the item in place of what came before", {
+  dir <- withr::local_tempdir()
+  up <- hr_step("up", function(input, ctx) toupper(input))
+  say <- hr_step("say", function(input, ctx) paste("got", paste(names(input), unlist(input), collapse = " ")))
+  flow <- function(...) hr_flow(up = up, say = hr_node(say, ...), name = "given", save_dir = dir)
+  expect_identical(flow(after = "up")$run("abc", list()), "got  ABC")
+  expect_identical(flow(after = "up", input = "item")$run("abc", list()), "got  abc")
+  expect_identical(flow(after = "up")$run("abc", list()), "got  ABC")
+  # So is a question to a person: an answer about one is not one about the other.
+  asks <- function(...) hr_flow(up = up, say = hr_node(say, after = "up", wait_for = "person", ...),
+                                name = "asks", save_dir = dir)
+  expect_error(asks()$run("abc", list()), class = "hr_flow_waits")
+  hr_flow_answer(dir, "say")
+  expect_identical(asks()$run("abc", list()), "got  ABC")
+  expect_error(asks(input = "item")$run("abc", list()), class = "hr_flow_waits")
+  expect_identical(hr_flow_waiting(dir)$input, list("abc"))
+})
