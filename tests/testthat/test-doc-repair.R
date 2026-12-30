@@ -662,3 +662,21 @@ test_that("a flagged sentence that opens with a less-than sign is offered for re
   expect_true(all(editable(c("<5% left.", "< 5% left.", "<= 5% left."))))
   expect_false(any(editable(c("<b>Bold</b>", "</div>", "<!-- note -->", "<https://example.org>"))))
 })
+
+test_that("a quotation of two sentences is not inserted, since its first would cite no study", {
+  sy <- flagged_synthesis()
+  sy$values$quote[sy$values$study == 1L] <- "We ran a trial. It was a randomised trial."
+  at <- sentence_no(sy, "Most firms")
+  run <- function(quote) quiet(gr_repair(sy, edits_client(
+    list(op = "insert_quote", sentence = at, study = 1, quote = quote, reason = "x")),
+    max_rounds = 1))
+  both <- run("We ran a trial. It was a randomised trial.")
+  expect_identical(both$changes$status, "reverted")
+  expect_match(both$changes$check, "one sentence at a time", fixed = TRUE)
+  expect_identical(both$flagged_after, both$flagged_before)
+  for (q in c("We ran a trial.", "It was a randomised trial.", "It was a randomised trial")) {
+    one <- run(q)
+    expect_identical(one$changes$status, "applied", info = q)
+    expect_identical(one$flagged_after, one$flagged_before, info = q)
+  }
+})
