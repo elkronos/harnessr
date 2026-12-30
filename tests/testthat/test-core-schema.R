@@ -308,3 +308,11 @@ test_that("an optional number with a bound stays NULL when nobody sets it", {
   expect_null(v$n)
   expect_identical(suppressWarnings(hr_validate(s, list(n = 9)))$n, 5L)
 })
+
+test_that("a named_map that names an entry twice is refused", {
+  s <- hr_schema(hr_param("m", "named_map", default = list()))
+  expect_error(hr_validate(s, list(m = list(x = 1, y = 2, x = 3))), "'x'", class = "gr_bad_setting")
+  expect_error(hr_validate(s, list(m = c(x = "a", x = "b"))), "'x'", class = "gr_bad_setting")
+  # Values without names repeat none.
+  expect_identical(hr_validate(s, list(m = c("a", "a")))$m, c("a", "a"))
+})

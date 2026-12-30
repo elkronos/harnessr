@@ -243,3 +243,18 @@ test_that("a setting given twice is refused, by name, in an overlay and under it
   cfg <- hr_config("automated", budget.max_usd = 0.5, overlay = list(budget.max_usd = 0.7))
   expect_identical(cfg$values$budget.max_usd, 0.5)
 })
+
+test_that("a map setting that names an entry twice is refused", {
+  loose <- list(context.trigger_fraction = c(0.5, 0.9), context.trigger_fraction = c(0.5, 0.6))
+  expect_error(hr_config("automated", params.model_bounds = loose), "context.trigger_fraction",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", controller.rules = list(a = "p1", a = "p2")), "'a'",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", controller.rules = c(a = "p1", a = "p2")), "'a'",
+               class = "gr_bad_setting")
+  expect_error(hr_config("automated", overlay = list(controller.rules = list(a = "p", a = "p"))),
+               "'a'", class = "gr_bad_setting")
+  # One value under two names is no repeat.
+  expect_identical(hr_config(controller.rules = list(a = "p", b = "p"))$values$controller.rules,
+                   list(a = "p", b = "p"))
+})

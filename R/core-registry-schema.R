@@ -96,7 +96,7 @@ format_settings <- function(x) {
 #'     is `NULL`.}
 #'   \item{`named_map`}{A character vector, or a list whose elements all have
 #'     non-empty names (an empty list is one), or `NULL` when the default is
-#'     `NULL`.}
+#'     `NULL`. A name given twice is an error.}
 #' }
 #' A `resolve` function replaces the type's rule for a parameter that needs
 #' its own, such as an effort map checked against declared call stems.
@@ -489,6 +489,14 @@ param_resolve <- function(x, p, params) {
       if (!is.character(x) && !named) {
         gr_abort(sprintf("`%s` must be a character vector or a list with every element named.",
                          name), class = "gr_bad_setting")
+      }
+      # `[[` finds the first entry of a name, so another would be dropped
+      # unseen, and it may be the tighter bound.
+      keys <- names(x)
+      twice <- unique(keys[duplicated(keys) & nzchar(keys)])
+      if (length(twice)) {
+        gr_abort(sprintf("`%s` names %s more than once; name each once.", name,
+                         paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
       }
       x
     })

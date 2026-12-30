@@ -211,6 +211,19 @@ ingest_note <- function(detail, spec) {
 #' @noRd
 .gr_layout_opt_names <- c("depth", "share", "min_pages", "max_chars", "max_words")
 
+#' Refuse an option given twice in the map setting `name`: the cleaners and
+#' the running-line pass read the first, and the other was dropped unseen.
+#' @noRd
+opts_once <- function(x, name) {
+  keys <- names(x)
+  twice <- unique(keys[duplicated(keys) & nzchar(keys)])
+  if (length(twice)) {
+    gr_abort(sprintf("`%s` names %s more than once; name each once.", name,
+                     paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
+  }
+  x
+}
+
 #' Check `layout_opts`: a named list of single numbers, each a setting of
 #' drop_running_lines(), in range.
 #' @noRd
@@ -227,6 +240,7 @@ check_layout_opts <- function(x, p, params) {
                      paste0("'", bad, "'", collapse = ", "),
                      paste(.gr_layout_opt_names, collapse = ", ")), class = "gr_bad_setting")
   }
+  opts_once(x, "layout_opts")
   rng <- list(depth = c(1, 20), share = c(0, 1), min_pages = c(2, 1e4),
               max_chars = c(10, 1e4), max_words = c(1, 100))
   for (k in nm) {
@@ -286,7 +300,8 @@ check_layout_opts <- function(x, p, params) {
            evidence = ev_untested(paste0("Not a tuned value: NULL follows ",
                                          "hr_options(\"parallel\"). It does not change output."))),
   hr_param("cleaner_opts", "named_map", default = list(), tier = "advanced",
-           help = "Extra options passed to individual cleaners.", resolve = param_as_given,
+           help = "Extra options passed to individual cleaners.",
+           resolve = function(x, p, params) opts_once(x, "cleaner_opts"),
            evidence = ev_untested(paste0("Empty: each cleaner uses its own defaults, listed ",
                                          "under `cleaner_opts`."))),
   hr_param("layout_opts", "named_map", default = list(), tier = "advanced",
