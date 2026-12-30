@@ -678,7 +678,6 @@ test_that("an argument may be of any of the types its schema lists", {
 })
 
 test_that("a tool with a nullable argument answers and does not end the run", {
-  skip_if_no_git()
   tool <- hr_tool("nullable_look", "Looks.", list(type = "object",
                                                   properties = list(a = list(type = list("string", "null")))))
   hr_register("tool", "nullable_look", function(args, ctx) list(text = paste("got", args$a)), tool = tool)

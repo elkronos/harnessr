@@ -351,7 +351,6 @@ test_that("the files of a patch are read with the old names of moved ones", {
 })
 
 test_that("a refused call leaves the tasks on file as they were", {
-  skip_if_no_agent()
   repo <- tool_repo()
   dir <- here_dir()
   tasks <- function(...) {
@@ -372,7 +371,6 @@ test_that("a refused call leaves the tasks on file as they were", {
 })
 
 test_that("every planner request that was cut off counts toward the budget", {
-  skip_if_no_agent()
   local_registries()
   hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
   repo <- tool_repo()

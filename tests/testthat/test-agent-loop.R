@@ -412,7 +412,6 @@ test_that("a run's configuration sets what a compaction keeps", {
 })
 
 test_that("what a test run does to tracked files is not in the patch", {
-  skip_if_no_agent()
   logs <- "cat('ran\\n', file = '../../data/log.txt', append = TRUE)\n"
   repo <- ag_toy_fix_repo(list("data/log.txt" = "log\n", "tests/testthat/helper-log.R" = logs))
   res <- ag_toy_run(ag_fix_script(), repo = repo)
