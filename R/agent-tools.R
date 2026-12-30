@@ -1435,7 +1435,7 @@ ag_clear_way <- function(sb, path) {
   hold <- tempfile("ag-left-", tmpdir = sb$dir %ag||% dirname(sb$root))
   dir.create(hold)
   on.exit(sandbox_remove(hold), add = TRUE)
-  if (!sandbox_clear_way(sb$root, path, hold)) {
+  if (!sandbox_clear_way(sb$root, ag_native_names(path), hold)) {
     ag_abort(sprintf("Could not make room for '%s'.", path), "ag_sandbox_error")
   }
   invisible(NULL)
@@ -1446,7 +1446,7 @@ ag_clear_way <- function(sb, path) {
 #' which sb$write() and sb$remove() refuse, or have closed the file's folder.
 #' @noRd
 ag_put_back <- function(sb, path, text = NULL) {
-  f <- file.path(sb$root, path)
+  f <- file.path(sb$root, ag_native_names(path))
   sandbox_open_way(sb$root, path)
   if (is.null(text) && !is_link(f) && !file.exists(f)) return(invisible(NULL))
   escapes <- tryCatch(is.null(sb$path(path)), ag_path_escape = function(e) TRUE)

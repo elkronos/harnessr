@@ -1098,7 +1098,7 @@ sandbox_open_dirs <- function(root, except = character(0)) {
 #' @noRd
 sandbox_open_way <- function(root, path) {
   here <- root
-  for (step in strsplit(path, "/", fixed = TRUE)[[1L]]) {
+  for (step in strsplit(ag_native_names(path), "/", fixed = TRUE)[[1L]]) {
     if (!open_folder(here)) break
     here <- file.path(here, step)
   }

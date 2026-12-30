@@ -342,6 +342,53 @@ test_that("in a C locale the tools show and open a file whose name is not ASCII"
                    sort(list.files(ctx$sandbox$root, recursive = TRUE)))
 })
 
+test_that("in a C locale hidden files with accented names are taken out and what they replaced is put back", {
+  skip_if_no_agent()
+  new <- "tests/testthat/test-\u00e9.R"
+  kept <- "tests/testthat/donn\u00e9es/x.txt"
+  for (locale in unique(c("C", Sys.getlocale("LC_CTYPE")))) {
+    sb <- ag_sandbox(ag_toy_fix_repo())
+    withr::defer(sb$dispose())
+    got <- withr::with_locale(c(LC_CTYPE = locale), {
+      sb$write(kept, "old\n")
+      hidden <- stats::setNames(list("# hidden\n", "new\n"), c(new, kept))
+      during <- expect_no_warning(harnessr:::ag_with_hidden(sb, hidden, {
+        seen <- c(sb$read(new), sb$read(kept))
+        # A folder left in the place of a hidden file, and a closed one.
+        sb$remove(new)
+        sb$write(paste0(new, "/left.txt"), "x\n")
+        if (.Platform$OS.type != "windows") {
+          Sys.chmod(harnessr:::ag_native_names(dirname(sb$path(kept))), "0500", use_umask = FALSE)
+        }
+        seen
+      }))
+      list(during = during, new = sb$exists(new), kept = sb$read(kept))
+    })
+    expect_identical(got$during, c("# hidden\n", "new\n"))
+    expect_false(got$new)
+    expect_identical(got$kept, "old\n")
+  }
+})
+
+test_that("in a C locale a sandbox is sized for a task whose hidden file has an accented folder", {
+  skip_if_no_agent()
+  repo <- ag_toy_fix_repo()
+  path <- "tests/testthat/donn\u00e9es/x.txt"
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$write(path, "old\n")
+  patch <- tempfile()
+  withr::defer(unlink(patch))
+  writeBin(charToRaw(sb$diff()), patch)
+  harnessr:::ag_git(c("-C", repo, "apply", "--index", patch))
+  harnessr:::ag_git(c("-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org",
+                      "commit", "-q", "-m", "data"))
+  task <- ag_task(repo, "Fix it.", test = "true", test_parse = "exit",
+                  hidden = stats::setNames(list("new\n"), path))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), ag_sandbox_size(task, sandbox = "copy"))
+  expect_identical(nrow(got$runs), 1L)
+})
+
 test_that("in a C locale a reference file is found and read under its own name", {
   name <- "caf\u00e9.md"
   made <- name
