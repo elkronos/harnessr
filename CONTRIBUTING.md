@@ -109,6 +109,7 @@ are what has been seen so far.
 | Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
 | Several processes share a file or a folder | two workers' lines mixed in a log written by a `cat()` of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: `paste0()` a line before writing it, and let a deletion try again for a moment in its own `on.exit()` |
 | A test depends on speed, order, the clock or the time zone | a run given 0.2 seconds, which a busy machine used up before the first request | the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move `tr$started` in place of waiting, and hold speed to `cpu_time()`; by eye: any other wait or time limit |
+| A test leaves something behind for the next file | an `on.exit()` without `add = TRUE` dropped the clean-up set before it, and a registered extractor then read the documents of 7 later files, each of which passed alone | the script reads every test file for such an `on.exit()`; the whole suite, whose files share a process; by eye: options, registries and environment variables |
 | Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
 | Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | the script runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
 | A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules |
@@ -222,17 +223,16 @@ does with a Mac now and then, everything that job had done is lost.
 
 | Job | Minutes |
 |---|---|
-| macOS, each part | 20 to 35, expected; up to 45 for `package` on a slow machine |
-| Windows, each part | 20 to 35, expected |
-| Linux and R 4.1, each part | 15 to 30, expected |
+| macOS | tests 29 to 38, guides 39, `package` 28; up to 45 on a slow machine |
+| Windows, each part | 26 to 27 |
+| Linux and R 4.1, each part | 14 to 25 |
 | `source` groups and guides | 6 to 19 |
 | `as CRAN` on macOS | 45 to 70: over the limit |
 | `as CRAN` on Windows | 30 to 50: over the limit |
 
-The expected times come from the logs of the undivided jobs; replace them once
-the parts have run. The CRAN checks are over because each still runs in one
-piece, the way CRAN checks a package: the guides are built twice in one job, and
-the tests run in one process.
+Measured in December 2026. The CRAN checks are over because each still runs in
+one piece, the way CRAN checks a package: the guides are built twice in one job,
+and the tests run in one process.
 
 Plan with these limits:
 

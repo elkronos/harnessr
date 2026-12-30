@@ -1,6 +1,6 @@
 # One testthat session per group. Only discovery decides which files run.
 # test-times.csv contains approximate seconds between file summaries from
-# the Linux source job in PR 93. Stale rows never select or exclude tests.
+# the Linux `source` jobs of December 2026. Stale rows never select or exclude tests.
 test_groups <- function(files, times, n) {
   if (length(n) != 1L || !is.finite(n) || n < 1L || n != floor(n) || n > length(files)) {
     stop("Invalid test group count.")

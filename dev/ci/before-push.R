@@ -128,6 +128,44 @@ check_races <- function() {
   length(out) > 0L
 }
 
+# on.exit() without add = TRUE drops what the same function had already set to
+# run at its end, withr's local_*() and defer() with it, so a test leaves its
+# registered tools or options to every later file of its process. All are read.
+check_cleanups <- function() {
+  added_too <- function(call) isTRUE(as.list(match.call(function(expr, add, after) NULL, call))$add)
+  lost <- function(x) {
+    out <- character(0)
+    pending <- FALSE
+    walk <- function(y) {
+      if (!is.call(y)) return(invisible())
+      f <- y[[1]]
+      name <- if (is.name(f)) as.character(f) else if (is.call(f) && length(f) == 3L) as.character(f[[3]]) else ""
+      if (name[1] == "function") return(invisible(out <<- c(out, lost(y[[3]]))))
+      if (name[1] %in% c("test_that", "with_mocked_bindings")) {
+        for (z in as.list(y)[-1]) out <<- c(out, lost(z))
+        return(invisible())
+      }
+      if (name[1] == "on.exit") {
+        if (pending && length(y) > 1L && !added_too(y)) out <<- c(out, deparse(y, width.cutoff = 200L)[1])
+        pending <<- TRUE
+        return(invisible())
+      }
+      for (z in as.list(y)) if (!missing(z)) walk(z)
+      if (name[1] == "defer" || startsWith(name[1], "local_")) pending <<- TRUE
+    }
+    walk(x)
+    out
+  }
+  files <- c(list.files("tests/testthat", "[.]R$", full.names = TRUE), list.files("R", "[.]R$", full.names = TRUE))
+  out <- unlist(lapply(files, function(f) {
+    bad <- unlist(lapply(parse(f, keep.source = FALSE), lost))
+    if (length(bad)) sprintf("%s: %s drops an earlier clean-up; give it add = TRUE", f, bad)
+  }))
+  cat(if (length(out)) out else sprintf("%d files read, no clean-up is dropped by a later on.exit().", length(files)),
+      sep = "\n")
+  length(out) > 0L
+}
+
 check_known <- function(base, head) {
   added <- added_lines(git("diff", "-U0", "--no-color", paste0(base, "...", head), "--", "R", "tests"))
   files <- unique(added$file[grepl("[.][Rr]$", added$file)])
@@ -326,6 +364,7 @@ if (sys.nframe() == 0L) {
   passed <- if (file.exists(stamp)) readLines(stamp) else character(0)
   install_here()
   bad <- c(known = check_known(args[1], args[2]), races = check_races(),
+           cleanups = check_cleanups(),
            versions = check_versions(), layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")
