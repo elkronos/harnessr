@@ -306,3 +306,19 @@ test_that("an agent whose patch conflicts goes on from the merged change", {
   expect_match(got$patch, "+f <- function(x) x + 1 + 2", fixed = TRUE)
   expect_identical(length(got$left_out), 0L)
 })
+
+test_that("a coding agent at its own limit has failed, whatever the team has left", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f().", id = "add")
+  poor <- function(...) {
+    ag_step("poor", "Do it.", config = hr_config("automated", repair.rounds = 0, ...), model = "team-model",
+            client = hr_script_client(submit()))
+  }
+  for (one in list(poor(budget.max_usd = 1e-6), poor(budget.max_tokens = 50))) {
+    run <- led_team(list("one", "one"), task = task, one = one)
+    expect_identical(run$got$status, "done")
+    expect_identical(run$got$log$status[run$got$log$agent == "one"], c("failed", "failed"))
+    expect_match(run$told[2], "does not cover its first request", fixed = TRUE)
+  }
+})

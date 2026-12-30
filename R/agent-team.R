@@ -521,7 +521,8 @@ ag_team_turn <- function(st, n, inbox, share, last) {
   if (failed) {
     why <- conditionMessage(res)
     said <- list(text = why, new = !identical(why, st$told[[n]]), done = FALSE, failed = TRUE,
-                 refused = inherits(res, "ag_step_budget"))
+                 # At a limit of its own an agent has failed, whatever the team has left.
+                 refused = inherits(res, "ag_step_budget") && !inherits(res, "ag_step_own_limit"))
     if (said$refused) said$new <- FALSE
     st$told[[n]] <- why
   } else {

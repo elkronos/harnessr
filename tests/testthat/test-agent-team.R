@@ -367,3 +367,26 @@ test_that("a job under a numbered line, or for several agents on one line, reach
   expect_identical(got$text, "Found.")
   expect_identical(got$log$agent, c("lead", "alice", "lead"))
 })
+
+test_that("an agent stopped by its own limit has failed, and the team has money", {
+  local_registries()
+  hr_register_model("team-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 1000)
+  seen <- new.env()
+  cl <- team_client(list(a = "Never.", b = in_turn("Fact.", "DONE"), lead = "TO: b\nLook."), seen)
+  a <- function(max_usd) ag_step("a", "A.", model = "team-model", max_usd = max_usd)
+  b <- ag_step("b", "B.", model = "team-model", max_usd = 50)
+  got <- team_run(ag_team(a = a(1e-6), b = b, shape = "peers", rounds = 4, max_usd = 100), cl, max_usd = 100)$got
+  expect_false(identical(got$status, "budget"))
+  expect_identical(got$log$status[got$log$agent == "a"], c("failed", "failed"))
+  expect_true(any(got$messages$from == "a" & got$messages$to == "b" & grepl("did not finish", got$messages$text)))
+  expect_error(team_run(ag_team(lead = a(1e-6), b = b, max_usd = 100), cl, max_usd = 100), "its lead failed",
+               class = "ag_step_failed")
+  # The same small limit is the team's when it is the lower of the two.
+  expect_error(team_run(ag_team(lead = a(50), b = b, max_usd = 1e-6), cl, max_usd = 100),
+               "nothing was left to spend", class = "ag_step_failed")
+  # An agent that looks things up is told apart in the same way.
+  look <- hr_tool_fn(hr_tool("look", "Looks."), function(args) "found")
+  reads <- ag_step("a", "A.", model = "team-model", tools = look, max_usd = 1e-6)
+  got <- team_run(ag_team(a = reads, b = b, shape = "peers", rounds = 4, max_usd = 100), cl, max_usd = 100)$got
+  expect_identical(got$log$status[got$log$agent == "a"], c("failed", "failed"))
+})

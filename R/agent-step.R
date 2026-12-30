@@ -214,6 +214,10 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   ag_arm_priced(list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client)),
                 list(values = list(budget.max_usd = p$max_usd)), paste("step", agent$name))
   gov <- if (is.function(ctx$left)) ctx$left()$governor else hr_governor()
+  # The agent's own limits, those a looser one of the run would not lift.
+  loop_tokens <- if (is.null(tools)) Inf else formals(hr_tool_loop)$max_tokens
+  own_cap <- c(cost = p$max_usd <= (gov$max_cost_usd %ag||% Inf),
+               tokens = is.finite(loop_tokens) && loop_tokens <= (gov$max_tokens_total %ag||% Inf))
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
@@ -237,7 +241,7 @@ ag_step_asking <- function(agent, tools, input, ctx) {
     if (identical(limit, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
     refused <- isTRUE(limit %in% c("cost", "calls", "tokens", "wall_clock", "budget"))
     ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why,
-                 if (refused) "ag_step_budget")
+                 if (refused) ag_step_short(own_cap, limit))
   }
   ag_step_result(agent, res$text, status, tr$spent_usd %ag||% 0)
 }
@@ -291,6 +295,14 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     if (seconds <= .Machine$double.eps) ag_step_fail(agent$name, "the run had no time left", "ag_step_budget")
     most[["budget.max_wall_clock_s"]] <- seconds
   }
+  # The agent's own limits, those a looser one of the run would not lift.
+  own_cap <- vapply(names(most), function(k) {
+    mine <- min(config$values[[k]] %ag||% Inf, if (k == "budget.max_usd") p$max_usd)
+    offered <- if (k == "budget.max_usd") left$usd else most[[k]]
+    is.finite(mine) && mine <= offered
+  }, NA)
+  names(own_cap) <- c(budget.max_usd = "cost", budget.max_calls = "calls", budget.max_tokens = "tokens",
+                      budget.max_wall_clock_s = "wall_clock")[names(most)]
   for (k in names(most)) {
     config$values[[k]] <- min(config$values[[k]] %ag||% Inf, most[[k]])
     if (config$values[[k]] <= 0) {
@@ -338,7 +350,8 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     if (identical(res$stop_reason, "output")) {
       ag_step_fail(agent$name, "its reply could be longer than the run allows")
     }
-    ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
+    ag_step_fail(agent$name, "what is left does not cover its first request",
+                 ag_step_short(own_cap, res$stop_reason))
   }
   if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
@@ -371,6 +384,13 @@ ag_step_start <- function(patch, task, name, new_tests = FALSE) {
     ag_step_fail(name, sprintf("the patch it would start from changes a protected file, %s", hit[1L]))
   }
   jsonlite::base64_enc(ag_text_bytes(patch))
+}
+
+#' The class of a step refused on a limit: `own_cap` says, by limit, whether it was the agent's
+#' own, which a team tells apart from its money running out.
+#' @noRd
+ag_step_short <- function(own_cap, limit) {
+  c(if (isTRUE(own_cap[as.character(limit)][[1L]])) "ag_step_own_limit", "ag_step_budget")
 }
 
 #' @noRd
