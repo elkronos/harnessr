@@ -71,6 +71,17 @@
                 "Fig.", "fig.", "Dr.", "Prof.", "Mr.", "Mrs.", "Ms.", "St.",
                 "Inc.", "Ltd.")
 
+#' Abbreviations whose stop ends no sentence when a lower-case word goes on:
+#' "etc. were", "Candida spp. was", "Smith Jr. and", "5 min. on average".
+#' Before a capital their stop may end one. An abbreviated month or "ref." has
+#' a digit after it as well. Shared with the quote check (abbreviation_stop()).
+#' @noRd
+.gr_abbrev_numbered <- "refs?|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec"
+
+#' @noRd
+.gr_abbrev_lower <- paste0("etc|spp?|ssp|subsp|var|jr|sr|sc|min|max|hrs?|wks?|mos?|yrs?|avg|est|incl|excl|resp|",
+                           "dept|", .gr_abbrev_numbered)
+
 #' "c." for circa, before a figure only: "enrolled c. 1,200 adults" was cut
 #' after "c.", and the figures check read 1,200 with no qualifier, in a
 #' fragment. Not in .gr_abbrev, which would also keep a sentence that ends in
@@ -299,8 +310,9 @@ mask_line_openers <- function(txt) {
 #' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
 #' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
 #' ("U.S.", "U.K.", and "a.m." or "b.i.d." before a lower-case word); an
-#' initial before a capitalised word ("J. Smith"); and the stops of
-#' list numbers and headings (see mask_line_openers()).
+#' initial before a capitalised word ("J. Smith") or a lower-case one ("E.
+#' coli"); an abbreviation of `.gr_abbrev_lower` before a lower-case word, and
+#' "Jan. 5" and "ref. 3" before a digit; and the stops of list numbers and headings (see mask_line_openers()).
 #'
 #' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
 #' and "In the trial of J. Smith it rose [study 1]." after "J.": the first half
@@ -309,7 +321,8 @@ mask_line_openers <- function(txt) {
 #'
 #' An acronym or initial still ends its sentence when a sentence opener
 #' follows ("in the U.S. The trial"), and a single capital after a label noun
-#' is a label, not an initial ("vitamin C. Smith reported").
+#' is a label, not an initial ("vitamin C. Smith reported"), unless a
+#' lower-case word that opens no sentence goes on ("the strain E. coli").
 #'
 #' A quote mark or a bracket may close between a stop and what follows it, here
 #' and in the cuts (closed_stop()).
@@ -362,10 +375,20 @@ mask_sentence_stops <- function(txt, word = "study") {
                      "[(\"'\u201c\u2018]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))"), "\u0001", txt,
               perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
+  # What a lower-case word goes on from, on this line or the next. The letter
+  # of a list item ("b) Bell left") is none.
+  goes_on <- paste0("(?=", .gr_closers, "*(?:[ \t]+|[ \t]*\r?\n[ \t]*)(?:\\[\\p{Ll}[^\\]\n]*\\][ \t]*)*",
+                    "[(\"'\u201c\u2018]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))")
+  txt <- gsub(paste0("(?<![\\p{L}.])((?i:", .gr_abbrev_lower, "))\\.", goes_on), "\\1\u0001", txt, perl = TRUE)
+  txt <- gsub(paste0("(?<![\\p{L}.])((?i:", .gr_abbrev_numbered, "))\\.(?=[ \t]*[0-9])"), "\\1\u0001", txt,
+              perl = TRUE)
   # A label ("vitamin C.") keeps its stop: hold it aside while initials are
   # masked.
   txt <- gsub(paste0(edge, "((?i:", paste(.gr_label_nouns, collapse = "|"),
-                     ")[ \t]+\\p{Lu})\\."), "\\1\u0002", txt, perl = TRUE)
+                     ")[ \t]+\\p{Lu})\\.",
+                     "(?![ \t]+(?!(?i:", paste(.gr_openers, collapse = "|"), ")\\b)\\p{Ll}{3})"),
+              "\\1\u0002", txt, perl = TRUE)
+  txt <- gsub(paste0(edge, "(\\p{Lu})\\.", goes_on), "\\1\u0001", txt, perl = TRUE)
   txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=", .gr_closers, "*[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
               perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)

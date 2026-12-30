@@ -401,3 +401,36 @@ test_that("the name of an outcome, all-cause mortality, is no universal claim", 
   expect_identical(g$reason, "the revision introduced all into a claim")
   expect_false(guard("Mortality fell [study 1].", "An all-trial fall in mortality [study 1].")$ok)
 })
+
+test_that("the stop of a species name or an abbreviation in mid-sentence ends no sentence", {
+  split <- harnessr:::split_sentences
+  one <- c("Infection with E. coli fell in the randomised trial of 120 people [study 1].",
+           "In 120 adults with E. coli infection the drug worked [study 1].",
+           "L. monocytogenes, C. difficile and H. pylori were grown [study 1].",
+           "The strain E. coli O157 was grown [study 1].", "Growth of (S. aureus) fell [study 1].",
+           "Nausea, vomiting etc. were rare [study 1].",
+           "Nausea, vomiting etc. [study 1] were rare.", "Candida spp. was grown [study 1].",
+           "A Ph.D. student ran it [study 1].", "Smith Jr. and Bell ran it [study 1].",
+           "It took 5 min. on average [study 1].", "This follows ref. 3 closely [study 1].",
+           "It opened on Jan. 5 in Leeds [study 1].", "It grew E.\ncoli in all [study 1].")
+  for (x in one) {
+    expect_length(split(x), 1L)
+    expect_length(harnessr:::sentence_spans(x, wrapped = TRUE), 1L)
+  }
+  # A stop that ends the sentence still does.
+  for (x in c("They took vitamin C. Smith reported it.", "It was given to group A. The rest fell.",
+              "They took vitamin C. it rose.", "Pain, nausea etc. The rest fell.",
+              "It lasted 5 min. Then it fell.", "Wait... it fell.", "Pain fell. it rose too.",
+              "It fell in January. 5 people left.")) {
+    expect_length(split(x), 2L)
+  }
+  guard <- function(b, a) harnessr:::strength_guard(b, a)$ok
+  expect_false(guard("The drug may clear infection with E. coli in adults [study 1].",
+                     "The drug clears infection with E. coli in adults [study 1]."))
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, n = 120L)
+  s <- suppressMessages(gr_synthesise(tab, question = "Does it work?", outline = c(F = "Effect"),
+                                      client = hr_mock_client(one[2])))
+  expect_identical(s$sentences$sentence, one[2])
+  expect_identical(s$sentences$flag, NA_character_)
+  expect_identical(s$figures$studies, "1")
+})
