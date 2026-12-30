@@ -107,7 +107,8 @@ trace_save_list <- function(trace) {
 #' a rename, so `path` holds either its old content or all of the new. The
 #' temporary name follows the cache's (`<path>.tmp-<pid>`). A `path` that is a
 #' symbolic link is followed: the link stays, and the file it points to gets
-#' the new content. A file already there keeps its permissions. A failure, an
+#' the new content. A file already there keeps its permissions, and the
+#' temporary file is the owner's alone while it is written. A failure, an
 #' interrupt included, removes the temporary file; a failure raises
 #' `hr_trace_unsaved` with the reason the system gave.
 #' @noRd
@@ -123,6 +124,13 @@ write_text_atomic <- function(text, path) {
     if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
     file.rename(tmp, target)
   }, error = function(e) {
+    if (!is.na(mode)) {
+      # Closed to others while still empty: a session killed during the write
+      # would leave the text of a private file readable.
+      if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE)
+      file.create(tmp)
+      Sys.chmod(tmp, "0600", use_umask = FALSE)
+    }
     cause <<- e
     FALSE
   }, warning = function(w) {

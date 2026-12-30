@@ -544,3 +544,34 @@ test_that("an escalation policy's state is saved and read back, so the effort lo
   expect_error(hr_trace_read(as.character(jsonlite::toJSON(j, auto_unbox = TRUE, null = "null"))),
                "effort_state\\$log\\[\\[1\\]\\]\\$calls", class = "gr_replay_unreadable")
 })
+
+test_that("a save over a private file never holds the text in a readable one", {
+  run <- tr_run()
+  d <- withr::local_tempdir()
+  f <- file.path(d, "t.json")
+  writeLines("old", f)
+  Sys.chmod(f, "600", use_umask = FALSE)
+  # What a killed session left under the temporary name is written over.
+  stale <- paste0(f, ".tmp-", Sys.getpid())
+  writeLines("stale", stale)
+  Sys.chmod(stale, "444", use_umask = FALSE)
+  open <- NULL
+  local_mocked_bindings(write_lines_raw = function(text, path) {
+    open <<- c(open, file.mode(path))
+    writeLines(text, path, useBytes = TRUE)
+    open <<- c(open, file.mode(path))
+  })
+  hr_trace_save(run$tr, f)
+  # Windows has no modes for a group and others.
+  if (.Platform$OS.type != "windows") {
+    expect_identical(format(as.octmode(open)), c("600", "600"))
+    expect_identical(format(file.mode(f)), "600")
+  }
+  expect_identical(hr_trace_read(f)$run_id, run$tr$run_id)
+  # A file that cannot be written to is still replaced, and keeps its mode.
+  Sys.chmod(f, "444", use_umask = FALSE)
+  hr_trace_save(run$tr, f)
+  expect_identical(format(file.mode(f)), "444")
+  expect_identical(list.files(d), "t.json")
+  Sys.chmod(f, "644", use_umask = FALSE)
+})

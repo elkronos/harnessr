@@ -183,3 +183,19 @@ test_that("a run file with test_parse and no test has no test", {
   res <- ag_run_file(f)
   expect_identical(res$status, "submitted")
 })
+
+test_that("a write to a private file never holds the text in a readable one", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("private.txt" = "old\n")))
+  on.exit(sb$dispose())
+  f <- file.path(sb$root, "private.txt")
+  Sys.chmod(f, "600", use_umask = FALSE)
+  open <- NULL
+  # The text is worked out when it is written, so this sees the file it goes to.
+  sb$write("private.txt", {
+    open <- file.mode(list.files(sb$root, pattern = "^[.]ag-write-", all.files = TRUE, full.names = TRUE))
+    "new\n"
+  })
+  expect_identical(sb$read("private.txt"), "new\n")
+  expect_length(open, 1L)
+  if (.Platform$OS.type != "windows") expect_identical(format(as.octmode(open)), "600")
+})

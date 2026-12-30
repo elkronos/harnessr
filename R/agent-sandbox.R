@@ -378,15 +378,16 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     # Written beside the file, then renamed over it: a reader never sees half.
     tmp <- tempfile(".ag-write-", tmpdir = dirname(p))
     con <- file(tmp, open = "wb")
-    # A raw vector is written as it is: a file in another encoding.
-    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
-    close(con)
     # The new file takes the mode of the one it replaces, so an executable
-    # script stays one. A link has the mode of what it leads to.
+    # script stays one. A link has the mode of what it leads to. Set while the
+    # file is empty, so the text of a private file is never in a readable one.
     link <- ag_readlink(p)
     if (file.exists(p) && (is.na(link) || !nzchar(link))) {
       Sys.chmod(tmp, file.mode(p), use_umask = FALSE)
     }
+    # A raw vector is written as it is: a file in another encoding.
+    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
+    close(con)
     if (!file.rename(tmp, p)) {
       unlink(tmp, expand = FALSE)
       ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
