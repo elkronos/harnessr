@@ -573,3 +573,13 @@ test_that("a sandbox that cannot be prepared leaves nothing on disk", {
   expect_true(dir.exists(kept))
   expect_identical(list.files(kept, all.files = TRUE, no.. = TRUE), character(0))
 })
+
+test_that("a repository with a long path makes a sandbox without a warning", {
+  # Longer than a plain tar entry holds, so git archive writes a pax header.
+  long <- paste0(strrep("n", 118L), ".R")
+  repo <- harnessr:::ag_toy_repo(stats::setNames(list("1\n"), long))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), long)
+  expect_identical(sb$diff(), "")
+})

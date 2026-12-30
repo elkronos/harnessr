@@ -237,10 +237,12 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   tar_file <- file.path(dir, "base.tar")
   ag_git(c("-C", top, "archive", "--format=tar", "-o", tar_file, commit))
   # git archive writes the commit id in a pax header, which R's own untar
-  # skips with a warning; the header holds nothing the workspace needs.
+  # skips with a warning; the header holds nothing the workspace needs. A
+  # path too long for a plain entry has one of its own, which untar reads,
+  # with a warning too.
   withCallingHandlers(utils::untar(tar_file, exdir = ws, tar = "internal"),
                       warning = function(w) {
-                        if (grepl("pax global", conditionMessage(w), fixed = TRUE)) {
+                        if (grepl("pax (global|extended)", conditionMessage(w))) {
                           invokeRestart("muffleWarning")
                         }
                       })
