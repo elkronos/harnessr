@@ -312,3 +312,21 @@ test_that("one line cancels one like it, not every copy", {
   expect_identical(pc$shrink_only_added(c("a", "a"), c("a", "a")), character(0))
   expect_identical(pc$shrink_only_added(character(0), "a"), character(0))
 })
+
+test_that("a file git ignores as a secret is not packed by R CMD build", {
+  pr_checks()
+  root <- test_path("..", "..")
+  lines <- readLines(file.path(root, ".gitignore"), warn = FALSE)
+  from <- grep("^# Secrets", lines)[1L]
+  block <- lines[seq(from, from + which(!nzchar(lines[from:length(lines)]))[1L] - 2L)]
+  names <- sub("^[*]", "key", block[!startsWith(block, "#")])
+  expect_true(all(c(".env", "key.pem", ".Renviron") %in% names))
+  skip <- readLines(file.path(root, ".Rbuildignore"), warn = FALSE)
+  skip <- skip[nzchar(skip)]
+  # As R CMD build matches them: any pattern, without case, on the path in the package.
+  left_out <- function(f) any(vapply(skip, grepl, NA, x = f, perl = TRUE, ignore.case = TRUE))
+  for (f in c(names, file.path("inst", names))) expect_true(left_out(f), label = f)
+  for (f in c("man/hr_secrets_found.Rd", "tests/testthat/test-hardening-secrets.R", "R/env.R")) {
+    expect_false(left_out(f), label = f)
+  }
+})
