@@ -658,7 +658,9 @@ admit_conditions <- function(v, th, alt_test, clustered = TRUE) {
   sw <- v$swap_inconsistency
   out <- rbind(out, if (is.na(sw$estimate)) {
     row("swap", "not tested", NA, th$swap_max,
-        "the judge was asked in one order only, so swap inconsistency was not measured")
+        paste0(if (isTRUE(v$config$orders >= 2)) {
+          "no labelled row says whether the orders agreed"
+        } else "the judge was asked in one order only", ", so swap inconsistency was not measured"))
   } else {
     ok <- sw$estimate <= th$swap_max
     row("swap", if (ok) "pass" else "fail", sw$estimate, th$swap_max,
@@ -698,7 +700,8 @@ admit_ceiling <- function(v, margin) {
                                          if (is.na(human_k)) "human" else "judge")))
   }
   diff <- judge_k - human_k
-  ok <- diff >= -margin
+  # A difference of the margin itself passes, whatever rounding did to its last bit.
+  ok <- diff >= -margin - 1e-12
   small <- if (v$n_ceiling < .hr_ceiling_design_items) {
     sprintf("; the ceiling rests on %d items, under the %d the design asks for", v$n_ceiling,
             .hr_ceiling_design_items)

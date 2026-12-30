@@ -752,3 +752,14 @@ test_that("admission reads the design-weighted intervals in place of the Wilson 
   expect_match(a$conditions$reason[2], "design-weighted interval", fixed = TRUE)
   expect_match(a$conditions$reason[1], "design-weighted interval", fixed = TRUE)
 })
+
+test_that("a judge exactly at the kappa margin passes, whatever the last bit", {
+  v <- function(k) {
+    list(n_ceiling = 100L, ceiling_design = "fixed pair", kappa = list(estimate = k),
+         human_kappa = list(estimate = 0.8))
+  }
+  for (k in c(0.69999999999999996, 0.70000000000000018)) {
+    expect_identical(harnessr:::admit_ceiling(v(k), 0.1)$result, "pass")
+  }
+  expect_identical(harnessr:::admit_ceiling(v(0.6999), 0.1)$result, "fail")
+})

@@ -33,7 +33,8 @@
 #' caps by the runner.
 #'
 #' **A run that does not say what it cost.** A run whose `spent_usd` is `NA`
-#' or negative (an unpriced model, say) has an unknown cost. It is written
+#' or negative (an unpriced model, say), or more than one value, has an
+#' unknown cost. It is written
 #' with `spent_usd` `NA`, and the budget counts it as `run_usd`, the most it
 #' can have cost. With `max_usd` set and no `run_usd` there is no such bound,
 #' so the experiment stops there, as it does when the budget runs out, and
@@ -214,7 +215,10 @@
 #'   as it is: an [hr_config()] (hashed with [hr_config_hash()], and with the
 #'   code of any tool its `tools.extra` names and the texts of a prompt set of
 #'   your own), an [hr_arm()] (by its own `hash`) or any other value (hashed
-#'   with its content).
+#'   with its content). Names that differ only in case are refused, for arms
+#'   and for tasks, since macOS and Windows would give them one run folder; an
+#'   experiment that already has both warns instead (class
+#'   `hr_experiment_case`).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
 #'   has one, groups related tasks for the report, and defaults to its id;
@@ -223,7 +227,9 @@
 #'   results join a task's tags with one; in a folder that already has an
 #'   experiment it warns instead (class `hr_experiment_tags`).
 #' @param runner A function `(arm, task, seed, run_dir)` that does one run
-#'   and returns a list with at least `correct`.
+#'   and returns a list with at least `correct`. Each single value in it
+#'   becomes a column by its name; one without a name is left out, with a
+#'   warning (class `hr_experiment_unnamed`).
 #' @param dir The experiment's folder, created when missing.
 #' @param seeds The seeds: whole numbers, one run of each arm on each task
 #'   per seed. A seed is passed to the runner and recorded, and it labels a
@@ -321,6 +327,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   task_list <- exp_tasks(tasks)
   exp_check_tags(task_list, started = file.exists(file.path(dir, "experiment.json")))
   exp_check_inputs(task_list)
+  exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
   arm_hash <- vapply(arms, exp_arm_hash, character(1))
   exp_check_reruns(arm_hash, reruns)
   # A runner may refuse arms it would not run as they are written, before
@@ -440,6 +447,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
+  unnamed <- 0L
   stopped <- "done"
   while (i <= nrow(grid)) {
     n <- min(if (parallel_ok) workers else 1L, nrow(grid) - i + 1L)
@@ -458,7 +466,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
           rec <- tryCatch(one(j), error = function(e) e)
-          try(saveRDS(rec, rec_file(j)), silent = TRUE)
+          try(exp_record_save(rec, rec_file(j)), silent = TRUE)
           rec
         }),
         error = function(e) e)
@@ -496,6 +504,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                       else paste(format(rec), collapse = " ")),
                                 Sys.time(), absent = NA_real_)
       }
+      if (isTRUE(attr(rec, "unnamed", exact = TRUE))) unnamed <- unnamed + 1L
       exp_append(results, rec)
       if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
@@ -513,6 +522,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   out <- hr_experiment_read(dir)
   not_started <- if (i <= nrow(grid)) grid[seq.int(i, nrow(grid)), , drop = FALSE] else grid[0, ]
   rownames(not_started) <- NULL
+  if (unnamed > 0L) {
+    gr_warn(sprintf(paste("The runner returned a value without a name in %d run(s). It was left out:",
+                          "give each value of the list a name."), unnamed),
+            class = "hr_experiment_unnamed")
+  }
   blind <- !is.null(max_usd) && is.null(run_usd) && unknown > 0L &&
     identical(stopped, "budget")
   if (unknown > 0L) {
@@ -624,6 +638,18 @@ exp_left_spend <- function(run_dir) {
     }
   }
   exp_spent_so_far(run_dir, absent = NA_real_)
+}
+
+#' Save a worker's record for the coordinator, which reads the file as soon as
+#' it has its name: it is written beside `path` and renamed. Where the rename
+#' fails, a scanner holding the file on Windows say, it is written directly.
+#' @noRd
+exp_record_save <- function(rec, path) {
+  tmp <- file.path(dirname(path), paste0(".", basename(path)))
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  saveRDS(rec, tmp)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) saveRDS(rec, path)
+  invisible(path)
 }
 
 #' Wait for the runs of a batch whose cluster has been stopped: until each
@@ -942,7 +968,8 @@ print.hr_experiment <- function(x, ...) {
 #' `"wrong"` when it has neither.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param arms The arms to keep, or `NULL` for all.
+#' @param arms The arms to keep, or `NULL` for all. A name the results do not
+#'   have is refused (class `gr_bad_setting`).
 #' @param balance What to leave out when the tasks do not all have the same
 #'   seeds: `"seeds"` (the default) leaves out the seeds some task lacks,
 #'   `"tasks"` the tasks that lack some seed. See above.
@@ -971,7 +998,19 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
     gr_abort("`x` has runs with a missing `task` or `seed`.", class = "gr_bad_setting")
   }
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
-  if (!is.null(arms)) df <- df[df$arm %in% arms, , drop = FALSE]
+  if (!is.null(arms)) {
+    if (is.factor(arms)) arms <- as.character(arms)
+    if (!is.character(arms)) {
+      gr_abort("`arms` must be arm names, or NULL.", class = "gr_bad_setting")
+    }
+    odd <- setdiff(arms, df$arm)
+    if (nrow(df) && length(odd)) {
+      gr_abort(sprintf("The results have no arm %s. Their arms: %s.",
+                       paste0("'", odd, "'", collapse = ", "),
+                       paste(unique(df$arm), collapse = ", ")), class = "gr_bad_setting")
+    }
+    df <- df[df$arm %in% arms, , drop = FALSE]
+  }
   notes <- character(0)
   all_arms <- unique(df$arm)
   if (!nrow(df)) gr_abort("The experiment has no finished runs.", class = "hr_bad_bench")
@@ -1112,7 +1151,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' read lower than the truth; `usd_unknown` is still given.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param by The columns to group by; `"arm"` by default.
+#' @param by The columns to group by; `"arm"` by default. A column whose values
+#'   one of the computed columns below would replace, such as `usd` or `runs`,
+#'   is refused.
 #' @param unknown_usd How a run of unknown cost enters the cost columns:
 #'   `"leave_out"` (the default) or `"zero"`. See above.
 #' @return A data frame with one row per group and the columns `runs`,
@@ -1163,6 +1204,18 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
   # Columns are read by their exact name: `$` would take `status_code` for a
   # missing `status`.
   states <- sort(unique(stats::na.omit(as.character(df[["status"]] %||% character(0)))))
+  means <- c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
+             "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")
+  # A computed column would take the place of a group's own value of that name.
+  # The mean of a group is that value, unless it is text that is no number.
+  computed <- c("runs", "scored", "solved", "refusal_rate", "cap_hit_rate", "usd", "usd_per_run",
+                "usd_per_solved", "usd_unknown", if (length(states)) paste0("status_", states))
+  worded <- vapply(by, function(b) b %in% means && any(is.na(exp_num(df[[b]])) & !is.na(df[[b]])), NA)
+  taken <- by[by %in% computed | worded]
+  if (length(taken)) {
+    gr_abort(sprintf(paste("`by` names column(s) this table computes itself: %s. Rename them in",
+                           "`x` first."), paste(taken, collapse = ", ")), class = "gr_bad_setting")
+  }
   num_mean <- function(d, col) {
     if (!col %in% names(d)) return(NA_real_)
     v <- exp_num(d[[col]])
@@ -1178,10 +1231,7 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
     row$scored <- length(sc)
     row$solved <- if (length(sc)) mean(sc) else NA_real_
     for (s in states) row[[paste0("status_", s)]] <- sum(st %in% s)
-    for (col in c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
-                  "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")) {
-      row[[col]] <- num_mean(d, col)
-    }
+    for (col in means) row[[col]] <- num_mean(d, col)
     row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d[["refusals"]]))) {
       mean(exp_num(d[["refusals"]]) > 0, na.rm = TRUE)
     } else NA_real_
@@ -1268,6 +1318,14 @@ exp_known_usd <- function(d) {
   v <- if ("spent_usd" %in% names(d)) d[["spent_usd"]] else rep(NA_real_, nrow(d))
   usd <- exp_num(v)
   list(usd = usd, known = is.finite(usd) & usd >= 0)
+}
+
+#' The cost a runner gave, as one number, or as text that is one. Anything
+#' else, two figures too, is a cost nobody knows: NA.
+#' @noRd
+exp_given_usd <- function(usd) {
+  usd <- if (is.atomic(usd) && length(usd) == 1L) exp_num(usd) else NA_real_
+  if (is.finite(usd) && usd >= 0) usd else NA_real_
 }
 
 #' A column as numbers. A factor is read by its labels, not its level codes,
@@ -1395,6 +1453,34 @@ exp_check_name <- function(x, what) {
              class = "gr_bad_setting")
   }
   invisible(x)
+}
+
+#' Refuse arm names or task ids that differ only in case, from one another or
+#' from one the experiment has on record: they name the runs' folders, and a
+#' disk that does not tell upper from lower case would give two runs one. Two
+#' that are both on record, in the file `manifest`, only warn.
+#' @noRd
+exp_check_case <- function(arms, tasks, manifest = NULL) {
+  old <- if (!is.null(manifest) && file.exists(manifest)) exp_manifest_read(manifest)
+  one <- function(now, had, what) {
+    all <- unique(c(had, now))
+    # The names are ASCII, and tolower() is another in a Turkish locale.
+    low <- chartr(paste(LETTERS, collapse = ""), paste(letters, collapse = ""), all)
+    clash <- function(x) low %in% low[duplicated(low)] & all %in% x
+    for (l in unique(low[clash(now)])) {
+      both <- all[low == l]
+      msg <- sprintf(paste("The %s %s differ only in case, so on macOS and Windows their runs would",
+                           "share one folder."), what,
+                     paste0("'", both, "'", collapse = " and "))
+      if (!all(both %in% had)) {
+        gr_abort(paste(msg, "Give each another name."), class = "gr_bad_setting")
+      }
+      gr_warn(msg, class = "hr_experiment_case")
+    }
+  }
+  one(arms, names(old[["arms"]]), "arm names")
+  one(tasks, as.character(unlist(old[["tasks"]])), "task ids")
+  invisible(NULL)
 }
 
 #' The tasks as a named list, by name or by each task's `id`.
@@ -1846,10 +1932,7 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   refuse <- function(msg) {
     rec <- exp_error_record(g, hash, task, run_dir, msg, started)
     usd <- if (is.list(res)) res[["spent_usd"]]
-    if (!is.null(usd)) {
-      known <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0
-      rec$spent_usd <- if (known) usd else NA_real_
-    }
+    if (!is.null(usd)) rec$spent_usd <- exp_given_usd(usd)
     rec
   }
   if (!is.list(res) || !"correct" %in% names(res)) {
@@ -1872,11 +1955,13 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   }
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
-  usd <- res[["spent_usd"]] %||% 0
-  usd <- if (is.atomic(usd)) exp_num(usd)[1] else NA_real_
-  rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
-  extra <- keep[setdiff(names(keep), names(rec))]
-  c(rec, extra)
+  rec$spent_usd <- exp_given_usd(res[["spent_usd"]] %||% 0)
+  # A value without a name has no column to go to; hr_experiment() says so.
+  named <- !is.na(names(keep)) & nzchar(names(keep))
+  extra <- keep[setdiff(names(keep)[named], names(rec))]
+  rec <- c(rec, extra)
+  if (!all(named)) attr(rec, "unnamed") <- TRUE
+  rec
 }
 
 #' A runner's `correct` as TRUE, FALSE or NA, or NULL when it is none of

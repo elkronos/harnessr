@@ -143,10 +143,10 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
   }
   before <- kept
   kept$tasks <- c(tasks, kept$tasks[setdiff(names(kept$tasks), names(tasks))])
-  saveRDS(kept, file.path(dir, "swarm.rds"))
+  ag_swarm_save(kept, dir)
   # A call that is refused leaves the tasks on file as they were: ag_swarm_combine() reads them.
   taken <- FALSE
-  put_back <- function(e) if (!taken) saveRDS(before, file.path(dir, "swarm.rds"))
+  put_back <- function(e) if (!taken) ag_swarm_save(before, dir)
   # A task under another configuration is another piece of work.
   work <- lapply(names(tasks), function(n) {
     list(id = n, cluster = n, task = tasks[[n]], config = configs[[n]],
@@ -277,7 +277,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
   refs <- unique(vapply(tasks, function(t) t$ref, ""))
   key <- if (!is.null(planner)) hr_hash(list(ag_swarm_planner_key(planner), tasks[[1L]]$hash))
   if (file.exists(f)) {
-    kept <- readRDS(f)
+    kept <- ag_swarm_kept(dir)
     if (!identical(kept$repo, repo) || !all(refs %in% kept$refs) || !identical(kept$key, key)) {
       ag_abort(sprintf(paste("'%s' holds another swarm: its repository, starting point or planner",
                              "differ. Give another `dir`."), dir),
@@ -285,7 +285,9 @@ ag_swarm_folder <- function(dir, tasks, planner) {
     }
     return(kept)
   }
-  if (length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
+  # What a crash in ag_swarm_save() left is no file of another's.
+  held <- list.files(dir, all.files = TRUE, no.. = TRUE)
+  if (length(held[!grepl("^[.]swarm-[0-9a-z]+[.]rds$", held)])) {
     ag_abort(sprintf("'%s' holds files that are not a swarm's. Give an empty or a new folder.", dir),
              "gr_bad_setting")
   }
@@ -297,8 +299,33 @@ ag_swarm_folder <- function(dir, tasks, planner) {
     ag_abort(sprintf("Could not make the folder '%s'.", dir), "gr_bad_setting")
   }
   kept <- list(repo = repo, base = base, refs = refs, key = key, plan_usd = 0, tasks = list())
-  saveRDS(kept, f)
+  ag_swarm_save(kept, dir)
   kept
+}
+
+#' Save what a swarm keeps, `swarm.rds`. It is the one copy of a paid plan, so
+#' it is written beside the old one and renamed over it: a crash leaves the old
+#' file or the new one whole.
+#' @noRd
+ag_swarm_save <- function(kept, dir) {
+  f <- file.path(dir, "swarm.rds")
+  tmp <- tempfile(".swarm-", tmpdir = dir, fileext = ".rds")
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  saveRDS(kept, tmp)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, f))) && !file.copy(tmp, f, overwrite = TRUE)) {
+    ag_abort(sprintf("Could not write '%s'.", f))
+  }
+  invisible(kept)
+}
+
+#' Read `swarm.rds`, naming it when it cannot be read.
+#' @noRd
+ag_swarm_kept <- function(dir) {
+  f <- file.path(dir, "swarm.rds")
+  tryCatch(suppressWarnings(readRDS(f)), error = function(e) {
+    ag_abort(sprintf(paste("'%s' cannot be read (%s), so this swarm cannot go on. The finished runs are",
+                           "still under 'runs' in its folder."), f, conditionMessage(e)))
+  })
 }
 
 #' Let the planner divide `task`, once for a folder. A plan is kept, with its
@@ -329,7 +356,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
     was <- suppressWarnings(as.numeric(readLines(spent, n = 1L, warn = FALSE)))
     kept$plan_usd <- kept$plan_usd + if (length(was) && is.finite(was)) was else own
     # Saved before the next request writes over the file, and then counted no more.
-    saveRDS(kept, file.path(dir, "swarm.rds"))
+    ag_swarm_save(kept, dir)
     unlink(spent, expand = FALSE)
   }
   if (kept$plan_usd > 0 && kept$plan_usd + own + cap > max_usd) {
@@ -351,7 +378,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
     stats::setNames(lapply(names(parts), function(n) ag_swarm_part_task(task, n, parts[[n]])),
                     names(parts))
   }
-  saveRDS(kept, file.path(dir, "swarm.rds"))
+  ag_swarm_save(kept, dir)
   unlink(spent, expand = FALSE)
   kept
 }
@@ -441,7 +468,7 @@ ag_swarm_tries <- function(dir) {
 #' The table of a swarm.
 #' @noRd
 ag_swarm_table <- function(dir, ids) {
-  kept <- readRDS(file.path(dir, "swarm.rds"))
+  kept <- ag_swarm_kept(dir)
   tries <- ag_swarm_tries(dir)
   live <- function(d) d$status %in% c("passed", "submitted")
   rows <- lapply(ids, function(n) {
@@ -593,7 +620,7 @@ ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("t
   if (!ag_is_string(dir) || !file.exists(file.path(dir, "swarm.rds"))) {
     ag_abort("`swarm` must come from ag_swarm(), or be the folder of one.", "gr_bad_setting")
   }
-  kept <- readRDS(file.path(dir, "swarm.rds"))
+  kept <- ag_swarm_kept(dir)
   # Read again, so an object made before a retry does not stand for it.
   now <- ag_swarm_table(dir, names(kept$tasks))
   done <- now$task[now$status %in% c("passed", "submitted")]

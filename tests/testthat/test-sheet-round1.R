@@ -301,3 +301,14 @@ test_that("gr_review_sheet() does not write over a sheet a person has filled", {
     expect_no_error(again(overwrite = TRUE))
   }
 })
+
+test_that("a reviewer cannot have the name of the assignment file", {
+  b <- rsheet_bench()
+  q <- hr_review_sample(b$bench, 8, strata = "arm", unit = "run", seed = 11)
+  for (id in c("assignment", "Assignment")) {
+    path <- rsheet_path()
+    expect_error(suppressMessages(gr_review_sheet(q, rsheet_outputs(b, q), path, reviewers = c("r01", id))),
+                 id, class = "gr_bad_setting")
+    expect_length(list.files(dirname(path)), 0L)
+  }
+})

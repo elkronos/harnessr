@@ -706,7 +706,14 @@ ag_cap_observation <- function(obs, ctx) {
     if (ag_is_string(ctx$spill_dir)) {
       dir.create(ctx$spill_dir, recursive = TRUE, showWarnings = FALSE)
       kept <- file.path(ctx$spill_dir, basename(spill))
-      if (!file.exists(kept)) file.copy(spill, kept)
+      # A copy a crash cut short is made again.
+      if (!identical(unname(tools::md5sum(kept)), unname(tools::md5sum(spill)))) {
+        tmp <- tempfile(".observation-", tmpdir = ctx$spill_dir)
+        if (!file.copy(spill, tmp) || !isTRUE(suppressWarnings(file.rename(tmp, kept)))) {
+          file.copy(spill, kept, overwrite = TRUE)
+        }
+        unlink(tmp, expand = FALSE)
+      }
       spill <- kept
     }
   }

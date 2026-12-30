@@ -355,9 +355,12 @@ print.hr_judge_config <- function(x, ...) {
 #' `"failed"`.
 #'
 #' @param candidates The candidates, a character vector (or a list of single
-#'   strings). Names, when every candidate has a distinct one, identify them in
-#'   `value`; otherwise their positions do. `"select"` takes 2 to 26,
-#'   `"pairwise"` exactly 2 and `"grade"` exactly 1.
+#'   strings). A line of one that starts like a section of the judge's prompt,
+#'   such as `Reference answer:`, is sent with `> ` before it, so an answer
+#'   cannot pass for the reference or another candidate. Names, when every
+#'   candidate has a distinct one, identify them in `value`; otherwise their
+#'   positions do. `"select"` takes 2 to 26,
+#'   `"pairwise"` exactly 2, neither named `"tie"`, and `"grade"` exactly 1.
 #' @param client A `gr_client`.
 #' @param mode `"select"`, `"grade"` or `"pairwise"`.
 #' @param reference Text the judge sees beside the candidates: evidence or a
@@ -572,6 +575,10 @@ judge_candidates <- function(candidates, mode) {
   nm <- names(candidates)
   ids <- if (!is.null(nm) && !anyNA(nm) && all(nzchar(nm)) && !anyDuplicated(nm)) nm
          else as.character(seq_len(k))
+  if (mode == "pairwise" && "tie" %in% ids) {
+    gr_abort("A candidate cannot be named 'tie' in mode \"pairwise\": that is the verdict for a tie.",
+             class = "gr_bad_setting")
+  }
   list(text = unname(candidates), ids = ids)
 }
 
@@ -596,6 +603,7 @@ judge_schema <- function(allowed) {
 #' The two messages of one request.
 #' @noRd
 judge_messages <- function(cfg, text, perm, reference, allowed) {
+  text <- vapply(text, judge_quote_headings, "", USE.NAMES = FALSE)
   parts <- c(sprintf("Rubric:\n%s", cfg$rubric))
   if (cfg$mode == "grade") {
     blocks <- c(sprintf("Reference answer:\n%s", reference),
@@ -610,6 +618,18 @@ judge_messages <- function(cfg, text, perm, reference, allowed) {
   }
   list(list(role = "system", content = cfg$prompt),
        list(role = "user", content = paste(parts, collapse = "\n\n")))
+}
+
+#' An answer with `> ` before each line that starts like a heading of
+#' judge_messages(), so none of its lines passes for a section of the prompt.
+#' Any other answer comes back as it is.
+#' @noRd
+judge_quote_headings <- function(text) {
+  heading <- paste0("(^|[\r\n])([ \t]*(?:rubric|reference(?: answer)?|response to grade|",
+                    "candidate [a-z]|allowed grades)[ \t]*:)")
+  if (!grepl(heading, text, ignore.case = TRUE, perl = TRUE, useBytes = TRUE)) return(text)
+  if (!validUTF8(text)) text <- to_utf8(text)
+  gsub(heading, "\\1> \\2", text, ignore.case = TRUE, perl = TRUE)
 }
 
 #' What the steps a judgement added to `jt`, after the first `from`, cost.
@@ -1125,7 +1145,8 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
                      "Set `positive` to the value that marks a positive item."),
               quoted(positive), quoted(utils::head(seen, 5)))
     }
-    gr_abort(msg, class = "gr_bad_setting")
+    # No positive label is also too few of them, which the check reports.
+    gr_abort(msg, class = c("hr_judge_too_few_labels", "gr_bad_setting"))
   }
   # Read against the configuration's own grades, a label that is not one of
   # them ("Pass", "unclear", 7 on a scale of 5) counts as negative. That can
@@ -1450,7 +1471,9 @@ print.hr_judge_validation <- function(x, ...) {
   }
   if (!is.null(x$n_ceiling)) cat(validation_ceiling_text(x), sep = "\n")
   if (is.na(x$swap_inconsistency$n)) {
-    cat("  swap inconsistency: not measured (one order)\n")
+    cat(sprintf("  swap inconsistency: not measured (%s)\n",
+                if (isTRUE(x$config$orders >= 2)) "no labelled row says whether the orders agreed"
+                else "one order"))
   } else {
     cat(sprintf("  swap inconsistency: %s, %d of %d\n", f(x$swap_inconsistency),
                 x$swap_inconsistency$x, x$swap_inconsistency$n))

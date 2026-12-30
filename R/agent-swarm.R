@@ -396,7 +396,7 @@ ag_swarm_finish <- function(st, task, client, model, sandbox, args) {
     ag_run_not_cut(res)
     st$left_out <- res$left_out
     list(res = res, rec = ag_runner_record(res, client))
-  }, "swarm")
+  }, "swarm", key = ".merged")  # No part's name starts with a dot.
   for (n in names(st$left_out)) st$parts[[n]]$conflict <- st$left_out[[n]]
   ag_swarm_record(st, got$rec)
 }
@@ -422,7 +422,7 @@ ag_swarm_record <- function(st, rec) {
     swarm_parts = length(st$parts),
     swarm_started = sum(vapply(st$parts, function(p) isTRUE(p$calls > 0), NA)),
     swarm_finished = sum(finished),
-    swarm_merged = if (is.null(st$runs[["merged"]])) 0L else {
+    swarm_merged = if (is.null(st$runs[[".merged"]])) 0L else {
       sum(finished & vapply(st$parts, function(p) ag_is_patch(p$patch), NA)) - length(st$left_out)
     },
     swarm_left_out = if (length(st$left_out)) paste(names(st$left_out), collapse = ";") else

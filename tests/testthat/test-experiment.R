@@ -829,3 +829,107 @@ test_that("finished runs are kept when the workers cannot be started again", {
   unlink(flag)
   expect_identical(go(2)$status, c("error", "passed"))
 })
+
+test_that("a worker's record gets its name only once it is whole", {
+  log <- withr::local_tempfile()
+  # The workers note the name each record is saved under.
+  setup <- eval(bquote(function() {
+    suppressMessages(trace("saveRDS", where = baseenv(), print = FALSE, tracer = quote(
+      cat(basename(file), "\n", file = .(normalizePath(log, "/", FALSE)), append = TRUE))))
+  }))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = 2,
+                      worker_setup = setup)
+  expect_identical(ex$correct, c(TRUE, TRUE))
+  saved <- trimws(readLines(log))
+  expect_gt(length(saved), 0L)
+  expect_false("record.rds" %in% saved)
+  expect_length(list.files(file.path(d, "runs"), "record", recursive = TRUE, all.files = TRUE), 0L)
+})
+
+test_that("hr_experiment_metrics() refuses to group by a column it computes", {
+  x <- data.frame(arm = "a", task = c("t1", "t2"), seed = 1:2, correct = TRUE, spent_usd = 1,
+                  status = "passed", usd = 3:4, runs = 5:6, status_passed = 7:8, steps = 9:10,
+                  rounds = c("few", "many"), stringsAsFactors = FALSE)
+  for (by in c("usd", "runs", "status_passed", "rounds")) {
+    expect_error(hr_experiment_metrics(x, by = by), by, class = "gr_bad_setting")
+    expect_error(hr_experiment_metrics(x[0, ], by = c("arm", "usd")), "usd", class = "gr_bad_setting")
+  }
+  # The mean of a group is its label here, so the groups are told apart.
+  expect_equal(hr_experiment_metrics(x, by = "steps")$steps, 9:10)
+  names(x)[names(x) == "usd"] <- "price"
+  expect_equal(hr_experiment_metrics(x, by = "price")$price, 3:4)
+})
+
+test_that("arms or tasks that differ only in case do not share a run folder", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  go <- function(arms, tasks, dir = d, seeds = 1) {
+    hr_experiment(lapply(stats::setNames(nm = arms), function(a) list(k = a)),
+                  lapply(stats::setNames(nm = tasks), function(t) list(q = t)), runner, dir, seeds = seeds)
+  }
+  expect_error(go(c("A", "a"), "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("a", c("t", "T")), "'t' and 'T'", class = "gr_bad_setting")
+  expect_error(hr_experiment_preview(list(A = list(k = 1), a = list(k = 2)), list(t = list())),
+               class = "gr_bad_setting")
+  expect_length(list.files(d), 0L)
+  # Nor with one the folder already has.
+  go("A", "t")
+  expect_error(go("a", "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("A", "T"), "'t' and 'T'", class = "gr_bad_setting")
+  expect_identical(nrow(go("A", "t", seeds = 1:2)), 2L)
+  # An experiment that has both on record goes on, with a warning.
+  f <- file.path(d, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  mf$arms$a <- harnessr:::exp_arm_hash(list(k = "a"))
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), f)
+  expect_warning(ex <- go(c("A", "a"), "t"), class = "hr_experiment_case")
+  expect_setequal(ex$arm, c("A", "a"))
+})
+
+test_that("a cost given as text is read alike for a good run and a refused one", {
+  cost <- function(correct, usd) {
+    runner <- function(arm, task, seed, run_dir) list(correct = correct, spent_usd = usd)
+    suppressWarnings(hr_experiment(list(a = list()), exp_tasks(1), runner, withr::local_tempdir(),
+                                   seeds = 1))$spent_usd
+  }
+  expect_equal(cost(TRUE, "0.5"), 0.5)
+  expect_equal(cost(c(TRUE, TRUE), "0.5"), 0.5)
+  # Two figures are no known cost, whatever `correct` is.
+  for (usd in list(c(0.5, 0.7), "much", -1, list(1))) {
+    expect_true(is.na(cost(TRUE, usd)))
+    expect_true(is.na(cost(c(TRUE, TRUE), usd)))
+  }
+})
+
+test_that("a runner's value without a name is left out with a warning", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0, note = "x", 7)
+  for (workers in 1:2) {
+    d <- withr::local_tempdir()
+    said <- 0
+    ex <- withCallingHandlers(
+      hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = workers),
+      hr_experiment_unnamed = function(w) {
+        said <<- said + 1
+        invokeRestart("muffleWarning")
+      })
+    expect_equal(said, 1)
+    named <- hr_experiment(list(a = list()), exp_tasks(2), function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = 0, note = "x")
+    }, withr::local_tempdir(), seeds = 1)
+    expect_identical(names(ex), names(named))
+    expect_identical(names(hr_experiment_read(d)), names(named))
+  }
+})
+
+test_that("hr_experiment_bench() stops on an arm the results do not have", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(ref = list(k = 1), new = list(k = 2)), exp_tasks(2), runner,
+                      withr::local_tempdir(), seeds = 1)
+  expect_error(hr_experiment_bench(ex, arms = c("ref", "nwe")), "'nwe'.*ref, new", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = "nwe"), "'nwe'", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = 1), class = "gr_bad_setting")
+  expect_identical(unique(hr_experiment_bench(ex, arms = "new")$arm), "new")
+  expect_error(hr_experiment_bench(ex[0, ], arms = "new"), class = "hr_bad_bench")
+})

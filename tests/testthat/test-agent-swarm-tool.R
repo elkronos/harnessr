@@ -475,3 +475,39 @@ test_that("every planner request that was cut off counts toward the budget", {
   expect_identical(asked, 3)
   expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
 })
+
+test_that("a crash while swarm.rds is saved leaves the one before, and a bad one is named", {
+  dir <- here_dir()
+  file <- file.path(dir, "swarm.rds")
+  task <- structure(list(repo = "r", ref = "HEAD", id = "both", hash = "h"), class = "ag_task")
+  local_mocked_bindings(ag_commit_of = function(...) "c1", ag_arm_priced = function(...) NULL,
+                        ag_swarm_plan = function(...) NULL, .package = "harnessr")
+  kept <- harnessr:::ag_swarm_folder(dir, list(task), NULL)
+  divide <- function() {
+    harnessr:::ag_swarm_divide(kept, dir, task, small(), ag_swarm_planner(3),
+                               hr_mock_client("x"), "mock-model", 4)
+  }
+  # The disk fills when half of the file is written.
+  local({
+    local_mocked_bindings(saveRDS = function(object, file, ...) {
+      cat("half", file = file)
+      stop("the disk is full")
+    }, .package = "base")
+    expect_error(divide(), "the disk is full")
+  })
+  expect_identical(readRDS(file), kept)
+  expect_identical(harnessr:::ag_swarm_folder(dir, list(task), NULL), kept)
+  divide()
+  expect_identical(readRDS(file)$whole$id, "both")
+  # A process that was killed in a new folder leaves no swarm, and one can start.
+  left <- setdiff(list.files(dir, all.files = TRUE, no.. = TRUE), "plan")
+  expect_identical(left, "swarm.rds")
+  new <- here_dir()
+  dir.create(new, recursive = TRUE)
+  writeLines("half", file.path(new, ".swarm-1a2b3c.rds"))
+  expect_identical(harnessr:::ag_swarm_folder(new, list(task), NULL)$base, "c1")
+  # A file cut short is named in the error.
+  writeBin(readBin(file, "raw", 60), file)
+  expect_error(harnessr:::ag_swarm_folder(dir, list(task), NULL), "swarm.rds", fixed = TRUE)
+  expect_error(ag_swarm_combine(dir), "swarm.rds", fixed = TRUE)
+})

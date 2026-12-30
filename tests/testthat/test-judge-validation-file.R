@@ -655,3 +655,18 @@ test_that("hr_judge_revalidate keeps the clusters, weights and ceiling of the re
     expect_equal(mine[[f]], shared[[f]], info = f)
   }
 })
+
+test_that("a label table with no positive label is reported by the check, not an error", {
+  cfg <- hr_judge_config("mock-judge", "Is it right?", mode = "grade")
+  set.seed(4)
+  human <- rep(c(TRUE, FALSE), c(60, 60))
+  judge <- ifelse(runif(120) < 0.9, human, !human)
+  v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 0)
+  got <- hr_judge_validation_check(v, data.frame(judge = judge, human = FALSE))
+  expect_false(got$ok)
+  expect_match(got$note, "No `human` label equals `positive`", fixed = TRUE)
+  # hr_judge_validate() stops as before, under both classes.
+  none <- data.frame(judge = judge, human = FALSE)
+  expect_error(hr_judge_validate(cfg, none, B = 0), class = "gr_bad_setting")
+  expect_error(hr_judge_validate(cfg, none, B = 0), class = "hr_judge_too_few_labels")
+})

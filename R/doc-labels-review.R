@@ -123,7 +123,8 @@
 #' @param rubric `NULL` for pass or fail, or an [hr_rubric()] whose levels
 #'   and text the sheet uses.
 #' @param reviewers How many people grade, a whole number of at least 1, or
-#'   their ids as a character vector; see "Reviewers and the shared rows".
+#'   their ids as a character vector; see "Reviewers and the shared rows". The
+#'   id `assignment` is refused, since the assignment file has that name.
 #' @param blind Leave the arm and the run out of the sheet; see "Blind
 #'   sheets".
 #' @param seed `NULL` for the queue's `draw_seed`, or a whole number; see
@@ -191,6 +192,11 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
              class = "gr_bad_setting")
   }
   rater_ids <- if (is.character(reviewers)) label_reviewer_ids(reviewers)
+  # That reviewer's sheet would have the name of the assignment file.
+  if (any(own <- tolower(rater_ids) %in% "assignment")) {
+    gr_abort(sprintf("A reviewer cannot have the id '%s': the assignment file has that name.",
+                     rater_ids[own]), class = "gr_bad_setting")
+  }
   rv <- if (!is.null(rater_ids)) length(rater_ids) else suppressWarnings(as.numeric(reviewers))
   if (length(rv) != 1L || is.na(rv) || !is.finite(rv) || rv < 1 || rv != floor(rv)) {
     gr_abort(paste("`reviewers` must be a single whole number of at least 1, or the",

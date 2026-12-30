@@ -422,3 +422,23 @@ test_that("every run of the arm starts from one commit", {
   expect_true(moved)
   expect_identical(ag_base_commits(dir), rep(first, 3))
 })
+
+test_that("the note of a domain edit takes a name the configured sources do not have", {
+  local_registries()
+  own <- file.path(withr::local_tempdir(), "task-notes.md")
+  writeLines("Mine.", own)
+  edit <- function(...) {
+    config <- harnessr:::ag_edits_config(hr_config("automated", ...), list(domain = fact),
+                                         withr::local_tempdir(.local_envir = parent.frame()))
+    files <- harnessr:::ag_knowledge_files(config$values[["knowledge.sources"]])
+    list(files = files, prompt = ag_prompt_set(config$values[["prompts.set"]])$repo)
+  }
+  got <- edit(knowledge.sources = own)
+  expect_setequal(names(got$files), c("task-notes.md", "task-notes-2.md"))
+  expect_identical(readLines(got$files[["task-notes-2.md"]]), fact)
+  expect_match(got$prompt, "are in task-notes-2.md: read", fixed = TRUE)
+  # Without a clash the name is as it was.
+  got <- edit()
+  expect_identical(names(got$files), "task-notes.md")
+  expect_match(got$prompt, "are in task-notes.md: read", fixed = TRUE)
+})

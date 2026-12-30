@@ -279,9 +279,9 @@ ag_edits_try <- function(st, name, texts, once) {
 
 #' One run of an arm that makes several: run it in `dir`, count what it used
 #' in `st$used`, and keep the arm's running spend on file. Its result and
-#' record are kept in `st$runs` and returned.
+#' record are kept in `st$runs`, as `key`, and returned.
 #' @noRd
-ag_arm_run <- function(st, name, config, dir, once, what) {
+ag_arm_run <- function(st, name, config, dir, once, what, key = name) {
   hr_progress(paste(what, name), event = "start")
   before <- st$used$usd
   # While a run is on, what the arm has spent is not known: a process that
@@ -302,7 +302,7 @@ ag_arm_run <- function(st, name, config, dir, once, what) {
   st$used$calls <- st$used$calls + n(r$calls)
   st$used$tokens <- st$used$tokens + n(r$tokens_in) + n(r$tokens_out)
   ag_edits_spend_file(st, st$used$usd)
-  st$runs[[name]] <- got
+  st$runs[[key]] <- got
   hr_progress(paste(what, name), event = "end")
   got
 }
@@ -374,11 +374,18 @@ ag_edits_config <- function(config, texts, notes_dir) {
   add <- character(0)
   if (!is.null(texts$domain)) {
     dir.create(notes_dir, recursive = TRUE, showWarnings = FALSE)
-    note <- file.path(notes_dir, "task-notes.md")
+    # Two knowledge files cannot have one visible name.
+    sources <- as.character(config$values[["knowledge.sources"]])
+    taken <- tolower(basename(normalizePath(sources, "/", mustWork = FALSE)))
+    name <- "task-notes.md"
+    k <- 1L
+    while (name %in% taken) name <- sprintf("task-notes-%d.md", k <- k + 1L)
+    note <- file.path(notes_dir, name)
     writeBin(charToRaw(enc2utf8(paste0(texts$domain, "\n"))), note)
     config$values[["knowledge.sources"]] <- c(config$values[["knowledge.sources"]],
                                               normalizePath(note, winslash = "/"))
-    add <- "Notes on this kind of task are in task-notes.md: read them first, with read_knowledge."
+    add <- sprintf("Notes on this kind of task are in %s: read them first, with read_knowledge.",
+                   name)
   }
   if (!is.null(texts$method)) add <- c(add, texts$method)
   base <- ag_setting(config$values, "prompts.set")
