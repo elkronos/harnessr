@@ -134,7 +134,8 @@ test_that("an extractor registered for an extension with its dot is used", {
   gr_register_extractor("dotted", c(".Zzdot", " .txt"), fn)
   f <- tempfile(fileext = ".zzdot")
   g <- tempfile(fileext = ".txt")
-  on.exit(unlink(c(f, g), expand = FALSE))
+  # add = TRUE: local_registries() puts the registry back on exit too.
+  on.exit(unlink(c(f, g), expand = FALSE), add = TRUE)
   writeLines("The file's own words, which are not read.", f)
   writeLines("The file's own words, which are not read.", g)
   for (p in c(f, g)) {
@@ -150,7 +151,7 @@ test_that("an extractor registered again is the last registration for its extens
   gr_register_extractor("one", "zzq", says("one"))
   gr_register_extractor("two", "zzq", says("two"))
   f <- tempfile(fileext = ".zzq")
-  on.exit(unlink(f, expand = FALSE))
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
   writeLines("words", f)
   read <- function() quiet(gr_ingest(f))$text
   expect_match(read(), "read by two", fixed = TRUE)

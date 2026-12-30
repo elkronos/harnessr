@@ -118,6 +118,9 @@ test_that("reviewer names in a sheet read from a file stay as written", {
 })
 
 test_that("the message for a sheet names the columns it has", {
+  # The message follows hr_options(verbose), which CI sets off.
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
   scr <- data.frame(document = paste0("d", 1:4), decision = "exclude", reason = "r",
                     stringsAsFactors = FALSE)
   dir <- withr::local_tempdir()

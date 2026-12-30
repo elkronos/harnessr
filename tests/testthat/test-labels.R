@@ -1027,6 +1027,9 @@ test_that("columns joined from items are not taken for extraction fields", {
 })
 
 test_that("the advice on how many labels a judge needs counts items, not rows", {
+  # The advice is a message, which follows hr_options(verbose). CI sets it off.
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
   said <- function(expr) paste(testthat::capture_messages(expr), collapse = "")
   n <- 60L
   items <- data.frame(item_id = sprintf("s%02d", seq_len(n)), candidate = sprintf("Summary %d.", seq_len(n)))

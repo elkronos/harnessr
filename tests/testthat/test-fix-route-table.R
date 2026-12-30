@@ -54,7 +54,7 @@ test_that("the cut-off does not step across a bucket with no documents", {
                     input_usd = 0, output_usd = 0)
   root <- gap_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(gap_specs(), "cal-gap", root)
   got <- gap_calibrate(set, root, gap_reader(), dir, routes = c("stuff", "retrieve"),
                        max_usd = 1, model = "mock")
@@ -82,7 +82,7 @@ test_that("buckets the set fills leave no gap, and empty buckets at the end are 
                     input_usd = 0, output_usd = 0)
   root <- gap_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(gap_specs(), "cal-gap", root)
   got <- gap_calibrate(set, root, gap_reader(), dir, routes = c("stuff", "retrieve"),
                        buckets = c(0, 4000, 1e6, 2e6, Inf), max_usd = 1, model = "mock")
@@ -126,7 +126,7 @@ test_that("a set of long documents only gets a cut-off of 0, and is told why", {
                     input_usd = 0, output_usd = 0)
   root <- gap_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(gap_specs()[2:3], "cal-long", root)
   seen <- list()
   cal <- withCallingHandlers(

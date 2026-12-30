@@ -56,7 +56,7 @@ test_that("the effective window sets the cut-off only when asked and recorded", 
                     input_usd = 1, output_usd = 1)
   expect_identical(harnessr:::auto_cutoff("cal-model")$threshold, "fixed")
   old <- hr_options(auto_threshold = "effective_window")
-  on.exit(hr_options(old))
+  on.exit(hr_options(old), add = TRUE)
   cut <- harnessr:::auto_cutoff("cal-model")
   expect_identical(cut$threshold, "fixed (no effective window recorded)")
   expect_identical(cut$cutoff, 50000)
@@ -85,7 +85,7 @@ test_that("calibration finds where whole-document reading stops paying", {
                     input_usd = 0, output_usd = 0)
   root <- cal_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(cal_specs(), "cal", root)
   expect_warning(cal <-
     gr_route_calibrate(set, root, short_reader(), dir, routes = c("stuff", "retrieve"),
@@ -112,9 +112,13 @@ test_that("calibration finds where whole-document reading stops paying", {
 })
 
 test_that("a model good at every length gets a cut-off past every document", {
+  # With a price, or `max_usd` stops the reads.
+  local_registries()
+  hr_register_model("mock", context_window = 128000L, max_output = 4096L,
+                    input_usd = 0, output_usd = 0)
   root <- cal_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(cal_specs(), "cal", root)
   any_len <- hr_mock_client(function(messages, params) {
     txt <- paste(vapply(messages, function(m) m$content, character(1)), collapse = "\n")
@@ -193,7 +197,7 @@ test_that("the default call cap lets a piecewise route finish a long document", 
                     input_usd = 0, output_usd = 0)
   root <- cap_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(cap_specs(), "cal-cap", root)
   got <- cal_quietly(set, root, oracle_reader(), dir, routes = c("stuff", "map_reduce"),
                      max_usd = 1, model = "mock")
@@ -216,7 +220,7 @@ test_that("a run a cap stopped is not scored as wrong, and the proposal stops th
                     input_usd = 0, output_usd = 0)
   root <- cap_root()
   dir <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir), recursive = TRUE))
+  on.exit(unlink(c(root, dir), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(cap_specs(), "cal-cap", root)
   got <- cal_quietly(set, root, oracle_reader(), dir, routes = c("stuff", "map_reduce"),
                      buckets = c(0, 4000, Inf), max_usd = 1, model = "mock", max_calls = 50)
@@ -356,7 +360,7 @@ test_that("a calibration with the per-run call cap off says so when printed", {
   root <- cap_root()
   dir <- tempfile("cal-run-")
   dir2 <- tempfile("cal-run-")
-  on.exit(unlink(c(root, dir, dir2), recursive = TRUE))
+  on.exit(unlink(c(root, dir, dir2), recursive = TRUE), add = TRUE)
   set <- gr_reading_set(cap_specs(), "cal-cap", root)
   off <- cal_quietly(set, root, oracle_reader(), dir, routes = c("stuff", "map_reduce"),
                      max_usd = 1, model = "mock", max_calls = Inf)$cal
@@ -378,7 +382,7 @@ test_that("a recipe's own cut-off and route win over the model's, and those over
   expect_identical(harnessr:::auto_route("cal-a"),
                    list(cutoff = 50000, threshold = "fixed", above = "thorough"))
   old <- hr_options(auto_routes = list("cal-a" = list(max_tokens = 9000, above = "retrieve")))
-  on.exit(hr_options(old))
+  on.exit(hr_options(old), add = TRUE)
   expect_identical(harnessr:::auto_route("cal-a"),
                    list(cutoff = 9000, threshold = "auto_routes", above = "retrieve"))
   # The other model has no entry: the least cut-off, and no agreed route.
@@ -402,7 +406,7 @@ test_that("auto reads a long document by the route set for it, and arms can diff
   hr_register_model("cal-a", context_window = 200000L, max_output = 8000L, input_usd = 1,
                     output_usd = 1)
   root <- cal_root()
-  on.exit(unlink(root, recursive = TRUE))
+  on.exit(unlink(root, recursive = TRUE), add = TRUE)
   long <- file.path(root, "long1.txt")
   q <- "How many crates did depot 1 store?"
   ask <- function(...) suppressWarnings(answer_document(long, q, client = short_reader(),

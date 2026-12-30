@@ -133,7 +133,7 @@ test_that("a credential JSON escaping changed is found in run.json and other fil
   key <- "pa\"ss\\word-9x8y7z6w5v"
   withr::local_envvar(FIX3AUDIT_API_KEY = key)
   root <- tempfile("runs-")
-  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
   for (f in c("run.json", "extra.json", "extra.txt")) {
     d <- fix3_audit_run(root, sub(".", "-", f, fixed = TRUE), steps = list(fix3_audit_step("ls")))
     expect_false(ag_audit(d)$flag)
