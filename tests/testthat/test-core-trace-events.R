@@ -369,3 +369,30 @@ test_that("a local step is placed by its own UTC time when the clocks change dur
   tr$steps[[2]]$ended_utc <- NULL
   expect_identical(utc(tr), "05:49:00")
 })
+
+test_that("an error is placed by its request's own UTC time when the clocks change during a run", {
+  tr <- hr_trace()
+  hr_call(hr_mock_client("ok"), "x", trace = tr)
+  hr_call(hr_mock_client(function(m, p) stop("network down")), "y", trace = tr)
+  trace_note(tr, "a", list(n = 1L))
+  hr_call(hr_mock_client("ok"), "z", trace = tr)
+  expect_equal(as.numeric(hr_trace_events(tr)$at_utc[1]), parse_utc_stamp(tr$steps[[2]]$ended_utc))
+  # New York, 1 November 2026: clocks go back an hour at 06:00 UTC.
+  put <- function(i, at, utc) {
+    tr$steps[[i]]$at <- paste0("2026-11-01T", at, ".000")
+    tr$steps[[i]]$ended_utc <- paste0("2026-11-01T", utc, ".000Z")
+  }
+  put(1, "01:48:00", "05:48:00")
+  put(2, "01:50:00", "05:50:00")
+  put(3, "01:55:00", "05:55:00")
+  put(4, "01:10:00", "06:10:00")
+  for (x in list(tr, hr_trace_read(as_json(tr)))) {
+    ev <- hr_trace_events(x)
+    expect_identical(ev$kind, c("error", "local"))
+    expect_identical(format(ev$at_utc, "%H:%M:%S", tz = "UTC"), c("05:50:00", "05:55:00"))
+  }
+  # An error of a step the trace does not hold has no time, and moves no other.
+  tr$errors <- c(list(list(step = 0L, label = "x", error = "e")), tr$errors)
+  expect_identical(format(hr_trace_events(tr)$at_utc, "%H:%M:%S", tz = "UTC"),
+                   c(NA, "05:50:00", "05:55:00"))
+})

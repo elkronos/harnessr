@@ -38,12 +38,13 @@
 #'     step and an error; `NA` for a refusal and the budget stop.}
 #'   \item{`at`}{Character. The step's local time as the trace wrote it, with
 #'     no offset; `NA` for a refusal and the budget stop.}
-#'   \item{`at_utc`}{POSIXct in UTC. A local step's own UTC time. For an
-#'     error, and a local step saved by an earlier version, `at` placed with
-#'     the offset from UTC of the session that recorded it: the offset the
-#'     trace's requests show, else the `utc_offset` the trace holds. `NA`
-#'     when neither is known, as for a file saved by harnessr 0.7.0 with no
-#'     request, and when `at` is `NA`.}
+#'   \item{`at_utc`}{POSIXct in UTC. The step's own UTC time, its
+#'     `ended_utc`: when a local step was recorded, and when the request of an
+#'     error ended, which can be a little before `at`. For a step saved
+#'     without one, `at` placed with the offset from UTC of the session that
+#'     recorded it: the offset the trace's requests show, else the
+#'     `utc_offset` the trace holds. `NA` when neither is known, as for a
+#'     file saved by harnessr 0.7.0 with no request, and when `at` is `NA`.}
 #'   \item{`kind`}{Character. `"local"`, `"error"`, `"refusal"` or
 #'     `"budget_stop"`.}
 #'   \item{`label`}{Character. The step's label; for a refusal, the label of
@@ -98,8 +99,8 @@ hr_trace_events <- function(trace) {
   is_step <- vapply(steps, is.list, logical(1))
   offset <- at_offset(steps[is_step])
   if (is.na(offset)) offset <- as_num1(trace$utc_offset, NA_real_)
-  # A local step's own time in UTC: one offset is wrong for some of them when
-  # the clocks change during the run.
+  # Each step's own time in UTC: one offset is wrong for some of them when the
+  # clocks change during the run.
   own_utc <- vapply(steps, function(st) {
     if (is.list(st)) parse_utc_stamp(st[["ended_utc", exact = TRUE]]) else NA_real_
   }, numeric(1))
@@ -154,10 +155,10 @@ hr_trace_events <- function(trace) {
   col <- function(f, type) vapply(rows, function(r) r[[f]], type)
   at <- col("at", character(1))
   at_utc <- event_utc(at, offset)
-  # An error's row is a request's, whose `at` is when it was recorded.
-  own <- vapply(rows, function(r) if (identical(r$kind, "local")) own_utc[r$step] else NA_real_,
-                numeric(1))
-  own[is.na(at)] <- NA_real_
+  # A row with no step, or one the trace does not hold, has no `at` either.
+  of <- col("step", integer(1))
+  of[is.na(at)] <- NA_integer_
+  own <- own_utc[of]
   at_utc[!is.na(own)] <- event_utc_secs(own[!is.na(own)])
   data.frame(
     step = col("step", integer(1)),
