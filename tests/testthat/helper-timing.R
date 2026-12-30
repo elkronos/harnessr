@@ -14,3 +14,10 @@ scaling_time <- function(fn, reps = 3L) {
   samples <- c(first, vapply(seq_len(max(3L, reps) - 1L), function(i) measure(), numeric(1)))
   stats::median(samples) / batch
 }
+
+# The processor seconds an expression takes. Time that a busy machine gives to
+# other programs is not in it, so a limit of a few seconds can be held to it.
+cpu_time <- function(expr) {
+  took <- system.time(expr)
+  took[["user.self"]] + took[["sys.self"]]
+}

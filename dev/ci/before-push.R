@@ -20,9 +20,16 @@
 
 source("dev/ci/pr-checks.R")
 
+# The parse of one file, kept while its calls are looked for.
+parsed <- new.env()
+
 # Calls of `fun` in a file, each with its lines and its code.
 calls_of <- function(path, fun) {
-  d <- utils::getParseData(parse(path, keep.source = TRUE), includeText = TRUE)
+  if (!identical(parsed$path, path)) {
+    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = TRUE)
+    parsed$path <- path
+  }
+  d <- parsed$data
   at <- which(d$token == "SYMBOL_FUNCTION_CALL" & d$text == fun)
   up <- function(id) d$parent[match(id, d$id)]
   rows <- match(vapply(d$id[at], function(i) up(up(i)), 0L), d$id)
@@ -69,7 +76,14 @@ found_in <- function(path, lines) {
     for (k in calls_of(path, "hr_governor")) {
       s <- as.list(k$call)$max_wall_clock_s
       if (is.numeric(s) && s < 5) {
-        note(k$lines, "a run limited to a few real seconds: a busy machine uses them up first; move tr$started instead")
+        note(k$lines, paste(real_seconds, "a run given a few seconds may end before it begins; move tr$started"))
+      }
+    }
+    for (fun in c("expect_lt", "expect_lte")) for (k in calls_of(path, fun)) {
+      sides <- as.list(k$call)[-1]
+      if (length(sides) < 2L || !is.numeric(sides[[2L]]) || sides[[2L]] >= 5) next
+      if (any(c("took", "elapsed", "system.time", "difftime", "proc.time") %in% words_in(sides[[1L]]))) {
+        note(k$lines, paste(real_seconds, "use cpu_time(), or a limit of 5 seconds or more"))
       }
     }
     for (fun in c("local_tempdir", "local_tempfile", "tempfile", "file.create", "dir.create")) {
@@ -80,6 +94,28 @@ found_in <- function(path, lines) {
     }
   }
   out
+}
+
+real_seconds <- "real seconds pass faster on a busy machine:"
+
+# The names and texts in a call.
+words_in <- function(x) {
+  if (is.call(x)) unlist(lapply(as.list(x), words_in)) else if (is.name(x) || is.character(x)) as.character(x)
+}
+
+# Tests that race a busy machine fail any branch, so all are read, not only
+# those a branch changes.
+check_races <- function() {
+  files <- list.files("tests/testthat", "[.]R$", full.names = TRUE)
+  files <- files[vapply(files, function(f) {
+    any(grepl("elapsed|system[.]time|difftime|proc[.]time|max_wall_clock_s", readLines(f, warn = FALSE)))
+  }, NA)]
+  out <- unlist(parallel::mclapply(files, function(f) {
+    grep(real_seconds, found_in(f, seq_along(readLines(f, warn = FALSE))), fixed = TRUE, value = TRUE)
+  }, mc.cores = 3L))
+  cat(if (length(out)) out else sprintf("%d timed test files read, none races the clock.", length(files)),
+      sep = "\n")
+  length(out) > 0L
 }
 
 check_known <- function(base, head) {
@@ -273,7 +309,8 @@ if (sys.nframe() == 0L) {
   stamp <- file.path(git("rev-parse", "--git-common-dir"), "before-push-passed")
   passed <- if (file.exists(stamp)) readLines(stamp) else character(0)
   install_here()
-  bad <- c(known = check_known(args[1], args[2]), versions = check_versions(), layers = check_layers())
+  bad <- c(known = check_known(args[1], args[2]), races = check_races(),
+           versions = check_versions(), layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")
     bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L

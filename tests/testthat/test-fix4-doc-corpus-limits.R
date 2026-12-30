@@ -79,7 +79,7 @@ test_that("the time limit stops a document as the other limits do", {
   cl <- fix4_clients(delay = 0.3)
   for (what in names(cl)) {
     store <- withr::local_tempdir()
-    late <- hr_trace(governor = hr_governor(max_wall_clock_s = 0.01))
+    late <- hr_trace(governor = hr_governor(max_wall_clock_s = 0.01))  # checked: passed before the read
     Sys.sleep(0.05)
     out <- fix4_run(what, doc, cl, store, trace = late)
     expect_identical(out$summary$status, "failed", info = what)

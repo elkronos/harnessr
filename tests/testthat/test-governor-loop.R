@@ -38,7 +38,7 @@ test_that("hr_governor_tick() counts steps and stops at the step limit", {
 })
 
 test_that("a run past its time limit takes no step and sends no request", {
-  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 0.01))
+  tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 0.01))  # checked: passed before the call
   Sys.sleep(0.05)
   cnd <- hr_governor_tick(tr)
   expect_identical(cnd$limit, "wall_clock")
