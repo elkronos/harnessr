@@ -489,3 +489,30 @@ test_that("every page of open pull requests is looked at", {
   expect_match(out, "^CONFLICT +o/r#2:", all = FALSE)
   expect_identical(attr(out, "status"), 1L)
 })
+
+test_that("a paid check makes its output folder before it sends a request", {
+  pr_checks()
+  root <- normalizePath(test_path("..", ".."))
+  dir <- withr::local_tempdir()
+  # A file where the folder would go.
+  writeLines("x", file.path(dir, "taken"))
+  writeLines("x", file.path(dir, "dev"))
+  run <- function(script, args) {
+    env <- new.env(parent = globalenv())
+    env$commandArgs <- function(...) args
+    env$hr_client <- function(...) hr_mock_client(function(messages, params) "ok")
+    env$hr_benchmark <- env$hr_probe_window <- function(...) stop("requests are sent")
+    env$hr_register_model <- env$hr_options <- function(...) NULL
+    # pkgload::load_all() would replace the package under test.
+    if (script == "probe-window.R") env$`::` <- function(pkg, name) function(...) NULL
+    withr::with_dir(dir, capture.output(sys.source(file.path(root, "dev", script), envir = env)))
+  }
+  dialogue <- function(out) run("run-dialogue-check.R", c("--model=m", paste0("--out=", out)))
+  expect_error(dialogue(file.path(dir, "taken", "out")), "cannot be made")
+  expect_error(dialogue(file.path(dir, "new")), "requests are sent")
+  expect_length(list.files(file.path(dir, "new")), 1L)
+  probe <- c("--yes", "claude-sonnet-5-5", "1")
+  expect_error(run("probe-window.R", probe), "cannot be made")
+  unlink(file.path(dir, "dev"), expand = FALSE)
+  expect_error(run("probe-window.R", probe), "requests are sent")
+})
