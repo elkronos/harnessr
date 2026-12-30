@@ -453,7 +453,8 @@ report_withhold_walk <- function(x, rp) {
 #' @noRd
 report_url_hosts <- function(urls) {
   urls <- urls[!is.na(urls) & grepl("^[A-Za-z][A-Za-z0-9+.-]*://", urls)]
-  hostport <- sub("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?([^/?#]*).*$", "\\2", urls)
+  # A kept address without a path has its query after a space (stored_url()).
+  hostport <- sub("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?([^/?#[:space:]]*).*$", "\\2", urls)
   host <- sub(":[0-9]*$", "", hostport)
   hosts <- unique(c(hostport, host))
   hosts[nzchar(hosts)]

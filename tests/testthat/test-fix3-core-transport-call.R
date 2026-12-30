@@ -184,3 +184,31 @@ test_that("hr_call() refuses a `trace` that is not a trace", {
   expect_false(hr_call(cl, "b", trace = tr)$ok)
   expect_true(hr_call(cl, "c", trace = NULL)$ok)
 })
+
+test_that("a request step keeps no credentials of its client's address", {
+  sent <- function(url) {
+    cl <- hr_mock_client()
+    cl$base_url <- url
+    tr <- hr_trace()
+    expect_true(hr_call(cl, "hi", trace = tr)$ok)
+    path <- tempfile(fileext = ".json")
+    on.exit(unlink(path, expand = FALSE))
+    hr_trace_save(tr, path)
+    # A replay of it records the same address again.
+    again <- hr_trace()
+    expect_true(hr_call(hr_replay_client(path), "hi", trace = again)$ok)
+    expect_identical(again$steps[[1]]$params_sent$base_url, tr$steps[[1]]$params_sent$base_url)
+    list(value = tr$steps[[1]]$params_sent$base_url, file = paste(readLines(path), collapse = "\n"))
+  }
+  got <- sent("https://alice:hunter2pw@gw.example.org/v1?key=abcq1w2e3")
+  expect_match(got$value, "^https://gw.example.org/v1 \\[query hidden [0-9a-f]{6}\\]$")
+  expect_false(grepl("hunter2pw|abcq1w2e3|alice", got$file))
+  for (plain in c("https://gw.example.org/v1", "http://127.0.0.1:9/v1", "mock://", NA)) {
+    expect_identical(sent(plain)$value, plain)
+  }
+  # An HTTP client's address goes through the same record.
+  cl <- hr_client("gpt-4o-mini", api_key = "k", base_url = "https://alice:hunter2pw@gw.example.org/v1")
+  rec <- harnessr:::sent_params("m", "chat", cl$base_url, 1L, NULL, NULL, NULL, NULL, NULL)
+  expect_identical(rec$base_url, "https://gw.example.org/v1")
+  expect_identical(cl$base_url, "https://alice:hunter2pw@gw.example.org/v1")
+})

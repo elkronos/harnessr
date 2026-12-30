@@ -1480,13 +1480,14 @@ client_sent_params.gr_mock_client <- client_sent_params.gr_backend_client
 #' @noRd
 client_sent_params.gr_replay_client <- function(client, req) NULL
 
-#' The record client_sent_params() returns, with a fixed set of fields.
+#' The record client_sent_params() returns, with a fixed set of fields. The
+#' address is kept without its credentials: the record goes into the trace.
 #' @noRd
 sent_params <- function(model, api, base_url, max_output, temperature, effort, schema_name,
                         schema, extra) {
   list(model = as_chr1(model, NA_character_),
        api = as_chr1(api, NA_character_),
-       base_url = as_chr1(base_url, NA_character_),
+       base_url = stored_url(as_chr1(base_url, NA_character_)),
        max_output = as_int1(max_output, NA_integer_),
        temperature = as_num1(temperature, NA_real_),
        effort = as_chr1(effort, NA_character_),
