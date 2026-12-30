@@ -367,3 +367,30 @@ test_that("a chat gateway's final output cap reaches the governor before dispatc
   expect_identical(tr$stop_reason, "output")
   expect_identical(tr$calls, 0L)
 })
+
+test_that("a blank api_key given to a client is not replaced by the variable's key", {
+  withr::local_envvar(OPENAI_API_KEY = "sk-variable-not-real", ANTHROPIC_API_KEY = "sk-ant-not-real")
+  withr::local_options(harnessr.api_key = NULL)
+  # Nothing may be sent, whatever the key resolves to.
+  testthat::local_mocked_bindings(client_post = function(...) stop("a request was sent"),
+                                  .package = "harnessr")
+  expect_error(hr_api_key(""), class = "gr_auth_error")
+  expect_identical(hr_api_key(), "sk-variable-not-real")
+  headers <- harnessr:::request_headers
+  for (api in c("chat", "responses", "messages")) {
+    gateway <- function(...) hr_client(api = api, base_url = "https://gateway.invalid/v1", ...)
+    expect_null(headers(gateway(api_key = "")), info = api)
+    expect_null(headers(gateway(api_key = "  ")), info = api)
+    expect_error(hr_call(gateway(api_key = ""), "q"), "empty `api_key`", class = "gr_auth_error")
+    # Headers of its own: sent with those, and with no key.
+    own <- headers(gateway(api_key = "", headers = c(`api-key` = "gateway-not-real")))
+    expect_identical(own[["api-key"]], "gateway-not-real", info = api)
+    expect_false(any(grepl("variable-not-real|ant-not-real", own)), info = api)
+    # Left out, the option and then the variable still hold.
+    expect_true(any(grepl("not-real", headers(gateway()))), info = api)
+    withr::with_options(list(harnessr.api_key = "sk-option-not-real"), {
+      expect_true(any(grepl("sk-option-not-real", headers(gateway()))), info = api)
+      expect_null(headers(gateway(api_key = "")), info = api)
+    })
+  }
+})

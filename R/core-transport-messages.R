@@ -26,11 +26,11 @@
 
 #' The key a Messages client sends: the client's own, then the
 #' `harnessr.api_key` option, then `ANTHROPIC_API_KEY`. Never the OpenAI key.
+#' A blank key that was given is no key, as in api_key_value().
 #' @noRd
 messages_key_value <- function(key = NULL) {
-  k <- key %||% getOption("harnessr.api_key", "") %||% ""
-  k <- trimws(as_chr1(k))
-  if (!nzchar(k)) k <- trimws(as_chr1(Sys.getenv("ANTHROPIC_API_KEY")))
+  k <- trimws(as_chr1(key %||% getOption("harnessr.api_key", "")))
+  if (is.null(key) && !nzchar(k)) k <- trimws(as_chr1(Sys.getenv("ANTHROPIC_API_KEY")))
   if (grepl("[[:cntrl:]]", k)) {
     gr_abort(paste0("The API key contains a control character. A line break inside a key is ",
                     "usually a stray line ending; check ANTHROPIC_API_KEY, ",
