@@ -843,8 +843,8 @@ ag_guard_count <- function(g, call, obs) {
 tool_bash <- function(args, ctx) {
   sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
   res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
-  out <- ag_stream_kept(res$stdout, "stdout")
-  err <- ag_stream_kept(res$stderr, "stderr")
+  out <- ag_stream_kept(res$stdout, "stdout", res$stdout_cut)
+  err <- ag_stream_kept(res$stderr, "stderr", res$stderr_cut)
   cut <- out$cut || err$cut
   if (identical(res$status, "timeout")) {
     return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
@@ -869,12 +869,13 @@ tool_bash <- function(args, ctx) {
 #' its last 64 KB starts in the middle of a line: that partial line is
 #' dropped (a number or a secret may be split there), and `note` is a line
 #' that says the start is gone and how to read all of it. Returns `text`,
-#' `note` (NULL when nothing was cut) and `cut`.
+#' `note` (NULL when nothing was cut) and `cut`. The result says whether it was
+#' `cut`; one that does not is judged by its size.
 #' @noRd
-ag_stream_kept <- function(x, name) {
+ag_stream_kept <- function(x, name, cut = NULL) {
   if (!is.character(x) || length(x) != 1L || is.na(x)) x <- ""
   # A cut that fell inside a character loses up to 3 more bytes.
-  if (nchar(x, type = "bytes") < .ag_stream_bytes - 3L) {
+  if (!isTRUE(cut) && (isFALSE(cut) || nchar(x, type = "bytes") < .ag_stream_bytes - 3L)) {
     return(list(text = x, note = NULL, cut = FALSE))
   }
   nl <- regexpr("\n", x, fixed = TRUE)

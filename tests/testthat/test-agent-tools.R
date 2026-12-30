@@ -747,3 +747,23 @@ test_that("search numbers lines as view does when a line holds a carriage return
   same(c(charToRaw("caf"), as.raw(0xe9), charToRaw("\n")), "caf\u00e9")
   same(charToRaw("caf\u00e9\nb"), c("caf\u00e9", "b"))
 })
+
+test_that("bash gives output just under 64 KB whole", {
+  bash <- function(n) {
+    code <- sprintf("cat('FIRST\\n', strrep('a', %d), sep = '')", n - 6L)
+    res <- hr_step_command("c", c(file.path(R.home("bin"), "Rscript"), "-e", code))(list(), list())$check
+    sandbox <- list(isolates = TRUE, exec = function(...) res)
+    list(res = res, obs = harnessr:::tool_bash(list(command = "x"), list(sandbox = sandbox)))
+  }
+  whole <- bash(65533L)
+  expect_match(whole$obs$text, "FIRST\naaa", fixed = TRUE)
+  expect_no_match(whole$obs$text, "was dropped", fixed = TRUE)
+  expect_match(hr_command_digest(whole$res, max_chars = 100000), "FIRST\naaa", fixed = TRUE)
+  cut <- bash(65537L)
+  expect_match(cut$obs$text, "The start of stdout was dropped", fixed = TRUE)
+  expect_true(cut$obs$data$head_dropped)
+  # A result saved by an earlier version does not say, and goes by its size.
+  old <- whole$res
+  old$stdout_cut <- old$stderr_cut <- NULL
+  expect_no_match(hr_command_digest(old, max_chars = 100000), "FIRST", fixed = TRUE)
+})
