@@ -42,7 +42,8 @@
 #' to gets the new content and the link stays.
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
-#' (an API key echoed in an error, a token in a prompt) are replaced with
+#' (an API key echoed in an error, a token in a prompt), the names in a list
+#' included, are replaced with
 #' `<masked>`, and a top-level field `masked` says how many. The trace in
 #' your session is left as it was, and each step's `replay_key` was taken
 #' from the prompt as it was sent, so a replay of the file still finds its

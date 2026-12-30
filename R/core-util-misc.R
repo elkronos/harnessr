@@ -907,8 +907,11 @@ secret_json_escaped <- function(v) {
   }, error = function(e) v)
 }
 
-#' Mask every string in a nested list, as mask_secrets() does. Returns the
-#' list and how many were replaced.
+#' Mask every string in a nested list, and every name in it, as
+#' mask_secrets() does. Returns the list and how many were replaced.
+#'
+#' Two names of one list that both become the marker are numbered, so a JSON
+#' object made from it has no key twice.
 #'
 #' A trace repeats its text: every message is in the prompt of every later
 #' request. So the distinct strings are scanned once, and only the ones
@@ -918,9 +921,9 @@ mask_secrets_walk <- function(x) {
   # Build the tree once. Appending each message to a shared list
   # copies the growing list for every turn of a long conversation.
   collect <- function(v) {
-    if (is.character(v)) return(as.vector(v))
-    if (is.list(v)) return(lapply(v, collect))
-    NULL
+    if (is.character(v)) return(c(as.vector(v), names(v)))
+    if (is.list(v)) return(list(names(v), lapply(v, collect)))
+    if (is.atomic(v)) names(v)
   }
   leaves <- unlist(collect(x), use.names = FALSE)
   if (!length(leaves)) return(list(value = x, n = 0L))
@@ -940,9 +943,21 @@ mask_secrets_walk <- function(x) {
     }
   }
   n <- 0L
+  mask_names <- function(v) {
+    nms <- if (is.list(v) || is.atomic(v)) names(v)
+    idx <- match(nms, uniq)
+    hit <- which(count[idx] > 0L)
+    if (!length(hit)) return(v)
+    n <<- n + sum(count[idx])
+    nms[hit] <- make.unique(masked[idx[hit]], sep = " ")
+    names(v) <- nms
+    v
+  }
   walk <- function(v) {
+    if (all$n == 0L) return(v)
+    v <- mask_names(v)
     if (is.character(v)) {
-      if (!length(v) || all$n == 0L) return(v)
+      if (!length(v)) return(v)
       idx <- match(as.vector(v), uniq)
       k <- sum(count[idx])
       if (!k) return(v)

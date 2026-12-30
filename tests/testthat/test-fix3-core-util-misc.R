@@ -209,3 +209,32 @@ test_that("the secret guard reads the schema and the extra fields of a call", {
   expect_true(quiet(hr_call(real, "q", seed = 1L))$ok)
   expect_identical(sent, 1L)
 })
+
+test_that("mask_secrets_walk() masks a key used as a name, and counts it", {
+  key <- paste0("sk-", strrep("abcdefghij0123456789", 2))
+  x <- list(args = stats::setNames(list("v", "w"), c(key, "plain")), other = key,
+            vec = stats::setNames(c("a", "b"), c("n", key)), num = stats::setNames(1, key))
+  got <- harnessr:::mask_secrets_walk(x)
+  expect_identical(got$n, 4L)
+  expect_identical(names(got$value), names(x))
+  expect_identical(names(got$value$args), c("<masked>", "plain"))
+  expect_identical(names(got$value$vec), c("n", "<masked>"))
+  expect_identical(names(got$value$num), "<masked>")
+  # Two keys in one list stay two names.
+  two <- harnessr:::mask_secrets_walk(stats::setNames(list(1, 2), paste0(key, c("A", "B"))))
+  expect_identical(two$n, 2L)
+  expect_false(anyDuplicated(names(two$value)) > 0L)
+  # In a saved trace.
+  old <- hr_options("mask_secrets")
+  on.exit(hr_options(mask_secrets = old), add = TRUE)
+  hr_options(mask_secrets = TRUE)
+  tr <- hr_trace()
+  hr_trace_event(tr, "tool", name = "n", call_id = "1", status = "ok",
+                 args = stats::setNames(list("v"), key), other = key)
+  f <- withr::local_tempfile(fileext = ".json")
+  quiet(hr_trace_save(tr, f))
+  txt <- paste(readLines(f, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+  expect_no_match(txt, key, fixed = TRUE)
+  expect_identical(jsonlite::parse_json(txt)$masked, 2L)
+  expect_s3_class(hr_trace_read(f), "gr_trace")
+})
