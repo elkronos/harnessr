@@ -418,3 +418,30 @@ test_that("preview's evidence says which chunks hold a skimmed passage", {
   expect_identical(ans$evidence$chunks, "4")
   expect_identical(harnessr:::preview_skim_header(c(2L, 3L, 7L)), "[chunks 2, 3, 7]")
 })
+
+test_that("agentic shows the opening of a chunk an answer cites from a search result", {
+  fig <- paste0("Revenue was  45 million\nfor the year.", strrep(" Nothing more of note was said.", 20L))
+  ch <- fx_chunks(c("Introduction to the firm.", fig, "Sales in Peru were 7 million."))
+  ask <- function(...) {
+    quiet(gr_read(ch, "What was revenue?", fx_tool_client(list(...))$client, "agentic"))
+  }
+  look <- fx_tc("b", "search_document", '{"query": "revenue million"}')
+  ans <- ask(fx_tc("a", "read_chunk", '{"chunk_id": 1}'), look, "Revenue was 45 million [chunk 2].")
+  expect_identical(ans$chunks_used, 2L)
+  expect_identical(ans$evidence$chunk_id, 2L)
+  # The source as it is written, up to where the search result stopped.
+  expect_true(startsWith(fig, ans$evidence$text))
+  expect_identical(nchar(gsub("[[:space:]]+", " ", ans$evidence$text)), 200L)
+  expect_true(all(gr_verify_evidence(ans, ch)$verified))
+  expect_null(ans$notes$cited_unknown)
+  expect_true(ans$partial)
+  expect_match(ans$notes$reason, "chunk\\(s\\) 2, .*opening")
+  # With nothing read whole, the same.
+  expect_identical(ask(look, "Revenue was 45 million [chunk 2].")$chunks_used, 2L)
+  # A chunk a search result showed to its end was seen whole.
+  ans <- ask(look, "Peru had 7 million [chunk 3].")
+  expect_identical(ans$evidence$text, "Sales in Peru were 7 million.")
+  expect_false(isTRUE(ans$partial))
+  # An answer that cites nothing keeps every chunk read as its evidence.
+  expect_identical(ask(fx_tc("a", "read_chunk", '{"chunk_id": 1}'), look, "45 million.")$chunks_used, 1L)
+})

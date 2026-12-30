@@ -277,7 +277,9 @@ gr_reader_signature <- function(reader) {
 #'   the consolidation, citations are not asked for either
 #'   (`notes$cite_dropped = TRUE`); when some survive, a citation is checked
 #'   against those. `agentic` always asks for citations, whatever `cite` says:
-#'   its evidence is the chunks the answer cites.
+#'   its evidence is the chunks the answer cites. For a chunk that only a
+#'   search result showed, that is the opening it showed, and the answer is
+#'   marked partial when the chunk goes on after it.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
 #'   stages. The `skim` reader uses `skim_model` to extract evidence,
 #'   `rerank` uses it to score relevance and `preview` uses it to skim.
