@@ -735,6 +735,11 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
     detail <- paste("The test run changed the tests that decide it, so its result does not",
                     "count. A run may not change its tests or how it is graded.")
   }
+  stuck <- setdiff(attr(undone, "stuck"), if (hidden) names(ctx$hidden))
+  if (length(stuck)) {
+    detail <- sprintf(paste("The test run changed protected paths, and these could not be put back: %s.",
+                            "Its result does not count."), paste(stuck, collapse = ", "))
+  }
   list(res = res, verdict = hr_verdict("error", detail, evidence = res), tampered = TRUE)
 }
 
@@ -753,7 +758,11 @@ ag_gate_hold <- function(sb, paths) {
 #' @noRd
 ag_gate_moved <- function(sb, held) {
   if (!length(held)) return(character(0))
-  same <- function(p) tryCatch(identical(ag_gate_hold(sb, p)[[p]], held[[p]]), error = function(e) FALSE)
+  same <- function(p) {
+    # A closed folder is not a changed file.
+    sandbox_open_way(sb$root, p)
+    tryCatch(identical(ag_gate_hold(sb, p)[[p]], held[[p]]), error = function(e) FALSE)
+  }
   names(held)[!vapply(names(held), same, logical(1))]
 }
 
@@ -764,24 +773,33 @@ ag_gate_moved <- function(sb, held) {
 #' `held` is the model's own test files as they were before the run (they
 #' may stay, as they were); `swapped` names hidden files the run changed,
 #' which ag_with_hidden() has already taken out. New files are gone by now
-#' (ag_exec_tidy()), so what is left is a file changed or removed.
+#' (ag_exec_tidy()), so what is left is a file changed or removed. One that
+#' cannot be put back always counts, and is named in the attribute `stuck`.
 #' @noRd
 ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
   sb <- ctx$sandbox
   protected <- ctx$policy$protected
   if (!length(protected) || !is.function(sb$changed) || !is.function(sb$restore)) return(swapped)
   moved <- ag_gate_moved(sb, held)
-  for (p in moved) ag_put_back(sb, p, held[[p]])
+  stuck <- character(0)
+  for (p in moved) tryCatch(ag_put_back(sb, p, held[[p]]), error = function(e) stuck <<- c(stuck, p))
   changes <- sb$changed(protected)
   changes <- changes[!(changes$status == "A" & changes$path %in% names(held)), , drop = FALSE]
-  if (NROW(changes)) sb$restore(changes)
+  stuck <- c(stuck, ag_restore_base(sb, changes))
   gate <- list(id = NA_character_, name = "gate")
-  counted <- length(moved) > 0L || length(swapped) > 0L || !ag_test_byproducts(changes, gate)
+  counted <- length(moved) > 0L || length(swapped) > 0L || length(stuck) > 0L ||
+    !ag_test_byproducts(changes, gate)
   paths <- unique(c(changes$path, moved, swapped))
   if (!length(paths)) return(character(0))
-  hr_trace_event(ctx$trace, "guard", guard = "protected_diff", outcome = "reverted",
+  hr_trace_event(ctx$trace, "guard", guard = "protected_diff",
+                 outcome = if (length(stuck)) "not_reverted" else "reverted",
                  call_id = gate$id, tool = gate$name, during = "gate", paths = paths,
                  counted = counted)
+  if (length(stuck)) {
+    warning(sprintf("%d protected file(s) the test run changed could not be put back, such as '%s'.",
+                    length(stuck), stuck[1L]), call. = FALSE)
+    attr(paths, "stuck") <- stuck
+  }
   if (counted) paths else character(0)
 }
 

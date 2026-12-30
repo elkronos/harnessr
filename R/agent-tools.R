@@ -1233,11 +1233,16 @@ tool_run_tests <- function(args, ctx) {
 #' would otherwise end up in the patch, under the protected tests. A file it
 #' changed or deleted is put back for the same reason. What it did under the
 #' paths `leave` stays, for a caller that judges changes to protected paths.
+#' A folder it closed is opened first, or nothing in it could be put back. One
+#' that could not be read before stays closed: its files are not in `before`,
+#' and the end of the run names it.
 #' @noRd
 ag_exec_tidy <- function(sb, code, leave = character(0)) {
   before <- sb$files()
+  shut <- sandbox_closed_dirs(sb)
   held <- ag_tidy_hold(sb)
   on.exit({
+    sandbox_open_dirs(sb$root, except = shut)
     new <- setdiff(sb$files(), before)
     if (length(new)) {
       # By the names listed: sb$path() refuses a link that leads nowhere or
@@ -1331,13 +1336,35 @@ ag_tidy_undo <- function(sb, held, leave = character(0)) {
     ag_unlink(file.path(sb$root, back), aside = dirname(sb$root))
     if (is.function(sb$mark)) sb$mark(back)
     fresh <- now[now$path %in% ours(setdiff(now$path, held$changed)), , drop = FALSE]
-    if (NROW(fresh)) try_back(fresh$path, sb$restore(fresh))
+    failed <- c(failed, ag_restore_base(sb, fresh))
   }
   if (length(failed)) {
     warning(sprintf("%d file(s) the test run changed could not be put back, such as '%s'.",
                     length(failed), failed[1L]), call. = FALSE)
   }
   invisible(NULL)
+}
+
+#' Put the files in `changes` (from sb$changed()) back as the base has them,
+#' and return the names of those that could not be. When git stops at one, each
+#' is tried on its own with the way to it cleared, so the others still come back.
+#' @noRd
+ag_restore_base <- function(sb, changes) {
+  if (!NROW(changes)) return(character(0))
+  back <- function(rows, clear = FALSE) {
+    tryCatch({
+      if (clear) ag_clear_way(sb, rows$path)
+      sb$restore(rows)
+      TRUE
+    }, error = function(e) FALSE)
+  }
+  if (back(changes)) return(character(0))
+  # The new files first, as in sandbox_restore().
+  changes <- changes[order(changes$status != "A"), , drop = FALSE]
+  done <- vapply(seq_len(nrow(changes)), function(i) {
+    back(changes[i, , drop = FALSE], clear = changes$status[i] != "A")
+  }, NA)
+  changes$path[!done]
 }
 
 #' Write the state `was`, from ag_tidy_state(), at `path`, where nothing is.
@@ -1371,10 +1398,11 @@ ag_clear_way <- function(sb, path) {
 
 #' Put `text` back at `path` after a test run, or nothing when it is NULL. The
 #' run may have left a folder there, or a link that leads out of the workspace,
-#' which sb$write() and sb$remove() refuse.
+#' which sb$write() and sb$remove() refuse, or have closed the file's folder.
 #' @noRd
 ag_put_back <- function(sb, path, text = NULL) {
   f <- file.path(sb$root, path)
+  sandbox_open_way(sb$root, path)
   if (is.null(text) && !is_link(f) && !file.exists(f)) return(invisible(NULL))
   escapes <- tryCatch(is.null(sb$path(path)), ag_path_escape = function(e) TRUE)
   if (escapes || dir.exists(f) || !dir.exists(dirname(f))) ag_clear_way(sb, path)

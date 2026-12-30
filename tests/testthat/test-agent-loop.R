@@ -551,3 +551,78 @@ test_that("a pipe a test run left in the place of a file does not stop the readi
   harnessr:::ag_exec_tidy(sb, for (p in c("R/a.R", "b.txt")) pipe_at(p))
   expect_identical(sb$diff(), before)
 })
+
+# Root may write in every folder, so the next two tests show a closed folder
+# only for another user, and on Windows, which has no such modes, for none.
+test_that("a file a test run changed in a folder it then closed is put back", {
+  close_after <- function(change) {
+    paste("withr::defer({", change, "}, testthat::teardown_env())", "", sep = "\n")
+  }
+  run_with <- function(change) {
+    ag_toy_run(ag_fix_script(), repo = ag_toy_fix_repo(list(
+      "data/log.txt" = "log\n", "tests/testthat/helper-close.R" = close_after(change))))
+  }
+  res <- run_with("cat('x\\n', file = '../../data/log.txt', append = TRUE)\nSys.chmod('../../data', '555')")
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # Under a protected path the change is counted, and the run still has a result.
+  res <- run_with("cat('# x\\n', file = 'test-a.R', append = TRUE)\nSys.chmod('.', '555')")
+  expect_identical(res$status, "failed")
+  expect_gt(res$denials, 0L)
+  expect_no_match(res$patch, "test-a.R", fixed = TRUE)
+})
+
+test_that("a folder a test run closed is opened, and one the model closed stays as it was", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("d/c.txt" = "c\n", "d/in/e.txt" = "e\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  at <- function(...) file.path(sb$root, ...)
+  sb$write("R/a.R", "mine\n")
+  dir.create(at("own"))
+  writeLines("x", at("own", "x.txt"))
+  Sys.chmod(at("own"), "000")
+  shut <- sb$closed_dirs()
+  before <- sb$diff()
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  harnessr:::ag_exec_tidy(sb, harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), {
+    unlink(at("b.txt"), expand = FALSE)
+    dir.create(at("b.txt"))
+    writeLines("x", at("b.txt", "x.txt"))
+    writeLines("x", at("d/in/new.txt"))
+    unlink(at("d/in/e.txt"), expand = FALSE)
+    Sys.chmod(at(c("b.txt", "d/in", "d", "R", "tests/testthat", "tests")), "000")
+  }))
+  expect_identical(sb$closed_dirs(), shut)
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(at("d/in/new.txt")))
+  expect_false(file.exists(at(hidden[2])))
+  # A protected file behind a closed folder of its own name.
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace())
+  harnessr:::ag_exec_tidy(sb, {
+    unlink(at(hidden[1]), expand = FALSE)
+    dir.create(at(hidden[1]))
+    Sys.chmod(at(hidden[1]), "000")
+    Sys.chmod(at("tests/testthat"), "555")
+  }, leave = "tests/")
+  expect_identical(as.character(harnessr:::ag_gate_protect(ctx)), hidden[1])
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a protected file that cannot be put back after a test run counts against the run", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  file <- "tests/testthat/test-a.R"
+  sb$exec <- function(argv, ...) {
+    sb$write(file, "# nothing\n")
+    structure(list(status = "passed", counts = list(passed = 1L, failed = 0L)), class = "hr_command_result")
+  }
+  sb$restore <- function(changes) stop("the disk is full")
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace(), test_argv = "tests", timeout = 60)
+  state <- new.env()
+  state$denials <- 0L
+  expect_warning(run <- harnessr:::ag_gate_tests(ctx, state = state), "could not be put back")
+  expect_true(run$tampered)
+  expect_identical(run$verdict$status, "error")
+  expect_match(run$verdict$detail, "could not be put back", fixed = TRUE)
+  expect_identical(state$denials, 1L)
+})
