@@ -267,3 +267,38 @@ test_that("caps count across the resumes, and only a passing failure starts one"
   expect_identical(denied$status, "denied")
   expect_null(denied$auto_resumes)
 })
+
+# A run stopped after its first step, and a copy of its folder taken in the
+# middle of its resume, as a kill then would leave it.
+killed_resume <- function(env = parent.frame()) {
+  rd <- file.path(withr::local_tempdir(.local_envir = env), "run")
+  left <- file.path(withr::local_tempdir(.local_envir = env), "left")
+  ag_run(ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy"),
+         ag_hook_client(ag_fix_script(), function(n) writeLines("stop", file.path(rd, "STOP"))),
+         hr_config("automated"), model = "mock-model", run_dir = rd)
+  done <- ag_resume(rd, ag_hook_client(ag_fix_script()[2:3], function(n) {
+    if (n != 2L) return(NULL)
+    dir.create(left)
+    file.copy(list.files(rd, full.names = TRUE, all.files = TRUE, no.. = TRUE), left, recursive = TRUE)
+  }))
+  list(done = done, left = left)
+}
+
+test_that("a run killed after a resume is not read by the result from before it", {
+  skip_if_no_agent()
+  k <- killed_resume()
+  expect_identical(ag_result(k$done$run_dir)$status, "passed")
+  expect_identical(jsonlite::fromJSON(file.path(k$left, "result.json"))$status, "stopped")
+  expect_error(ag_result(k$left), "ag_resume", class = "gr_bad_setting")
+  expect_error(ag_report(k$left), class = "gr_bad_setting")
+  audit <- as.data.frame(ag_audit(k$left))
+  expect_identical(audit$kind, "unfinished")
+  expect_true(audit$flag)
+  expect_true(is.na(audit$status))
+  expect_true(is.na(ag_diagnose(k$left)$runs$status))
+  # The folder is a copy: nobody is at work in it, and it can be finished.
+  res <- ag_resume(k$left, hr_script_client(list("Fixed f.")))
+  expect_identical(res$status, "passed")
+  expect_identical(ag_result(k$left)$status, "passed")
+  expect_identical(as.data.frame(ag_audit(k$left))$kind, "run")
+})

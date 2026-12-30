@@ -188,8 +188,10 @@ test_that("a run killed during a later opinion is finished too, a resumed one as
   expect_identical(first$status, "stopped")
   whole <- ag_resume(rd, hr_script_client(ag_fix_script()[2:3]))
   expect_identical(whole$status, "passed")
-  # The folder holds the first segment's "stopped" and a later checkpoint.
-  expect_identical(ag_result(killed)$status, "stopped")
+  # The folder holds the first segment's "stopped" and a later checkpoint, so
+  # that result is not the run's.
+  expect_identical(jsonlite::fromJSON(file.path(killed, "result.json"))$status, "stopped")
+  expect_error(ag_result(killed), "ag_resume", class = "gr_bad_setting")
   res <- ag_resume(killed, fix6_no_client())
   expect_identical(res$status, "passed")
   expect_identical(res$calls, 3L)

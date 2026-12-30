@@ -200,6 +200,12 @@ test_that("an interrupt asks every running agent to stop", {
   expect_message(harnessr:::ag_swarm_halt(dir), "make the same call again")
   expect_true(file.exists(file.path(going, "STOP")))
   expect_false(file.exists(file.path(done, "STOP")))
+  # One that resumed by itself has a result.json from before that.
+  again <- run("again")
+  writeLines('{"status": "error"}', file.path(again, "result.json"))
+  saveRDS(list(segment = 1L), file.path(again, "checkpoint.rds"))
+  suppressMessages(harnessr:::ag_swarm_halt(dir))
+  expect_true(file.exists(file.path(again, "STOP")))
 })
 
 test_that("a worker has this session's options, models, tools and prompt sets", {

@@ -325,7 +325,8 @@ ag_diag_own_requests <- function(steps) {
 #' @noRd
 ag_diag_run <- function(dir) {
   res <- tryCatch(jsonlite::read_json(file.path(dir, "result.json")), error = function(e) list())
-  if (!is.list(res)) res <- list()
+  # A result from before a resume that did not finish says nothing of the run.
+  if (!is.list(res) || ag_result_old(dir, res)) res <- list()
   trace <- ag_diag_trace(dir)
   steps <- trace$steps
   # A field of result.json as one string: NA when it is missing, empty or

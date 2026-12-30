@@ -2215,7 +2215,10 @@ ag_patch_was_applied <- function(repo, patch, said) {
 #' @return An object of class `ag_result`, as [ag_run()] returns, without
 #'   the live trace: `trace` is `NULL`, so read `trace.json` in the folder
 #'   with [hr_trace_read()]. A field that was `NA` in the run's result, such
-#'   as the `failure_kind` of a run that passed, is `NULL` here.
+#'   as the `failure_kind` of a run that passed, is `NULL` here. A run with no
+#'   result yet is an error of class `gr_bad_setting`; so is one that was
+#'   resumed and is going on or was killed, whose `result.json` is from before
+#'   the resume.
 #' @seealso [ag_run()], [ag_report()] for the run's page, [ag_diagnose()] for
 #'   what went wrong in one run or a folder of them
 #' @family agent
@@ -2230,8 +2233,11 @@ ag_patch_was_applied <- function(repo, patch, said) {
 #' back$stop_reason
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
-  if (is.null(res)) {
-    ag_abort(paste0(sprintf("No result.json in '%s'.", run_dir),
+  stale <- ag_result_old(run_dir, res)
+  if (is.null(res) || stale) {
+    ag_abort(paste0(if (stale) {
+                      sprintf("The result.json in '%s' is from before the run was last resumed.", run_dir)
+                    } else sprintf("No result.json in '%s'.", run_dir),
                     if (file.exists(file.path(run_dir, "checkpoint.rds"))) {
                       " The run is going on, or was killed: ag_resume() finishes a killed run."
                     }), "gr_bad_setting")
@@ -2642,6 +2648,16 @@ ag_check_sandbox_args <- function(kind, args) {
 ag_result_stale <- function(result, cp) {
   !is.null(result) && !is.null(cp$segment) &&
     as.integer(cp$segment) > as.integer(result$resumes %ag||% 0L)
+}
+
+#' Whether the result.json of a run folder, read as `result`, is one that a
+#' later resume left behind when it was killed, or has not replaced yet. FALSE
+#' with no checkpoint that can be read.
+#' @noRd
+ag_result_old <- function(run_dir, result) {
+  f <- file.path(run_dir, "checkpoint.rds")
+  if (is.null(result) || !file.exists(f)) return(FALSE)
+  tryCatch(isTRUE(ag_result_stale(result, suppressWarnings(readRDS(f)))), error = function(e) FALSE)
 }
 
 #' The stop reasons of an "error" run that are a verdict, not a failure: the
