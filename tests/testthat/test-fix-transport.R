@@ -872,3 +872,17 @@ test_that("an empty output_text does not hide the text of the output", {
   }
   expect_identical(harnessr:::parse_response(fix_resp(body('"first"')), "responses")$text, "first")
 })
+
+test_that("an empty refusal field is not a refusal", {
+  body <- function(ref) sprintf(
+    '{"choices":[{"message":{"content":"hello","refusal":%s},"finish_reason":"stop"}]}', ref)
+  for (ref in c('""', '"  "', "null")) {
+    r <- harnessr:::parse_response(fix_resp(body(ref)), "chat")
+    expect_true(r$ok, info = ref)
+    expect_identical(r$text, "hello", info = ref)
+  }
+  r <- harnessr:::parse_response(fix_resp(body('"I cannot."')), "chat")
+  expect_false(r$ok)
+  expect_identical(r$finish_reason, "refusal")
+  expect_match(r$error, "I cannot.", fixed = TRUE)
+})

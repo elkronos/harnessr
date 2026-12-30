@@ -1120,7 +1120,7 @@ extract_text <- function(parsed, api) {
     if (is.character(msg)) return(clean(as_chr1(msg)))
     if (is.list(msg)) {
       ref <- fld(msg, "refusal")
-      if (!is.null(ref)) return(repair_utf8(as_chr1(ref)))
+      if (refusal_said(ref)) return(repair_utf8(as_chr1(ref)))
       cont <- fld(msg, "content")
       # Content as an array of typed parts, which several OpenAI-compatible
       # servers send (reasoning models: a "thinking" part, then "text").
@@ -1144,6 +1144,11 @@ extract_text <- function(parsed, api) {
   ""
 }
 
+#' Whether a message's `refusal` field holds a refusal. Some servers send it
+#' with every message, empty when there is none.
+#' @noRd
+refusal_said <- function(ref) nzchar(trimws(repair_utf8(as_chr1(ref, ""))))
+
 #' Whether the response was a model refusal rather than an answer.
 #' @noRd
 is_refusal <- function(parsed) {
@@ -1161,7 +1166,7 @@ is_refusal <- function(parsed) {
   ch <- fld(parsed, "choices")
   if (is.list(ch) && length(ch) && is.list(ch[[1]])) {
     msg <- fld(ch[[1]], "message")
-    if (is.list(msg) && !is.null(fld(msg, "refusal"))) return(TRUE)
+    if (is.list(msg) && refusal_said(fld(msg, "refusal"))) return(TRUE)
     cont <- if (is.list(msg)) fld(msg, "content") else NULL
     if (is.list(cont)) for (cc in cont) {
       if (is.list(cc) && identical(as_chr1(fld(cc, "type")), "refusal")) return(TRUE)
