@@ -182,3 +182,28 @@ test_that("the interface check sees a new function passed by name, and a new ope
   expect_match(stated$specs[[1]]$prompt, "the functions `%plus%`, `newfn()`, `other()`", fixed = TRUE)
   expect_identical(ag_task_set_review(stated, x$repo)$review$unstated, "")
 })
+
+test_that("a review that was not sent says which limit held it back", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  specs <- lapply(c("a", "b"), function(id) utils::modifyList(x$spec, list(id = id)))
+  set <- ag_task_set(specs, "rv")
+  cl <- hr_mock_client(function(messages, params) '{"items": []}')
+  local({
+    old <- hr_options(allowed_models = "other")
+    on.exit(hr_options(old))
+    r <- ag_task_set_review(set, x$repo, client = cl, model = "mock-model")
+    expect_true(r$stopped)
+    expect_match(r$review$review_error, "^not sent: .*mock-model")
+    expect_no_match(r$review$review_error, "cap was reached")
+    out <- paste(capture.output(print(r)), collapse = "\n")
+    expect_match(out, "allowed", fixed = TRUE)
+    expect_no_match(out, "The cap stopped", fixed = TRUE)
+  })
+  # The cap itself is named as before.
+  local_registries()
+  hr_register_model("review-priced", context_window = 100000, max_output = 5000, input_usd = 1, output_usd = 10)
+  r <- ag_task_set_review(set, x$repo, client = cl, model = "review-priced", max_usd = 1e-6)
+  expect_identical(r$review$review_error, rep("not sent: the cap was reached", 2))
+  expect_output(print(r), "The cap stopped the model review before every task was read.", fixed = TRUE)
+})
