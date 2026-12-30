@@ -201,7 +201,7 @@ mask_line_openers <- function(txt) {
 #' in `txt`; sentence_spans() relies on that. Masked: the abbreviations in
 #' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
 #' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
-#' ("U.S.", "U.K."); an initial before a capitalised word ("J. Smith"); and the
+#' ("U.S.", "U.K.", and "a.m." or "b.i.d." before a lower-case word); an initial before a capitalised word ("J. Smith"); and the
 #' stops of list numbers and headings (see mask_line_openers()).
 #'
 #' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
@@ -249,6 +249,17 @@ mask_sentence_stops <- function(txt, word = "study") {
     sub("\u0001$", "\u0002", gsub(".", "\u0001", v, fixed = TRUE))
   })
   txt <- gsub(paste0("\u0002(?=[ \t]+[^[:space:]])", opener), "\u0001", txt, perl = TRUE)
+  txt <- gsub("\u0002", ".", txt, fixed = TRUE)
+  # In lower case ("8 a.m.", "b.i.d.") the last stop ends the sentence unless a
+  # lower-case word goes on with it, a bracket or a citation between or not. The
+  # letter of a list item ("b) Bell left") is no such word.
+  low <- gregexpr("(?<!\\p{L})(?:\\p{Ll}\\.){2,}", txt, perl = TRUE)
+  regmatches(txt, low) <- lapply(regmatches(txt, low), function(v) {
+    sub("\u0001$", "\u0002", gsub(".", "\u0001", v, fixed = TRUE))
+  })
+  txt <- gsub(paste0("\u0002(?=(?:[ \t]+|[ \t]*\r?\n[ \t]*)(?:\\[\\p{Ll}[^\\]\n]*\\][ \t]*)*",
+                     "[(\"'\u201c\u2018]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))"), "\u0001", txt,
+              perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
   # A label ("vitamin C.") keeps its stop: hold it aside while initials are
   # masked.

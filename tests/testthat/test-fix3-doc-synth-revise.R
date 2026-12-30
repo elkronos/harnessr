@@ -297,3 +297,20 @@ test_that("a bullet, a table row and a paragraph are sentences of their own with
   expect_identical(s$sentences$flag, c(NA, NA, "cites no study"))
   expect_identical(s$figures$backed, c(FALSE, FALSE))
 })
+
+test_that("a dotted abbreviation in lower case does not cut its sentence", {
+  split <- harnessr:::split_sentences
+  txt <- c("Doses at 8 a.m. and 8 p.m. were tolerated by 120 people [study 1].",
+           "One group had 300 people b.i.d. for a year [study 2].")
+  expect_identical(split(paste(txt, collapse = " ")), txt)
+  expect_identical(trimws(harnessr:::sentence_spans(paste(txt, collapse = " "))), txt)
+  for (one in c("Given at 8a.m. (local time) in 12 homes.", "Given at 8 p.m.\nand at noon.",
+                "It rose at 8 a.m. [study 1] and fell [study 2].")) {
+    expect_identical(split(one), one)
+  }
+  # It still ends a sentence before a capital.
+  expect_identical(split("It was given at 8 p.m. The trial closed."),
+                   c("It was given at 8 p.m.", "The trial closed."))
+  expect_identical(split("It was given at 8 p.m. [study 1] The trial closed."),
+                   c("It was given at 8 p.m. [study 1]", "The trial closed."))
+})
