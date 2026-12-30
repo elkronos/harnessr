@@ -208,7 +208,7 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' unlink(path)
 hr_scores_read <- function(path, ...) {
   plain_args()
-  dots <- list(...)
+  dots <- plain_values(list(...))
   nms <- names(dots) %||% rep("", length(dots))
   if (length(dots) && !all(nzchar(nms))) {
     scores_setting("Name each argument after `path`, as in hr_scores_read(path, value = \"grade\").")

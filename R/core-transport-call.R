@@ -453,6 +453,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # and a value that is no trace is refused, not ignored.
   check_trace(trace)
   trace_writable(trace)
+  extra <- body_values(extra)
   refuse_repeats(schema, "in `schema`", deep = TRUE)
   refuse_repeats(extra, "in the request's extra fields (`...`)", deep = TRUE)
   messages <- normalise_messages(messages)
@@ -966,9 +967,15 @@ governor_input_tokens <- function(client, req) {
 #' @noRd
 json_token_count <- function(x, model) {
   if (is.null(x) || (is.list(x) && !length(x))) return(0L)
-  json <- jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA, null = "null",
-                           na = "null")
+  json <- part_json(x)
   as.integer(sum(hr_count_tokens(as.character(json), model = model)))
+}
+
+#' A part of a request as JSON, to count its tokens or to hash it.
+#' @noRd
+part_json <- function(x) {
+  if (has_json_integer(x)) return(with_json_integers(x, part_json))
+  jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA, null = "null", na = "null")
 }
 
 #' The tokens of a request's tool definitions, which a provider bills as
@@ -1519,8 +1526,7 @@ sent_params <- function(model, api, base_url, max_output, temperature, effort, s
 #' @noRd
 json_sha256 <- function(x) {
   if (is.null(x) || (is.list(x) && !length(x))) return(NA_character_)
-  json <- jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, digits = NA, null = "null",
-                           na = "null")
+  json <- part_json(x)
   digest::digest(charToRaw(enc2utf8(as.character(json))), algo = "sha256", serialize = FALSE)
 }
 
@@ -1610,7 +1616,7 @@ reasoning_floor <- function() as_num1(hr_options("reasoning_floor"), 2048)
 #' @noRd
 settle_usage <- function(usage, prompt_tokens, text) {
   num <- function(v) {
-    v <- suppressWarnings(as.numeric(v))
+    v <- suppressWarnings(as.numeric(int64_numbers(v)))
     if (length(v) != 1L || is.na(v) || !is.finite(v) || v < 0) NA_integer_ else as.integer(v)
   }
   get <- function(nm) if (is.list(usage)) usage[[nm, exact = TRUE]] else NULL
@@ -1768,6 +1774,7 @@ gr_call_json <- function(client, messages, schema, schema_name = "result",
   send <- function(client, messages, model = NULL, max_output = NULL, temperature = NULL,
                    schema = NULL, schema_name = "result", trace = NULL, label = "call", ...,
                    effort = NULL, draw_index = 0L, closing = FALSE) {
+    plain_args()
     model_call(client, messages, model = model, max_output = max_output,
                temperature = check_temperature(temperature), schema = schema,
                schema_name = schema_name,

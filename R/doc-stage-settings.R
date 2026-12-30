@@ -46,6 +46,7 @@ stage_settings <- function(..., client = NULL, prompts = character(0),
 #' overrode, less the parts recorded elsewhere on the result.
 #' @noRd
 read_stage_settings <- function(rec, dots, client, own = list(), prompts = character(0)) {
+  dots <- whole_values(dots)
   read <- unclass(rec$read)
   read <- read[setdiff(names(read), c("fields", "include", "exclude"))]
   seg <- unclass(rec$segment)

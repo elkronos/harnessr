@@ -834,7 +834,7 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
   if (isTRUE(p$verify)) list(verify = TRUE),
   # Only when not the default, for the same reason.
   nondefault_params(p, .gr_read_schema, .gr_read_late_params),
-  list(...)), class = "gr_read_spec")
+  whole_values(list(...))), class = "gr_read_spec")
   registry_get("reader", spec$reader)   # fail fast on a typo
   # Asked of a reader that answers no question, the check would silently do
   # nothing; say so once, where the spec is made.

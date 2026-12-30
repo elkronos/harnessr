@@ -183,7 +183,7 @@ gr_segment_spec <- function(method = "paragraph", max_tokens = 1200L,
                    parallel = p$parallel),
                  # Only when not the default; see nondefault_params().
                  nondefault_params(p, .gr_segment_schema, .gr_segment_late_params),
-                 list(...)),
+                 whole_values(list(...))),
             class = "gr_segment_spec")
 }
 
@@ -355,6 +355,7 @@ gr_segment <- function(doc, spec = NULL, client = NULL, trace = NULL) {
     gr_warning = rec$record,
     gr_segment_fallback = function(w) said_fallback <<- TRUE)
   if (!inherits(out, "gr_chunks")) gr_abort(sprintf("Segmenter '%s' did not return a gr_chunks object.", spec$method))
+  out <- whole_object(out)
   # Checked after the segmenter has run, so one fallback gives one warning. The
   # built-ins name what they fell back to, and so can a registered segmenter;
   # this generic warning is for one that stays silent. When this was decided

@@ -625,7 +625,7 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
   # an error hr_call() throws) takes the user's turn out again.
   replied <- FALSE
   on.exit(if (!replied) conversation_drop(conv, id), add = TRUE)
-  max_output <- list(...)[["max_output"]]
+  max_output <- plain_values(list(...))[["max_output"]]
   packed <- conversation_pack(conv, max_output)
   # A restart the trigger calls for is made in the request's view first and
   # kept only once the request gets a reply, as masks are.

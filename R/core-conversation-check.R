@@ -234,7 +234,7 @@ hr_dialogue_check <- function(n_facts = 6L, n_lures = 2L, correction = TRUE, req
     gr_abort("`budget_share` must be one number above 0 and at most 1.",
              class = "gr_bad_setting")
   }
-  opts <- dialogue_options(list(...))
+  opts <- dialogue_options(plain_values(list(...)))
   dialogues <- list()
   rows <- list()
   payload <- list()

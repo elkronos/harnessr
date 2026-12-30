@@ -838,3 +838,13 @@ test_that("a tool of another layer gets a whole number above 2^53 as its digits"
   # Text where a whole number is asked for is still refused.
   expect_identical(harnessr:::ag_parse_args('{"id": "1849273645182930947"}', tool, digits = TRUE)$kind, "bad_args")
 })
+
+test_that("a 64-bit integer that a registered tool returns is shown as its value", {
+  local_extra_tool()
+  reg <- harnessr:::ag_state$tools
+  reg$count_lines$fn <- function(args, ctx) as_int64(41)
+  assign("tools", reg, envir = harnessr:::ag_state)
+  ctx <- tool_ctx()
+  ctx$tools <- harnessr:::ag_tool_defs(extra = "count_lines")
+  expect_identical(run_tool(ctx, "count_lines", list(path = "R/a.R"))$text, "41")
+})

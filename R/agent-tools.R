@@ -859,7 +859,7 @@ ag_tool_run <- function(call, ctx) {
                                  else if (failed) "error" else "ok")
   }
   if (!inherits(obs, "ag_observation")) {
-    obs <- ag_observation(paste(ag_plain_numbers(format(obs)), collapse = "\n"))
+    obs <- ag_observation(paste(ag_plain_numbers(format(ag_plain_values(obs))), collapse = "\n"))
   }
   ag_cap_observation(obs, ctx)
 }

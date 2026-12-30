@@ -674,7 +674,7 @@ ellmer_usage <- function(chat, params, txt) {
   pick <- function(pattern) {
     col <- grep(pattern, names(tk), ignore.case = TRUE, value = TRUE)[1]
     if (is.na(col)) return(NA_integer_)
-    v <- suppressWarnings(as.numeric(tk[[col]]))
+    v <- suppressWarnings(as.numeric(int64_numbers(tk[[col]])))
     # A column that is there but holds nothing usable (all NA, or text, which
     # is what an unfamiliar provider's get_tokens() may well give) is UNKNOWN,
     # not zero. `sum(na.rm = TRUE)` returned 0, which is finite, so the NA below

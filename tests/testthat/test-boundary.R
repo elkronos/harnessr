@@ -200,3 +200,119 @@ test_that("the three doors give a 64-bit integer as its value wherever it stands
   expect_identical(f(), c(TRUE, TRUE, TRUE))
   expect_identical(f(as_int64(4)), c(FALSE, TRUE, TRUE))
 })
+
+# plain_args() cannot reach what is given in `...`, so an export with `...`
+# converts it where it reads it. The exports that do not, and why:
+dots_not_read <- strsplit(trimws(paste(
+  # Handed to an export or a helper that converts it: hr_ledger_propose() and
+  # hr_call() to model_call(), those that take a reading's settings to
+  # apply_overrides(), those that start a sandbox to ag_sandbox().
+  "ag_experiment_runner ag_reference_config ag_replay ag_resume ag_run ag_sandbox_size ag_swarm",
+  "ag_swarm_combine ag_task_set_verify answer_document gr_compare gr_extract gr_read_many gr_screen",
+  "gr_step gr_step_retrieve hr_cache_sim_check hr_call hr_context_compare hr_context_replay",
+  "hr_experiment_pilot hr_ledger_propose hr_register hr_scores_agreement",
+  # Steps, agents, fields or text, not numbers, or nothing may be given there.
+  "ag_team gr_check_preview gr_fields hr_chain hr_constraints hr_flow hr_flow_revise hr_flow_route",
+  "hr_flow_split hr_flow_vote hr_judge_admit hr_rubric hr_schema",
+  # Written digit for digit.
+  "as_json")), "[ ]+")[[1]]
+
+test_that("every export that reads data from `...` makes its 64-bit integers ordinary numbers", {
+  ns <- asNamespace("harnessr")
+  with_dots <- Filter(function(f) {
+    f <- get(f, envir = ns)
+    is.function(f) && "..." %in% names(formals(f))
+  }, getNamespaceExports(ns))
+  converts <- function(e) {
+    if (!is.call(e)) return(FALSE)
+    if (is.name(e[[1L]]) && as.character(e[[1L]]) %in% c("plain_values", "whole_values", "ag_plain_values") &&
+        identical(e[[2L]], quote(list(...)))) return(TRUE)
+    any(vapply(as.list(e), function(p) !identical(p, quote(expr = )) && converts(p), NA))
+  }
+  bare <- with_dots[!vapply(with_dots, function(f) converts(body(get(f, envir = ns))), NA)]
+  new <- setdiff(bare, dots_not_read)
+  expect(length(new) == 0L,
+         sprintf("%s takes `...` and does not convert it. Add plain_values(list(...)), or say in `dots_not_read` why not.",
+                 paste(new, collapse = ", ")))
+  expect_identical(setdiff(dots_not_read, bare), character(0))
+})
+
+test_that("64-bit integers given in `...` are read as their values", {
+  expect_equal(unclass(gr_read_spec(own = as_int64(5)))$own, 5)
+  expect_equal(unclass(gr_segment_spec(own = as_int64(5)))$own, 5)
+  tr <- hr_trace()
+  hr_trace_event(tr, "cap", limit = "calls", value = as_int64(12))
+  expect_equal(tr$steps[[1]]$detail$value, 12)
+  store <- hr_store(withr::local_tempdir(), create = TRUE)
+  hr_store_put(store, tr)
+  expect_identical(nrow(hr_store_runs(store, n_steps = as_int64(1))), 1L)
+  path <- withr::local_tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(item_id = 1:3, rater_id = "a", value = 1:3), path, row.names = FALSE)
+  expect_equal(attributes(hr_scores_read(path, scale = as_int64(1:5))),
+               attributes(hr_scores_read(path, scale = 1:5)))
+  got <- NULL
+  local_mocked_bindings(ag_entry = function(...) list(fn = function(repo, ref, dir, ...) {
+    got <<- list(...)
+    structure(list(), class = "ag_sandbox")
+  }), .package = "harnessr")
+  ag_sandbox("repo", cpus = as_int64(2))
+  expect_equal(got, list(cpus = 2))
+})
+
+test_that("64-bit integers a user's function returns are read as their values", {
+  # A tokenizer: a limit on tokens counts what it says.
+  local_registries()
+  old <- hr_options()
+  on.exit(hr_options(old))
+  sent <- 0L
+  cl <- hr_backend_client(function(m, p) {
+    sent <<- sent + 1L
+    list(text = "yes")
+  })
+  hr_set_tokenizer("mine", function(x) as_int64(nchar(x)))
+  expect_identical(hr_count_tokens(strrep("a", 25000)), 25000L)
+  res <- quiet(hr_call(cl, strrep("a ", 12500), trace = hr_trace(governor = hr_governor(max_tokens_total = 3000))))
+  expect_false(res$ok)
+  expect_identical(sent, 0L)
+  hr_options(old)
+  # A handler's token counts.
+  cl <- hr_backend_client(function(m, p) {
+    structure(list(ok = TRUE, text = "hi", usage = list(input = as_int64(25000), output = as_int64(10))),
+              class = "gr_result")
+  })
+  expect_identical(quiet(hr_call(cl, "q"))$usage[c("input", "output")], list(input = 25000L, output = 10L))
+  # Vectors, from a client's embed function and from one given to the call.
+  vectors <- function(as) function(texts, params) matrix(as(c(1, 2, 3, 4)), nrow = 2)
+  embed <- function(texts, params) {
+    v <- as_int64(c(1, 2, 3, 4))
+    dim(v) <- c(2L, 2L)
+    v
+  }
+  from <- function(f) hr_backend_client(function(m, p) "x", embed = f)
+  expect_equal(hr_embed(from(embed), c("a", "b"), cache = FALSE),
+               hr_embed(from(vectors(as.numeric)), c("a", "b"), cache = FALSE))
+  expect_equal(as.numeric(hr_embed(hr_mock_client(), c("a", "b"), embedder = embed)), c(1, 2, 3, 4))
+  # A vote, a bound of a setting, a study weight.
+  votes <- lapply(c(a = 7, b = 7, c = 8), function(v) hr_step("s", function(input, ctx) as_int64(v)))
+  expect_identical(hr_flow_vote(votes, "v")$run("x", list(client = hr_mock_client(), trace = hr_trace()))$answer, "7")
+  s <- hr_schema(hr_param("n", "integer", default = 5L, min = 1, max = function(p) as_int64(10)))
+  expect_identical(hr_validate(s, list(n = 8))$n, 8L)
+  expect_identical(harnessr:::user_study_weights(function(d) as_int64(c(1, 3)), data.frame(study = c("a", "b"))),
+                   c(a = 1, b = 3))
+  # A page an extractor gives and the sizes a segmenter gives.
+  gr_register_extractor("paged", "pgd", function(path, opts) {
+    data.frame(text = c("First page text.", "Second page text."), page = as_int64(c(3, 4)))
+  })
+  path <- withr::local_tempfile(fileext = ".pgd")
+  writeLines("x", path)
+  doc <- quiet(gr_ingest(path))
+  expect_equal(doc$blocks$page, c(3, 4))
+  made <- NULL
+  gr_register_segmenter("sized", function(doc, spec, client, trace) {
+    out <- gr_segment(doc, list(method = "fixed"))
+    made <<- out$chunks$tokens
+    out$chunks$tokens <- as_int64(out$chunks$tokens)
+    out
+  })
+  expect_equal(quiet(gr_segment(doc, list(method = "sized")))$chunks$tokens, made)
+})

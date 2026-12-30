@@ -97,7 +97,7 @@
 #' sb$dispose()
 ag_sandbox <- function(repo, ref = "HEAD", kind = "copy", dir = NULL, ...) {
   entry <- ag_entry("sandboxes", kind, "sandbox")
-  sb <- entry$fn(repo, ref = ref, dir = dir, ...)
+  sb <- do.call(entry$fn, c(list(repo, ref = ref, dir = dir), ag_plain_values(list(...))))
   if (!inherits(sb, "ag_sandbox")) {
     ag_abort(sprintf("Sandbox '%s' did not return an ag_sandbox.", kind), "ag_sandbox_error")
   }

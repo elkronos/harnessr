@@ -144,7 +144,7 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
     if (!own_lexical && is.function(builtin_fn)) lexical$fn <- builtin_fn
     params <- list(client = client, model = model, batch_size = batch_size, cache = cache,
                    trace = trace, embedder = "lexical")
-    vectors <- tryCatch(lexical$fn(texts, params), error = function(e) {
+    vectors <- tryCatch(int64_numbers(lexical$fn(texts, params)), error = function(e) {
       builtin <- hr_state$embed_fallback
       if (!is.function(builtin) || identical(builtin, lexical$fn)) stop(e)
       gr_warn(sprintf(paste0("The embedder registered as \"lexical\" failed (%s). ",
@@ -234,8 +234,8 @@ hr_embed <- function(client, texts, model = NULL, batch_size = 64L, cache = NULL
     }
   }
 
-  m <- tryCatch(emb$fn(texts, list(client = client, model = model, batch_size = batch_size,
-                                   cache = cache, trace = trace, embedder = emb$name)),
+  m <- tryCatch(int64_numbers(emb$fn(texts, list(client = client, model = model, batch_size = batch_size,
+                                                 cache = cache, trace = trace, embedder = emb$name))),
                 error = function(e) e)
   # A missing key is not an embedder failing: falling back to lexical vectors
   # would hide it behind a quality warning, and every later request would fail
@@ -364,7 +364,7 @@ embed_client_batch <- function(client, texts, model, trace, i, n) {
   started <- Sys.time()
   flight <- list2env(list(open = !mock, owed = 0L), parent = emptyenv())
   m <- withCallingHandlers(
-    tryCatch(client$embed_handler(texts, list(model = model)), error = function(e) e),
+    tryCatch(int64_numbers(client$embed_handler(texts, list(model = model))), error = function(e) e),
     interrupt = function(c) embed_interrupted(trace, model, texts, flight, started))
   if (!mock) {
     failed <- inherits(m, "condition")

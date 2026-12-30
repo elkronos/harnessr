@@ -612,7 +612,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     }
     gr_msg(sprintf("Extracting '%s' with the '%s' extractor.",
                    if (url) label else basename(source), ex$name))
-    raw <- withCallingHandlers(ex$fn(path, spec), gr_warning = rec$record)
+    raw <- withCallingHandlers(whole_values(ex$fn(path, spec)), gr_warning = rec$record)
     unread <- attr(raw, "gr_unread_pages", exact = TRUE)
     # How many pages the file has, when the extractor says (extract_pdf does).
     # Read before as_blocks(), which keeps no attributes. Anything but one

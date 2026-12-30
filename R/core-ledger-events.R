@@ -107,7 +107,7 @@ hr_trace_event <- function(trace, type, ...) {
                      paste0("\"", names(.hr_event_fields), "\"", collapse = ", ")),
              class = "gr_bad_setting")
   }
-  fields <- list(...)
+  fields <- plain_values(list(...))
   if (length(fields) && (is.null(names(fields)) || !all(nzchar(names(fields))))) {
     gr_abort("Give every field of an event by name.", class = "gr_bad_setting")
   }

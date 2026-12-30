@@ -83,6 +83,7 @@ gr_read <- function(chunks, question, client, spec = NULL, trace = NULL) {
   if (!inherits(out, "gr_answer")) {
     gr_abort(sprintf("Reader '%s' did not return a gr_answer object.", spec$reader))
   }
+  out <- whole_object(out)
   gr_validate_answer(out)
   out$chunks_prepared <- nrow(chunks$chunks)
   # A read of no chunks looked at nothing: not a clean "not found", whatever

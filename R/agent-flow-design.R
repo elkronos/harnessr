@@ -171,7 +171,7 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
 #' @export
 ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "designed") {
   ag_plain_args()
-  args <- list(...)
+  args <- ag_plain_values(list(...))
   known <- c("about", "shapes", "conditions", "max_agents", "max_steps", "max_times", "max_rounds",
              "fallback", "model")
   if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)) ||

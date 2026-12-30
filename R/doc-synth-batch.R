@@ -1629,7 +1629,7 @@ study_weight <- function(used) {
 #' non-negative number per study, named by study id.
 #' @noRd
 user_study_weights <- function(fn, used) {
-  w <- fn(used)
+  w <- whole_numbers(fn(used))
   if (!is.numeric(w) || length(w) != nrow(used) || anyNA(w) || any(!is.finite(w)) ||
       any(w < 0)) {
     gr_abort(sprintf(paste0("`study_weights` must return one finite, non-negative number per ",

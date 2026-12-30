@@ -217,6 +217,7 @@ seq_between <- function(from, to) {
 #' setting is always reported rather than quietly replaced.
 #' @noRd
 clamp_warn <- function(x, lo, hi, what, integer = TRUE, class = "gr_clamped") {
+  x <- int64_numbers(x)
   out <- clamp(x, lo, hi)
   # Inf or a number past the integer range is NA as an integer: keep it to
   # the largest integer, so the result is a number and the warning names it.
@@ -268,7 +269,7 @@ clamp <- function(x, lo = -Inf, hi = Inf) {
   # `expect_warning(suppressWarnings(...))` never firing: the inner handler is
   # established first and wins.
   force(x)
-  x <- suppressWarnings(as.numeric(x))
+  x <- suppressWarnings(as.numeric(int64_numbers(x)))
   # `||` short-circuits on a scalar, so a length-2 x reached `is.na(x)` and R
   # >= 4.3 stopped with "'length = 2' in coercion to 'logical(1)'": a message
   # naming neither the setting nor the function, from inside hr_budget(), for

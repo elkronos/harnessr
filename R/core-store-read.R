@@ -116,7 +116,7 @@
 hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
   plain_args()
   store <- store_open(store)
-  filters <- list(...)
+  filters <- plain_values(list(...))
   if (length(filters) && (is.null(names(filters)) || !all(nzchar(names(filters))))) {
     gr_abort("Filters in `...` must be named: column = value.", class = "gr_bad_setting")
   }

@@ -425,7 +425,7 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
     if (is.null(x) && p$required) {
       gr_abort(sprintf("`%s` is required.", p$name), class = "gr_bad_setting")
     }
-    v <- if (is.function(p$resolve)) p$resolve(x, p, out) else param_resolve(x, p, out)
+    v <- if (is.function(p$resolve)) plain_values(p$resolve(x, p, out)) else param_resolve(x, p, out)
     if (!isTRUE(loosen) && !is.null(p$tighten_only) && p$name %in% given &&
         param_looser(v, p)) {
       gr_abort(sprintf("`%s` may only be made %s than its default (%s) here.", p$name,
@@ -453,7 +453,7 @@ param_looser <- function(v, p) {
 #' @noRd
 param_resolve <- function(x, p, params) {
   name <- p$name
-  bound <- function(b, d) if (is.null(b)) d else if (is.function(b)) b(params) else b
+  bound <- function(b, d) if (is.null(b)) d else if (is.function(b)) int64_numbers(b(params)) else b
   switch(p$type,
     integer = , number = {
       if (is.factor(x) || (is.logical(x) && any(!is.na(x)))) {

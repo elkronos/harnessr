@@ -105,7 +105,7 @@ hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
   }
   refuse_repeats(list(...), "in `...`")
   kinds <- hr_state$kinds
-  kinds[[name]] <- c(list(name = name), list(...))
+  kinds[[name]] <- c(list(name = name), plain_values(list(...)))
   hr_state$kinds <- kinds
   access <- hr_state$kind_access
   access[[name]] <- list(get = get, set = set, check = check)

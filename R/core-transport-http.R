@@ -271,10 +271,41 @@ merge_body <- function(body, extra) {
 }
 
 #' Whether `v` is a vector that is sent as a JSON array: of any length but one,
-#' which goes as a bare value unless it is in I().
+#' which goes as a bare value unless it is in I(). A matrix is an array of
+#' arrays, which as.list() would flatten, so it is not one.
 #' @noRd
 json_array_vector <- function(v) {
-  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs"))
+  is.atomic(v) && !is.null(v) && is.null(dim(v)) && (length(v) != 1L || inherits(v, "AsIs"))
+}
+
+#' Extra body fields with every 64-bit integer as a number that is sent digit
+#' for digit: an ordinary number, or, where a double would round it, digits of
+#' parse_json_exact()'s own class. Not the text plain_values() gives, which the
+#' provider would get as a string. Done before any field is taken apart: with
+#' 'bit64' not loaded, as.list() and `[` leave the raw bits.
+#' @noRd
+body_values <- function(v, depth = 0L) {
+  if (inherits(v, "integer64")) {
+    asis <- inherits(v, "AsIs")
+    out <- plain_int64(v)
+    if (is.character(out) && is.null(dim(out))) {
+      num <- as.numeric(out)
+      long <- !is.na(out) & sprintf("%.0f", num) != out
+      out <- if (!any(long)) num else {
+        each <- lapply(seq_along(out), function(i) {
+          if (long[i]) structure(out[i], class = "hr_json_integer") else num[i]
+        })
+        if (length(each) == 1L && !asis) return(each[[1L]])
+        each
+      }
+    }
+    return(if (asis) I(out) else out)
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  for (i in which(vapply(unclass(v), function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    v[[i]] <- body_values(v[[i]], depth + 1L)
+  }
+  v
 }
 
 #' @noRd

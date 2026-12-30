@@ -244,7 +244,8 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
                       retry_pause_base = NULL, timeout = NULL, extra_body = list(),
                       headers = NULL, prompt_cache = c("5m", "1h", "none"),
                       cache_marks = c("both", "prefix")) {
-  plain_args()
+  plain_args(skip = "extra_body")
+  extra_body <- body_values(extra_body)
   api <- match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat", "messages"))
   prompt_cache <- match.arg(prompt_cache)
   cache_marks <- match.arg(cache_marks)

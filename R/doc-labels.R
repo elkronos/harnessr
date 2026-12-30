@@ -1169,6 +1169,18 @@ whole_values <- function(v, depth = 0L) {
   parts
 }
 
+#' An object a registered function built, with the 64-bit integers it holds as
+#' ordinary numbers; anything else as whole_values() gives it.
+#' @noRd
+whole_object <- function(x) {
+  if (!is.list(x)) return(whole_values(x))
+  bare <- unclass(x)
+  out <- whole_values(bare)
+  if (identical(out, bare)) return(x)
+  oldClass(out) <- oldClass(x)
+  out
+}
+
 #' The first line of every export of this layer that takes data: the arguments
 #' the caller gave, with their 64-bit integers as ordinary numbers, before `[`
 #' or as.character() can read the bits of one as a tiny fraction. The core has

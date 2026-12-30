@@ -506,7 +506,7 @@ hr_effort_event <- function(trace, event, ...) {
       !is.environment(get0("effort_state", envir = trace, inherits = FALSE))) {
     return(invisible(FALSE))
   }
-  trace_note(trace, "effort.event", c(list(event = event), list(...)))
+  trace_note(trace, "effort.event", c(list(event = event), plain_values(list(...))))
   invisible(TRUE)
 }
 

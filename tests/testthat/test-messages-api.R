@@ -230,3 +230,32 @@ test_that("a whole number no double holds goes from a reply's tool call to the n
   odd <- "{\"a\":\"caf\u00e9 \u4e2d\",\"b\":[9007199254740993,1.5],\"c\":\"\u00e9\"}"
   expect_identical(harnessr:::wire_json(harnessr:::parse_json_exact(odd)), odd)
 })
+
+test_that("64-bit integers in extra body fields are sent as their digits", {
+  st <- local_messages_http(rep("messages-answer.json", 3))
+  sent <- function(...) {
+    hr_call(st$client, "q", ...)
+    harnessr:::messages_json(st$bodies[[length(st$bodies)]])
+  }
+  got <- sent(ids = as_int64(c(50256, 50257)))
+  expect_match(got, "\"ids\":[50256,50257]", fixed = TRUE)
+  got <- sent(ids = I(as_int64(7)), n = as_int64(7))
+  expect_match(got, "\"ids\":[7],\"n\":7", fixed = TRUE)
+  # One no double holds is still a number, not text.
+  got <- sent(id = as_int64("9007199254740993"), ids = as_int64(c("9007199254740993", NA, "5")),
+              deep = list(at = as_int64("1734307200123456")))
+  expect_match(got, paste0("\"id\":9007199254740993,\"ids\":[9007199254740993,null,5],",
+                           "\"deep\":{\"at\":1734307200123456}"), fixed = TRUE)
+  # Added to the client's own, whichever side holds them.
+  body <- function(client, call) {
+    cl <- hr_client("gpt-4o", api_key = "k", api = "chat", extra_body = client)
+    harnessr:::wire_json(harnessr:::merge_body(harnessr:::merge_body(list(), cl$extra_body),
+                                               harnessr:::body_values(call)))
+  }
+  small <- as_int64(c(50256, 50257))
+  big <- as_int64(c("9007199254740993", "3"))
+  expect_identical(body(list(s = c(1, 2)), list(s = small)), "{\"s\":[1,2,50256,50257]}")
+  expect_identical(body(list(s = small), list(s = c(1, 2))), "{\"s\":[50256,50257,1,2]}")
+  expect_identical(body(list(s = big), list(s = big)), "{\"s\":[9007199254740993,3,9007199254740993,3]}")
+  expect_identical(body(list(s = big), list(s = as_int64("9007199254740993"))), "{\"s\":9007199254740993}")
+})
