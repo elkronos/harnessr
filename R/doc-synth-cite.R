@@ -54,6 +54,16 @@
 #' @noRd
 bib_columns <- function(tab, bib = NULL) {
   out <- list()
+  # A misspelt role would leave its column in front of the writing model.
+  bad <- setdiff(if (is.null(names(bib))) rep("", length(bib)) else names(bib),
+                 names(.gr_bib_aliases))
+  if (length(bad)) {
+    gr_abort(sprintf("`bib` names the columns by role (%s), and %s.",
+                     paste(names(.gr_bib_aliases), collapse = ", "),
+                     if (all(nzchar(bad))) paste0("'", bad, "' is not one", collapse = ", ")
+                     else "an entry has no name"),
+             class = "gr_bad_bib")
+  }
   for (role in names(.gr_bib_aliases)) {
     # Membership first: `bib[[role]]` is an error for a role a named character
     # vector does not carry. NULL leaves the role to the conventional names, as

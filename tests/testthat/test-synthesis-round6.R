@@ -611,3 +611,18 @@ test_that("a year or a citation that says it is not reported is no part of a cit
   expect_match(r$text, "A benefit [study 1].", fixed = TRUE)
   expect_identical(r$cite_style, "marker")
 })
+
+test_that("a role that `bib` misspells is an error before any call", {
+  tab <- cbind(r6s_table(), lead = c("Smith, J.", "Lee, K.", "Cho, M.", "Diaz, R."))
+  cl <- r6s_client()
+  for (bib in list(list(author = "lead"), list(authors = "lead", yeer = "nope"), list("lead"),
+                   c(author = "lead"))) {
+    expect_error(quiet(gr_synthesise(tab, outline = c(F = "f"), question = "Q?", client = cl,
+                                     bib = bib)), "citation, authors, year", class = "gr_bad_bib")
+    expect_error(quiet(gr_claims(tab, question = "Q?", client = cl, bib = bib)),
+                 class = "gr_bad_bib")
+  }
+  expect_length(cl$calls(), 0L)
+  expect_identical(harnessr:::bib_columns(tab, list()), list())
+  expect_identical(harnessr:::bib_columns(tab, list(authors = "lead")), list(authors = "lead"))
+})

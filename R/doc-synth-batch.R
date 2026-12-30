@@ -74,7 +74,7 @@
 #'   are not taken for bibliographic ones unless named here. A column found
 #'   this way is withheld from the writing prompts and used for the citations
 #'   and references; give a role as `NA` to keep a column of that name as a
-#'   finding (`bib = list(venue = NA)`). The most
+#'   finding (`bib = list(venue = NA)`). Any other role is an error. The most
 #'   reliable route is a `citation` field asked for during extraction: parsing
 #'   an arbitrary author list is a heuristic, and where it cannot be done
 #'   confidently the run falls back to markers rather than printing a name that
