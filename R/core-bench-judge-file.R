@@ -753,7 +753,9 @@ print.hr_judge_validation_check <- function(x, ...) {
 #'   hash the record names.
 #' @param items A data frame with one row per item and the character columns
 #'   `response` (what the judge grades) and `reference` (the reference
-#'   answer).
+#'   answer). A row where either is missing or blank is refused
+#'   (`gr_bad_setting`) before any request is sent: the judge never sees such
+#'   an item, so it says nothing about the judge.
 #' @param human The human label for each row of `items`: logical (`TRUE`
 #'   where the person judged the response right), or the grades as text or
 #'   numbers on the configuration's scale. `NA` where no person labelled the
@@ -829,6 +831,16 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   if (anyNA(response) || anyNA(reference)) {
     gr_abort("`items` must have a `response` and a `reference` on every row.",
              class = "gr_bad_setting")
+  }
+  # judge_run() refuses blank text too, but only once it comes to that item.
+  for (nm in c("response", "reference")) {
+    blank <- which(!nzchar(trimws(if (nm == "response") response else reference)))
+    if (length(blank)) {
+      gr_abort(sprintf(paste0("The `%s` is blank in %d row(s) of `items` (row %s%s), which the judge cannot ",
+                              "grade. Take them out of `items` and `human`. Nothing was sent."), nm,
+                       length(blank), paste(utils::head(blank, 10L), collapse = ", "),
+                       if (length(blank) > 10L) ", ..." else ""), class = "gr_bad_setting")
+    }
   }
   cfg <- judge_config
   # Settle what the validation after the judge run would refuse, before any

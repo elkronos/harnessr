@@ -331,3 +331,21 @@ test_that("registered_items has an evidence status in the settings table", {
   expect_identical(row$status, "untested")
   expect_match(row$source, "fails closed", fixed = TRUE)
 })
+
+test_that("hr_judge_revalidate refuses blank rows before it sends anything", {
+  cfg <- fjr_config()
+  human <- fjr_items()$response == "Paris"
+  shared <- fjr_record(cfg, human)
+  sent <- 0L
+  client <- hr_mock_client(function(messages, params) {
+    sent <<- sent + 1L
+    fjr_reply(messages)
+  })
+  for (nm in c("response", "reference")) {
+    items <- fjr_items()
+    items[[nm]][c(100, 120)] <- c("", " \n")
+    expect_error(hr_judge_revalidate(shared, cfg, items, human, client),
+                 sprintf("`%s` is blank in 2 row\\(s\\).*100, 120", nm), class = "gr_bad_setting")
+  }
+  expect_identical(sent, 0L)
+})
