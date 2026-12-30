@@ -1034,8 +1034,10 @@ criterion_key <- function(x) {
   x <- gsub("[[:space:]]+", " ", to_utf8(x), perl = TRUE)
   x <- sub("^ *[-*\u2022]+ *", "", x, perl = TRUE)
   q <- "[\"'\u2018\u2019\u201c\u201d]"
-  x <- gsub(sprintf("^ *%s+|%s+ *$", q, q), "", x, perl = TRUE)
-  x <- sub("[.;:,]+ *$", "", x, perl = TRUE)
+  x <- sub(sprintf("^ *%s+", q), "", x, perl = TRUE)
+  # Quotes and closing punctuation in either order: "Not adults." and
+  # "Not adults". name one criterion.
+  x <- sub(sprintf("(?:%s|[.;:, ])+$", q), "", x, perl = TRUE)
   lower_text(trimws(x))
 }
 
