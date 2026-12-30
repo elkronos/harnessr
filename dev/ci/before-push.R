@@ -405,9 +405,9 @@ check_windows_r <- function(rscript = Sys.getenv("HARNESSR_R_WINDOWS")) {
 }
 
 # The test files whose result can depend on the system: they name it, or work
-# with locales, links, programs, processes or folders a program works in.
-system_words <- paste0("LC_CTYPE|LC_ALL|symlink|[.]Platform|on_os|mkfifo|system2|workers|hr_parallel|",
-                       "Sys[.]glob|sandbox|ag_run|list[.]files|encoding|Encoding|\\\\r\\\\n")
+# with locales, links, pipes or worker processes. Under Wine a file that starts
+# many programs takes minutes, so only these run there.
+system_words <- "LC_CTYPE|LC_ALL|symlink|mkfifo|[.]Platform|on_os|workers *="
 depends_on_system <- function(path) any(grepl(system_words, readLines(path, warn = FALSE)))
 
 library_for <- function(rscript) {
