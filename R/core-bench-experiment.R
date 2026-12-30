@@ -227,7 +227,9 @@
 #'   results join a task's tags with one; in a folder that already has an
 #'   experiment it warns instead (class `hr_experiment_tags`).
 #' @param runner A function `(arm, task, seed, run_dir)` that does one run
-#'   and returns a list with at least `correct`.
+#'   and returns a list with at least `correct`. Each single value in it
+#'   becomes a column by its name; one without a name is left out, with a
+#'   warning (class `hr_experiment_unnamed`).
 #' @param dir The experiment's folder, created when missing.
 #' @param seeds The seeds: whole numbers, one run of each arm on each task
 #'   per seed. A seed is passed to the runner and recorded, and it labels a
@@ -443,6 +445,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
+  unnamed <- 0L
   stopped <- "done"
   while (i <= nrow(grid)) {
     n <- min(if (parallel_ok) workers else 1L, nrow(grid) - i + 1L)
@@ -497,6 +500,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                       else paste(format(rec), collapse = " ")),
                                 Sys.time(), absent = NA_real_)
       }
+      if (isTRUE(attr(rec, "unnamed", exact = TRUE))) unnamed <- unnamed + 1L
       exp_append(results, rec)
       if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
@@ -514,6 +518,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   out <- hr_experiment_read(dir)
   not_started <- if (i <= nrow(grid)) grid[seq.int(i, nrow(grid)), , drop = FALSE] else grid[0, ]
   rownames(not_started) <- NULL
+  if (unnamed > 0L) {
+    gr_warn(sprintf(paste("The runner returned a value without a name in %d run(s). It was left out:",
+                          "give each value of the list a name."), unnamed),
+            class = "hr_experiment_unnamed")
+  }
   blind <- !is.null(max_usd) && is.null(run_usd) && unknown > 0L &&
     identical(stopped, "budget")
   if (unknown > 0L) {
@@ -1927,8 +1936,12 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
   rec$spent_usd <- exp_given_usd(res[["spent_usd"]] %||% 0)
-  extra <- keep[setdiff(names(keep), names(rec))]
-  c(rec, extra)
+  # A value without a name has no column to go to; hr_experiment() says so.
+  named <- !is.na(names(keep)) & nzchar(names(keep))
+  extra <- keep[setdiff(names(keep)[named], names(rec))]
+  rec <- c(rec, extra)
+  if (!all(named)) attr(rec, "unnamed") <- TRUE
+  rec
 }
 
 #' A runner's `correct` as TRUE, FALSE or NA, or NULL when it is none of

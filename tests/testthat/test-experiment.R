@@ -841,3 +841,23 @@ test_that("a cost given as text is read alike for a good run and a refused one",
     expect_true(is.na(cost(c(TRUE, TRUE), usd)))
   }
 })
+
+test_that("a runner's value without a name is left out with a warning", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0, note = "x", 7)
+  for (workers in 1:2) {
+    d <- withr::local_tempdir()
+    said <- 0
+    ex <- withCallingHandlers(
+      hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = workers),
+      hr_experiment_unnamed = function(w) {
+        said <<- said + 1
+        invokeRestart("muffleWarning")
+      })
+    expect_equal(said, 1)
+    named <- hr_experiment(list(a = list()), exp_tasks(2), function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = 0, note = "x")
+    }, withr::local_tempdir(), seeds = 1)
+    expect_identical(names(ex), names(named))
+    expect_identical(names(hr_experiment_read(d)), names(named))
+  }
+})
