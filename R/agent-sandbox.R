@@ -261,7 +261,8 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   # tracks although an ignore rule covers it is in the base too, and a
   # change to it shows in the diff.
   ag_git(c("add", "-A", "-f"), git_dir = base, work_tree = ws)
-  ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
+  # The commit may have no files.
+  ag_git(c("commit", "--quiet", "--no-verify", "--allow-empty", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
   sandbox_warn_altered(top, commit, base)
   prep <- list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)

@@ -583,3 +583,16 @@ test_that("a repository with a long path makes a sandbox without a warning", {
   expect_identical(sb$files(), long)
   expect_identical(sb$diff(), "")
 })
+
+test_that("a commit with no files gives an empty workspace", {
+  repo <- harnessr:::ag_toy_repo(list("a.R" = "1\n"))
+  harnessr:::ag_git(c("-C", repo, "rm", "--quiet", "a.R"))
+  harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+                      "-m", "empty"))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), character(0))
+  expect_identical(sb$diff(), "")
+  sb$write("b.R", "2\n")
+  expect_match(sb$diff(), "b.R", fixed = TRUE)
+})
