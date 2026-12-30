@@ -232,7 +232,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     # Two values can clean up to one name ("a/b" and "a:b"): the later arm
     # is told apart by its configuration's hash.
     if (!is.null(arms[[nm]]) && !identical(hr_config_hash(arms[[nm]]), hr_config_hash(cfg))) {
-      nm <- paste0(nm, "-", substr(hr_config_hash(cfg), 1L, 8L))
+      nm <- ag_calibrate_short(paste0(nm, "-", substr(hr_config_hash(cfg), 1L, 8L)))
     }
     arms[[nm]] <- cfg
     settings[[nm]] <- vals
@@ -488,12 +488,21 @@ ag_calibrate_grid <- function(grid) {
 
 #' An arm's name from its settings, usable as a folder name:
 #' "repair.rounds-1__tools.catalog-bash_only". The same in every session, so
-#' a folder's arms are found again whatever its number options are.
+#' a folder's arms are found again whatever its number options are. The hash
+#' in a name that was cut is of the settings as they were written.
 #' @noRd
 ag_calibrate_arm_name <- function(vals) {
   one <- ag_plain_numbers(vapply(vals, function(v) paste(v, collapse = "."), character(1)))
   nm <- paste(sprintf("%s-%s", names(vals), one), collapse = "__")
-  gsub("[^A-Za-z0-9_.-]", "_", nm)
+  ag_calibrate_short(gsub("[^A-Za-z0-9_.-]", "_", nm), nm)
+}
+
+#' A name longer than a file system takes (255 bytes), cut and told apart by a
+#' hash of `text`. A shorter one is left as it is, so its folder still matches.
+#' @noRd
+ag_calibrate_short <- function(nm, text = nm) {
+  if (nchar(nm, "bytes") <= 255L) return(nm)
+  paste0(substr(nm, 1L, 100L), "--", substr(hr_hash(text), 1L, 16L))
 }
 
 #' The settings a configuration sets away from its profile, so a grid row

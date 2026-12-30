@@ -478,3 +478,20 @@ test_that("a runner's field given twice counts once when equal and is an error w
   # A list is not recorded, so a repeat of one says nothing about the run.
   expect_identical(run(list(correct = TRUE, log = list(1), log = list(2)))$status, rep("passed", 3L))
 })
+
+test_that("an arm or task name too long for a folder is refused before any run", {
+  runs <- 0L
+  runner <- function(arm, task, seed, run_dir) {
+    runs <<- runs + 1L
+    list(correct = TRUE)
+  }
+  long <- strrep("a", 256)
+  arms <- stats::setNames(list(list(k = 1), list(k = 2)), c("short", long))
+  tasks <- stats::setNames(list(list(), list()), c("t", long))
+  d <- withr::local_tempdir()
+  expect_error(hr_experiment(arms, list(t = list()), runner, d, seeds = 1L), "arm names.*256",
+               class = "gr_bad_setting")
+  expect_error(hr_experiment(arms[1], tasks, runner, d, seeds = 1L), "task ids.*256",
+               class = "gr_bad_setting")
+  expect_identical(runs, 0L)
+})

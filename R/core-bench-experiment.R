@@ -1490,12 +1490,17 @@ exp_run_usd <- function(run_usd, task) {
   if (length(run_usd) > 1L) unname(run_usd[match(task, names(run_usd))]) else run_usd
 }
 
-#' Names usable as folder names.
+#' Names usable as folder names. A file system takes 255 bytes at most.
 #' @noRd
 exp_check_name <- function(x, what) {
   if (any(x %in% c(".", "..")) || any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
     gr_abort(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what),
              class = "gr_bad_setting")
+  }
+  if (any(nchar(x, "bytes") > 255L)) {
+    long <- x[nchar(x, "bytes") > 255L][1L]
+    gr_abort(sprintf(paste("The %s name folders, so each may have 255 characters at most; '%s...' has %d."),
+                     what, substr(long, 1L, 40L), nchar(long, "bytes")), class = "gr_bad_setting")
   }
   invisible(x)
 }
