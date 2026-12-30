@@ -827,7 +827,8 @@ fp_state <- function(top) {
 #' as fn_fingerprint() follows a helper: two closures from one factory differ.
 #' `visited` and `depth` are those of that walk. A function inside a list
 #' with a class is given by its code alone: such a list is an object with a
-#' state of its own (a client's counters), which changes as it runs.
+#' state of its own (a client's counters), which changes as it runs. An S4
+#' object is given by its slots, in the same way.
 #' Strings and the names of a list's elements go through fp_mark_utf8(), so
 #' they hash alike in every locale. `locale_order = TRUE` leaves strings and
 #' code as they were hashed before (see arm_hash_locale()).
@@ -839,7 +840,14 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
     return(fn_fingerprint(x, values = follow, follow = follow, visited = visited, depth = depth,
                           locale_order = locale_order))
   }
+  # An object of a reference class is an environment here too.
   if (is.environment(x)) return("<environment>")
+  # hr_hash() would write the address of a function in a slot, and what an
+  # environment in one holds, which changes as it is used. Such an object has
+  # a state of its own, as a list with a class has.
+  if (isS4(x)) {
+    return(list(s4 = class(x)[1], slots = lapply(hash_slots(x), fingerprint_value, locale_order = locale_order)))
+  }
   # Before its class comes off below, which drops its time zone.
   if (inherits(x, "POSIXlt") && !isTRUE(locale_order)) return(hash_utc(x))
   if (is.list(x) && length(x)) {

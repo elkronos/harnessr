@@ -178,3 +178,56 @@ test_that("hr_hash() takes a date-time as its instant, whatever the time zone", 
   Sys.setenv(TZ = "America/Chicago")
   expect_identical(task_hash(lt), one)
 })
+
+test_that("an arm or a task that holds an S4 object has one hash in every session and after it has run", {
+  where <- new.env()
+  methods::setClass("HrHashS", methods::representation(f = "function", ref = "environment", n = "numeric"),
+                    where = where)
+  on.exit(methods::removeClass("HrHashS", where = where))
+  # Each call makes a function and an environment with another address, as
+  # another session does.
+  made <- function(n = 1, code = quote(function() p)) {
+    ref <- list2env(list(n = 0))
+    methods::new(methods::getClass("HrHashS", where = where), f = eval(code, list2env(list(p = 1))), ref = ref, n = n)
+  }
+  run <- eval(quote(function(item, client, trace, seed) 1), globalenv())
+  holds <- function(o) eval(quote(function(item, client, trace, seed) o), list2env(list(o = o), parent = globalenv()))
+  hashes <- list(
+    params = function(o) hr_arm("a", run, params = list(o = o))$hash,
+    closure = function(o) hr_arm("a", holds(o))$hash,
+    task = function(o) harnessr:::exp_task_hash(list(id = "a", o = list(o))),
+    other = function(o) harnessr:::exp_arm_hash(list(name = "a", o = list(o))))
+  for (h in hashes) {
+    o <- made()
+    before <- h(o)
+    expect_identical(h(made()), before)
+    o@ref$n <- 1
+    expect_identical(h(o), before)
+    expect_false(identical(h(made(n = 2)), before))
+    expect_false(identical(h(made(code = quote(function() p + 1))), before))
+  }
+  # An environment by itself in a plain list arm, too.
+  e <- new.env()
+  before <- hashes$other(e)
+  e$n <- 1
+  expect_identical(hashes$other(e), before)
+  expect_identical(hashes$other(new.env()), before)
+})
+
+test_that("hr_hash() finds an environment it has read by its address, whatever its class", {
+  one <- new.env()
+  two <- structure(new.env(), class = "HrHashClassed")
+  seen <- new.env()
+  hash_seen <- harnessr:::hash_seen
+  expect_identical(hash_seen(one, seen), NA_integer_)
+  expect_identical(hash_seen(NULL, seen), NA_integer_)
+  harnessr:::hash_see(one, seen)
+  harnessr:::hash_see(two, seen)
+  expect_identical(hash_seen(two, seen), 2L)
+  expect_identical(hash_seen(one, seen), 1L)
+  expect_identical(hash_seen(new.env(), seen), NA_integer_)
+  # Which environment two places share is part of the value.
+  differ(list(one, one), list(one, new.env()))
+  shared <- function(e, f) list(e, f, eval(quote(function() 1), e))
+  expect_identical(hr_hash(shared(one, two)), hr_hash(shared(new.env(), structure(new.env(), class = "HrHashClassed"))))
+})

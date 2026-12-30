@@ -47,9 +47,9 @@ with_plain_numbers <- function(expr) {
 #' Values that differ hash apart. A missing string is not the text `"NA"`, a
 #' double is written in full where 15 digits do not give it back, an empty
 #' vector is not an empty string, and names, dimensions and factor levels all
-#' count, and so do the slots of an S4 object. Each of these is written in a form that no other value can spell,
-#' and a value that needed none of them hashes as it did before, so keys made
-#' by an earlier version are still found. `exact = FALSE` gives the earlier
+#' count, and so do the slots of an S4 object. Each of these is written in a
+#' form that no other value can spell, and a value that needed none of them
+#' hashes as it did before, so keys made by an earlier version are still found. `exact = FALSE` gives the earlier
 #' serialisation, in which those pairs shared a hash: use it only to
 #' recompute a key that was stored before the change.
 #'
@@ -57,12 +57,13 @@ with_plain_numbers <- function(expr) {
 #' and a classed value such as a date goes in as `as.character()` prints it.
 #' A date-time goes in as its instant, in UTC, whatever its time zone or the
 #' session's. An environment goes in by its name when it has one (the global
-#' environment, a package), and otherwise by what it holds; a binding that
-#' would run code to be read, and one that cannot be read, go in as the
-#' name alone. A function goes in with the name of its environment, or its
+#' environment, a package), and otherwise by what it holds, as it is
+#' when hashed. To read that, a promise not yet used (from `delayedAssign()`)
+#' is evaluated; an active binding is not, and goes in as its name alone, as
+#' does a value that cannot be read. A function goes in with the name of its environment, or its
 #' address when that has no name, so that hash holds for one session. An
-#' external pointer goes in as its class alone. Numbers are written the same whatever `options(OutDec)` and
-#' `options(scipen)` are, and text with no declared encoding whose bytes are
+#' external pointer goes in as its class alone. Numbers are written the same
+#' whatever `options(OutDec)` and `options(scipen)` are, and text with no declared encoding whose bytes are
 #' valid UTF-8 is read as UTF-8. The code of a function goes in as
 #' `deparse()` writes it, with its numbers in full, which depends on the
 #' locale when the code holds text that is not ASCII. A call or a formula
@@ -136,6 +137,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     }), use.names = FALSE)))
   }
   if (is.function(x)) {
+    at <- hash_seen(environment(x), seen)
     # as.character() cannot turn a function into text, so every function used
     # to serialise as the bare word "function" and any two hashed alike. A
     # cleaner fixed and registered again under its old name was then served
@@ -145,8 +147,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # named environment (the global one, a package) goes in by name, so a key
     # built from one is the same in every session; any other by identity.
     return(paste0(prefix, "=function:", paste(if (exact) hash_code(x) else deparse(x), collapse = "\n"),
-                  "@", if (is.na(at <- hash_seen(environment(x), seen))) envid(environment(x))
-                       else paste0("\u0003v", at)))
+                  "@", if (is.na(at)) envid(environment(x)) else paste0("\u0003v", at)))
   }
   if (exact && is.language(x) && !is.name(x)) {
     # as.character() writes f(x) and f("x") alike.
@@ -179,8 +180,8 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
 }
 
 #' What a list, or under `exact` an S4 object or an environment, holds, for
-#' hash_parts(): `head`, the line that opens it, `kids`, its elements, and `prefix`, the place of
-#' each. NULL for a value that holds no others. `deep` reads the elements of a
+#' hash_parts(): `head`, the line that opens it, `kids`, its elements, and
+#' `prefix`, the place of each. NULL for a value that holds no others. `deep` reads the elements of a
 #' list without its class: a class whose `[[` gives back the class again (a
 #' package version) would never come to an end.
 #' @noRd
@@ -191,10 +192,10 @@ hash_open <- function(x, prefix, exact, tag, seen, deep = FALSE) {
   }
   if (exact && is.environment(x)) {
     head <- paste0(prefix, "=", class(x)[1], ":")
-    at <- hash_seen(x, seen)
     if (nzchar(environmentName(x))) return(list(head = paste0(head, tag(hash_escape(environmentName(x))))))
+    at <- hash_seen(x, seen)
     if (!is.na(at)) return(list(head = paste0(head, "\u0003v", at)))
-    seen$envs <- c(seen$envs, list(x))
+    hash_see(x, seen)
     return(list(head = paste0(head, "\u0003e"), kids = list(hash_bindings(x)),
                 prefix = paste0(prefix, "/\u0003e")))
   }
@@ -244,15 +245,35 @@ hash_utc <- function(x) {
 }
 
 #' The place of an environment among those read so far, NA for a new one.
+#' They are kept by address, so a value with thousands is read in one pass.
 #' @noRd
 hash_seen <- function(env, seen) {
-  at <- which(vapply(seen$envs, identical, logical(1), env))
-  if (length(at)) at[1L] else NA_integer_
+  if (is.null(env) || !length(seen$envs)) return(NA_integer_)
+  at <- seen$envs[[env_address(env)]]
+  if (is.null(at)) NA_integer_ else at$n
+}
+
+#' Adds an environment to those read. It is kept too, so no later one can be
+#' made at its address meanwhile.
+#' @noRd
+hash_see <- function(env, seen) {
+  if (is.null(seen$envs)) seen$envs <- new.env(parent = emptyenv())
+  assign(env_address(env), list(n = length(seen$envs) + 1L, env = env), envir = seen$envs)
+}
+
+#' The address of an unnamed environment, as a function made in it prints it:
+#' one with a class may print as anything.
+#' @noRd
+env_address <- function(env) {
+  f <- function() NULL
+  environment(f) <- env
+  utils::tail(utils::capture.output(print.default(f)), 1L)
 }
 
 #' What an environment holds, by name in byte order. An active binding is not
-#' read, since that runs its code, and neither is the class definition that
-#' each object of a reference class carries.
+#' read, since that runs its code each time. A promise is: base R cannot tell
+#' one that has been used from one that has not. Not read either is the class
+#' definition that each object of a reference class carries.
 #' @noRd
 hash_bindings <- function(env) {
   nms <- fp_sort(setdiff(ls(env, all.names = TRUE, sorted = FALSE), ".refClassDef"))

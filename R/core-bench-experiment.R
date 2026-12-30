@@ -1297,8 +1297,10 @@ exp_arm_hash <- function(arm) {
 #' its code and the values it reads: hr_hash() writes the address of such an
 #' environment, which is another one in every session. A function of a package
 #' or of the workspace is left as it is, and so is the hash of an arm that
-#' holds no other. What the code of the arm writes (`top`, the whole arm) is no
-#' value of it.
+#' holds no other. An environment is its class alone, since what it holds
+#' changes as the arm runs, and an S4 object is given by its slots as
+#' fingerprint_value() has them. What the code of the arm writes (`top`, the
+#' whole arm) is no value of it.
 #' @noRd
 exp_arm_value <- function(x, top = x) {
   force(top)
@@ -1307,10 +1309,13 @@ exp_arm_value <- function(x, top = x) {
     if (is.null(env) || nzchar(environmentName(env))) return(x)
     return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = fp_visit(top)))
   }
+  if (is.environment(x)) return(sprintf("<environment:%s>", class(x)[1]))
+  if (isS4(x)) return(fingerprint_value(x))
   if (!is.list(x)) return(x)
   cls <- oldClass(x)
   x <- unclass(x)
-  for (i in which(vapply(x, function(v) is.function(v) || is.list(v), logical(1)))) {
+  open <- function(v) is.function(v) || is.list(v) || is.environment(v) || isS4(v)
+  for (i in which(vapply(x, open, logical(1)))) {
     x[[i]] <- exp_arm_value(x[[i]], top)
   }
   class(x) <- cls
