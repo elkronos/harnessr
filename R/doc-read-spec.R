@@ -34,8 +34,8 @@
 #'   at worst. `params` is the [gr_read_spec()]; `input_stats` has `n_chunks`,
 #'   `tokens` (of all chunks), `texts`, `question`, `out_cap` (the largest
 #'   reply cap a request to `params$model` is sent), `embed_api` (whether
-#'   embeddings go to the endpoint at all), and the helpers
-#'   `reply_cap(model, cap)`, `room(system, restate)` and
+#'   embeddings go to the endpoint, or to the client's own embed function, at
+#'   all), and the helpers `reply_cap(model, cap)`, `room(system, restate)` and
 #'   `embed_requests(texts)`. The pre-flight check sums these to refuse a run
 #'   that cannot fit the call cap or spending limit before it starts. `NULL`
 #'   counts one request per chunk and, for a signature whose `select` is

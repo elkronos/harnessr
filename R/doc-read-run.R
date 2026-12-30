@@ -182,10 +182,11 @@ preflight <- function(chunks, spec, trace, client = NULL, question = "",
   n <- nrow(chunks$chunks)
   stats <- read_input_stats(chunks, spec, client, question)
   total <- reader_cost(spec$reader, stats, spec)
-  # Requests to the embeddings endpoint count toward max_calls too (see
-  # embed_api()). Left out, a cap too small for them passed this check, and
-  # the run stopped part way: its embeddings refused, a lexical fallback in
-  # their place, and the answer never asked for.
+  # Requests to the embeddings endpoint, and calls of a client's own embed
+  # function, count toward max_calls too (see embed_api() and embed_client()).
+  # Left out, a cap too small for them passed this check, and the run stopped
+  # part way: its embeddings refused, a lexical fallback in their place, and
+  # the answer never asked for.
   embed_calls <- as.integer(total$embed_max)
   est_calls <- as.integer(total$calls + total$embed_max)
   # Never below the expected count: a worst case under the estimate is not one.
@@ -409,15 +410,16 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
 #'   tokens can get from `model` (its own output limit, when smaller).
 #' - `room(system, restate)`: the prompt tokens a request with that system
 #'   prompt has for its excerpts at `max_answer_tokens`, NA when not known.
-#' - `embed_requests(texts)`: the requests to the embeddings endpoint that
-#'   embedding `texts` takes. It counts a text once across the readers of one
-#'   run, as the session's embedding cache does, so call it once per text set.
-#'   `embed_api` says whether embeddings go to the endpoint at all; when they
-#'   do not, `embed_requests()` always says 0.
+#' - `embed_requests(texts)`: the requests to the embeddings endpoint, or
+#'   calls of the client's own embed function, that embedding `texts` takes. It
+#'   counts a text once across the readers of one run, as the session's
+#'   embedding cache does, so call it once per text set.
+#'   `embed_api` says whether embeddings are such requests at all; when they
+#'   are not, `embed_requests()` always says 0.
 #' @noRd
 read_input_stats <- function(chunks, spec, client, question) {
   quiet_model <- function(expr) suppressWarnings(expr, classes = "gr_unknown_model")
-  counter <- embed_counter(client)
+  counter <- embed_counter(client, spec[["embedder", exact = TRUE]])
   reply_cap <- function(m, cap) {
     mo <- tryCatch(as.numeric(quiet_model(hr_model_info(m))$max_output),
                    error = function(e) NA_real_)
@@ -477,34 +479,44 @@ default_reader_cost <- function(signature) {
   }
 }
 
-#' A counter of requests to the embeddings endpoint, for read_input_stats().
+#' A counter of embedding requests, for read_input_stats().
 #'
-#' Only the built-in "api" embedder sends requests: a client's own embed
-#' function, a registered one such as "lexical", and a backend or replay
-#' client (which hr_embed() moves to lexical vectors) send none, and there is
-#' then no counter (NULL). A text in the session's embedding cache is not
+#' The built-in "api" embedder sends requests, and each batch given to a
+#' client's own embed function is counted as one. A mock's function, a
+#' registered embedder such as "lexical", and a replay client or a backend
+#' client with no embed function (which hr_embed() moves to lexical vectors)
+#' send none, and there is then no counter (NULL). `embedder` is the one the
+#' read names, if it names one. A text in the session's embedding cache is not
 #' sent again, and with the cache on a reader finds what an earlier ensemble
 #' member embedded there. 64 texts to a request, hr_embed()'s default.
 #' @noRd
-embed_counter <- function(client) {
-  if (!inherits(client, "gr_client")) return(NULL)
-  emb <- tryCatch(resolve_embedder(client), error = function(e) NULL)
-  if (is.null(emb) || !identical(emb$fn, embed_api) || inherits(client, "gr_replay_client") ||
-      as_chr1(client[["api", exact = TRUE]], "") %in% c("backend", "replay")) {
+embed_counter <- function(client, embedder = NULL) {
+  if (!inherits(client, "gr_client") || inherits(client, "gr_replay_client")) return(NULL)
+  emb <- tryCatch(if (is.null(embedder)) resolve_embedder(client)
+                  else registry_get("embedder", as_chr1(embedder)), error = function(e) NULL)
+  if (is.null(emb)) return(NULL)
+  # resolve_embedder() gives no `fn` for the client's own function.
+  own <- is.null(emb$fn)
+  if (own && inherits(client, "gr_mock_client")) return(NULL)
+  if (!own && (!identical(emb$fn, embed_api) ||
+               as_chr1(client[["api", exact = TRUE]], "") %in% c("backend", "replay"))) {
     return(NULL)
   }
   cache <- isTRUE(hr_options("cache_embeddings"))
   model <- as_chr1(client[["embedding_model", exact = TRUE]], "")
-  # The key embed_api() files a vector under. Should the two drift apart, a
-  # cached text is counted as sent, which can refuse a run near the cap but
-  # never lets one start that the cap stops part way.
-  endpoint <- paste0(as_chr1(client[["base_url", exact = TRUE]], "?"), "|",
-                     as_chr1(client[[".client_id", exact = TRUE]], "<url-addressed>"))
+  # The key embed_api() or embed_client() files a vector under. Should the two
+  # drift apart, a cached text is counted as sent, which can refuse a run near
+  # the cap but never lets one start that the cap stops part way.
+  endpoint <- if (own) client else
+    paste0(as_chr1(client[["base_url", exact = TRUE]], "?"), "|",
+           as_chr1(client[[".client_id", exact = TRUE]], "<url-addressed>"))
   earlier <- character(0)
   function(x) {
     if (cache && length(x)) {
-      keys <- vapply(x, function(t) embed_cache_key("api", model, t, endpoint), character(1),
-                     USE.NAMES = FALSE)
+      keys <- vapply(x, function(t) embed_cache_key(if (own) "client" else "api", model, t,
+                                                    endpoint), character(1), USE.NAMES = FALSE)
+      # No keys: this client's vectors are not kept.
+      if (anyNA(keys)) return(as.integer(ceiling(length(x) / 64)))
       held <- vapply(keys, function(k) !is.null(hr_state$embed_cache[[k]]), logical(1),
                      USE.NAMES = FALSE)
       x <- x[!held & !keys %in% earlier]

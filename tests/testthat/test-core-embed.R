@@ -142,3 +142,22 @@ test_that("a client's own embed function is called in batches and its vectors ar
                  "request 3 of 3", class = "gr_embed_fallback")
   expect_identical(capped$calls, 2L)
 })
+
+test_that("a client whose embed function was replaced gets the new function's vectors", {
+  calls <- 0L
+  cl <- hr_backend_client(function(m, p) "x", embed = function(texts, params) {
+    matrix(1, nrow = length(texts), ncol = 2)
+  })
+  expect_equal(hr_embed(cl, "a")[1, ], c(1, 1))
+  first <- cl$embed_handler
+  cl$embed_handler <- function(texts, params) {
+    calls <<- calls + 1L
+    matrix(7, nrow = length(texts), ncol = 2)
+  }
+  expect_equal(hr_embed(cl, "a")[1, ], c(7, 7))
+  expect_equal(hr_embed(cl, c("a", "b"))[2, ], c(7, 7))
+  expect_identical(calls, 2L)
+  # Nothing of the new function was kept under the first one's name.
+  cl$embed_handler <- first
+  expect_equal(hr_embed(cl, c("a", "b"))[2, ], c(1, 1))
+})

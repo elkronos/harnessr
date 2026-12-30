@@ -532,7 +532,8 @@ param_as_given <- function(x, p, params) x
 #'   `input_stats$out_cap`, the largest reply cap the run's model is sent. A
 #'   module whose replies can exceed that states its own bound here, and the
 #'   check uses the larger of the two.
-#' @param embed_max Requests to the embeddings endpoint.
+#' @param embed_max Requests to the embeddings endpoint, or calls of the
+#'   client's own embed function.
 #' @param sends Input every run must send, as a list of `list(tokens =,
 #'   model =)`: a reader that sends every chunk sends at least their tokens
 #'   to the model that reads them. The pre-flight check prices it to refuse,

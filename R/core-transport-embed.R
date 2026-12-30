@@ -27,7 +27,8 @@
 #' @param batch_size Texts per request, or per call of a client's own embed
 #'   function. An [hr_mock_client()]'s function gets every text in one call.
 #' @param cache Use the session embedding cache. The vectors of a client's own
-#'   embed function are kept for that client object; a mock's are not kept.
+#'   embed function are kept for that client object, while it has the function
+#'   it was made with; a mock's are not kept.
 #' @param trace Optional trace. With the built-in `"api"` embedder, each
 #'   request to the embeddings endpoint is checked against `max_calls` and
 #'   `max_cost_usd` (see [hr_options()]) before it is sent and recorded in the
@@ -306,15 +307,15 @@ embed_client <- function(texts, params) {
   client <- params$client
   model <- params$model
   mock <- inherits(client, "gr_mock_client")
-  # Vectors are kept per client object: two clients with one `id` can carry
-  # different embed functions, and their vectors must not mix.
-  own <- as_chr1(client[[".embed_id", exact = TRUE]], "")
-  cache <- isTRUE(params$cache) && !mock && nzchar(own)
+  cache <- isTRUE(params$cache) && !mock
   out <- vector("list", length(texts))
   todo <- seq_along(texts)
   if (cache) {
-    keys <- vapply(texts, function(t) embed_cache_key("client", model, t, own),
+    keys <- vapply(texts, function(t) embed_cache_key("client", model, t, client),
                    character(1), USE.NAMES = FALSE)
+    cache <- !anyNA(keys)
+  }
+  if (cache) {
     out <- embed_cache_get(keys)
     todo <- which(vapply(out, is.null, logical(1)))
   }
@@ -772,6 +773,15 @@ embed_cap_message <- function(refusal, i, n) {
 #' them means nothing at all.
 #' @noRd
 embed_cache_key <- function(embedder, model, text, endpoint = "") {
+  # A client with its own embed function has no endpoint. Its vectors are filed
+  # under the id made with that function: two clients with one `id` can carry
+  # different functions, and a client is a plain list, so the function can be
+  # replaced. NA (nothing to file them under) once it was, or without an id.
+  if (is.list(endpoint)) {
+    own <- endpoint[[".embed_own", exact = TRUE]]
+    if (is.null(own) || !identical(own$fn, endpoint$embed_handler)) return(NA_character_)
+    endpoint <- own$id
+  }
   # The endpoint, because `embedder` is the literal "api" for every
   # URL-addressed client: two clients with different `base_url` and the same
   # model id shared one entry, and the second one's vectors were the first

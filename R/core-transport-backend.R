@@ -114,10 +114,11 @@ hr_backend_client <- function(handler, embed = NULL, model = "backend-model",
     # previous release, and the only reliable defence is not to create a name
     # that is a prefix of another.
     .client_id = as_chr1(id %||% gr_new_id("backend")),
-    # What the session's embedding cache files this client's vectors under. Not
-    # `id`: that names what answers a prompt, and two clients with one id (two
-    # ellmer clients of one chat) can carry different embed functions.
-    .embed_id = if (!is.null(embed)) gr_new_id("embed"),
+    # What the session's embedding cache files this client's vectors under, and
+    # the function it stands for (see embed_cache_key()). Not `id`: that names
+    # what answers a prompt, and two clients with one id (two ellmer clients of
+    # one chat) can carry different embed functions.
+    .embed_own = if (!is.null(embed)) list(fn = embed, id = gr_new_id("embed")),
     handler = handler, embed_handler = embed, .log = log,
     calls  = function() log$calls,
     embeds = function() log$embeds,
