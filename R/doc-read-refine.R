@@ -6,6 +6,18 @@
 # against each subsequent chunk. Order matters, cannot be parallelised, and it
 # is the only strategy where late evidence can overturn an early conclusion.
 # ---------------------------------------------------------------------------
+
+#' What the revision and ledger prompts gain under `cite = TRUE`. The first
+#' draft's prompt asks for citations itself (answer_system()).
+#' @noRd
+.gr_refine_cite <- list(
+  draft = paste0(
+    " Cite the excerpt behind every claim you add with its bracketed id, e.g. [chunk 3], and ",
+    "keep the citations the draft already has on the claims you keep."),
+  ledger = paste0(
+    " End every finding you add or replace with the bracketed id of the excerpt behind it, ",
+    "e.g. [chunk 3], and keep the ids of a finding you replace where they still support it."))
+
 #' @noRd
 read_refine <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
@@ -25,10 +37,11 @@ read_refine <- function(chunks, question, client, spec, trace) {
   # the first chunk, refine_system for every revision after it), so budget
   # against the longer of the two rather than whichever is named here.
   # Both with the premise rule when the spec checks it, since both carry it.
-  refine_system <- refine_system_prompt(spec$premise)
+  refine_system <- refine_system_prompt(spec$premise, spec$cite)
   overhead <- max(prompt_overhead(question, refine_system, spec$restate),
                   prompt_overhead(question, answer_system(spec$cite, spec$premise), spec$restate),
-                  if (is_ledger) prompt_overhead(question, ledger_system_prompt(spec$premise),
+                  if (is_ledger) prompt_overhead(question,
+                                                 ledger_system_prompt(spec$premise, spec$cite),
                                                  "never"))
   bud <- hr_budget(spec$model, reserve_output = spec$max_answer_tokens, overhead = overhead)
   p <- progress_start(nrow(d), "chunk", trace)
@@ -107,7 +120,7 @@ read_refine <- function(chunks, question, client, spec, trace) {
                 else if (is.null(draft)) 0L else hr_count_tokens(draft)
     from <- length(trace$steps)
     msgs <- if (is_ledger) {
-      ledger_messages(question, ledger, excerpt, spec$premise)
+      ledger_messages(question, ledger, excerpt, spec$premise, spec$cite)
     } else if (is.null(draft)) {
       answer_messages(question, excerpt, cite = spec$cite, restate = restate_how(spec),
                       premise = spec$premise)
@@ -204,7 +217,9 @@ read_refine <- function(chunks, question, client, spec, trace) {
                             tokens_truncated = dropped,
                             ledger_items = if (is_ledger) length(ledger),
                             ledger_unparsed_lines = if (is_ledger) unparsed,
-                            ledger_ignored_edits = if (is_ledger) ignored), answer_failed),
+                            ledger_ignored_edits = if (is_ledger) ignored),
+                       if (is_ledger && isTRUE(fin$cite_dropped)) list(cite_dropped = TRUE),
+                       answer_failed),
              premise = out$premise)
 }
 
@@ -218,11 +233,12 @@ read_refine <- function(chunks, question, client, spec, trace) {
 # replaced rather than annotated. One last request answers from the list.
 # ---------------------------------------------------------------------------
 
-#' The system prompt of a ledger edit, with the premise rule when asked.
+#' The system prompt of a ledger edit, with the citation rule and the premise
+#' rule when asked.
 #' @noRd
-ledger_system_prompt <- function(premise = FALSE) {
-  base <- .gr_prompts$refine_ledger_system
-  if (isTRUE(premise)) paste0(base, .gr_premise_prompts$ledger) else base
+ledger_system_prompt <- function(premise = FALSE, cite = FALSE) {
+  paste0(.gr_prompts$refine_ledger_system, if (isTRUE(cite)) .gr_refine_cite$ledger,
+         if (isTRUE(premise)) .gr_premise_prompts$ledger)
 }
 
 #' A ledger as the numbered list a request carries.
@@ -251,9 +267,9 @@ ledger_whole <- function(ledger, text) {
 
 #' The messages of one ledger edit.
 #' @noRd
-ledger_messages <- function(question, ledger, excerpt, premise = FALSE) {
+ledger_messages <- function(question, ledger, excerpt, premise = FALSE, cite = FALSE) {
   list(
-    list(role = "system", content = ledger_system_prompt(premise)),
+    list(role = "system", content = ledger_system_prompt(premise, cite)),
     list(role = "user", content = paste0("Question: ", question)),
     list(role = "user", content = paste0("<ledger>\n",
                                          if (length(ledger)) ledger_text(ledger) else "(empty)",
@@ -410,14 +426,19 @@ ledger_apply <- function(ledger, reply) ledger_edits(ledger, reply)$ledger
 #' @noRd
 ledger_answer <- function(ledger, question, client, spec, trace) {
   if (!length(ledger)) return(list(text = .NOT_FOUND))
-  res <- hr_call(client, answer_messages(question, ledger_text(ledger), label = "Findings",
-                                         restate = restate_how(spec), premise = spec$premise),
+  # Asked for only when a finding carries a chunk id: with none, the model
+  # could only invent them (see skim).
+  cite <- isTRUE(spec$cite) && length(cited_chunks(ledger_text(ledger))) > 0L
+  cite_dropped <- isTRUE(spec$cite) && !cite
+  res <- hr_call(client, answer_messages(question, ledger_text(ledger), cite = cite,
+                                         label = "Findings", restate = restate_how(spec),
+                                         premise = spec$premise),
                  model = spec$model, max_output = spec$max_answer_tokens,
                  temperature = spec$temperature, trace = trace, label = "refine.answer",
                  effort = spec$effort, closing = TRUE)
   if (is_refused(res) || !usable_text(res)) {
     return(list(text = paste(ledger, collapse = "\n"), joined = TRUE, failed = !is_refused(res),
-                error = unanswered_note(res)))
+                error = unanswered_note(res), cite_dropped = cite_dropped))
   }
-  list(text = res$text, cut = reply_partial(res))
+  list(text = res$text, cut = reply_partial(res), cite_dropped = cite_dropped)
 }

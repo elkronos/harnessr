@@ -105,11 +105,12 @@ merge_system_prompt <- function(premise = FALSE) {
   else .gr_prompts$merge_system
 }
 
-#' refine's revision prompt, with the premise rule when the spec checks it.
+#' refine's revision prompt, with the citation rule when the spec asks for
+#' citations and the premise rule when it checks the premise.
 #' @noRd
-refine_system_prompt <- function(premise = FALSE) {
-  if (isTRUE(premise)) paste0(.gr_prompts$refine_system, .gr_premise_prompts$refine)
-  else .gr_prompts$refine_system
+refine_system_prompt <- function(premise = FALSE, cite = FALSE) {
+  paste0(.gr_prompts$refine_system, if (isTRUE(cite)) .gr_refine_cite$draft,
+         if (isTRUE(premise)) .gr_premise_prompts$refine)
 }
 
 #' The sentinel opening a reply: decoration (.gr_reply_decoration), an

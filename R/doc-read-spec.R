@@ -276,8 +276,11 @@ gr_reader_signature <- function(reader) {
 #'   evidence has to be consolidated to fit and no `[chunk N]` label survives
 #'   the consolidation, citations are not asked for either
 #'   (`notes$cite_dropped = TRUE`); when some survive, a citation is checked
-#'   against those. `agentic` always asks for citations, whatever `cite` says:
-#'   its evidence is the chunks the answer cites.
+#'   against those. `refine` with `refine_state = "ledger"` asks for a chunk
+#'   id on each finding, and its last request asks for citations only when a
+#'   finding has one (`notes$cite_dropped = TRUE` when none has). `agentic`
+#'   always asks for citations, whatever `cite` says: its evidence is the
+#'   chunks the answer cites.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
 #'   stages. The `skim` reader uses `skim_model` to extract evidence,
 #'   `rerank` uses it to score relevance and `preview` uses it to skim.

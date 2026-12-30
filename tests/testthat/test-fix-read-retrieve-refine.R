@@ -315,3 +315,34 @@ test_that("the fusion and restate help say what the code does", {
   expect_no_match(txt, "over the two rankings", fixed = TRUE)
   expect_match(txt, "only when it shares a word with the query", fixed = TRUE)
 })
+
+test_that("refine asks for citations in every request that writes the answer or a finding", {
+  ch <- frr_chunks(c("Revenue was 45.2 million.", "Costs were 30 million.", "Staff numbered 90."))
+  systems <- function(...) {
+    cl <- hr_mock_client(function(messages, params) {
+      if (grepl("numbered ledger", messages[[1]]$content, fixed = TRUE)) "ADD: A finding [chunk 1]."
+      else "Revenue was 45.2 million [chunk 1]."
+    })
+    quiet(gr_read(ch, "What were the figures?", cl, gr_read_spec("refine", ...)))
+    vapply(cl$calls(), function(k) k$messages[[1]]$content, character(1))
+  }
+  draft <- systems(cite = TRUE)
+  expect_length(draft, 3L)
+  expect_true(all(grepl("[chunk", draft, fixed = TRUE)))
+  led <- systems(cite = TRUE, refine_state = "ledger")
+  expect_length(led, 4L)
+  expect_true(all(grepl("[chunk", led, fixed = TRUE)))
+  # Findings without an id give the last request nothing to cite.
+  bare <- hr_mock_client(function(messages, params) {
+    if (grepl("numbered ledger", messages[[1]]$content, fixed = TRUE)) "ADD: A finding." else "Yes."
+  })
+  a <- quiet(gr_read(ch, "What were the figures?", bare,
+                     gr_read_spec("refine", cite = TRUE, refine_state = "ledger")))
+  expect_true(a$notes$cite_dropped)
+  expect_false(grepl("[chunk", bare$calls()[[4]]$messages[[1]]$content, fixed = TRUE))
+  # Not asked: the prompts are byte for byte the ones they were.
+  pr <- harnessr:::.gr_prompts
+  expect_identical(systems(), c(pr$answer_system, pr$refine_system, pr$refine_system))
+  expect_identical(systems(refine_state = "ledger"),
+                   c(rep(pr$refine_ledger_system, 3L), pr$answer_system))
+})
