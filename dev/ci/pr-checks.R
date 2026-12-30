@@ -109,11 +109,22 @@ code_only <- function(x) {
   sub("#.*$", "", x)
 }
 
-# Lines in `x` whose code matches `pattern` and that do not appear, whitespace
-# aside, in `y`. The lines are returned as written, for the report.
+# Which of the lines `x` have no line of their own in `y`, whitespace aside:
+# each line in `y` cancels one like it in `x`, not every copy.
+unpaired <- function(x, y) {
+  numbered <- function(k) {
+    k <- squish(k)
+    paste(stats::ave(seq_along(k), k, FUN = seq_along), k)
+  }
+  if (!length(x) || !length(y)) return(rep(TRUE, length(x)))
+  !numbered(x) %in% numbered(y)
+}
+
+# Lines in `x` whose code matches `pattern` and that are not matched by one of
+# their own in `y`. The lines are returned as written, for the report.
 unmatched <- function(x, y, pattern) {
   x <- x[grepl(pattern, code_only(x), perl = TRUE)]
-  x[!squish(x) %in% squish(y)]
+  x[unpaired(x, y)]
 }
 
 report <- function(title, lines) {
@@ -132,7 +143,7 @@ shrink_only <- c("tests/testthat/fixtures/boundary/allowed.csv",
 # row is the same before and after, so it counts only when the list is new.
 shrink_only_added <- function(added, removed) {
   added <- added[nzchar(trimws(added))]
-  added[!squish(added) %in% squish(removed)]
+  added[unpaired(added, removed)]
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a

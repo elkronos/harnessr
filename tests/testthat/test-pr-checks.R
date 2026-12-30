@@ -298,3 +298,17 @@ test_that("dash-allowed.csv is shrink-only and each row is a line in the source"
   for (r in rows) expect_true(pc$squish(r) %in% src, label = r)
   expect_false(anyDuplicated(rows) > 0L)
 })
+
+test_that("one line cancels one like it, not every copy", {
+  pc <- pr_checks()
+  re <- "expect_true"
+  ok <- "  expect_true(ok)"
+  expect_identical(pc$unmatched(rep(ok, 5L), "expect_true(ok)", re), rep(ok, 4L))
+  # A test moved unchanged loses nothing.
+  expect_identical(pc$unmatched(rep(ok, 3L), c("x <- 1", rep(ok, 3L)), re), character(0))
+  expect_identical(pc$unmatched(character(0), ok, re), character(0))
+  expect_identical(pc$unmatched(ok, character(0), re), ok)
+  expect_identical(pc$shrink_only_added(c("a", "b", "a"), c("a", "b")), "a")
+  expect_identical(pc$shrink_only_added(c("a", "a"), c("a", "a")), character(0))
+  expect_identical(pc$shrink_only_added(character(0), "a"), character(0))
+})
