@@ -487,7 +487,7 @@ test_that("a step that finished beside one whose process died is saved, and not 
   dir <- withr::local_tempdir()
   log <- file.path(withr::local_tempdir(), "ran.txt")
   one <- function(name) hr_node(hr_step(name, function(input, ctx) {
-    cat(ctx$step, "\n", file = log, append = TRUE)
+    cat(paste0(ctx$step, "\n"), file = log, append = TRUE)
     paste(input, ctx$step)
   }), after = character(0))
   flow <- hr_flow(good = one("good"), bad = one("bad"),

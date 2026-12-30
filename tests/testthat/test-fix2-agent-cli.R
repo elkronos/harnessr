@@ -71,6 +71,6 @@ test_that("a Windows network path in a run file is absolute", {
   expect_identical(repo_of(share), share)
   expect_identical(repo_of("//server/share/proj"), "//server/share/proj")
   # A name inside the run file's folder stays relative to it.
-  expect_identical(repo_of("proj"), file.path(dirname(normalizePath(file.path(dir, "run.json"),
+  expect_identical(repo_of("proj"), file.path(dirname(normalizePath(file.path(dir, "run.json"), # checked: made alike
                                                                     mustWork = FALSE)), "proj"))
 })

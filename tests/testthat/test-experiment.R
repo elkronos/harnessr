@@ -836,7 +836,7 @@ test_that("a worker's record gets its name only once it is whole", {
   # The workers note the name each record is saved under.
   setup <- eval(bquote(function() {
     suppressMessages(trace("saveRDS", where = baseenv(), print = FALSE, tracer = quote(
-      cat(basename(file), "\n", file = .(normalizePath(log, "/", FALSE)), append = TRUE))))
+      cat(paste0(basename(file), "\n"), file = .(normalizePath(log, "/", FALSE)), append = TRUE))))
   }))
   runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
   d <- withr::local_tempdir()

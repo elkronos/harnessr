@@ -119,6 +119,7 @@ are what has been seen so far.
 For each cause, ask of the diff: does anything here do this in another way? The
 script cannot answer that.
 
+The test runs start only when every quick check has passed.
 A test run that passed is kept in `.git/before-push-tests` and not made again while
 the package, the helpers, the fixtures and the test file are the same, so a second
 try after a small fix is short.

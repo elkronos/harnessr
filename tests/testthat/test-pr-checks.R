@@ -361,6 +361,8 @@ test_that("a branch that changes every rule test has them all run", {
   others <- "tests/testthat/test-other.R"
   jobs <- NULL
   bp$bare_library <- function() "bare"
+  none <- withr::local_tempfile()
+  bp$passed_store <- function() none
   bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, FUN)
   bp$run_one <- function(path, condition, bare) {
     jobs <<- c(jobs, paste(condition, path))
@@ -378,6 +380,53 @@ test_that("a branch that changes every rule test has them all run", {
   expect_setequal(run(c(others, bp$rule_tests[-1L])),
                   c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
   expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
+})
+
+test_that("a test run that passed is made again only when its files changed", {
+  bp <- before_push()
+  dir <- withr::local_tempdir()
+  dir.create(file.path(dir, "tests", "testthat"), recursive = TRUE)
+  one <- "tests/testthat/test-one.R"
+  writeLines("test_that('one', expect_true(TRUE))", file.path(dir, one))
+  tree <- c("100644 blob a1\tR/a.R", "100644 blob b1\ttests/testthat/test-one.R",
+            "100644 blob c1\ttests/testthat/test-two.R", "100644 blob d1\ttests/testthat/helper-x.R",
+            "100644 blob e1\tdev/ci/x.R", "100644 blob f1\tNEWS.md")
+  key <- function(t = tree, condition = "plain") withr::with_dir(dir, bp$passed_key(one, condition, t))
+  first <- key()
+  expect_match(first, "^[0-9a-f]{32}$")
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), key()), first)
+  for (same in c(3L, 5L, 6L)) expect_identical(key(sub("1\t", "2\t", tree) |> replace(-same, tree[-same])), first)
+  for (other in c(1L, 2L, 4L)) expect_false(key(sub("1\t", "2\t", tree) |> replace(-other, tree[-other])) == first)
+  expect_false(key(condition = "windows") == first)
+  # A test that reads other test files, or files outside its folder, is always run.
+  for (reads in c("source('test-two.R')", "readLines(test_path(\"..\", \"x\"))", "x <- 'NEWS.md'")) {
+    writeLines(reads, file.path(dir, one))
+    expect_identical(key(), "")
+  }
+})
+
+test_that("the quick checks find what failed only after a long run before", {
+  bp <- before_push()
+  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  found <- function(...) {
+    f <- file.path(root, "tests", "testthat", "zz-quick-check.R")
+    withr::defer(unlink(f, expand = FALSE))
+    writeLines(c(...), f)
+    withr::with_dir(root, bp$found_in("tests/testthat/zz-quick-check.R", seq_along(readLines(f))))
+  }
+  in_test <- function(...) found("test_that('x', {", ..., "})")
+  expect_match(in_test("  xml2::read_xml(x)"), "skip_if_not_installed", fixed = TRUE)
+  expect_length(in_test("  skip_if_not_installed(\"xml2\")", "  xml2::read_xml(x)"), 0L)
+  expect_length(in_test("  withr::local_tempdir()"), 0L)
+  # Each older scan of the calls in a file still finds something, after an accented letter too.
+  expect_match(in_test("  Sys.glob(x)"), "list.files", fixed = TRUE)
+  expect_length(in_test("  p <- gsub('([[*?])', '[\\\\1]', x)", "  Sys.glob(p)"), 1L)
+  expect_length(in_test("  p <- gsub(\"([[*?])\", \"[\\\\1]\", x)", "  Sys.glob(p)"), 0L)
+  expect_match(in_test("  y <- \"caf\u00e9\"; hr_governor(max_wall_clock_s = 1)"), "real seconds", fixed = TRUE)
+  expect_match(in_test("  system2(\"git\", c(\"-C\", repo, \"status\"))"), "shQuote", fixed = TRUE)
+  expect_length(in_test("  system2(\"git\", c(\"-C\", shQuote(repo), \"status\"))"), 0L)
+  expect_match(in_test("  writeLines(c(\"#!/bin/sh\", \"true\"), f)"), "CRLF") # checked: only text
+  expect_length(in_test("  skip_on_os(\"windows\")", "  writeLines(c(\"#!/bin/sh\", \"true\"), f)"), 0L)
 })
 
 test_that("a layer map that could not be recorded is not called current", {

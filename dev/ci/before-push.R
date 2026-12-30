@@ -28,9 +28,11 @@ parsed <- new.env()
 
 # Calls of `fun` in a file, each with its lines and its code.
 calls_of <- function(path, fun) {
-  if (!identical(parsed$path, path)) {
-    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = FALSE)
-    parsed$lines <- lapply(readLines(path, warn = FALSE), charToRaw)
+  lines <- readLines(path, warn = FALSE)
+  if (!identical(parsed$path, path) || !identical(parsed$src, lines)) {
+    parsed$data <- utils::getParseData(parse(path, keep.source = TRUE), includeText = NA)
+    parsed$lines <- lapply(lines, charToRaw)
+    parsed$src <- lines
     parsed$path <- path
   }
   d <- parsed$data
@@ -53,6 +55,26 @@ calls_of <- function(path, fun) {
 
 unnamed <- function(call) sum(!nzchar(names(as.list(call)[-1]) %||% rep("", length(call) - 1L)))
 
+# The packages most checks on GitHub do not have.
+optional_packages <- function() {
+  d <- read.dcf("DESCRIPTION", "Suggests")[1L]
+  p <- trimws(sub("[(].*", "", strsplit(d, ",", fixed = TRUE)[[1L]]))
+  action <- readLines(".github/actions/check-r-package/action.yaml")
+  setdiff(p, c("codetools", sub("^ *any::", "", grep("^ *any::[A-Za-z0-9.]+ *$", action, value = TRUE))))
+}
+
+# Each test_that() block of a file: its lines, its code, and the packages it skips without.
+tests_in <- function(path) {
+  e <- parse(path, keep.source = TRUE)
+  at <- which(vapply(e, function(x) is.call(x) && identical(x[[1L]], quote(test_that)), NA))
+  lapply(attr(e, "srcref")[at], function(r) {
+    code <- paste(as.character(r), collapse = "\n")
+    says <- "(skip_if_not_installed|skip_if_no_[a-z]+|requireNamespace)[(][^)]*|has_[a-z0-9]+"
+    skips <- regmatches(code, gregexpr(says, code))[[1L]]
+    list(lines = r[1L]:r[3L], code = code, guarded = unlist(strsplit(gsub("[^A-Za-z0-9.]+", " ", skips), " ")))
+  })
+}
+
 # The known mistakes that can be read from the code of one file.
 found_in <- function(path, lines) {
   src <- readLines(path, warn = FALSE)
@@ -65,7 +87,10 @@ found_in <- function(path, lines) {
     }
   }
   for (k in calls_of(path, "Sys.glob")) {
-    note(k$lines, "Sys.glob(): on Windows a folder's own [ or * cannot be escaped; use list.files()")
+    # The folder's own [, * and ? each put in brackets, just above, is right on Windows as well.
+    above <- src[max(1L, k$lines[1L] - 4L):k$lines[1L]]
+    if (any(grepl('"([[*?])", "[\\\\1]"', above, fixed = TRUE))) next
+    note(k$lines, "Sys.glob(): a backslash before a folder's own [ or * fails on Windows; use list.files()")
   }
   for (k in calls_of(path, "cat")) {
     if (isTRUE(as.list(k$call)$append) && unnamed(k$call) > 1L) {
@@ -87,7 +112,30 @@ found_in <- function(path, lines) {
       }
     }
   }
+  # A path that is a name of its own in a git command: a space, & or [ in it splits it.
+  for (k in calls_of(path, "system2")) {
+    args <- as.list(k$call)[-(1:2)]
+    lists <- Filter(function(a) is.call(a) && identical(a[[1L]], quote(c)), args)
+    bare <- vapply(lists, function(a) {
+      a <- as.list(a)
+      at <- which(vapply(a, function(x) is.character(x) && x[1] %in% c("-C", "-f", "-l"), NA)) + 1L
+      any(vapply(a[at[at <= length(a)]], is.name, NA))
+    }, NA)
+    if (any(bare)) note(k$lines, "a path given to system2() without shQuote(): a space or & in it breaks the command")
+  }
   if (test) {
+    for (b in tests_in(path)) {
+      gone <- setdiff(optional_packages(), b$guarded)
+      used <- gone[vapply(gone, function(g) grepl(paste0("\\b", g, "::"), b$code), NA)]
+      if (length(used)) {
+        at <- b$lines[grepl(paste0("\\b(", paste(used, collapse = "|"), ")::"), src[b$lines])]
+        note(at, sprintf("%s:: with no skip_if_not_installed(): most checks on GitHub run without it", used[1]))
+      }
+      if (grepl("#!/bin/(ba)?sh", b$code) && !grepl("skip_on_os(\"windows\")", b$code, fixed = TRUE)) {
+        note(b$lines[grepl("writeLines[(].*#!/bin/(ba)?sh", src[b$lines])],
+             "a shell script from writeLines(): on Windows its lines end in CRLF; use writeBin()")
+      }
+    }
     for (fun in c("hr_governor", "hr_config")) for (k in calls_of(path, fun)) {
       given <- as.list(k$call)
       s <- given[["max_wall_clock_s"]] %||% given[["budget.max_wall_clock_s"]]
@@ -336,23 +384,35 @@ run_one <- function(path, condition, bare = NULL) {
                           if (bad) utils::tail(log, 40L)))
 }
 
+passed_store <- function() file.path(git("rev-parse", "--git-common-dir"), "before-push-tests")
+
 # What a run of a test file under a condition depends on: every file of the
 # commit but the other test files, the guides to contributors and the checks,
 # with the code that sets the condition. "" for a test that reads those too.
 passed_key <- function(path, condition, tree) {
+  if (path %in% rule_tests || !file.exists(path)) return("")
   text <- readLines(path, warn = FALSE)
   reads <- "(test_path|file[.]path|normalizePath|list[.]files|readLines|source)[(]\"[.]|getwd[(]|NEWS|_pkgdown"
   names <- unlist(regmatches(text, gregexpr("test-[A-Za-z0-9-]+[.]R\\b", sub("^ *#.*", "", text))))
-  if (path %in% rule_tests || any(grepl(reads, text)) ||
+  if (any(grepl(reads, text)) ||
       any(file.path("tests/testthat", setdiff(names, basename(path))) %in% sub("^[^\t]*\t", "", tree))) return("")
   file <- sub("^[^\t]*\t", "", tree)
   other <- grepl("^tests/testthat/test-[^/]*[.]R$", file) & file != path
+  # Not deparse(), which writes an accented letter as the locale has it.
+  code <- function(fun) paste(serialize(body(fun), NULL, version = 2L), collapse = "")
   f <- tempfile()
   on.exit(unlink(f))
   writeLines(c(tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)], condition,
-               deparse(run_one), if (condition == "windows") deparse(as_windows),
-               if (condition == "bare") deparse(bare_library), R.version.string), f)
+               code(run_one), if (condition == "windows") code(as_windows),
+               if (condition == "bare") code(bare_library), R.version.string), f)
   unname(tools::md5sum(f))
+}
+
+# The tests of these scripts, before anything that depends on them.
+check_own_tests <- function() {
+  got <- run_one("tests/testthat/test-pr-checks.R", "plain")
+  cat(got$out, sep = "\n")
+  got$bad
 }
 
 check_changed_tests <- function(base, head) {
@@ -363,7 +423,7 @@ check_changed_tests <- function(base, head) {
                 data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
   # A run that passed on the very same files is not made again.
-  store <- file.path(git("rev-parse", "--git-common-dir"), "before-push-tests")
+  store <- passed_store()
   tree <- git("ls-tree", "-r", head)
   keys <- vapply(seq_len(nrow(jobs)), function(i) passed_key(jobs$path[i], jobs$condition[i], tree), "")
   done <- nzchar(keys) & keys %in% (if (file.exists(store)) readLines(store))
@@ -424,7 +484,13 @@ if (sys.nframe() == 0L) {
     cat("--", m, "\n")
     bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L
   }
-  bad["changed tests"] <- check_changed_tests(args[1], args[2])
+  # The test runs take long, so they start only when all that is quick has passed.
+  if (!any(bad)) bad["tests of the checks"] <- check_own_tests()
+  if (any(bad)) {
+    cat("The test runs were not started.\n")
+  } else {
+    bad["changed tests"] <- check_changed_tests(args[1], args[2])
+  }
   if (any(bad)) {
     cat("Do not push. Failed:", paste(names(bad)[bad], collapse = ", "), "\n")
   } else {
