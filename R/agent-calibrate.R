@@ -227,6 +227,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                               utils::modifyList(ag_config_overrides(base), vals))),
                     error = function(e) ag_abort(sprintf("Grid row %d is not a valid configuration: %s",
                                                          i, conditionMessage(e)), "gr_bad_setting"))
+    # A registered profile's settings are among the overrides; its name is
+    # part of the hash, so an arm equal to the base is told as one.
+    cfg$applied_profile <- base$applied_profile
     # Two values can clean up to one name ("a/b" and "a:b"): the later arm
     # is told apart by its configuration's hash.
     if (!is.null(arms[[nm]]) && !identical(hr_config_hash(arms[[nm]]), hr_config_hash(cfg))) {
@@ -491,8 +494,9 @@ ag_calibrate_arm_name <- function(vals) {
 ag_config_overrides <- function(cfg) {
   prof <- hr_config(cfg$profile)
   d <- hr_config_diff(prof, cfg)
-  if (!is.data.frame(d) || !nrow(d)) return(list())
-  stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
+  # The difference also lists what is no setting, such as the profile applied.
+  set <- intersect(d$setting, names(cfg$values))
+  stats::setNames(lapply(set, function(s) cfg$values[[s]]), set)
 }
 
 #' One proposal per setting of the grid, each resting only on arms in which

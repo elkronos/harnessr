@@ -341,3 +341,31 @@ test_that("a calibration counts a run of unknown cost at its cap", {
   jsonlite::write_json(m, f, auto_unbox = TRUE, null = "null")
   expect_equal(harnessr:::ag_pairing_failed_spend(d, 0.5), 4.25)
 })
+
+test_that("a base with a registered profile applied can be calibrated", {
+  hr_register_profile("f3-cheap", list(tools.output_tokens = 900), objective = "cost",
+                      evidence = list(quality_loss = 0.01))
+  on.exit(hr_unregister_profile("f3-cheap"))
+  arms <- list()
+  testthat::local_mocked_bindings(ag_runner_build = function(...) {
+    function(arm, task, seed, run_dir) {
+      arms[[hr_config_hash(arm)]] <<- arm
+      list(correct = TRUE, status = "passed", spent_usd = 0.01)
+    }
+  }, .package = "harnessr")
+  base <- hr_config_profile_apply(hr_config("automated", repair.rounds = 2), "f3-cheap")
+  task <- structure(list(id = "t1", repo = ".", prompt = "p"), class = "ag_task")
+  d <- withr::local_tempdir()
+  # The row equal to the base is dropped, as with any other base.
+  expect_warning(
+    ag_calibrate(hr_mock_client(function(m, p) "x"), "m", list(task),
+                 grid = list(repair.rounds = c(1L, 2L)), dir = d, max_usd = 20, base = base,
+                 seeds = 1:2, min_runs = 2, pairing_tasks = 1, sandbox = "copy"),
+    "equal the base")
+  expect_length(arms, 2L)
+  expect_true(hr_config_hash(base) %in% names(arms))
+  other <- arms[[setdiff(names(arms), hr_config_hash(base))]]
+  expect_identical(hr_config_diff(base, other)$setting, "repair.rounds")
+  expect_identical(other$applied_profile, "f3-cheap")
+  expect_identical(other$values$tools.output_tokens, base$values$tools.output_tokens)
+})
