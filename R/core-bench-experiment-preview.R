@@ -116,7 +116,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
     exp_cluster_or_task(as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id), id)
   }, "")
   clusters <- length(unique(in_cluster))
-  k <- max(1L, length(arms) - 1L - length(reruns))
+  k <- max(1L, length(arms) - 1L - length(unique(reruns)))
   mdd <- NA_real_
   if (length(arms) < 2L) {
     notes <- c(notes, "One arm: nothing is compared.")
