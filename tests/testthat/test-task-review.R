@@ -207,3 +207,27 @@ test_that("a review that was not sent says which limit held it back", {
   expect_identical(r$review$review_error, rep("not sent: the cap was reached", 2))
   expect_output(print(r), "The cap stopped the model review before every task was read.", fixed = TRUE)
 })
+
+test_that("a name stated in the prompt takes the tag that said it was missing off", {
+  skip_if_not(nzchar(Sys.which("git")))
+  x <- review_spec()
+  review <- function(tags, prompt = x$spec$prompt, reply = NULL, apply = "state") {
+    spec <- x$spec
+    spec$prompt <- prompt
+    spec$tags <- tags
+    client <- if (!is.null(reply)) hr_mock_client(function(messages, params) reply)
+    ag_task_set_review(ag_task_set(list(spec), "rv"), x$repo, apply = apply, client = client,
+                       model = "mock-model")$set$specs[[1]]$tags
+  }
+  none <- '{"items": []}'
+  name <- '{"items": [{"kind": "name", "detail": "h()"}]}'
+  expect_null(review("unstated_names"))
+  expect_identical(as.character(review(c("mine", "unstated_names"))), "mine")
+  expect_null(review("unstated_names", reply = none))
+  expect_identical(as.character(review("unstated_names", reply = name)), "unstated_names")
+  # With nothing to state, the tag goes when a model finds no name either.
+  said <- "Add g(), and an argument scale to f()."
+  expect_identical(as.character(review("unstated_names", said)), "unstated_names")
+  expect_null(review("unstated_names", said, none))
+  expect_identical(as.character(review("unstated_names", apply = "none")), "unstated_names")
+})

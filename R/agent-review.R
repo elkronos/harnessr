@@ -28,7 +28,9 @@
 #' `"exact_wording"` or `"unstated_behaviour"`. With `apply = "state"`, the
 #' names the interface check found are written into the prompt instead (a
 #' sentence before the closing one), and the tag stays only for names the
-#' model found and the check did not. A model's findings never change a
+#' model found and the check did not. A tag the task already had, such as one
+#' from [ag_mine_tasks()], is taken off when its names are written in, or when
+#' neither the check nor the model finds an unstated name. A model's findings never change a
 #' prompt: they are not checked against the code, so a person reads them.
 #' [hr_findings()] reports tagged tasks apart.
 #'
@@ -160,6 +162,15 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       } else {
         tags <- c(tags, "unstated_names")
       }
+    }
+    # The tag the task came with goes once its names are stated, or when neither
+    # the check nor a model finds one missing. Without a model it stays: a model
+    # may have found the name it is for.
+    settled <- length(unstated$all) || (!is.null(found) && !is.null(client) && is.na(error))
+    if (identical(apply, "state") && settled && "unstated_names" %in% unlist(s$tags) &&
+        !"unstated_names" %in% tags) {
+      kept <- setdiff(as.character(unlist(s$tags)), "unstated_names")
+      s$tags <- if (length(kept)) kept
     }
     tags <- sort(unique(tags[!is.na(tags)]), method = "radix")
     if (!identical(apply, "none") && length(tags)) s$tags <- sort(unique(c(s$tags, tags)),
