@@ -156,3 +156,21 @@ test_that("notes that start like an entry in parentheses are reported", {
   expect_identical(read("@article(k1, title={Harbour towns of old}"),
                    list(n = 0L, seen = "gr_bib_unterminated"))
 })
+
+test_that("a file a record keeps when files are matched again is not unmatched", {
+  dir <- withr::local_tempdir()
+  ris <- withr::local_tempfile(fileext = ".ris")
+  writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - Spaced practice in adults", "PY  - 2019",
+               "ER  - "), ris)
+  writeLines("x", file.path(dir, "smith2019.pdf"))
+  r <- suppressMessages(gr_records(ris, files = dir))
+  expect_identical(basename(r$records$file), "smith2019.pdf")
+  # Two files now fit the record, so the new match gives it neither.
+  writeLines("x", file.path(dir, "smith2019b.pdf"))
+  withr::local_dir(dirname(dir))
+  for (folder in c(dir, basename(dir))) {
+    again <- suppressMessages(gr_records(r, files = folder))
+    expect_identical(basename(again$records$file), "smith2019.pdf")
+    expect_identical(basename(again$unmatched_files), "smith2019b.pdf")
+  }
+})

@@ -1119,7 +1119,13 @@ rematch_records <- function(x, files, search = NULL) {
   matched <- contested_files(recs, matched, x[["left_records", exact = TRUE]], files)
   recs$file <- ifelse(is.na(matched$file), before, matched$file)
   x$records <- recs
-  x$unmatched_files <- matched$unmatched
+  # A file a record keeps from before is claimed, though the new match, which
+  # found the record two files, gave it to nobody. The folder may be given in
+  # another form than last time, so whole paths are compared.
+  whole <- function(p) tryCatch(normalizePath(p, winslash = "/", mustWork = FALSE),
+                                error = function(e) p)
+  claimed <- whole(matched$unmatched) %in% whole(recs$file[!is.na(recs$file)])
+  x$unmatched_files <- matched$unmatched[!claimed]
   recount_reports(x)
 }
 
