@@ -287,3 +287,8 @@ test_that("the governor names the limit a whole run cannot fit", {
   tr0 <- hr_trace(governor = hr_governor(max_cost_usd = 0))
   expect_identical(chk(tr0, calls = 1, calls_max = 1, unit_usd = c(m = 1)), "zero")
 })
+
+test_that("a parameter given twice is refused", {
+  s <- hr_schema(hr_param("n", "integer", default = 3L))
+  expect_error(hr_validate(s, list(n = 5L, n = 2L)), "n", class = "gr_bad_setting")
+})

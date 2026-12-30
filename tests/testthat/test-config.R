@@ -231,3 +231,15 @@ test_that("names on a setting's vector do not stop it being hashed or printed", 
   expect_error(hr_config(controller.rules = c("p", x = "q")), "controller.rules",
                class = "gr_bad_setting")
 })
+
+test_that("a setting given twice is refused, by name, in an overlay and under its old name", {
+  expect_error(hr_config("automated", budget.max_usd = 5, budget.max_usd = 0.5),
+               "budget.max_usd", class = "gr_bad_setting")
+  expect_error(hr_config("automated", overlay = list(budget.max_usd = 3, budget.max_usd = 0.5)),
+               "budget.max_usd", class = "gr_bad_setting")
+  expect_error(suppressWarnings(hr_config(safety.auto_approve = FALSE, safety.unattended = TRUE)),
+               "safety.unattended", class = "gr_bad_setting")
+  # The same setting in two layers is no repeat: yours wins.
+  cfg <- hr_config("automated", budget.max_usd = 0.5, overlay = list(budget.max_usd = 0.7))
+  expect_identical(cfg$values$budget.max_usd, 0.5)
+})

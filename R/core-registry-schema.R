@@ -374,7 +374,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #'
 #' @param schema An [hr_schema()].
 #' @param values A named list of settings. A name the schema does not have is
-#'   an error of class `hr_unknown_param`.
+#'   an error of class `hr_unknown_param`, and one given twice an error of
+#'   class `gr_bad_setting`.
 #' @param loosen Whether a value may be on the loose side of the default for
 #'   a parameter declared with `tighten_only`. With `FALSE`, such a value is
 #'   an error of class `hr_loosened`, as in automated runs, where safety
@@ -398,6 +399,11 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
                      paste0("'", unknown, "'", collapse = ", "),
                      paste(names(schema), collapse = ", ")),
              class = c("hr_unknown_param", "gr_bad_setting"))
+  }
+  twice <- unique(given[duplicated(given)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once; set each once.",
+                     paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
   }
   out <- list()
   for (p in schema) {
