@@ -209,7 +209,8 @@ hr_request_stop <- function(dir) {
 hr_stop_requested <- function() {
   for (w in hr_state$watches) {
     if (!is.null(w$dir) && file.exists(watch_stop_file(w$dir))) {
-      if (!w$stop_seen) {
+      # Not while a listener runs: a busy watch would drop the event.
+      if (!w$stop_seen && !w$busy) {
         w$stop_seen <- TRUE
         watch_send(w, list(event = "stop", label = "stop", note = "asked to stop"))
       }
@@ -252,12 +253,14 @@ watch_text <- function(x) {
 #' Send one event to one watch. Nothing it does reaches the run: an error is
 #' kept for the end, a warning is dropped, and the random number stream is
 #' put back. `busy` keeps what the listener itself does from being reported,
-#' which would call it again without end.
+#' to this watch, which would call it again without end, or to another in
+#' force, which would take it for the run's.
 #' @noRd
 watch_send <- function(w, e) {
   if (w$busy) return(invisible(NULL))
-  w$busy <- TRUE
-  on.exit(w$busy <- FALSE)
+  idle <- c(list(w), Filter(function(o) !o$busy && !identical(o, w), hr_state$watches))
+  on.exit(for (o in idle) o$busy <- FALSE)
+  for (o in idle) o$busy <- TRUE
   w$seq <- w$seq + 1L
   for (k in c("label", "note", "source", "run_id")) e[[k]] <- watch_text(e[[k]])
   full <- c(list(seq = w$seq, time = utc_stamp(Sys.time())), e,

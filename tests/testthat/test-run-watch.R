@@ -222,3 +222,31 @@ test_that("a run left by an error, an interrupt or another jump is never reporte
   expect_true(last$ok)
   expect_null(last$note)
 })
+
+test_that("what an inner watch's listener does is not reported to the outer watch", {
+  outer <- inner <- list()
+  tr <- hr_trace()
+  ask <- function(e) {
+    inner[[length(inner) + 1L]] <<- e
+    if (identical(e$label, "call")) hr_call(watch_mock(), "From the listener?", trace = hr_trace())
+    if (identical(e$label, "call") && e$event == "end") stop("noise")
+  }
+  suppressWarnings(hr_watch(
+    hr_watch({
+      hr_call(watch_mock(), "Q?", trace = tr, label = "call")
+      hr_progress("after")
+    }, listener = ask),
+    listener = function(e) outer[[length(outer) + 1L]] <<- e), classes = "hr_listener_error")
+  expect_identical(vapply(outer, function(e) paste(e$event, e$label), ""),
+                   c("run_start run", "start call", "end call", "note after", "run_end run"))
+  expect_identical(outer[[length(outer)]]$calls, 1L)
+  expect_identical(inner[[length(inner)]]$calls, 1L)
+})
+
+test_that("a watch a listener starts reports to its own listener", {
+  seen <- 0L
+  hr_watch(hr_progress("x"), listener = function(e) {
+    if (identical(e$label, "x")) hr_watch(hr_progress("y"), listener = function(e) seen <<- seen + 1L)
+  })
+  expect_identical(seen, 3L)
+})
