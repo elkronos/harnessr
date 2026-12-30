@@ -60,12 +60,24 @@ preview_units <- function(d, target = 8L) {
   unname(split(seq_len(n), ceiling(seq_len(n) / size)))
 }
 
+#' The ids of the chunks in a unit, as text. The ids and not the rows: after a
+#' retrieval step the chunks are a subset that keeps the ids it had. Ids with
+#' gaps are listed as runs, up to six runs; more would crowd the outline.
+#' @noRd
+preview_unit_ids <- function(d, rows) {
+  ids <- sort(unique(as.integer(d$chunk_id[rows])))
+  n <- length(ids)
+  gaps <- sum(diff(ids) != 1L)
+  if (gaps == 0L) return(sprintf("%d-%d", ids[1], ids[n]))
+  if (gaps < 6L) agentic_id_text(ids) else sprintf("%d-%d (%d of them)", ids[1], ids[n], n)
+}
+
 #' The label a unit is known by, in the plan and in the outline.
 #' @noRd
 preview_label <- function(d, rows) {
   nm <- unique(as.character(d$section[rows]))
   nm <- nm[!is.na(nm) & nzchar(nm)]
-  if (length(nm)) nm[1] else sprintf("chunks %d-%d", min(rows), max(rows))
+  if (length(nm)) nm[1] else paste("chunks", preview_unit_ids(d, rows))
 }
 
 #' One line per unit: what it is, how big, and enough text to judge it by.
@@ -89,8 +101,8 @@ preview_outline <- function(d, units, budget, trace = NULL, spec = list()) {
       pages <- if (!length(pg)) "" else if (is.numeric(pg))
         sprintf("pp. %s-%s | ", page_text(min(pg)), page_text(max(pg)))
       else sprintf("pp. %s-%s | ", page_text(pg[1]), page_text(pg[length(pg)]))
-      sprintf("[%d] %s | chunks %d-%d | %stokens %d\n    opens: %s\n    ends: %s",
-              i, preview_label(d, rows), min(rows), max(rows), pages,
+      sprintf("[%d] %s | chunks %s | %stokens %d\n    opens: %s\n    ends: %s",
+              i, preview_label(d, rows), preview_unit_ids(d, rows), pages,
               sum(d$tokens[rows]),
               first_words(d$text[rows[1]], w),
               first_words(d$text[rows[length(rows)]], w))
