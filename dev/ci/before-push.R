@@ -478,6 +478,18 @@ as_windows <- function(names_log) {
 }
 
 # One test file under one condition, in its own process.
+awkward_env <- function(path) {
+  # A test file may say what its folder cannot have: a package it installs
+  # does not load from one with "[", and a C locale cannot name an accent.
+  says <- grep("^# awkward folder: no ", readLines(path, warn = FALSE), value = TRUE)
+  name <- "a[b]&c-\u00e9"
+  if (any(grepl("no [[]", says))) name <- "a&c-\u00e9"
+  if (any(grepl("no accent", says))) name <- "a[b]&c"
+  tmp <- file.path(tempfile("odd-"), name)
+  dir.create(tmp, recursive = TRUE)
+  c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
+}
+
 run_one <- function(path, condition, bare = NULL, libs = NULL) {
   names_log <- tempfile("names-")
   code <- c(
@@ -497,17 +509,7 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
   f <- tempfile(fileext = ".R")
   writeLines(code, f)
   env <- character(0)
-  if (condition == "awkward") {
-    # A test file may say what its folder cannot have: a package it installs
-    # does not load from one with "[", and a C locale cannot name an accent.
-    says <- grep("^# awkward folder: no ", readLines(path, warn = FALSE), value = TRUE)
-    name <- "a[b]&c-\u00e9"
-    if (any(grepl("no [[]", says))) name <- "a&c-\u00e9"
-    if (any(grepl("no accent", says))) name <- "a[b]&c"
-    tmp <- file.path(tempfile("odd-"), name)
-    dir.create(tmp, recursive = TRUE)
-    env <- c(paste0("TMPDIR=", shQuote(tmp)), "TZ=Pacific/Kiritimati")
-  }
+  if (condition == "awkward") env <- awkward_env(path)
   if (condition %in% c("bare", "cran")) {
     none <- shQuote(file.path(bare, "none"))
     env <- c(paste0("R_LIBS=", shQuote(bare)), paste0("R_LIBS_SITE=", none), paste0("R_LIBS_USER=", none))
@@ -517,6 +519,8 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
   if (condition %in% names(other_r)) {
     rscript <- Sys.getenv(other_r[[condition]])
     env <- c(paste0("R_LIBS=", shQuote(libs[[condition]])), own_libraries)
+    # The newest R is run in the odd folder too, so that `awkward` needs no run of its own.
+    if (condition == "newest") env <- c(env, awkward_env(path))
   }
   # Through a file: a pipe from a program under Wine can fail, and its result was lost.
   to <- tempfile("log-")
@@ -535,6 +539,16 @@ passed_store <- function() file.path(git("rev-parse", "--git-common-dir"), "befo
 # What a run of a test file under a condition depends on: every file of the
 # commit but the other test files, the guides to contributors and the checks,
 # with the code that sets the condition. "" for a test that reads those too.
+# Asked once for each R: one under Wine takes seconds to answer.
+r_versions <- new.env()
+r_version <- function(rscript) {
+  if (is.null(r_versions[[rscript]])) {
+    said <- suppressWarnings(system2(rscript, c("-e", shQuote("cat(R.version.string)")), stdout = TRUE, stderr = FALSE))
+    r_versions[[rscript]] <- paste(said, collapse = " ")
+  }
+  r_versions[[rscript]]
+}
+
 passed_key <- function(path, condition, tree) {
   if (path %in% rule_tests || !file.exists(path)) return("")
   text <- readLines(path, warn = FALSE)
@@ -550,12 +564,10 @@ passed_key <- function(path, condition, tree) {
   on.exit(unlink(f))
   writeLines(c(tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)], condition,
                code(run_one), if (condition == "windows") code(as_windows),
+               if (condition %in% c("awkward", "newest")) code(awkward_env),
                if (condition %in% c("bare", "cran")) code(bare_library),
                if (condition == "cran") code(cran_path), R.version.string,
-               if (condition %in% names(other_r)) {
-                 suppressWarnings(system2(Sys.getenv(other_r[[condition]]), c("-e", shQuote("cat(R.version.string)")),
-                                          stdout = TRUE, stderr = FALSE))
-               }), f)
+               if (condition %in% names(other_r)) r_version(Sys.getenv(other_r[[condition]]))), f)
   unname(tools::md5sum(f))
 }
 
@@ -570,7 +582,10 @@ check_changed_tests <- function(base, head) {
   files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
   rest <- setdiff(rule_tests, files)
-  jobs <- rbind(expand.grid(path = files, condition = conditions, stringsAsFactors = FALSE),
+  # Every file runs on the newest R in the odd folder. A run on this R in that
+  # folder would show no more. `bare` stays: that R has packages GitHub has not.
+  own <- if (nzchar(Sys.getenv(other_r[["newest"]]))) setdiff(conditions, "awkward") else conditions
+  jobs <- rbind(expand.grid(path = files, condition = own, stringsAsFactors = FALSE),
                 data.frame(path = rest, condition = rep("plain", length(rest))))
   bare <- if (length(files)) bare_library()
   cran <- intersect(files, cran_files())
@@ -585,7 +600,8 @@ check_changed_tests <- function(base, head) {
     jobs <- rbind(jobs, data.frame(path = mine, condition = which))
   }
   # The systems that differ most come first, so that what they find is known early.
-  jobs <- jobs[order(!jobs$condition %in% c("winr", "cran", "oldest", "newest")), , drop = FALSE]
+  first <- c("winr", "newest", "oldest", "cran")
+  jobs <- jobs[order(match(jobs$condition, first, nomatch = 5L)), , drop = FALSE]
   # A run that passed on the very same files is not made again.
   store <- passed_store()
   tree <- git("ls-tree", "-r", head)
@@ -601,7 +617,7 @@ check_changed_tests <- function(base, head) {
     # Said at once, so that the first failure can be looked at while the rest run.
     if (out$bad) message(out$out[1])
     out
-  }, mc.cores = min(max(3L, parallel::detectCores() - 2L), nrow(jobs)), mc.preschedule = FALSE)
+  }, mc.cores = min(max(3L, parallel::detectCores()), nrow(jobs)), mc.preschedule = FALSE)
   # A run that ended without a result has failed.
   lost <- !vapply(got, is.list, NA)
   got[lost] <- lapply(which(lost), function(i) {

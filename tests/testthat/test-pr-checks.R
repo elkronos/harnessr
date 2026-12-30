@@ -390,7 +390,11 @@ test_that("a branch that changes every rule test has them all run", {
   expect_false(paste("cran", others) %in% run(others))
   withr::local_envvar(HARNESSR_R_NEWEST = "Rscript-new")
   bp$library_for <- function(rscript) "newest"
-  expect_true(all(paste("newest", c(mine, others)) %in% run(c(mine, others))))
+  got <- run(c(mine, others))
+  expect_true(all(paste("newest", c(mine, others)) %in% got))
+  # That run is made in the odd folder, so no other one is. The rest stay.
+  expect_false(any(grepl("^awkward ", got)))
+  for (own in c("plain", "windows", "bare")) expect_true(all(paste(own, c(mine, others)) %in% got))
   # The same with the oldest, and on Windows those whose result can depend on it.
   withr::local_envvar(HARNESSR_R_OLDEST = "Rscript-old", HARNESSR_R_WINDOWS = "Rscript-win")
   got <- run(c(mine, others))
@@ -405,6 +409,25 @@ test_that("a branch that changes every rule test has them all run", {
   out <- capture.output(bad <- bp$check_changed_tests("main", "HEAD"))
   expect_true(bad)
   expect_match(out, paste("FAIL winr", mine), fixed = TRUE, all = FALSE)
+})
+
+test_that("a run on the newest R is made in the odd folder", {
+  bp <- before_push()
+  root <- normalizePath(test_path("..", ".."))
+  skip_if_not(file.exists(file.path(root, "dev", "ci", "before-push.R")))
+  rscript <- file.path(R.home("bin"), "Rscript")
+  withr::local_envvar(HARNESSR_R_NEWEST = rscript)
+  # Both runs may look where this one does: only the folder is asked about here.
+  bp$own_libraries <- character(0)
+  libs <- list(newest = paste(.libPaths(), collapse = .Platform$path.sep))
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "test-x.R")
+  writeLines("test_that('x', { expect_false(grepl('&c', tempdir(), fixed = TRUE)) })", f)
+  withr::with_dir(root, {
+    expect_false(bp$run_one(f, "plain")$bad)
+    expect_true(bp$run_one(f, "newest", libs = libs)$bad)
+    expect_true(bp$run_one(f, "awkward")$bad)
+  })
 })
 
 test_that("a test file that fails or stops is told from one that passes", {
