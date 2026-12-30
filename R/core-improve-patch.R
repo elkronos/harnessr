@@ -25,7 +25,9 @@
 #'   must then be a file of the repository. A path may be given once, and may not pass through a link to a folder.
 #' @param repo The repository's folder.
 #' @param dir The drafts folder to write into. Created when missing.
-#' @param name The draft's name: letters, digits, `-` and `_`.
+#' @param name The draft's name: letters, digits, `-` and `_`. A name that a
+#'   draft in `dir` already has is refused: choose another, or delete the old
+#'   draft's two files.
 #' @param why One sentence on what the change is for.
 #' @param kind `"code"` or `"tool"`.
 #' @param allow_tools Whether tool drafts are allowed. When not given, the
@@ -132,6 +134,13 @@ hr_draft_patch <- function(files, repo, dir, name, why, kind = c("code", "tool")
   if (length(absent)) {
     gr_abort(sprintf("A file to delete is not in the repository: %s.",
                      paste(absent, collapse = ", ")), class = "gr_bad_setting")
+  }
+  # The earlier draft may still wait for a person's review.
+  held <- file.path(dir, paste0(name, c(".patch", ".json")))
+  if (any(file.exists(held))) {
+    gr_abort(sprintf(paste0("There is already a draft named '%s' in `dir`. Choose another name, or ",
+                            "delete its files: %s."), name,
+                     paste(held[file.exists(held)], collapse = ", ")), class = "gr_bad_setting")
   }
   git <- Sys.which("git")
   if (!nzchar(git)) gr_abort("Drafting a patch needs git on the PATH.", class = "gr_bad_setting")

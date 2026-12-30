@@ -412,3 +412,21 @@ test_that("a draft that deletes or replaces a binary file applies", {
     writeBin(charToRaw("x\n"), file.path(repo, "f.R"))
   }
 })
+
+test_that("a draft does not replace an earlier one of its name", {
+  repo <- fix2_patch_repo(list("f.R" = "x"))
+  drafts <- tempfile("drafts-")
+  on.exit(unlink(c(repo, drafts), recursive = TRUE, expand = FALSE))
+  path <- hr_draft_patch(list("f.R" = "b\n"), repo, drafts, "fix", "one")
+  record <- file.path(drafts, "fix.json")
+  held <- list(readLines(path), readLines(record))
+  expect_error(hr_draft_patch(list("f.R" = "c\n"), repo, drafts, "fix", "two"),
+               "already", class = "gr_bad_setting")
+  expect_identical(list(readLines(path), readLines(record)), held)
+  # Either file is enough, and with both gone the name is free.
+  unlink(path)
+  expect_error(hr_draft_patch(list("f.R" = "c\n"), repo, drafts, "fix", "two"),
+               "already", class = "gr_bad_setting")
+  unlink(record)
+  expect_true("+c" %in% readLines(hr_draft_patch(list("f.R" = "c\n"), repo, drafts, "fix", "two")))
+})
