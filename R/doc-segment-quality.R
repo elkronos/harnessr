@@ -383,8 +383,10 @@ seg_boundary_vector <- function(x, what) {
 #'   `"fixed_32"`.
 #' @param k The cut-offs, whole numbers of at least 1.
 #' @param client The client that embeds, or `NULL` for the lexical embedder
-#'   (and for segmenters that call no model).
-#' @param read Named list of [gr_read_spec()] settings for the ranking.
+#'   (and for segmenters that call no model). With `NULL` the `embedder` of
+#'   [hr_options()] is not used; name one in `read` to rank with it.
+#' @param read Named list of [gr_read_spec()] settings for the ranking, for
+#'   example `list(embedder = "lexical")`.
 #' @param split The split or splits of `reference` to use.
 #' @param governor The limits for the whole comparison, from [hr_governor()],
 #'   for example `hr_governor(max_calls = 2000)`. When `trace` has limits of
@@ -397,8 +399,8 @@ seg_boundary_vector <- function(x, what) {
 #'   `k`, `hits`, `questions`, `recall`, `no_chunk` (questions whose answer
 #'   is in no chunk), `chunks` (mean chunks per document), `documents` and
 #'   `fallback` (questions ranked on the lexical fallback because an
-#'   embedding request failed or was refused; always 0 with `client = NULL`,
-#'   where the lexical embedder is the one asked for).
+#'   embedding request failed or was refused; 0 with `client = NULL`, where
+#'   the lexical embedder is the one asked for, unless `read` names another).
 #'   Attribute `ranks` holds one row per segmenter and question with the
 #'   rank of the first chunk holding the answer (`NA` when none does) and
 #'   `fallback`, whether that ranking was made on the lexical fallback (`NA`
@@ -436,6 +438,9 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
     gr_abort("`read` must be a named list of gr_read_spec() settings.", class = "gr_bad_setting")
   }
   spec <- do.call(gr_read_spec, c(list(reader = "retrieve"), read))
+  # No client asks for the lexical embedder. Left unnamed, the session's
+  # `embedder` option was used, or the client's own, which failed and fell back.
+  if (is.null(client) && is.null(spec[["embedder", exact = TRUE]])) spec$embedder <- "lexical"
   # One segmentation given on its own (a spec, or a named list of its
   # settings) is a list of one.
   one_spec <- inherits(segmenters, "gr_segment_spec") ||
@@ -499,8 +504,8 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   rows <- list()
   for (s in seq_along(specs)) {
     chunked <- lapply(docs, function(d) gr_segment(d, specs[[s]], client = client, trace = trace))
-    # Whether each question was ranked on the lexical fallback. With no
-    # client the lexical embedder is the one asked for, not a fallback.
+    # Whether each question was ranked on the lexical fallback. The lexical
+    # embedder asked for by name, as it is with no client, is not a fallback.
     fell <- rep(NA, length(items))
     first <- vapply(seq_along(items), function(j) {
       d <- chunked[[doc_key[j]]]$chunks
@@ -510,7 +515,7 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
                                                      text = t)), logical(1))
       if (!any(holds)) return(NA_integer_)
       ranked <- retrieve_scores(d$text, items[[j]]$question, client, spec, trace)
-      fell[j] <<- !is.null(client) && isTRUE(ranked$degraded)
+      fell[j] <<- isTRUE(ranked$degraded)
       sc <- ranked$scores
       ord <- order(-sc, seq_along(sc))
       as.integer(min(match(which(holds), ord)))

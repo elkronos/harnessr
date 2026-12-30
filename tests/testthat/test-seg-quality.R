@@ -257,3 +257,26 @@ test_that("gr_seg_recall is held to both its governor and what the trace has lef
   expect_equal(calls(1, 100), 1)
   expect_equal(calls(100, 1), 1)
 })
+
+test_that("gr_seg_recall with no client ranks with the lexical embedder", {
+  local_registries()
+  seen <- 0L
+  gr_register_embedder("toy", function(texts, params) {
+    seen <<- seen + 1L
+    matrix(1, length(texts), 2)
+  })
+  segs <- list(one = list(method = "sentence", max_tokens = 32))
+  run <- function(...) gr_seg_recall(recall_reference(), segs, k = 1, ...)
+  hr_options(verbose = FALSE, embedder = NULL)
+  plain <- expect_no_warning(run())
+  expect_identical(plain$hits, 2L)
+  expect_identical(plain$fallback, 0L)
+  hr_options(embedder = "toy")
+  expect_identical(run(), plain)
+  expect_identical(seen, 0L)
+  # One named for the ranking is used, and a failure of it is counted.
+  run(read = list(embedder = "toy"))
+  expect_identical(seen, 2L)
+  gr_register_embedder("broken", function(texts, params) stop("no vectors"))
+  expect_identical(suppressWarnings(run(read = list(embedder = "broken")))$fallback, 2L)
+})
