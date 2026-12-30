@@ -62,6 +62,15 @@ ag_shown_names <- function(x) {
   x
 }
 
+#' File names on one line for the model: the first 50, and how many more there
+#' are, since a command can change thousands.
+#' @noRd
+ag_names_line <- function(x) {
+  more <- length(x) - 50L
+  paste0(paste(ag_shown_names(utils::head(x, 50L)), collapse = ", "),
+         if (more > 0L) sprintf(" and %d more", more))
+}
+
 #' File names from text as the file functions take them: in a C locale the
 #' bytes without their mark, since R refuses a marked name there. Windows
 #' reads the mark in every locale, so there each name gets one: R refuses a

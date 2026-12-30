@@ -637,3 +637,23 @@ test_that("the wait for many files in a container fits the length of one argumen
   sb$exec("true")
   expect_length(ran, 1L)
 })
+
+test_that("some thousand changed files are put back, new, changed and removed ones", {
+  # The names alone are longer than Linux takes in one argument.
+  names <- sprintf("tests/testthat/_snaps/%s-%04d.md", strrep("a", 60L), 1:1600)
+  repo <- harnessr:::ag_toy_repo(c(list("a.R" = "1\n"),
+                                   stats::setNames(rep(list("old\n"), length(names)), names)))
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  unlink(file.path(sb$root, names[-1L]), expand = FALSE)
+  writeLines("new", file.path(sb$root, names[1L]))
+  added <- sub("_snaps/a", "_snaps/b", names, fixed = TRUE)
+  for (f in file.path(sb$root, added)) cat("new\n", file = f)
+  changes <- sb$changed("tests/")
+  expect_identical(c(table(changes$status)), c(A = 1600L, D = 1599L, M = 1L))
+  sb$restore(changes)
+  expect_identical(nrow(sb$changed("tests/")), 0L)
+  expect_true(all(file.exists(file.path(sb$root, names))))
+  expect_false(any(file.exists(file.path(sb$root, added))))
+  expect_identical(readLines(file.path(sb$root, names[1L])), "old")
+})
