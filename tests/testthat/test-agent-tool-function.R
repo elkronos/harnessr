@@ -141,3 +141,21 @@ test_that("an empty JSON array reaches the function as an empty vector of the it
   fn(read('{"xs": ["q"], "n": [2], "b": [true], "o": [], "u": {}}'), list())
   expect_identical(got$xs, "q")
 })
+
+test_that("the version of a function with text that is not ASCII is the same in every locale", {
+  version_of <- function(fn) {
+    local_ag_tool("locale_fn", fn, "Greets.")
+    entry_of("locale_fn")$version
+  }
+  greet <- function(path) paste("caf\u00e9", path)
+  here <- version_of(greet)
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), version_of(greet)), here)
+  expect_match(here, "^[0-9a-f]{12}$")
+  expect_false(identical(version_of(function(path) paste("caf\u00e8", path)), here))
+  # What the function reads is no part of it, as for any other.
+  made <- function(k) function(path) paste("caf\u00e9", path, k)
+  expect_identical(version_of(made(1)), version_of(made(2)))
+  # One in ASCII keeps the version it had.
+  plain <- function(path, ..., n = c("a", "b")) paste("cafe", path[1, ], n)
+  expect_identical(version_of(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
+})

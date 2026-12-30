@@ -139,7 +139,7 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     if (length(warned)) text <- paste0(text, "\n", paste("Warning:", warned, collapse = "\n"))
     list(text = text, ok = ok)
   }
-  version <- version %ag||% substr(hr_hash(paste(deparse(fn), collapse = "\n")), 1L, 12L)
+  version <- version %ag||% substr(hr_hash(ag_tool_code(fn)), 1L, 12L)
   hr_register("tool", name, wrapped, tool = tool, mutates = FALSE, description = description,
               version = version, example = example)
   invisible(name)
@@ -196,4 +196,32 @@ ag_tool_arg_schema <- function(name, d, given) {
     return(list(type = "string", enum = as.list(d), default = d[[1]]))
   }
   list(type = "string")
+}
+
+#' What the version of a tool is a hash of: the function's code. deparse()
+#' writes a character that is not ASCII by the session's locale, so code that
+#' holds one goes in as a step's settings do, which is the same in every
+#' locale. Its environment is put aside, since what it reads is not its code.
+#' @noRd
+ag_tool_code <- function(fn) {
+  if (ag_code_ascii(fn)) return(paste(deparse(fn), collapse = "\n"))
+  environment(fn) <- baseenv()
+  attr(hr_step("code", function(input, ctx) NULL, params = list(code = fn)), "fingerprint", exact = TRUE)
+}
+
+#' Whether the names and strings in code are all ASCII.
+#' @noRd
+ag_code_ascii <- function(x) {
+  if (is.primitive(x)) return(TRUE)
+  if (is.function(x)) return(ag_code_ascii(formals(x)) && ag_code_ascii(body(x)))
+  if (is.name(x)) x <- as.character(x)
+  if (any(grepl("[^\001-\177]", c(names(x), if (is.character(x)) x), useBytes = TRUE))) return(FALSE)
+  if (is.call(x) || is.pairlist(x) || is.expression(x) || is.list(x)) {
+    for (i in seq_along(x)) {
+      # An argument with no default, or an index left out.
+      if (identical(x[[i]], quote(expr = ))) next
+      if (!ag_code_ascii(x[[i]])) return(FALSE)
+    }
+  }
+  TRUE
 }
