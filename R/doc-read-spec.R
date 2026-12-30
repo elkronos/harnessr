@@ -168,7 +168,8 @@ with_calls <- function(df, reg) {
 #'
 #' @param reader Reader name, or a `gr_read_spec`.
 #' @return A single string `"select|calls|state"`, e.g. `"topk|1|none"`. For
-#'   `ensemble` the member list is appended in braces
+#'   `ensemble` the member list, the default one when the spec names none, is
+#'   appended in braces
 #'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
 #'   two ensembles with different members as different experiments.
 #' @seealso [gr_readers()] for every signature at once, [gr_compare()] which
@@ -188,7 +189,7 @@ gr_reader_signature <- function(reader) {
   if (inherits(reader, "gr_read_spec")) {
     base <- registry_get("reader", reader$reader)$signature
     if (identical(reader$reader, "ensemble")) {
-      base <- paste0(base, "{", paste(sort(reader$members %||% character(0)), collapse = "+"), "}")
+      base <- paste0(base, "{", paste(sort(reader$members %||% .gr_ensemble_members), collapse = "+"), "}")
     }
     return(base)
   }

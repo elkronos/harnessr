@@ -459,3 +459,9 @@ test_that("a read of no chunks reports no failed request", {
     expect_identical(a$notes$reason, "there are no chunks to read", label = reader)
   }
 })
+
+test_that("the signature of a default ensemble names the members it runs", {
+  expect_identical(gr_reader_signature(gr_read_spec("ensemble")),
+                   gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "map_reduce"))))
+  expect_match(gr_reader_signature(gr_read_spec("ensemble")), "{map_reduce+retrieve}", fixed = TRUE)
+})
