@@ -115,9 +115,61 @@ list_number_width <- function(lines) {
   width <- pmax(0L, attr(regexpr(item, lines, perl = TRUE), "match.length"))
   prev <- c("", lines[-length(lines)])
   starts <- !nzchar(trimws(prev)) | c(FALSE, width[-length(lines)] > 0L) |
-    grepl("^[ \t]*(?:#{1,6}|[-*+])[ \t]", prev, perl = TRUE) |
-    grepl("[.!?:;\\]\u3002\uff01\uff1f][\"'\u201d\u2019) \t*_]*\r?$", prev, perl = TRUE)
+    grepl("^[ \t]*(?:#{1,6}|[-*+])[ \t]", prev, perl = TRUE) | ends_line(prev)
   ifelse(starts, width, 0L)
+}
+
+#' Whether a line ends in a stop, a colon, a semicolon or a citation, so that a
+#' number or a dash at the start of the next line may open an item.
+#' @noRd
+ends_line <- function(lines) {
+  grepl("[.!?:;\\]\u3002\uff01\uff1f][\"'\u201d\u2019) \t*_]*\r?$", lines, perl = TRUE)
+}
+
+#' A line that only draws a rule ("---", "* * *", "====").
+#' @noRd
+.gr_rule_line <- "^[ \t]*([-*_=])(?:[ \t]*\\1){2,}[ \t]*\r?$"
+
+#' Which lines start a sentence whether or not the line above has a stop: a
+#' heading, a list item, a table row, and the first line after a blank line, a
+#' heading, a rule or a table.
+#'
+#' Bullets with no stops were one sentence that cited every study in the list,
+#' so a figure given to the wrong study counted as backed, and an item that
+#' cites nothing was never flagged.
+#'
+#' A line of citations alone belongs to what is above it. A wrapped line may
+#' start with a dash ("the effect was large\n- larger than expected"), so a dash
+#' has to follow the end of a line, or be one of several in its paragraph. The
+#' header of a table and the line under it go with the first row, as they state
+#' nothing alone; a table whose header cites studies stays whole, since each of
+#' its rows is about them.
+#' @noRd
+line_opens <- function(lines, word = "study") {
+  n <- length(lines)
+  if (!n) return(logical(0))
+  after <- function(v) c(FALSE, v[-n])
+  marker <- cite_grammar(word)$marker
+  blank <- grepl("^[ \t>]*\r?$", lines, perl = TRUE)
+  gap <- blank | grepl("^[ \t]*#{1,6}", lines, perl = TRUE) |
+    grepl(.gr_rule_line, lines, perl = TRUE)
+  alone <- grepl(sprintf("^(?:[ \t>,;.]*%s)+[ \t,;.]*\r?$", marker), lines, perl = TRUE,
+                 ignore.case = TRUE)
+  para <- cumsum(gap)
+  star <- grepl("^[ \t>]*[*\u2022][ \t]+[^ \t\r]", lines, perl = TRUE)
+  dash <- grepl("^[ \t>]*[-+\u2013\u2014][ \t]+[^ \t\r]", lines, perl = TRUE)
+  dash <- dash & (after(gap | star) | ends_line(c("", lines[-n])) |
+                    stats::ave(as.integer(dash), para, FUN = sum) > 1L)
+  bar <- grepl("|", lines, fixed = TRUE)
+  under <- bar & grepl("^[ \t>]*[|:-][ \t|:-]*-[ \t|:-]*\r?$", lines, perl = TRUE)
+  below <- stats::ave(as.integer(under), para, FUN = cumsum) > 0L
+  ruled <- stats::ave(as.integer(under), para, FUN = sum) > 0L
+  row <- grepl("^[ \t>]*\\|", lines, perl = TRUE) | (bar & below)
+  heads <- ruled & !below & bar & grepl(marker, lines, perl = TRUE, ignore.case = TRUE)
+  whole <- stats::ave(as.integer(heads), para, FUN = sum) > 0L
+  !blank & !alone &
+    (gap | after(gap) | star | dash | list_number_width(lines) > 0L |
+       (row & !under & !after(under) & !whole) | (!row & after(row)))
 }
 
 #' A text without its list numbers, which are not figures: "10. Abe enrolled
@@ -250,13 +302,19 @@ mask_sentence_stops <- function(txt, word = "study") {
 #'
 #' Citation markers written after the full stop stay with the sentence before
 #' it; see mask_sentence_stops().
+#'
+#' A list item, a table row and a paragraph each start a sentence whether or
+#' not the line above has a stop; see line_opens(). With `blocks = FALSE` only a
+#' numbered item does, for a reader of signs that goes by the words around a
+#' figure ("Scores fell by:", and then a list).
 #' @noRd
-split_sentences <- function(txt, word = "study") {
+split_sentences <- function(txt, word = "study", blocks = TRUE) {
   txt <- as_chr1(txt)
   if (!nzchar(trimws(txt))) return(character(0))
   txt <- gsub("(^|\n)[ \t]*#{1,6}[^\n]*", "\\1", txt, perl = TRUE)
-  # A numbered item starts a sentence, whether or not the line above has a stop.
-  item <- list_number_width(strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]) > 0L
+  if (blocks) txt <- gsub(paste0("(?m)", .gr_rule_line), "", txt, perl = TRUE)
+  item <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
+  item <- if (blocks) line_opens(item, word) else list_number_width(item) > 0L
   lines <- strsplit(paste0(mask_sentence_stops(txt, word), "\n"), "\n", fixed = TRUE)[[1]]
   txt <- vapply(split(lines, cumsum(item)), paste, character(1), collapse = "\n")
   txt <- gsub("([\u3002\uff01\uff1f])(?![[:space:]\u0004])", "\\1 ", txt, perl = TRUE)

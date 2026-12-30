@@ -1376,7 +1376,7 @@ figure_falls <- function(text, at, end, negative) {
 #' @noRd
 signed_values <- function(text) {
   none <- data.frame(size = numeric(0), written = numeric(0), negative = logical(0), fall = logical(0))
-  rows <- lapply(split_sentences(as_chr1(text, "")), function(s) {
+  rows <- lapply(split_sentences(as_chr1(text, ""), blocks = FALSE), function(s) {
     s <- gsub("(?m)^\\h*[-*+\u2013\u2014]\\h+", "", s, perl = TRUE)
     # A copula introduces a value. Preserve prose separators such as
     # "Patients enrolled - 45" and the dash opening a list item.

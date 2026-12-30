@@ -260,3 +260,38 @@ test_that("a pass that reverses a claim or exchanges two studies is discarded", 
   expect_true(run(paste("In adults, the drug failed to reduce mortality [study 1].",
                         "In the larger trial, pain was unchanged [study 2]."))$kept)
 })
+
+test_that("a bullet, a table row and a paragraph are sentences of their own without a full stop", {
+  split <- harnessr:::split_sentences
+  bullets <- c("- The first trial enrolled 300 people [study 1]",
+               "- The second trial enrolled 120 people [study 2]", "- Most people improved greatly")
+  expect_identical(split(paste(bullets, collapse = "\n")), bullets)
+  expect_identical(split(paste(c("Sizes were as follows", bullets), collapse = "\n")),
+                   c("Sizes were as follows", bullets))
+  for (b in c("* ", "+ ", "\u2022 ")) {
+    items <- paste0(b, c("A fell", "B rose [study 1]"))
+    expect_identical(split(paste(items, collapse = "\n")), items)
+  }
+  expect_identical(split("Most people improved\n\nOne trial enrolled 120 [study 1]."),
+                   c("Most people improved", "One trial enrolled 120 [study 1]."))
+  # The header of a table and the line under it go with the first row.
+  expect_identical(split("| Trial | n |\n|---|---|\n| A | 120 [study 1] |\n| B | 300 |\nBoth held"),
+                   c("| Trial | n |\n|---|---|\n| A | 120 [study 1] |", "| B | 300 |", "Both held"))
+  # A header that cites the studies cites them for every row.
+  cited <- "| | [study 1] | [study 2] |\n|---|---|---|\n| n | 120 | 300 |"
+  expect_identical(split(cited), cited)
+  # A citation alone after a blank line is the paragraph's above, a rule is no
+  # sentence, and a wrapped line may start with a dash.
+  expect_length(harnessr:::measured_sentences("Most people improved\n\n[study 1]\n\nTwo fell"), 2L)
+  expect_identical(split("A fell.\n\n---\n\nB rose."), c("A fell.", "B rose."))
+  expect_length(split("The effect was large\n- larger than expected - in adults [study 1]."), 1L)
+
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste(bullets, collapse = "\n")))))
+  expect_identical(s$sentences$studies, c("1", "2", NA))
+  expect_identical(s$sentences$flag, c(NA, NA, "cites no study"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})
