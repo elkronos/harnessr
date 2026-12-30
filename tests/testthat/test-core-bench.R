@@ -644,32 +644,6 @@ arm_with <- function(code, with = list(), params = list()) {
   hr_arm("a", eval(code, env), params = params)
 }
 
-test_that("a leftover value with the name of a local variable leaves the arm's hash alone", {
-  same <- function(code, with) {
-    expect_identical(arm_with(code, with)$hash, arm_with(code)$hash, info = deparse(code)[1])
-  }
-  same(quote(function(item, ctx) {
-    out <- toupper(item)
-    for (i in 1:2) out <- paste0(out, i)
-    out
-  }), list(out = "junk", i = 3))
-  # An inner function's arguments, a helper that calls itself, two that call
-  # each other, a name both branches set, a field and a package's function.
-  same(quote(function(item, ctx) vapply(item, function(w) nchar(w), 1)), list(w = "junk"))
-  same(quote(function(item, ctx) {
-    walk <- function(n) if (n) walk(n - 1) else back(n)
-    back <- function(n) if (n) walk(n) else item
-    walk(2)
-  }), list(walk = "junk", back = "junk"))
-  same(quote(function(item, ctx) {
-    if (nchar(item) > 3) kind <- "long" else kind = "short"
-    got <- list()
-    got$kind <- kind
-    got[["n"]] <- stats::median(1:3)
-    got
-  }), list(kind = "junk", got = "junk", n = "junk", median = "junk"))
-})
-
 test_that("a value the code reads before it assigns the name is still in the arm's hash", {
   differs <- function(code, name = "prompt") {
     one <- arm_with(code, stats::setNames(list("A"), name))
@@ -776,6 +750,9 @@ test_that("an arm that reads its settings from an environment has a new hash whe
   expect_false(identical(mk("OLD", by_name)$hash, mk("NEW", by_name)$hash))
   inner <- quote(function(item, ctx) vapply(item, function(i) paste(s$prompt, i), ""))
   expect_false(identical(mk("OLD", inner)$hash, mk("NEW", inner)$hash))
+  # An argument of the same name, used whole, says nothing about this `s`.
+  own <- quote(function(item, ctx) paste(s$prompt, vapply(item, function(s) toupper(s), "")))
+  expect_false(identical(mk("OLD", own)$hash, mk("NEW", own)$hash))
 
   tasks <- list(t1 = list(q = "i"))
   runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
@@ -859,27 +836,6 @@ test_that("a helper the code calls is in the arm's hash although a local variabl
   expect_false(inner(1) == inner(2))
 })
 
-test_that("a leftover function or value stays out of the hash when the code calls its own", {
-  same <- function(code, with) {
-    expect_identical(arm_with(code, with)$hash, arm_with(code)$hash, info = deparse(code)[1])
-  }
-  # A function written in the code, and arguments and loop variables it calls.
-  same(quote(function(item, ctx) {
-    ask <- function(x, how) how(x)
-    out <- ask(item, toupper)
-    for (f in list(tolower, trimws)) out <- f(out)
-    out
-  }), list(ask = function(x) 1, how = function(x) 2, f = function(x) 3))
-  # A value is not what a call finds.
-  same(quote(function(item, ctx) paste(item)), list(paste = "junk"))
-  # Only the branch that goes on has to set the name.
-  same(quote(function(item, ctx) {
-    if (nchar(item) > 3) stop("long") else k <- 1
-    if (nchar(item) > 2) m <- 1 else return(k)
-    k + m
-  }), list(k = "junk", m = "junk"))
-})
-
 test_that("what one closure of a factory writes is no setting of another", {
   store <- function(prompt = "p") {
     kept <- list()
@@ -948,53 +904,7 @@ test_that("an environment changed with <<- keeps its settings in the arm's hash"
   expect_false(hr_arm("a", run)$hash == one)
 })
 
-test_that("a leftover function stays out of the hash when the code got its own from elsewhere", {
-  junk <- function(...) "leftover"
-  same <- function(code, name = "f", args = list("a", list(params = list(ask = toupper))), gives = "A") {
-    alone <- arm_with(code)
-    beside <- arm_with(code, stats::setNames(list(junk), name))
-    expect_identical(beside$hash, alone$hash, info = paste(deparse(code), collapse = " "))
-    # The leftover is indeed not what the call finds.
-    expect_identical(do.call(beside$run, args), gives, info = paste(deparse(code), collapse = " "))
-  }
-  same(quote(function(item, ctx) { f <- ctx$params$ask; f(item) }))
-  same(quote(function(item, ctx) { f <- ctx$params[["ask"]]; f(item) }))
-  same(quote(function(item, ctx) { f <- match.fun("toupper"); f(item) }))
-  same(quote(function(item, ctx) { f <- toupper; f(item) }))
-  same(quote(function(item, ctx) { f <- base::toupper; g <- f; g(item) }), "g")
-  same(quote(function(item, ctx) { f <- if (TRUE) toupper else tolower; f(item) }))
-  same(quote(function(item, ctx) { f <- switch("up", up = , big = toupper, tolower); f(item) }))
-  same(quote(function(item, ctx) { f <- Vectorize(function(z) toupper(z), USE.NAMES = FALSE); f(item) }))
-  same(quote(function(item, ctx) {
-    f <- NULL
-    for (k in 1) f <- ctx$params$ask
-    if (is.null(f)) item else f(item)
-  }))
-  same(quote(function(item, ctx) {
-    use <- function(x, f = NULL) if (is.null(f)) x else f(x)
-    use(item, ctx$params$ask)
-  }))
-  same(quote(function(item, ctx) {
-    use <- function(x, f) {
-      stopifnot(is.function(f))
-      vapply(x, f, "", USE.NAMES = FALSE)
-      f(x)
-    }
-    use(item, toupper)
-  }))
-  same(quote(function(item, ctx) {
-    tools <- list(tolower, toupper)
-    for (f in rev(tools)[1]) out <- f(item)
-    out
-  }))
-  # Text or a function that makes it.
-  same(quote(function(item, ctx) {
-    f <- ctx$params$ask
-    if (is.function(f)) f(item) else paste(f, item)
-  }))
-})
-
-test_that("a helper is in the hash when the local variable of its name is used as data", {
+test_that("a helper is in the hash whatever the code gives a local variable of its name", {
   differs <- function(code) {
     made <- lapply(1:2, function(by) {
       arm_with(code, list(score = eval(bquote(function(...) .(by)), globalenv()), rate = function(x) 10))
@@ -1012,28 +922,14 @@ test_that("a helper is in the hash when the local variable of its name is used a
   differs(quote(function(item, ctx) { use <- function(x, score = 0) score(x); use(item) }))
   differs(quote(function(item, ctx) { score <- list(); score$a <- 1; score(item) }))
   differs(quote(function(item, ctx) { score <- item[, drop = TRUE]; score(item) }))
-})
-
-test_that("an experiment goes on after a leftover function gets the name of a local one", {
-  g <- globalenv()
-  if (exists("ask", envir = g, inherits = FALSE)) stop("the workspace has an `ask`")
-  dir <- tempfile("exp-")
-  on.exit({
-    unlink(dir, recursive = TRUE, expand = FALSE)
-    suppressWarnings(rm("ask", envir = g))
-  }, add = TRUE)
-  run <- eval(quote(function(item, ctx) {
-    ask <- ctx$params$ask
-    ask(item)
-  }), g)
-  runner <- function(arm, task, seed, run_dir) {
-    list(correct = identical(arm$run(task$q, list(params = arm$params)), "I"))
-  }
-  go <- function(seeds) {
-    hr_experiment(list(a = hr_arm("a", run, params = list(ask = toupper))), list(t1 = list(q = "i")), runner, dir,
-                  seeds = seeds)
-  }
-  go(1L)
-  assign("ask", function(x) "leftover", envir = g)
-  expect_identical(go(1:2)$correct, c(TRUE, TRUE))
+  # What the code calls to make the value does not show what kind it is.
+  differs(quote(function(item, ctx) { score <- 0; for (w in 1:2) score <- score + score(w); score }))
+  differs(quote(function(item, ctx) { score <- median(item); score(item) }))
+  differs(quote(function(item, ctx) { score <- stats::median(item); score(item) }))
+  differs(quote(function(item, ctx) { score <- which(item > 1); score(item) }))
+  differs(quote(function(item, ctx) { score <- head(item, 1); score(item) }))
+  differs(quote(function(item, ctx) { score <- ifelse(item > 1, 1, 0); score(item) }))
+  differs(quote(function(item, ctx) { score <- file.path("a", "b"); score(item) }))
+  differs(quote(function(item, ctx) { score <- ctx$n; list(score(item), score) }))
+  differs(quote(function(item, ctx) { score <- rate(item); score(item) }))
 })
