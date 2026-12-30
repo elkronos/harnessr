@@ -73,8 +73,8 @@
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_arm`, for the `arms` of
 #'   [hr_experiment()]. Its hash covers `config` and `parts`. A planner is
-#'   hashed as its model and limits. A function that another function made is
-#'   hashed as its code and the values that code reads (see [hr_arm()]), so
+#'   hashed as its model, its limits and the `extra_body` of its client. A
+#'   function that another function made is hashed as its code and the values that code reads (see [hr_arm()]), so
 #'   two made with different values are two arms, and one made again in
 #'   another session is the same arm. Of an environment among those values
 #'   nothing is hashed, and of a function inside a list only its code. A
@@ -83,8 +83,9 @@
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()] for
 #'   the merged patch, with these totals over everything the arm did:
-#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-#'   counts. It adds `swarm_parts` (how many parts), `swarm_started`,
+#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+#'   `refusals`, `governor_refusals` and the token counts. It adds
+#'   `swarm_parts` (how many parts), `swarm_started`,
 #'   `swarm_finished` (how many ended `"passed"` or `"submitted"`),
 #'   `swarm_merged` (how many patches went in), `swarm_left_out` (the parts
 #'   that conflicted, joined with `;`), `swarm_longest_s`, `swarm_note`,
@@ -258,7 +259,7 @@ ag_swarm_run <- function(arm, task, run_dir, once, client, model = NULL, sandbox
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$parts <- list()
   st$note <- NA_character_
   st$plan <- NA_character_
@@ -287,6 +288,18 @@ ag_swarm_whole <- function(st, task, once) {
                     function(config, dir) once(config, dir, task, whole = TRUE), "swarm")
   st$parts <- list(whole = ag_swarm_row(got))
   ag_swarm_record(st, got$rec)
+}
+
+#' `config`, for a test of what several agents changed, with the limits their
+#' own `configs` agree on: the longest time any of them gave its tests, since
+#' the merged test holds theirs all, and the network only when every one had it.
+#' @noRd
+ag_merged_limits <- function(config, configs) {
+  limit <- vapply(configs, function(k) as.numeric(ag_setting(k$values, "tools.timeout_s")), 0)
+  config$values[["tools.timeout_s"]] <- max(limit)
+  open <- vapply(configs, function(k) isTRUE(k$values[["safety.network"]]), NA)
+  if (!all(open)) config$values[["safety.network"]] <- FALSE
+  config
 }
 
 #' The outcome of one part.
@@ -413,7 +426,10 @@ ag_swarm_record <- function(st, rec) {
               "governor_refusals")) {
     if (length(st$runs)) rec[[k]] <- add(k)
   }
-  for (k in c("tokens_in", "tokens_out")) rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  for (k in c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning",
+              "refusals", "governor_refusals")) {
+    rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  }
   rec$calls <- st$used$calls
   rec$spent_usd <- st$used$usd
   rec$seconds <- round(as.numeric(difftime(Sys.time(), st$started, units = "secs")), 1)

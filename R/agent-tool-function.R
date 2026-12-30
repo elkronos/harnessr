@@ -107,6 +107,10 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
                                                   logical(1)))) {
         call_args[[a]] <- unlist(v, use.names = FALSE)
       }
+      # An empty one says nothing of its type, so the schema does.
+      if (is.list(v) && !length(v) && is.null(names(v)) && identical(props[[a]]$type, "array")) {
+        call_args[[a]] <- ag_tool_empty(props[[a]]$items$type)
+      }
     }
     # Only optional choices have a default to supply. Check it by the
     # same rule as an explicit argument, including for a custom schema.
@@ -142,24 +146,18 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     if (length(warned)) text <- paste0(text, "\n", paste("Warning:", warned, collapse = "\n"))
     list(text = text, ok = ok)
   }
-  version <- version %ag||% substr(hr_hash(ag_code_text(fn)), 1L, 12L)
+  version <- version %ag||% substr(hr_hash(ag_tool_code(fn)), 1L, 12L)
   hr_register("tool", name, wrapped, tool = tool, mutates = FALSE, description = description,
               version = version, example = example)
   invisible(name)
 }
 
-#' A function's code as deparse() writes it, in one string. That text rounds a
-#' number to 15 digits, so code with one that needs more has its hr_hash(),
-#' which has every digit, as a second string. It is taken without the
-#' function's environment, whose address is another one in each session.
+#' What an empty JSON array is to the function: an empty vector of the type its
+#' items have, or a list where they are no single values or no type is given.
 #' @noRd
-ag_code_text <- function(fn) {
-  text <- paste(deparse(fn), collapse = "\n")
-  if (is.primitive(fn)) return(text)
-  environment(fn) <- globalenv()
-  full <- hr_hash(fn)
-  # The earlier serialisation is the same text unless something was rounded.
-  if (identical(full, hr_hash(fn, exact = FALSE))) text else c(text, full)
+ag_tool_empty <- function(type) {
+  switch(if (ag_is_string(type)) type else "", string = character(0), number = numeric(0),
+         integer = integer(0), boolean = logical(0), list())
 }
 
 #' The JSON schema of one argument: from `given` (a type or a schema) when
@@ -184,6 +182,9 @@ ag_tool_arg_schema <- function(name, d, given) {
   # Only inspect literal choices and signed constants. Running a default
   # here can consume random draws or do work before the tool is called.
   while (is.call(d) && identical(d[[1L]], quote(`(`)) && length(d) == 2L) d <- d[[2L]]
+  # T and F are names in code, not constants.
+  if (identical(d, quote(T))) d <- TRUE
+  if (identical(d, quote(F))) d <- FALSE
   if (is.call(d)) {
     parts <- as.list(d)[-1L]
     combine <- identical(d[[1L]], quote(c)) || identical(d[[1L]], quote(base::c))
@@ -205,4 +206,43 @@ ag_tool_arg_schema <- function(name, d, given) {
     return(list(type = "string", enum = as.list(d), default = d[[1]]))
   }
   list(type = "string")
+}
+
+#' What the version of a tool is a hash of: the function's code. deparse()
+#' writes a character that is not ASCII by the session's locale, so code that
+#' holds one goes in as a step's settings do, which is the same in every
+#' locale and has every digit of a number. Other code goes in as deparse()
+#' writes it, in one string. That text rounds a number to 15 digits, so code
+#' with one that needs more has its hr_hash(), which has every digit, as a
+#' second string. The function's environment is put aside: what it reads is
+#' not its code, and its address is another one in each session.
+#' @noRd
+ag_tool_code <- function(fn) {
+  text <- paste(deparse(fn), collapse = "\n")
+  if (is.primitive(fn)) return(text)
+  environment(fn) <- baseenv()
+  if (!ag_code_ascii(fn)) {
+    return(attr(hr_step("code", function(input, ctx) NULL, params = list(code = fn)), "fingerprint",
+                exact = TRUE))
+  }
+  full <- hr_hash(fn)
+  # The earlier serialisation is the same text unless something was rounded.
+  if (identical(full, hr_hash(fn, exact = FALSE))) text else c(text, full)
+}
+
+#' Whether the names and strings in code are all ASCII.
+#' @noRd
+ag_code_ascii <- function(x) {
+  if (is.primitive(x)) return(TRUE)
+  if (is.function(x)) return(ag_code_ascii(formals(x)) && ag_code_ascii(body(x)))
+  if (is.name(x)) x <- as.character(x)
+  if (any(grepl("[^\001-\177]", c(names(x), if (is.character(x)) x), useBytes = TRUE))) return(FALSE)
+  if (is.call(x) || is.pairlist(x) || is.expression(x) || is.list(x)) {
+    for (i in seq_along(x)) {
+      # An argument with no default, or an index left out.
+      if (identical(x[[i]], quote(expr = ))) next
+      if (!ag_code_ascii(x[[i]])) return(FALSE)
+    }
+  }
+  TRUE
 }

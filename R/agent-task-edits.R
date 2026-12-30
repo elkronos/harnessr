@@ -91,14 +91,15 @@
 #'   task.
 #' @param client The editor's client, or `NULL` for the run's own.
 #' @return An object of class `ag_edits_arm`, for the `arms` of
-#'   [hr_experiment()]. Its hash covers `config` and the editor's model, so it
-#'   is never taken for a rerun of `config`.
+#'   [hr_experiment()]. Its hash covers `config`, the editor's model and
+#'   the `extra_body` of `client`, so it is never taken for a rerun of `config`.
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()], for
 #'   the run that answers, with these totals over everything the arm did:
-#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-#'   counts. It adds `edits_answer` (`"reference"`, `"method"`, `"domain"` or
-#'   `"combined"`), `edits_runs`, `edits_calls` and `edits_usd` (the editor's
+#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+#'   `refusals`, `governor_refusals` and the token counts. It adds
+#'   `edits_answer` (`"reference"`, `"method"`, `"domain"` or `"combined"`),
+#'   `edits_runs`, `edits_calls` and `edits_usd` (the editor's
 #'   requests and their cost), `edits_tried`, `edits_kept` and `edits_note`,
 #'   why it stopped where it did. The run folder holds each run in a folder
 #'   of its own, the editor's requests, and `edits.json`: each edit, whether
@@ -122,9 +123,9 @@ ag_edits_arm <- function(config, model = NULL, client = NULL) {
     ag_abort("`client` must be NULL or come from hr_client().", "gr_bad_setting")
   }
   editor <- model %ag||% if (!is.null(client)) ag_client_model(client)
-  hash <- hr_hash(list(kind = "ag_edits_arm", version = 1L, config = ag_config_key(config),
-                       editor = editor %ag||% "", scopes = .ag_edit_scopes,
-                       max_chars = .ag_edit_max_chars))
+  hash <- hr_hash(c(list(kind = "ag_edits_arm", version = 1L, config = ag_config_key(config),
+                         editor = editor %ag||% "", scopes = .ag_edit_scopes,
+                         max_chars = .ag_edit_max_chars), ag_client_extra(client)))
   structure(list(config = config, model = editor, client = client, hash = hash),
             class = c("ag_edits_arm", "hr_arm"))
 }
@@ -154,7 +155,7 @@ ag_edits_run <- function(arm, task, run_dir, once, client, model = NULL) {
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$note <- NA_character_
   st$short <- NULL
   st$edits <- list()
@@ -520,10 +521,17 @@ ag_edits_ask <- function(st, name, editor, system, user, schema) {
              "per-task harness edits", paste0("editor-", name, ".json"))
 }
 
+#' The spend and the refusals of an arm's own requests, before the first.
+#' @noRd
+ag_arm_own_spend <- function() {
+  list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0, tokens_cached = 0, tokens_cache_write = 0,
+       tokens_reasoning = 0, refusals = 0, governor_refusals = 0)
+}
+
 #' One request an arm makes itself, on what is left of its caps. Its cost
-#' goes into `st$used` and `st$editor`, and its trace into `file`. The reply
-#' as a list, or the reason there is none; a cap that refused it is named in
-#' `st$short`.
+#' goes into `st$used` and `st$editor`, its refusals into `st$editor`, and its
+#' trace into `file`. The reply as a list, or the reason there is none; a cap that
+#' refused it is named in `st$short`.
 #' @noRd
 ag_arm_ask <- function(st, asker, system, user, schema, schema_name, label, purpose, file,
                        draw = list()) {
@@ -552,6 +560,11 @@ ag_arm_ask <- function(st, asker, system, user, schema, schema_name, label, purp
   st$editor$calls <- st$editor$calls + sum0(cost$calls)
   st$editor$tokens_in <- st$editor$tokens_in + tokens[1]
   st$editor$tokens_out <- st$editor$tokens_out + tokens[2]
+  st$editor$tokens_cached <- st$editor$tokens_cached + sum0(cost$paid_cached_in)
+  st$editor$tokens_cache_write <- st$editor$tokens_cache_write + ag_cache_write_tokens(tr$steps)
+  st$editor$tokens_reasoning <- st$editor$tokens_reasoning + sum0(cost$paid_reasoning)
+  st$editor$refusals <- st$editor$refusals + ag_refused_replies(tr$steps)
+  st$editor$governor_refusals <- st$editor$governor_refusals + length(tr$refusals)
   ag_edits_spend_file(st, st$used$usd)
   if (!isTRUE(res$ok) && isTRUE(tr$budget_stop)) {
     st$short <- sprintf("a cap refused the editor's request (%s)", tr$stop_reason %ag||% "budget")
@@ -716,9 +729,13 @@ ag_edits_record <- function(st, answer) {
   total <- function(k) {
     sum(vapply(st$runs, function(r) as.numeric(r$rec[[k]] %ag||% NA), numeric(1)))
   }
-  for (k in intersect(c("steps", "denials", "tokens_cached", "tokens_cache_write",
-                        "tokens_reasoning", "compactions", "refusals"), names(rec))) {
+  for (k in intersect(c("steps", "denials", "tokens_cached", "tokens_cache_write", "tokens_reasoning",
+                        "compactions", "refusals", "governor_refusals"), names(rec))) {
     rec[[k]] <- total(k)
+  }
+  for (k in intersect(c("tokens_cached", "tokens_cache_write", "tokens_reasoning",
+                        "refusals", "governor_refusals"), names(rec))) {
+    rec[[k]] <- rec[[k]] + st$editor[[k]]
   }
   rec$calls <- total("calls") + st$editor$calls
   rec$tokens_in <- total("tokens_in") + st$editor$tokens_in

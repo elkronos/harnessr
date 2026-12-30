@@ -138,3 +138,52 @@ test_that("the version tells apart code that differs past the 15th digit of a nu
   plain <- function(x, n = 0.1) x[1, ] * n
   expect_identical(version(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
 })
+
+test_that("an empty JSON array reaches the function as an empty vector of the item type", {
+  got <- NULL
+  local_ag_tool("empty_fn", function(xs, n, b, o, u) {
+    got <<- list(xs = xs, n = n, b = b, o = o, u = u)
+    "ok"
+  }, "Takes arrays.", args = list(
+    xs = "array", n = list(type = "array", items = list(type = "integer")),
+    b = list(type = "array", items = list(type = "boolean")),
+    o = list(type = "array", items = list(type = "object")), u = list(type = "object")))
+  fn <- entry_of("empty_fn")$fn
+  read <- function(json) jsonlite::parse_json(json, simplifyVector = FALSE)
+  fn(read('{"xs": [], "n": [], "b": [], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, character(0))
+  expect_identical(got$n, integer(0))
+  expect_identical(got$b, logical(0))
+  # An array of objects and an object stay lists.
+  expect_identical(got$o, list())
+  expect_identical(got$u, read("{}"))
+  fn(read('{"xs": ["q"], "n": [2], "b": [true], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, "q")
+})
+
+test_that("the version of a function with text that is not ASCII is the same in every locale", {
+  version_of <- function(fn) {
+    local_ag_tool("locale_fn", fn, "Greets.")
+    entry_of("locale_fn")$version
+  }
+  greet <- function(path) paste("caf\u00e9", path)
+  here <- version_of(greet)
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), version_of(greet)), here)
+  expect_match(here, "^[0-9a-f]{12}$")
+  expect_false(identical(version_of(function(path) paste("caf\u00e8", path)), here))
+  # What the function reads is no part of it, as for any other.
+  made <- function(k) function(path) paste("caf\u00e9", path, k)
+  expect_identical(version_of(made(1)), version_of(made(2)))
+  # One in ASCII keeps the version it had.
+  plain <- function(path, ..., n = c("a", "b")) paste("cafe", path[1, ], n)
+  expect_identical(version_of(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
+})
+
+test_that("a default of T or F makes a boolean", {
+  local_ag_tool("flag_fn", function(path, on = T, off = (F), full = FALSE) "ok", "Takes flags.")
+  props <- entry_of("flag_fn")$tool$parameters$properties
+  expect_identical(props$on, list(type = "boolean", default = TRUE))
+  expect_identical(props$off, list(type = "boolean", default = FALSE))
+  expect_identical(props$full, list(type = "boolean", default = FALSE))
+  expect_identical(props$path, list(type = "string"))
+})

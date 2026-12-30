@@ -160,13 +160,29 @@ ag_encoding_label <- function(encoding) {
   switch(encoding, CP1252 = "Windows-1252", latin1 = "Latin-1", encoding)
 }
 
-#' A text file's lines as valid UTF-8. A line that is not valid UTF-8 is
+#' A text file's lines as valid UTF-8, from its path or its bytes. A line ends
+#' at a line feed alone, as view counts them; readLines() ends one at a lone
+#' carriage return too. A carriage return before the line feed is left out, and
+#' so are a byte order mark and what follows a NUL byte in its line. A line that is not valid UTF-8 is
 #' read as ag_file_text() reads a file (Windows-1252, else Latin-1), so a
 #' search matches it and shows it; left as it was, grepl() skips it with a
 #' warning and the search says there is no match.
 #' @noRd
-ag_read_lines <- function(path) {
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+ag_read_lines <- function(x) {
+  if (!is.raw(x)) x <- readBin(x, "raw", n = file.size(x))
+  if (length(x) >= 3L && identical(x[1:3], as.raw(c(0xefL, 0xbbL, 0xbfL)))) x <- x[-(1:3)]
+  if (any(x == as.raw(0L))) {
+    ends <- x == as.raw(10L)
+    line <- cumsum(ends) - ends
+    nul <- which(x == as.raw(0L))
+    nul <- nul[!duplicated(line[nul])]
+    from <- rep(Inf, max(line) + 1)
+    from[line[nul] + 1] <- nul
+    x <- x[ends | seq_along(x) < from[line + 1]]
+  }
+  lines <- if (length(x)) strsplit(rawToChar(x), "\n", fixed = TRUE, useBytes = TRUE)[[1L]] else character(0)
+  lines <- sub("\r$", "", lines, useBytes = TRUE)
+  Encoding(lines) <- "UTF-8"
   bad <- !validUTF8(lines)
   if (!any(bad)) return(lines)
   for (enc in c("CP1252", "latin1")) {
@@ -457,9 +473,7 @@ ag_knowledge_lines <- function(files, name) {
       !identical(hashes[[name]], digest::digest(bytes, algo = "sha256", serialize = FALSE))) {
     ag_abort("A reference changed after the run started. Prepare a new run.", "ag_config_mismatch")
   }
-  con <- rawConnection(bytes, "rb")
-  on.exit(close(con), add = TRUE)
-  ag_read_lines(con)
+  ag_read_lines(bytes)
 }
 
 #' A small reference set for the tools' conformance check: notes/style.md,
@@ -888,8 +902,8 @@ ag_guard_count <- function(g, call, obs) {
 tool_bash <- function(args, ctx) {
   sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
   res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
-  out <- ag_stream_kept(res$stdout, "stdout")
-  err <- ag_stream_kept(res$stderr, "stderr")
+  out <- ag_stream_kept(res$stdout, "stdout", res$stdout_cut)
+  err <- ag_stream_kept(res$stderr, "stderr", res$stderr_cut)
   cut <- out$cut || err$cut
   if (identical(res$status, "timeout")) {
     return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
@@ -914,12 +928,13 @@ tool_bash <- function(args, ctx) {
 #' its last 64 KB starts in the middle of a line: that partial line is
 #' dropped (a number or a secret may be split there), and `note` is a line
 #' that says the start is gone and how to read all of it. Returns `text`,
-#' `note` (NULL when nothing was cut) and `cut`.
+#' `note` (NULL when nothing was cut) and `cut`. The result says whether it was
+#' `cut`; one that does not is judged by its size.
 #' @noRd
-ag_stream_kept <- function(x, name) {
+ag_stream_kept <- function(x, name, cut = NULL) {
   if (!is.character(x) || length(x) != 1L || is.na(x)) x <- ""
   # A cut that fell inside a character loses up to 3 more bytes.
-  if (nchar(x, type = "bytes") < .ag_stream_bytes - 3L) {
+  if (!isTRUE(cut) && (isFALSE(cut) || nchar(x, type = "bytes") < .ag_stream_bytes - 3L)) {
     return(list(text = x, note = NULL, cut = FALSE))
   }
   nl <- regexpr("\n", x, fixed = TRUE)
@@ -1095,10 +1110,6 @@ tool_view <- function(args, ctx) {
     return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)
-  if (isTRUE(ctx$view_unchanged)) {
-    note <- ag_view_unchanged(sb, args, txt, ctx)
-    if (!is.null(note)) return(ag_observation(note))
-  }
   # A file that is not UTF-8 (a Latin-1 source file, say) is shown as
   # Windows-1252 or Latin-1, with a line that says so; never as NA.
   dec <- ag_file_text(txt)
@@ -1116,6 +1127,11 @@ tool_view <- function(args, ctx) {
   range <- ag_line_range(args, n)
   if (is.null(range)) {
     return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
+  }
+  # Only here is it sure that the lines are shown, now or the time before.
+  if (isTRUE(ctx$view_unchanged)) {
+    same <- ag_view_unchanged(sb, args, txt, ctx)
+    if (!is.null(same)) return(ag_observation(same))
   }
   shown <- lines[range[1]:range[2]]
   # A carriage return at a line's end cannot be seen in what is shown, so it
@@ -1206,12 +1222,18 @@ tool_edit <- function(args, ctx) {
                             ag_edit_near(txt, args$old_text)),
                           FALSE, "no_match"))
   }
+  at <- hits[1]
+  # gregexpr() goes on after a match, so it does not see one that overlaps it.
+  if (n == 1L && grepl(old, substring(txt, at + 1L), fixed = TRUE)) {
+    return(ag_observation(sprintf(paste0("`old_text` occurs more than once in %s, at places that ",
+                                         "overlap. Add lines around it so it occurs once."), args$path),
+                          FALSE, "no_match"))
+  }
   if (n > 1L) {
     return(ag_observation(sprintf(paste0("`old_text` occurs %d times in %s. Add lines around ",
                                          "it so it occurs once."), n, args$path), FALSE,
                           "no_match"))
   }
-  at <- hits[1]
   new <- paste0(substr(txt, 1L, at - 1L), new_text,
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
   if (identical(dec$encoding, "UTF-8")) {
@@ -1326,9 +1348,9 @@ tool_run_tests <- function(args, ctx) {
                  ok = TRUE, data = list(verdict = verdict$status))
 }
 
-#' Run `code` (a test run) and remove the files it left in the workspace,
-#' such as the `_problems/` folder and `testthat-problems.rds` that testthat
-#' writes when a test fails: they are the harness's, not the model's, and
+#' Run `code` (a test run) and remove the files and the empty folders
+#' it left in the workspace, such as the `_problems/` folder and
+#' `testthat-problems.rds` that testthat writes when a test fails: they are the harness's, not the model's, and
 #' would otherwise end up in the patch, under the protected tests. A file it
 #' changed or deleted is put back for the same reason. What it did under the
 #' paths `leave` stays, for a caller that judges changes to protected paths.
@@ -1338,7 +1360,8 @@ tool_run_tests <- function(args, ctx) {
 #' @noRd
 ag_exec_tidy <- function(sb, code, leave = character(0)) {
   before <- sb$files()
-  shut <- sandbox_closed_dirs(sb)
+  had <- sandbox_dirs(sb)
+  shut <- sandbox_closed_dirs(sb, had)
   held <- ag_tidy_hold(sb)
   on.exit({
     sandbox_open_dirs(sb$root, except = shut)
@@ -1348,15 +1371,11 @@ ag_exec_tidy <- function(sb, code, leave = character(0)) {
       # out of the workspace, and a test may leave one.
       ag_unlink(file.path(sb$root, new), aside = dirname(sb$root))
       if (is.function(sb$mark)) sb$mark(new)
-      dirs <- unique(dirname(new))
-      # Folders the run made and left empty go too, deepest first.
-      dirs <- dirs[order(-nchar(dirs))]
-      for (d in dirs) {
-        p <- file.path(sb$root, d)
-        if (d != "." && dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
-          unlink(p, recursive = TRUE, expand = FALSE)
-        }
-      }
+    }
+    # Folders the run made and left empty go too, whether or not a file was in
+    # them. A folder is listed before those in it, so the deepest go first.
+    for (p in file.path(sb$root, rev(setdiff(sandbox_dirs(sb), had)))) {
+      if (!length(list.files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE, expand = FALSE)
     }
     ag_tidy_undo(sb, held, leave)
   }, add = TRUE)

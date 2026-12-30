@@ -530,3 +530,59 @@ test_that("a line a crash cut off does not hide what interrupted attempts cost",
   # One that says it does not know leaves the total unknown.
   expect_identical(cost(whole, '{"arm":"swarm","spent_usd":null}'), NA_real_)
 })
+
+test_that("each task of a swarm is held at its own dollar cap", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  tasks <- list(ag_task(repo, "Make DOUBLER double.", id = "b"), ag_task(repo, "Nothing.", id = "a"))
+  # Each makes two requests at 1 US dollar each, so 2 + 3 of 6 are asked for the second.
+  s <- ag_swarm(tasks, tool_client(usage = c(1000000L, 0L)),
+                list(b = hr_config("automated", budget.max_usd = 5), a = hr_config("automated", budget.max_usd = 3)),
+                here_dir(), max_usd = 6, workers = 1, model = "mock-model")
+  expect_equal(s$spent_usd, c(2, 2))
+  expect_identical(s$status, c("submitted", "submitted"))
+})
+
+test_that("the old name of a moved file is read where git writes it quoted", {
+  repo <- tool_repo()
+  moved <- function(from, to) {
+    paste0("diff --git ", from[1], " ", to[1], "\nsimilarity index 100%\nrename from ", from[2],
+           "\nrename to ", to[2], "\n")
+  }
+  accent <- moved(c('"a/tests/\\303\\251.R"', '"tests/\\303\\251.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(accent), c("R/n.R", "tests/\u00e9.R"))
+  tab <- moved(c('"a/tests/a\\tb.R"', '"tests/a\\tb.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(tab), c("R/n.R", "tests/a\tb.R"))
+  expect_error(harnessr:::ag_step_start(accent, ag_task(repo, "Go on.", id = "t"), "two"),
+               "changes a protected file", class = "ag_step_failed")
+  # Added, removed, changed and binary files are listed once each, as before.
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$remove("R/a.R")
+  sb$write("R/b.R", "g <- 1\n")
+  sb$write("R/new.R", "h <- 1\n")
+  writeBin(as.raw(c(1, 0, 2, 255)), file.path(sb$root, "x.bin"))
+  expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/b.R", "R/new.R", "x.bin"))
+})
+
+test_that("the merged test of a swarm has the longest time limit of its parts and the strictest network", {
+  repo <- tool_repo()
+  for (limits in list(c(60, 900), c(900, 60))) {
+    s <- ag_swarm(two_tasks(repo), tool_client(),
+                  list(add = small(tools.timeout_s = limits[1]), double = small(tools.timeout_s = limits[2])),
+                  here_dir(), max_usd = 3, workers = 1, model = "mock-model")
+    if (limits[1] == 900) {
+      # As a run that was allowed the network would have recorded it.
+      f <- file.path(s$run_dir[1], "config.rds")
+      config <- readRDS(f)
+      config$values[["safety.network"]] <- TRUE
+      saveRDS(config, f)
+    }
+    got <- ag_swarm_combine(s, test = "testthat")
+    expect_identical(got$status, "passed")
+    used <- readRDS(file.path(got$run_dir, "config.rds"))$values
+    expect_equal(used[["tools.timeout_s"]], 900)
+    expect_false(used[["safety.network"]])
+  }
+})

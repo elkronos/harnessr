@@ -58,25 +58,30 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
     gr_abort("`pilot` must come from hr_experiment_pilot().", class = "gr_bad_setting")
   }
   tasks <- exp_tasks(tasks)
+  exp_check_run_usd(run_usd, names(tasks))
   exp_check_tags(tasks)
   exp_check_case(names(arms), names(tasks))
   exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
   n <- length(tasks)
   per_arm <- n * length(seeds)
+  # The cap of a run of each task, a column for each arm.
+  given <- exp_run_usd(run_usd, names(tasks)) %||% Inf
   cap <- vapply(arms, function(a) {
     # An arm built on one configuration is held to it as a whole.
     cfg <- if (inherits(a, "hr_arm")) a[["config"]] else a
     own <- if (inherits(cfg, "hr_config")) as_num1(cfg$values[["budget.max_usd"]], Inf) else Inf
-    min(run_usd %||% Inf, own)
-  }, 0)
+    pmin(rep_len(given, max(n, 1L)), own)
+  }, numeric(max(n, 1L)))
+  cap <- matrix(cap, ncol = length(arms))
   known <- function(col) {
     vapply(names(arms), function(a) {
       i <- match(a, pilot$arms$arm)
       if (is.null(pilot) || is.na(i)) NA_real_ else pilot$arms[[col]][i]
     }, 0)
   }
-  by_arm <- data.frame(arm = names(arms), runs = per_arm, run_cap_usd = unname(cap),
-                       worst_usd = unname(cap * per_arm),
+  by_arm <- data.frame(arm = names(arms), runs = per_arm, run_cap_usd = apply(cap, 2L, max),
+                       worst_usd = if (length(run_usd) > 1L) colSums(cap) * length(seeds) else
+                         cap[1L, ] * per_arm,
                        expected_usd = unname(known("usd_per_run") * per_arm),
                        expected_seconds = unname(known("seconds_per_run") * per_arm),
                        stringsAsFactors = FALSE)
@@ -236,6 +241,7 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
                class = "gr_bad_setting")
     }
   }
+  exp_check_run_usd(run_usd, names(tasks))
   pick <- with_private_rng(task_seed, sample(names(tasks), min(n_tasks, length(tasks))))
   ex <- hr_experiment(arms, tasks[sort(pick, method = "radix")], runner, dir, seeds = seeds,
                       max_usd = max_usd, run_usd = run_usd, ...)
@@ -260,7 +266,7 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
     data.frame(arm = a, runs = nrow(d), usd_per_run = mean_na(usd),
                usd_per_run_max = if (all(cost$known)) {
                  if (length(usd)) max(usd) else NA_real_
-               } else max(usd, run_usd %||% NA_real_),
+               } else max(usd, exp_run_usd(run_usd, d$task[!cost$known]) %||% NA_real_),
                seconds_per_run = mean_na(d$seconds), flip_rate = mean_na(flips),
                usd_unknown = sum(!cost$known), flip_tasks = sum(!is.na(flips)),
                stringsAsFactors = FALSE)

@@ -412,3 +412,28 @@ test_that("an agent stopped by its own limit has failed, and the team has money"
   got <- team_run(ag_team(a = reads, b = b, shape = "peers", rounds = 4, max_usd = 100), cl, max_usd = 100)$got
   expect_identical(got$log$status[got$log$agent == "a"], c("failed", "failed"))
 })
+
+test_that("what an agent is given is cut once, with every message whole or marked", {
+  seen <- new.env()
+  cl <- team_client(list(a = in_turn(strrep("x", 5000), "DONE"), b = in_turn("Short b.", "DONE"),
+                         c = in_turn(strrep("y", 3000), "DONE")), seen)
+  team_run(ag_team(a = ag_step("a", "A."), b = ag_step("b", "B.", max_input_chars = 1000),
+                   c = ag_step("c", "C."), shape = "peers", max_usd = 1), cl, item = strrep("q", 4000))
+  text <- seen$b[2]
+  # The real lengths, and no second cut that takes the end off.
+  for (n in c(5000, 3000, 4000)) expect_match(text, sprintf("[cut: %d characters in all]", n), fixed = TRUE)
+  expect_no_match(text, "are shown]", fixed = TRUE)
+  expect_length(gregexpr("</message>", text, fixed = TRUE)[[1]], 2L)
+  expect_match(text, "Short b.", fixed = TRUE)
+  own <- function(max, task = "The question.") {
+    st <- list(replies = list(), given = task)
+    inbox <- data.frame(round = 1L, from = c("a", "c"), text = c(strrep("x", 300), "Short c."))
+    harnessr:::ag_team_text(st, "b", inbox, max, FALSE)
+  }
+  whole <- own(100000)
+  expect_no_match(whole, "[cut:", fixed = TRUE)
+  expect_identical(own(nchar(whole)), whole)
+  for (max in c(nchar(whole) - 1L, 300L, 250L)) expect_lte(nchar(own(max)), max)
+  # Nothing is left to share here, which is no error.
+  expect_match(own(100), "[cut: 300 characters in all]", fixed = TRUE)
+})

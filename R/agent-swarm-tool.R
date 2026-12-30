@@ -155,11 +155,13 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
   })
   names(work) <- names(tasks)
   setup <- ag_swarm_setup(tasks, configs, client, model, sandbox, worker_setup)
-  run_usd <- max(vapply(configs, function(k) k$values[["budget.max_usd"]], 0))
+  run_usd <- vapply(configs, function(k) as.numeric(k$values[["budget.max_usd"]]), 0)
+  one_cap <- length(unique(run_usd)) == 1L
   go <- function(work, seed) {
     if (!length(work)) return(invisible(NULL))
     hr_experiment(list(swarm = list(kind = "ag_swarm", version = 1L)), work, runner, dir,
-                  seeds = seed, max_usd = max_usd - kept$plan_usd, run_usd = run_usd,
+                  seeds = seed, max_usd = max_usd - kept$plan_usd,
+                  run_usd = if (one_cap) run_usd[[1L]] else run_usd,
                   workers = workers, worker_setup = setup, changed = "warning")
   }
   # Read before anything runs: what fails in this call is not tried again in it.
@@ -372,7 +374,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$note <- NA_character_
   parts <- ag_swarm_plan(st, task, planner, asker)
   kept$plan_usd <- kept$plan_usd + if (is.na(st$used$usd)) own else st$used$usd
@@ -531,13 +533,16 @@ ag_swarm_files <- function(patch) {
   on.exit(unlink(f, expand = FALSE), add = TRUE)
   writeBin(ag_text_bytes(patch), f)
   # Not as in a folder of a repository: git would pass over files outside it.
-  new <- sub("^[^\t]*\t[^\t]*\t", "",
-             ag_git_z(c("-C", tempdir(), "apply", "--numstat", "-z", f), git_dir = ag_no_git_dir(tempdir())))
+  # Reversed, a patch names its files as they were. git gives both lists
+  # unquoted here, which it does not in the patch.
+  named <- function(...) {
+    sub("^[^\t]*\t[^\t]*\t", "",
+        ag_git_z(c("-C", tempdir(), "apply", ..., "--numstat", "-z", f), git_dir = ag_no_git_dir(tempdir())))
+  }
+  new <- named()
   # Checks on protected files read this list, so an empty one must not pass.
   if (!length(new)) ag_abort("The files a patch changes could not be read.", "ag_sandbox_error")
-  lines <- strsplit(patch, "\n", fixed = TRUE, useBytes = TRUE)[[1L]]
-  old <- sub("^rename from ", "", grep("^rename from ", lines, value = TRUE, useBytes = TRUE),
-             useBytes = TRUE)
+  old <- named("-R")
   Encoding(new) <- Encoding(old) <- "UTF-8"
   sort(unique(c(new, old)), method = "radix")
 }
@@ -584,7 +589,9 @@ print.ag_swarm <- function(x, ...) {
 #' The patches are merged in order, as git merges branches, on the commit the
 #' swarm started from. One that conflicts with those before it is left out
 #' and named. Then the test runs once, with protected files put back first,
-#' as at the end of an [ag_run()].
+#' as at the end of an [ag_run()]. It may take as long as the longest
+#' `tools.timeout_s` of the runs allows, and has the network only when every
+#' run had it.
 #'
 #' With `deliver = "branch"` you get a branch `harnessr/<run id>` only when
 #' the tests passed and nothing is missing: every task finished and every
@@ -668,7 +675,8 @@ ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("t
   }
   task$id <- "combined"
   # Its tests and no more: nothing here may ask a model.
-  config <- ag_tests_only(readRDS(file.path(runs[[1L]]$run_dir, "config.rds")))
+  configs <- lapply(runs, function(r) readRDS(file.path(r$run_dir, "config.rds")))
+  config <- ag_merged_limits(ag_tests_only(configs[[1L]]), configs)
   at <- file.path(dir, "combined")
   n <- length(list.files(at)) + 1L
   patches <- stats::setNames(lapply(runs, `[[`, "patch"), chosen)

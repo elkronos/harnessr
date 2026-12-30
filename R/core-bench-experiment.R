@@ -202,8 +202,8 @@
 #'
 #' A runner says what it runs in a `details` attribute, a named list; those
 #' of [gr_experiment_runner()] and the coding agent carry one. A client in
-#' it is recorded by its model, API and host. A runner without details is
-#' not checked.
+#' it is recorded by its model, API and host, and by a hash of its
+#' `extra_body` when it has one. A runner without details is not checked.
 #'
 #' **Arms that repeat another.** Two arms with the same hash run the same
 #' configuration, so a difference between them is rerun noise. That is
@@ -238,8 +238,10 @@
 #'   several seeds measure.
 #' @param max_usd The budget for the whole experiment in US dollars, or
 #'   `NULL` for none.
-#' @param run_usd The most one run may cost in US dollars, or `NULL`. It may
-#'   change on a restart, for the runs made from then on: earlier runs of
+#' @param run_usd The most one run may cost in US dollars, or `NULL`. Give
+#'   several, named by task id with one for every task, when the runs of some
+#'   tasks may cost more than those of others: each run is then held at the
+#'   figure of its task. It may change on a restart, for the runs made from then on: earlier runs of
 #'   unknown cost keep the figure they were made under; see above.
 #' @param workers Runs at a time, 1 to 4.
 #' @param worker_setup A function with no arguments run once on each worker
@@ -325,6 +327,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   seeds <- as.integer(seeds)
   workers <- as.integer(workers)
   task_list <- exp_tasks(tasks)
+  exp_check_run_usd(run_usd, names(task_list))
   exp_check_tags(task_list, started = file.exists(file.path(dir, "experiment.json")))
   exp_check_inputs(task_list)
   exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
@@ -359,14 +362,14 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   counted_at <- numeric(0)
   # A run of unknown cost counts as the `run_usd` of the call that made it.
   usd_log <- exp_usd_log_read(manifest[["budget"]])
-  new_usd <- exp_usd_at(usd_log, nrow(done) + 1L)
-  count_spend <- function(x, usd = new_usd) {
+  new_usd <- function(task) exp_usd_at(usd_log, nrow(done) + 1L, task)
+  count_spend <- function(x, usd) {
     k <- exp_spend(x, usd)
     spent <<- spent + sum(k$usd)
     unknown <<- unknown + sum(k$unknown)
     counted_at <<- c(counted_at, k$usd[k$unknown])
   }
-  if (nrow(done)) count_spend(done$spent_usd, exp_usd_at(usd_log, seq_len(nrow(done))))
+  if (nrow(done)) count_spend(done$spent_usd, exp_usd_at(usd_log, seq_len(nrow(done)), done$task))
 
   # The queue, seed by seed, task by task, arm by arm, without what is written.
   grid <- expand.grid(arm = names(arms), task = names(task_list), seed = seeds,
@@ -420,19 +423,22 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     if (!dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)) {
       gr_abort("Cannot prepare an empty experiment run folder.", class = "hr_experiment_busy")
     }
-    exp_pending_start(dir, g, arm_hash[[g$arm]], coordinator, worker, run_usd)
+    exp_pending_start(dir, g, arm_hash[[g$arm]], coordinator, worker, exp_run_usd(run_usd, g$task))
   }
   one <- function(i) {
     g <- grid[i, ]
     exp_run_one(runner, arms[[g$arm]], task_list[[g$task]], g, arm_hash[[g$arm]], run_dir_of(i))
   }
+  # Whether the next `n` runs fit, each at the most it may cost.
   fits <- function(n) {
     if (is.null(max_usd)) return(TRUE)
     # A run of unknown cost and no `run_usd` to bound it: what is left of
     # the budget is not known, so nothing more starts.
     if (is.null(run_usd) && unknown > 0L) return(FALSE)
     if (is.null(run_usd)) return(n == 1L && spent < max_usd)
-    spent + n * run_usd <= max_usd + 1e-12
+    most <- if (length(run_usd) == 1L) n * run_usd else
+      sum(exp_run_usd(run_usd, grid$task[seq.int(i, length.out = n)]))
+    spent + most <= max_usd + 1e-12
   }
   # Every run goes to a worker then, a batch of one too: only the workers
   # have what `worker_setup` set up.
@@ -508,7 +514,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       exp_append(results, rec)
       if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
-      count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
+      count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]], new_usd(grid$task[idx[k]]))
     }
     if (any(stale)) {
       # Save the spend now. The next call may request different seeds.
@@ -536,12 +542,13 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       if (left_unknown) {
         sprintf("%d of them were interrupted with no known final cost. ", left_unknown)
       } else "",
-      if (!is.null(run_usd) && isTRUE(all.equal(range(counted_at), c(run_usd, run_usd)))) {
+      if (length(run_usd) == 1L && isTRUE(all.equal(range(counted_at), c(run_usd, run_usd)))) {
         sprintf("Each is counted as `run_usd`, %s US dollars.", exp_usd_text(run_usd))
       } else if (!blind && any(counted_at > 0)) {
         at <- sort(unique(counted_at), decreasing = TRUE)
-        sprintf(paste0("Each is counted as the `run_usd` in force when it was made, not the one ",
-                       "given now: %s US dollars."),
+        sprintf(paste0("Each is counted as the `run_usd` ",
+                       if (length(run_usd) > 1L) "of its task when it was made: %s US dollars." else
+                         "in force when it was made, not the one given now: %s US dollars."),
                 paste(sprintf("%d at %s", tabulate(match(counted_at, at)),
                               vapply(at, exp_usd_text, "")), collapse = ", "))
       } else if (blind) {
@@ -1429,7 +1436,8 @@ exp_check_design <- function(seeds, max_usd, run_usd, workers) {
       anyDuplicated(seeds)) {
     gr_abort("`seeds` must be distinct whole numbers.", class = "gr_bad_setting")
   }
-  usd <- list(max_usd = max_usd, run_usd = run_usd)
+  # Several figures are one for each task: see exp_check_run_usd().
+  usd <- list(max_usd = max_usd, run_usd = if (length(run_usd) != 1L && is.numeric(run_usd)) NULL else run_usd)
   for (nm in names(usd)) {
     v <- usd[[nm]]
     if (!is.null(v) && (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0)) {
@@ -1445,6 +1453,26 @@ exp_check_design <- function(seeds, max_usd, run_usd, workers) {
              class = "gr_bad_setting")
   }
   invisible(NULL)
+}
+
+#' Check a `run_usd` of several figures: one for every task, by its id. One for
+#' a task that is not there is let be, since a call may take some of the tasks.
+#' @noRd
+exp_check_run_usd <- function(run_usd, tasks) {
+  if (is.null(run_usd) || length(run_usd) == 1L) return(invisible(NULL))
+  ids <- names(run_usd)
+  if (!is.numeric(run_usd) || !length(run_usd) || anyNA(run_usd) || any(run_usd <= 0) || is.null(ids) ||
+      anyDuplicated(ids) || !all(tasks %in% ids)) {
+    gr_abort(paste("`run_usd` must be NULL, one positive number, or one positive number for each task,",
+                   "named by task id."), class = "gr_bad_setting")
+  }
+  invisible(NULL)
+}
+
+#' The most a run of each of these tasks may cost, or NULL when that is not known.
+#' @noRd
+exp_run_usd <- function(run_usd, task) {
+  if (length(run_usd) > 1L) unname(run_usd[match(task, names(run_usd))]) else run_usd
 }
 
 #' Names usable as folder names.
@@ -1706,7 +1734,14 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
     plain = plain,
     arm_settings = settings,
     runner = shown,
-    budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
+    # With a figure for each task, `run_usd` is the largest.
+    budget = c(exp_plain(list(max_usd = max_usd, run_usd = if (length(run_usd)) max(run_usd),
+                              workers = workers)),
+               if (length(run_usd) > 1L) {
+                 list(run_usd_by_task = lapply(as.list(run_usd), function(v) {
+                   with_plain_numbers(format(v, digits = 15))
+                 }))
+               }),
     reruns = as.list(as.character(reruns)),
     harnessr = as.character(utils::packageVersion("harnessr")),
     r = as.character(getRversion()),
@@ -1714,7 +1749,8 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
 }
 
 #' A named list as single strings. A client becomes three entries, its
-#' model, API and host; anything else that is not a plain value is recorded
+#' model, API and host, and a fourth, the hash of its `extra_body`, when it has
+#' one; anything else that is not a plain value is recorded
 #' by its class. A credential in it is masked (see exp_mask()).
 #' @noRd
 exp_plain <- function(x, mask = TRUE) {
@@ -1726,6 +1762,7 @@ exp_plain <- function(x, mask = TRUE) {
       out[[paste0(n, "_model")]] <- as_chr1(v[["model", exact = TRUE]], "")
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
+      out[[paste0(n, "_extra_body")]] <- client_extra_hash(v)$extra_body
     } else {
       if (mask) v <- exp_mask(n, v)
       out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
@@ -1871,7 +1908,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
 
 #' Which `run_usd` was in force for which rows of results.jsonl: a list of
 #' entries, each with `after`, the rows there were when it took effect, and
-#' `run_usd`, left out for a call without one. `old` and `now` are the
+#' `run_usd`, left out for a call without one. When each task had its own,
+#' `run_usd` is the largest and `run_usd_by_task` holds them. `old` and `now` are the
 #' budgets of the last call and of this one. NULL when none was ever given.
 #' @noRd
 exp_usd_log <- function(old, now, rows) {
@@ -1882,7 +1920,7 @@ exp_usd_log <- function(old, now, rows) {
   if (rows && (!nrow(log) || any(log$after > rows))) {
     # An earlier version kept no log, or rows were taken out by hand: which
     # call made which run is not known, so each counts as the most it can.
-    log <- data.frame(after = 0, usd = highest(c(log$usd, num(now[["run_usd_held"]]), given)))
+    log <- data.frame(after = 0, usd = highest(c(log$usd, num(now[["run_usd_held"]]), given)), by = "")
   }
   # A figure no run was made under is forgotten.
   log <- log[log$after < rows, , drop = FALSE]
@@ -1890,16 +1928,26 @@ exp_usd_log <- function(old, now, rows) {
   if (!is.na(given)) for (i in which(is.na(log$usd))) {
     log$usd[i] <- highest(c(log$usd[seq_len(i)], given))
   }
-  if (!nrow(log) || !identical(log$usd[nrow(log)], given)) {
-    log <- rbind(log, data.frame(after = rows, usd = given))
+  by <- exp_usd_by(now)
+  if (!nrow(log) || !identical(log$usd[nrow(log)], given) || !identical(log$by[nrow(log)], by)) {
+    log <- rbind(log, data.frame(after = rows, usd = given, by = by))
   }
   if (all(is.na(log$usd))) return(NULL)
   lapply(seq_len(nrow(log)), function(i) {
     c(list(after = as.integer(log$after[i])),
       if (!is.na(log$usd[i])) {
         list(run_usd = with_plain_numbers(format(log$usd[i], digits = 15)))
-      })
+      },
+      if (nzchar(log$by[i])) list(run_usd_by_task = jsonlite::parse_json(log$by[i])))
   })
+}
+
+#' The figures by task of a budget or of an entry of its log, as JSON text to
+#' compare and to keep in a column. "" when there are none.
+#' @noRd
+exp_usd_by <- function(x) {
+  by <- x[["run_usd_by_task"]]
+  if (length(by)) as.character(jsonlite::toJSON(by, auto_unbox = TRUE)) else ""
 }
 
 #' The log of exp_usd_log() as a data frame, `usd` NA where none was given.
@@ -1907,17 +1955,25 @@ exp_usd_log <- function(old, now, rows) {
 exp_usd_log_read <- function(budget) {
   log <- budget[["run_usd_log"]]
   data.frame(after = vapply(log, function(e) as_num1(e[["after"]], 0), 0),
-             usd = vapply(log, function(e) as_num1(e[["run_usd"]]), 0))
+             usd = vapply(log, function(e) as_num1(e[["run_usd"]]), 0),
+             by = vapply(log, exp_usd_by, ""), stringsAsFactors = FALSE)
 }
 
 #' What a run of unknown cost in each of these rows counts as. One made with
 #' no figure, while none has been given since, counts as the largest before
-#' it, or as 0.
+#' it, or as 0. `task` is the task of each, for a call with a figure for each.
 #' @noRd
-exp_usd_at <- function(log, row) {
+exp_usd_at <- function(log, row, task) {
   if (!nrow(log)) return(rep(0, length(row)))
   usd <- ifelse(is.na(log$usd), cummax(ifelse(is.na(log$usd), 0, log$usd)), log$usd)
-  usd[findInterval(row - 1, log$after)]
+  at <- findInterval(row - 1, log$after)
+  out <- usd[at]
+  for (i in which(nzchar(log$by))) {
+    by <- jsonlite::parse_json(log$by[i])
+    own <- which(at == i & task %in% names(by))
+    out[own] <- vapply(by[match(task[own], names(by))], as_num1, 0)
+  }
+  out
 }
 
 #' Do one run and turn what the runner returned into a record.

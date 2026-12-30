@@ -302,7 +302,8 @@ command_expect_pass <- function(x, p, params) {
 #'   `NA`), `seconds`, `degradation` (`NA` unless timed out), `counts` (for
 #'   `"testthat"`: `fail`, `warn`, `skip` and `pass`, else `NULL`),
 #'   `failures`, `stdout` and `stderr`, each cut to its last 64 KB,
-#'   `fingerprint` and `stderr_hash` (see "Result").
+#'   `stdout_cut` and `stderr_cut` (whether it was), `fingerprint` and
+#'   `stderr_hash` (see "Result").
 #' @seealso [hr_command_digest()] to send a result to a model, [hr_step()],
 #'   [hr_chain()], [hr_scorer()]
 #' @family harness
@@ -470,6 +471,7 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
                     else NA_character_,
       counts = counts, failures = failures,
       stdout = command_tail(stdout), stderr = command_tail(stderr),
+      stdout_cut = command_over(stdout), stderr_cut = command_over(stderr),
       fingerprint = fingerprint, stderr_hash = err_hash,
       stdout_hash = hash, hidden_env = length(hidden), masked = masked),
       class = "hr_command_result")
@@ -728,12 +730,15 @@ command_read <- function(path, windows = .Platform$OS.type == "windows") {
   repair_utf8(rawToChar(b[b != as.raw(0L)]))
 }
 
+#' Whether a command's output is longer than what a result keeps of it.
+#' @noRd
+command_over <- function(x) nchar(x, type = "bytes") > .hr_command_output_cap
+
 #' The last 64 KB of a command's output.
 #' @noRd
 command_tail <- function(x) {
-  b <- charToRaw(x)
-  if (length(b) <= .hr_command_output_cap) return(x)
-  x <- rawToChar(utils::tail(b, .hr_command_output_cap))
+  if (!command_over(x)) return(x)
+  x <- rawToChar(utils::tail(charToRaw(x), .hr_command_output_cap))
   iconv(x, "UTF-8", "UTF-8", sub = "")
 }
 
@@ -954,7 +959,7 @@ hr_command_digest <- function(x, max_chars = 2000) {
       out <- Find(function(lines) used(lines) <= max_chars, tries)
     }
   }
-  streams <- vapply(list(x$stdout, x$stderr), command_digest_stream, "")
+  streams <- c(command_digest_stream(x$stdout, x$stdout_cut), command_digest_stream(x$stderr, x$stderr_cut))
   output <- paste(streams[nzchar(streams)], collapse = "
 ")
   output <- clean(output)
@@ -984,12 +989,13 @@ hr_command_digest <- function(x, max_chars = 2000) {
 #' may have split a secret there, which no mask can then recognise), and
 #' without trailing blank lines. Bytes that are not UTF-8 are replaced, as a
 #' step does when it captures output: a result built or saved elsewhere can
-#' still hold them, and sub() stopped on them.
+#' still hold them, and sub() stopped on them. `cut` is what the result says of
+#' it; one of an earlier version says nothing, and is judged by its size.
 #' @noRd
-command_digest_stream <- function(x) {
+command_digest_stream <- function(x, cut = NULL) {
   if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(x)) return("")
   x <- command_utf8(x)
-  if (nchar(x, type = "bytes") >= .hr_command_output_cap - 3L) {
+  if (isTRUE(cut) || (!isFALSE(cut) && nchar(x, type = "bytes") >= .hr_command_output_cap - 3L)) {
     nl <- regexpr("\n", x, fixed = TRUE)
     x <- if (nl > 0L) substring(x, nl + 1L) else ""
   }

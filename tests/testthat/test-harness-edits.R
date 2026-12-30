@@ -442,3 +442,86 @@ test_that("the note of a domain edit takes a name the configured sources do not 
   expect_identical(names(got$files), "task-notes.md")
   expect_match(got$prompt, "are in task-notes.md: read", fixed = TRUE)
 })
+
+test_that("an arm's cached, cache-write and reasoning tokens include its own requests", {
+  detailed <- function(client) {
+    hr_mock_client(function(messages, params) {
+      r <- hr_call(client, messages)
+      r$usage <- list(input = 50L, output = 10L, cached_input = 20L, cache_write = 5L, reasoning = 3L)
+      r
+    })
+  }
+  counted <- function(rec) {
+    unlist(rec[c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning")],
+           use.names = FALSE) / rec$calls
+  }
+  x <- edits_client()
+  got <- edits_go(list(client = detailed(x$client)))
+  expect_equal(got$rec$edits_calls, 2)
+  expect_equal(counted(got$rec), c(50, 10, 20, 5, 3))
+  # A swarm's planner in the same way.
+  plan <- '{"parts": [], "why": "One is enough."}'
+  planned <- hr_mock_client(function(messages, params) {
+    if (startsWith(messages[[1]]$content, "You decide how many coding agents")) return(plan)
+    hr_call(x$client, messages)
+  })
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rec <- ag_experiment_runner(detailed(planned), model = "mock-model")(
+    ag_swarm_arm(hr_config("automated"), ag_swarm_planner()), task, 1L, withr::local_tempdir())
+  expect_equal(rec$calls, 3)
+  expect_equal(counted(rec), c(50, 10, 20, 5, 3))
+})
+
+test_that("an edits arm counts the requests the governor refused in every run", {
+  got <- edits_go(edits_client(method = list(text = habit)),
+                  config = hr_config("automated", repair.rounds = 0, budget.max_calls = 5))
+  expect_identical(got$rec$edits_answer, "reference")
+  runs <- list.files(got$dir, "^result[.]json$", recursive = TRUE, full.names = TRUE)
+  refused <- vapply(runs, function(f) as.numeric(jsonlite::fromJSON(f)$metrics$governor_refusals), 0)
+  expect_gt(sum(refused), 0)
+  expect_equal(got$rec$governor_refusals, sum(refused))
+})
+
+# A swarm arm whose planner answers through `client`, on the toy task, once.
+planned_go <- function(client, config) {
+  dir <- withr::local_tempdir(.local_envir = parent.frame())
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  rec <- ag_experiment_runner(client, model = "mock-model")(
+    ag_swarm_arm(config, ag_swarm_planner()), task, 1L, dir)
+  list(rec = rec, dir = dir)
+}
+
+test_that("the requests the governor refused include the arm's own", {
+  local_registries()
+  hr_register_model("mock-model", input_usd = 1, output_usd = 200)
+  # Every request the arm made is in a trace: the runs' and its own.
+  refused <- function(dir) {
+    files <- list.files(dir, "^(trace|editor-.*|planner)[.]json$", recursive = TRUE, full.names = TRUE)
+    n <- vapply(files, function(f) length(hr_trace_read(f)$refusals), 0L)
+    stats::setNames(n, basename(files))
+  }
+  cap <- hr_config("automated", repair.rounds = 0, budget.max_usd = 0.5)
+  got <- edits_go(edits_client(), config = cap)
+  n <- refused(got$dir)
+  expect_identical(unname(n[c("editor-propose-method.json", "editor-propose-domain.json")]), c(1L, 1L))
+  expect_equal(got$rec$governor_refusals, sum(n))
+  got <- planned_go(edits_client()$client, cap)
+  n <- refused(got$dir)
+  expect_identical(n[["planner.json"]], 1L)
+  expect_equal(got$rec$governor_refusals, sum(n))
+})
+
+test_that("the replies the provider refused include those to the arm's own requests", {
+  # Here none but those are refused.
+  x <- edits_client()
+  unwilling <- hr_mock_client(function(messages, params) {
+    if (grepl("^You (improve the instructions|decide how many)", messages[[1]]$content)) {
+      return(gr_result(TRUE, "No.", finish_reason = "refusal", usage = list(input = 5L, output = 1L)))
+    }
+    hr_call(x$client, messages)
+  })
+  got <- suppressWarnings(edits_go(list(client = unwilling)))
+  expect_equal(c(got$rec$edits_calls, got$rec$refusals, got$rec$governor_refusals), c(2, 2, 0))
+  got <- suppressWarnings(planned_go(unwilling, hr_config("automated")))
+  expect_equal(c(got$rec$refusals, got$rec$governor_refusals), c(1, 0))
+})

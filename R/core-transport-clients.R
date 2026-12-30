@@ -274,6 +274,15 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
   out
 }
 
+#' The hash of a client's `extra_body` as a list of one, or NULL without one.
+#' Its fields go into every request and change the reply, so they are part of
+#' what tells two clients apart. They may hold something private.
+#' @noRd
+client_extra_hash <- function(client) {
+  extra <- client[["extra_body", exact = TRUE]]
+  if (length(extra)) list(extra_body = hr_hash(extra))
+}
+
 #' Refuse a client whose key would go to another provider than its model's:
 #' a Claude model on the OpenAI root, or an OpenAI model on Anthropic's.
 #'

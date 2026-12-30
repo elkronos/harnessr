@@ -75,7 +75,7 @@
 #' @return A step (see [hr_step()]). It returns an object of class
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
-#'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent),
+#'   tests passed; `NA` for others, and for a task with no test), `patch` and `run_dir` (for a coding agent),
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
@@ -145,7 +145,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   # What the step's identity covers beyond its settings.
   fixed <- list(kind = kind, start = start, config = if (!is.null(config)) ag_config_key(config),
                 tools = lapply(tools, `[[`, "tool"),
-                client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
+                client = ag_client_key(client))
   # Out of the step's fingerprint: a new folder, or the same client made
   # again, is the same step.
   own <- ag_own(list(client = client, run_dir = run_dir))
@@ -211,6 +211,20 @@ print.ag_step_result <- function(x, ...) {
 #' a class: a step's fingerprint does not look into one (see hr_arm()).
 #' @noRd
 ag_own <- function(x) structure(list2env(x, parent = emptyenv()), class = "ag_own")
+
+#' What of a client is part of the identity of what asks it. The fields of
+#' `extra_body` go into every request and change the reply. They may hold
+#' something private, so they are there as a hash, and only when there are any.
+#' @noRd
+ag_client_key <- function(client) {
+  if (is.list(client)) c(list(client[["api"]], client[["base_url"]], client[["model"]]), ag_client_extra(client))
+}
+
+#' @noRd
+ag_client_extra <- function(client) {
+  extra <- if (is.list(client)) client[["extra_body", exact = TRUE]]
+  if (length(extra)) list(extra_body = hr_hash(extra))
+}
 
 #' What an agent step returns.
 #' @noRd
@@ -405,7 +419,8 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   }
   if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
-                 passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
+                 passed = if (is.null(own$test)) NA else identical(res$status, "passed"),
+                 patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
                    (!ag_is_patch(agent$start) || isTRUE(agent$start_offline)))
 }

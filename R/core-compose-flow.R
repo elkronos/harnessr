@@ -159,8 +159,8 @@ node_line <- function(name, node) {
 #' With `save_dir`, what each step returned is saved there as it finishes. Run
 #' the flow on the same item again, after an error, an interrupt or a crash, and
 #' it goes on from there. A saved step runs again when its code, its settings,
-#' what it was given, or the address or model of the client changed. A change to
-#' anything else you put in `ctx` is not noticed. A step that
+#' what it was given, or the address, model or `extra_body` of the client
+#' changed. A change to anything else you put in `ctx` is not noticed. A step that
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'
