@@ -231,3 +231,35 @@ test_that("hr_hash() finds an environment it has read by its address, whatever i
   shared <- function(e, f) list(e, f, eval(quote(function() 1), e))
   expect_identical(hr_hash(shared(one, two)), hr_hash(shared(new.env(), structure(new.env(), class = "HrHashClassed"))))
 })
+
+test_that("hr_hash() gives code one hash whatever its place in a file, keep.source and the locale", {
+  code <- function(text, keep) hr_hash(parse(text = text, keep.source = keep))
+  text <- "x[1, ] + 1; {\n  y\n}; function(a, b = 2) { a }"
+  expect_identical(code(text, TRUE), code(text, FALSE))
+  expect_identical(code(paste0("\n\n", text), TRUE), code(text, FALSE))
+  differ(parse(text = "x + 1", keep.source = TRUE), parse(text = "x + 2", keep.source = TRUE))
+  nested <- function(keep) list(quote(f), as.call(list(quote(g), parse(text = "x + 1", keep.source = keep))))
+  expect_identical(hr_hash(nested(TRUE)), hr_hash(nested(FALSE)))
+  # Code placed in a function as a value.
+  inside <- function(keep) {
+    f <- eval(quote(function(item, client, trace, seed) NULL), globalenv())
+    body(f) <- as.call(list(quote(length), parse(text = "x + 1", keep.source = keep)))
+    f
+  }
+  expect_identical(hr_hash(inside(TRUE)), hr_hash(inside(FALSE)))
+  # An arm whose closure holds such code.
+  arm <- function(keep) {
+    p <- parse(text = "x + 1", keep.source = keep)
+    hr_arm("a", eval(quote(function(item, client, trace, seed) p), list2env(list(p = p), parent = globalenv())))$hash
+  }
+  expect_identical(arm(TRUE), arm(FALSE))
+  # Text in a call that is not ASCII, which deparse() writes by the locale.
+  loc <- Sys.getlocale("LC_CTYPE")
+  on.exit(suppressWarnings(Sys.setlocale("LC_CTYPE", loc)))
+  word <- "caf\u00e9"
+  cl <- as.call(list(quote(f), word, as.name("x")))
+  here <- hr_hash(cl)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", "C"))
+  expect_identical(hr_hash(cl), here)
+  differ(cl, as.call(list(quote(f), "caf<U+00E9>", as.name("x"))))
+})

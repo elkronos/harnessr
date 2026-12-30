@@ -66,8 +66,9 @@ with_plain_numbers <- function(expr) {
 #' whatever `options(OutDec)` and `options(scipen)` are, and text with no declared encoding whose bytes are
 #' valid UTF-8 is read as UTF-8. The code of a function goes in as
 #' `deparse()` writes it, with its numbers in full, which depends on the
-#' locale when the code holds text that is not ASCII. A call or a formula
-#' goes in as its code too.
+#' locale when the code holds text that is not ASCII. A call, a formula or an
+#' expression goes in as its code too, the same in every locale and whether
+#' or not `options(keep.source)` is on.
 #'
 #' @param x Any R value.
 #' @param exact `TRUE`, the default, tells apart the values described above.
@@ -150,8 +151,9 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
                   "@", if (is.na(at)) envid(environment(x)) else paste0("\u0003v", at)))
   }
   if (exact && is.language(x) && !is.name(x)) {
-    # as.character() writes f(x) and f("x") alike.
-    return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(tag(hash_code(x)), collapse = "\n")))
+    # as.character() writes f(x) and f("x") alike. Its text goes in as ASCII,
+    # since deparse() writes any other character by the locale.
+    return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(hash_code(fp_ascii_code(x)), collapse = "\n")))
   }
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
@@ -301,10 +303,16 @@ hash_slots <- function(x) {
 #' Code as deparse() writes it, and once more in full when that text rounds a
 #' number: deparse() keeps 15 digits, so two functions that differ in the last
 #' digits of a constant had one text. Code with no such number keeps the plain
-#' text, and so its old key.
+#' text, and so its old key. What parse() keeps of the source with an
+#' expression is left out: with it the text would follow options(keep.source)
+#' and the line the code is on.
 #' @noRd
 hash_code <- function(x) {
   text <- deparse(x)
+  if (any(grepl("srcfile|srcref", text, ignore.case = TRUE, useBytes = TRUE)) && !is.primitive(x)) {
+    x <- utils::removeSource(x)
+    text <- deparse(x)
+  }
   if (!code_rounds(x)) return(text)
   c(text, "\u0003n", deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes",
                                            "digits17")))

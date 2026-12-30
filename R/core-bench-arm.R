@@ -374,43 +374,47 @@ fp_ascii <- function(x) {
   x
 }
 
-#' A function with the strings and names in its code passed through
-#' fp_ascii(), for deparse() only: it is never called. The walk covers the
-#' body, the defaults and names of the arguments, and a function or a
-#' character vector placed in the code as a value. A function that needs no
-#' change is returned as it is, so its text is what deparse() always gave.
+#' Code, a call or any part of one, with the strings and names in it passed
+#' through fp_ascii(), a function or a character vector placed in it as a
+#' value included.
+#' @noRd
+fp_ascii_code <- function(e) {
+  if (is.character(e)) {
+    e[] <- fp_ascii(e)
+    if (!is.null(names(e))) names(e) <- fp_ascii(names(e))
+    return(e)
+  }
+  if (is.name(e)) {
+    nm <- as.character(e)
+    new <- fp_ascii(nm)
+    return(if (identical(new, nm) || !nzchar(new)) e else as.name(new))
+  }
+  if (is.function(e)) return(fp_ascii_fn(e))
+  if (is.call(e) || is.pairlist(e) || is.expression(e)) {
+    for (i in seq_along(e)) {
+      if (identical(e[[i]], quote(expr = )) || is.null(e[[i]])) next
+      new <- fp_ascii_code(e[[i]])
+      if (!identical(new, e[[i]])) e[[i]] <- new
+    }
+    nms <- names(e)
+    if (!is.null(nms)) {
+      new <- fp_ascii(nms)
+      if (!identical(new, nms)) names(e) <- new
+    }
+  }
+  e
+}
+
+#' A function with its code passed through fp_ascii_code(), for deparse()
+#' only: it is never called. The walk covers the body, and the defaults and
+#' names of the arguments. A function that needs no change is returned as it
+#' is, so its text is what deparse() always gave.
 #' @noRd
 fp_ascii_fn <- function(f) {
   if (is.primitive(f)) return(f)
-  walk <- function(e) {
-    if (is.character(e)) {
-      e[] <- fp_ascii(e)
-      if (!is.null(names(e))) names(e) <- fp_ascii(names(e))
-      return(e)
-    }
-    if (is.name(e)) {
-      nm <- as.character(e)
-      new <- fp_ascii(nm)
-      return(if (identical(new, nm) || !nzchar(new)) e else as.name(new))
-    }
-    if (is.function(e)) return(fp_ascii_fn(e))
-    if (is.call(e) || is.pairlist(e) || is.expression(e)) {
-      for (i in seq_along(e)) {
-        if (identical(e[[i]], quote(expr = )) || is.null(e[[i]])) next
-        new <- walk(e[[i]])
-        if (!identical(new, e[[i]])) e[[i]] <- new
-      }
-      nms <- names(e)
-      if (!is.null(nms)) {
-        new <- fp_ascii(nms)
-        if (!identical(new, nms)) names(e) <- new
-      }
-    }
-    e
-  }
-  fm <- walk(formals(f))
+  fm <- fp_ascii_code(formals(f))
   bd <- body(f)
-  if (!is.null(bd)) bd <- walk(bd)
+  if (!is.null(bd)) bd <- fp_ascii_code(bd)
   if (identical(fm, formals(f)) && identical(bd, body(f))) return(f)
   # An address for the environment would be in the text of a function placed
   # in code; the copy is deparsed, never run, so the global one will do.
