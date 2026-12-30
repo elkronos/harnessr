@@ -316,3 +316,21 @@ test_that("a named_map that names an entry twice is refused", {
   # Values without names repeat none.
   expect_identical(hr_validate(s, list(m = c("a", "a")))$m, c("a", "a"))
 })
+
+test_that("a whole number past the integer range is held at the largest integer, with a warning", {
+  s <- hr_schema(hr_param("cap", "integer", default = 5L), hr_param("low", "integer"))
+  big <- .Machine$integer.max
+  expect_warning(v <- hr_validate(s, list(cap = 3e9)), "`cap` 3e\\+09 is outside .* using 2147483647",
+                 class = "hr_param_clamped")
+  expect_identical(v$cap, big)
+  expect_warning(v <- hr_validate(s, list(low = "-3e9")), class = "gr_clamped")
+  expect_identical(v$low, -big)
+  # In range, and with no number to hold, as before.
+  expect_no_warning(v <- hr_validate(s, list(cap = big, low = 2.7)))
+  expect_identical(v, list(cap = big, low = 2L))
+  expect_no_warning(v <- hr_validate(s, list(cap = Inf)))
+  expect_identical(v, list(cap = 5L, low = NULL))
+  # A tighten-only cap is refused, not left at its default in silence.
+  tight <- hr_schema(hr_param("cap", "integer", default = 5L, tighten_only = "lower"))
+  expect_error(suppressWarnings(hr_validate(tight, list(cap = 3e9), loosen = FALSE)), class = "hr_loosened")
+})
