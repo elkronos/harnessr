@@ -434,3 +434,27 @@ test_that("a run that failed before its first step has a report, and a resume sa
   expect_warning(res <- ag_toy_run(ag_fix_script(), config = cfg), "no room for a page", fixed = TRUE)
   expect_identical(res$stop_reason, "baseline failed: disk full")
 })
+
+test_that("a checkpoint that cannot take its place stops the run", {
+  rd <- tempfile("ag-run-")
+  real <- harnessr:::ag_rename_over
+  local_mocked_bindings(ag_rename_over = function(from, to) real(from, to, pauses = 0), .package = "harnessr")
+  # A folder that is not empty has the checkpoint's name, so no rename can
+  # give it to the file.
+  block <- function(n) {
+    if (n != 1L) return(invisible(NULL))
+    unlink(file.path(rd, "checkpoint.rds"), expand = FALSE)
+    dir.create(file.path(rd, "checkpoint.rds", "held"), recursive = TRUE)
+  }
+  cl <- ag_hook_client(ag_fix_script(), block)
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  res <- withCallingHandlers(
+    ag_run(task, cl, hr_config("automated"), model = "mock-model", run_dir = rd),
+    warning = function(w) invokeRestart("muffleWarning"))
+  expect_identical(res$status, "error")
+  expect_match(res$stop_reason, "checkpoint", fixed = TRUE)
+  expect_true(file.exists(file.path(rd, "result.json")))
+  expect_false(file.exists(file.path(rd, ".checkpoint.rds")))
+  # What was spent is on file all the same.
+  expect_true(file.exists(file.path(rd, "spent_usd.txt")))
+})
