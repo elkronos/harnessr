@@ -310,8 +310,10 @@ test_that("what an earlier version saved with a version value or a deep list is 
 })
 
 # A value as a version of the package that wrote its hash otherwise made it. Form
-# 2 is that of an integer64 without 'bit64' (see .hash_state).
+# 2 is that of an integer64 without 'bit64' (see .hash_state). Such a version
+# kept an integer64 as it was given, where this one makes it a number or text.
 hashed_earlier <- function(expr, form = 1L) {
+  local_mocked_bindings(plain_values = function(v, ...) v, .package = "harnessr")
   st <- harnessr:::.hash_state
   st$form <- form
   on.exit(st$form <- 0L)
