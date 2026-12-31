@@ -527,8 +527,10 @@ replay_read <- function(source) {
     }
     obj <- tryCatch({
       json <- if (text) source else suppressWarnings(readLines(source, warn = FALSE, encoding = "UTF-8"))
-      # The mark some editors put at the start of a file is not JSON.
-      if (!text) json <- sub("^\xef\xbb\xbf", "", paste(json, collapse = "\n"), useBytes = TRUE)
+      # The mark some editors put at the start of a file is not JSON. Written as
+      # a character: R converts bare bytes when it loads the package, with a
+      # warning in a C locale.
+      if (!text) json <- sub("^\ufeff", "", paste(json, collapse = "\n"), useBytes = TRUE)
       parse_trace_json(mark_utf8(json))
     }, error = function(e) NULL)
     if (is.null(obj)) {

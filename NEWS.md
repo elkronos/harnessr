@@ -940,6 +940,9 @@
   "Error in job$fn(job$x, ctx)".
 * `print()` of a flow shows its wiring: each step in order, what it follows, its
   condition, its loop and the limits. For a chain it lists the steps.
+* `hr_trace_read()` no longer warns about "strings not representable in native
+  encoding" in a C locale. The warning was about the package's own code, and no text
+  of a trace was changed.
 
 ## Reading, checking and writing
 

@@ -659,3 +659,28 @@ test_that("a masked trace saved again keeps the count of what was masked", {
   hr_options(mask_secrets = TRUE)
   expect_identical(again(hr_trace_read(plain)), n)
 })
+
+test_that("the package's code loads in a C locale without a warning, and a trace keeps its text there", {
+  skip_on_os("windows")
+  text <- "caf\u00e9 \u2265 5"
+  tr <- hr_trace(meta = list(asked = text))
+  hr_call(hr_mock_client(function(m, p) text), text, trace = tr)
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  # With the mark an editor may put first.
+  bytes <- readBin(f, "raw", file.size(f))
+  writeBin(c(as.raw(c(0xef, 0xbb, 0xbf)), bytes), f)
+  code <- withr::local_tempfile(fileext = ".R")
+  writeLines(c("a <- commandArgs(TRUE)", "said <- character()",
+               "withCallingHandlers({",
+               "  ns <- suppressPackageStartupMessages(asNamespace('harnessr'))",
+               "  tr <- ns$hr_trace_read(a[1])",
+               "  for (n in ls(ns, all.names = TRUE)) if (!bindingIsActive(n, ns)) get(n, envir = ns)",
+               "}, warning = function(w) { said <<- c(said, conditionMessage(w)); invokeRestart('muffleWarning') })",
+               "cat(paste(utf8ToInt(enc2utf8(tr$meta$asked)), collapse = ' '), '\\n')",
+               "cat(length(grep('native encoding', said)), '\\n')"), code)
+  out <- withr::with_envvar(c(LC_ALL = "C", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
+                            system2(file.path(R.home("bin"), "Rscript"), shQuote(c(code, f)), stdout = TRUE,
+                                    stderr = FALSE))
+  expect_identical(trimws(utils::tail(out, 2)), c(paste(utf8ToInt(text), collapse = " "), "0"))
+})
