@@ -1552,6 +1552,12 @@
   swarm.
 * A Markdown heading underlined with `=` or `-` in an instruction file is read
   as a heading.
+* `ag_run()` and `ag_swarm()` name tracked files with changes that are not
+  committed, which an agent does not see.
+* `hr_watch()` reports the requests and tool calls of `ag_swarm()` and
+  `hr_experiment()` runs in worker processes when their batch returns.
+* `print()` of `ag_swarm_combine()` says that the tests failed, not
+  `repair_rounds`, and `ag_diagnose()` no longer counts a merge as a run.
 
 # harnessr 0.9.0
 

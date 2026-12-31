@@ -480,6 +480,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     cl <- start()
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
+  # A worker does not have the watches of this session: what they would have
+  # reported comes back with the record.
+  watched <- length(hr_state$watches) > 0L
   i <- 1L
   unnamed <- 0L
   stopped <- "done"
@@ -499,7 +502,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     recs <- if (parallel_ok) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
-          rec <- tryCatch(one(j), error = function(e) e)
+          rec <- watch_keep(tryCatch(one(j), error = function(e) e), watched)
           try(exp_record_save(rec, rec_file(j)), silent = TRUE)
           rec
         }),
@@ -523,6 +526,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       out_n
     } else {
       lapply(idx, one)
+    }
+    for (k in seq_along(recs)) {
+      watch_replay(attr(recs[[k]], "watched", exact = TRUE))
+      if (!is.null(recs[[k]])) attr(recs[[k]], "watched") <- NULL
     }
     # Retain completed siblings even when the first input changed. The
     # affected runs have no score and must remain eligible for retry.

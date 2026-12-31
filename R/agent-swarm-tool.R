@@ -305,6 +305,7 @@ ag_swarm_folder <- function(dir, tasks, planner) {
   if (!dir.exists(dir) && !dir.create(dir, recursive = TRUE, showWarnings = FALSE)) {
     ag_abort(sprintf("Could not make the folder '%s'.", dir), "gr_bad_setting")
   }
+  if ("HEAD" %in% refs) ag_say_uncommitted(repo, "HEAD")
   kept <- list(repo = repo, base = base, refs = refs, key = key, plan_usd = 0, tasks = list())
   ag_swarm_save(kept, dir)
   kept
@@ -705,7 +706,9 @@ print.ag_swarm_combined <- function(x, ...) {
               if (length(x$merged)) paste0(" (", paste(x$merged, collapse = ", "), ")") else ""))
   for (n in names(x$left_out)) cat(sprintf("  left out %s: %s\n", n, x$left_out[[n]]))
   if (!identical(x$status, "passed")) {
-    cat(sprintf("  the tests: %s\n", x$stop_reason %ag||% "NA"))
+    # A merge has no repair rounds: the reason names the limit an agent's run reaches.
+    why <- x$stop_reason %ag||% "NA"
+    cat(sprintf("  the tests: %s\n", if (identical(why, "repair_rounds")) "failed" else why))
   }
   if (!is.null(x$delivered)) cat(sprintf("  branch: %s\n", x$delivered$branch))
   cat(sprintf("  folder: %s\n", x$run_dir))

@@ -597,3 +597,60 @@ test_that("some rows of a swarm say that the cost is of the whole swarm", {
   expect_match(first(s[1, ]), "1 of 1 task(s) finished, 3 US dollars spent on the whole swarm", fixed = TRUE)
   expect_match(first(s[0, ]), "0 of 0 task(s) finished, 3 US dollars spent on the whole swarm", fixed = TRUE)
 })
+
+test_that("a watch hears of the requests of agents in worker processes", {
+  skip_if_no_agent()
+  local_registries()
+  hr_register_model("mock-model", context_window = 128000, max_output = 4096,
+                    input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  log <- withr::local_tempfile()
+  heard <- list()
+  s <- hr_watch(
+    ag_swarm(two_tasks(repo), tool_client(log, usage = c(50000L, 1000L)), small(), here_dir(),
+             max_usd = 2, workers = 2, model = "mock-model"),
+    listener = function(e) heard[[length(heard) + 1L]] <<- e)
+  expect_identical(s$status, c("submitted", "submitted"))
+  asked <- Filter(function(e) e$event == "end" && !is.null(e[["usd"]]), heard)
+  expect_length(asked, lines_in(log))
+  last <- heard[[length(heard)]]
+  expect_identical(last$event, "run_end")
+  expect_identical(last$calls, lines_in(log))
+  expect_equal(last$usd_total, attr(s, "spent_usd"))
+  expect_identical(vapply(heard, function(e) e$seq, 1L), seq_along(heard))
+  expect_identical(sum(vapply(heard, function(e) e$event, "") == "run_start"), 1L)
+  # A tool call is reported too, and is no request.
+  expect_true(any(vapply(heard, function(e) e$event == "end" && is.null(e[["usd"]]), NA)))
+})
+
+test_that("a merge whose test fails says so, and is no run of an agent", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  dir <- here_dir()
+  tasks <- list(ag_task(repo, "Be WRONG.", id = "wrong"), ag_task(repo, "Make DOUBLER double.", id = "double"))
+  s <- ag_swarm(tasks, tool_client(), small(), dir, max_usd = 2, workers = 1, model = "mock-model")
+  got <- ag_swarm_combine(s, test = "testthat")
+  out <- capture.output(print(got))
+  expect_true("  the tests: failed" %in% out)
+  runs <- ag_diagnose(dir)$runs
+  expect_identical(nrow(runs), 2L)
+  expect_true(all(runs$steps > 0))
+  # Asked for by its own folder, it is read.
+  expect_identical(nrow(ag_diagnose(got$run_dir)$runs), 1L)
+})
+
+test_that("a swarm says once that changes are not committed", {
+  skip_if_no_agent()
+  repo <- tool_repo()
+  writeLines("f <- function(x) x + 9", file.path(repo, "R", "a.R"))
+  dir <- here_dir()
+  said <- character(0)
+  go <- function() withCallingHandlers(
+    ag_swarm(two_tasks(repo), tool_client(), small(), dir, max_usd = 2, workers = 1, model = "mock-model"),
+    message = function(m) {
+      said <<- c(said, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  go()
+  expect_length(grep("not committed", said), 1L)
+})

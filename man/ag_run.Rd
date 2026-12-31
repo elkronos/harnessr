@@ -142,7 +142,9 @@ The other fields are those of \code{result.json}.
 the task's commit, offers the model the tools, passes every tool call
 through the policy, runs the tests when the model finishes and sends the
 failures back for repair, and stops at the first cap reached. Your
-repository is only read; the change comes back as a patch.
+repository is only read; the change comes back as a patch. Changes you have
+not committed are not in the sandbox: when the task's \code{ref} is \code{"HEAD"} and
+tracked files have some, a message names them.
 }
 \details{
 The policy reads each command before it runs. After every allowed call,
