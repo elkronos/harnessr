@@ -18,13 +18,16 @@ gr_gaps(
 \item{extraction}{The \code{\link[=gr_extract]{gr_extract()}} result the claims came from. Only its
 \verb{$fields} is used, and only to learn which categories were \emph{declared};
 without it a category nobody studied is indistinguishable from one nobody
-thought of.}
+thought of. A cell counts as a declared category whatever its case and
+the space around it.}
 
 \item{max_cells}{Cap on reported empty combinations, which grow as the product
 of two fields' sizes.}
 
 \item{min_reported}{A field missing for more than this fraction of studies is
-reported as not reported.}
+reported as not reported. A cell that says so in words ("not stated",
+"N/A") counts as missing, unless the schema declares that category: the one
+in \code{extraction}, or the one the claims were drawn with.}
 
 \item{bib}{Which columns carry bibliographic identity, as in \code{\link[=gr_claims]{gr_claims()}}
 and \code{\link[=gr_synthesise]{gr_synthesise()}}. They are not dimensions of the evidence ("every

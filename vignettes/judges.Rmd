@@ -231,8 +231,13 @@ labels <- rep(NA, nrow(yn_bench))
 labels[to_label$row] <- human_labels   # one per sampled row, from the sheet
 pi <- rep(NA, nrow(yn_bench))
 pi[to_label$row] <- to_label$inclusion_prob
-hr_judge_ppi(yn_bench$correct, labels, inclusion_prob = pi)
+keep <- yn_bench$reportable   # the rows the sample was drawn from
+hr_judge_ppi(yn_bench$correct[keep], labels[keep], inclusion_prob = pi[keep])
 ```
+
+The sample is drawn from the reportable rows only. Every row here is one, but
+a benchmark that also ran the `dev` split has rows that are not: left in, they
+would count as items the sample could never draw, and bias the estimate.
 
 Nothing stops you from giving `hr_judge_ppi()` or `hr_ht_estimate()` a
 constant of your own, or no probabilities at all; the figure then rests on

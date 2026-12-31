@@ -99,3 +99,22 @@ test_that("a session reserve_usd is taken off max_usd before any request", {
                        depths = 0.5)
   expect_identical(p$stop_reason, "complete")
 })
+
+test_that("a length asked for that does not fit the window is named in a warning", {
+  fix3_probe_registry()
+  ask <- function(...) hr_probe_window(fix3_probe_recaller(), "fix3-plain", max_usd = 5, depths = 0.5, ...)
+  w <- NULL
+  p <- withCallingHandlers(ask(lengths = c(1000, 500000, 3e9)), hr_probe_lengths_skipped = function(e) {
+    w <<- c(w, conditionMessage(e))
+    invokeRestart("muffleWarning")
+  })
+  expect_length(w, 1L)
+  expect_match(w, "500000, 3000000000", fixed = TRUE)
+  expect_match(w, "200000", fixed = TRUE)
+  expect_identical(p$results$length, 1000L)
+  expect_identical(p$stop_reason, "complete")
+  # The default lengths are those that fit, so none is missed.
+  hr_register_model("fix3-small", context_window = 12000, max_output = 1000, input_usd = 1, output_usd = 1)
+  expect_no_warning(p <- hr_probe_window(fix3_probe_recaller(), "fix3-small", max_usd = 5, depths = 0.5))
+  expect_identical(p$results$length, 8000L)
+})

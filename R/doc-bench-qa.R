@@ -137,7 +137,7 @@ document_cluster <- function(d) {
     return(d)
   }
   content <- if (inherits(d, "gr_chunks")) d$chunks$text else d
-  paste0("doc-", substr(gr_hash(enc2utf8(as.character(content))), 1, 12))
+  paste0("doc-", substr(gr_hash(enc2utf8(mark_utf8(as.character(content)))), 1, 12))
 }
 
 #' The acceptable answers, as a list with a character vector per question
@@ -150,7 +150,7 @@ qa_answers <- function(answers, n) {
                             "answers: a vector, or a list of alternatives, with NA for none."), n),
              class = "hr_bad_reference")
   }
-  lapply(as.list(answers), function(a) {
+  lapply(as.list(whole_numbers(answers)), function(a) {
     a <- qa_answer_text(a)
     a <- unname(a[!is.na(a)])
     to_utf8(a[nzchar(trimws(a))])
@@ -167,6 +167,7 @@ qa_answer_text <- function(a) {
     gr_abort("Each element of `answers` must be text, numbers or NA.",
              class = "hr_bad_reference")
   }
+  a <- whole_numbers(a)
   if (!is.numeric(a)) return(as.character(a))
   vapply(a, function(v) {
     if (is.na(v)) NA_character_
@@ -178,6 +179,7 @@ qa_answer_text <- function(a) {
 #' @noRd
 qa_unanswerable <- function(unanswerable, n, ids) {
   if (is.null(unanswerable)) return(rep(FALSE, n))
+  unanswerable <- whole_numbers(unanswerable)
   if (is.logical(unanswerable) && !anyNA(unanswerable) && length(unanswerable) %in% c(1L, n)) {
     return(rep_len(unanswerable, n))
   }
@@ -220,8 +222,10 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' An answer that is not right gets the first of these failure kinds that
 #' applies:
 #' \describe{
-#'   \item{`"parse_failure"`}{There is no answer text: the output is not a
-#'     string or has no `answer` or `text`, or the text is blank.}
+#'   \item{`"parse_failure"`}{There is no answer text: the output is not one
+#'     value, or is a list with no `answer` or `text` of one value, or that
+#'     value is `NA` or blank. A number, a factor or a logical is read as
+#'     text, as it is in a label.}
 #'   \item{`"budget_stop"`}{The answer is `partial` and notes that a limit
 #'     stopped it: the spending limit (`cost_cap_reached`), the call limit
 #'     (`call_cap_reached`), or another limit that refused a request
@@ -350,7 +354,7 @@ strip_cite_markers <- function(text) {
 #' Curly apostrophes and quotation marks fold to the straight ones.
 #' @noRd
 fold_answer <- function(x) {
-  x <- enc2utf8(as.character(x))
+  x <- enc2utf8(mark_utf8(as.character(x)))
   # Written as escapes, so the pattern is UTF-8 text and PCRE matches it by
   # character whatever the session's encoding.
   seps <- "\u00a0\u202f\u2009"

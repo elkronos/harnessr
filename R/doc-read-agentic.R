@@ -38,8 +38,9 @@ agentic_id_text <- function(ids) {
 }
 
 #' The agentic reader's tools over the chunks `d`. `seen` is an environment
-#' that collects the chunk ids each tool showed: `searched` (as a snippet),
-#' `read` (whole) and `part` (a named list, by chunk id, of the number of
+#' that collects the chunk ids each tool showed: `searched` (as a snippet, with
+#' the number of characters it showed in `opening`, a list by chunk id), `read`
+#' (whole) and `part` (a named list, by chunk id, of the number of
 #' characters shown of a chunk too long to show whole).
 #'
 #' hr_tool_loop() cuts a result longer than `max_chars`, so a tool records a
@@ -125,6 +126,7 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
       fits <- cumsum(nchar(lines) + 1L) - 1L <= max_chars
       if (!any(fits)) stop(sprintf("no match fits a result of %d characters", max_chars))
       seen$searched <- union(seen$searched, d$chunk_id[hit[fits]])
+      for (i in hit[fits]) seen$opening[[as.character(d$chunk_id[i])]] <- opening_chars(d$text[i])
       paste(lines[fits], collapse = "\n")
     })
   read_chunk <- hr_tool_fn(
@@ -159,6 +161,14 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
       whole(rows)
     })
   list(search, read_chunk, read_section)
+}
+
+#' How many characters of `x` a search result's snippet shows: those that make
+#' its first `n` once each run of white space is one space, all of a short text.
+#' @noRd
+opening_chars <- function(x, n = 200L) {
+  space <- grepl("[[:space:]]", strsplit(x, "", fixed = TRUE)[[1]])
+  sum(cumsum(!(space & c(FALSE, space[-length(space)]))) <= n)
 }
 
 #' The agentic reader's opening messages: the rules, and the question with an
@@ -222,6 +232,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   seen$read <- integer(0)
   seen$searched <- integer(0)
   seen$part <- list()
+  seen$opening <- list()
   # One cap for the tools and the loop: a tool fits its result to it and
   # records only what it returns, so the loop has nothing left to cut.
   max_chars <- agentic_result_chars(spec)
@@ -251,15 +262,20 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   answered <- (cut_off || identical(loop$stop, "answered")) && has_visible(loop$text)
   text <- if (answered) loop$text else .NOT_FOUND
   seen_text <- sort(union(read, part))
-  cited <- intersect(cited_chunks(text), seen_text)
+  # A chunk a search showed the opening of can be cited too, and its evidence
+  # is then that opening, as the document writes it.
+  cited <- intersect(cited_chunks(text), shown)
   used <- if (is_not_found(text)) integer(0) else if (length(cited)) cited else seen_text
   rows <- match(used, d$chunk_id)
   ev_text <- reader_source_text(d[rows, , drop = FALSE])
-  cut_row <- used %in% part
-  if (any(cut_row)) {
-    ev_text[cut_row] <- substr(ev_text[cut_row], 1L,
-                               unlist(seen$part[as.character(used[cut_row])], use.names = FALSE))
-  }
+  # How much of each chunk that was not read whole the model saw. A snippet of
+  # a short chunk is all of it.
+  reach <- vapply(as.character(used), function(id) {
+    as.numeric(max(seen$part[[id]] %||% 0, seen$opening[[id]] %||% 0))
+  }, numeric(1), USE.NAMES = FALSE)
+  brief <- !used %in% read & !used %in% part & reach < nchar(d$text[rows])
+  cut_row <- used %in% part | brief
+  if (any(cut_row)) ev_text[cut_row] <- substr(ev_text[cut_row], 1L, reach[cut_row])
   why <- if (cut_off) "the answer was cut off at the output limit"
          else if (answered) NULL
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
@@ -278,11 +294,15 @@ read_agentic <- function(chunks, question, client, spec, trace) {
     why <- sprintf("chunk(s) %s are longer than one tool result (%d characters) and were shown in part",
                    agentic_id_text(part), max_chars)
   }
+  if (is.null(why) && any(brief)) {
+    why <- sprintf("the answer cites chunk(s) %s, of which only the opening was shown, by a search",
+                   agentic_id_text(used[brief]))
+  }
   ans <- new_answer(text, "agentic", question, used, trace,
                     chunks_sent = shown,
                     evidence = evidence_table(d$chunk_id[rows], ev_text,
                                               d$page[rows], d$section[rows], kind = "verbatim"),
-                    partial = !answered || cut_off || length(part) > 0L || unread,
+                    partial = !answered || cut_off || length(part) > 0L || any(brief) || unread,
                     notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                                    tool_stop = loop$stop,
                                    searches = sum(loop$calls$name == "search_document"),

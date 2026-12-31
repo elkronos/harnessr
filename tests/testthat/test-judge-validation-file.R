@@ -612,3 +612,61 @@ test_that("a record that holds kappa's old point interval still matches its labe
   labels$human[1] <- FALSE
   expect_false(hr_judge_validation_check(v, labels)$ok)
 })
+
+test_that("hr_judge_revalidate keeps the clusters, weights and ceiling of the record", {
+  cfg <- vf_config()
+  # The judge passes every "Paris"; the people disagree in two clusters.
+  items <- vf_items()
+  n <- nrow(items)
+  human <- items$response == "Paris"
+  human[c(1:6, 61:66)] <- !human[c(1:6, 61:66)]
+  cluster <- paste0("c", (seq_len(n) - 1L) %/% 12L)
+  pi <- rep(c(0.5, 0.25), length.out = n)
+  ceiling <- hr_scores(data.frame(
+    item_id = rep(paste0("i", 1:40), 2), rater_id = rep(c("a", "b"), each = 40),
+    value = c(rep(c("pass", "fail"), 20), rep(c("pass", "fail"), 19), "fail", "fail")),
+    scale = c("pass", "fail"))
+  labels <- data.frame(judge = ifelse(items$response == "Paris", "pass", "fail"),
+                       human = ifelse(human, "pass", "fail"))
+  shared <- hr_judge_validate(cfg, labels, B = 100, cluster = cluster, inclusion_prob = pi,
+                              ceiling = ceiling)
+  back <- vf_round_trip(shared)$back
+  j <- vf_paris_judge()
+  again <- function(...) hr_judge_revalidate(back, cfg, items, labels$human, j$client, ...)
+  # Each one left out is said before a request is sent.
+  expect_error(again(), "`cluster`, `inclusion_prob` and `ceiling`", class = "gr_bad_setting")
+  expect_error(again(cluster = cluster, ceiling = ceiling), "`inclusion_prob`",
+               class = "gr_bad_setting")
+  # So is one that could not be used.
+  expect_error(again(cluster = cluster[-1], inclusion_prob = pi, ceiling = ceiling),
+               class = "gr_bad_setting")
+  expect_error(again(cluster = rep("c", n), inclusion_prob = pi, ceiling = ceiling),
+               "two clusters", class = "gr_bad_setting")
+  expect_error(again(cluster = cluster, inclusion_prob = rep(0.5, n), ceiling = ceiling),
+               "`inclusion_prob`", class = "gr_bad_setting")
+  expect_error(again(cluster = cluster, inclusion_prob = -pi, ceiling = ceiling),
+               class = "gr_bad_setting")
+  expect_error(again(cluster = cluster, inclusion_prob = pi, ceiling = data.frame(x = 1)),
+               class = "gr_bad_setting")
+  expect_identical(j$calls$n, 0L)
+  mine <- again(cluster = cluster, inclusion_prob = pi, ceiling = ceiling)
+  for (f in c("clustered", "sensitivity_weighted", "specificity_weighted", "ceiling_design",
+              "n_ceiling", "human_kappa")) {
+    expect_equal(mine[[f]], shared[[f]], info = f)
+  }
+})
+
+test_that("a label table with no positive label is reported by the check, not an error", {
+  cfg <- hr_judge_config("mock-judge", "Is it right?", mode = "grade")
+  set.seed(4)
+  human <- rep(c(TRUE, FALSE), c(60, 60))
+  judge <- ifelse(runif(120) < 0.9, human, !human)
+  v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 0)
+  got <- hr_judge_validation_check(v, data.frame(judge = judge, human = FALSE))
+  expect_false(got$ok)
+  expect_match(got$note, "No `human` label equals `positive`", fixed = TRUE)
+  # hr_judge_validate() stops as before, under both classes.
+  none <- data.frame(judge = judge, human = FALSE)
+  expect_error(hr_judge_validate(cfg, none, B = 0), class = "gr_bad_setting")
+  expect_error(hr_judge_validate(cfg, none, B = 0), class = "hr_judge_too_few_labels")
+})

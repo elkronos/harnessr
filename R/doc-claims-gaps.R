@@ -21,11 +21,14 @@
 #' @param extraction The [gr_extract()] result the claims came from. Only its
 #'   `$fields` is used, and only to learn which categories were *declared*;
 #'   without it a category nobody studied is indistinguishable from one nobody
-#'   thought of.
+#'   thought of. A cell counts as a declared category whatever its case and
+#'   the space around it.
 #' @param max_cells Cap on reported empty combinations, which grow as the product
 #'   of two fields' sizes.
 #' @param min_reported A field missing for more than this fraction of studies is
-#'   reported as not reported.
+#'   reported as not reported. A cell that says so in words ("not stated",
+#'   "N/A") counts as missing, unless the schema declares that category: the one
+#'   in `extraction`, or the one the claims were drawn with.
 #' @param bib Which columns carry bibliographic identity, as in [gr_claims()]
 #'   and [gr_synthesise()]. They are not dimensions of the evidence ("every
 #'   study reports 'Lancet'" is not a gap in a literature), and a gap line goes
@@ -75,7 +78,21 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
   txt <- function(v) trimws(mark_utf8(number_cells(v)))
   vals <- function(col) {
     v <- txt(st[[col]])
-    v[!is.na(v) & nzchar(v) & v != "NA"]
+    # A cell that says "not stated" is a study that does not report the field.
+    # The claims carry the categories their extraction declared.
+    v[!not_reported_cells(v, c(fields[[col]]$values, claims[["categories"]][[col]]))]
+  }
+
+  # The declared categories of a field, and which of them each value is. Outer
+  # space and case do not make two categories of one: a schema typed with a
+  # stray space, or a table edited by hand, was reported as a gap. An exact
+  # match comes first, for a schema that declares two values differing in case.
+  declared <- function(nm) unique(trimws(mark_utf8(as.character(fields[[nm]]$values))))
+  which_of <- function(v, known) {
+    at <- match(v, known)
+    miss <- is.na(at)
+    at[miss] <- match(lower_text(v[miss]), lower_text(known))
+    at
   }
 
   # A value that could not be read is no gap in the literature, and may be the
@@ -94,7 +111,8 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
       f <- fields[[nm]]
       if (!identical(f$type, "enum") || !length(f$values)) next
       enums <- c(enums, nm)
-      absent <- setdiff(mark_utf8(as.character(f$values)), vals(nm))
+      known <- declared(nm)
+      absent <- known[!seq_along(known) %in% which_of(vals(nm), known)]
       if (length(absent)) {
         add("declared but unstudied", nm,
             paste0(paste(absent, collapse = "; "), unsure(nm)), length(absent))
@@ -132,13 +150,16 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
     cells <- 0L
     pairs <- utils::combn(sort(enums, method = "radix"), 2L, simplify = FALSE)
     for (pr in pairs) {
-      a <- mark_utf8(as.character(fields[[pr[1]]]$values))
-      b <- mark_utf8(as.character(fields[[pr[2]]]$values))
-      # trimws(), because vals() trims and this did not: a cell holding " cohort"
-      # counted as studied for rule 2 and as UNSTUDIED here, so the same table
-      # produced "every study reports 'cohort'" and "design = 'cohort' with ...
+      a <- declared(pr[1])
+      b <- declared(pr[2])
+      # Matched as rule 1 matches them: a cell holding " cohort" counted as
+      # studied for rule 2 and as UNSTUDIED here, so the same table produced
+      # "every study reports 'cohort'" and "design = 'cohort' with ...
       # unstudied" in one report.
-      seen <- unique(paste(txt(st[[pr[1]]]), txt(st[[pr[2]]]), sep = "\u0001"))
+      at <- which_of(txt(st[[pr[1]]]), a)
+      bt <- which_of(txt(st[[pr[2]]]), b)
+      both <- !is.na(at) & !is.na(bt)
+      seen <- unique(paste(a[at[both]], b[bt[both]], sep = "\u0001"))
       for (x in a) for (y in b) {
         if (cells >= max_cells) break
         if (!paste(x, y, sep = "\u0001") %in% seen) {
@@ -153,7 +174,8 @@ gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0
 
   # 5 and 6. Gaps the CLAIMS carry rather than the table.
   if (nrow(cw)) {
-    lone <- cw$claim_id[cw$n_support == 1L & cw$n_contradict == 0L]
+    # A stated gap is an absence, not a finding to replicate; it has its own rule.
+    lone <- cw$claim_id[cw$n_support == 1L & cw$n_contradict == 0L & !cw$kind %in% "gap"]
     for (id in lone) {
       add("unreplicated", sprintf("claim %d", id),
           substr(cw$claim[cw$claim_id == id], 1, 160), 1L)

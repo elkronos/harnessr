@@ -471,7 +471,9 @@ check_conversation <- function(conv) {
   conv
 }
 
-#' Add one turn to a conversation's history and return its id.
+#' Add one turn to a conversation's history and return its id. The text is
+#' stored as a request sends it (sendable_utf8()): valid UTF-8 as it came,
+#' other bytes converted, so that masking, print() and the rest can read it.
 #' @noRd
 conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = NULL,
                              finish = NA_character_) {
@@ -481,7 +483,8 @@ conversation_add <- function(conv, text, role, origin, tag, id = NULL, title = N
   }
   conv$turns[[length(conv$turns) + 1L]] <- list(
     id = as.integer(id), role = role, origin = origin, tag = tag,
-    text = mark_utf8(text), batch = conv$replies, title = title, masked = FALSE,
+    text = sendable_utf8(text), batch = conv$replies,
+    title = if (!is.null(title)) sendable_utf8(title), masked = FALSE,
     unmasked = 0L, finish = finish)
   id
 }
@@ -516,7 +519,10 @@ conversation_pack <- function(conv, max_output = NULL, restart = conv$restart) {
   if (!is.null(restart)) {
     # The restart message carries the ledger of its time; the request
     # repeats it only once it has changed.
+    # An emptied ledger has no block, so the request says that the restart
+    # message's items no longer hold.
     if (identical(block, restart$ledger)) block <- NULL
+    else if (is.null(block)) block <- .hr_ledger_emptied
     turns <- Filter(function(t) !t$id %in% restart$covered, turns)
     head <- restart$text
   }
@@ -674,11 +680,11 @@ hr_say <- function(conv, text, tag = "pinned", reply_tag = "verbatim", ...) {
 #' hr_say() commits is recorded after the request it applied to. The
 #' request step itself therefore gets a `detail`: `turns`, the ids of the turns it
 #' carried (a restart's carried turns included); `masked` and `summarised`,
-#' those sent as a stub or inside a summary; and `restart`, the number of the
-#' restart in force, 0 for none. Only the last request step of the
-#' conversation's label that the call added is marked, the one whose reply
-#' the conversation keeps; a refused request adds no step. The messages, the
-#' request and its cache key are as they were.
+#' those sent as a stub or inside a summary; `restart`, the number of the
+#' restart in force, 0 for none; and `conversation`, conversation_number().
+#' Only the last request step of the conversation's label that the call added
+#' is marked, the one whose reply the conversation keeps; a refused request
+#' adds no step. The messages, the request and its cache key are as they were.
 #' @noRd
 conversation_mark_request <- function(conv, from, packed, restart) {
   tr <- conv$trace
@@ -699,8 +705,48 @@ conversation_mark_request <- function(conv, from, packed, restart) {
     turns = as.integer(packed$ids),
     masked = pick(function(t) isTRUE(t$masked) && is.null(t$fold)),
     summarised = pick(function(t) !is.null(t$fold)),
-    restart = if (is.null(restart)) 0L else as.integer(restart$n))
+    restart = if (is.null(restart)) 0L else as.integer(restart$n),
+    conversation = conversation_number(conv))
   invisible(NULL)
+}
+
+#' The number a conversation has in its trace, which tells its steps from those
+#' of another conversation there: labels need not differ. It is given with the
+#' first step that carries it, one above the highest the trace holds. A trace
+#' folded into another has its conversations numbered on from the highest there
+#' (trace_fold()).
+#' @noRd
+conversation_number <- function(conv) {
+  if (is.null(conv$number)) conv$number <- conversation_highest(conv$trace$steps) + 1L
+  conv$number
+}
+
+#' The number of the conversation a step is of, or NA: a request that records
+#' its turns, or a conversation.* step. What a caller's own step holds under the
+#' same name is not one.
+#' @noRd
+conversation_step_number <- function(step) {
+  d <- if (is.list(step)) step[["detail", exact = TRUE]]
+  if (!is.list(d) || is.null(d[["conversation", exact = TRUE]])) return(NA_integer_)
+  own <- if (identical(step[["kind", exact = TRUE]], "local")) {
+    startsWith(as_chr1(step[["label", exact = TRUE]], ""), "conversation.")
+  } else {
+    !is.null(d[["turns", exact = TRUE]])
+  }
+  if (own) as_int1(d[["conversation", exact = TRUE]], NA_integer_) else NA_integer_
+}
+
+#' The highest conversation number among steps, 0 for none.
+#' @noRd
+conversation_highest <- function(steps) {
+  max(0L, vapply(steps, conversation_step_number, integer(1)), na.rm = TRUE)
+}
+
+#' Record a change to a conversation's history in its trace.
+#' @noRd
+conversation_note <- function(conv, label, detail) {
+  if (!inherits(conv$trace, "gr_trace")) return(invisible(NULL))
+  trace_note(conv$trace, label, c(detail, list(conversation = conversation_number(conv))))
 }
 
 #' Add a turn to a conversation without sending it

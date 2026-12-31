@@ -255,12 +255,14 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     (if (identical(screening[["screen_on", exact = TRUE]], "abstracts")) extraction$records) %||%
     screening$records %||% extraction$records
   review <- !is.null(screening) || !is.null(extraction) || !is.null(synthesis)
-  body <- c(
+  # Every number in the report has a point, whatever the session's options say.
+  body <- doc_plain_numbers(c(
     audit_header(title, question, protocol, screening, extraction, synthesis, answer,
                  claims = claims %||% synthesis$claims),
     audit_answer(answer),
     audit_protocol(protocol, extraction, screening, synthesis),
     audit_flow(screening, extraction, records, claims %||% synthesis$claims),
+    audit_unknown_rows(synthesis),
     audit_settings(screening = screening, extraction = extraction, claims = claims %||% synthesis$claims,
                    synthesis = synthesis),
     audit_identity(screening, extraction, answer),
@@ -278,7 +280,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
     audit_caveats(screening = !is.null(screening), answer = !is.null(answer),
                   quotes = review || answer_has_quotes(answer),
                   values = !is.null(extraction), written = !is.null(synthesis))
-  )
+  ))
   write_utf8_lines(c(audit_head(title), body, "</body>", "</html>"), path)
   gr_msg(sprintf("Audit report written to %s", path))
   if (isTRUE(open)) audit_open(path)
@@ -841,6 +843,8 @@ audit_moderators <- function(cm) {
   if (!NROW(mt)) return(NULL)
   show <- mt
   for (col in c("fisher_p", "min_p", "holm_p")) show[[col]] <- format_sign_p(show[[col]])
+  # A claim nothing contradicts may name a field too, which separates nothing.
+  split <- isTRUE_vec(mt$n_contradict > 0L)
   c("<h3>Moderators</h3>",
     sprintf(paste0("<p class='sub'>%d claim(s) name a field that separates the supporting from ",
                    "the contradicting studies; %d of those fields were declared in advance. ",
@@ -848,8 +852,11 @@ audit_moderators <- function(cm) {
                    "smallest p a split with those numbers of studies can give; holm_p adjusts ",
                    "the declared ones for their number. A moderator not declared, or splitting ",
                    "one study from one, is exploratory. These compare directions between ",
-                   "studies; they are not tests of an interaction on effect sizes.</p>"),
-            nrow(mt), sum(isTRUE_vec(mt$declared))),
+                   "studies; they are not tests of an interaction on effect sizes.%s</p>"),
+            sum(split), sum(isTRUE_vec(mt$declared) & split),
+            if (all(split)) "" else
+              sprintf(paste0(" %d more name(s) a field although no study contradicts the claim, ",
+                             "so there is nothing for it to separate."), sum(!split))),
     html_table(show, numeric_cols = c("claim_id", "n_support", "n_contradict"),
                flag = list(exploratory = function(v) v %in% c("TRUE", TRUE)),
                caption = "The moderators the claims name", scope = TRUE),
@@ -921,6 +928,20 @@ audit_uncited <- function(synthesis) {
     html_table(un[, intersect(c("study", "document", "shown"), names(un)), drop = FALSE],
                numeric_cols = "study", caption = "Studies the published text cites nowhere",
                scope = TRUE))
+}
+
+#' How many citations in the write-up point at a row that does not exist, said
+#' before the results. NULL when there are none, or when the synthesis was
+#' saved without the count. The count is of the sections as drafted, which is
+#' not the published text when a revision was kept.
+#' @noRd
+audit_unknown_rows <- function(synthesis) {
+  n <- synthesis$sections[["n_unknown"]]
+  n <- n[!is.na(n) & n > 0L]
+  if (!length(n)) return(NULL)
+  sprintf(paste0("<p class='flag'>%d citation(s) in %d section(s) of the write-up point at a row ",
+                 "that does not exist. They are counted in the sections as first drafted; each ",
+                 "section under \"What was written\" says its own.</p>"), as.integer(sum(n)), length(n))
 }
 
 #' Sentences that cite a study contradicting the claim they state, without a
@@ -1200,7 +1221,8 @@ audit_figures <- function(synthesis, revised = FALSE) {
 #' @noRd
 figure_rows_shown <- function(x) {
   if (!is.null(x$chance)) {
-    x$chance <- ifelse(is.na(x$chance), NA_character_, formatC(signif(x$chance, 2), format = "g"))
+    x$chance <- ifelse(is.na(x$chance), NA_character_,
+                       formatC(signif(x$chance, 2), format = "g", decimal.mark = "."))
   }
   x
 }
@@ -1223,8 +1245,8 @@ audit_cost <- function(screening = NULL, extraction = NULL, synthesis = NULL, re
     cost <- hr_trace_cost(x$trace)
     data.frame(stage = nm, calls = as.integer(x$trace$calls),
                cached = as.integer(x$trace$cached %||% 0L),
-               tokens_in = as.integer(x$trace$tokens_in),
-               tokens_out = as.integer(x$trace$tokens_out),
+               tokens_in = doc_token_count(x$trace$tokens_in),
+               tokens_out = doc_token_count(x$trace$tokens_out),
                usd = if (nrow(cost)) sum(cost$usd) else 0,
                prices = audit_prices_text(cost),
                stringsAsFactors = FALSE)
@@ -1324,8 +1346,9 @@ claims_cost_stage <- function(claims, outline_trace = NULL) {
   tr$calls <- length(req)
   tr$cached <- sum(vapply(req, function(st) isTRUE(st$cached), logical(1)))
   model_call <- !vapply(req, function(st) identical(st$kind, "embedding"), logical(1))
-  tok <- function(k) sum(vapply(req[model_call], function(st) as_int1(st$tokens[[k]], 0L),
-                                integer(1)))
+  # Summed in doubles: an integer sum past 2,147,483,647 is NA.
+  tok <- function(k) doc_token_count(sum(vapply(req[model_call], function(st) as_num1(st$tokens[[k]], 0),
+                                            numeric(1))))
   tr$tokens_in <- tok("input")
   tr$tokens_out <- tok("output")
   list(trace = tr)
@@ -2026,9 +2049,11 @@ request_table <- function(trace) {
   # than add them up to nothing.
   timed <- !is.na(df$seconds)
   took <- if (!any(timed)) "their times were not recorded"
-          else sprintf("%s seconds in all%s", format(round(sum(df$seconds[timed]), 1), nsmall = 1),
+          else sprintf("%s seconds in all%s",
+                       format(round(sum(df$seconds[timed]), 1), nsmall = 1, decimal.mark = "."),
                        if (all(timed)) "" else sprintf(" for the %d that were timed", sum(timed)))
-  df$usd <- ifelse(is.na(df$usd), NA_character_, formatC(df$usd, format = "f", digits = 6))
+  df$usd <- ifelse(is.na(df$usd), NA_character_,
+                   formatC(df$usd, format = "f", digits = 6, decimal.mark = "."))
   df$seconds <- round(df$seconds, 2)
   # `effort` is there only when a request carried one (as.data.frame.gr_trace).
   keep <- intersect(c("step", "stage", "model", "effort", "ok", "cached", "tokens_in",
@@ -2067,7 +2092,7 @@ audit_corpus <- function(x) {
   }
   if (!is.null(tab$cost_usd)) {
     tab$cost_usd <- ifelse(is.na(tab$cost_usd), NA_character_,
-                           formatC(as.numeric(tab$cost_usd), format = "f", digits = 4))
+                           formatC(as.numeric(tab$cost_usd), format = "f", digits = 4, decimal.mark = "."))
     # Where each cost's prices came from, next to it, as in the cost table.
     if (!is.null(s[["priced"]])) {
       prices <- ifelse(s$priced %in% TRUE,
@@ -2124,5 +2149,17 @@ audit_open <- function(path) {
   invisible(NULL)
 }
 
+#' Open a file in the browser. In a C locale R refuses to start a program with a
+#' letter that is not ASCII in its command, so such a path goes as a file address
+#' that is all ASCII.
 #' @noRd
-open_in_browser <- function(path) utils::browseURL(path)
+open_in_browser <- function(path) {
+  c_locale <- .Platform$OS.type != "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+  b <- charToRaw(path)
+  if (c_locale && any(b > as.raw(0x7fL))) {
+    kept <- b %in% charToRaw("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._~-")
+    path <- paste0("file://", paste(ifelse(kept, rawToChar(b, multiple = TRUE), sprintf("%%%02X", as.integer(b))),
+                                    collapse = ""))
+  }
+  utils::browseURL(path) # checked: ASCII by now in a C locale
+}

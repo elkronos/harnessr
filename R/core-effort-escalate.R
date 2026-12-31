@@ -61,7 +61,9 @@
 #' @param base The starting effort: one level, or a character vector named
 #'   by call stem.
 #' @param to The raised effort, one level.
-#' @param on The triggers that raise the next stage.
+#' @param on The triggers that raise the next stage. When not given, the names
+#'   in `replies` are added to the default. A name in `replies` that a given
+#'   `on` leaves out never raises a stage, and a warning says so.
 #' @param max_escalations The most raises in one run: a whole number, 0 or
 #'   more, or `Inf` for no limit.
 #' @param replies `NULL`, or a named character vector from trigger name to
@@ -113,6 +115,12 @@ hr_effort_escalate <- function(base = "low", to = "high", on = .hr_escalate_trig
       gr_abort("`replies` must be a character vector of reply texts named by trigger.",
                class = "gr_bad_setting")
     }
+    if (missing(on)) on <- c(on, rn)
+    idle <- setdiff(rn, on)
+    if (length(idle)) {
+      gr_warn(sprintf("`replies` names %s, which `on` leaves out, so such a reply never raises a stage.",
+                      paste0("'", idle, "'", collapse = ", ")), class = "hr_effort_reply_unused")
+    }
   }
   # Inf means no limit, and a count above the integer range cannot be an
   # integer: both stay doubles, so the count is never NA.
@@ -152,6 +160,15 @@ effort_stage <- function(label) {
 effort_state <- function(trace) {
   st <- get0("effort_state", envir = trace, inherits = FALSE)
   if (is.environment(st)) return(st)
+  st <- effort_state_new(trace)
+  trace_writable(trace)
+  assign("effort_state", st, envir = trace)
+  st
+}
+
+#' The state an escalation policy starts from on a trace that has none.
+#' @noRd
+effort_state_new <- function(trace) {
   st <- new.env(parent = emptyenv())
   st$stage <- NULL
   st$from <- length(trace$steps) + 1L
@@ -167,16 +184,93 @@ effort_state <- function(trace) {
     st$stage <- effort_stage(reqs[[length(reqs)]]$label)
     st$from <- 1L
   }
-  # A parallel worker's trace carries the run's raised level in its meta, so
-  # the requests of a raised stage go out raised whichever process sends them.
+  # The run's raised level, which a trace may be given in its meta.
   st$raised <- !is.null(trace$meta[["effort_raised", exact = TRUE]])
   st$raised_for <- character(0)
   st$escalations <- 0L
   st$calls <- 0L
   st$log <- list()
-  trace_writable(trace)
-  assign("effort_state", st, envir = trace)
+  # An item of a parallel batch: where the run stood when the batch was sent
+  # (effort_handoff()), which its first request is decided from.
+  handed <- trace$meta[["effort_batch", exact = TRUE]]
+  if (!is.null(handed)) st$handed <- handed
   st
+}
+
+#' Where a run stands in its escalation, for the items of a parallel batch,
+#' each of which has a trace of its own: the stage the run is in, whether it
+#' is raised, every trigger that fired in it, and the raises made so far.
+#' Reads the trace and changes nothing. The policy is not known here, so
+#' which triggers count is for the item to say.
+#' @noRd
+effort_handoff <- function(trace) {
+  st <- get0("effort_state", envir = trace, inherits = FALSE)
+  if (!is.environment(st)) st <- effort_state_new(trace)
+  # A batch made inside an item that has sent nothing yet.
+  if (is.null(st$stage) && !is.null(st$handed)) return(st$handed)
+  fired <- effort_fired(trace, st$from, list(replies = st$replies), st$cut_from %||% st$from)
+  list(stage = st$stage, raised = isTRUE(st$raised), fired = as.character(fired),
+       escalations = st$escalations)
+}
+
+#' The meta an item of a parallel batch starts from: the run's, with where
+#' the run stands in its escalation.
+#' @noRd
+batch_meta <- function(trace) {
+  if (!inherits(trace, "gr_trace")) return(list())
+  meta <- trace$meta
+  meta$effort_batch <- effort_handoff(trace)
+  meta
+}
+
+#' An item's first request, decided as the run would have decided it: in the
+#' run's own stage nothing moves, and a new stage is raised when a trigger
+#' fired in the run's and a raise is left. The raise is the run's, logged
+#' there by effort_batch_stage(), so nothing is logged on the item's trace.
+#' @noRd
+effort_take_handoff <- function(st, policy, stage) {
+  h <- st$handed
+  st$escalations <- h$escalations
+  if (is.null(h$stage) || identical(stage, h$stage)) {
+    st$raised <- isTRUE(h$raised)
+  } else {
+    st$raised <- length(intersect(h$fired, policy$on)) > 0L &&
+      h$escalations < policy$max_escalations
+    if (st$raised) st$escalations <- st$escalations + 1L
+  }
+  # For the run, once the batch is back.
+  st$batch <- list(stage = stage, policy = policy)
+  invisible(NULL)
+}
+
+#' Move a run across the stage boundary a parallel batch made, before the
+#' batch's steps are folded in: the raise is settled and logged on the run
+#' once, however many items the batch had, and the batch's requests count
+#' towards its stage. `children` are the traces about to be folded in; with
+#' no escalation policy on any of them nothing changes.
+#' @noRd
+effort_batch_stage <- function(trace, children) {
+  if (!inherits(trace, "gr_trace")) return(invisible(NULL))
+  kids <- Filter(function(k) !is.null(k$batch), lapply(children, function(child) {
+    if (inherits(child, "gr_trace")) get0("effort_state", envir = child, inherits = FALSE)
+  }))
+  if (!length(kids)) return(invisible(NULL))
+  st <- effort_state(trace)
+  stages <- vapply(kids, function(k) k$batch$stage, character(1))
+  # The items decided with the replies the run's state held (effort_handoff()).
+  policy <- kids[[1L]]$batch$policy
+  replies <- policy$replies
+  policy["replies"] <- list(st$replies)
+  if (is.null(st$stage)) {
+    st$stage <- stages[[1L]]
+  } else if (!all(stages == st$stage)) {
+    effort_boundary(st, policy, stages[stages != st$stage][[1L]], trace)
+  }
+  st$replies <- replies
+  st$calls <- st$calls + sum(vapply(kids, function(k) {
+    if (identical(k$stage, k$batch$stage)) k$calls else 1L
+  }, integer(1)))
+  invisible(NULL)
 }
 
 #' The escalation state of a trace as plain fields, for hr_trace_save(), or
@@ -226,21 +320,47 @@ effort_state_from_json <- function(x) {
   st$calls <- as_int1(x[["calls"]], 0L)
   rep <- x[["replies"]]
   st$replies <- if (length(rep)) stats::setNames(strings(rep, "replies"), names(rep))
-  st$log <- lapply(seq_along(x[["log"]]), function(i) {
-    r <- x[["log"]][[i]]
+  st$log <- effort_rows_from_json(x[["log"]], "effort_state$log")
+  st
+}
+
+#' The raises of a saved trace, each as the policy logged it. `where` names
+#' the field for an error.
+#' @noRd
+effort_rows_from_json <- function(x, where) {
+  lapply(seq_along(x), function(i) {
+    r <- x[[i]]
     if (!json_type_ok(r, "object") || is.null(r)) {
-      gr_abort(sprintf("The trace's `effort_state$log[[%d]]` must be a set of named fields.", i),
+      gr_abort(sprintf("The trace's `%s[[%d]]` must be a set of named fields.", where, i),
                class = "gr_replay_unreadable")
     }
     check_json_types(r, c(after = "string", stage = "string", triggers = "string", to = "string",
-                          resolved = "flag", calls = "count"),
-                     sprintf("effort_state$log[[%d]]$", i))
-    list(after = as_chr1(r[["after"]], NA_character_), stage = as_chr1(r[["stage"]], NA_character_),
-         triggers = as_chr1(r[["triggers"]], ""), to = as_chr1(r[["to"]], NA_character_),
-         resolved = if (is.null(r[["resolved"]])) NA else r[["resolved"]],
-         calls = as_int1(r[["calls"]], NA_integer_))
+                          resolved = "flag", calls = "count", before = "count"),
+                     sprintf("%s[[%d]]$", where, i))
+    row <- list(after = as_chr1(r[["after"]], NA_character_),
+                stage = as_chr1(r[["stage"]], NA_character_),
+                triggers = as_chr1(r[["triggers"]], ""), to = as_chr1(r[["to"]], NA_character_),
+                resolved = if (is.null(r[["resolved"]])) NA else r[["resolved"]],
+                calls = as_int1(r[["calls"]], NA_integer_))
+    if (!is.null(r[["before"]])) row$before <- as_int1(r[["before"]], 0L)
+    row
   })
-  st
+}
+
+#' Keep the raises of a trace on the one it is folded into, settled, and
+#' apart from that trace's own state, which decides its later stages.
+#' `before` is how many raises of its own the trace had made by then.
+#' @noRd
+effort_fold <- function(parent, child) {
+  log <- hr_effort_log(child)
+  if (!nrow(log)) return(invisible(NULL))
+  st <- get0("effort_state", envir = parent, inherits = FALSE)
+  own <- if (is.environment(st)) length(st$log) else 0L
+  parent$effort_folded <- c(parent$effort_folded, lapply(seq_len(nrow(log)), function(i) {
+    c(as.list(log[i, c("after", "stage", "triggers", "to", "resolved", "calls")]),
+      list(before = own))
+  }))
+  invisible(NULL)
 }
 
 #' The triggers that fired in a stage. Requests and reported events count
@@ -248,9 +368,10 @@ effort_state_from_json <- function(x) {
 #' for: it counts from `cut_from` up to the stage's last request, and a cut
 #' after that request was made while the next stage packed its first one.
 #' Returns the triggers with attribute `"cut_to"`, the last step counted for
-#' cuts.
+#' cuts, and `"sent"`, the requests on the trace that belong to `stage`. A
+#' policy with no `on` gives every trigger that fired.
 #' @noRd
-effort_fired <- function(trace, from, policy, cut_from = from) {
+effort_fired <- function(trace, from, policy, cut_from = from, stage = NULL) {
   steps <- trace$steps
   n <- length(steps)
   is_req <- vapply(steps, function(s) !identical(s$kind, "local") &&
@@ -286,7 +407,9 @@ effort_fired <- function(trace, from, policy, cut_from = from) {
       if (all(startsWith(texts, rep[[k]]))) fired <- c(fired, names(rep)[k])
     }
   }
-  structure(intersect(unique(fired[nzchar(fired)]), policy$on), cut_to = cut_to)
+  fired <- unique(fired[nzchar(fired)])
+  sent <- sum(vapply(reqs, function(s) identical(effort_stage(s$label), stage), logical(1)))
+  structure(if (is.null(policy$on)) fired else intersect(fired, policy$on), cut_to = cut_to, sent = sent)
 }
 
 #' The effort one call goes out with under an escalation policy, moving the
@@ -300,6 +423,7 @@ escalate_effort <- function(policy, label, trace) {
   stage <- effort_stage(label)
   if (is.null(st$stage)) {
     st$stage <- stage
+    if (!is.null(st$handed)) effort_take_handoff(st, policy, stage)
   } else if (!identical(stage, st$stage)) {
     effort_boundary(st, policy, stage, trace)
   }
@@ -312,16 +436,21 @@ escalate_effort <- function(policy, label, trace) {
 #' @noRd
 effort_boundary <- function(st, policy, stage, trace) {
   trace_writable(trace)
-  fired <- effort_fired(trace, st$from, policy, st$cut_from %||% st$from)
+  fired <- effort_fired(trace, st$from, policy, st$cut_from %||% st$from, st$stage)
   cut_to <- attr(fired, "cut_to")
+  # A request a cap refused was counted when its effort was chosen and is not
+  # on the trace.
+  calls <- min(st$calls, attr(fired, "sent"))
   fired <- as.character(fired)
   if (isTRUE(st$raised) && length(st$log)) {
     k <- length(st$log)
     again <- intersect(st$raised_for, fired)
-    st$log[[k]]$resolved <- !length(again)
-    st$log[[k]]$calls <- st$calls
+    # With nothing sent raised, no trigger could fire again: not known.
+    resolved <- if (calls > 0L) !length(again) else NA
+    st$log[[k]]$resolved <- resolved
+    st$log[[k]]$calls <- calls
     trace_note(trace, "effort.resolve", list(stage = st$stage, triggers = st$raised_for,
-                                             resolved = !length(again), calls = st$calls))
+                                             resolved = resolved, calls = calls))
   }
   raise <- length(fired) > 0L && st$escalations < policy$max_escalations
   if (raise) {
@@ -358,7 +487,7 @@ effort_boundary <- function(st, policy, stage, trace) {
 #'
 #' @param trace A `gr_trace`, or `NULL`.
 #' @param event The trigger's name, one string.
-#' @param ... Further detail for the step.
+#' @param ... Further detail for the step, each name given once.
 #' @return `TRUE` when the event was recorded, invisibly.
 #' @seealso [hr_effort_escalate()], [hr_effort_log()]
 #' @family harness
@@ -371,6 +500,7 @@ hr_effort_event <- function(trace, event, ...) {
     gr_abort("`event` must be one trigger name.", class = "gr_bad_setting")
   }
   trace_writable(trace)
+  refuse_repeats(list(...), "in the event")
   if (!inherits(trace, "gr_trace") ||
       !is.environment(get0("effort_state", envir = trace, inherits = FALSE))) {
     return(invisible(FALSE))
@@ -384,9 +514,11 @@ hr_effort_event <- function(trace, event, ...) {
 #' One row per raise an [hr_effort_escalate()] policy made on a trace: `after`
 #' (the stage the triggers fired in), `stage` (the stage sent raised),
 #' `triggers`, `to` (the raised effort), `calls` (the requests the raised
-#' stage sent) and `resolved` (whether the raised stage fired none of the same
-#' triggers). `hr_effort_log()` settles a raise in the run's last stage from
-#' the trace as it stands now.
+#' stage sent; one that a cap refused is not counted) and `resolved` (whether
+#' the raised stage fired none of the same triggers, `NA` when it sent no
+#' request). `hr_effort_log()` settles a raise in the run's last stage from
+#' the trace as it stands now. A trace that others were folded into, as a
+#' corpus run's holds the trace of each document, lists their raises too.
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was raised.
@@ -401,17 +533,27 @@ hr_effort_log <- function(trace) {
                       stringsAsFactors = FALSE)
   if (!inherits(trace, "gr_trace")) return(empty)
   st <- get0("effort_state", envir = trace, inherits = FALSE)
-  if (!is.environment(st) || !length(st$log)) return(empty)
-  log <- st$log
+  log <- if (is.environment(st)) st$log
+  folded <- get0("effort_folded", envir = trace, inherits = FALSE)
+  if (!length(log) && !length(folded)) return(empty)
   k <- length(log)
-  if (is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
+  if (k && is.na(log[[k]]$resolved) && isTRUE(st$raised)) {
     # The run ended in the raised stage: settle it from what it recorded.
-    on <- strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    # By the names the state holds, since a name may hold the ", " they are
+    # joined with. A saved state without them has the joined text alone.
+    on <- if (length(st$raised_for)) st$raised_for else {
+      strsplit(log[[k]]$triggers, ", ", fixed = TRUE)[[1]]
+    }
     pol <- list(on = on, replies = st$replies)
-    again <- intersect(on, as.character(effort_fired(trace, st$from, pol,
-                                                     st$cut_from %||% st$from)))
-    log[[k]]$resolved <- !length(again)
-    log[[k]]$calls <- st$calls
+    fired <- effort_fired(trace, st$from, pol, st$cut_from %||% st$from, st$stage)
+    calls <- min(st$calls, attr(fired, "sent"))
+    log[[k]]$resolved <- if (calls > 0L) !length(intersect(on, as.character(fired))) else NA
+    log[[k]]$calls <- calls
+  }
+  if (length(folded)) {
+    # Each folded raise after the run's own raises made before it was folded in.
+    before <- vapply(folded, function(r) as_int1(r$before, 0L), integer(1))
+    log <- c(log, folded)[order(c(seq_len(k), before + 0.5))]
   }
   data.frame(after = vapply(log, function(r) r$after, ""),
              stage = vapply(log, function(r) r$stage, ""),

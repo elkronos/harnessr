@@ -496,6 +496,7 @@ config_schema_build <- function() hr_schema(
   hr_param("knowledge.sources", "string_vector", default = character(0),
            help = paste("Files or folders of reference material a person curated, offered",
                         "read-only through the search_knowledge and read_knowledge tools.",
+                        "A link that leads outside its folder is left out.",
                         "Empty: no such tools."),
            evidence = ev_config("cited",
                                 "a curated set offered read-only; search is plain text, as CONTRIBUTING rules out a vector database",
@@ -760,7 +761,8 @@ config_caps <- function(caps) {
 #' `gr_unknown_method`, as it is when a run starts.
 #'
 #' @param profile `"laptop"`, `"automated"` or `"scale"`.
-#' @param ... Settings by name, such as `budget.max_usd = 1`.
+#' @param ... Settings by name, such as `budget.max_usd = 1`. A setting given
+#'   twice is an error, here and in `overlay`.
 #' @param overlay A named list of settings for a model, applied before `...`.
 #'   It may change a cap but not switch one off: a cap set to `Inf` or
 #'   `"off"` in it is an error of class `hr_cap_off_refused`. A cap it
@@ -816,6 +818,8 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   if (!is.null(overlay) && (!is.list(overlay) || (length(overlay) && is.null(names(overlay))))) {
     gr_abort("`overlay` must be a named list of settings.", class = "gr_bad_setting")
   }
+  config_check_once(user, "to hr_config()")
+  config_check_once(overlay, "in `overlay`")
   cap_values <- config_caps(caps)
   both <- intersect(names(cap_values), names(user))
   if (length(both)) {
@@ -1021,14 +1025,33 @@ config_check_bounds <- function(bounds) {
   bounds[order(names(bounds))]
 }
 
-#' Settings renamed in a release, mapped to their new names with a warning.
+#' Settings renamed in a release: the old names, and the new name of each.
 #' `safety.auto_approve` (0.1) never approved anything: TRUE removed the
 #' person, so every ask was denied. It is `safety.unattended` now.
 #' @noRd
+.hr_config_renamed <- c(safety.auto_approve = "safety.unattended")
+
+#' Refuse a setting given twice in one layer, an old name and its new one
+#' included: one of the two would be dropped unseen, and it may be the
+#' tighter cap.
+#' @noRd
+config_check_once <- function(layer, where) {
+  nms <- names(layer)
+  old <- nms %in% names(.hr_config_renamed)
+  nms[old] <- .hr_config_renamed[nms[old]]
+  twice <- unique(nms[duplicated(nms) & nzchar(nms)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once %s; set each once.",
+                     paste0("`", twice, "`", collapse = ", "), where), class = "gr_bad_setting")
+  }
+}
+
+#' Settings under a renamed setting's old name, mapped to the new name with
+#' a warning.
+#' @noRd
 config_renamed <- function(values) {
-  renamed <- c(safety.auto_approve = "safety.unattended")
-  for (old in intersect(names(renamed), names(values))) {
-    new <- renamed[[old]]
+  for (old in intersect(names(.hr_config_renamed), names(values))) {
+    new <- .hr_config_renamed[[old]]
     warning(structure(class = c("hr_setting_renamed", "warning", "condition"), list(
       message = sprintf("`%s` is renamed `%s`; the old name will stop working in a later release.",
                         old, new), call = NULL)))
@@ -1126,7 +1149,9 @@ config_late_defaults <- function() {
 #' `budget.max_wall_clock_s` and `budget.max_tokens` (as `max_tokens_total`).
 #' A cap set to `Inf` is no limit. The other limits (the per-reply token
 #' ceiling, the allowed models, the reserves) come from [hr_options()] as
-#' they would for any governor.
+#' they would for any governor. When a run is given only a part of its caps,
+#' such as a part of a swarm or what an arm has left, it holds back no more
+#' than that part can cover.
 #'
 #' @param config An `hr_config`.
 #' @return An `hr_governor`.
@@ -1139,7 +1164,13 @@ hr_config_governor <- function(config) {
   config_check(config)
   v <- config$values
   lim <- function(x) if (is.finite(x)) x else NULL
+  # What lowered the caps to a remainder or a share says in `reserve` how much
+  # of it may be held back. A configuration as given has none, and a reserve
+  # above its caps is refused.
+  most <- config[["reserve"]]
+  hold <- function(k) min(hr_options(paste0("reserve_", k)), most[[k]] %||% Inf)
   hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
+              reserve_calls = hold("calls"), reserve_usd = hold("usd"),
               max_steps = lim(v$budget.max_steps),
               max_wall_clock_s = lim(v$budget.max_wall_clock_s),
               max_tokens_total = lim(v$budget.max_tokens %||% Inf))
@@ -1207,9 +1238,13 @@ hr_config_diff <- function(a, b) {
   vb <- hashed(b)
   nms <- unique(c(names(config_schema()), names(va), names(vb)))
   differ <- nms[!vapply(nms, function(n) identical(va[[n]], vb[[n]]), logical(1))]
-  data.frame(setting = differ,
-             a = vapply(differ, function(n) config_show(va[[n]]), character(1)),
-             b = vapply(differ, function(n) config_show(vb[[n]]), character(1)),
+  a <- vapply(differ, function(n) config_show(va[[n]]), character(1))
+  b <- vapply(differ, function(n) config_show(vb[[n]]), character(1))
+  # Two values that differ and read the same are written out in full.
+  alike <- a == b
+  a[alike] <- vapply(differ[alike], function(n) config_show_full(va[[n]]), character(1))
+  b[alike] <- vapply(differ[alike], function(n) config_show_full(vb[[n]]), character(1))
+  data.frame(setting = differ, a = a, b = b,
              stringsAsFactors = FALSE, row.names = NULL)
 }
 
@@ -1221,12 +1256,34 @@ config_check <- function(x, arg = "config") {
   invisible(x)
 }
 
-#' A setting's value as short text.
+#' A setting's value as short text. A map is shown as name=value: without the
+#' names, two maps with the same values under others read the same.
 #' @noRd
 config_show <- function(v) {
   if (is.null(v)) return("NULL")
   if (is.character(v)) return(paste(v, collapse = ", "))
+  if (is.list(v) && length(v) && !is.null(names(v))) {
+    return(paste0(names(v), "=", format(v, trim = TRUE), collapse = ", "))
+  }
   paste(format(v, trim = TRUE), collapse = ", ")
+}
+
+#' A setting's value as text with what config_show() leaves out: the names of
+#' a map and every digit of a number.
+#' @noRd
+config_show_full <- function(v) {
+  if (!length(v)) return(config_show(v))
+  parts <- vapply(seq_along(v), function(i) {
+    x <- v[[i]]
+    if (is.list(x)) return(paste0("(", config_show_full(x), ")"))
+    if (!is.double(x)) return(config_show(x))
+    paste(vapply(x, function(d) {
+      s <- format(d, digits = 15, trim = TRUE)
+      if (is.finite(d) && as.numeric(s) != d) format(d, digits = 17, trim = TRUE) else s
+    }, character(1)), collapse = ", ")
+  }, character(1))
+  if (!is.null(names(v))) parts <- paste0(names(v), "=", parts)
+  paste(parts, collapse = ", ")
 }
 
 #' The rows of a configuration as a data frame: setting, value, basis,

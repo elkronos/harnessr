@@ -78,3 +78,47 @@ test_that("a study too large to count is refused or priced, never a crash", {
   expect_gt(many$runs, .Machine$integer.max)
   expect_true(many$runnable)
 })
+
+test_that("a study's arms keep the registered profile applied to `base`", {
+  hr_register_profile("fix3-cheap", list(tools.output_tokens = 1000),
+                      objective = "cost", evidence = list(quality_loss = 0.01))
+  on.exit(hr_unregister_profile("fix3-cheap"))
+  study <- function(base) {
+    client <- hr_mock_client(function(messages, params) paste0(
+      '{"hypothesis":"h","new":{"name":"new","settings":{"repair.rounds":1}},',
+      '"reference":{"name":"old","settings":{}},"margin":0.1,"rationale":"r"}'))
+    out <- hr_design_study(client, "Q?", list(repair.rounds = list(1, 3)), p_disc = 0.05,
+                           tasks_available = 500, run_usd = 0.01, max_usd = 50, base = base,
+                           search_tasks = "s1")
+    list(spec = out$spec, asked = length(client$calls()))
+  }
+  plain <- hr_config("laptop", budget.max_usd = 1)
+  base <- hr_config_profile_apply(plain, "fix3-cheap")
+  arms <- study(base)$spec$experiment$arms
+  expect_identical(hr_config_hash(arms$old), hr_config_hash(base))
+  expect_identical(hr_config_diff(base, arms$new)$setting, "repair.rounds")
+  expect_identical(arms$new$values$repair.rounds, 1L)
+  # Without a registered profile the arms are as before.
+  expect_identical(study(plain)$spec$experiment$arms$old, plain)
+  # A profile no longer registered stops the study before the call is paid.
+  hr_unregister_profile("fix3-cheap")
+  client <- hr_mock_client(function(messages, params) "{}")
+  expect_error(hr_design_study(client, "Q?", list(repair.rounds = list(1, 3)), p_disc = 0.05,
+                               tasks_available = 500, run_usd = 0.01, max_usd = 50, base = base),
+               "fix3-cheap", class = "gr_bad_setting")
+  expect_length(client$calls(), 0L)
+})
+
+test_that("two arms with the same settings in another order are the same arm", {
+  study <- function(reference) {
+    client <- hr_mock_client(function(messages, params) paste0(
+      '{"hypothesis":"h","new":{"name":"new","settings":{"p":"a","q":1}},',
+      '"reference":{"name":"old","settings":', reference, '},"margin":0.1,"rationale":"r"}'))
+    hr_design_study(client, "Q?", list(p = list("a", "b"), q = list(1, 2)), p_disc = 0.1,
+                    tasks_available = 1e6, run_usd = 0.1, max_usd = 1e6)
+  }
+  expect_error(study('{"q":1,"p":"a"}'), "arms are the same", class = "hr_design_failed")
+  d <- study('{"q":2,"p":"a"}')
+  expect_true(d$runnable)
+  expect_identical(names(d$reference$settings), c("q", "p"))
+})

@@ -35,6 +35,8 @@
 .hr_constraints_prefix <- "Constraints that still hold:"
 .hr_summary_prefix <- "Summary of earlier work:"
 .hr_snapshot_prefix <- "State of the work so far:"
+.hr_snapshot_close <- paste0("An older result above may be stale; these were the latest calls ",
+                             "when this was written.")
 
 #' Constraints a run must keep
 #'
@@ -544,6 +546,26 @@ context_constraints_form <- function(text, constraints = NULL) {
   all(startsWith(strsplit(text, "\n", fixed = TRUE)[[1]][-1], "- "))
 }
 
+#' Whether each message is a snapshot written at an earlier request, which is
+#' taken out and written again at the end. Told as context_is_constraints()
+#' tells a restatement: by its source, or without one by its whole form, so
+#' that a person's own message with the same opening words is kept.
+#' @noRd
+context_is_snapshot <- function(messages) {
+  vapply(messages, function(m) {
+    if (!identical(m$role, "user")) return(FALSE)
+    if (!is.null(m[["source", exact = TRUE]])) return(identical(m$source, "snapshot"))
+    context_snapshot_form(as_chr1(m$content, ""))
+  }, logical(1))
+}
+
+#' Whether a text has the form of a snapshot: the opening line, then items,
+#' then the closing line.
+#' @noRd
+context_snapshot_form <- function(text) {
+  startsWith(text, paste0(.hr_snapshot_prefix, "\n- ")) && endsWith(text, .hr_snapshot_close)
+}
+
 #' The text of the constraints message.
 #' @noRd
 context_constraints_text <- function(constraints) {
@@ -629,7 +651,9 @@ context_clear_tool_outputs <- function(messages, ctx) {
 #' @noRd
 context_call_key <- function(call, test_tools = "run_tests", write_tools = c("edit", "create")) {
   name <- as_chr1(call$name, "")
-  raw <- as_chr1(call$arguments, "{}")
+  # Marked first: in a C locale parse_json() reads a path with no encoding
+  # mark as codes such as <c3>.
+  raw <- mark_utf8(as_chr1(call$arguments, "{}"))
   args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = FALSE), error = function(e) NULL)
   p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
   path <- if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
@@ -649,9 +673,7 @@ context_call_key <- function(call, test_tools = "run_tests", write_tools = c("ed
 #' keep share, and end with one message that states where the work stands.
 #' @noRd
 context_state_snapshot <- function(messages, ctx) {
-  is_snap <- vapply(messages, function(m) {
-    identical(m$role, "user") && startsWith(as_chr1(m$content, ""), .hr_snapshot_prefix)
-  }, logical(1))
+  is_snap <- context_is_snapshot(messages)
   total <- context_tokens(messages[!is_snap], ctx$model, ctx$counts)
   if (total <= ctx$trigger * ctx$budget) return(list(messages = messages, events = list()))
   # The snapshot of an earlier request: the only place the start of a test
@@ -786,7 +808,7 @@ context_snapshot_text <- function(calls, keys, messages, result_at,
   }
   if (!length(lines)) return(NULL)
   paste0(.hr_snapshot_prefix, "\n", paste(lines, collapse = "\n"),
-         "\nAn older result above may be stale; these were the latest calls when this was written.")
+         "\n", .hr_snapshot_close)
 }
 
 #' The "clear_then_summary" strategy: clear tool outputs, and if the messages
@@ -942,7 +964,8 @@ register_context_strategy <- function(name, fn, ..., description = "", calls = N
                 calls = unique(calls %||% character(0)),
                 messages = !is.null(fn), conversations = !is.null(conversation),
                 conversation = conversation,
-                version = version, contract = as_chr1(contract, NA_character_))
+                version = version, contract = as_chr1(contract, NA_character_),
+                code = module_code(list(fn, conversation), contract))
   registry_set("context_strategies", name, entry, state = hr_state)
 }
 

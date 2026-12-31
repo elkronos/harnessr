@@ -123,3 +123,25 @@ test_that("`workspace` must be a folder, a sandbox or NULL", {
   expect_error(ag_restart_brief_from_trace(hr_trace(), workspace = tempfile("none-")),
                class = "gr_bad_setting")
 })
+
+test_that("a diff with bytes that are not UTF-8 still names its files", {
+  f <- harnessr:::ag_brief_diff_files
+  body <- "@@ -1,2 +1,2 @@\n # caf\xe9\n-x <- 1\n+x <- 2"
+  expect_identical(f(paste0("diff --git a/R/a.R b/R/a.R\n", body)), "R/a.R")
+  # A name outside ASCII, plain or in quotes, stays as it is on disk.
+  plain <- paste0("diff --git a/", fix3_brief_name, " b/", fix3_brief_name)
+  quoted <- "diff --git \"a/R/b \\303\\251.R\" \"b/R/b \\303\\251.R\""
+  got <- f(paste(c(plain, body, quoted, body), collapse = "\n"))
+  expect_identical(got, c(fix3_brief_name, "R/b \u00e9.R"))
+  # A name whose own bytes are not UTF-8 is shown, not an error.
+  expect_identical(f("diff --git a/R/\xe9.R b/R/\xe9.R"), "R/\ufffd.R")
+  expect_identical(f("diff --git \"a/R/\\351.R\" \"b/R/\\351.R\""), "R/\ufffd.R")
+})
+
+test_that("a fresh round's brief is written from diffs with bytes that are not UTF-8", {
+  part <- function(p, new) sprintf("diff --git a/%s b/%s\n@@ -1,2 +1,2 @@\n # caf\xe9\n-x\n+%s\n", p, p, new)
+  start <- part("R/start.R", "s")
+  ctx <- list(sandbox = list(diff = function() paste0(start, part("R/a.R", "y")), start = start))
+  b <- harnessr:::ag_restart_brief(list(), ctx, undone = TRUE)
+  expect_match(unclass(b), "## Files the last attempt changed\n\n- R/a.R\n", fixed = TRUE)
+})

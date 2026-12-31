@@ -70,6 +70,8 @@ prices came from, as in \code{\link[=hr_report]{hr_report()}}'s \code{cost} tabl
 \item{\code{best_fixed}}{The most accurate comparator.}
 \item{\code{post_hoc}}{\code{TRUE} when no registration was given.}
 \item{\code{report}}{The \code{\link[=hr_report]{hr_report()}} the contrasts come from.}
+\item{\code{candidate}}{The arm under test, also when \code{registration} has no
+contrast of it with a comparator and \code{contrasts} is empty.}
 }
 }
 \description{

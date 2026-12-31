@@ -544,3 +544,37 @@ test_that("a missing split label cannot certify a row as evidence", {
   expect_error(check_no_dev(data.frame(split = c("test", NA_character_))),
                class = "hr_dev_not_evidence")
 })
+
+test_that("counts of a design in 64-bit integers are read as their values", {
+  design <- function(f) hr_mdd(f(400), n_clusters = f(100), m = f(4), icc = 0.1, p_disc = 0.2)
+  expect_identical(design(as_int64), design(as.numeric))
+  need <- function(m) hr_n_needed(0.05, m = m, icc = 0.1, p_disc = 0.2)
+  expect_identical(need(as_int64(4)), need(4))
+  family <- function(k) hr_mdd(400, icc = 0.1, m = 4, p_disc = 0.2, n_contrasts = k)
+  expect_identical(family(as_int64(4)), family(4))
+})
+
+test_that("a margin refused as below the design MDD names the power the MDD was computed at", {
+  ref <- hr_reference(paste0("q", 1:480), labels = rep("yes", 480),
+                      cluster = rep(paste0("doc", 1:80), each = 6), split = "test")
+  said <- function(margin, ...) {
+    design <- hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, ...)
+    tryCatch(hr_register_contrasts(ref, hr_contrast("a", "b", margin = margin), design),
+             hr_margin_below_mdd = conditionMessage)
+  }
+  # 9 points is above the 8.2-point MDD at 80% power and below the one at 95%.
+  expect_match(said(0.09, power = 0.95), "MDD of 10.6 points (95% power,", fixed = TRUE)
+  # A design at less than 80% is held to 80%.
+  expect_match(said(0.08, power = 0.5), "MDD of 8.2 points (80% power,", fixed = TRUE)
+  expect_match(said(0.08), "MDD of 8.2 points (80% power,", fixed = TRUE)
+})
+
+test_that("a number of contrasts past the integer range is held at the largest integer", {
+  family <- function(k) hr_mdd(480, n_clusters = 80, icc = 0.2, p_disc = 0.2, n_contrasts = k)
+  expect_no_warning(m <- family(3e9))
+  expect_identical(m$n_contrasts, .Machine$integer.max)
+  expect_identical(m, family(.Machine$integer.max))
+  expect_output(print(m), "2147483647 contrasts", fixed = TRUE)
+  expect_no_warning(d <- sim_power_design(60, 12, icc = 0.2, p_disc = 0.3, n_contrasts = 3e9))
+  expect_identical(d$n_contrasts, .Machine$integer.max)
+})

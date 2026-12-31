@@ -42,7 +42,8 @@ next chunk. Overlap keeps an answer that straddles a boundary from being
 lost to both chunks. Honoured by every segmenter except \code{page} (a page is
 the unit) and \code{proposition} (propositions are already self-contained).
 It is cut at sentences, then words; text written without spaces (Chinese,
-Japanese, Thai) is cut by characters. A chunk's page, section and block
+Japanese, Thai) is cut by characters. Its line breaks are kept, so table
+rows and list items stay apart. A chunk's page, section and block
 count the overlap it opens with, so one that carries a sentence from the
 page before reports \code{NA} rather than the page it goes on to.}
 
@@ -124,7 +125,8 @@ as fit under \code{max_tokens}, joined by line breaks and with no overlap, so
 a 60-row table that needs three chunks gives three, each starting with
 the header. A table that fits is one chunk. Under either, the chunks of
 a document with a table carry \code{table_id} and \code{table_rows} (as \code{"2-21"})
-saying which table and rows they hold. Untested.}
+saying which table and rows they hold, those they open with as overlap
+included. Untested.}
 
 \item{proposition_check}{For \code{method = "proposition"}: what happens to a
 proposition with no support in its batch. \code{"count"} (the default) keeps

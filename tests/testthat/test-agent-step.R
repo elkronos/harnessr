@@ -187,3 +187,278 @@ test_that("a saved agent is not asked again", {
   expect_identical(flow(TRUE)$run("x", list(client = client())), "said")
   expect_identical(asked, 1)
 })
+
+test_that("an agent is sent text with no encoding mark as it is in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ag_valid_text(c(bare, NA)))
+  expect_identical(charToRaw(got[1]), charToRaw(bare))
+  expect_identical(got[2], NA_character_)
+})
+
+test_that("the run's reserve is kept from an agent once, not held back from its own limit too", {
+  local_registries()
+  step_model(output_usd = 1000)
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 1)
+  cl <- hr_mock_client(function(m, p) "ok")
+  go <- function(flow_usd, step_usd, trace = hr_trace()) {
+    hr_flow(ag_step("a", "Say ok.", model = "step-model", max_usd = step_usd), name = "f", max_usd = flow_usd)$run(
+      "x", list(client = cl, trace = trace))
+  }
+  expect_identical(go(10, 1)$text, "ok")
+  expect_identical(go(20, 2, hr_trace(governor = hr_governor(max_cost_usd = 20, reserve_usd = 2)))$text, "ok")
+  # What the run keeps for closing requests is not the step's to spend.
+  expect_error(go(20, 2, hr_trace(governor = hr_governor(max_cost_usd = 2, reserve_usd = 1.95))),
+               class = "ag_step_budget")
+  left <- function() list(governor = hr_governor(max_calls = 5, reserve_calls = 2, max_cost_usd = 3, reserve_usd = 1),
+                          usd = 3, calls = 5, tokens = Inf)
+  got <- harnessr:::ag_run_left(list(left = left))
+  expect_equal(got[c("usd", "calls", "tokens")], list(usd = 2, calls = 3, tokens = Inf))
+  expect_equal(got$governor[c("max_calls", "max_cost_usd")], list(max_calls = 3, max_cost_usd = 2))
+  expect_null(got$governor$reserve_usd)
+  expect_null(got$governor$reserve_calls)
+})
+
+test_that("what an agent had sent is counted when its process ends before the step does", {
+  local_registries()
+  step_model(output_usd = 1000)
+  during <- list()
+  ask <- function(ctx, seen, step, answers = "ok") {
+    n <- 0
+    ctx$client <- hr_mock_client(function(m, p) {
+      n <<- n + 1
+      during[[length(during) + 1L]] <<- seen()
+      answers[[min(n, length(answers))]]
+    })
+    step("x", ctx)
+  }
+  got <- ag_in_worker(function(ctx, seen) {
+    a <- ask(ctx, seen, ag_step("a", "Say ok.", model = "step-model"))
+    # Added once, and no longer noted as on its way.
+    during$between <<- seen()
+    ask(ctx, seen, ag_step("b", "Say ok.", model = "step-model"))
+    a
+  })
+  expect_null(got$error)
+  # Each was on its way, at the most it could cost: 100 tokens of reply.
+  expect_equal(unname(during[[1]]), c(1, 0.1))
+  expect_equal(during$between[["calls"]], 1)
+  expect_equal(during[[3]][["calls"]], 2)
+  expect_equal(got$after[["calls"]], 2)
+  expect_equal(got$after[["usd"]], got$trace$spent_usd)
+  expect_false(any(c("in_flight", "open_traces") %in% ls(got$trace)))
+
+  # So is the request that designs a workflow, and a turn of a team.
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) {
+    ask(ctx, seen, ag_flow_design_step(list(a = ag_step("a", "Say ok.", model = "step-model")), max_usd = 1,
+                                       fallback = ag_step("a", "Say ok.", model = "step-model"),
+                                       model = "step-model"), c("no design", "ok"))
+  })
+  expect_null(got$error)
+  expect_equal(vapply(during, `[[`, 0, "calls"), 1:2)
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) {
+    ask(ctx, seen, ag_team(boss = ag_step("b", "Plan.", model = "step-model"),
+                           reader = ag_step("r", "Read.", model = "step-model"), max_usd = 1), "Yes.\nDONE")
+  })
+  expect_null(got$error)
+  expect_equal(vapply(during, `[[`, 0, "calls"), seq_along(during))
+  expect_equal(got$after[["calls"]], got$trace$calls)
+
+  # And a judge's, which keeps a trace of its own too.
+  during <- list()
+  got <- ag_in_worker(function(ctx, seen) ask(ctx, seen, function(input, ctx) {
+    hr_judge("An answer.", ctx$client, mode = "grade", rubric = "Is it right?", reference = "An answer.",
+             model = "step-model", trace = ctx$trace)
+  }))
+  expect_equal(during[[1]][["calls"]], 1)
+})
+
+test_that("a result whose patch holds bytes that are not UTF-8 prints", {
+  res <- harnessr:::ag_step_result(list(name = "a"), "done", "passed", 0,
+                                   patch = "+ # caf\xe9\n+x <- 1")
+  expect_output(print(res), "patch: 2 line(s)", fixed = TRUE)
+})
+
+test_that("the code a configuration only names is part of the work's identity", {
+  local_registries()
+  st <- harnessr:::ag_state
+  sets <- st$prompt_sets
+  withr::defer(st$prompt_sets <- sets)
+  tool <- function(fn) ag_tool("score_it", fn, "Scores.")
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # A configuration that names nothing is known by its hash, as it was.
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::exp_arm_hash(plain), hr_config_hash(plain))
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+
+  one <- function(x = 1) "one"
+  tool(one)
+  cfg <- hr_config("automated", tools.extra = "score_it")
+  first <- ids(cfg)
+  expect_length(first, 4L)
+  expect_identical(ids(cfg), first)
+  tool(function(x = 1) "two")
+  expect_false(any(ids(cfg) == first))
+  tool(one)
+  expect_identical(ids(cfg), first)
+  expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+
+  # A tool registered without a version is known by its code.
+  bare <- function(fn) hr_register("tool", "bare_it", fn, tool = hr_tool("bare_it", "Bare."))
+  bare(function(args, ctx) "one")
+  cfg <- hr_config("automated", tools.extra = "bare_it")
+  first <- ids(cfg)
+  bare(function(args, ctx) "two")
+  expect_false(any(ids(cfg) == first))
+  # One that is gone does not stop a step from being made.
+  st$tools[["bare_it"]] <- NULL
+  expect_no_error(ids(cfg))
+
+  # So is a prompt set of one's own, registered in a new session.
+  cfg <- hr_config("automated", prompts.set = "mine")
+  ag_prompt_set("mine", list(empty_patch = "One."))
+  first <- ids(cfg)
+  st$prompt_sets <- sets
+  ag_prompt_set("mine", list(empty_patch = "Two."))
+  expect_false(any(ids(cfg) == first))
+})
+
+test_that("the code of a named verifier, strategy, loop or sandbox is part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  changes <- function(kind, one, two, ...) {
+    hr_register(kind, "mine", one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    hr_register(kind, "mine", two)
+    second <- ids(cfg)
+    hr_register(kind, "mine", one)
+    # The same code again is the same work.
+    expect_identical(ids(cfg), first)
+    hr_register(kind, "mine", one, version = "2")
+    expect_false(any(ids(cfg) == first))
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  passes <- function(candidate, ctx) hr_verdict("passed")
+  fails <- function(candidate, ctx) hr_verdict("failed")
+  expect_true(changes("verifier", passes, fails, verifier.kind = "mine"))
+  expect_true(changes("verifier", passes, fails, verifier.extra = "mine"))
+  # The same code with another value in it is another verifier.
+  says <- function(status) {
+    force(status)
+    function(candidate, ctx) hr_verdict(status)
+  }
+  expect_true(changes("verifier", says("passed"), says("failed"), verifier.kind = "mine"))
+  expect_true(changes("context_strategy", function(messages, ctx) list(messages = messages, events = list()),
+                      function(messages, ctx) list(messages = rev(messages), events = list()),
+                      context.strategy = "mine"))
+  expect_true(changes("loop", function(state, ctx) state, function(state, ctx) NULL, loop.kind = "mine"))
+  expect_true(changes("sandbox", function(repo, ...) repo, function(repo, ...) NULL,
+                      safety.sandbox = "mine"))
+  # One that is gone does not stop a step from being made, and a configuration
+  # that names none is known by its hash, whatever is registered.
+  cfg <- hr_config("automated", verifier.kind = "mine")
+  st <- harnessr:::hr_state
+  st$verifiers[["mine"]] <- NULL
+  expect_no_error(ids(cfg))
+  plain <- hr_config("automated")
+  expect_identical(harnessr:::ag_config_key(plain), hr_config_hash(plain))
+})
+
+test_that("hr_modules() lists a hash of the code of a registered verifier, and none for a built-in", {
+  local_registries()
+  hr_register("verifier", "mine", function(candidate, ctx) hr_verdict("passed"))
+  m <- hr_modules("verifier")
+  expect_match(m$code[m$name == "mine"], "^[0-9a-f]{64}$")
+  expect_identical(m$code[m$name != "mine"], rep(NA_character_, 3L))
+})
+
+test_that("the values a named tool, loop or sandbox holds are part of the work's identity", {
+  local_registries()
+  parts <- function(task) list(task)
+  ids <- function(cfg) {
+    c(step = attr(ag_step("fix", "Do it.", config = cfg), "fingerprint"),
+      arm = harnessr:::exp_arm_hash(cfg), edits = ag_edits_arm(cfg)$hash,
+      swarm = ag_swarm_arm(cfg, parts)$hash)
+  }
+  # One function text throughout, made with one value and then with another.
+  changes <- function(register, one, two, ...) {
+    register(one)
+    cfg <- hr_config("automated", ...)
+    first <- ids(cfg)
+    register(two)
+    second <- ids(cfg)
+    register(one)
+    expect_identical(ids(cfg), first)
+    expect_identical(harnessr:::exp_arm_hash(cfg), harnessr:::ag_config_key(cfg))
+    !any(first == second)
+  }
+  above <- function(limit) {
+    force(limit)
+    function(x = 1) x > limit
+  }
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  # Also when a version is given and was not changed with the code.
+  mine <- function(limit) ag_tool("mine", above(limit), "Scores.", version = "1")
+  expect_true(changes(mine, 1, 9, tools.extra = "mine"))
+  bare <- function(limit) {
+    force(limit)
+    hr_register("tool", "mine", function(args, ctx) limit, tool = hr_tool("mine", "Scores."))
+  }
+  expect_true(changes(bare, 1, 9, tools.extra = "mine"))
+  loop <- function(n) {
+    force(n)
+    hr_register("loop", "mine", function(state, ctx) n)
+  }
+  expect_true(changes(loop, 1, 9, loop.kind = "mine"))
+  sandbox <- function(image) {
+    force(image)
+    hr_register("sandbox", "mine", function(repo, ...) image)
+  }
+  expect_true(changes(sandbox, "img:1", "img:2", safety.sandbox = "mine"))
+  # So is the value of a helper the function calls.
+  helped <- function(limit) {
+    helper <- above(limit)
+    ag_tool("mine", function(x = 1) helper(x), "Scores.")
+  }
+  expect_true(changes(helped, 1, 9, tools.extra = "mine"))
+})
+
+test_that("steps and arms whose clients differ only in extra_body have different identities", {
+  local_registries()
+  cl <- function(effort = NULL) {
+    hr_client("step-model", base_url = "http://localhost:1/v1", api_key = "none",
+              extra_body = if (is.null(effort)) list() else list(reasoning = list(effort = effort)))
+  }
+  cfg <- hr_config("automated")
+  ids <- function(client) {
+    set <- list(parts = list(), fallback = ag_step("a", "Do it."), conditions = list())
+    c(step = attr(ag_step("write", "Write.", client = client), "fingerprint"),
+      design = hr_hash(harnessr:::ag_design_key(set, client)),
+      edits = ag_edits_arm(cfg, client = client)$hash,
+      swarm = ag_swarm_arm(cfg, ag_swarm_planner(client = client))$hash)
+  }
+  expect_false(any(ids(cl("low")) == ids(cl("high"))))
+  expect_false(any(ids(cl("low")) == ids(cl())))
+  expect_identical(ids(cl("low")), ids(cl("low")))
+  # The hash of it, and not what it holds.
+  key <- harnessr:::ag_client_key(cl("a-private-value"))
+  expect_false(grepl("a-private-value", paste(unlist(key), collapse = " "), fixed = TRUE))
+  # A client without one keeps the identity it had.
+  plain <- cl()
+  expect_identical(harnessr:::ag_client_key(plain), list(plain[["api"]], plain[["base_url"]], plain[["model"]]))
+})

@@ -144,7 +144,8 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
   }
   set <- ag_design_settings(parts, about, shapes, conditions, max_agents, max_steps, max_times,
                             max_rounds, if (missing(max_usd)) NULL else max_usd, fallback, model, name)
-  trace <- hr_trace(governor = hr_governor(max_cost_usd = set$max_usd), purpose = "workflow design")
+  # The session's reserve is held out of the session's limit, not out of this one.
+  trace <- hr_trace(governor = hr_governor(max_cost_usd = set$max_usd, reserve_usd = 0), purpose = "workflow design")
   got <- if (is.null(design)) ag_design_ask(set, task, client, trace) else ag_design_given(design, set)
   spent <- trace$spent_usd %ag||% 0
   # One a person gave is theirs to correct. It is not replaced by something else.
@@ -171,8 +172,9 @@ ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "desi
   args <- list(...)
   known <- c("about", "shapes", "conditions", "max_agents", "max_steps", "max_times", "max_rounds",
              "fallback", "model")
-  if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)))) {
-    ag_abort(sprintf("ag_flow_design_step() takes these by name: %s.", paste(known, collapse = ", ")),
+  if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)) ||
+                       anyDuplicated(names(args)))) {
+    ag_abort(sprintf("ag_flow_design_step() takes these by name, each once: %s.", paste(known, collapse = ", ")),
              "gr_bad_setting")
   }
   if (!is.null(client) && !inherits(client, "gr_client")) {
@@ -183,7 +185,7 @@ ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "desi
   whole[names(args)] <- args
   set <- do.call(ag_design_settings, c(list(parts = parts, name = name), whole,
                                        list(max_usd = if (missing(max_usd)) NULL else max_usd)))
-  own <- list2env(list(set = set, client = client), parent = emptyenv())
+  own <- ag_own(list(set = set, client = client))
   step <- hr_step(name, build = function(p) {
     function(input, ctx) ag_design_run(own$set, p, own$client, input, ctx)
   }, params = c(list(max_usd = set$max_usd), list(fixed = ag_design_key(set, client))),
@@ -303,7 +305,7 @@ ag_design_key <- function(set, client) {
   c(set[c("about", "shapes", "max_agents", "max_steps", "max_times", "max_rounds", "model")],
     list(parts = lapply(set$parts, same), fallback = same(set$fallback), conditions = lapply(set$conditions, as_step),
          rules = .ag_design_rules, max_chars = .ag_design_max_chars,
-         client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]])))
+         client = ag_client_key(client)))
 }
 
 #' What the model that designs is told.
@@ -430,8 +432,9 @@ ag_design_priced <- function(step, client, max_usd, name) {
     for (a in attr(step, "ag_team", exact = TRUE)$agents()) ag_design_priced(a, client, max_usd, name)
   }
   if (!inherits(step, "ag_step")) return(invisible())
-  client <- attr(step, "ag_agent", exact = TRUE)$client() %ag||% client
-  model <- attr(step, "resolved", exact = TRUE)$model %ag||% ag_client_model(client)
+  about <- attr(step, "ag_agent", exact = TRUE)
+  client <- about$client() %ag||% client
+  model <- ag_step_model(attr(step, "resolved", exact = TRUE)$model, about$config, client)
   if (!is.null(client)) {
     ag_arm_priced(list(client = client, model = model), list(values = list(budget.max_usd = max_usd)),
                   paste("part", name))
@@ -521,8 +524,13 @@ ag_design_check <- function(v, set) {
       if (member) no("%s is not an agent", what)
       if (nzchar(job)) no("%s has a job, and part '%s' is not an agent", what, x)
     }
-    if (nzchar(job) && !is.null(why <- ag_arm_text_problem(job, .ag_design_max_chars))) {
-      no("the job of %s cannot be used: %s", what, why)
+    if (nzchar(job)) {
+      why <- ag_arm_text_problem(job, .ag_design_max_chars)
+      # A person approves what the print shows. Line breaks and tabs are plain to see.
+      if (is.null(why) && ag_note_unseen(gsub("[\r\n\t]", " ", ag_valid_text(job)))) {
+        why <- "it holds characters that do not show"
+      }
+      if (!is.null(why)) no("the job of %s cannot be used: %s", what, why)
     }
     list(part = x, job = job)
   }
@@ -590,19 +598,37 @@ ag_design_check <- function(v, set) {
   result <- unique(texts(v$result, "`result`"))
   if (!length(result)) no("`result` names no step")
   if (length(gone <- setdiff(result, nms))) no("`result` names '%s', which is not a step", substr(gone[1L], 1L, 40L))
-  # A step can be skipped when it has a condition, or follows one that can. One that
-  # follows several may follow the branches of one choice, so it is let through.
-  skips <- character(0)
-  repeat {
-    more <- nms[vapply(steps, function(s) nzchar(s$only_if) || (length(unique(s$after)) == 1L && s$after[1L] %in% skips), NA)]
-    if (setequal(more, skips)) break
-    skips <- more
-  }
-  # Two that can be skipped may be the branches of one choice.
-  if (length(result) == 1L && result %in% skips) {
-    no("`result` names only '%s', which can be skipped: name a step to use then", result)
+  # What all of them need to hold can also fail to: then none of them runs.
+  # Branches of one choice share nothing, so they are let through.
+  if (length(Reduce(intersect, ag_design_gates(steps, nms)[result]))) {
+    if (length(result) == 1L) no("`result` names only '%s', which can be skipped: name a step to use then", result)
+    no("`result` names only steps that are skipped together (%s): name a step to use then",
+       paste0("'", result, "'", collapse = ", "))
   }
   list(version = 1L, why = "", steps = steps, result = result)
+}
+
+#' By step, the conditions that must hold for it to run, each with the step it is
+#' asked of: its own, and those that everything it follows needs.
+#' @noRd
+ag_design_gates <- function(steps, nms) {
+  names(steps) <- nms
+  gates <- stats::setNames(rep(list(character(0)), length(nms)), nms)
+  # Whether it may be skipped at all, by any condition before it.
+  loose <- vapply(steps, function(s) nzchar(s$only_if), NA)
+  repeat {
+    was <- list(gates, loose)
+    for (n in nms) {
+      after <- unique(steps[[n]]$after)
+      loose[[n]] <- loose[[n]] || any(loose[intersect(after, nms)])
+      need <- if (length(after)) Reduce(intersect, lapply(after, function(a) gates[[a]]))
+      # The last of several is asked, or the last that ran when that one may not have.
+      asked <- if (length(after) && !isTRUE(loose[after[length(after)]])) after[length(after)] else after
+      own <- if (nzchar(steps[[n]]$only_if)) paste(c(steps[[n]]$only_if, asked), collapse = " ")
+      gates[[n]] <- union(own, need) %ag||% character(0)
+    }
+    if (identical(was, list(gates, loose))) return(gates)
+  }
 }
 
 #' The flow of a checked design, held to `usd`.
@@ -732,10 +758,11 @@ ag_design_run <- function(set, p, client, input, ctx) {
     ag_abort(sprintf("Step '%s' has no client: give `client`, or run it with one.", set$name), "gr_bad_setting")
   }
   set$max_usd <- p$max_usd
-  gov <- if (is.function(ctx$left)) ctx$left()$governor else hr_governor()
+  gov <- ag_run_left(ctx)$governor
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   own <- hr_trace(governor = gov, purpose = "workflow design")
   own$draw_index <- ctx$trace$draw_index
+  ag_trace_begun(ctx, own)
   # Within a larger flow the designed one gets the input as its item, and its coding
   # agents still need the task.
   task <- if (inherits(input, "ag_task")) input else if (inherits(ctx$item, "ag_task")) ctx$item else ctx$task_item
@@ -756,7 +783,7 @@ ag_design_json <- function(design) {
     s
   })
   design$result <- as.list(design$result)
-  as.character(jsonlite::toJSON(design, auto_unbox = TRUE, pretty = 2, null = "null"))
+  as.character(jsonlite::toJSON(ag_marked(design), auto_unbox = TRUE, pretty = 2, null = "null"))
 }
 
 #' Whether a result passed its tests.

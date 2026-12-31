@@ -78,7 +78,8 @@ function with an \code{ellmer} chat object plugged in.
 
 A handler that raises is caught and reported as a failed \link{gr_result}, the
 same as an HTTP error, so one bad chunk does not abort a run. A handler that
-returns \code{""} is treated as an empty completion, which this package reports as
+returns \code{""}, or a successful \link{gr_result} with no text and no tool calls, is
+treated as an empty completion, which this package reports as
 \code{ok = FALSE} rather than passing \code{""} downstream as evidence.
 }
 

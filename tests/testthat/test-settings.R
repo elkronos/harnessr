@@ -692,3 +692,56 @@ test_that("gr_settings returns each module's schema, and as.data.frame shows its
   expect_true(is.na(bare$status) && is.na(bare$source))
   expect_identical(bare$default, "3")
 })
+
+test_that("layout_opts and cleaner_opts refuse an option given twice", {
+  expect_error(gr_ingest_spec(layout_opts = list(share = 0.5, share = 0.9)), "'share'",
+               class = "gr_bad_setting")
+  expect_error(gr_ingest_spec(cleaner_opts = list(references_after = 0.5, references_after = 0.9)),
+               "'references_after'", class = "gr_bad_setting")
+  once <- list(references_after = 0.5, caption_wrapped = "keep")
+  expect_identical(gr_ingest_spec(cleaner_opts = once)$cleaner_opts, once)
+})
+
+test_that("figure_bands refuses a band given twice", {
+  expect_error(harnessr:::check_figure_bands(c(about = 0.1, about = 0.2)), "'about'",
+               class = "gr_bad_setting")
+  expect_identical(harnessr:::check_figure_bands(c(about = 0.2))[["about"]], 0.2)
+})
+
+test_that("a reader's or a segmenter's own setting given twice is refused", {
+  expect_error(gr_read_spec("retrieve", my_field = 1, my_field = 2), "'my_field'",
+               class = "gr_bad_setting")
+  expect_error(gr_segment_spec("paragraph", my_field = 1, my_field = 2), "'my_field'",
+               class = "gr_bad_setting")
+  expect_identical(gr_read_spec("retrieve", my_field = 1)$my_field, 1)
+})
+
+test_that("a cleaner's option and a part of a recipe given twice are refused", {
+  expect_error(gr_clean("text", opts = list(references_after = 0.1, references_after = 0.9)),
+               "'references_after'", class = "gr_bad_setting")
+  expect_error(harnessr:::as_recipe(list(read = "retrieve", read = "map_reduce")), "'read'",
+               class = "gr_bad_setting")
+  expect_identical(harnessr:::as_recipe(list(read = "retrieve"))$read$reader, "retrieve")
+})
+
+test_that("a trace records an option that was set to NULL", {
+  old <- hr_options()
+  withr::defer(hr_options(old))
+  snap <- function() harnessr:::config_snapshot()$options
+  expect_false("price_max_age_days" %in% names(snap()))
+  hr_options(price_max_age_days = NULL)
+  expect_true("price_max_age_days" %in% names(snap()))
+  expect_null(snap()$price_max_age_days)
+  tr <- hr_trace()
+  expect_match(as_json(tr, pretty = FALSE), '"price_max_age_days":null', fixed = TRUE)
+})
+
+test_that("a misnamed prominence share is refused, not read by its place", {
+  check <- harnessr:::check_prominence
+  for (x in list(c(mid = 0.6, top = 0.3), c(top = 0.3, 0.6), c(top = 0.3, top = 0.6),
+                 c(a = 0.3, b = 0.6))) {
+    expect_error(check(x), "top and middle", class = "gr_bad_setting")
+  }
+  expect_identical(check(c(middle = 0.6, top = 0.3)), c(top = 0.3, middle = 0.6))
+  expect_identical(check(c(0.3, 0.6)), c(top = 0.3, middle = 0.6))
+})

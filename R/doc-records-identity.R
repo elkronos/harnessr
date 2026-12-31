@@ -18,8 +18,8 @@
 
 #' Whether a document's opening names the record it was matched to.
 #'
-#' `TRUE` when the record's DOI or its title (as title_key(), the key
-#' deduplication compares) occurs in the first .gr_identity_chars characters
+#' `TRUE` when the record's DOI or its title (reduced to letters and digits,
+#' as deduplication compares it) occurs in the first .gr_identity_chars characters
 #' of the text. `FALSE` when the record has a title of 12 or more letters or
 #' digits, the floor deduplication uses, and neither it nor the DOI occurs
 #' there. `NA` when there is nothing to check: no text, or a record with only
@@ -31,6 +31,7 @@
 #' paper in the same series. Inline HTML markup in the title ("<i>", as
 #' Crossref, Scopus and Web of Science export it) is taken out before the key
 #' is made, and the five basic HTML entities are read as their characters.
+#' "&" and "and" count as one word, which the text may also have lost.
 #' With `digits = FALSE`, for text a cleaner has taken the digits out of
 #' (remove_numbers), the DOI is not looked for and the title is compared
 #' without its digits.
@@ -44,22 +45,29 @@ record_identity <- function(text, title = NA_character_, doi = NA_character_, di
       grepl(paste0("(?<![\\p{L}\\p{N}])", literal_pattern(doi),
                    "(?![\\p{L}\\p{N}]|[-._;()/:]+[\\p{L}\\p{N}])"),
             lower_text(head), perl = TRUE)) return(TRUE)
-  tk <- title_key(plain_title(as_chr1(title, NA_character_)))
-  hk <- title_key(head)
+  title <- as_chr1(title, NA_character_)
+  # As written, then with "&" spelled out on both sides, then without "&" and
+  # "and", as an extractor may drop the sign from the text.
+  title <- plain_title(title)
+  head <- mark_utf8(head)
+  tk <- title_key(c(title, spell_amp(title), drop_and(title)))
+  hk <- title_key(c(head, spell_amp(head), drop_and(head)))
   if (!digits) {
     tk <- gsub("\\p{N}+", "", tk, perl = TRUE)
     hk <- gsub("\\p{N}+", "", hk, perl = TRUE)
   }
-  if (is.na(tk) || nchar(tk) < 12L) return(NA)
-  if (!is.na(hk) && grepl(tk, hk, fixed = TRUE)) return(TRUE)
-  FALSE
+  long <- !is.na(tk) & nchar(tk) >= 12L
+  if (any(vapply(which(long), function(k) !is.na(hk[k]) && grepl(tk[k], hk[k], fixed = TRUE),
+                 logical(1)))) return(TRUE)
+  # Long enough only with "&" spelled out is long enough to be found, and not
+  # to be missed.
+  if (long[1]) FALSE else NA
 }
 
-#' A record title without inline HTML markup: tags out, and &amp;, &lt;,
+#' Record titles without inline HTML markup: tags out, and &amp;, &lt;,
 #' &gt;, &quot; and &#39; read as their characters.
 #' @noRd
 plain_title <- function(x) {
-  if (is.na(x)) return(x)
   x <- gsub("</?[A-Za-z][A-Za-z0-9]*(?:\\s[^<>]*)?/?>", "", x, perl = TRUE)
   from <- c("&lt;", "&gt;", "&quot;", "&#39;", "&amp;")
   to <- c("<", ">", "\"", "'", "&")

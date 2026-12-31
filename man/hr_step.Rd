@@ -50,7 +50,10 @@ attributes \code{name}, \code{params} (as given), \code{resolved} (the settings 
 schema resolved, or \code{params} without a schema), \code{extras} (settings the
 schema does not name), \code{schema}, \code{input}, \code{output}, \code{version}, \code{build}
 \code{skill} and \code{fingerprint}, a hash of the step's code, the values it
-reads, its settings and its version.
+reads, its settings and its version. The values are found as \code{\link[=hr_arm]{hr_arm()}}
+finds them, except that nothing in an environment is seen: steps pass
+things to each other there. Give a setting in \code{params}, or change
+\code{version}.
 }
 \description{
 A step does one part of a run: it takes what the step before it returned

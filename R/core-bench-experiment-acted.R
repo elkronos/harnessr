@@ -78,7 +78,7 @@ exp_acted_run <- function(traces, keys, values = list()) {
 #' @noRd
 exp_run_traces <- function(run_dir) {
   if (length(run_dir) != 1L || is.na(run_dir) || !dir.exists(run_dir)) return(NULL)
-  f <- list.files(run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
+  f <- list_files(run_dir, pattern = "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)
   if (!length(f)) return(NULL)
   tryCatch(lapply(f, function(x) suppressWarnings(hr_trace_read(x))), error = function(e) NULL)
 }
@@ -112,7 +112,8 @@ exp_arm_changes <- function(settings, arm, reference) {
 
 #' For each arm but the reference and its rerun, and each setting it
 #' changed: in how many of its runs, and of the reference's, the setting
-#' acted. NULL when the experiment does not record its arms' settings.
+#' acted. "Never acted" is said only when the trace of every run of both arms
+#' was read. NULL when the experiment does not record its arms' settings.
 #' @noRd
 exp_acted <- function(x, settings, others, reference) {
   if (!length(settings)) return(NULL)
@@ -135,17 +136,20 @@ exp_acted <- function(x, settings, others, reference) {
   rows <- lapply(names(changes), function(a) {
     keys <- changes[[a]]$keys
     count <- function(of) {
-      got <- Filter(Negate(is.null), lapply(as.character(x$run_dir[x$arm == of]), function(d) {
+      own <- as.character(x$run_dir[x$arm == of])
+      got <- Filter(Negate(is.null), lapply(own, function(d) {
         if (is.na(d)) NULL else tally[[d]][[a]]
       }))
       m <- matrix(as.logical(unlist(got)), nrow = length(keys))
-      list(runs = length(got), acted = if (length(got)) unname(rowSums(m)) else
+      list(runs = length(got), unread = length(got) < length(own), acted = if (length(got)) unname(rowSums(m)) else
         rep(NA_real_, length(keys)))
     }
     mine <- count(a)
     ref <- count(reference)
     # The effect of a setting switched off shows in the reference's runs.
     acted <- mine$acted > 0 | ref$acted > 0
+    # A run nobody could read may be the one in which it acted.
+    if (mine$unread || ref$unread) acted[!acted] <- NA
     data.frame(arm = a, setting = keys, runs = mine$runs, acted_runs = as.integer(mine$acted),
                reference_runs = ref$runs, reference_acted_runs = as.integer(ref$acted),
                result = ifelse(is.na(acted), "cannot tell", ifelse(acted, "acted", "never acted")),

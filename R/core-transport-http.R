@@ -127,6 +127,7 @@ normalise_messages <- function(messages, keep_source = FALSE) {
   if (!is.list(messages) || !length(messages)) gr_abort("`messages` must be a non-empty list.")
   lapply(messages, function(m) {
     if (is.character(m)) m <- list(role = "user", content = m)
+    refuse_repeats(m, "in a message")
     role <- as_chr1(m$role, "user")
     if (!role %in% c("system", "user", "assistant", "developer", "tool")) {
       gr_abort(sprintf("Unsupported message role '%s'.", role))
@@ -243,6 +244,29 @@ message_content_text <- function(content) {
   paste(parts[nzchar(parts)], collapse = "\n")
 }
 
+#' Merge extra fields into a request body.
+#'
+#' As utils::modifyList(): an object is merged field by field, a NULL removes
+#' the field and any other value replaces the one there. But modifyList()
+#' finds no names to walk in an array and kept the old one, so a caller's
+#' `tools` vanished with no word when the request had tools of its own. The
+#' entries of an array are added after those there.
+#' @noRd
+merge_body <- function(body, extra) {
+  for (nm in names(extra)[nzchar(names(extra))]) {
+    old <- body[[nm, exact = TRUE]]
+    new <- extra[[nm, exact = TRUE]]
+    if (is.list(old) && is.list(new) && length(old)) {
+      # An empty list adds nothing to either.
+      if (!length(new)) next
+      if (is.null(names(old)) && is.null(names(new))) new <- c(old, new)
+      else if (!is.null(names(old)) && !is.null(names(new))) new <- merge_body(old, new)
+    }
+    body[[nm]] <- new
+  }
+  body
+}
+
 #' @noRd
 build_request_body <- function(client, messages, model, max_output, temperature,
                                schema, schema_name, info, extra, effort = NULL, tools = NULL) {
@@ -307,8 +331,8 @@ build_request_body <- function(client, messages, model, max_output, temperature,
   }
   # The effort between the two: over the client's default, under a field the
   # call names itself (see effort_body()). NULL leaves the body as it was.
-  body <- effort_body(utils::modifyList(body, client$extra_body %||% list()), effort, client$api)
-  body <- utils::modifyList(body, extra %||% list())
+  body <- effort_body(merge_body(body, client$extra_body), effort, client$api)
+  body <- merge_body(body, extra)
   # Token limits, cache identity and admission all use the selected model.
   # Check the final value after both sets of extra fields have been merged.
   if (!identical(body[["model", exact = TRUE]], model)) {
@@ -356,6 +380,10 @@ build_request_body <- function(client, messages, model, max_output, temperature,
 #' the caller's choosing, so a property called "required" or "enum" is not
 #' taken for the keyword. `enum`, `const`, `default` and `examples` hold data
 #' and are not walked.
+#'
+#' An empty R list is written as `[]`. Where the keyword wants an object, a
+#' map of names to schemas or a schema, an empty one is named, so that
+#' `properties = list()` goes out as `{}`.
 #' @noRd
 schema_arrays <- function(schema) {
   if (!is.list(schema) || !length(schema)) return(schema)
@@ -363,7 +391,11 @@ schema_arrays <- function(schema) {
   # An unnamed list is a list of schemas (anyOf, oneOf, allOf, prefixItems).
   if (is.null(nms)) return(lapply(schema, schema_arrays))
   maps <- c("properties", "patternProperties", "$defs", "definitions", "dependentSchemas")
+  one <- c("items", "additionalItems", "additionalProperties", "unevaluatedItems", "unevaluatedProperties",
+           "contains", "propertyNames", "contentSchema", "not", "if", "then", "else")
+  several <- c("anyOf", "oneOf", "allOf", "prefixItems")
   data <- c("enum", "const", "default", "examples")
+  object <- function(x) if (is.list(x) && !length(x)) structure(list(), names = character(0)) else x
   for (i in seq_along(schema)) {
     key <- nms[i]
     v <- schema[[i]]
@@ -374,9 +406,15 @@ schema_arrays <- function(schema) {
       if (is.atomic(v) && length(v) > 1L) schema[[i]] <- as.list(unname(v))
     } else if (identical(key, "dependentRequired")) {
       # A map from a property name to the names it requires: each an array.
-      if (is.list(v)) schema[[i]] <- lapply(v, function(x) if (is.atomic(x)) as.list(unname(x)) else x)
+      if (is.list(v)) {
+        schema[[i]] <- object(lapply(v, function(x) if (is.atomic(x)) as.list(unname(x)) else x))
+      }
     } else if (key %in% maps) {
-      if (is.list(v)) schema[[i]] <- lapply(v, schema_arrays)
+      if (is.list(v)) schema[[i]] <- object(lapply(v, function(x) object(schema_arrays(x))))
+    } else if (key %in% several) {
+      if (is.list(v)) schema[[i]] <- lapply(v, function(x) object(schema_arrays(x)))
+    } else if (key %in% one) {
+      if (is.list(v)) schema[[i]] <- object(schema_arrays(v))
     } else if (!key %in% data && is.list(v)) {
       schema[[i]] <- schema_arrays(v)
     }
@@ -1054,7 +1092,9 @@ extract_text <- function(parsed, api) {
 
   ot <- fld(parsed, "output_text")
   if (is.list(ot)) ot <- unlist(ot, use.names = FALSE)
-  if (is.character(ot) && length(ot)) return(clean(paste(ot, collapse = "")))
+  # An empty one says nothing about `output`, which is then read.
+  ot <- if (is.character(ot)) clean(paste(ot[!is.na(ot)], collapse = "")) else ""
+  if (nzchar(ot)) return(ot)
 
   out <- fld(parsed, "output")
   if (is.list(out) && length(out)) {
@@ -1081,7 +1121,7 @@ extract_text <- function(parsed, api) {
     if (is.character(msg)) return(clean(as_chr1(msg)))
     if (is.list(msg)) {
       ref <- fld(msg, "refusal")
-      if (!is.null(ref)) return(repair_utf8(as_chr1(ref)))
+      if (refusal_said(ref)) return(repair_utf8(as_chr1(ref)))
       cont <- fld(msg, "content")
       # Content as an array of typed parts, which several OpenAI-compatible
       # servers send (reasoning models: a "thinking" part, then "text").
@@ -1105,6 +1145,11 @@ extract_text <- function(parsed, api) {
   ""
 }
 
+#' Whether a message's `refusal` field holds a refusal. Some servers send it
+#' with every message, empty when there is none.
+#' @noRd
+refusal_said <- function(ref) nzchar(trimws(repair_utf8(as_chr1(ref, ""))))
+
 #' Whether the response was a model refusal rather than an answer.
 #' @noRd
 is_refusal <- function(parsed) {
@@ -1122,7 +1167,7 @@ is_refusal <- function(parsed) {
   ch <- fld(parsed, "choices")
   if (is.list(ch) && length(ch) && is.list(ch[[1]])) {
     msg <- fld(ch[[1]], "message")
-    if (is.list(msg) && !is.null(fld(msg, "refusal"))) return(TRUE)
+    if (is.list(msg) && refusal_said(fld(msg, "refusal"))) return(TRUE)
     cont <- if (is.list(msg)) fld(msg, "content") else NULL
     if (is.list(cont)) for (cc in cont) {
       if (is.list(cc) && identical(as_chr1(fld(cc, "type")), "refusal")) return(TRUE)

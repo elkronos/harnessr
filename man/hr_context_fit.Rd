@@ -59,9 +59,10 @@ those the stub cap leaves out. The pieces and the notice together stay
 within \code{budget} whenever the pinned pieces fit. When \code{stub_tokens} cannot
 hold one stub, the stubs shrink to the header and \code{"- and N more"}. The
 room set aside is at most half of \code{budget}, so the notice is \code{""} when
-nothing was cut away, when the policy asks for neither, or when that room
-cannot hold the subset line or that shortest list; the caller places it
-in the request.
+nothing was cut away, when the policy asks for neither, or when that room,
+or what the pinned pieces leave of it, cannot hold the subset line or that
+shortest list; \code{omitted} names the pieces all the same. The caller places
+the notice in the request.
 }
 \examples{
 pieces <- c(question = "What was revenue?",

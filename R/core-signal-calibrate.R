@@ -139,7 +139,7 @@
 #'
 #' @param signal The signal's name, as recorded by [hr_signal()].
 #' @param graded The graded set, a data frame; see "The graded set".
-#' @param key A named list with the fields the record is valid for:
+#' @param key A named list with the fields the record is valid for, each once:
 #'   `served_model` (the model the provider said answered, not the one asked
 #'   for), `version` (the model version or snapshot), `task`, `format`,
 #'   `prompt_hash` (of the prompt or template), `effort`, `module` (the reader
@@ -240,7 +240,7 @@ hr_calibrate_signal <- function(signal, graded, key, method = c("platt", "isoton
       gr_abort(sprintf("`%s` must be one whole number, %d or more.", name, lo),
                class = "gr_bad_setting")
     }
-    as.integer(floor(x))
+    as.integer(min(floor(x), .Machine$integer.max))
   }
   min_errors <- count_arg(min_errors, "min_errors", 0L)
   isotonic_min_items <- count_arg(isotonic_min_items, "isotonic_min_items", 2L)
@@ -385,6 +385,7 @@ calibration_key <- function(key, fill = TRUE) {
     gr_abort(sprintf("`key` must be a named list with fields %s.",
                      paste(.hr_calibration_key_fields, collapse = ", ")), class = "gr_bad_setting")
   }
+  refuse_repeats(key, "in `key`")
   if (fill && is.null(key[["contract_version", exact = TRUE]])) {
     key$contract_version <- .hr_signal_contract
   }
@@ -412,6 +413,9 @@ calibration_key <- function(key, fill = TRUE) {
 #' @noRd
 graded_items <- function(graded, signal) {
   if (!is.data.frame(graded)) gr_abort("`graded` must be a data frame.", class = "gr_bad_setting")
+  for (col in intersect(c("item_id", "cluster"), names(graded))) graded[[col]] <- int64_text(graded[[col]])
+  for (col in intersect(c("score", "value"), names(graded))) graded[[col]] <- int64_numbers(graded[[col]])
+  graded <- int64_columns(graded)
   if (!is.null(graded[["signal"]])) graded <- graded[graded[["signal"]] %in% signal, , drop = FALSE]
   # Items from hr_assign_splits() carry a `split` column. Only the
   # calibration split may fit the map and choose the gate: dev items were
@@ -542,11 +546,12 @@ pava <- function(y, w) {
   rep(val, len)
 }
 
-#' The probability a fitted map gives each score.
+#' The probability a fitted map gives each score. With method "none" the score
+#' is the probability, so one outside [0, 1] has none.
 #' @noRd
 apply_signal_map <- function(map, score) {
   switch(map$method,
-         none = as.numeric(score),
+         none = replace(as.numeric(score), !is.na(score) & (score < 0 | score > 1), NA_real_),
          platt = stats::plogis(map$a + map$b * score),
          isotonic = if (length(map$x) == 1L) rep(map$y, length(score))
                     else stats::approx(map$x, map$y, xout = score, rule = 2, ties = mean)$y)
@@ -650,10 +655,11 @@ signal_metrics <- function(p, score, y, nb) {
        decomposition = dec)
 }
 
-#' Cluster bootstrap of the headline metrics on the calibration half.
+#' Cluster bootstrap of the headline metrics on the calibration half. Clusters
+#' are drawn by position, so they are put in an order every locale shares.
 #' @noRd
 signal_boot <- function(cal, nb, B) {
-  groups <- split(seq_len(nrow(cal)), cal$cluster)
+  groups <- split(seq_len(nrow(cal)), factor(cal$cluster, sort_radix(unique(cal$cluster))))
   ng <- length(groups)
   out <- matrix(NA_real_, B, 4L, dimnames = list(NULL, c("brier", "auroc2", "aurc", "ece")))
   for (b in seq_len(B)) {
@@ -695,6 +701,7 @@ hr_calibration_valid <- function(cal, key) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }
   if (!is.list(key)) gr_abort("`key` must be a named list.", class = "gr_bad_setting")
+  refuse_repeats(key, "in `key`")
   if (is.null(key[["contract_version", exact = TRUE]])) key$contract_version <- .hr_signal_contract
   differs <- .hr_calibration_key_fields[!vapply(.hr_calibration_key_fields, function(f) {
     v <- key[[f]]

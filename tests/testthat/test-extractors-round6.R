@@ -490,7 +490,7 @@ test_that("a download is refused once it passes the size limit", {
     "        for (i in 1:2000) writeBin(chunk, con) }, silent = TRUE)",
     "  try(close(con), silent = TRUE)",
     "}"), script)
-  system2(file.path(R.home("bin"), "Rscript"), script, wait = FALSE, stdout = FALSE, stderr = FALSE)
+  system2(file.path(R.home("bin"), "Rscript"), shQuote(script), wait = FALSE, stdout = FALSE, stderr = FALSE)
   for (i in 1:100) {
     if (file.exists(portfile) && length(readLines(portfile, warn = FALSE)) == 2L) break
     Sys.sleep(0.1)
@@ -642,4 +642,27 @@ test_that("a complete surrogate pair may straddle the read buffer boundary", {
   bytes <- iconv(text, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1L]]
   writeBin(c(as.raw(c(255, 254)), bytes), path)
   expect_identical(harnessr:::read_text_lines(path), text)
+})
+
+test_that("one invalid byte in a page declared UTF-8 leaves the rest of the page as it is", {
+  words <- "Caf\u00e9 M\u00fcller sold 5 \u00b5g doses."
+  bad <- c(charToRaw("The trial"), as.raw(0x92), charToRaw("s end."))
+  mended <- "The trial\u2019s end."
+  body <- c(charToRaw(enc2utf8(paste0("<p>", words, "</p>"))), charToRaw("<p>"), bad, charToRaw("</p>"))
+  # The same on one line: only the piece of text with the byte is read again.
+  expect_identical(rawToChar(mend_utf8(body)),
+                   rawToChar(charToRaw(enc2utf8(paste0("<p>", words, "</p><p>", mended, "</p>")))))
+  if (requireNamespace("xml2", quietly = TRUE)) {
+    local_clean_cache()
+    text_of <- function(bytes) {
+      f <- withr::local_tempfile(fileext = ".html")
+      writeBin(bytes, f)
+      quiet(gr_ingest(f, gr_ingest_spec(clean = "none"), cache = FALSE))$blocks$text
+    }
+    meta <- charToRaw("<meta charset='utf-8'>")
+    expect_identical(text_of(c(meta, body)), c(words, mended))
+    expect_identical(text_of(c(as.raw(c(0xef, 0xbb, 0xbf)), body)), c(words, mended))
+    # A page that says UTF-8 and is Windows-1252 throughout is still read right.
+    expect_identical(text_of(c(meta, charToRaw("<p>"), r6_cp1252(r6_latin), charToRaw("</p>"))), r6_latin)
+  }
 })

@@ -149,3 +149,8 @@ test_that("hr_trace_requests() returns the prompts in order, with the recorded t
   expect_identical(s$hit[["recorded"]], 3600)
   expect_identical(s$hit[["requests"]], 3)
 })
+
+test_that("a price given twice is refused", {
+  expect_error(harnessr:::cache_sim_prices(c(as.list(sim_prices), list(input_usd = 9))),
+               "'input_usd'", class = "gr_bad_setting")
+})

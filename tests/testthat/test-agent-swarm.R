@@ -223,8 +223,9 @@ test_that("one budget covers every part", {
                  info = k)
   }
   # A cap on time is shared too, and one used up still leaves the tests to run.
-  slow <- swarm_client(list(ADDER = fix_f, DOUBLER = fix_g), hook = function(word) Sys.sleep(1.2))
-  got <- swarm_go(NULL, client = slow, config = hr_config("automated", budget.max_wall_clock_s = 2))
+  # The first part has 5 seconds to make its request, which leaves the second less than 1.
+  slow <- swarm_client(list(ADDER = fix_f, DOUBLER = fix_g), hook = function(word) Sys.sleep(9.1))
+  got <- swarm_go(NULL, client = slow, config = hr_config("automated", budget.max_wall_clock_s = 10))
   expect_identical(got$parts$add$status, "budget")
   expect_equal(got$rec$calls, 1)
   expect_match(got$rec$swarm_note, "budget.max_wall_clock_s", fixed = TRUE)
@@ -431,4 +432,84 @@ test_that("only the merged change is handed over as a branch", {
   expect_length(made, 1L)
   text <- harnessr:::ag_git(c("-C", repo, "show", paste0(made, ":R/a.R")))
   expect_true(all(c("f <- function(x) x + 1", "g <- function(x) x * 2") %in% text))
+})
+
+test_that("a parts function is hashed with the values it reads, the same in every session", {
+  cfg <- hr_config("automated")
+  make <- function(k) function(task) stats::setNames(as.list(paste("part", seq_len(k))), letters[seq_len(k)])
+  hash <- function(parts) ag_swarm_arm(cfg, parts)$hash
+  arm <- ag_swarm_arm(cfg, make(2))
+  # Each call of make() gives an environment with another address, as another
+  # session does.
+  expect_identical(hash(make(2)), arm$hash)
+  expect_false(identical(hash(make(3)), arm$hash))
+  expect_named(arm$parts(NULL), c("a", "b"))
+  # A helper the function calls is followed into what it reads.
+  through <- function(k) {
+    inner <- make(k)
+    function(task) inner(task)
+  }
+  expect_identical(hash(through(2)), hash(through(2)))
+  expect_false(identical(hash(through(3)), hash(through(2))))
+  # A copy saved and read back is the same function.
+  path <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(make(2), path)
+  expect_identical(hash(readRDS(path)), arm$hash)
+  # A function written at top level is hashed as its code, as it always was.
+  top <- make(2)
+  environment(top) <- globalenv()
+  expect_identical(hash(top), hr_hash(list(kind = "ag_swarm_arm", version = 1L,
+                                           config = hr_config_hash(cfg), parts = top)))
+})
+
+test_that("two swarm arms from one factory are compared, and a changed one is refused on a restart", {
+  cfg <- hr_config("automated")
+  make <- function(k) function(task) stats::setNames(as.list(paste("part", seq_len(k))), letters[seq_len(k)])
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, n = length(arm$parts(task)))
+  go <- function(two, seeds) {
+    hr_experiment(list(two = ag_swarm_arm(cfg, make(two)), three = ag_swarm_arm(cfg, make(3))),
+                  list(list(id = "t1")), runner, d, seeds = seeds)
+  }
+  expect_identical(as.integer(go(2, 1L)$n), 2:3)
+  # The same script run again builds the arms anew and goes on.
+  expect_identical(nrow(go(2, 1:2)), 4L)
+  expect_error(go(4, 1:2), "Arm 'two' has changed", class = "hr_experiment_changed")
+})
+
+test_that("Ctrl+C while the merged change is tested is no result of the arm", {
+  dir <- withr::local_tempdir()
+  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(),
+                      note = NA_character_, plan = NA_character_,
+                      editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0),
+                      runs = list(add = list(rec = list(steps = 2))),
+                      used = list(usd = 0.5, steps = 2, calls = 2, tokens = 100),
+                      parts = list(add = list(status = "submitted", calls = 2, seconds = 1, patch = ""))))
+  local_mocked_bindings(ag_merged_run = function(...) list(status = "stopped", stop_reason = "interrupt"),
+                        .package = "harnessr")
+  expect_error(harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list()),
+               class = "hr_experiment_input_changed")
+})
+
+test_that("a part named 'merged' keeps its place in the arm's totals", {
+  dir <- withr::local_tempdir()
+  st <- list2env(list(dir = dir, config = hr_config("automated"), started = Sys.time(),
+                      note = NA_character_, plan = NA_character_,
+                      editor = list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0),
+                      runs = list(merged = list(rec = list(steps = 2, tokens_in = 100, denials = 1)),
+                                  double = list(rec = list(steps = 3, tokens_in = 50, denials = 0))),
+                      used = list(usd = 0.5, steps = 5, calls = 5, tokens = 150),
+                      parts = list(merged = list(status = "submitted", calls = 2, seconds = 1, patch = ""),
+                                   double = list(status = "submitted", calls = 3, seconds = 1, patch = ""))))
+  local_mocked_bindings(ag_merged_run = function(...) list(status = "passed"),
+                        ag_runner_record = function(...) list(correct = TRUE, steps = 0, tokens_in = 0, denials = 0,
+                                                              spent_usd = 0),
+                        .package = "harnessr")
+  rec <- harnessr:::ag_swarm_finish(st, NULL, swarm_client(list())$client, "mock-model", NULL, list())
+  expect_equal(unlist(rec[c("steps", "tokens_in", "denials", "calls")], use.names = FALSE), c(5, 150, 1, 5))
+})
+
+test_that("a part's field given twice is refused", {
+  expect_error(ag_swarm_arm(hr_config("automated"), list(t1 = list(p = list(prompt = "a", prompt = "b")))),
+               "twice", class = "gr_bad_setting")
 })

@@ -622,11 +622,13 @@ drift_compare <- function(fz, lv, arm, reference_hash, alpha, alert, B, seed, li
                             flip_rate = colMeans(Y[, cg$frozen_run, drop = FALSE] !=
                                                    Z[, cg$live_run, drop = FALSE]))
 
-  bad <- sum(lv$failure %in% c("budget_stop", "error"))
-  if (bad) {
-    notes <- c(notes, sprintf(paste0(
-      "%d live run(s) ended in a budget stop or an error and count as wrong, so part of any ",
-      "change may be theirs."), bad))
+  for (side in c("frozen", "live")) {
+    bad <- sum((if (side == "live") lv else fz)$failure %in% c("budget_stop", "error"))
+    if (bad) {
+      notes <- c(notes, sprintf(paste0(
+        "%d %s run(s) ended in a budget stop or an error and count as wrong, so part of any ",
+        "change may be theirs."), bad, side))
+    }
   }
   if (Rl != Rf) {
     notes <- c(notes, sprintf(paste0(

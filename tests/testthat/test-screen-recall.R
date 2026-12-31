@@ -356,3 +356,34 @@ test_that("a sample size note writes a frame of 100,000 in digits", {
   note <- gr_screen_sample_size(prevalence = 0.0001, frame_n = 100000)$note
   expect_match(note, "the frame (100000)", fixed = TRUE)
 })
+
+test_that("the size of a frame in 64-bit integers is read as its value", {
+  size <- function(n) gr_screen_sample_size(prevalence = 0.1, frame_n = n)
+  expect_identical(size(as_int64(400)), size(400))
+  lost <- function(n) gr_screen_sample_size(frame = "excluded", max_lost = n, frame_n = 1000)
+  expect_identical(lost(as_int64(5)), lost(5))
+  expect_error(size(as_int64(c(400, 500))), "frame_n", class = "gr_bad_setting")
+})
+
+test_that("a screening table and a reference with 64-bit integer columns are read as their values", {
+  decision <- rep(c("include", "exclude"), c(12, 18))
+  person <- replace(decision, c(1, 20), c("exclude", "include"))
+  screened <- function(f) data.frame(document = f(1:30), decision = decision, reason = "r")
+  sheet <- function(f) {
+    data.frame(document = f(1:30), human_decision = person, frame_n = f(rep(30, 30)),
+               screened_n = f(rep(30, 30)))
+  }
+  calibrated <- function(f, g = f) suppressWarnings(gr_calibrate(screened(f), sheet(g), of = "all"))
+  got <- calibrated(as_int64)
+  expect_equal(got, calibrated(as.integer))
+  expect_equal(calibrated(as_int64, as.integer), got)
+  drawn <- function(f) as.data.frame(gr_reference(screened(f), n = 3, of = "excluded", seed = 1))
+  expect_true(all(as.numeric(drawn(as_int64)$document) %in% 13:30))
+  expect_equal(drawn(as_int64), drawn(as.integer))
+  panel <- function(f) {
+    d <- data.frame(document = f(rep(1:4, 2)), reviewer = f(rep(1:2, each = 4)),
+                    human_decision = "include")
+    gr_reference_consensus(d, "any_include")
+  }
+  expect_equal(panel(as_int64), panel(as.integer))
+})

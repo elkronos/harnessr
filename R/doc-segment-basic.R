@@ -16,15 +16,29 @@ seg_fixed <- function(doc, spec, client, trace) {
   # Each window's end and each overlap are found by longest_fit(), not by
   # growing one word at a time: that re-counted the whole window at every word,
   # so a window cost O(W^2) and a 1e5-token cap took minutes on a long report.
+  # Text written without spaces is one word here, longer than the overlap or
+  # the cap, so none of it was carried over. With overlap on, such a word is
+  # cut into its characters, which are joined again with no space.
+  tight <- logical(length(w))
+  if (spec$overlap_tokens > 0L) {
+    long <- grepl(.gr_unspaced_script, w, perl = TRUE) & hr_count_tokens(w) >= spec$overlap_tokens
+    if (any(long)) {
+      parts <- as.list(w)
+      parts[long] <- lapply(w[long], unspaced_parts)
+      tight <- unlist(lapply(parts, function(p) seq_along(p) > 1L))
+      w <- unlist(parts, use.names = FALSE)
+    }
+  }
   n <- length(w)
-  count_words <- function(a, b) hr_count_tokens(paste(w[a:b], collapse = " "))
+  window <- function(a, b) join_units(w[a:b], tight[a:b], " ")
+  count_words <- function(a, b) hr_count_tokens(window(a, b))
   txt <- list()
   i <- 1L
   while (i <= n) {
     # Always consume at least one word.
     last <- i - 1L + max(longest_fit(n - i + 1L, function(k)
       count_words(i, i + k - 1L) <= spec$max_tokens), 1L)
-    txt[[length(txt) + 1L]] <- paste(w[i:last], collapse = " ")
+    txt[[length(txt) + 1L]] <- window(i, last)
     if (last >= n) break
     # Step forward by the window minus the requested overlap, measured in
     # words: the longest tail of the window under overlap_tokens, leaving at
@@ -39,6 +53,28 @@ seg_fixed <- function(doc, spec, client, trace) {
   # duplicate: every time the check fired it deleted text found in no other
   # chunk, such as a closing "Motion carried." that repeats earlier wording.
   new_chunks(unlist(txt, use.names = FALSE), "fixed", spec)
+}
+
+#' A word of text written without spaces, cut into the characters of those
+#' scripts, each with its marks. A run of anything else (a number, a Latin
+#' word, punctuation) stays whole.
+#' @noRd
+unspaced_parts <- function(word) {
+  # Read character by character: a match position in one long UTF-8 string is
+  # found by counting from its start, so a regex over the word is quadratic.
+  ch <- strsplit(mark_utf8(word), "", fixed = TRUE)[[1]]
+  u <- unique(ch)
+  is <- function(class) grepl(sprintf("^[%s]$", class), u, perl = TRUE)[match(ch, u)]
+  script <- is(.gr_unspaced)
+  mark <- is("\\p{M}\\p{Lm}")
+  at <- seq_along(ch)
+  # A mark belongs to a character of the script with only marks between them.
+  prev <- function(v) c(0L, v[-length(v)])
+  own <- mark & prev(cummax(at * script)) > 0L &
+    prev(cummax(at * script)) >= prev(cummax(at * !mark))
+  other <- !script & !own
+  starts <- (script & !own) | (other & !c(FALSE, other[-length(other)]))
+  mark_utf8(vapply(split(ch, cumsum(starts)), paste, character(1), collapse = "", USE.NAMES = FALSE))
 }
 
 #' @noRd
@@ -61,9 +97,10 @@ paragraph_chunks <- function(b, spec, source = NULL) {
                     section = packed$meta$section %||% NA_character_,
                     block_id = packed$meta$block_id %||% NA_integer_)
   # A document with a table: each chunk says which table its rows come from
-  # and which rows, from the blocks it was packed from. Provenance only.
+  # and which rows, from the blocks it holds text of, those its overlap came
+  # from included, as its page is. Provenance only.
   if (block_has_table(b) && nrow(out$chunks) == nrow(packed$span)) {
-    tp <- chunk_table_provenance(b, packed$span$first, packed$span$last)
+    tp <- chunk_table_provenance(b, packed$span$opens, packed$span$last)
     out$chunks$table_id <- tp$table_id
     out$chunks$table_rows <- tp$table_rows
   }
@@ -182,18 +219,20 @@ seg_paragraph_grouped <- function(doc, spec) {
 #' @noRd
 seg_sentence <- function(doc, spec, client, trace) {
   b <- doc$blocks
-  sents <- list(); meta <- list()
+  sents <- list(); meta <- list(); tight <- list()
   for (i in seq_len(nrow(b))) {
     s <- sentences_of(b$text[i])
     if (!length(s)) next
     sents[[length(sents) + 1L]] <- s
+    tight[[length(tight) + 1L]] <- tight_units(b$text[i], s)
     meta[[length(meta) + 1L]] <- b[rep(i, length(s)), c("page", "section", "block_id")]
   }
   if (!length(sents)) return(new_chunks(character(0), "sentence", spec))
   packed <- pack_units(unlist(sents, use.names = FALSE), spec$max_tokens,
                        spec$overlap_tokens, spec$min_tokens, joiner = " ",
                        meta = do.call(rbind, meta),
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       tight = unlist(tight, use.names = FALSE))
   new_chunks(packed$text, "sentence", spec,
              page = packed$meta$page %||% NA_integer_,
              section = packed$meta$section %||% NA_character_,
@@ -228,10 +267,15 @@ seg_recursive <- function(doc, spec, client, trace) {
     grp <- pmax(cumsum(ok), 1L)
     vapply(split(parts, grp), paste, character(1), collapse = "", USE.NAMES = FALSE)
   }
+  # Text written without spaces is cut into characters, in pieces filled to
+  # the limit. At the cap they leave no room for the overlap, so with overlap on
+  # they are cut short by it, but never under half the cap, as in pack_units().
+  room <- max(spec$max_tokens - spec$overlap_tokens, spec$max_tokens %/% 2L)
   split_rec <- function(txt, depth) {
     if (hr_count_tokens(txt) <= spec$max_tokens) return(txt)
     if (depth > length(cuts)) {
-      return(split_by_budget(strsplit(txt, "", fixed = TRUE)[[1]], "", spec$max_tokens))
+      cap <- if (grepl(.gr_unspaced_script, txt, perl = TRUE)) room else spec$max_tokens
+      return(split_by_budget(strsplit(txt, "", fixed = TRUE)[[1]], "", cap))
     }
     parts <- glue_blank(split_at(txt, depth))
     if (length(parts) <= 1L) return(split_rec(txt, depth + 1L))
@@ -243,11 +287,13 @@ seg_recursive <- function(doc, spec, client, trace) {
   # The separator is already attached to each piece, so pieces join with "".
   # But an overlap tail is rebuilt from words and carries no trailing separator,
   # so joining it with "" welded it onto the next word ("delta" + "alpha" ->
-  # "deltaalpha"), destroying both real words. Use a space when overlap is on.
+  # "deltaalpha"), destroying both real words. Use a space when overlap is on,
+  # but not where Chinese or Japanese text has none (see tight_units()).
   joiner <- if (spec$overlap_tokens > 0L) " " else ""
   packed <- pack_units(pieces, spec$max_tokens, spec$overlap_tokens, spec$min_tokens,
                        joiner = joiner,
-                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec))
+                       balanced = pack_balanced(spec), runt_forward = pack_runt_forward(spec),
+                       tight = if (nzchar(joiner)) tight_units(doc$text, pieces))
   new_chunks(packed$text, "recursive", spec)
 }
 

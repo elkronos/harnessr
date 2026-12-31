@@ -220,3 +220,27 @@ test_that("thinking the provider refuses is dropped once and the run goes on", {
   always <- function(messages, params) harnessr:::gr_result(FALSE, "", error = bound, status = 400L)
   expect_identical(think_loop(always)$state$status, "error")
 })
+
+test_that("a call whose name or arguments were changed goes back as changed, without the thinking", {
+  first <- parse_response(think_http(think_reply(1)), "messages")
+  sent <- function(edit) {
+    msgs <- think_convo(first)
+    msgs[[3]]$tool_calls[[1]] <- edit(msgs[[3]]$tool_calls[[1]])
+    harnessr:::messages_convert(msgs)$messages[[2]]$content
+  }
+  kinds <- function(blocks) vapply(blocks, function(b) b$type, character(1))
+  whole <- c("thinking", "redacted_thinking", "tool_use")
+  got <- sent(function(cl) utils::modifyList(cl, list(arguments = '{"path": "REDACTED", "id": 1734307200123456}')))
+  expect_identical(kinds(got), "tool_use")
+  expect_identical(got[[1]]$input$path, "REDACTED")
+  # The last digit of a long number counts.
+  got <- sent(function(cl) utils::modifyList(cl, list(arguments = '{"path": "R/a.R", "id": 1734307200123457}')))
+  expect_identical(kinds(got), "tool_use")
+  got <- sent(function(cl) utils::modifyList(cl, list(name = "view_file")))
+  expect_identical(kinds(got), "tool_use")
+  expect_identical(got[[1]]$name, "view_file")
+  # The same call written another way is the same call.
+  expect_identical(kinds(sent(identity)), whole)
+  got <- sent(function(cl) utils::modifyList(cl, list(arguments = '{ "id": 1734307200123456.0, "path":"R\\/a.R" }')))
+  expect_identical(kinds(got), whole)
+})

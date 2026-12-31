@@ -169,3 +169,12 @@ test_that("`min_known` is a choice: it can be lowered or raised, and is checked"
   expect_error(hr_monitor(thin_runs(4), window = 20, conf = 1), "conf", class = "gr_bad_setting")
   expect_error(hr_monitor(thin_runs(4), window = 20, conf = 0), "conf", class = "gr_bad_setting")
 })
+
+test_that("a window or a floor past the integer range is read as its size", {
+  expect_no_warning(expect_error(hr_monitor(thin_runs(4), window = 3e9), "needs 6000000000 runs",
+                                 class = "gr_bad_setting"))
+  expect_error(hr_monitor(thin_runs(4), window = .Machine$integer.max), "needs 4294967294 runs",
+               class = "gr_bad_setting")
+  expect_no_warning(high <- hr_monitor(thin_runs(20), window = 20, min_known = 3e9))
+  expect_identical(high$undecided, hr_monitor(thin_runs(20), window = 20, min_known = 21)$undecided)
+})

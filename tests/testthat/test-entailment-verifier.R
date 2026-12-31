@@ -106,3 +106,29 @@ test_that("gr_verify_evidence adds the advisory column only when asked", {
   expect_true(all(is.na(gr_verify_evidence(absent, ch, entailment = TRUE,
                                            client = ent_client("entailed"))$entailment)))
 })
+
+test_that("a missing passage is an error and costs no call", {
+  sent <- 0L
+  cl <- hr_mock_client(function(m, p) {
+    sent <<- sent + 1L
+    '{"verdict":"entailed","quote":"NA","reason":"r"}'
+  })
+  got <- quiet(hr_verify("entailment", list(claim = "It rose.", source = NA_character_),
+                         ctx = list(client = cl)))
+  expect_identical(got$status, "error")
+  expect_identical(sent, 0L)
+})
+
+test_that("gr_verify_evidence(entailment = TRUE) has its column for an answer with no evidence", {
+  ch <- gr_segment(gr_ingest("Revenue rose to 45.2 million dollars."),
+                   list(method = "paragraph", max_tokens = 40))
+  cl <- hr_mock_client(function(m, p) "Revenue rose to 45.2 million dollars.")
+  ans <- quiet(gr_read(ch, "What was revenue?", cl, "skim"))
+  some <- gr_verify_evidence(ans, entailment = TRUE, client = cl)
+  ans$evidence <- ans$evidence[0L, , drop = FALSE]
+  none <- gr_verify_evidence(ans, entailment = TRUE, client = cl)
+  expect_identical(names(none), names(some))
+  expect_identical(vapply(none, typeof, ""), vapply(some, typeof, ""))
+  expect_identical(nrow(rbind(some, none)), nrow(some))
+  expect_false("entailment" %in% names(gr_verify_evidence(ans)))
+})

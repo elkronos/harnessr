@@ -71,8 +71,8 @@
 #'   the seeds used to write the search. An empty seed set is refused. A row
 #'   whose `duplicate_of` names another seed's `record_id` (two exports of one
 #'   paper, as [gr_records()] marks them) is a copy of that seed: the paper is
-#'   counted once, as used to build the search when any copy is, and the copy
-#'   is listed in `$copies`.
+#'   counted once, as used to build the search when any copy is, a field blank
+#'   in the seed is taken from its copy, and the copy is listed in `$copies`.
 #' @param tier `NULL`, the name of a column of `known`, or one value per seed:
 #'   a grouping set by a person (say, core papers and the rest), to report
 #'   recall for each group as well as overall. A single string is always read
@@ -95,7 +95,8 @@
 #'       `method` (`"clopper_pearson"`) and `conf`.}
 #'     \item{`seeds`}{One row per distinct seed: `seed` (its row in `known`), `label`,
 #'       `tier`, `used_to_build`, `found` (`NA` for a seed left out),
-#'       `record_id` (the record it matched) and `reason`.}
+#'       `record_id` (the record it matched, by its `record_id` in `records`,
+#'       or by its row when `records` has no such column) and `reason`.}
 #'     \item{`missed`}{The seeds counted and not found, with `reason`.}
 #'     \item{`refused`}{The missed seeds the matching rules refused, as
 #'       described above.}
@@ -145,11 +146,18 @@
 gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf = 0.95) {
   check_conf(conf)
   recs <- recall_frame(records, "records")
+  # recall_frame() numbers the rows. The records of a screening's `$forward`,
+  # or any other subset, keep the ids they had, and a seed is reported by those.
+  own_id <- whole_numbers((if (inherits(records, "gr_records")) records$records else records)[["record_id"]]) %||%
+    recs$record_id
   seeds_raw <- if (inherits(known, "gr_records")) known$records else known
   if (!is.data.frame(seeds_raw)) {
     gr_abort("`known` must be a gr_records() or a data frame of seed papers.",
              class = "gr_bad_seeds")
   }
+  seeds_raw <- whole_columns(seeds_raw)
+  tier <- whole_numbers(tier)
+  held_out <- whole_numbers(held_out)
   n <- nrow(seeds_raw)
   if (!n) {
     gr_abort(paste0("`known` holds no seed papers. Recall against an empty set is not a ",
@@ -172,23 +180,30 @@ gr_search_recall <- function(records, known, tier = NULL, held_out = NULL, conf 
                class = "gr_bad_seeds")
     }
   }
+  seeds <- recall_frame(seeds_raw, "known")
   if (nrow(copies)) {
+    # What only a copy says, its DOI say, is said of the paper: the kept row's
+    # blank fields are filled from it, as gr_records() fills them. The frame's
+    # ids are its row numbers, which is what `copy_of` holds.
     keep <- is.na(copy_of)
-    seeds_raw <- seeds_raw[keep, , drop = FALSE]
+    seeds$duplicate_of <- copy_of
+    seeds <- merge_duplicate_fields(seeds)[keep, , drop = FALSE]
+    seeds$duplicate_of <- NULL
+    seeds$record_id <- seq_len(nrow(seeds))
+    rownames(seeds) <- NULL
     used <- used[keep]
     if (!is.null(tiers)) tiers <- tiers[keep]
     rows <- rows[keep]
     n <- length(rows)
   }
-  seeds <- recall_frame(seeds_raw, "known")
 
   match <- seed_matches(recs, seeds)
-  found <- !is.na(match$record_id)
+  found <- !is.na(match$row)
   label <- seed_label(seeds)
   tab <- data.frame(seed = rows, label = label,
                     tier = if (is.null(tiers)) NA_character_ else tiers,
                     used_to_build = used, found = ifelse(used, NA, found),
-                    record_id = match$record_id, reason = match$reason,
+                    record_id = own_id[match$row], reason = match$reason,
                     stringsAsFactors = FALSE)
   tab$reason[found] <- NA_character_
   counted <- !used
@@ -286,6 +301,7 @@ recall_frame <- function(x, arg) {
                      arg), class = "gr_bad_seeds")
   }
   if (!nrow(df)) return(empty_records())
+  df <- whole_columns(df)
   finish_records(df[, intersect(names(df), .gr_record_cols), drop = FALSE])
 }
 
@@ -340,6 +356,9 @@ seed_copies <- function(seeds) {
   id <- seeds[["record_id"]]
   out <- rep(NA_integer_, nrow(seeds))
   if (is.null(dup) || is.null(id)) return(out)
+  # Blank is not a copy: read back from a CSV, the NA of a row that is none is "".
+  if (is.factor(dup)) dup <- as.character(dup)
+  if (is.character(dup)) dup[!nzchar(trimws(dup))] <- NA_character_
   hit <- match(dup, id, incomparables = NA)
   # Only a copy of a row that is no copy itself, so a chain cannot drop both.
   hit[!is.na(hit) & !is.na(dup[hit])] <- NA_integer_
@@ -394,14 +413,14 @@ seed_label <- function(seeds) {
 #' floor on short titles.
 #' @noRd
 recall_keys <- function(recs) {
-  tk <- title_key(recs$title)
+  tk <- record_title_key(recs$title)
   raw <- ifelse(is.na(tk) | is.na(recs$year), NA_character_, paste0(tk, "|", recs$year))
   key <- raw
   key[!is.na(tk) & nchar(tk) < 12L] <- NA_character_
   list(key = key, raw = raw)
 }
 
-#' The record each seed is the same work as, and why a seed has none.
+#' The row of the record each seed is the same work as, and why a seed has none.
 #'
 #' dedupe_records() is run on the seed after the records that share its DOI
 #' or title key, and the records those share a DOI or key with, until no more
@@ -412,7 +431,7 @@ recall_keys <- function(recs) {
 #' @noRd
 seed_matches <- function(recs, seeds) {
   n <- nrow(seeds)
-  out <- list(record_id = rep(NA_integer_, n), reason = rep(NA_character_, n))
+  out <- list(row = rep(NA_integer_, n), reason = rep(NA_character_, n))
   rk <- recall_keys(recs)
   sk <- recall_keys(seeds)
   cols <- intersect(c("record_id", "authors", "year", "title", "venue", "doi"), .gr_record_cols)
@@ -434,7 +453,7 @@ seed_matches <- function(recs, seeds) {
       rownames(sub) <- NULL
       hit <- dedupe_records(sub, "doi+title", say = FALSE)[nrow(sub)]
       if (!is.na(hit)) {
-        out$record_id[s] <- as.integer(hit)
+        out$row[s] <- as.integer(hit)
         next
       }
     }

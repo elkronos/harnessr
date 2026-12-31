@@ -189,3 +189,36 @@ test_that("a before-run that could not start says what it printed", {
                   error = function(e) e)
   expect_lte(nchar(sub(".*Its last output: ", "", err$verification$reason)), 300L)
 })
+
+test_that("a patch is applied and read where the temporary folder is inside a repository", {
+  skip_if_not(nzchar(Sys.which("git")), "git is not installed")
+  outer <- withr::local_tempdir()
+  harnessr:::ag_git(c("-C", outer, "init", "--quiet"))
+  dir.create(file.path(outer, "tmp"))
+  script <- withr::local_tempfile(fileext = ".R")
+  # tempdir() is set when R starts, so another R is asked.
+  writeLines(c(
+    "ns <- asNamespace('harnessr')",
+    "load <- ns$ag_toy_helper()",
+    "repo <- ns$ag_toy_repo(list('R/a.R' = 'f <- function(x) x + 0\\n', 'tests/testthat/helper-load.R' = load))",
+    "patch <- paste0('diff --git a/R/a.R b/R/a.R\\n--- a/R/a.R\\n+++ b/R/a.R\\n@@ -1 +1,2 @@\\n',",
+    "                '-f <- function(x) x + 0\\n+f <- function(x) x + 1\\n+g <- function(x) x\\n')",
+    "test <- 'test_that(\"f\", expect_equal(g(f(1)), 2))\\n'",
+    "s <- list(ref = 'HEAD', hidden = list('tests/testthat/test-b.R' = test), source = list(solution = patch),",
+    "          test = c(file.path(R.home('bin'), 'Rscript'), '-e', 'testthat::test_dir(\"tests/testthat\")'))",
+    "cat('FILES', ns$ag_swarm_files(patch), '\\n')",
+    "mode <- 'diff --git a/x.sh b/x.sh\\nold mode 100644\\nnew mode 100755\\n'",
+    "cat('MODE', ns$ag_swarm_files(mode), '\\n')",
+    "cat('NAMES', ns$ag_task_interface(s, repo)$fns, '\\n')",
+    "got <- ns$ag_verify_one(s, repo, 'copy', 120)",
+    "cat('VERIFIED', got$before, got$after, '\\n')",
+    "s$source$solution <- gsub('x [+] 0', 'x + 7', patch)",
+    "cat('OTHER', ns$ag_verify_one(s, repo, 'copy', 120)$after, '\\n')"), script)
+  withr::local_envvar(TMPDIR = file.path(outer, "tmp"), R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
+  out <- suppressWarnings(system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE))
+  expect_match(out, "^FILES R/a.R $", all = FALSE)
+  expect_match(out, "^MODE x.sh $", all = FALSE)
+  expect_match(out, "^NAMES g $", all = FALSE)
+  expect_match(out, "^VERIFIED (failed|error) passed $", all = FALSE)
+  expect_match(out, "^OTHER solution does not apply $", all = FALSE)
+})

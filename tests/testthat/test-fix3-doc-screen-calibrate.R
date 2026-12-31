@@ -87,3 +87,51 @@ test_that("an id shared by two rows is not used to match a reference row", {
                      human_decision = "exclude", stringsAsFactors = FALSE)
   expect_equal(reference_rows(ref2, tab), 3L)
 })
+
+test_that("gr_reference() does not write over a sheet a person has filled", {
+  scr <- fix3_screening(paste0("d", 1:6, ".pdf"))
+  path <- file.path(withr::local_tempdir(), "reference.csv")
+  for (k in 1:2) for (blind in c(TRUE, FALSE)) {
+    again <- function(...) {
+      quiet(gr_reference(scr, n = 3, seed = 1, path = path, reviewers = k, blind = blind, ...))
+    }
+    again()
+    expect_no_error(again())
+    s <- read_reference_csv(path, colClasses = "character")
+    s[[if (k == 1L) "human_decision" else "human_decision_2"]][1] <- "include"
+    utils::write.csv(s, path, row.names = FALSE, na = "")
+    expect_error(again(), "reference.csv", class = "gr_bad_setting")
+    again(overwrite = TRUE)
+    expect_no_error(again())
+  }
+})
+
+test_that("reviewer names in a sheet read from a file stay as written", {
+  path <- file.path(withr::local_tempdir(), "long.csv")
+  for (who in list(c("T", "F"), c("01", "02"))) {
+    long <- data.frame(document = rep(c("a.pdf", "b.pdf"), 2), reviewer = rep(who, each = 2),
+                       human_decision = c("include", "exclude"), stringsAsFactors = FALSE)
+    utils::write.csv(long, path, row.names = FALSE)
+    expect_identical(read_reference(path)$reviewer, long$reviewer)
+    expect_identical(names(gr_reference_consensus(path)), names(gr_reference_consensus(long)))
+  }
+})
+
+test_that("the message for a sheet names the columns it has", {
+  # The message follows hr_options(verbose), which CI sets off.
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  scr <- data.frame(document = paste0("d", 1:4), decision = "exclude", reason = "r",
+                    stringsAsFactors = FALSE)
+  dir <- withr::local_tempdir()
+  said <- function(k) {
+    path <- file.path(dir, paste0("sheet", k, ".csv"))
+    text <- paste(testthat::capture_messages(gr_reference(scr, n = 2, seed = 1, of = "excluded",
+                                                          path = path, reviewers = k)), collapse = "")
+    named <- unique(gsub("`", "", regmatches(text, gregexpr("`[^`]+`", text))[[1]]))
+    expect_true(all(named %in% names(read_reference_csv(path))), label = text)
+    named
+  }
+  expect_identical(said(1), "human_decision")
+  expect_identical(said(2), c("human_decision_1", "human_decision_2", "consensus"))
+})

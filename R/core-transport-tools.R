@@ -49,6 +49,7 @@ hr_tool <- function(name, description, parameters = NULL) {
     gr_abort("A tool's `parameters` must be a JSON schema given as a named list.",
              class = "gr_bad_setting")
   }
+  refuse_repeats(parameters, "in the tool's `parameters`", deep = TRUE)
   structure(list(name = name, description = mark_utf8(as_chr1(description)),
                  parameters = parameters), class = "hr_tool")
 }
@@ -88,6 +89,7 @@ check_tools <- function(tools) {
 #' 16 or 17 digits gets them and every other number is written as before.
 #' @noRd
 wire_json <- function(x) {
+  x <- label_utf8_deep(x)
   out <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null", digits = NA)
   if (needs_more_digits(x)) {
     out <- shortest_numbers(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", na = "null",

@@ -63,10 +63,16 @@
 #' same seed gives the same sample whatever your random state or
 #' [RNGkind()], and your random state is left as it was.
 #'
-#' To pass the sample's probabilities to [hr_judge_ppi()], give one value
+#' To pass the sample's probabilities to [hr_judge_ppi()], fill one value
 #' per row of the benchmark, `NA` off the sample:
-#' `pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the human
-#' labels set on the same rows.
+#' `pi <- rep(NA_real_, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the
+#' human labels set on the same rows. Then keep the reportable rows only, in
+#' every vector you pass (the judge's scores, the human labels, the
+#' probabilities and any clusters): `keep <- x$reportable; pi <- pi[keep]`.
+#' Rows of the `dev` split are not in the population, so left in they would
+#' count as unlabelled items the sample could never draw, and bias the
+#' estimate. Fill before you subset, since `s$row` counts the rows of all of
+#' `x`.
 #'
 #' [hr_judge_validate()]'s plain sensitivity and specificity hold for an
 #' equal-probability sample: one stratum, or proportional allocation.
@@ -483,7 +489,7 @@ review_strata <- function(x, strata) {
   if (is.null(strata)) return(rep("all", n))
   if (is.character(strata) && length(strata) >= 1L && !anyNA(strata) &&
       all(strata %in% names(x))) {
-    cols <- lapply(strata, function(s) as.character(x[[s]]))
+    cols <- lapply(strata, function(s) as.character(int64_text(x[[s]])))
     v <- do.call(paste, c(cols, sep = " / "))
     # Two groups under one label would be drawn, and weighted, as one stratum.
     # The lengths in front of the values make a key no two groups share.
@@ -497,8 +503,9 @@ review_strata <- function(x, strata) {
                        paste(sprintf("'%s'", unique(v[first][duplicated(v[first])])),
                              collapse = ", ")), class = "gr_bad_setting")
     }
-    bad <- Reduce(`|`, lapply(strata, function(s) is.na(x[[s]])))
+    bad <- Reduce(`|`, lapply(strata, function(s) is.na(int64_text(x[[s]]))))
   } else if (is.atomic(strata) && length(strata) == n) {
+    strata <- int64_text(strata)
     v <- as.character(strata)
     bad <- is.na(strata)
   } else {
@@ -519,6 +526,7 @@ review_priority <- function(x, priority) {
   if (is.character(priority) && length(priority) == 1L && priority %in% names(x)) {
     priority <- x[[priority]]
   }
+  priority <- int64_numbers(priority)
   if (is.logical(priority)) priority <- as.numeric(priority)
   if (!is.numeric(priority) || length(priority) != n) {
     gr_abort(sprintf(paste0("`priority` must be numeric with one value per row of `x` (%d), ",

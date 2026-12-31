@@ -36,7 +36,8 @@ not given.}
 many studies go into one: about \code{(max_claim_tokens - 400) / 40}. Raise it
 for fewer, larger batches.}
 
-\item{include_unclear}{Keep rows with nothing extracted. Off by default, the
+\item{include_unclear}{Keep rows with nothing extracted, and rows whose
+extraction was incomplete (status \code{"incomplete"}). Off by default, the
 same as \code{\link[=gr_synthesise]{gr_synthesise()}}.}
 
 \item{trace}{An \code{\link[=hr_trace]{hr_trace()}} to add this stage's calls to, or \code{NULL}. The
@@ -118,6 +119,9 @@ document. Empty for a bare table, which carries no quotes.}
 \code{fisher_p}, \code{min_p} and \code{holm_p}. See "Moderators" below.}
 \item{\code{declared}}{The \code{moderators} named in advance that the model
 was shown.}
+\item{\code{categories}}{The categories the extraction's schema declares, a
+list by field. \code{\link[=gr_gaps]{gr_gaps()}} reads a cell that holds one, such as
+\code{"not applicable"}, as a value. Empty for a bare table.}
 \item{\code{unverified}}{The unverified values, listed apart: \code{study},
 \code{document}, \code{field}, \code{value}, \code{quote} and \code{shown}, whether the
 prompt showed them (\code{unverified = "include"}).}

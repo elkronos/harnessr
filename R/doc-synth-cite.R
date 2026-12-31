@@ -54,6 +54,17 @@
 #' @noRd
 bib_columns <- function(tab, bib = NULL) {
   out <- list()
+  # A misspelt role would leave its column in front of the writing model.
+  bad <- setdiff(if (is.null(names(bib))) rep("", length(bib)) else names(bib),
+                 names(.gr_bib_aliases))
+  if (length(bad)) {
+    gr_abort(sprintf("`bib` names the columns by role (%s), and %s.",
+                     paste(names(.gr_bib_aliases), collapse = ", "),
+                     if (all(nzchar(bad))) paste0("'", bad, "' is not one", collapse = ", ")
+                     else "an entry has no name"),
+             class = "gr_bad_bib")
+  }
+  opts_once(bib, "bib")
   for (role in names(.gr_bib_aliases)) {
     # Membership first: `bib[[role]]` is an error for a role a named character
     # vector does not carry. NULL leaves the role to the conventional names, as
@@ -292,10 +303,26 @@ bib_acronyms <- function(s) {
 #' @noRd
 .gr_bib_and_sep <- "[[:space:]]*,?[[:space:]]*(?:&|\\band\\b)[[:space:]]*"
 
-#' An author field that says there is no author.
+#' An author field that says there is no author, with or without a full stop
+#' after it: the words an extracted field uses to say so, and a few that only a
+#' reference does.
 #' @noRd
-.gr_bib_placeholder <- paste0("(?i)^(?:n[./]?[arskd]\\.?|none|unknown|not (?:reported|stated|",
-                              "available|given|known)|no authors? (?:listed|given|reported))$")
+.gr_bib_placeholder <- paste0("(?i)^(?:n[./]?[arskd]|null|none|unknown|not known|",
+                              paste(.gr_unreported_words, collapse = "|"),
+                              "|no authors? (?:listed|given|reported))[\\s.!]*$")
+
+#' One bibliographic cell as text, "" when it holds nothing or a wording that
+#' says so ("NR", "not reported"). "n.d." is what a reference prints for a
+#' year, so there it is a value. A title may be any words ("Unknown"), so only
+#' "NA" is none there.
+#' @noRd
+bib_value <- function(x, role) {
+  v <- trimws(as_chr1(x))
+  if (identical(v, "NA")) return("")
+  if (identical(role, "title")) return(v)
+  if (identical(role, "year") && grepl("^n[./]?d[.]?$", v, ignore.case = TRUE)) return(v)
+  if (grepl(.gr_bib_placeholder, v, perl = TRUE)) "" else v
+}
 
 #' The spaces a list may put in "et al." or around an ellipsis, a no-break
 #' space among them, by code point (see .gr_bib_fold). Inside a bracket.
@@ -469,8 +496,8 @@ bib_one_name <- function(e) {
 bib_key <- function(row, cols, form = c("parenthetical", "narrative")) {
   form <- match.arg(form)
   if (!is.null(cols$citation)) {
-    v <- trimws(as_chr1(row[[cols$citation]]))
-    if (nzchar(v) && !identical(v, "NA")) return(v)
+    v <- bib_value(row[[cols$citation]], "citation")
+    if (nzchar(v)) return(v)
   }
   if (is.null(cols$authors)) return(NA_character_)
   sur <- bib_surnames(row[[cols$authors]])
@@ -481,10 +508,10 @@ bib_key <- function(row, cols, form = c("parenthetical", "narrative")) {
          else if (length(sur) == 1L) sur[1]
          else if (length(sur) == 2L) paste(sur[1], join, sur[2])
          else paste0(sur[1], " et al.")
-  yr <- if (is.null(cols$year)) NA_character_ else trimws(as_chr1(row[[cols$year]]))
+  yr <- if (is.null(cols$year)) "" else bib_value(row[[cols$year]], "year")
   # A year is not optional. "(Smith)" is not a citation anybody can follow up,
   # and inventing "n.d." would assert something the extraction never found.
-  if (!nzchar(yr) || identical(yr, "NA")) return(NA_character_)
+  if (!nzchar(yr)) return(NA_character_)
   if (identical(form, "narrative")) sprintf("%s (%s)", who, yr) else sprintf("%s, %s", who, yr)
 }
 
@@ -569,7 +596,8 @@ bib_key_letter <- function(key, year) {
 #' Replace `[study N]` with the rendered citation.
 #'
 #' Runs AFTER the citation check, so a marker pointing at a row that does not
-#' exist has already been reported and is left as it is. Rendering it would
+#' exist has already been reported and is left as it is, and only that marker:
+#' a valid one beside it is rendered. Rendering it would
 #' hide the fault this pipeline exists to surface. `leave` names rows that do
 #' exist but that the check reported all the same (a study the section was not
 #' given), and their markers are left for the same reason.
@@ -596,20 +624,29 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
   m <- gregexpr(run, text, perl = TRUE, ignore.case = TRUE)
   toks <- regmatches(text, m)[[1]]
   if (!length(toks)) return(text)
-  regmatches(text, m) <- list(vapply(toks, function(tok) {
-    # Per marker, never every number in the run: read that way "[studies 1-7]"
-    # was studies 1 and 7.
-    markers <- regmatches(tok, gregexpr(one, tok, perl = TRUE, ignore.case = TRUE))[[1]]
-    ids <- unlist(lapply(markers, cite_marker_ids, word = "study"), use.names = FALSE)
-    hit <- match(ids, used$study)
-    # An unknown row was already reported by the citation check. Leaving the
-    # marker visible is the point: rendering it would hide the fault.
-    if (!length(ids) || anyNA(hit) || any(ids %in% leave)) return(tok)
+  cite <- function(ids) {
     if (identical(style, "numeric")) return(paste0("(", paste(unique(ids), collapse = ", "), ")"))
     # Ordered as a reference list is, not as the model happened to write them,
     # and by the same key, so the two agree on every machine.
-    k <- unique(keys[hit])
+    k <- unique(keys[match(ids, used$study)])
     paste0("(", paste(k[bib_order(k)], collapse = "; "), ")")
+  }
+  regmatches(text, m) <- list(vapply(toks, function(tok) {
+    # Per marker, never every number in the run: read that way "[studies 1-7]"
+    # was studies 1 and 7.
+    at <- gregexpr(one, tok, perl = TRUE, ignore.case = TRUE)
+    markers <- regmatches(tok, at)[[1]]
+    before <- regmatches(tok, at, invert = TRUE)[[1]]
+    ids <- lapply(markers, cite_marker_ids, word = "study")
+    # An unknown row was already reported by the citation check. Leaving the
+    # marker visible is the point: rendering it would hide the fault. Its
+    # neighbours are not at fault, and each stretch of them is one citation.
+    good <- vapply(ids, function(v) length(v) > 0L && all(v %in% used$study) && !any(v %in% leave),
+                   logical(1))
+    stretch <- cumsum(c(TRUE, !(good[-1L] & good[-length(good)])))
+    paste(vapply(split(seq_along(ids), stretch), function(ix) {
+      paste0(before[ix[1L]], if (good[ix[1L]]) cite(unlist(ids[ix])) else markers[ix])
+    }, character(1)), collapse = "")
   }, character(1), USE.NAMES = FALSE))
   text
 }
@@ -627,8 +664,7 @@ reference_list <- function(used, keys, cited, cols, style) {
   if (!length(hit)) return(NULL)
   fld <- function(i, role) {
     if (is.null(cols[[role]])) return("")
-    v <- trimws(as_chr1(used[[cols[[role]]]][i]))
-    if (identical(v, "NA")) "" else v
+    bib_value(used[[cols[[role]]]][i], role)
   }
   # The a/b letter bib_keys() assigned. `keys` was in this signature and unused,
   # so the prose said "(Smith & Okafor, 2019a)" and "(Smith & Okafor, 2019b)"

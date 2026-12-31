@@ -24,6 +24,8 @@ ag_failure_kinds <- function() {
     `guard:<name>` = "A guard stopped the run, such as guard:repeat.",
     verifier = paste("The tests passed, and the verifier that verifier.kind names turned the",
                      "change down."),
+    ignored_files = paste("The tests passed with a new file that a .gitignore keeps out of the",
+                          "patch, and safety.ignored_files is \"fail\"."),
     denied = "Too many tool calls were denied by the policy.",
     stopped = "The STOP file, or an interrupt, stopped the run.",
     model_error = "A model call failed.",
@@ -39,6 +41,20 @@ ag_failure_kinds <- function() {
 .ag_cap_names <- c(steps = "max_steps", calls = "max_calls", cost = "max_usd",
                    tokens = "max_tokens", wall_clock = "max_wall_clock_s")
 
+#' The cap a "budget" run's stop reason names, as the governor names it. The
+#' reason is that name, or, for a cap used up before a resume, a sentence that
+#' starts with the setting ("budget.max_calls was used up before the resume").
+#' Any other text comes back as it is; NA for none.
+#' @noRd
+ag_cap_hit <- function(reason) {
+  reason <- as.character(reason %ag||% NA)[1]
+  used_up <- " was used up before the resume$"
+  if (!grepl(used_up, reason)) return(reason)
+  cap <- sub("^budget\\.", "", sub(used_up, "", reason))
+  at <- match(cap, .ag_cap_names)
+  if (is.na(at)) cap else names(.ag_cap_names)[at]
+}
+
 #' Why a run did not pass, or NA when it passed or had nothing to check it
 #' with.
 #'
@@ -48,7 +64,8 @@ ag_failure_kinds <- function() {
 #'    cap:<limit>), "guard" (as guard:<name>) and "denied".
 #' 3. "error", by its kind: out of memory, a model call, a credential in
 #'    the output, an invalid task, else "other".
-#' 4. "failed": no change at all is "no_patch". Otherwise the repair events
+#' 4. "failed" by safety.ignored_files, whose tests passed: "ignored_files".
+#' 5. "failed": no change at all is "no_patch". Otherwise the repair events
 #'    decide: "verifier" when the deciding tests passed and the verifier
 #'    turned the change down, which such an event says. Else the last
 #'    result of a visible run, when there is one, gives
@@ -57,7 +74,7 @@ ag_failure_kinds <- function() {
 #'    which the model ran no test by any route is "tests_failed:never_ran",
 #'    and one that ran tests only as bash commands (as ag_runs_tests() tells
 #'    them) is "tests_failed:bash_only".
-#' 5. Anything else: "tests_failed" for "failed", "other" for any status.
+#' 6. Anything else: "tests_failed" for "failed", "other" for any status.
 #'
 #' `res` is the run's result (status, stop_reason, error_kind,
 #' patch_lines); `traces` its traces, every segment of a resumed run.
@@ -69,7 +86,7 @@ ag_failure_kind <- function(res, traces) {
   switch(status,
     stopped = return("stopped"),
     budget = {
-      lim <- sub(" was used up before the resume$", "", reason)
+      lim <- ag_cap_hit(reason)
       if (lim %in% names(.ag_cap_names)) lim <- .ag_cap_names[[lim]]
       return(paste0("cap:", if (nzchar(lim)) lim else "unknown"))
     },
@@ -85,6 +102,7 @@ ag_failure_kind <- function(res, traces) {
     },
     failed = NULL,
     return("other"))
+  if (identical(reason, "ignored_files")) return("ignored_files")
   if (identical(as.integer(res$patch_lines %ag||% 0L), 0L)) return("no_patch")
   steps <- unlist(lapply(traces, function(t) if (inherits(t, "gr_trace")) t$steps), recursive = FALSE)
   detail <- lapply(Filter(function(s) is.list(s) && is.list(s$detail), steps), function(s) s$detail)

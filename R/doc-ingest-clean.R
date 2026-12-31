@@ -120,6 +120,10 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #' one ends a sentence. `cleaner_opts$caption_wrapped = "keep"` drops the
 #' first line alone, as before.
 #'
+#' `urls` takes an address out and leaves the sentence it stands in: a closing
+#' bracket the address did not open, the punctuation after it, and Chinese,
+#' Japanese or Korean text that follows with no space.
+#'
 #' `references` cuts at a References, Bibliography or Works cited heading on
 #' its own line, indented or not, since PDF and plain text indent headings. In
 #' Markdown a line indented four or more spaces is code, not a heading, so for
@@ -196,6 +200,7 @@ gr_cleaners <- function() {
 gr_clean <- function(text, steps = NULL, opts = list()) {
   text <- vapply(text %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   if (!length(text)) return(text)
+  opts_once(opts, "opts")
   # Several cleaners match UTF-8 literals: the ligatures, the smart quotes, the
   # en/em dashes in `page_numbers`, the zero-width characters in `control_chars`.
   # A pattern marked UTF-8 does not match unmarked bytes in a non-UTF-8 locale,
@@ -408,7 +413,7 @@ register_builtin_cleaners <- function() {
 
   gr_register_cleaner("urls", stage = "early", default_on = FALSE,
     description = "Remove URLs (OFF by default: URLs are often the answer)",
-    fn = function(x, o) gsub("(?i)\\b(?:https?://|www\\.)\\S+", "", x, perl = TRUE))
+    fn = function(x, o) gsub(url_pattern(), "", x, perl = TRUE))
 
   gr_register_cleaner("emails", stage = "early", default_on = FALSE,
     description = "Remove email addresses",
@@ -441,7 +446,7 @@ register_builtin_cleaners <- function() {
       md <- identical(o[[".source_type", exact = TRUE]], "md")
       m <- gregexpr(paste0("(?mi)^", if (md) " {0,3}" else "[ \t]*",
                            "(?:#{1,6}[ \t]+)?(?:\\d+\\.?[ \t]*)?",
-                           "(references|bibliography|works cited)[ \t:]*(?:(?<=[ \t])#+[ \t]*)?$"),
+                           "(references|bibliography|works cited)[ \t:]*(?:(?<=[ \t])#+[ \t]*)?\r?$"),
                     x, perl = TRUE)[[1]]
       if (m[1] == -1) return(x)
       after <- references_after(o)
@@ -579,7 +584,44 @@ to_ascii <- function(x) {
 #' mark, with any closing quotes or brackets after it, at the end of the line.
 #' @noRd
 line_ends_sentence <- function(lines) {
-  grepl("[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*$", mark_utf8(lines), perl = TRUE)
+  grepl("[.!?\u3002\uff01\uff1f][\"'\u201d\u2019)\\]]*[ \t]*\r?$", mark_utf8(lines), perl = TRUE)
+}
+
+#' Lines emptied of their text. One that ended in "\r" (Windows line ends)
+#' keeps it, so the line ends of the text stay all of one kind.
+#' @noRd
+blank_line <- function(lines) ifelse(endsWith(lines, "\r"), "\r", "")
+
+#' What the `urls` cleaner takes for a web address.
+#'
+#' It took everything up to the next white space. In a sentence that is the
+#' closing bracket, comma or full stop after the address, and in Chinese or
+#' Japanese, which put no spaces between words, the rest of the passage. An
+#' address ends at white space, a quotation mark, "<" or ">", full-width
+#' punctuation, a Chinese, Japanese or Korean letter, or a closing bracket
+#' that it did not open; "/Speed_(film)" is whole. Stops and quotes at its end
+#' belong to the sentence. A host written in those letters is read up to its
+#' last dot.
+#' @noRd
+url_pattern <- function() {
+  cjk <- "\\p{Han}\\p{Hiragana}\\p{Katakana}\\p{Hangul}\u30fb\u30fc"
+  end <- paste0("\\s\"<>\u201c\u201d\u00ab\u00bb", .gr_uspace, "\u3001-\u303f",
+                "\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65", cjk)
+  one <- paste0("[^", end, "()\\[\\]]")
+  paste0("(?i)\\b(?:https?://|www\\.)(?:[\\p{L}\\p{N}\u30fc-]*[", cjk, "][\\p{L}\\p{N}\u30fc-]*\\.)*+",
+         "(?:", one, "|(\\((?:", one, "++|(?1)|(?2))*+\\))|(\\[(?:", one, "++|(?1)|(?2))*+\\])|[(\\[])+",
+         "(?<![.,;:!?'\u2018\u2019(\\[])")
+}
+
+#' A count from a cleaner's options, `default` when it is not set. One that
+#' cannot be read warns and uses the default (na_default()); Inf is the
+#' largest count there is.
+#' @noRd
+cleaner_count <- function(o, name, default) {
+  v <- o[[name, exact = TRUE]]
+  if (is.null(v)) return(default)
+  v <- as.numeric(na_default(v, default, name))
+  as.integer(min(max(v, 0), .Machine$integer.max))
 }
 
 #' One of `choices` from a cleaner's options, the first when it is not set.
@@ -637,10 +679,10 @@ cleaner_choice <- function(o, name, choices) {
 #' @noRd
 drop_numbered_lines <- function(x, o = list()) {
   form <- c(
-    page = "^[ \t]*(?i:page|p\\.)[ \t]*\\d+[ \t]*(?i:of[ \t]*\\d+)?[ \t]*$",
-    dash = "^[ \t]*[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014][ \t]*$",
-    bracket = "^[ \t]*\\[[ \t]*\\d{1,4}[ \t]*\\][ \t]*$",
-    stop = "^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*$")
+    page = "^[ \t]*(?i:page|p\\.)[ \t]*\\d+[ \t]*(?i:of[ \t]*\\d+)?[ \t]*\r?$",
+    dash = "^[ \t]*[-\u2013\u2014][ \t]*\\d{1,4}[ \t]*[-\u2013\u2014][ \t]*\r?$",
+    bracket = "^[ \t]*\\[[ \t]*\\d{1,4}[ \t]*\\][ \t]*\r?$",
+    stop = "^[ \t]*\\d{1,4}[ \t]*\\.[ \t]*\r?$")
   if (!grepl(paste0("(?m)(?:", paste(form, collapse = "|"), ")"), x, perl = TRUE)) return(x)
   # A trailing "\n" makes strsplit() keep a final empty line, so pasting the
   # lines back with "\n" gives `x` again exactly.
@@ -664,13 +706,13 @@ drop_numbered_lines <- function(x, o = list()) {
       }
     }
   }
-  lines[c(page, dash, bracket)] <- ""
+  lines[c(page, dash, bracket)] <- blank_line(lines[c(page, dash, bracket)])
   hit <- is("stop")
   if (length(hit)) {
     when <- cleaner_choice(o, "page_number_stop", c("page_edge", "always"))
     alone <- !run_on(hit)
     if (identical(when, "page_edge")) alone <- alone & hit %in% page_edge_lines(lines, o)
-    lines[hit[alone]] <- ""
+    lines[hit[alone]] <- blank_line(lines[hit[alone]])
   }
   paste(lines, collapse = "\n")
 }
@@ -735,8 +777,11 @@ page_edge_lines <- function(lines, o) {
 #' as before.
 #' @noRd
 drop_caption_lines <- function(x, o = list()) {
-  label <- "^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*S?\\d+[A-Za-z]?"
-  pat <- paste0(label, "(?:[ \t]*$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
+  # The whole number, "3.2" as well as "3": the dot in "Table 3.2 shows ..." is
+  # not the end of a label. Possessive (*+), so no match gives part of it back.
+  label <- paste0("^[ \t]*(?i:figure|fig\\.|table|tbl\\.|exhibit|chart)[ \t]*",
+                  "S?\\d+(?:[.\u2013-]\\d+)*+[A-Za-z]?")
+  pat <- paste0(label, "(?:[ \t]*\r?$|[ \t]*[.:|)\u2013\u2014].*$|[ \t]+-[ \t].*$|[ \t]+\\p{Lu}.*$)")
   if (!grepl(paste0("(?m)", pat), x, perl = TRUE)) return(x)
   lines <- mark_utf8(strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]])
   hit <- grepl(pat, lines, perl = TRUE)
@@ -759,7 +804,7 @@ drop_caption_lines <- function(x, o = list()) {
       drop[j] <- TRUE
     }
   }
-  lines[drop] <- ""
+  lines[drop] <- blank_line(lines[drop])
   paste(lines, collapse = "\n")
 }
 
@@ -877,19 +922,15 @@ references_after <- function(o) {
 drop_running_heads <- function(x, o) {
   lines <- strsplit(paste0(x, "\n"), "\n", fixed = TRUE)[[1]]
   if (length(lines) < 8L) return(x)
-  max_chars <- as.integer(o[["header_max_chars", exact = TRUE]] %||% 80L)
-  times <- max(3L, as.integer(o[["header_min_repeats", exact = TRUE]] %||% 3L))
+  max_chars <- cleaner_count(o, "header_max_chars", 80L)
+  times <- max(3L, cleaner_count(o, "header_min_repeats", 3L))
   page <- line_pages(x, lines, o)
   drop <- if (!is.null(page)) {
     running_on_pages(lines, page, max_chars, times)
   } else {
     how <- cleaner_choice(o, "header_no_pages", c("attached", "edges", "off"))
     if (identical(how, "off")) return(x)
-    gap <- 0L
-    if (identical(how, "attached")) {
-      gap <- o[["header_min_gap", exact = TRUE]]
-      gap <- if (is.null(gap)) 15L else max(0L, as.integer(na_default(gap, 15L, "header_min_gap")))
-    }
+    gap <- if (identical(how, "attached")) cleaner_count(o, "header_min_gap", 15L) else 0L
     running_at_edges(lines, max_chars, times, whole = identical(how, "edges"), min_gap = gap)
   }
   if (!any(drop)) return(x)

@@ -432,3 +432,304 @@ test_that("works that share a DOI are not merged when title and author both diff
   expect_warning(r <- gr_records(f), "titles differ", class = "gr_shared_doi")
   expect_identical(r$records$duplicate_of, c(NA, 1L, 1L))
 })
+
+test_that("named search dates go to the databases by name", {
+  db <- c(PubMed = "a", Scopus = "b")
+  s <- gr_search(db, dates = c(Scopus = "2026-01-01", PubMed = "2025-05-05"))
+  expect_identical(s$dates, c("2025-05-05", "2026-01-01"))
+  dates <- as.Date(c(Scopus = "2026-01-01", PubMed = "2025-05-05"))
+  names(dates) <- c("Scopus", "PubMed")
+  expect_identical(gr_search(db, dates = dates)$dates, c("2025-05-05", "2026-01-01"))
+  expect_error(gr_search(db, dates = c(Scopus = "2026-01-01", Embase = "2025-05-05")),
+               "Embase", class = "gr_bad_search")
+  expect_error(gr_search(db, dates = c(PubMed = "2026-01-01", PubMed = "2025-05-05")),
+               class = "gr_bad_search")
+  # No names, or one date for all, as before.
+  expect_identical(gr_search(db, dates = c("2026-01-01", "2025-05-05"))$dates,
+                   c("2026-01-01", "2025-05-05"))
+  expect_identical(gr_search(db, dates = c(PubMed = "2026-01-01"))$dates, rep("2026-01-01", 2))
+  # One source searched twice: names that repeat in the same order still fit.
+  twice <- c("2026-01-01", "2025-05-05", "2025-06-06")
+  expect_identical(gr_search(c(PubMed = "a", PubMed = "b", Scopus = "c"),
+                             dates = stats::setNames(twice, c("PubMed", "PubMed", "Scopus")))$dates,
+                   twice)
+})
+
+test_that("HTML markup in a title hides neither a duplicate nor its file", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(title, doi = NULL) {
+    c("TY  - JOUR", "AU  - Smith, J.", paste0("TI  - ", title), "PY  - 2020",
+      if (!is.null(doi)) paste0("DO  - ", doi), "ER  - ")
+  }
+  tagged <- "<i>Escherichia coli</i> in <b>drinking</b> water"
+  writeLines(c(rec(tagged, "10.1000/ec1"), rec("Escherichia coli in drinking water")), ris)
+  r <- gr_records(ris)
+  expect_identical(r$records$duplicate_of, c(NA, 1L))
+  # The title itself is kept as the export wrote it.
+  expect_identical(r$records$title[1], tagged)
+
+  writeLines(rec(tagged), ris)
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  file.create(file.path(pdfs, "Escherichia coli in drinking water.txt"))
+  m <- gr_records(ris, files = pdfs)
+  expect_identical(basename(m$records$file), "Escherichia coli in drinking water.txt")
+  # A search is measured with the same key.
+  seed <- data.frame(title = "Escherichia coli in drinking water", year = "2020",
+                     authors = "Smith, J.", stringsAsFactors = FALSE)
+  expect_true(gr_search_recall(m, seed)$seeds$found)
+  # One DOI, one title with markup: nothing to warn about.
+  writeLines(c(rec("<strong>Sleep</strong> &quot;quality&quot; in shift workers", "10.1000/s1"),
+               rec("Sleep \"quality\" in shift workers", "10.1000/s1")), ris)
+  expect_no_warning(d <- gr_records(ris))
+  expect_identical(d$records$duplicate_of, c(NA, 1L))
+  expect_identical(harnessr:::plain_title(c("<i>a</i> &amp; b", NA, "p < 0.05")),
+                   c("a & b", NA, "p < 0.05"))
+})
+
+test_that("'&', '&amp;' and 'and' in a title are one word", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(title) {
+    c("TY  - JOUR", "AU  - Smith, J.", paste0("TI  - ", title), "PY  - 2020", "ER  - ")
+  }
+  rest <- "exercise in older adults with type 2 diabetes"
+  writeLines(c(rec(paste("Diet &", rest)), rec(paste("Diet and", rest)),
+               rec(paste("Diet &amp;", rest))), ris)
+  expect_identical(gr_records(ris)$records$duplicate_of, c(NA, 1L, 1L))
+  # A file is found however its name writes the word, or leaves it out.
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  for (title in c("Diet &", "Diet and")) {
+    for (name in c("Diet &", "Diet and", if (title == "Diet &") "Diet _")) {
+      f <- file.path(pdfs, paste0(name, " ", rest, ".txt"))
+      file.create(f)
+      writeLines(rec(paste(title, rest)), ris)
+      expect_identical(basename(gr_records(ris, files = pdfs)$records$file), basename(f))
+      unlink(f, expand = FALSE)
+    }
+  }
+  # The check of a document against its record.
+  id <- function(text, title) harnessr:::record_identity(text, title)
+  expect_true(id(paste("Diet and", rest), paste("Diet &", rest)))
+  expect_true(id(paste("Diet &", rest), paste("Diet and", rest)))
+  expect_true(id(paste("Diet", rest), paste("Diet &", rest)))
+  expect_false(id(paste("Sleep and", rest), paste("Diet &", rest)))
+})
+
+test_that("a duplicate without a DOI is merged whatever the order of the exports", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(year, doi = NULL, author = "Smith, J.") {
+    c("TY  - JOUR", paste0("AU  - ", author), "TI  - Sleep quality in hospital shift workers",
+      paste0("PY  - ", year), "JO  - Journal of Sleep", if (!is.null(doi)) paste0("DO  - ", doi),
+      "ER  - ")
+  }
+  # One paper: no DOI, and its DOI with the print and the online year.
+  copies <- list(A = rec(2019), B = rec(2020, "10.1000/xyz"), C = rec(2019, "10.1000/xyz"))
+  for (o in list(1:3, c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2), 3:1)) {
+    writeLines(unlist(copies[o]), ris)
+    r <- gr_records(ris)
+    # The first row is the one kept, with the DOI the others gave it.
+    expect_identical(r$records$duplicate_of, c(NA, 1L, 1L), label = paste(o, collapse = " "))
+    expect_identical(r$records$doi[1], "10.1000/xyz")
+  }
+  # Two DOIs with one title and year are still two papers, and the record
+  # without one could be either.
+  for (o in list(1:3, c(2, 1, 3), c(2, 3, 1))) {
+    writeLines(unlist(list(rec(2019), rec(2019, "10.1000/one"), rec(2019, "10.1000/two"))[o]), ris)
+    expect_true(all(is.na(gr_records(ris)$records$duplicate_of)))
+  }
+  # Another author's paper of that title stays apart, first or last.
+  other <- rec(2019, author = "Okafor, A.")
+  writeLines(c(other, unlist(copies)), ris)
+  expect_identical(gr_records(ris)$records$duplicate_of, c(NA, NA, 2L, 2L))
+  # Two copies that each lack something the DOI copy confirms.
+  bare <- list(setdiff(rec(2019), "JO  - Journal of Sleep"), setdiff(rec(2019), "AU  - Smith, J."),
+               rec(2019, "10.1000/xyz"))
+  for (o in list(1:3, c(1, 3, 2), c(2, 1, 3), c(2, 3, 1), c(3, 1, 2), 3:1)) {
+    writeLines(unlist(bare[o]), ris)
+    expect_identical(gr_records(ris)$records$duplicate_of, c(NA, 1L, 1L))
+  }
+})
+
+test_that("reading '&' as 'and' loses no file and no duplicate that the title as written finds", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  pdfs <- file.path(dir, "files")
+  dir.create(pdfs)
+  rec <- function(title, author = "Smith, J.") {
+    c("TY  - JOUR", paste0("AU  - ", author), paste0("TI  - ", title), "PY  - 2020", "ER  - ")
+  }
+  matched <- function(titles, names) {
+    f <- file.path(pdfs, paste0(names, ".txt"))
+    file.create(f)
+    on.exit(unlink(f, expand = FALSE))
+    writeLines(unlist(Map(rec, titles, c("Smith, J.", "Jones, A.")[seq_along(titles)])), ris)
+    sub("\\.txt$", "", basename(gr_records(ris, files = pdfs)$records$file))
+  }
+  # Two titles that part ways only just inside the letters a filename is
+  # compared on, which "and" for "&" would push out of them.
+  amp <- paste("Diet & exercise in older", c("adults", "adolescents"), "with diabetes")
+  word <- sub("&", "and", amp, fixed = TRUE)
+  gone <- sub("&", "_", amp, fixed = TRUE)
+  expect_identical(matched(amp, amp), amp)
+  expect_identical(matched(amp, gone), gone)
+  expect_identical(matched(amp, word), word)
+  expect_identical(matched(word, amp), amp)
+  # One of them does not take the other's file.
+  expect_identical(matched(amp[1], amp[2]), NA_character_)
+  expect_identical(matched(amp[1], word[2]), NA_character_)
+  # A file that spells one title is not contested by a title near it.
+  near <- c("Sleeping and health in night nurses", "Sleeping & health")
+  expect_identical(matched(near, near[1]), c(near[1], NA))
+  # Two works that differ in nothing else each keep the file that spells theirs.
+  expect_identical(matched(c(amp[1], word[1]), c(amp[1], word[1])), c(amp[1], word[1]))
+  # An export that dropped the "&", or the word, still has the same title.
+  dups <- function(titles) {
+    writeLines(unlist(lapply(titles, rec)), ris)
+    gr_records(ris)$records$duplicate_of
+  }
+  expect_identical(dups(c("Diet & exercise in older adults", "Diet exercise in older adults",
+                          "Diet and exercise in older adults", "Diet AND exercise in older adults")),
+                   c(NA, 1L, 1L, 1L))
+  # The word counts towards the length a title needs, and only a whole word is one.
+  expect_identical(dups(c("Diet and sleep", "Diet & sleep")), c(NA, 1L))
+  expect_identical(dups(c("Sandwich eating in Andorra", "Swich eating in orra")), c(NA_integer_, NA))
+  id <- function(text, title) harnessr:::record_identity(text, title)
+  expect_true(id("Diet exercise in older adults", "Diet and exercise in older adults"))
+  expect_true(id("Diet and sleep: a trial", "Diet & sleep"))
+  # A title too short to be missed is still not reported missing.
+  expect_identical(id("Diet sleep: a trial", "Diet & sleep"), NA)
+  expect_false(id("Another paper", "Diet and sleep"))
+})
+
+test_that("a DOI goes to no record when it could be either of two works, in any order", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "x.ris")
+  rec <- function(author = NULL, doi = NULL, venue = "Journal of Sleep") {
+    c("TY  - JOUR", if (!is.null(author)) paste0("AU  - ", author), "TI  - Letter to the editor",
+      "PY  - 2019", if (!is.null(venue)) paste0("JO  - ", venue),
+      if (!is.null(doi)) paste0("DO  - ", doi), "ER  - ")
+  }
+  # The works found, as the numbers of the records in each, for every order.
+  works <- function(recs) {
+    orders <- unique(as.matrix(expand.grid(rep(list(seq_along(recs)), length(recs)))))
+    orders <- orders[apply(orders, 1, function(o) !anyDuplicated(o)), , drop = FALSE]
+    unique(apply(orders, 1, function(o) {
+      writeLines(unlist(recs[o]), ris)
+      dup <- gr_records(ris)$records$duplicate_of
+      first <- ifelse(is.na(dup), seq_along(o), dup)
+      paste(sort(vapply(split(o, first), function(g) paste(sort(g), collapse = "+"), "")),
+            collapse = " ")
+    }))
+  }
+  doi <- "10.1000/xyz"
+  # Smith's letter and Jones's, and a DOI with no authors.
+  expect_identical(works(list(rec("Smith, J."), rec("Jones, B."), rec(doi = doi))), "1 2 3")
+  # Two people of one surname, and a DOI that gives no initial.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, K."), rec("Smith", doi))), "1 2 3")
+  # Each work's own copies are still found.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J."), rec("Jones, B."),
+                              rec(doi = doi))), "1+2 3 4")
+  # The other way round: the record without a DOI could be the DOI's or Jones's.
+  expect_identical(works(list(rec(), rec("Jones, B."), rec("Smith, J.", doi))), "1 2 3")
+  # With nothing against it, it is the DOI's paper, and so are several copies.
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec(),
+                              rec("Smith, J.", doi))), "1+2+3+4")
+  expect_identical(works(list(rec("Smith, J."), rec("Jones, B."), rec("Smith, J.", doi))), "1+3 2")
+  # A preprint or a conference abstract by the same author is a worse fit than
+  # the DOI's own journal, and takes no copy from it.
+  for (other in c("European Respiratory Congress Abstracts", "medRxiv", "Journal of Sleep Medicine")) {
+    expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J."), rec("Smith, J."),
+                                rec("Smith, J.", venue = other))), "1+2+3 4")
+    expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J."),
+                                rec("Smith, J.", venue = other))), "1+2 3")
+  }
+  # Copies of each other that could be either work's are still copies.
+  expect_identical(works(list(rec("Smith, J.", doi), rec(), rec(), rec("Jones, B."))), "1 2+3 4")
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec("Jones, B."),
+                              rec(doi = doi))), "1+2 3 4")
+  # One that names no journal could be the DOI's paper or the abstract.
+  expect_identical(works(list(rec("Smith, J.", doi), rec("Smith, J.", venue = NULL),
+                              rec("Smith, J.", venue = "medRxiv"))), "1 2 3")
+  # Without any DOI too.
+  expect_identical(works(list(rec("Smith, J."), rec(), rec("Jones, B."))), "1 2 3")
+  expect_identical(works(list(rec("Smith, J."), rec("Smith, J.", venue = NULL), rec())), "1+2+3")
+})
+
+# One BibTeX article and the same paper from an RIS export that has no DOI.
+bib_and_ris <- function(bib, ris = character(0), env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  writeLines(bib, file.path(dir, "a.bib"))
+  if (length(ris)) writeLines(c(ris, "ER  - "), file.path(dir, "b.ris"))
+  gr_records(dir)$records
+}
+
+test_that("a BibTeX @string macro is replaced by its text", {
+  r <- bib_and_ris(c(
+    "@string{ann = \"Annals\"}",
+    "@STRING(JCP = ann # \" of Medicine\")",
+    "@article{a, title = {Sleep and memory in older adults}, author = {Smith, J.},",
+    "  journal = jcp, year = 2019, doi = {10.1000/abc123}}",
+    "@article{b, title = {Diet and mood in younger adults}, author = {Jones, K.},",
+    "  journal = {jcp}, year = 2020}",
+    "@article{c, title = {Work and rest in nursing staff}, author = {Brown, L.},",
+    "  journal = \"The \" # ANN # \" of Care\", year = 2021}",
+    "@article{d, title = {Noise and hearing in factories}, author = {Green, P.},",
+    "  journal = Nature Medicine, year = 2021}"),
+    c("TY  - JOUR", "TI  - Sleep and memory in older adults", "AU  - Smith, J.", "PY  - 2019",
+      "JO  - Annals of Medicine"))
+  expect_identical(r$venue, c("Annals of Medicine", "jcp", "The Annals of Care", "Nature Medicine",
+                              "Annals of Medicine"))
+  expect_identical(r$duplicate_of, c(NA, NA, NA, NA, 1L))
+})
+
+test_that("a file that defines a BibTeX macro twice uses the definition above each entry", {
+  r <- bib_and_ris(c("@string{j = {First Journal}}", "@article{a, title = {One}, journal = j}",
+                     "@string{j = {Second Journal}}", "@article{b, title = {Two}, journal = j}"))
+  expect_identical(r$venue, c("First Journal", "Second Journal"))
+})
+
+test_that("an @word{...} inside a BibTeX field is text, not a record", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Tweets about sleep}, author = {Smith, J.}, year = 2019,",
+    "  abstract = {Tweets were found by @mention{user} tags, simulated in @RISK {Palisade}.",
+    "  @string{b = {c}}}}",
+    "@article{b, title = {Another}, year = 2020} @article{c, title = {A third}, year = 2021}"))
+  expect_identical(r$title, c("Tweets about sleep", "Another", "A third"))
+  # An entry whose closing brace is lost encloses the ones after it when a
+  # brace too many follows. They are still entries.
+  expect_length(suppressWarnings(harnessr:::bib_entries(c(
+    "@article{a, title = {One},", "@article{b, title = {Two}}",
+    "@article{", "  c, title = {Three}}", "}"))), 3L)
+})
+
+test_that("LaTeX formatting commands are taken out of BibTeX fields", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {Effects of \\emph{in vivo} dosing on cells: a trial},",
+    "  author = {Smith, J.}, year = 2019}"),
+    c("TY  - JOUR", "TI  - Effects of in vivo dosing on cells: a trial", "AU  - Smith, J.",
+      "PY  - 2019"))
+  expect_identical(r$title[1], "Effects of in vivo dosing on cells: a trial")
+  expect_identical(r$duplicate_of, c(NA, 1L))
+  r <- bib_and_ris(c(
+    "@article{a, title = {{\\em In vivo} CO\\textsubscript{2} and \\textbf{\\textit{E. coli}}}}",
+    "@article{b, title = {Na\\textsuperscript{+} in {\\bf Stra\\ss e} \\item \\emphasis}}",
+    "@article{c, title = {Paths}, url = {http://x.org/\\it/a}}"))
+  expect_identical(r$title[1:2], c("In vivo CO2 and E. coli", "Na+ in Stra\u00dfe \\item \\emphasis"))
+  expect_identical(r$url[3], "http://x.org/\\it/a")
+})
+
+test_that("\"and others\" in a BibTeX author list is et al., not a person", {
+  r <- bib_and_ris(c(
+    "@article{a, title = {One}, author = {Smith, J. and others}, year = 2019}",
+    "@article{b, title = {Two}, author = {Smith, J. and Jones, K. and Others}, year = 2019}",
+    "@article{c, title = {Three}, author = {Smith, J. and {Others}}, year = 2019}",
+    "@article{d, title = {Four}, author = {others}, year = 2019}"))
+  expect_identical(r$authors, c("Smith, J.; et al.", "Smith, J.; Jones, K.; et al.",
+                                "Smith, J.; Others", "others"))
+  expect_identical(harnessr:::bib_key(r[1, ], list(authors = "authors", year = "year")),
+                   "Smith et al., 2019")
+})

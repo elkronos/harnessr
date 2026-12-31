@@ -384,3 +384,140 @@ test_that("the leak check knows a task by its id, and guards ag_calibrate()", {
                class = "ag_notes_leak")
   expect_identical(asked, 0)
 })
+
+test_that("a note is asked for when `max_usd` is below the session's reserve", {
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  runs <- c(notes_run(repo)$run_dir, notes_run(repo)$run_dir)
+  asked <- 0
+  writer <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    one_note(paste("Note", asked, "is about f()."))
+  })
+  withr::defer(hr_options(old))
+  # Asking for notes sends no closing request, so nothing is held back for one.
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2, reserve_calls = 1000, max_calls = 2000)
+  expect_identical(ag_notes_propose(notes, runs, writer)$outcome, c("waiting", "waiting"))
+  expect_identical(asked, 2)
+})
+
+test_that("a note from a run on a folder inside the repository is kept with the files of the whole", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list(
+    "pkg/R/a.R" = "f <- function(x) x + 0\n", "pkg/R/b.R" = "g <- function(x) x * 1\n"))
+  notes <- ag_notes(notes_dir(), repo)
+  edit <- list(id = "c1", name = "edit",
+               arguments = '{"path": "pkg/R/a.R", "old_text": "x + 0", "new_text": "x + 1"}')
+  run <- ag_run(ag_task(file.path(repo, "pkg"), "Make f() add one.", id = "add"),
+                hr_script_client(list(list(reply = "", tool_calls = list(edit)), "Finished.")),
+                hr_config("automated"), model = "mock-model",
+                run_dir = file.path(withr::local_tempdir(), "run"))
+  two <- as.character(jsonlite::toJSON(list(notes = list(
+    list(text = "f() takes numbers.", files = list("pkg/R/a.R")),
+    list(text = "g() keeps its input.", files = list("pkg/R/b.R")))), auto_unbox = TRUE))
+  got <- ag_notes_propose(notes, run, hr_mock_client(function(m, p) two))
+  expect_identical(got$outcome, c("waiting", "waiting"))
+  # The repository is still as the run found it, so neither note is stale.
+  expect_identical(ag_notes_review(notes)$stale, c(FALSE, FALSE))
+})
+
+test_that("every character Unicode lets a screen leave out counts as one a reviewer cannot see", {
+  cps <- c(0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b:0x180f, 0x200b:0x200f,
+           0x2028:0x202e, 0x2060:0x206f, 0x3164, 0xfe00:0xfe0f, 0xfeff, 0xffa0, 0xfff0:0xfffb,
+           0x1bca0, 0x1d173, 0xe0000, 0xe0041, 0xe0154, 0xe0fff)
+  seen <- cps[!harnessr:::ag_note_unseen(paste0("Safe.", intToUtf8(cps, multiple = TRUE)))]
+  expect_identical(sprintf("%04x", as.integer(seen)), character(0))
+  plain <- c("Plain.", "caf\u00e9", "\u4e2d\u6587", "\u1100\u1161", "\u3163", "\uff9e", "\U0001f600")
+  expect_false(any(harnessr:::ag_note_unseen(plain)))
+})
+
+test_that("a lower max_notes holds as soon as it is set", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  dir <- notes_dir()
+  notes <- ag_notes(dir, repo, accept = "tests_passed")
+  three <- as.character(jsonlite::toJSON(list(notes = lapply(1:3, function(i) {
+    list(text = paste("Fact", i), files = list("R/b.R"))
+  })), auto_unbox = TRUE))
+  got <- ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) three))
+  expect_identical(got$outcome, rep("accepted", 3))
+  expect_no_message(ag_notes(dir, max_notes = 3))
+  ag_notes(dir, max_notes = 1)
+  expect_identical(nrow(ag_notes_review(notes)), 1L)
+  # A person's notes stay, with a message.
+  mine <- ag_notes(notes_dir(), repo)
+  for (x in c("One.", "Two.", "Three.")) ag_notes_add(mine, x, by = "me")
+  expect_message(ag_notes(mine$dir, max_notes = 1), "3 notes are accepted, above the 1")
+  expect_identical(nrow(ag_notes_review(mine)), 3L)
+})
+
+test_that("a damaged settings file of a notes folder is named", {
+  skip_if_no_agent()
+  notes <- ag_notes(notes_dir(), notes_repo())
+  writeLines("{\"accept\": \"per", file.path(notes$dir, "settings.json"))
+  expect_error(ag_notes(notes$dir), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+  expect_error(ag_notes_review(notes), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+  writeLines("3", file.path(notes$dir, "settings.json"))
+  expect_error(ag_notes_review(notes), "settings.json' cannot be read", fixed = TRUE, class = "gr_bad_setting")
+})
+
+test_that("two notes that differ in letter case are two notes", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  ag_notes_add(notes, "Pass T to f()", by = "me")
+  ag_notes_add(notes, "Pass t to f()", by = "me")
+  ag_notes_add(notes, "pass t to f()", by = "me")
+  expect_setequal(ag_notes_review(notes)$text, c("Pass T to f()", "Pass t to f()", "pass t to f()"))
+  expect_error(ag_notes_add(notes, "Pass T to f()", by = "me"), "kept already", class = "gr_bad_setting")
+  got <- ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) one_note("PASS T to f()")))
+  expect_identical(got$outcome, "waiting")
+})
+
+test_that("notes kept or removed under the ids of earlier versions are still known", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  old_id <- function(text) substr(hr_hash(list(note = tolower(text))), 1L, 10L)
+  rename <- function(text) {
+    d <- ag_notes_review(notes)
+    f <- file.path(notes$dir, "notes", paste0(d$id[d$text == text], ".json"))
+    log <- file.path(notes$dir, "log.jsonl")
+    new <- gsub(d$id[d$text == text], old_id(text), readLines(f), fixed = TRUE)
+    lines <- gsub(d$id[d$text == text], old_id(text), readLines(log), fixed = TRUE)
+    unlink(f, expand = FALSE)
+    writeLines(new, file.path(notes$dir, "notes", paste0(old_id(text), ".json")))
+    writeLines(lines, log)
+  }
+  for (x in c("Use T here", "Drop F there")) {
+    ag_notes_add(notes, x, by = "me")
+    rename(x)
+  }
+  expect_error(ag_notes_add(notes, "Use T here", by = "me"), old_id("Use T here"), class = "gr_bad_setting")
+  ag_notes_remove(notes, old_id("Drop F there"))
+  take <- function(text) {
+    ag_notes_propose(notes, notes_run(repo), hr_mock_client(function(m, p) one_note(text)))$outcome
+  }
+  expect_match(take("Use T here"), "kept or removed before")
+  expect_match(take("Drop F there"), "kept or removed before")
+  # The one kept says something else.
+  expect_identical(take("Use t here"), "waiting")
+})
+
+test_that("a note taken off again for max_notes is not reported as accepted", {
+  skip_if_no_agent()
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo, accept = "tests_passed", max_notes = 3)
+  for (x in c("One.", "Two.")) ag_notes_add(notes, x, by = "me")
+  two <- as.character(jsonlite::toJSON(list(notes = list(
+    list(text = "Fact 1", files = list("R/b.R")), list(text = "Fact 2", files = list("R/b.R")))), auto_unbox = TRUE))
+  run <- notes_run(repo)
+  expect_identical(run$status, "passed")
+  got <- ag_notes_propose(notes, run, hr_mock_client(function(m, p) two))
+  # There is room for one of the two.
+  gone <- startsWith(got$outcome, "removed: ")
+  expect_identical(sum(gone), 1L)
+  expect_match(got$outcome[gone], "max_notes", fixed = TRUE)
+  expect_identical(got$outcome[!gone], "accepted")
+  expect_setequal(ag_notes_review(notes)$text, c("One.", "Two.", got$text[!gone]))
+})

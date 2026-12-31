@@ -168,3 +168,11 @@ test_that("an edited step's attempts are not its time and `events` is not `event
   expect_identical(nrow(hr_decisions(tr)), 0L)
   expect_true(all(hr_module_indicators(tr)$fires == 0L))
 })
+
+test_that("two filters on one column are refused, not half used", {
+  s <- hr_store(withr::local_tempdir())
+  for (n in c("a", "b")) hr_store_put(s, hr_trace(), name = n)
+  expect_error(hr_store_runs(s, name = "a", name = "b"), "`name`", class = "gr_bad_setting")
+  expect_error(hr_store_runs(s, tags = "a", tags = "b"), "`tags`", class = "gr_bad_setting")
+  expect_setequal(hr_store_runs(s, name = c("a", "b"))$name, c("a", "b"))
+})

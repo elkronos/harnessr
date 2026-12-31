@@ -44,10 +44,11 @@ normalise_for_match <- function(x) {
 #' as curly quotes are: a French or Japanese quotation wrapped in them failed
 #' to verify where the same quotation in English quote marks did. The spaces
 #' that group no digits (the typographic spaces and the ideographic space) are
-#' spaces, which `[[:space:]]` does not match.
+#' spaces, which `[[:space:]]` does not match. The micro sign is the Greek
+#' letter mu, as the two are one unit: a source may have either in "5 mcg".
 #'
-#' `keep = TRUE` folds only the quote marks, the full-width forms, those
-#' spaces, the hyphens and the minus sign, and keeps case, the en dash, em
+#' `keep = TRUE` folds only the quote marks, the full-width forms, the micro
+#' sign, those spaces, the hyphens and the minus sign, and keeps case, the en dash, em
 #' dash and horizontal bar, and the no-break and thin spaces as they were:
 #' what match_source() hands the boundary test.
 #' @noRd
@@ -59,7 +60,7 @@ fold_for_match <- function(x, keep = FALSE) {
   x <- gsub("[\u201c\u201d\u201e\u201f\u2033\u00ab\u00bb\u300c\u300d\u300e\u300f]", '"', x,
             perl = TRUE)
   x <- gsub("[\u2000-\u2006\u2008\u200a\u205f\u3000]", " ", x, perl = TRUE)
-  x <- fold_width(x)
+  x <- fold_width(gsub("\u00b5", "\u03bc", x, fixed = TRUE))
   if (keep) return(gsub("[\u2010\u2011\u2012\u2212]", "-", x, perl = TRUE))
   x <- gsub("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]", "-", x, perl = TRUE)
   x <- gsub("[\u00a0\u2007\u2009\u202f]", " ", x, perl = TRUE)
@@ -2050,7 +2051,9 @@ cite_grammar <- function(word) {
 #' Read from the list alone, never the locator, so "[chunk 3 p.12]" cites 3 and
 #' not 12. A range is every id in it: "[studies 1-7]" over two studies cites
 #' five that do not exist. A range too long to be a citation is kept as its two
-#' ends, which is enough to report it.
+#' ends, which is enough to report it. Integers, except where an id is past the
+#' largest R holds: as an integer it was NA, and a range that ended in one
+#' stopped the read after the reply was paid for.
 #' @noRd
 cite_marker_ids <- function(marker, word) {
   g <- cite_grammar(word)
@@ -2058,7 +2061,8 @@ cite_marker_ids <- function(marker, word) {
   if (!length(head)) return(integer(0))
   toks <- regmatches(head, gregexpr(g$number, head, perl = TRUE))[[1]]
   unlist(lapply(toks, function(t) {
-    ends <- as.integer(regmatches(t, gregexpr("[0-9]+", t))[[1]])
+    ends <- as.numeric(regmatches(t, gregexpr("[0-9]+", t))[[1]])
+    if (all(ends <= .Machine$integer.max)) ends <- as.integer(ends)
     if (length(ends) < 2L) return(ends)
     lo <- min(ends); hi <- max(ends)
     if (hi - lo > 1000L) c(lo, hi) else seq.int(lo, hi)
@@ -2080,8 +2084,12 @@ cited_ids <- function(text, word) {
   if (!length(hits)) return(integer(0))
   ids <- unlist(lapply(hits, cite_marker_ids, word = word), use.names = FALSE)
   if (!length(ids)) return(integer(0))
-  unique(as.integer(ids))
+  unique(ids)
 }
+
+#' Ids as text, every digit written: paste() writes 3000000000 as "3e+09".
+#' @noRd
+id_text <- function(ids) format(ids, scientific = FALSE, trim = TRUE)
 
 #' Brackets that read like a citation and do not parse as one.
 #'
@@ -2096,9 +2104,10 @@ cited_ids <- function(text, word) {
 #' 99]", "[Chunk99]"), in bold, or in the lenticular or full-width brackets
 #' of Chinese and Japanese text. Those used to be read by neither pattern,
 #' so a chunk never sent was cited and the answer came back clean. A round
-#' bracket is prose as often as a citation and is left alone.
+#' bracket is prose as often as a citation and is left alone. With `all`, a
+#' bracket comes once for each time it is written.
 #' @noRd
-unparsed_citations <- function(text, word) {
+unparsed_citations <- function(text, word, all = FALSE) {
   txt <- as_chr1(text, "")
   g <- cite_grammar(word)
   # Either the word opens the bracket, or it stands beside a number within
@@ -2112,7 +2121,7 @@ unparsed_citations <- function(text, word) {
   loose <- regmatches(txt, gregexpr(pat, txt, perl = TRUE, ignore.case = TRUE))[[1]]
   if (!length(loose)) return(character(0))
   ok <- grepl(sprintf("^%s$", g$marker), loose, perl = TRUE, ignore.case = TRUE)
-  unique(loose[!ok])
+  if (all) loose[!ok] else unique(loose[!ok])
 }
 
 #' @noRd
@@ -2325,7 +2334,10 @@ gr_verify_evidence <- function(answer, chunks = NULL, entailment = FALSE, client
                       quote_coverage = numeric(0), quote_edits = integer(0),
                       quote_critical_ok = logical(0), span = character(0),
                       stringsAsFactors = FALSE)
-  if (is.null(ev) || !nrow(ev)) return(empty)
+  if (is.null(ev) || !nrow(ev)) {
+    if (entailment) empty$entailment <- character(0)
+    return(empty)
+  }
 
   # Per row, falling back to the reader only for an answer built before evidence
   # tables carried a kind. An `ensemble` has no single kind (its members

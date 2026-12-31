@@ -31,15 +31,20 @@
 #' the cut is named.
 #'
 #' A coding agent starts from its task's commit and reads an earlier agent's
-#' patch. With `start = "patch"` it starts with that patch applied, and its own
-#' patch then holds both. That needs exactly one patch among what it was given,
+#' patch. The commit is what the task's `ref` named when a step of the run first
+#' needed it, so a branch that moves meanwhile changes nothing. To go on from a
+#' newer commit, have `task` return a task with that commit as its `ref`.
+#'
+#' With `start = "patch"` an agent starts with the earlier patch applied, and its
+#' own patch then holds both. That needs exactly one patch among what it was given,
 #' or none, and one that changes a protected file is refused. It is never given a
 #' task's hidden tests, and `passed` says nothing about them.
 #'
 #' @section Limits:
 #' `max_usd` holds each time the step runs, and so do the caps of `config`. In a
-#' flow a coding agent also gets no more than the flow has left, and what it used
-#' is counted there. A flow with an agent needs `max_usd` of its own. In a chain,
+#' flow a coding agent also gets no more than the flow has left, its time among
+#' it, and what it used is counted there. It may ask only the models the flow's
+#' trace allows. A flow with an agent needs `max_usd` of its own. In a chain,
 #' the step's own limits and those of the benchmark hold it.
 #'
 #' An agent whose model has no registered price is refused, since a limit
@@ -48,7 +53,8 @@
 #'
 #' @param name The step's name.
 #' @param job What the agent is to do, one string.
-#' @param model The agent's model, or `NULL` for the client's own.
+#' @param model The agent's model, or `NULL` for the `model.actor` of `config`,
+#'   or else the client's own.
 #' @param config An [hr_config()], for a coding agent. One with
 #'   `safety.apply_patch` on is refused.
 #' @param tools A list of [hr_tool_fn()] tools, for an agent that looks things up.
@@ -63,15 +69,19 @@
 #'   with the patch of the step before it applied.
 #' @param max_input_chars The most characters given to the agent from the steps
 #'   before it.
-#' @param version The step's version, one string.
+#' @param version The step's version, one string. The code of the tools that
+#'   `config` names in `tools.extra`, and the texts of a prompt set of your own,
+#'   as registered when the step is made, are part of the step's identity.
 #' @return A step (see [hr_step()]). It returns an object of class
 #'   `ag_step_result`, a list of `name`, `text` (the agent's reply), `status` (as
 #'   [ag_run()] and [hr_tool_loop()] name it), `passed` (whether a coding agent's
-#'   tests passed; `NA` for others), `patch` and `run_dir` (for a coding agent),
+#'   tests passed; `NA` for others, and for a task with no test), `patch` and `run_dir` (for a coding agent),
 #'   `spent_usd`, and `offline` (whether all of a coding agent's patch came
 #'   from offline clients). A
 #'   request that failed or was refused is an error of class `ag_step_failed`, and
-#'   so is a run a person stopped.
+#'   so is a coding agent's run that ended in an error or that a person asked to
+#'   stop. Ctrl+C in a coding agent's run stays an interrupt: it ends the flow,
+#'   and a benchmark or an experiment that runs it.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
 #' @family agent
 #' @export
@@ -133,12 +143,12 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
   given$model <- model
   kind <- if (!is.null(config)) "coding" else if (!is.null(tools)) "tools" else "answer"
   # What the step's identity covers beyond its settings.
-  fixed <- list(kind = kind, start = start, config = if (!is.null(config)) hr_config_hash(config),
+  fixed <- list(kind = kind, start = start, config = if (!is.null(config)) ag_config_key(config),
                 tools = lapply(tools, `[[`, "tool"),
-                client = if (is.list(client)) list(client[["api"]], client[["base_url"]], client[["model"]]))
-  # In an environment, which a step's fingerprint does not look into: a new
-  # folder, or the same client made again, is the same step.
-  own <- list2env(list(client = client, run_dir = run_dir), parent = emptyenv())
+                client = ag_client_key(client))
+  # Out of the step's fingerprint: a new folder, or the same client made
+  # again, is the same step.
+  own <- ag_own(list(client = client, run_dir = run_dir))
   schema <- hr_schema(
     hr_param("job", "string", required = TRUE, help = "What the agent is to do."),
     hr_param("model", "string", help = "The agent's model."),
@@ -189,8 +199,31 @@ print.ag_step_result <- function(x, ...) {
   cat(sprintf("<ag_step_result> %s: %s, %s US dollars\n", x$name, x$status,
               if (is.na(x$spent_usd)) "unknown" else format(round(x$spent_usd, 4), scientific = FALSE)))
   if (nzchar(x$text)) cat(strtrim(x$text, 500L), "\n", sep = "")
-  if (nzchar(x$patch %ag||% "")) cat(sprintf("  patch: %d line(s)\n", length(strsplit(x$patch, "\n")[[1]])))
+  if (nzchar(x$patch %ag||% "")) {
+    # As bytes: a changed file need not be UTF-8.
+    n <- length(strsplit(x$patch, "\n", fixed = TRUE, useBytes = TRUE)[[1]])
+    cat(sprintf("  patch: %d line(s)\n", n))
+  }
   invisible(x)
+}
+
+#' What a step holds that is no part of its identity, in an environment with
+#' a class: a step's fingerprint does not look into one (see hr_arm()).
+#' @noRd
+ag_own <- function(x) structure(list2env(x, parent = emptyenv()), class = "ag_own")
+
+#' What of a client is part of the identity of what asks it. The fields of
+#' `extra_body` go into every request and change the reply. They may hold
+#' something private, so they are there as a hash, and only when there are any.
+#' @noRd
+ag_client_key <- function(client) {
+  if (is.list(client)) c(list(client[["api"]], client[["base_url"]], client[["model"]]), ag_client_extra(client))
+}
+
+#' @noRd
+ag_client_extra <- function(client) {
+  extra <- if (is.list(client)) client[["extra_body", exact = TRUE]]
+  if (length(extra)) list(extra_body = hr_hash(extra))
 }
 
 #' What an agent step returns.
@@ -202,6 +235,32 @@ ag_step_result <- function(agent, text, status, spent, passed = NA, patch = NULL
                  spent_usd = spent, offline = offline), class = "ag_step_result")
 }
 
+#' What the run has left for an agent: a governor, and its dollars, calls and
+#' tokens. The run's reserve for closing requests is taken out here, once, so an
+#' agent's own limit has none to hold back.
+#' @noRd
+ag_run_left <- function(ctx) {
+  left <- if (is.function(ctx$left)) ctx$left() else {
+    list(governor = hr_governor(), usd = Inf, calls = Inf, tokens = Inf)
+  }
+  for (k in c("usd", "calls")) {
+    cap <- if (k == "usd") "max_cost_usd" else "max_calls"
+    keep <- left$governor[[paste0("reserve_", k)]] %ag||% 0
+    limit <- left$governor[[cap]]
+    if (!is.null(limit)) left$governor[[cap]] <- max(limit - keep, 0)
+    left[[k]] <- max(left[[k]] - keep, 0)
+    left$governor[paste0("reserve_", k)] <- list(NULL)
+  }
+  left
+}
+
+#' Tell the run of a trace of the agent's own before its first request, so that
+#' what it sends is counted even if the process ends before it is added.
+#' @noRd
+ag_trace_begun <- function(ctx, own) {
+  if (is.function(ctx$add_trace) && "later" %in% names(formals(ctx$add_trace))) ctx$add_trace(own, later = TRUE)
+}
+
 #' An agent that answers, with tools to look things up or without. It sends
 #' its requests on a trace of its own, held to the step's limit and to what the
 #' run has left, which is then added to the run's.
@@ -211,10 +270,15 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   # As for a coding agent: a limit in dollars cannot hold a model with no price.
   ag_arm_priced(list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client)),
                 list(values = list(budget.max_usd = p$max_usd)), paste("step", agent$name))
-  gov <- if (is.function(ctx$left)) ctx$left()$governor else hr_governor()
+  gov <- ag_run_left(ctx)$governor
+  # The agent's own limits, those a looser one of the run would not lift.
+  loop_tokens <- if (is.null(tools)) Inf else formals(hr_tool_loop)$max_tokens
+  own_cap <- c(cost = p$max_usd <= (gov$max_cost_usd %ag||% Inf),
+               tokens = is.finite(loop_tokens) && loop_tokens <= (gov$max_tokens_total %ag||% Inf))
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
+  ag_trace_begun(ctx, tr)
   on.exit(if (is.function(ctx$add_trace)) ctx$add_trace(tr))
   text <- ag_step_input(input, p$max_input_chars)
   messages <- list(list(role = "system", content = hr_data_framing(p$job)),
@@ -235,9 +299,31 @@ ag_step_asking <- function(agent, tools, input, ctx) {
     if (identical(limit, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
     refused <- isTRUE(limit %in% c("cost", "calls", "tokens", "wall_clock", "budget"))
     ag_step_fail(agent$name, if (is.na(why)) paste("it stopped at its limit on", status) else why,
-                 if (refused) "ag_step_budget")
+                 if (refused) ag_step_short(own_cap, limit))
   }
   ag_step_result(agent, res$text, status, tr$spent_usd %ag||% 0)
+}
+
+#' The model an agent asks: its own, or else that of its configuration, or else
+#' the client's. As ag_run() works it out.
+#' @noRd
+ag_step_model <- function(own, config, client) {
+  own %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
+}
+
+#' The limits of `gov`, the governor of the run around a coding agent, that ag_run() reads from
+#' the options: those that are stricter than the session's, as options to set.
+#' @noRd
+ag_step_options <- function(gov) {
+  out <- list()
+  allowed <- hr_options("allowed_models")
+  if (!is.null(gov$allowed_models)) {
+    out$allowed_models <- if (is.null(allowed)) gov$allowed_models else intersect(gov$allowed_models, allowed)
+  }
+  most <- gov$max_output_tokens %ag||% Inf
+  if (is.finite(most)) out$max_output_tokens <- min(most, hr_options("max_output_tokens") %ag||% Inf)
+  if (isFALSE(gov$allow_unpriced)) out$allow_unpriced <- FALSE
+  out
 }
 
 #' A coding agent: one ag_run() of the task, from its commit, with no more than
@@ -251,14 +337,33 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
     ag_abort(sprintf(paste("Agent step '%s' has no task: give `task`, a function that returns an",
                            "ag_task(), or give the flow one as its item."), agent$name), "gr_bad_setting")
   }
-  left <- if (is.function(ctx$left)) ctx$left() else list(usd = Inf, calls = Inf, tokens = Inf)
-  asker <- list(client = agent$client, model = p$model %ag||% ag_client_model(agent$client))
-  allowed <- left$governor$allowed_models
-  if (!is.null(allowed) && !isTRUE(asker$model %in% allowed)) {
+  # A `ref` that names nothing is left for the run to report.
+  found$ref <- tryCatch(ag_step_ref(found, ctx), ag_sandbox_error = function(e) found$ref)
+  left <- ag_run_left(ctx)
+  config$reserve <- list(usd = 0, calls = 0)
+  asker <- list(client = agent$client, model = ag_step_model(p$model, config, agent$client))
+  limits <- ag_step_options(left$governor)
+  allowed <- limits$allowed_models
+  if (!is.null(allowed) && !(isTRUE(asker$model %in% allowed) &&
+                               all(config$values[["model.summarizer"]] %in% allowed))) {
     ag_step_fail(agent$name, "its model is not one the run allows")
   }
   most <- c(budget.max_usd = min(p$max_usd, left$usd), budget.max_calls = left$calls,
             budget.max_tokens = left$tokens)
+  seconds <- left$governor$max_wall_clock_s
+  if (!is.null(seconds)) {
+    # The smallest number there is stands for no time (fork_governor()).
+    if (seconds <= .Machine$double.eps) ag_step_fail(agent$name, "the run had no time left", "ag_step_budget")
+    most[["budget.max_wall_clock_s"]] <- seconds
+  }
+  # The agent's own limits, those a looser one of the run would not lift.
+  own_cap <- vapply(names(most), function(k) {
+    mine <- min(config$values[[k]] %ag||% Inf, if (k == "budget.max_usd") p$max_usd)
+    offered <- if (k == "budget.max_usd") left$usd else most[[k]]
+    is.finite(mine) && mine <= offered
+  }, NA)
+  names(own_cap) <- c(budget.max_usd = "cost", budget.max_calls = "calls", budget.max_tokens = "tokens",
+                      budget.max_wall_clock_s = "wall_clock")[names(most)]
   for (k in names(most)) {
     config$values[[k]] <- min(config$values[[k]] %ag||% Inf, most[[k]])
     if (config$values[[k]] <= 0) {
@@ -285,22 +390,49 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   own$start <- ag_step_start(agent$start, found, agent$name, isTRUE(config$values[["safety.new_tests"]]))
   if (is.null(run_dir)) run_dir <- ctx$temp_dir %ag||% tempdir()
   dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)
-  dir <- tempfile(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), tmpdir = run_dir)
+  dir <- ag_temp_path(paste0(gsub("[^A-Za-z0-9_-]", "-", agent$name), "-"), dir = run_dir)
   # Added whether the run ends or fails, from what it saved.
   on.exit(if (is.function(ctx$add_trace)) {
-    for (f in list.files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
+    for (f in ag_list_files(dir, "^trace(-resume-[0-9]+)?[.]json$", full.names = TRUE)) ctx$add_trace(hr_trace_read(f))
   })
+  # ag_run() makes the traces, so it is told who asks.
+  was <- ag_state$run_begun
+  on.exit(ag_state$run_begun <- was, add = TRUE)
+  ag_state$run_begun <- list(dir = dir, tell = function(tr) ag_trace_begun(ctx, tr))
+  # A model a profile brings in, and a reply's size, are held to by the run itself.
+  if (length(limits)) {
+    before <- hr_options(limits)
+    on.exit(hr_options(before), add = TRUE)
+  }
   res <- ag_run(own, agent$client, config, model = p$model, run_dir = dir)
-  # A person who stops one agent stops what comes after it too.
-  if (identical(res$status, "stopped")) ag_step_fail(agent$name, "it was asked to stop", "ag_step_stopped")
+  ag_step_not_stopped(res, agent$name)
   # No request was sent, so any patch is the one it started from.
   if (identical(res$status, "budget") && !isTRUE(res$calls > 0)) {
-    ag_step_fail(agent$name, "what is left does not cover its first request", "ag_step_budget")
+    # What more money would not change.
+    if (identical(res$stop_reason, "model")) ag_step_fail(agent$name, "its model is not one the run allows")
+    if (identical(res$stop_reason, "unpriced")) ag_step_fail(agent$name, "its model has no registered price")
+    if (identical(res$stop_reason, "output")) {
+      ag_step_fail(agent$name, "its reply could be longer than the run allows")
+    }
+    ag_step_fail(agent$name, "what is left does not cover its first request",
+                 ag_step_short(own_cap, res$stop_reason))
   }
+  if (identical(res$status, "error")) ag_step_fail(agent$name, res$stop_reason %ag||% "its run ended in an error")
   ag_step_result(agent, res$final_text %ag||% "", res$status, res$spent_usd,
-                 passed = identical(res$status, "passed"), patch = res$patch, run_dir = res$run_dir,
+                 passed = if (is.null(own$test)) NA else identical(res$status, "passed"),
+                 patch = res$patch, run_dir = res$run_dir,
                  offline = ag_offline_client(agent$client) &&
                    (!ag_is_patch(agent$start) || isTRUE(agent$start_offline)))
+}
+
+#' The commit a task starts from: what its `ref` named when a step of this run
+#' first asked. A branch that moves between two steps must not give them different
+#' code.
+#' @noRd
+ag_step_ref <- function(task, ctx) {
+  if (grepl("^[0-9a-f]{40}$", task$ref)) return(task$ref)
+  make <- function() ag_commit_of(task$repo, task$ref)
+  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make) else make()
 }
 
 #' The one result with a patch among what a step was given, or NULL.
@@ -321,12 +453,20 @@ ag_step_patch <- function(input, name) {
 ag_step_start <- function(patch, task, name, new_tests = FALSE) {
   if (!ag_is_patch(patch)) return(NULL)
   files <- ag_swarm_files(patch)
-  hit <- files[vapply(files, ag_policy_under, NA, unique(c(ag_protected_default(), task$protected)))]
+  hit <- files[vapply(files, ag_policy_under, NA,
+                      ag_policy_clean(unique(c(ag_protected_default(), task$protected))))]
   if (new_tests) hit <- hit[!vapply(hit, ag_own_test_path, NA)]
   if (length(hit)) {
     ag_step_fail(name, sprintf("the patch it would start from changes a protected file, %s", hit[1L]))
   }
   jsonlite::base64_enc(ag_text_bytes(patch))
+}
+
+#' The class of a step refused on a limit: `own_cap` says, by limit, whether it was the agent's
+#' own, which a team tells apart from its money running out.
+#' @noRd
+ag_step_short <- function(own_cap, limit) {
+  c(if (isTRUE(own_cap[as.character(limit)][[1L]])) "ag_step_own_limit", "ag_step_budget")
 }
 
 #' @noRd
@@ -335,12 +475,25 @@ ag_step_fail <- function(name, why, class = NULL) {
            c(class, "ag_step_failed"))
 }
 
+#' End a step whose run a person stopped: that stops what comes after it too.
+#' ag_run() returns a run that Ctrl+C ended as a result. Here it is an interrupt
+#' again, since a caller such as hr_benchmark() records an error and goes on.
+#' @noRd
+ag_step_not_stopped <- function(res, name) {
+  if (identical(res$stop_reason, "interrupt")) {
+    signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    invokeRestart("abort")
+  }
+  if (identical(res$status, "stopped")) ag_step_fail(name, "it was asked to stop", "ag_step_stopped")
+  invisible(res)
+}
+
 #' Text a model can be sent: bytes that are not UTF-8, which a patch may hold,
 #' are written as their codes.
 #' @noRd
 ag_valid_text <- function(x) {
   known <- Encoding(x) != "bytes"
-  x[known] <- enc2utf8(x[known])
+  x[known] <- vapply(x[known], ag_enc2utf8, "", USE.NAMES = FALSE)
   bad <- !validUTF8(x)
   x[bad] <- iconv(x[bad], "UTF-8", "UTF-8", sub = "byte")
   x
@@ -369,7 +522,7 @@ ag_step_input <- function(input, max) {
       return(paste(sprintf("## %s\n\n%s", names(x) %ag||% seq_along(x), vapply(x, one, "")),
                    collapse = "\n\n"))
     }
-    tryCatch(as.character(jsonlite::toJSON(named(x), auto_unbox = TRUE, digits = NA, null = "null",
+    tryCatch(as.character(jsonlite::toJSON(ag_marked(named(x)), auto_unbox = TRUE, digits = NA, null = "null",
                                            force = FALSE)),
              error = function(e) {
                ag_abort(sprintf(paste("What the step before returned (%s) cannot be written as text for an",

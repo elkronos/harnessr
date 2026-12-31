@@ -53,11 +53,19 @@
 suppressPackageStartupMessages(library(harnessr))
 
 args <- commandArgs(trailingOnly = TRUE)
+known <- c("model", "out", "api", "summary-model", "summary-tags", "modes", "facts", "lures",
+           "dialogues", "runs", "max-calls", "max-usd")
 opt <- list()
 for (a in args) {
   if (!grepl("^--[a-z-]+=", a)) stop(sprintf("Options look like --name=value, not '%s'.", a),
                                      call. = FALSE)
-  opt[[sub("^--([a-z-]+)=.*$", "\\1", a)]] <- sub("^--[a-z-]+=", "", a)
+  name <- sub("^--([a-z-]+)=.*$", "\\1", a)
+  # A cap whose name is mistyped must not leave the default in its place.
+  if (!name %in% known) {
+    stop(sprintf("There is no option --%s. The options are: %s.", name,
+                 paste0("--", known, collapse = ", ")), call. = FALSE)
+  }
+  opt[[name]] <- sub("^--[a-z-]+=", "", a)
 }
 get_opt <- function(name, default = NULL) if (is.null(opt[[name]])) default else opt[[name]]
 as_whole <- function(name, default) {
@@ -101,6 +109,12 @@ print(chk)
 
 governor <- hr_governor(max_calls = as_whole("max-calls", 3000),
                         max_cost_usd = as.numeric(get_opt("max-usd", 10)))
+# Made before the first request, so that a paid result has a place to go.
+dir <- file.path(out, format(Sys.time(), "%Y%m%d-%H%M%S"))
+dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+if (!dir.exists(dir)) {
+  stop(sprintf("The folder %s cannot be made. Choose another --out.", dir), call. = FALSE)
+}
 started <- Sys.time()
 bench <- hr_benchmark(chk$arms, chk$reference, runs = as_whole("runs", 2), client = client,
                       scorer = chk$scorer, governor = governor)
@@ -109,8 +123,6 @@ took <- difftime(Sys.time(), started, units = "mins")
 summary <- hr_dialogue_summary(chk, bench)
 print(summary)
 
-dir <- file.path(out, format(Sys.time(), "%Y%m%d-%H%M%S"))
-dir.create(dir, recursive = TRUE, showWarnings = FALSE)
 utils::write.csv(summary, file.path(dir, "summary.csv"), row.names = FALSE)
 flat <- as.data.frame(bench)
 flat <- flat[, vapply(flat, is.atomic, logical(1)), drop = FALSE]

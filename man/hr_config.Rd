@@ -14,7 +14,8 @@ hr_config(
 \arguments{
 \item{profile}{\code{"laptop"}, \code{"automated"} or \code{"scale"}.}
 
-\item{...}{Settings by name, such as \code{budget.max_usd = 1}.}
+\item{...}{Settings by name, such as \code{budget.max_usd = 1}. A setting given
+twice is an error, here and in \code{overlay}.}
 
 \item{overlay}{A named list of settings for a model, applied before \code{...}.
 It may change a cap but not switch one off: a cap set to \code{Inf} or

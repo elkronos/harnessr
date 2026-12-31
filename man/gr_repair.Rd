@@ -87,7 +87,8 @@ for a sentence that cites a verified record.}
 \item{\code{insert_quote}}{Insert, after a flagged sentence, a quotation from
 a study's verified evidence, word for word, with its citation. Refused
 unless the quote is found in that study's verified values and starts
-and ends on whole words and whole numbers, with their signs.}
+and ends on whole words and whole numbers, with their signs. One
+sentence at a time: a longer quotation is refused.}
 \item{\code{copy}, \code{move}}{Copy or move one exact sentence to after another.}
 \item{\code{rewrite}}{Replace a flagged sentence with new words: the last
 resort. Refused unless the new sentence cites only verified records,

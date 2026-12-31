@@ -65,7 +65,9 @@ hr_state$store_kinds <- list()
 #'
 #' `get()` returns the kind's entries as a named list. `set(name, fn, ...,
 #' description, calls, version, contract)` registers one module with the
-#' layer's own checks and keeps `version` and `contract` on its entry.
+#' layer's own checks and keeps `version` and `contract` on its entry. A `set`
+#' with an argument named `code` is also given a hash of the module's code and
+#' of the values it reads, to keep on the entry.
 #' `check(name, client, path, input)` runs the kind's conformance check on
 #' one module and returns an [hr_check_module()] report. Any of the three may
 #' be `NULL`, and a kind without one cannot be used that way.
@@ -97,6 +99,7 @@ hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
       (!is.null(check) && !is.function(check))) {
     gr_abort("`get`, `set` and `check` must each be a function or NULL.")
   }
+  refuse_repeats(list(...), "in `...`")
   kinds <- hr_state$kinds
   kinds[[name]] <- c(list(name = name), list(...))
   hr_state$kinds <- kinds
@@ -137,12 +140,18 @@ hr_register_worker_state <- function(name, snapshot, restore) {
 #' environment the registry lives in: the core's own for models, the document
 #' layer's own for its modules. It has no default, so a call that leaves it
 #' out fails instead of filing a module where no one would look for it.
+#'
+#' A card describes the module that was there, so it goes with it: hr_register()
+#' and hr_set_module_card() set the new one afterwards.
 #' @noRd
 registry_set <- function(slot, name, entry, state) {
   if (!is_nonblank(name)) gr_abort("Registry name must be a non-empty string.")
   reg <- state[[slot]]
   reg[[name]] <- entry
   state[[slot]] <- reg
+  for (k in hr_state$kinds) {
+    if (identical(k[["registry"]], slot) && !is.null(card_get(k$name, name))) card_set(k$name, name, NULL)
+  }
   invisible(name)
 }
 

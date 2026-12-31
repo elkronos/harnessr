@@ -70,7 +70,7 @@ test_that("a write inside ash, mksh or rbash is found as one inside sh is", {
 test_that("with a workspace, files come from its git status", {
   skip_if_no_git()
   ws <- withr::local_tempdir()
-  git <- function(...) system2("git", c("-C", ws, ...), stdout = FALSE, stderr = FALSE)
+  git <- function(...) system2("git", c("-C", shQuote(ws), ...), stdout = FALSE, stderr = FALSE)
   git("init", "-q")
   git("config", "user.email", "t@example.com")
   git("config", "user.name", "t")
@@ -162,4 +162,87 @@ test_that("the loop's own brief shares the builder", {
 test_that("bad arguments are refused", {
   expect_error(ag_restart_brief_from_trace(list()), class = "gr_bad_setting")
   expect_error(ag_restart_brief_from_trace(hr_trace(), constraints = 1), class = "gr_bad_setting")
+})
+
+test_that("the questions a run stopped with are its open questions", {
+  skip_if_no_agent()
+  q <- ag_toy_run(NULL, client = hr_mock_client("I need to know:\n\nQuestions:\n- which one?\n- why?"),
+                  config = hr_config("automated", oversight.on_underspecified = "stop_with_questions"))
+  expect_identical(q$stop_reason, "questions")
+  asked <- "- which one?\n- why?"
+  expect_identical(section(ag_restart_brief_from_trace(q$trace), "Open questions"), asked)
+  saved <- hr_trace_read(file.path(q$run_dir, "trace.json"))
+  expect_identical(section(ag_restart_brief_from_trace(saved), "Open questions"), asked)
+  # A trace written before the event held the questions: they are in the reply.
+  for (i in seq_along(saved$steps)) saved$steps[[i]]$detail$questions <- NULL
+  expect_identical(section(ag_restart_brief_from_trace(saved), "Open questions"), asked)
+})
+
+test_that("a request the run made on the side is not taken for the agent's", {
+  tr <- brief_run(list(brief_call("c1", "run_tests", "{}")), obs = list("Tests: failed. 1 failed, 0 passed."))
+  cl <- hr_mock_client("ok")
+  told <- list(list(role = "user", content = brief_task),
+               list(role = "tool", tool_call_id = "c1", content = "Tests: failed. 1 failed, 0 passed."),
+               list(role = "user", content = "Constraints that still hold:\n- Keep the signature."))
+  invisible(hr_call(cl, told, trace = tr, label = "agent.step.2"))
+  hr_trace_event(tr, "tool", name = "view", call_id = "c2", status = "ok", observation = "x")
+  invisible(hr_call(cl, list(list(role = "user", content = "May it run?")), trace = tr, label = "approve.review"))
+  b <- ag_restart_brief_from_trace(tr)
+  expect_identical(section(b, "Last visible test result"), "Tests: failed. 1 failed, 0 passed.")
+  expect_identical(section(b, "Constraints"), "- Keep the signature.")
+  expect_identical(section(b, "Task"), brief_task)
+  # What an editor of the harness is told of the run is read the same way.
+  dir <- withr::local_tempdir()
+  hr_trace_save(tr, file.path(dir, "trace.json"))
+  res <- structure(list(run_id = "r", run_dir = dir, status = "failed", resumes = 0L, patch = "", final_text = ""),
+                   class = "ag_result")
+  expect_match(harnessr:::ag_edit_evidence(res), "Tests: failed. 1 failed, 0 passed.", fixed = TRUE)
+  # A trace of another loop has labels of its own.
+  other <- hr_trace()
+  invisible(hr_call(cl, told, trace = other, label = "mine"))
+  expect_identical(section(ag_restart_brief_from_trace(other), "Constraints"), "- Keep the signature.")
+})
+
+test_that("a long first or last line is cut, not dropped", {
+  cut <- harnessr:::ag_brief_cap
+  long <- function(from) paste(c(from, rep("word", 4000)), collapse = " ")
+  count <- function(x) sum(hr_count_tokens(x))
+  one <- cut(paste(long("START"), "END"))
+  expect_match(one, "^START word")
+  expect_match(one, "word END$")
+  expect_match(one, "cut", fixed = TRUE)
+  expect_lte(count(one), 1500)
+  three <- cut(paste(c(long("START"), "FAIL here", paste(long("LAST"), "END")), collapse = "\n"))
+  expect_match(three, "^START word")
+  expect_match(three, "word END$")
+  expect_match(three, "[... 1 lines left out ...]", fixed = TRUE)
+  expect_lte(count(three), 1520)
+  # Only the end that does not fit is cut.
+  tail <- cut(paste(c(long("START"), "FAIL here", "END"), collapse = "\n"))
+  expect_match(tail, "^START word")
+  expect_match(tail, "\nFAIL here\nEND$")
+  expect_no_match(tail, "left out", fixed = TRUE)
+  wide <- cut(strrep("\u00e9\u4e2d", 20000))
+  expect_true(validUTF8(wide))
+  expect_lte(count(wide), 1500)
+})
+
+test_that("restated constraints of several lines are read back whole", {
+  rules <- c("The task: Fix f.\nSecond line, do not touch g().\n- item in task", "Rule two")
+  tr <- hr_trace()
+  told <- hr_context_apply(
+    list(list(role = "user", content = "Fix f."),
+         list(role = "assistant", content = "", tool_calls = list(brief_call("c1", "view", "{}"))),
+         list(role = "tool", tool_call_id = "c1", name = "view", content = strrep("long output ", 2000)),
+         list(role = "assistant", content = "Seen.")),
+    strategy = "clear_tool_outputs", budget = 1000, recent = 1L, constraints = do.call(hr_constraints, as.list(rules)))
+  sent <- told$messages
+  expect_match(sent[[length(sent)]]$content, "^Constraints that still hold:")
+  invisible(hr_call(hr_mock_client("ok"), sent, trace = tr, label = "agent.step.1"))
+  expect_identical(section(ag_restart_brief_from_trace(tr), "Constraints"), paste0("- ", rules, collapse = "\n"))
+  # A person's own words that open the same way are no list.
+  own <- hr_trace()
+  invisible(hr_call(hr_mock_client("ok"), list(list(role = "user", content = "Constraints that still hold: none.")),
+                    trace = own, label = "agent.step.1"))
+  expect_identical(section(ag_restart_brief_from_trace(own), "Constraints"), "None stated.")
 })

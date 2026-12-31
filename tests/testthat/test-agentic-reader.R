@@ -112,3 +112,26 @@ test_that("the reader is registered and passes its conformance check", {
   bad <- res[!is.na(res$ok) & !res$ok, , drop = FALSE]
   expect_identical(nrow(bad), 0L, label = paste(bad$rule, bad$detail, collapse = "; "))
 })
+
+test_that("a read stopped at the tool loop's own limit is refused, not a not-found", {
+  ch <- agentic_doc()
+  search <- lapply(1:20, function(i) tc(paste0("s", i), "search_document",
+                                        '{"query": "revenue"}'))
+  ans <- quiet(gr_read(ch, "What was revenue?", hr_script_client(search),
+                       gr_read_spec("agentic", max_tool_steps = 2)))
+  expect_identical(ans$notes$tool_stop, "steps")
+  expect_identical(ans$outcome, "refused")
+  expect_false(is_not_found(ans))
+  # The loop's limits on money and tokens are limits too.
+  for (stop in c("cost", "tokens")) {
+    x <- list(answer = "NOT_IN_DOCUMENT", partial = TRUE, notes = list(tool_stop = stop))
+    expect_identical(harnessr:::answer_outcome(x), "refused", label = stop)
+  }
+  # A loop that ended by itself with nothing found did read what it meant to.
+  done <- quiet(gr_read(ch, "What was revenue?", hr_script_client(c(search[1], "NOT_IN_DOCUMENT")),
+                        gr_read_spec("agentic", max_tool_steps = 5)))
+  expect_identical(done$outcome, "not_found")
+  bad <- list(answer = "NOT_IN_DOCUMENT", partial = TRUE,
+              notes = list(tool_stop = "error", error = "HTTP 500"))
+  expect_identical(harnessr:::answer_outcome(bad), "failed")
+})

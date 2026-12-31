@@ -61,7 +61,8 @@ cheaper. \code{hr_register_contrasts()} fixes a set of contrasts against an
 }
 \details{
 \strong{Registration.} A confirmatory contrast whose margin is below the design
-MDD at 80\% power after Holm over the confirmatory contrasts is refused
+MDD at 80\% power (or the design's own, when that is higher) after Holm
+over the confirmatory contrasts is refused
 with an error of class \code{hr_margin_below_mdd}: a non-inferiority claim at a
 margin finer than the design can detect says more than the items hold.
 Registering it with \code{confirmatory = FALSE} labels it exploratory instead;

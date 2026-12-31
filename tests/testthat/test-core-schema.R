@@ -287,3 +287,69 @@ test_that("the governor names the limit a whole run cannot fit", {
   tr0 <- hr_trace(governor = hr_governor(max_cost_usd = 0))
   expect_identical(chk(tr0, calls = 1, calls_max = 1, unit_usd = c(m = 1)), "zero")
 })
+
+test_that("a parameter given twice is refused", {
+  s <- hr_schema(hr_param("n", "integer", default = 3L))
+  expect_error(hr_validate(s, list(n = 5L, n = 2L)), "n", class = "gr_bad_setting")
+})
+
+test_that("an optional number with a bound stays NULL when nobody sets it", {
+  s <- hr_schema(hr_param("n", "integer", min = 1, max = 5), hr_param("x", "number", min = 0),
+                 hr_param("d", "integer", default = 3L, min = 1))
+  expect_no_warning(v <- hr_validate(s))
+  expect_identical(v, list(n = NULL, x = NULL, d = 3L))
+  expect_no_warning(v <- hr_validate(s, list(n = NULL, x = NULL)))
+  expect_null(v$n)
+  expect_null(v$x)
+  # NULL for a parameter with a default is still the default, and a value
+  # that is no number falls back to the default, here NULL.
+  expect_identical(suppressWarnings(hr_validate(s, list(d = NULL)))$d, 3L)
+  expect_warning(v <- hr_validate(s, list(n = NA)), class = "gr_bad_setting")
+  expect_null(v$n)
+  expect_identical(suppressWarnings(hr_validate(s, list(n = 9)))$n, 5L)
+})
+
+test_that("a named_map that names an entry twice is refused", {
+  s <- hr_schema(hr_param("m", "named_map", default = list()))
+  expect_error(hr_validate(s, list(m = list(x = 1, y = 2, x = 3))), "'x'", class = "gr_bad_setting")
+  expect_error(hr_validate(s, list(m = c(x = "a", x = "b"))), "'x'", class = "gr_bad_setting")
+  # Values without names repeat none.
+  expect_identical(hr_validate(s, list(m = c("a", "a")))$m, c("a", "a"))
+})
+
+test_that("a whole number past the integer range is held at the largest integer, with a warning", {
+  s <- hr_schema(hr_param("cap", "integer", default = 5L), hr_param("low", "integer"))
+  big <- .Machine$integer.max
+  expect_warning(v <- hr_validate(s, list(cap = 3e9)), "`cap` 3e\\+09 is outside .* using 2147483647",
+                 class = "hr_param_clamped")
+  expect_identical(v$cap, big)
+  expect_warning(v <- hr_validate(s, list(low = "-3e9")), class = "gr_clamped")
+  expect_identical(v$low, -big)
+  # In range, and with no number to hold, as before.
+  expect_no_warning(v <- hr_validate(s, list(cap = big, low = 2.7)))
+  expect_identical(v, list(cap = big, low = 2L))
+  expect_no_warning(v <- hr_validate(s, list(cap = Inf)))
+  expect_identical(v, list(cap = 5L, low = NULL))
+  # A tighten-only cap is refused, not left at its default in silence.
+  tight <- hr_schema(hr_param("cap", "integer", default = 5L, tighten_only = "lower"))
+  expect_error(suppressWarnings(hr_validate(tight, list(cap = 3e9), loosen = FALSE)), class = "hr_loosened")
+})
+
+test_that("a cost's sends and a parameter's evidence take each field once", {
+  expect_error(hr_cost(1, sends = list(list(tokens = 1, tokens = 900))), "'tokens'",
+               class = "gr_bad_setting")
+  expect_error(hr_param("p", "number", default = 1, help = "h",
+                        evidence = list(status = "measured", source = "a", status = "untested")),
+               "evidence", class = "gr_bad_setting")
+})
+
+test_that("a schema's tables show the default an enum was given", {
+  s <- hr_schema(hr_param("own", "enum", default = "b", choices = c("a", "b")),
+                 hr_param("first", "enum", choices = c("a", "b")),
+                 hr_param("all", "enum", default = c("a", "b"), choices = c("a", "b")))
+  expect_identical(as.data.frame(s)$default, unname(unlist(hr_validate(s))))
+  expect_identical(as.data.frame(s)$default, c("b", "a", "a"))
+  md <- strsplit(harnessr:::schema_sources_md(s), "\n")[[1]]
+  expect_match(md[1], '(default `"b"`', fixed = TRUE)
+  expect_match(md[2], '(default `"a"`', fixed = TRUE)
+})

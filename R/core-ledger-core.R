@@ -21,7 +21,7 @@
 #' [hr_trace_save()].
 #'
 #' @param run_id Optional identifier; generated when omitted.
-#' @param meta Named list of run-level metadata.
+#' @param meta Named list of run-level metadata, each name given once.
 #' @param system,owner,run_by,purpose,approved_by Who the run is for and who
 #'   ran it: the system it belongs to, the person or team accountable for that
 #'   system, the person who ran it, what it was for, and who approved it. Each
@@ -122,7 +122,8 @@
 #'   \item{`attempts`}{How many requests were sent for this one, retries
 #'     included: 0 when a cache or a recording answered it.}
 #'   \item{`started_utc`, `ended_utc`}{When the request started and ended,
-#'     ISO 8601 in UTC with a trailing `Z`.}
+#'     ISO 8601 in UTC with a trailing `Z`. A local step has `ended_utc`
+#'     alone, the time it was recorded.}
 #'   \item{`overflow`, `overflow_retry`}{Only on a request the provider
 #'     refused as longer than the model's context window: `overflow` holds
 #'     `estimate_tokens`, the local count of the prompt,
@@ -200,6 +201,10 @@ hr_trace <- function(run_id = NULL, meta = list(), system = NULL, owner = NULL, 
   if (!is.null(governor) && !inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
+  refuse_repeats(meta, "in `meta`")
+  # The version is written below. The meta of another trace, which a batch or a
+  # group starts from, has it already, and a copy of the copy would be refused.
+  if (!is.null(names(meta))) meta <- meta[!names(meta) %in% "readgpt"]
   e <- new.env(parent = emptyenv())
   e$run_id <- as_chr1(run_id %||% gr_new_id("run"))
   e$started <- Sys.time()
@@ -294,6 +299,7 @@ check_actor <- function(value, where = "hr_options(actor = )") {
                      paste(bad, collapse = ", "), paste(.gr_actor_fields, collapse = ", ")),
              class = "gr_bad_option")
   }
+  refuse_repeats(value, paste("in", where), class = "gr_bad_option")
   value <- as.list(value)
   one <- vapply(value, function(v) (is.character(v) || all(is.na(v))) && length(v) == 1L,
                 logical(1))
@@ -307,7 +313,8 @@ check_actor <- function(value, where = "hr_options(actor = )") {
 #' The options in force, as a trace records them.
 #'
 #' Header values can hold credentials (an `api-key` header is one), so only
-#' their names are kept.
+#' their names are kept. So can the address: it is kept without a user name
+#' and password, and its query as a fingerprint (stored_url()).
 #' @noRd
 config_snapshot <- function() {
   opts <- hr_options()
@@ -320,6 +327,9 @@ config_snapshot <- function() {
   if (is.function(opts[["on_overflow", exact = TRUE]])) opts["on_overflow"] <- list("<function>")
   h <- opts[["api_headers", exact = TRUE]]
   if (length(h)) opts["api_headers"] <- list(stats::setNames(rep("<set>", length(h)), names(h)))
+  if (is.character(opts[["api_base", exact = TRUE]])) {
+    opts["api_base"] <- list(stored_url(opts[["api_base", exact = TRUE]]))
+  }
   list(options = opts, r_version = R.version$version.string)
 }
 
@@ -586,9 +596,12 @@ trace_mark_recovered <- function(trace, from) {
 #' @noRd
 trace_note <- function(trace, label, detail = list()) {
   if (is.null(trace) || !inherits(trace, "gr_trace")) return(invisible(NULL))
+  # Both of one moment: local time alone says nothing of the offset, which
+  # changes during a run when the clocks do.
+  now <- Sys.time()
   step <- list(
     step = length(trace$steps) + 1L, label = as_chr1(label),
-    at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS3"),
+    at = format(now, "%Y-%m-%dT%H:%M:%OS3"), ended_utc = utc_stamp(now),
     ok = TRUE, kind = "local", detail = detail
   )
   trace_push_steps(trace, list(step))
@@ -633,14 +646,17 @@ trace_draw_scope <- function(trace) {
 #' request, a cache answered every run after the first with one reply, and
 #' hr_benchmark() refused the arm for repeating a draw. A parent with no draw
 #' index leaves the child without one, so its requests are what they were.
+#' `follow` is the trace the child will be folded into, told of it before its
+#' first request (see trace_follow()), or NULL.
 #' @noRd
-trace_inherit_draw <- function(child, parent) {
+trace_inherit_draw <- function(child, parent, follow = NULL) {
   if (!inherits(child, "gr_trace")) return(invisible(child))
   trace_writable(child)
   d <- trace_draw_index(parent)
   if (d > 0L) child$draw_index <- d
   s <- trace_draw_scope(parent)
   if (!is.null(s)) child$draw_scope <- s
+  trace_follow(follow, child)
   invisible(child)
 }
 
@@ -679,8 +695,46 @@ format_token_count <- function(x) {
 #' The whole child or none of it: an interrupt waits until it is in. A second
 #' Ctrl+C while a stopped run folded its traces left the first one's calls out,
 #' or their cost.
+#'
+#' A child trace_follow() was told of is let go of, now that its steps are the
+#' parent's.
 #' @noRd
-trace_absorb <- function(parent, child) suspendInterrupts(trace_fold(parent, child))
+trace_absorb <- function(parent, child) {
+  suspendInterrupts({
+    trace_fold(parent, child)
+    trace_unfollow(parent, child)
+  })
+}
+
+#' Tell a run that `own`, a trace of a stage's or a step's own, will be folded
+#' into `trace` later. An item of a parallel batch notes what it sends as it
+#' goes, for a batch that never returns (see worker_item()), and these are then
+#' among it. Any other run needs no such note, and nothing happens.
+#' @noRd
+trace_follow <- function(trace, own) {
+  if (!inherits(trace, "gr_trace") || !inherits(own, "gr_trace") || identical(own, trace)) return(invisible(NULL))
+  open <- trace[["open_traces", exact = TRUE]]
+  if (!is.environment(open) || !is.null(own[["open_traces", exact = TRUE]])) return(invisible(NULL))
+  own$in_flight <- trace[["in_flight", exact = TRUE]]
+  own$open_traces <- open
+  open$traces <- c(open$traces, list(own))
+  invisible(NULL)
+}
+
+#' End what trace_follow() began, by the id of the run: a trace read back from
+#' the file it was saved in stands for the one that was followed.
+#' @noRd
+trace_unfollow <- function(parent, child) {
+  if (!inherits(parent, "gr_trace") || !inherits(child, "gr_trace")) return(invisible(NULL))
+  open <- parent[["open_traces", exact = TRUE]]
+  if (!is.environment(open)) return(invisible(NULL))
+  over <- vapply(open$traces, function(t) identical(t$run_id, child$run_id), logical(1))
+  for (t in open$traces[over]) rm(list = c("in_flight", "open_traces"), envir = t)
+  open$traces <- open$traces[!over]
+  # Noted again at once, with what is now the parent's.
+  if (is.function(parent[["in_flight", exact = TRUE]])) parent$in_flight()
+  invisible(NULL)
+}
 
 #' @noRd
 trace_fold <- function(parent, child) {
@@ -690,8 +744,12 @@ trace_fold <- function(parent, child) {
   # Exact names: `$recipe` would match the `recipes` a comparison's trace keeps.
   src <- child$meta[["source", exact = TRUE]]
   rec <- as_chr1(child$meta[["recipe", exact = TRUE]], NA_character_)
+  # Each trace numbers its conversations from 1, so the child's move past the
+  # parent's: with one number for two, a report took them for one conversation.
+  talks <- if (conversation_highest(child$steps) > 0L) conversation_highest(parent$steps) else 0L
   trace_push_steps(parent, lapply(child$steps, function(st) {
     st$step <- st$step + off
+    if (talks > 0L && !is.na(talk <- conversation_step_number(st))) st$detail$conversation <- talk + talks
     # Which document and recipe a folded-in step was about, so a corpus trace
     # can still be read request by request. A step folded in twice keeps its
     # first document and its first recipe: a stage whose own meta names no
@@ -700,6 +758,7 @@ trace_fold <- function(parent, child) {
     if (!is_nonblank(as_chr1(st$recipe, NA_character_)) && is_nonblank(rec)) st$recipe <- rec
     st
   }))
+  effort_fold(parent, child)
   parent$calls <- parent$calls + child$calls
   parent$cached <- (parent$cached %||% 0L) + (child$cached %||% 0L)
   parent$tokens_in <- token_count_add(parent$tokens_in, child$tokens_in)
@@ -819,13 +878,13 @@ as_parent_trace <- function(trace, arg = "trace") {
 #'   it is above 0.
 #'
 #'   `elapsed_s` is the time from the run's start (`trace$started`) to the end
-#'   of its last step: a request's `ended_utc`, or the `at` time of a local
-#'   step. `at` is local time with no offset, so it is placed using the offset
+#'   of its last step, its `ended_utc`. A local step saved by an earlier
+#'   version has only `at`, local time with no offset, placed using the offset
 #'   the trace's requests show (their `at` beside their `ended_utc`), or the
 #'   `utc_offset` the trace recorded when it holds no request. It is read from
 #'   the steps, so a summary taken an hour after the run, or of a trace saved
 #'   with [saveRDS()] and read back in another time zone, gives the same
-#'   figure. A trace with local steps, no request and no `utc_offset` (one
+#'   figure. A trace with such local steps, no request and no `utc_offset` (one
 #'   made by harnessr 0.7.0) cannot place them: its `elapsed_s` is then
 #'   `request_s + local_s`. A trace with no steps gives 0.
 #'
@@ -886,11 +945,11 @@ hr_trace_summary <- function(trace) {
   )
 }
 
-#' When a step ended: its `ended_utc`, or for a step without one (a local
-#' step, or one written before the field existed) its `at`. `at` is the
-#' recording session's local time with no offset; `offset` is that session's
-#' offset from UTC in seconds, read by at_offset(), or NA to read `at` in this
-#' session's time zone. NA when neither field can be read.
+#' When a step ended: its `ended_utc`, or its `at` for a step written before
+#' its kind had that field (local steps got it later than requests). `at` is
+#' the recording session's local time with no offset; `offset` is that
+#' session's offset from UTC in seconds, read by at_offset(), or NA to read
+#' `at` in this session's time zone. NA when neither field can be read.
 #' @noRd
 step_end_time <- function(st, offset = NA_real_) {
   if (!is.list(st)) return(NA_real_)
@@ -913,8 +972,8 @@ parse_utc_stamp <- function(x) {
 }
 
 #' The offset from UTC, in seconds, of the session that recorded a trace's
-#' steps. A request step holds both `at`, local time taken as it was
-#' recorded, and `ended_utc`, taken just before; their smallest difference,
+#' steps. A step holds both `at`, local time taken as it was recorded, and
+#' `ended_utc`, taken just before or with it; their smallest difference,
 #' rounded to a quarter hour, is the offset. NA when no step holds both;
 #' trace_time_parts() then uses the offset hr_trace() recorded.
 #' @noRd
@@ -957,11 +1016,11 @@ step_seconds <- function(st) {
 #' summary taken later, or of a trace read back from a file, gives the same
 #' figures. An empty trace has taken no time: every part is 0.
 #'
-#' A local step's `at` has no offset. It is placed by the offset the trace's
-#' requests show, else by the one hr_trace() recorded. A trace with neither
-#' (one made before the field existed) cannot place it: read in another time
-#' zone it would land hours early or late, so `elapsed` is then the measured
-#' parts, as when no end can be read.
+#' A local step without `ended_utc` has only `at`, which has no offset. It is
+#' placed by the offset the trace's requests show, else by the one hr_trace()
+#' recorded. A trace with neither (one made before the field existed) cannot
+#' place it: read in another time zone it would land hours early or late, so
+#' `elapsed` is then the measured parts, as when no end can be read.
 #' @noRd
 trace_time_parts <- function(trace) {
   steps <- Filter(is.list, trace$steps)

@@ -97,7 +97,8 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
     if (any(left)) {
       add("  not screened", sum(left), sprintf(
         "the stopping rule held first (recall target %s, alpha %s); studies may be among them",
-        format(screening$stopping$target), format(screening$stopping$alpha)))
+        doc_plain_numbers(format(screening$stopping$target)),
+        doc_plain_numbers(format(screening$stopping$alpha))))
       none <- none & !left
     }
     calls <- screening$summary$calls
@@ -189,8 +190,11 @@ gr_flow <- function(screening = NULL, extraction = NULL, records = NULL, claims 
                                                          fixed = TRUE))),
         paste0("cited a study not in the table, or one not shown to the batch; the claim ",
                "stays if others remain"))
-    add("moderators cleared", sum(why == "moderator is not a column in the table"),
-        "named a column the table does not have; the claim is kept without it")
+    add("moderators cleared", sum(why %in% c(
+      "moderator is not a column in the table",
+      "moderator does not separate the supporting from the contradicting studies")),
+      paste0("named a column the table does not have, or one that does not separate the ",
+             "supporting from the contradicting studies; the claim is kept without it"))
   }
   if (!length(rows)) {
     return(data.frame(stage = character(0), n = integer(0), note = character(0),

@@ -38,7 +38,8 @@ limit_note <- function(ans) {
   calls <- n[["call_cap_reached", exact = TRUE]]
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
   if (!is.null(cost)) {
-    return(list(limit = sprintf("$%s spending limit", format(cost, scientific = FALSE)),
+    return(list(limit = sprintf("$%s spending limit",
+                                doc_plain_numbers(format(cost, scientific = FALSE))),
                 fix = "raise hr_options(max_cost_usd =)"))
   }
   if (!is.null(calls)) {
@@ -176,8 +177,9 @@ corpus_models_have <- function(models) {
 #'   the session's time zone. For older entries, local text and Markdown
 #'   are checked for embedded NULs before reuse. Affected files go through
 #'   ingestion again, as do older entries for compressed UTF-16 or UTF-32
-#'   files. The code of a cleaner, extractor, segmenter, reader or embedder you
-#'   registered counts too, so documents are read again once you correct it.
+#'   files. The code of a cleaner, extractor, segmenter, reader, embedder or
+#'   tokenizer you registered counts too, so documents are read again once you
+#'   correct it.
 #'   For a web address, every extractor you registered counts, unless the
 #'   recipe names one. Values such a function captures and helpers it calls
 #'   are not seen: after changing one, use a new store. A result that cannot
@@ -325,8 +327,8 @@ corpus_models_have <- function(models) {
 #' The same paper reaches you from three databases under three filenames. Each
 #' source is extracted and cleaned, and a document whose cleaned text (and set
 #' of unread pages) is identical to one already read this run is not read
-#' again: its row is filled in from the first copy, except for `warnings`,
-#' which are its own; `status` is `"duplicate"` and `duplicate_of`
+#' again: its row is filled in from the first copy, except for `warnings`
+#' and what it cost, which are its own; `status` is `"duplicate"` and `duplicate_of`
 #' names the row it repeats. Each run decides this afresh, for a restored
 #' row too: a copy whose first copy is not in this run is the first copy
 #' now. Nothing is dropped (every source you passed still
@@ -487,7 +489,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
                                 documents = length(sources)),
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
-  trace_inherit_draw(trace, parent)
+  trace_inherit_draw(trace, parent, follow = parent)
   # on.exit, not a line at the end: a run that aborts part-way (a cost cap, an
   # unreadable file under on_error = "stop") has still spent whatever it spent,
   # and a parent that loses it reports a review as cheaper than it was.
@@ -574,11 +576,16 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   # that ends before it takes them has paid for them all the same.
   ahead <- list()
   ahead_from <- 1L
-  after_loss <- FALSE
+  uncounted <- FALSE
   if (concurrent > 1L) {
     on.exit(for (a in ahead) if (a$trace$calls > 0L) trace_absorb(trace, a$trace),
             add = TRUE, after = FALSE)
   }
+  # The error of a document that stops the run (`on_error = "stop"`), kept while
+  # answers of its group wait: they are paid for, so the loop takes and saves
+  # them first, reads nothing more, and then raises it.
+  held <- NULL
+  answers_wait <- function() any(vapply(ahead, function(a) !is.null(a$answer), logical(1)))
   # Quietly: the loop restores it again in its turn, and warns then.
   in_store <- function(j) {
     if (!is.null(store)) {
@@ -588,6 +595,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   }
 
   for (i in seq_along(sources)) {
+    if (!is.null(held) && !answers_wait()) stop(held)
     src <- sources[[i]]
     lab <- labels[[i]]
 
@@ -737,9 +745,15 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       if (!is.null(got$lost)) {
         # A worker that was killed may be killed again, for the same reason.
         concurrent <- 1L
-        after_loss <- TRUE
-        spent <- spent + got$lost$usd
-        spent_priced <- spent_priced + got$lost$priced
+      }
+      # Paid for with no document's row to carry it.
+      for (cost in c(got$failed, if (!is.null(got$lost)) list(got$lost))) {
+        uncounted <- TRUE
+        spent <- spent + cost$usd
+        spent_priced <- spent_priced + cost$priced
+        replayed <- replayed + cost$replayed
+        unpriced_chat <- union(unpriced_chat, cost$unpriced)
+        unpriced_embed <- setdiff(union(unpriced_embed, cost$unpriced_embed), unpriced_chat)
       }
       ahead_from <- got$upto + 1L
       pre <- ahead[[as.character(i)]]
@@ -766,14 +780,16 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Prepared with a group and left out of it, this document is still held to
     # what the group has since spent.
     if (!is.null(pre) && !answered) sub$governor <- fork_governor(trace)
-    # Answers of a group still wait, so this document was passed over as a copy
-    # of one whose read then failed, or failed to ingest. What they cost is not
-    # on the run's trace yet, and it counts against every limit all the same.
+    # Others of a group still wait: this document was passed over as a copy of
+    # one whose read then failed, could not be prepared, or is in a group that
+    # was not sent. What they cost is not on the run's trace yet, and it counts
+    # against every limit all the same.
     waiting <- if (answered) c(calls = 0, usd = 0) else ahead_cost(ahead)
     if (waiting[["calls"]] > 0) sub$governor <- ahead_governor(trace, ahead)
-    # Nor were the ceilings above checked with a group's lost requests counted.
-    recheck <- waiting[["calls"]] > 0 || after_loss
-    after_loss <- FALSE
+    # Nor were the ceilings above checked with what a group just lost, or paid
+    # for documents it could not prepare, counted.
+    recheck <- waiting[["calls"]] > 0 || (uncounted && !answered)
+    uncounted <- FALSE
     # What the run spent before this document, so the progress line gives the
     # run's total and not this document's. NA when that is unknown.
     sub$spent_before <- spent
@@ -833,7 +849,11 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       # Not this document's failure: every document after it would fail the
       # same way, so the run stops here rather than recording each one.
       if (inherits(e, "gr_auth_error")) stop(e)
-      if (identical(on_error, "stop")) stop(e)
+      if (identical(on_error, "stop")) {
+        if (is.null(held) && !answers_wait()) stop(e)
+        if (is.null(held)) held <<- e
+        return(e)
+      }
       gr_warn(sprintf("Document '%s' failed: %s", lab, conditionMessage(e)),
               class = "gr_document_failed")
       e
@@ -850,6 +870,10 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # price precisely so that a total cannot quietly omit it; dropping the NA here
     # turned "we do not know what this cost" into "$0.0000", which then made
     # `max_total_usd` unenforceable while the run reported itself free.
+    if (!is.null(held)) {
+      stopped <- TRUE
+      stopped_why <- "the run stopped at a document that failed"
+    }
     doc_cost <- corpus_cost(sub)
     cost <- doc_cost$usd
     spent <- spent + cost
@@ -893,6 +917,9 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       r$warnings <- corpus_warnings(out$warnings)
       r[c("calls", "cached", "tokens_in", "tokens_out")] <- 0L
       r$cost_usd <- cost
+      # Where its own cost's prices came from: NA when it made no request.
+      r[c("priced", "as_of", "certain")] <-
+        cost_prices(hr_trace_cost(sub))[c("priced", "as_of", "certain")]
       r$seconds <- secs
       # Its own file's check, not the first copy's.
       rows[[i]] <- r
@@ -982,7 +1009,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
     # Not while a group already read is still being taken in: those documents
     # are not skipped, and the count of those that are would be wrong.
     unread <- vapply(ahead, function(a) is.null(a$answer), logical(1))
-    if (enforced && all(unread) && spent_priced + replayed >= max_total_usd) {
+    if (is.null(held) && enforced && all(unread) && spent_priced + replayed >= max_total_usd) {
       stopped <- TRUE
       if (i < length(sources)) {
         # On the run's trace, as a limit that stops a read is on the read's: a
@@ -1002,6 +1029,8 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
       }
     }
   }
+
+  if (!is.null(held)) stop(held)
 
   # Every row has the column, so they bind: a skipped row and a failed one
   # say NA, and so does a restored one whose stored check was not made
@@ -1111,7 +1140,7 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
   # keyed by the address itself (corpus_key()), not by this.
   if (is_url(source)) return(sub("^https?://", "", url_shown(trimws(source)), ignore.case = TRUE))
   if (grepl("\n", source, fixed = TRUE)) return(inline)
-  if (nchar(source, type = "bytes") >= 1000L) return(inline)
+  if (nchar(source, type = "bytes") >= .gr_path_bytes) return(inline)
   if (file.exists(source)) {
     # Keep the folder a file came from. `basename()` turned 2019/report.txt and
     # 2020/report.txt into one name, and make.unique() then separated them as
@@ -1124,6 +1153,8 @@ corpus_label <- function(source, inline = "<inline text>", root = NULL) {
     }
     return(basename(source))
   }
+  # Text this long that names no file is text, not a path gone missing.
+  if (nchar(source, type = "bytes") >= 1000L) return(inline)
   looks_like_path <- grepl("[/\\\\]", source) || nzchar(tools::file_ext(source))
   if (looks_like_path) basename(source) else inline
 }
@@ -1260,14 +1291,14 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
   if (is.character(sources) && length(sources) == 1L && !is.na(sources) &&
       dir.exists(sources)) {
     ext <- known_extensions()
-    files <- list.files(sources, full.names = TRUE, recursive = recursive, no.. = TRUE)
+    files <- doc_list_files(sources, full.names = TRUE, recursive = recursive, no.. = TRUE)
     files <- files[!dir.exists(files)]
     keep <- tolower(tools::file_ext(files)) %in% ext
     skipped <- corpus_sort_paths(files[!keep])
     # Files sitting further down that a non-recursive scan never looked at. The
     # single most likely reason a directory looks empty.
     below <- if (recursive) character(0) else {
-      deep <- list.files(sources, full.names = TRUE, recursive = TRUE, no.. = TRUE)
+      deep <- doc_list_files(sources, full.names = TRUE, recursive = TRUE, no.. = TRUE)
       deep <- deep[!dir.exists(deep)]
       deep <- setdiff(deep, files)
       corpus_sort_paths(deep[tolower(tools::file_ext(deep)) %in% ext])
@@ -1348,8 +1379,8 @@ corpus_row <- function(document, status, answer = NULL, trace = NULL, error = NA
     chunks_used = if (is.null(answer)) NA_integer_ else length(answer$chunks_used),
     calls       = if (is.null(s)) NA_integer_ else as.integer(s$calls),
     cached      = if (is.null(s)) NA_integer_ else as.integer(s$cached),
-    tokens_in   = if (is.null(s)) NA_integer_ else as.integer(s$tokens_in),
-    tokens_out  = if (is.null(s)) NA_integer_ else as.integer(s$tokens_out),
+    tokens_in   = if (is.null(s)) NA_integer_ else doc_token_count(s$tokens_in),
+    tokens_out  = if (is.null(s)) NA_integer_ else doc_token_count(s$tokens_out),
     cost_usd    = as.numeric(cost),
     seconds     = as.numeric(seconds),
     status      = as_chr1(status),

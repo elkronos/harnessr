@@ -297,3 +297,50 @@ test_that("a recipe on an unpriced model under a spending limit is not known, no
   expect_identical(cmp$summary$correct, NA)
   expect_false(is.null(cmp$answers$stuffed$notes$cost_cap_reached))
 })
+
+test_that("as_json() tells an infinite cost per right answer from an unknown one", {
+  cl <- priced_mock()
+  json_cost <- function(correct) {
+    cmp <- quiet(gr_compare(cost_doc(), "What was revenue?", two_readers(), client = cl,
+                            model = "cmp-priced", correct = correct))
+    rows <- jsonlite::fromJSON(as_json(cmp), simplifyVector = FALSE)$summary
+    list(r = cmp$summary$usd_per_correct, json = lapply(rows, function(row) row$usd_per_correct))
+  }
+  wrong <- json_cost("99 million")
+  expect_identical(wrong$r, c(Inf, Inf))
+  expect_identical(wrong$json, list("Inf", "Inf"))
+  right <- json_cost("45.2 million")
+  expect_equal(unlist(right$json), right$r)
+  unknown <- json_cost(function(a) NA)
+  expect_identical(unknown$r, c(NA_real_, NA_real_))
+  expect_identical(unknown$json, list(NULL, NULL))
+})
+
+test_that("a recipe whose own ingestion fails is one failed row wherever it stands", {
+  cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
+  ok <- two_readers()$stuffed
+  bad <- ok
+  bad$name <- "bad"
+  bad$ingest$clean <- "nosuch"
+  for (recs in list(list(ok, bad), list(bad, ok))) {
+    said <- character(0)
+    cmp <- withCallingHandlers(
+      suppressMessages(gr_compare(cost_doc(), "What was revenue?", recs, client = cl)),
+      warning = function(w) {
+        said <<- c(said, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      })
+    expect_length(grep("Recipe 'bad' failed", said, fixed = TRUE), 1L)
+    s <- cmp$summary
+    expect_identical(s$recipe, vapply(recs, function(r) r$name, ""))
+    expect_identical(is.na(s$error), s$recipe == "stuffed")
+    expect_false(is.null(cmp$document$source))
+  }
+  # Stopped at once: on request, when every recipe fails so, and for a file
+  # that is not there.
+  expect_error(quiet(gr_compare(cost_doc(), "What was revenue?", list(bad, ok), client = cl,
+                                on_error = "stop")), "nosuch")
+  expect_error(quiet(gr_compare(cost_doc(), "What was revenue?", list(bad), client = cl)), "nosuch")
+  expect_error(quiet(gr_compare(file.path(tempdir(), "no-such-file.txt"), "What was revenue?",
+                                list(ok, bad), client = cl)), class = "gr_file_not_found")
+})

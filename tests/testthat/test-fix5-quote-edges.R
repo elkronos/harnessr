@@ -88,3 +88,59 @@ test_that("every place is found, overlapping ones too", {
   expect_length(ns$find_all(chars("a"), character(0)), 0L)
   expect_identical(ns$find_all(chars("\u00e9b"), chars("a\u00e9b\u00e9")), 2L)
 })
+
+test_that("a number is not cut at an apostrophe or a no-break space between its thousands", {
+  nn <- "\u202f"; nb <- "\u00a0"
+  quote_table(list(
+    c("200 000 units", paste0("We sold 1", nn, "200", nn, "000 units.")),
+    c("200 000 units", paste0("We sold 1", nb, "200", nb, "000 units.")),
+    c("sold 1 200", paste0("We sold 1", nn, "200", nn, "000 units.")),
+    c("200'000 units", "We sold 1'200'000 units."),
+    c("200'000 units", "We sold 1\u2019200\u2019000 units."),
+    c("'000 units", "We sold 200'000 units."),
+    c("sold 1'200", "We sold 1'200'000 units.")), "failed")
+  quote_table(list(
+    c("1 200 000 units", paste0("We sold  1", nn, "200", nn, "000 units.")),
+    c("1'200'000 units", "We sold 1'200'000 units."),
+    # Two spaces, one of them plain, part two numbers.
+    c("200 units", paste0("In class 1", nb, " 200 units.")),
+    c("200 units", paste0(nb, " In class 1", nb, nb, "200 units.")),
+    # A plain space, a year and a height are no groups of digits.
+    c("200 000 units", "in 2020 200 000 units"),
+    c("200 units", paste0("in 2020", nb, "200 units")),
+    c("10 tall", "He is 5'10 tall."),
+    c("5 000", paste0("a", nb, "5", nb, "000 b"))), "passed")
+})
+
+test_that("a missing source is an error, not a passage that reads NA", {
+  for (m in c("words", "exact")) {
+    got <- hr_verify("quote", list(quote = "NA", source = NA_character_), ctx = list(match = m))
+    expect_identical(got$status, "error")
+    got <- hr_verify("quote", list(quote = "NA", source = c("One.", NA)), ctx = list(match = m))
+    expect_identical(got$status, "failed")
+  }
+  expect_identical(hr_verify("quote", list(quote = "One.", source = c("One.", NA)))$status, "passed")
+  # An empty source is as it was.
+  expect_identical(hr_verify("quote", list(quote = "One.", source = ""))$status, "failed")
+  expect_identical(hr_verify("quote", list(quote = "One.", source = character(0)))$status, "failed")
+})
+
+test_that("a quote is not cut out of a contraction or an accented letter", {
+  acute <- "\u0301"
+  quote_table(list(
+    c("the supplier can", "The supplier can't deliver before May."),
+    c("the supplier can", "The supplier can\u2019t deliver before May."),
+    c("the supplier can.", "The supplier can't."),
+    c("cafe", paste0("The cafe", acute, " is open.")),
+    c("the caf", paste0("The cafe", acute, " is open.")),
+    c("s open", paste0("It i", acute, "s open."))), "failed")
+  quote_table(list(
+    c("the supplier can't", "The supplier can't deliver before May."),
+    c("the supplier can", "'The supplier can' is what it said."),
+    c("the company", "The company's costs rose."),
+    c("the company", "The company\u2019s costs rose."),
+    c("eau", "Il boit de l'eau."),
+    c(paste0("cafe", acute), paste0("The cafe", acute, " is open.")),
+    # The mark after a tick belongs to the tick.
+    c("done", "\u2714\ufe0fDone")), "passed")
+})

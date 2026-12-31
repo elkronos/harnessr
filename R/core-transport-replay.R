@@ -22,15 +22,16 @@
 
 #' Save a trace to a file
 #'
-#' Writes the trace as JSON, in the form [as_json()] produces, plus two
+#' Writes the trace as JSON, in the form [as_json()] produces, plus three
 #' top-level fields [as_json()] leaves out. `utc_offset` is the recording
 #' session's offset from UTC in seconds, which places a local step's `at` time
 #' when the file is read back in another time zone (see [hr_trace_read()]).
 #' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
 #' request on the trace, is the policy's state at the end of the run, from
-#' which [hr_effort_log()] lists the raises of a trace read back. The file
-#' holds everything [hr_replay_client()] needs, so save a trace to take a run
-#' out of the session that recorded it.
+#' which [hr_effort_log()] lists the raises of a trace read back.
+#' `effort_folded`, written only when there are any, holds the raises of the
+#' traces folded into this one. The file holds everything [hr_replay_client()]
+#' needs, so save a trace to take a run out of the session that recorded it.
 #'
 #' `hr_trace_save()` writes the JSON to a temporary file in the same directory
 #' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an
@@ -42,13 +43,15 @@
 #'
 #' With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 #' (an API key echoed in an error, a token in a prompt) are replaced with
-#' `<masked>`, and a top-level field `masked` says how many. The trace in
+#' `<masked>`, those that are the name of a list element, a row name or a
+#' factor level included, and a top-level field `masked` says how many. The trace in
 #' your session is left as it was, and each step's `replay_key` was taken
 #' from the prompt as it was sent, so a replay of the file still finds its
 #' replies. [hr_options()] lists the shapes masked.
 #'
 #' A trace read back with [hr_trace_read()] can be saved again, to mask a copy
-#' for example. The copy keeps the run's `run_id`.
+#' for example. The copy keeps the run's `run_id`, and its `masked` counts the
+#' strings masked in the file it was read from as well.
 #'
 #' @param trace A `gr_trace`.
 #' @param path Destination file.
@@ -73,10 +76,11 @@ hr_trace_save <- function(trace, path) {
   if (isTRUE(hr_options("mask_secrets"))) {
     # Masked in the copy written, never in the trace: the steps' replay keys
     # were taken from the prompts as they were sent.
-    m <- mask_secrets_walk(out)
-    out <- m$value
-    out$masked <- m$n
+    out <- trace_save_mask(out)
   }
+  # A trace read back from a masked file still holds what was masked then.
+  before <- as_int1(trace$masked_at_save, NA_integer_)
+  if (!is.na(before)) out$masked <- before + (out[["masked", exact = TRUE]] %||% 0L)
   write_text_atomic(as.character(as_json.default(out, pretty = TRUE)), path)
   invisible(path)
 }
@@ -97,6 +101,19 @@ trace_save_list <- function(trace) {
   if (!is.na(off)) out$utc_offset <- off
   effort <- effort_state_list(trace)
   if (!is.null(effort)) out$effort_state <- effort
+  folded <- get0("effort_folded", envir = trace, inherits = FALSE)
+  if (length(folded)) out$effort_folded <- folded
+  out
+}
+
+#' The list of trace_save_list() masked, with `masked`, how many strings were.
+#' A trace or an answer inside it is first made the plain list as_json()
+#' writes for it: the walk does not look into an environment.
+#' @noRd
+trace_save_mask <- function(out) {
+  m <- mask_secrets_walk(json_ready(out, digits = NA))
+  out <- m$value
+  out$masked <- m$n
   out
 }
 
@@ -104,7 +121,8 @@ trace_save_list <- function(trace) {
 #' a rename, so `path` holds either its old content or all of the new. The
 #' temporary name follows the cache's (`<path>.tmp-<pid>`). A `path` that is a
 #' symbolic link is followed: the link stays, and the file it points to gets
-#' the new content. A file already there keeps its permissions. A failure, an
+#' the new content. A file already there keeps its permissions, and the
+#' temporary file is the owner's alone while it is written. A failure, an
 #' interrupt included, removes the temporary file; a failure raises
 #' `hr_trace_unsaved` with the reason the system gave.
 #' @noRd
@@ -112,10 +130,21 @@ write_text_atomic <- function(text, path) {
   target <- link_target(path)
   tmp <- paste0(target, ".tmp-", Sys.getpid())
   done <- FALSE
-  on.exit(if (!done && file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, expand = FALSE), add = TRUE)
+  # By force: Windows removes no read-only file without it.
+  clear <- function() {
+    if (file.exists(tmp) && !dir.exists(tmp)) unlink(tmp, force = TRUE, expand = FALSE)
+  }
+  on.exit(if (!done) clear(), add = TRUE)
   mode <- if (file.exists(target) && !dir.exists(target)) file.mode(target) else NA
   cause <- NULL
   ok <- tryCatch({
+    if (!is.na(mode)) {
+      # Closed to others while still empty: a session killed during the write
+      # would leave the text of a private file readable.
+      clear()
+      file.create(tmp)
+      Sys.chmod(tmp, "0600", use_umask = FALSE)
+    }
     write_lines_raw(text, tmp)
     if (!is.na(mode)) Sys.chmod(tmp, mode, use_umask = FALSE)
     file.rename(tmp, target)

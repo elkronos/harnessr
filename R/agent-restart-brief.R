@@ -25,7 +25,8 @@
 #' @noRd
 .ag_brief_constraints_opening <- "Constraints that still hold:"
 
-#' Cut a text to its head and tail when it holds more than `cap` tokens.
+#' Cut a text to its head and tail when it holds more than `cap` tokens. Whole
+#' lines are kept; a first or last line too long for its half is cut itself.
 #' @noRd
 ag_brief_cap <- function(text, cap = .ag_brief_test_tokens) {
   if (!nzchar(text) || sum(hr_count_tokens(text)) <= cap) return(text)
@@ -36,10 +37,31 @@ ag_brief_cap <- function(text, cap = .ag_brief_test_tokens) {
   head_n <- max(0L, sum(cumsum(tok) <= half))
   tail_n <- max(0L, sum(cumsum(rev(tok)) <= half))
   if (head_n + tail_n >= length(lines)) return(text)
-  paste(c(lines[seq_len(head_n)],
-          sprintf("[... %d lines left out ...]", length(lines) - head_n - tail_n),
-          if (tail_n) lines[seq.int(length(lines) - tail_n + 1L, length(lines))]),
-        collapse = "\n")
+  n <- length(lines)
+  mark <- "[... line cut ...]"
+  room <- half - sum(hr_count_tokens(paste0(" ", mark, "\n")))
+  head <- if (head_n) lines[seq_len(head_n)] else paste(ag_brief_fit(lines[1L], room), mark)
+  tail <- if (tail_n) lines[seq.int(n - tail_n + 1L, n)] else ag_brief_fit(lines[n], room, end = TRUE)
+  # One line: both ends are of it, with one mark between them.
+  if (n == 1L) return(paste(head, tail))
+  if (!tail_n) tail <- paste(mark, tail)
+  left <- n - max(head_n, 1L) - max(tail_n, 1L)
+  paste(c(head, if (left > 0L) sprintf("[... %d lines left out ...]", left), tail), collapse = "\n")
+}
+
+#' The longest start of a line that counts at most `room` tokens, or with
+#' `end` its longest end, cut between characters.
+#' @noRd
+ag_brief_fit <- function(line, room, end = FALSE) {
+  total <- nchar(line)
+  part <- function(k) if (end) substr(line, total - k + 1L, total) else substr(line, 1L, k)
+  lo <- 0L
+  hi <- total
+  while (hi - lo > 1L) {
+    mid <- (lo + hi) %/% 2L
+    if (sum(hr_count_tokens(part(mid))) <= room) lo <- mid else hi <- mid
+  }
+  part(lo)
 }
 
 #' Paths a shell command plainly writes: the targets of `>`, `>>`, `>|` and
@@ -125,13 +147,17 @@ ag_brief_unquote <- function(x) {
 #' @noRd
 ag_brief_diff_files <- function(diff) {
   if (!length(diff) || !nzchar(paste(diff, collapse = ""))) return(character(0))
-  lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  heads <- substring(lines[startsWith(lines, "diff --git ")], 12L)
+  # Split as bytes: a changed file need not be UTF-8. Only the headers are
+  # read as text, so only they are labelled, with any other byte replaced.
+  lines <- strsplit(paste(diff, collapse = "\n"), "\n", fixed = TRUE, useBytes = TRUE)[[1]]
+  heads <- grep("^diff --git ", lines, value = TRUE, useBytes = TRUE)
+  Encoding(heads) <- "UTF-8"
+  heads <- substring(vapply(heads, ag_valid_utf8, character(1), USE.NAMES = FALSE), 12L)
   quoted <- "\"(?:[^\"\\\\]|\\\\.)*\""
   one <- function(h) {
     # The new name is the second of the two; either may be in quotes.
     m <- regmatches(h, regexpr(paste0(quoted, "$"), h, perl = TRUE))
-    if (length(m)) return(sub("^b/", "", ag_brief_unquote(m)))
+    if (length(m)) return(sub("^b/", "", ag_valid_utf8(ag_brief_unquote(m))))
     if (startsWith(h, "\"")) return(sub("^b/", "", sub(paste0("^", quoted, " "), "", h, perl = TRUE)))
     # `a/x b/x`: when both names are the same, the name is half the text,
     # whatever it holds; else it follows the last ` b/`.
@@ -293,12 +319,20 @@ ag_brief_tried_state <- function(rounds, steps) {
   }, ""), ag_brief_tried(steps))
 }
 
-#' Open questions: question events with no answer.
+#' Open questions: those the run stopped with, from its guard event. An older
+#' trace's event does not hold them: they are in the reply before it.
 #' @noRd
 ag_brief_questions <- function(steps) {
-  q <- Filter(function(s) identical(as.character(s$label %ag||% ""), "event.question") &&
-                is.null(s$detail$answer), steps)
-  vapply(q, function(s) as.character(s$detail$text %ag||% ""), character(1))
+  out <- character(0)
+  reply <- ""
+  for (s in steps) {
+    if (is.null(s$kind) && ag_is_string(s$response)) reply <- s$response
+    if (!identical(as.character(s$label %ag||% ""), "event.guard") ||
+        !identical(as.character(s$detail$guard %ag||% ""), "questions")) next
+    q <- as.character(unlist(s$detail$questions))
+    out <- c(out, if (length(q)) q else ag_reply_section(reply, "Questions"))
+  }
+  out
 }
 
 #' The brief, from its parts, in its fixed order.
@@ -342,8 +376,11 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
   diff <- if (is.function(ctx$sandbox$diff)) tryCatch(ctx$sandbox$diff(), error = function(e) NULL)
   # Work the run was given to start from is not what an attempt changed.
   if (undone && ag_is_patch(diff) && ag_is_patch(ctx$sandbox$start)) {
-    parts <- function(d) strsplit(d, "\n(?=diff --git )", perl = TRUE, useBytes = TRUE)[[1L]]
-    diff <- paste(setdiff(trimws(parts(diff), "right"), trimws(parts(ctx$sandbox$start), "right")), collapse = "\n")
+    parts <- function(d) {
+      p <- strsplit(d, "\n(?=diff --git )", perl = TRUE, useBytes = TRUE)[[1L]]
+      sub("[ \t\r\n]+$", "", p, useBytes = TRUE)
+    }
+    diff <- paste(setdiff(parts(diff), parts(ctx$sandbox$start)), collapse = "\n")
   }
   files <- if (!is.null(diff)) ag_brief_diff_files(diff) else ag_brief_trace_files(steps)
   constraints <- as.character(unclass(ctx$constraints %ag||% character(0)))
@@ -372,7 +409,8 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
 #'     a workspace.}
 #'   \item{Last visible test result}{The last test output the model was
 #'     shown, from a `run_tests` call or the gate, cut to its head and tail
-#'     past 1,500 tokens. Hidden test output is never read; with none
+#'     past 1,500 tokens, where a line too long for its part is cut too.
+#'     Hidden test output is never read; with none
 #'     visible the section says "No test output is available."}
 #'   \item{What was tried}{One line per test round: its round, outcome and
 #'     the visible tests that failed, or that the tests passed and the
@@ -412,18 +450,20 @@ ag_restart_brief_from_trace <- function(trace, workspace = NULL, constraints = N
     ag_abort("`constraints` must be a character vector, or NULL.", "gr_bad_setting")
   }
   steps <- Filter(is.list, trace$steps %ag||% list())
-  reqs <- Filter(function(s) is.list(s$prompt) && length(s$prompt) && is.null(s$kind), steps)
+  # The agent's own: a reviewer's or a summariser's request is on the trace too.
+  reqs <- steps[ag_diag_own_requests(steps) & vapply(steps, ag_mine_is_request, NA)]
   first <- if (length(reqs)) reqs[[1]]$prompt else list()
   users <- Filter(function(m) identical(m$role, "user"), first)
   task <- if (length(users)) as.character(users[[1]]$content) else ""
   last <- if (length(reqs)) reqs[[length(reqs)]]$prompt else list()
   if (is.null(constraints)) {
+    opening <- paste0(.ag_brief_constraints_opening, "\n- ")
     restated <- Filter(function(m) identical(m$role, "user") &&
-                         startsWith(as.character(m$content %ag||% ""),
-                                    .ag_brief_constraints_opening), last)
+                         startsWith(as.character(m$content %ag||% ""), opening), last)
+    # The list as the model was shown it, whole: a constraint may have several
+    # lines, some of them items, so where each ends is not known.
     constraints <- if (length(restated)) {
-      l <- strsplit(as.character(restated[[length(restated)]]$content), "\n", fixed = TRUE)[[1]]
-      sub("^- ", "", l[startsWith(l, "- ")])
+      substring(as.character(restated[[length(restated)]]$content), nchar(opening) + 1L)
     } else character(0)
   }
   files <- if (!is.null(workspace)) ag_brief_workspace_files(workspace) else NULL

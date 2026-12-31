@@ -67,8 +67,9 @@ no new requests. A limit the file holds as \code{null} (no limit, or \code{Inf})
 
 The state of an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy, which \code{\link[=hr_trace_save]{hr_trace_save()}}
 writes as \code{effort_state} when a policy sent a request on the trace, is
-read back too, so \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of the run. A file
-without it, from a run with no policy or from an older harnessr, gives an
+read back too, and so are the raises of traces folded into it
+(\code{effort_folded}), so \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of the run. A file
+without them, from a run with no policy or from an older harnessr, gives an
 empty log.
 }
 
@@ -91,8 +92,8 @@ request as it was sent (\code{params_sent}), and \code{"requested"} when some
 step holds only what the call asked for.}
 \item{\code{tz}}{How local step times are placed: \code{"saved"} when the file
 holds \code{utc_offset}, \code{"inferred"} when the offset is read from the
-timed requests, and \code{"unknown"} when neither is there. Then local steps
-cannot be placed in time, and \code{elapsed_s} in \code{\link[=hr_trace_summary]{hr_trace_summary()}} is the
+steps that hold their time in UTC, and \code{"unknown"} when neither is
+there. Then local steps cannot be placed in time, and \code{elapsed_s} in \code{\link[=hr_trace_summary]{hr_trace_summary()}} is the
 measured parts, which can differ from what the live trace showed.}
 }
 }

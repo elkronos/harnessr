@@ -83,7 +83,8 @@
 #' @param max_sections Upper bound on sections, before the closing one: one
 #'   number, at least 1.
 #' @param closing The heading of the closing section, which receives gap claims
-#'   and anything unplaced. `NULL` for no closing section.
+#'   and anything unplaced, with outer spaces and leading `#` marks taken off
+#'   as for the other headings. `NULL` for no closing section.
 #' @param trace An [hr_trace()] to add this stage's calls to, or `NULL`. The
 #'   calls are recorded on a trace of the stage's own, attached as
 #'   `attr(, "trace")`, and folded into `trace` when the stage ends. The trace
@@ -210,21 +211,24 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
                                 claims = nrow(cw)),
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
-  trace_inherit_draw(trace, parent)
+  trace_inherit_draw(trace, parent, follow = parent)
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
 
   # Labelled, so that a claim edited by hand, unlabelled under a non-UTF-8
   # locale, is not escaped by paste() for sitting beside the model's claims.
+  # Contested by its count, not by its moderator: a claim nothing contradicts
+  # may name one, and a contested claim may have none.
+  told <- ifelse(is.na(cw$moderator), "", sprintf("; distinguished by %s", mark_utf8(cw$moderator)))
   listed <- paste(sprintf("%d. [%s] %s%s", cw$claim_id, mark_utf8(cw$kind), mark_utf8(cw$claim),
-                          ifelse(is.na(cw$moderator), "",
-                                 sprintf(" (contested; distinguished by %s)",
-                                         mark_utf8(cw$moderator)))),
+                          ifelse(cw$n_contradict > 0L, sprintf(" (contested%s)", told), "")),
                   collapse = "\n")
   msgs <- list(
     list(role = "system", content = .gr_prompts$outline_system),
     list(role = "user", content = paste0("Review question: ", question)),
     list(role = "user", content = paste0("<claims>\n", listed, "\n</claims>")),
-    list(role = "user", content = sprintf("Use at most %d sections.", as.integer(max_sections))))
+    # Held at the largest integer: past it, as.integer() gives NA.
+    list(role = "user", content = sprintf("Use at most %d sections.",
+                                          as.integer(min(max_sections, .Machine$integer.max)))))
   res <- gr_call_json(client, msgs, schema = .gr_outline_schema, schema_name = "outline",
                       model = spec$model, max_output = spec$max_answer_tokens,
                       temperature = spec$temperature, trace = trace, label = "outline.derive",
@@ -342,9 +346,15 @@ outline_rows <- function(x) {
 finish_outline <- function(secs, cw, closing, max_sections) {
   ids <- cw$claim_id
   # One line each, with no Markdown "#" of its own: gr_synthesise() adds that.
-  tidy <- trimws(gsub("[[:space:]\u00a0]+", " ", secs$heading))
-  tidy <- sub("^#{1,6} +", "", tidy)
-  secs$heading <- ifelse(nzchar(tidy) & !grepl("^#+$", tidy), tidy, secs$heading)
+  # The closing heading too, or it does not match a section the reply gave the
+  # same heading, and the review has it twice.
+  tidy <- function(h) {
+    t <- trimws(gsub("[[:space:]\u00a0]+", " ", h))
+    t <- sub("^#{1,6} +", "", t)
+    ifelse(nzchar(t) & !grepl("^#+$", t), t, h)
+  }
+  secs$heading <- tidy(secs$heading)
+  if (is_nonblank(closing)) closing <- tidy(mark_utf8(as_chr1(closing)))
   if (nrow(secs) > max_sections) secs <- secs[seq_len(max_sections), , drop = FALSE]
   seen <- integer(0)
   for (i in seq_len(nrow(secs))) {
@@ -372,7 +382,12 @@ finish_outline <- function(secs, cw, closing, max_sections) {
   if (is_nonblank(closing)) {
     # Gap claims belong here whatever the reply said: a gap is what the
     # literature does not cover, and reading it under "What it finds" inverts it.
-    move <- unique(c(unplaced, gaps_kind))
+    # And so do the claims of a section the reply gave this very heading. Left
+    # to the merge below, that section kept its own place and brief, and the
+    # closing row was dropped.
+    same <- secs$heading == as_chr1(closing)
+    move <- unique(c(unplaced, gaps_kind, unlist(secs$.claims[same], use.names = FALSE)))
+    secs <- secs[!same, , drop = FALSE]
     for (i in seq_len(nrow(secs))) secs$.claims[[i]] <- setdiff(secs$.claims[[i]], gaps_kind)
     tail_row <- data.frame(heading = as_chr1(closing),
                            brief = "The questions this body of work cannot answer, and why",

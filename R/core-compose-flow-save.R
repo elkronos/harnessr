@@ -15,16 +15,149 @@
 #' @noRd
 flow_left <- function(max_usd, saved) max(max_usd - (saved$spent %||% 0), 1e-9)
 
-#' A value as bytes, and their hash.
+#' A value as bytes, to look for a credential in.
 #' @noRd
 flow_bytes <- function(x) serialize(x, NULL, version = 3L)
 
+#' The hash of a value: items that are identical() have one. serialize() would
+#' also write how R holds a value (whether a vector grew, how row names are
+#' kept, the order attributes were set in, the encoding of text, R's version),
+#' so the same item made another way had another folder, and its paid steps ran
+#' again.
 #' @noRd
-flow_print <- function(bytes) {
+flow_print <- function(x) {
   f <- tempfile("print-")
   on.exit(unlink(f, expand = FALSE))
-  writeBin(bytes, f)
+  con <- file(f, "wb")
+  tryCatch(flow_spell(x, con), finally = close(con))
   unname(tools::md5sum(f))
+}
+
+#' Write a value to a connection by what it holds. Each part opens with its
+#' type and sizes, so no two values are written alike. The parts still to write
+#' are a stack and not calls in calls, so a deep value does not run out of them.
+#' @noRd
+flow_spell <- function(x, con) {
+  # Bytes in one order, so that every machine writes the same.
+  say <- function(type, ...) {
+    writeBin(type, con)
+    writeBin(as.double(c(...)), con, endian = "little")
+  }
+  todo <- list(x)
+  top <- 1L
+  envs <- list()
+  while (top > 0L) {
+    x <- todo[[top]]
+    todo[top] <- list(NULL)
+    top <- top - 1L
+    type <- typeof(x)
+    at <- attributes(x)
+    # Where code was read from is no part of it.
+    if (length(at)) at <- at[setdiff(names(at), c("srcref", "srcfile", "wholeSrcref"))]
+    kids <- list()
+    if (type %in% c("logical", "integer", "double", "complex", "character", "raw")) {
+      say(type, length(x), length(at))
+      flow_spell_vector(x, type, con)
+    } else if (type %in% c("list", "pairlist", "language", "expression")) {
+      attributes(x) <- NULL
+      kids <- as.vector(x, "list")
+      if (type %in% c("pairlist", "language")) at$names <- names(kids)
+      # The fourth part of a call to `function` is where it was read from.
+      if (type == "language" && length(kids) == 4L && identical(kids[[1]], as.name("function"))) kids <- kids[1:3]
+      none <- which(vapply(seq_along(kids), function(i) is.symbol(kids[[i]]) && !nzchar(as.character(kids[[i]])), NA))
+      # The empty argument of x[1, ] cannot be held in a variable.
+      kids[none] <- list(NULL)
+      say(type, length(kids), length(at), length(none), none)
+    } else if (type == "closure") {
+      kids <- list(formals(x), body(x), environment(x))
+      say(type, length(at))
+    } else if (type == "environment") {
+      seen <- which(vapply(envs, identical, NA, x))
+      name <- if (!length(seen)) flow_env_name(x)
+      if (length(seen)) {
+        say("environment again", seen)
+        at <- NULL
+      } else if (is.null(name)) {
+        envs[[length(envs) + 1L]] <- x
+        kids <- flow_env_parts(x)
+        say(type, length(kids), length(at))
+      } else {
+        say(paste("environment", name))
+        at <- NULL
+      }
+    } else if (type == "symbol") {
+      say(type, length(at))
+      flow_spell_vector(as.character(x), "character", con)
+    } else {
+      # A function of R itself by its name. What is left (a pointer) has only a type.
+      say(if (type %in% c("builtin", "special")) paste(type, deparse(x)[1]) else type, length(at))
+    }
+    if (length(at)) {
+      at <- at[order(names(at), method = "radix")]
+      kids <- c(list(names(at)), unname(at), kids)
+    }
+    n <- length(kids)
+    if (n) todo[top + seq_len(n)] <- rev(kids)
+    top <- top + n
+  }
+  invisible(NULL)
+}
+
+#' The elements of an atomic vector, for flow_spell(). identical() takes every
+#' NaN for one value and 0 for -0, though their bits differ. In a 64-bit integer
+#' column the bits are the value.
+#' @noRd
+flow_spell_vector <- function(x, type, con) {
+  bits <- inherits(x, "integer64")
+  attributes(x) <- NULL
+  if (type == "complex") {
+    x <- c(Re(x), Im(x))
+    type <- "double"
+  }
+  if (type == "double" && !bits) {
+    nan <- is.nan(x)
+    x[is.na(x)] <- NA_real_
+    x[nan] <- NaN
+    x[x == 0] <- 0
+  } else if (type == "character") {
+    gone <- if (anyNA(x)) which(is.na(x))
+    raw <- NULL
+    if (any(grepl("[^\001-\177]", x, useBytes = TRUE))) {
+      raw <- which(Encoding(x) == "bytes")
+      x <- hash_text(x)
+      rest <- which(Encoding(x) == "unknown" & !validUTF8(x))
+      if (length(rest)) x[rest] <- enc2utf8(x[rest])
+    }
+    writeBin(as.double(c(length(gone), gone, length(raw), raw)), con, endian = "little")
+    return(writeBin(x, con, useBytes = TRUE))
+  }
+  writeBin(x, con, endian = "little")
+}
+
+#' The name of an environment that every session has, or NULL.
+#' @noRd
+flow_env_name <- function(env) {
+  if (identical(env, globalenv())) return("global")
+  if (identical(env, baseenv())) return("base")
+  if (identical(env, emptyenv())) return("empty")
+  if (isNamespace(env)) return(paste("namespace", getNamespaceName(env)))
+  name <- environmentName(env)
+  if (startsWith(name, "package:") && name %in% search() && identical(env, as.environment(name))) name
+}
+
+#' What an environment holds, in the order of the names: the names, the values
+#' and the environment around it. An argument not yet used is read, since its
+#' use would else change the hash; one that was not given or fails is its code.
+#' @noRd
+flow_env_parts <- function(env) {
+  nms <- sort(ls(env, all.names = TRUE, sorted = FALSE), method = "radix")
+  held <- lapply(nms, function(nm) {
+    if (nm == "...") return(tryCatch(eval(quote(list(...)), env), error = function(e) quote(...)))
+    if (bindingIsActive(nm, env)) return(activeBindingFunction(nm, env))
+    tryCatch(suppressWarnings(list(get(nm, envir = env, inherits = FALSE))),
+             error = function(e) call("list", eval(call("substitute", as.name(nm), env), baseenv())))
+  })
+  c(list(nms), held, list(parent.env(env)))
 }
 
 #' The saved run of one item. `spent` is what earlier attempts spent. `file()`
@@ -35,7 +168,7 @@ flow_print <- function(bytes) {
 flow_saved <- function(save_dir, name, item, base) {
   trace <- base[["trace"]]
   draw <- base[["draw_index"]] %||% trace[["draw_index"]] %||% 0L
-  key <- hr_hash(list("flow-save-1", name, flow_print(flow_bytes(item)), as.integer(draw)))
+  key <- hr_hash(list("flow-save-1", name, flow_print(item), as.integer(draw)))
   dir <- file.path(save_dir, paste0(gsub("[^A-Za-z0-9_-]", "-", substr(name, 1L, 20L)), "-",
                                     substr(key, 1L, 16L)))
   dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
@@ -49,10 +182,12 @@ flow_saved <- function(save_dir, name, item, base) {
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
-  who <- if (is.list(who)) list(who[["api"]], who[["base_url"]], who[["model"]])
+  who <- if (is.list(who)) {
+    c(list(who[["api"]], who[["base_url"]], who[["model"]]), client_extra_hash(who))
+  }
   stem <- function(n, node, given) {
-    key <- hr_hash(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
-                        given$answer))
+    key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
+                          given$answer), given$gets))
     # Short, since Windows allows a whole path 260 characters.
     paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(key, 1L, 24L))
   }
@@ -75,9 +210,10 @@ flow_saved <- function(save_dir, name, item, base) {
                                  "the value of a credential, so the question was not saved."), name, n),
                    class = c("hr_flow_unsaved", "gr_bad_setting"))
         }
-        # What the step was asked about before is not what it would get now.
-        for (old in flow_questions(dir)) if (old$step == n && old$arm == arm && is.null(old$answer)) {
-          unlink(old$file, expand = FALSE)
+        # What the step was asked about before is not what it would get now. An
+        # approval stays, since an earlier pass of a loop may read it again.
+        for (old in flow_questions(dir)) if (old$step == n && old$arm == arm && !isTRUE(old$answer$approve)) {
+          unlink(c(old$file, flow_answer_file(old$file)), expand = FALSE)
         }
         if (!flow_put(list(flow = name, step = n, asked = Sys.time(), input = x, arm = arm), question)) {
           gr_abort(sprintf("Flow '%s': the question of step '%s' could not be saved.", name, n),
@@ -92,18 +228,37 @@ flow_saved <- function(save_dir, name, item, base) {
       flow_note(ledger, "start", min(node$most %||% 0, flow_room(trace)))
       ledger
     },
-    keep = function(job, value) {
-      bytes <- flow_bytes(value)
-      print <- flow_print(bytes)
-      if (!is.null(job$file)) flow_write(list(value = value, print = print), bytes, job$file, job$name)
-      print
-    })
+    keep = flow_keep)
+}
+
+#' Save what a step returned, when it is one to save, and give its print.
+#' @noRd
+flow_keep <- function(job, value) {
+  print <- flow_print(value)
+  if (!is.null(job$file)) flow_write(list(value = value, print = print), flow_bytes(value), job$file, job$name)
+  print
+}
+
+#' flow_keep() from the process a step ran in, or NULL to leave it to the run's:
+#' when the step was refused by its share of the limits, so it may run again,
+#' or when this process does not have every credential a result is searched for.
+#' @noRd
+flow_keep_early <- function(job, value, trace) {
+  if (is.null(job$marks) || share_refused(trace) || !all(job$marks %in% flow_secret_marks())) return(NULL)
+  flow_keep(job, value)
+}
+
+#' The credentials flow_has_secret() looks for, each as a hash, so that two
+#' processes can tell whether they look for the same ones.
+#' @noRd
+flow_secret_marks <- function() {
+  vapply(unname(outbound_secret_values()), function(v) hr_hash(list("flow-secret", v)), "")
 }
 
 #' The ledgers of a run's steps, one file for each time a step ran for `arm`.
 #' @noRd
 flow_ledgers <- function(dir, arm = "") {
-  list.files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
+  list_files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
 }
 
 #' Add a line to a step's ledger. The line is ended before it is written, so
@@ -122,14 +277,26 @@ flow_room <- function(trace) {
 
 #' What a step's ledger says it spent: what it said when it ended. For one that
 #' did not end, the most it could have spent, when that was known, or what it
-#' had said so far.
+#' had said so far. A step that its share of the limit refused in a worker runs
+#' again with the same ledger, so all its runs are added up.
 #' @noRd
 flow_spent <- function(ledger) {
   parts <- strsplit(readLines(ledger, warn = FALSE), " ", fixed = TRUE)
   parts <- Filter(function(p) length(p) == 2L && p[[1]] %in% c("start", "spent", "end"), parts)
   usd <- suppressWarnings(as.numeric(vapply(parts, `[[`, "", 2L)))
-  ended <- vapply(parts, `[[`, "", 1L) == "end" & is.finite(usd)
-  if (any(ended)) usd[ended][1] else max(0, usd[is.finite(usd)])
+  event <- vapply(parts, `[[`, "", 1L)
+  run <- cumsum(event == "start" | c("", event)[seq_along(event)] == "end")
+  sum(vapply(split(seq_along(usd), run), function(i) {
+    i <- i[is.finite(usd[i])]
+    ended <- i[event[i] == "end"]
+    if (length(ended)) usd[ended[1]] else max(0, usd[i])
+  }, numeric(1)))
+}
+
+#' Whether a step was run before with this ledger.
+#' @noRd
+flow_ran <- function(ledger) {
+  file.exists(ledger) && any(grepl("^(spent|end) ", readLines(ledger, warn = FALSE)))
 }
 
 #' A saved step, or NULL when there is none that can be read.
@@ -156,10 +323,11 @@ flow_write <- function(got, bytes, file, n) {
   invisible(NULL)
 }
 
-#' Whether bytes hold the value of a credential.
+#' Whether bytes hold the value of a credential, as it is or inside JSON text.
 #' @noRd
 flow_has_secret <- function(bytes) {
-  any(vapply(outbound_secret_values(), function(v) length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L, NA))
+  forms <- unlist(lapply(outbound_secret_values(), secret_forms), use.names = FALSE)
+  any(vapply(forms, function(v) length(grepRaw(charToRaw(v), bytes, fixed = TRUE)) > 0L, NA))
 }
 
 #' Put a value in a file in one move, so that no reader finds half of it.

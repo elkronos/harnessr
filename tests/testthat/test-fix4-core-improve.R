@@ -259,3 +259,96 @@ test_that("tasks lost to an error are not taken for another study size", {
   runs$status <- "passed"
   expect_false(any(grepl("planned", hr_gate(p, runs)$notes)))
 })
+
+test_that("the gate compares the proposed change as the arm holds it, not as it prints", {
+  check <- function(change, new, old = hr_config("laptop")) {
+    runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+    runs$arm_hash <- ifelse(runs$arm == "new", hr_config_hash(new), hr_config_hash(old))
+    hr_gate(fix4_prop(change = change), runs, arms = list(new = new, old = old))$change_checked
+  }
+  # The value as a person writes it, which hr_config() resolves.
+  for (change in list(list(tools.output_tokens = 1e5), list(tools.output_tokens = 100000L),
+                      list(context.max_tokens = "window"), list(context.max_tokens = Inf),
+                      list(budget.max_usd = 1 / 3),
+                      list(controller.rules = list(bugfix = "p1", docs = "p2")),
+                      list(controller.rules = c(bugfix = "p1", docs = "p2")))) {
+    expect_true(check(change, do.call(hr_config, c(list("laptop"), change))), info = names(change))
+  }
+  # Values that print alike and are not the same.
+  differs <- function(change, ...) {
+    expect_error(check(change, hr_config("laptop", ...)), names(change),
+                 class = "hr_gate_change_differs")
+  }
+  differs(list(controller.rules = list(bugfix = "p1")), controller.rules = list(feature = "p1"))
+  differs(list(budget.max_usd = 2), budget.max_usd = 2.00000001)
+  # What hr_config() does not take is still told as a difference.
+  differs(list(tools.output_tokens = "many"), tools.output_tokens = 1000)
+  differs(list(no.such = 1))
+  # The arm's other settings are not part of the question.
+  expect_error(check(list(repair.rounds = 1), hr_config("laptop", repair.rounds = 1, budget.max_usd = 1)),
+               "budget.max_usd", class = "hr_gate_change_differs")
+})
+
+test_that("a seed or a task id held as a double is the same as one held as an integer", {
+  p <- fix4_prop()
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40), seeds = 100000L)
+  attr(runs, "manifest") <- list(tasks = as.list(paste0("h", 1:40)), seeds = list(100000L))
+  whole <- hr_gate(p, runs)
+  expect_identical(whole$runs_not_started, 0L)
+  runs$seed <- as.numeric(runs$seed)
+  g <- hr_gate(p, runs)
+  expect_identical(g$runs_not_started, 0L)
+  expect_identical(g$verdict, "pass")
+  attr(runs, "manifest")$seeds <- list(100000)
+  expect_identical(hr_gate(p, runs)$runs_not_started, 0L)
+  # The seeds of the runs and of those not started are counted once each.
+  left <- data.frame(arm = "new", task = "h1", seed = 100000L)
+  meant <- harnessr:::improve_meant(structure(runs, manifest = NULL, not_started = left), c("new", "old"))
+  expect_identical(harnessr:::improve_seeds(runs, meant), 1L)
+  # A task id that is a number: the search task is found among the runs.
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  runs$task <- as.numeric(sub("h", "", runs$task)) * 100000
+  p <- hr_propose("p", hr_contrast("new", "old", margin = 0.1), change = "words", hypothesis = "h",
+                  search_tasks = "100000", max_usd = 1000)
+  expect_error(hr_gate(p, runs), "100000", class = "hr_gate_not_heldout")
+})
+
+test_that("the budget holds every arm of the experiment, and the record is of the two arms", {
+  p <- hr_propose("p", hr_contrast("new", "old", margin = 0.1, cost_test = FALSE), change = "words",
+                  hypothesis = "h", search_tasks = "s1", max_usd = 5)
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  other <- runs[runs$arm == "old", ]
+  other$arm <- "third"
+  two <- hr_gate(p, runs)
+  expect_false("spent_usd_all" %in% names(two))
+  other$spent_usd <- 100
+  expect_error(hr_gate(p, rbind(runs, other)), "over all its arms", class = "hr_gate_over_budget")
+  other$spent_usd <- 0.1
+  g <- hr_gate(p, rbind(runs, other))
+  expect_equal(g$spent_usd_all, 4.8)
+  same <- setdiff(names(two), c("decided_at", "hash"))
+  expect_identical(unclass(g)[same], unclass(two)[same])
+  # A run of another arm with no known cost leaves the budget unchecked.
+  other$spent_usd[1:3] <- NA
+  g <- hr_gate(p, rbind(runs, other))
+  expect_false(g$budget_checked)
+  expect_identical(g$spend_unknown, 0L)
+  expect_match(g$notes, "3 of 40 run\\(s\\) of the other arms do not say what they cost", all = FALSE)
+  other$spent_usd[1] <- Inf
+  expect_error(hr_gate(p, rbind(runs, other)), class = "hr_gate_over_budget")
+})
+
+test_that("a capped run counted as wrong without a score leaves the coverage unchecked", {
+  p <- fix4_prop(margin = 0.3)
+  runs <- fix4_runs(rep(TRUE, 40), rep(TRUE, 40))
+  runs$status[1] <- "budget"
+  scored <- hr_gate(p, runs, capped = "wrong")
+  expect_true(scored$coverage_checked)
+  runs$correct[1] <- NA
+  g <- hr_gate(p, runs, capped = "wrong")
+  expect_false(g$coverage_checked)
+  expect_identical(g$verdict, "pass")
+  expect_identical(g$runs_unscored, 0L)
+  expect_identical(c(g$estimate, g$lower), c(scored$estimate, scored$lower))
+  expect_output(print(hr_signoff(g, by = "A. Person")), "counted as wrong, runs that were not scored")
+})

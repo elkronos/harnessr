@@ -53,7 +53,8 @@ test_that("a container killed for memory is marked, and a measured peak is taken
   windows <- .Platform$OS.type == "windows"
   fake <- tempfile("fake-docker-", fileext = if (windows) ".cmd" else "")
   says <- function(x) {
-    writeLines(if (windows) paste0("@echo ", x) else c("#!/bin/sh", paste("echo", x)), fake)
+    lines <- if (windows) paste0("@echo ", x) else c("#!/bin/sh", paste("echo", x))
+    writeBin(charToRaw(paste0(lines, if (windows) "\r\n" else "\n", collapse = "")), fake)
   }
   says("true")
   Sys.chmod(fake, "0755")
@@ -104,4 +105,16 @@ test_that("incomplete tests cannot size a sandbox", {
     expect_true(is.na(size$workers) && is.na(size$memory))
     expect_match(size$note, "did not finish")
   }
+})
+
+test_that("a sandbox that was measured is removed when the measuring fails", {
+  task <- ag_task(ag_toy_fix_repo(), "Fix f.", test = "testthat", id = "toy")
+  made <- NULL
+  local_mocked_bindings(.package = "harnessr", ag_task_test_argv = function(task, sb) {
+    made <<- sb$dir
+    stop("disk full")
+  })
+  expect_error(ag_sandbox_size(task, sandbox = "copy"), "disk full", fixed = TRUE)
+  expect_true(is.character(made))
+  expect_false(dir.exists(made))
 })

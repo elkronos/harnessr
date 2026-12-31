@@ -48,11 +48,13 @@ budget stop, when the run had one, is the last row.
 step and an error; \code{NA} for a refusal and the budget stop.}
 \item{\code{at}}{Character. The step's local time as the trace wrote it, with
 no offset; \code{NA} for a refusal and the budget stop.}
-\item{\code{at_utc}}{POSIXct in UTC. \code{at} placed with the offset from UTC of
-the session that recorded it: the offset the trace's requests show,
-else the \code{utc_offset} the trace holds. \code{NA} when neither is known, as
-for a file saved by harnessr 0.7.0 with no request, and when \code{at} is
-\code{NA}.}
+\item{\code{at_utc}}{POSIXct in UTC. The step's own UTC time, its
+\code{ended_utc}: when a local step was recorded, and when the request of an
+error ended, which can be a little before \code{at}. For a step saved
+without one, \code{at} placed with the offset from UTC of the session that
+recorded it: the offset the trace's requests show, else the
+\code{utc_offset} the trace holds. \code{NA} when neither is known, as for a
+file saved by harnessr 0.7.0 with no request, and when \code{at} is \code{NA}.}
 \item{\code{kind}}{Character. \code{"local"}, \code{"error"}, \code{"refusal"} or
 \code{"budget_stop"}.}
 \item{\code{label}}{Character. The step's label; for a refusal, the label of

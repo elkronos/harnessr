@@ -11,7 +11,8 @@ gr_review_sheet(
   rubric = NULL,
   reviewers = 1,
   blind = TRUE,
-  seed = NULL
+  seed = NULL,
+  overwrite = FALSE
 )
 }
 \arguments{
@@ -29,13 +30,17 @@ reviewers' files, the instructions and the assignment file.}
 and text the sheet uses.}
 
 \item{reviewers}{How many people grade, a whole number of at least 1, or
-their ids as a character vector; see "Reviewers and the shared rows".}
+their ids as a character vector; see "Reviewers and the shared rows". The
+id \code{assignment} is refused, since the assignment file has that name.}
 
 \item{blind}{Leave the arm and the run out of the sheet; see "Blind
 sheets".}
 
 \item{seed}{\code{NULL} for the queue's \code{draw_seed}, or a whole number; see
 "The order and the seed".}
+
+\item{overwrite}{\code{TRUE} to replace a sheet that a person has filled in; the
+default stops instead. See "Writing a sheet again".}
 }
 \value{
 The sheets stacked as a data frame, one row per sheet row in
@@ -135,6 +140,15 @@ through a SHA-256 digest first, so the order does not repeat the draw's
 own random numbers. Writing the same queue with the same seed gives the
 same files; another seed gives another order and other ids. Your random
 state is left as it was.
+}
+
+\section{Writing a sheet again}{
+
+A sheet a person has begun to fill is never written over by chance: when a
+file about to be written exists and holds text in any column a person
+fills, or is not a sheet that can be read, the call stops with an error of
+class \code{gr_bad_setting} that names it, and writes nothing. A sheet nobody has
+filled is replaced. \code{overwrite = TRUE} replaces the file whatever it holds.
 }
 
 \section{Errors}{

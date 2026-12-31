@@ -197,7 +197,7 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
   wide$consensus_from <- from
   attr(wide, "consensus_rule") <- rule
   attr(wide, "conflicts") <- sum(split_on)
-  attr(wide, "decided") <- c(person = sum(from %in% "adjudicated"),
+  attr(wide, "decided") <- c(person = sum(split_on & from %in% "adjudicated"),
                              rule = sum(split_on & !from %in% "adjudicated"))
   wide
 }

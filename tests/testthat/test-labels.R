@@ -265,7 +265,7 @@ test_that("rows are numbered as the spreadsheet numbers them, empty rows skipped
   path <- labels_tmp("gaps.csv")
   # An empty line after the second item, and an all-empty row at the end.
   fill_with_gaps <- function(answerable) {
-    gr_label_sheet("qa", items, path = path)
+    gr_label_sheet("qa", items, path = path, overwrite = TRUE)
     labels_fill(path, answerable = answerable, answer = c("45.2 million", "", "", ""))
     lines <- readLines(path, encoding = "UTF-8")
     writeLines(c(lines[1:3], "", lines[4:5], ",,,,,,"), path, useBytes = TRUE)
@@ -594,10 +594,13 @@ test_that("a number of reviewers writes the same files as before", {
   })
   want <- test_path("fixtures", "labels")
   expect_setequal(list.files(dir), list.files(want))
+  probe <- withr::local_tempfile()
+  writeLines("", probe)
+  crlf <- file.size(probe) == 2
   bytes <- function(f) {
     b <- readBin(f, "raw", n = file.size(f))
     # writeLines() ends lines with CRLF on Windows.
-    if (.Platform$OS.type == "windows") b <- b[b != as.raw(0x0d)]
+    if (crlf) b <- b[b != as.raw(0x0d)]
     b
   }
   for (f in list.files(want)) {
@@ -883,4 +886,192 @@ test_that("scores from a subset of the labels name and hash only the files its r
   odd$item_id[1] <- "added"
   expect_identical(attr(gr_labels_scores(odd), "source_sha256"),
                    attr(gr_labels_scores(both), "source_sha256"))
+})
+
+test_that("a label sheet with 64-bit integer columns is read as the numbers it holds", {
+  sheet <- function(f) {
+    data.frame(item_id = f(c(1, 2, 100000)), reviewer = f(c(1, 1, 1)), verdict = f(c(1, 2, NA)),
+               note = NA_character_)
+  }
+  read <- function(f, ...) {
+    out <- suppressWarnings(gr_read_labels(sheet(f), "judge", levels = c("1", "2"), ...))
+    attr(out, "sources") <- NULL
+    out
+  }
+  got <- read(as_int64)
+  expect_identical(got$item_id[1:2], c("1", "2"))
+  expect_identical(got$verdict[1:2], c("1", "2"))
+  expect_identical(got$reviewer[1], "1")
+  expect_equal(got, read(as.integer))
+
+  # The assignment, and the items joined back.
+  given <- data.frame(item_id = as_int64(c(1, 2, 100000)), reviewer = as_int64(c(1, 1, 1)))
+  expect_equal(read(as_int64, assignment = given), got)
+  items <- function(f) {
+    data.frame(item_id = f(c(1, 2, 100000)), question = "q", reference = f(c(7, 8, 9)),
+               candidate = f(c(7, 9, NA)), model_score = f(c(1, 0, 1)))
+  }
+  expect_equal(read(as_int64, items = items(as_int64)), read(as.integer, items = items(as.integer)))
+})
+
+test_that("a label sheet written from 64-bit integer columns holds their numbers", {
+  items <- function(f, last = 4) {
+    data.frame(id = f(c(1, 2, 100000)), document = f(11:13), question = "How many?",
+               model_answer = f(c(120, 85, last)))
+  }
+  sheet <- gr_label_sheet("qa", items(as_int64), blind = FALSE)
+  expect_identical(sheet$item_id, c("1", "2", "100000"))
+  expect_equal(sheet, gr_label_sheet("qa", items(as.integer), blind = FALSE))
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(c(path, sub("[.]csv$", "_instructions.txt", path)), expand = FALSE))
+  quiet(gr_label_sheet("qa", items(as_int64), path = path, blind = FALSE))
+  expect_identical(utils::read.csv(path)$document, 11:13)
+  # A missing number is a blank cell, not a 0.
+  gone <- items(as_int64)
+  gone$document <- as_int64(c(11, NA, 13))
+  expect_error(gr_label_sheet("qa", gone), "Item 2 has no `document`", fixed = TRUE)
+})
+
+test_that("a filled sheet is not written over, and an unfilled one is", {
+  items <- labels_qa_items()
+  path <- labels_tmp("again.csv")
+  write_qa <- function(...) quiet(gr_label_sheet("qa", items, path = path, ...))
+  write_qa()
+  expect_no_error(write_qa())
+  labels_fill(path, answerable = c("yes", "", "", ""), answer = c("45", "", "", ""))
+  before <- readLines(path)
+  expect_error(write_qa(), "again.csv", class = "gr_bad_setting")
+  expect_identical(readLines(path), before)
+  expect_error(write_qa(overwrite = NA), class = "gr_bad_setting")
+  write_qa(overwrite = TRUE)
+  expect_identical(attr(quiet(gr_read_labels(path, "qa")), "unlabelled"), 4L)
+  # A note is a person's work too.
+  labels_fill(path, note = c("", "ask Ana", "", ""))
+  expect_error(write_qa(), class = "gr_bad_setting")
+  # So is a file that is no sheet at all. An empty one holds nothing to lose.
+  writeLines(c("a;b", "1;2"), path)
+  expect_error(write_qa(), class = "gr_bad_setting")
+  file.create(path)
+  expect_no_error(write_qa())
+})
+
+test_that("no sheet is written when one of several reviewers' sheets is filled", {
+  items <- labels_qa_items()
+  path <- labels_tmp("two.csv")
+  files <- sub("[.]csv$", "_r2.csv", path)
+  s <- quiet(gr_label_sheet("qa", items, path = path, reviewers = 2))
+  labels_fill(files, answerable = c("no", "", "", ""))
+  first <- attr(s, "paths")[1]
+  unlink(first, expand = FALSE)
+  expect_error(quiet(gr_label_sheet("qa", items, path = path, reviewers = 2)), "two_r2.csv",
+               class = "gr_bad_setting")
+  expect_false(file.exists(first))
+})
+
+test_that("a filled extraction sheet is kept when the fields have changed, model columns or not", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"), n = c(10, 20))
+  path <- labels_tmp("fields.csv")
+  write_x <- function(fields) {
+    quiet(gr_label_sheet("extraction", items, path = path, fields = fields, blind = FALSE))
+  }
+  write_x("arm")
+  expect_no_error(write_x(c("arm", "size")))
+  labels_fill(path, size = c("12", ""))
+  expect_error(write_x("arm"), class = "gr_bad_setting")
+})
+
+test_that("a field name that reads back as a model column is refused when the sheet is written", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"))
+  expect_error(gr_label_sheet("extraction", items, fields = c("model_type", "n")), "model_type",
+               class = "gr_bad_setting")
+  expect_error(gr_label_sheet("extraction", items,
+                              fields = gr_fields(model_type = gr_field("Type", type = "string"))),
+               class = "gr_bad_setting")
+  expect_no_error(gr_label_sheet("extraction", items, fields = c("model", "n")))
+  # A sheet already written with one still reads, with `fields`.
+  old <- data.frame(item_id = c("x-1", "x-2"), document = items$document,
+                    model_type = c("logit", "probit"), n = c("1", "2"))
+  lab <- quiet(gr_read_labels(old, "extraction", fields = c("model_type", "n")))
+  expect_identical(lab$model_type, c("logit", "probit"))
+})
+
+test_that("an item column called reviewer is not taken for the person who graded", {
+  items <- labels_qa_items()
+  items$reviewer <- c("setA", "setA", "setB", "setB")
+  path <- labels_tmp("one.csv")
+  quiet(gr_label_sheet("qa", items, path = path))
+  labels_fill(path, answerable = c("no", "no", "no", "no"))
+  lab <- quiet(gr_read_labels(path, "qa", items = items))
+  expect_null(lab[["reviewer"]])
+  expect_identical(lab$model_reviewer, items$reviewer)
+  expect_identical(unique(quiet(gr_labels_scores(lab))$rater_id), "1")
+})
+
+test_that("columns joined from items are not taken for extraction fields", {
+  items <- data.frame(document = c("a.pdf", "b.pdf"), year = c(2019, 2020))
+  path <- labels_tmp("joined.csv")
+  quiet(gr_label_sheet("extraction", items, path = path, fields = "n"))
+  labels_fill(path, n = c("12", "30"))
+  alone <- quiet(gr_labels_scores(gr_read_labels(path, "extraction")))
+  for (fields in list(NULL, "n")) {
+    lab <- quiet(gr_read_labels(path, "extraction", items = items, fields = fields))
+    expect_identical(lab$year, c(2019, 2020))
+    expect_identical(quiet(gr_labels_scores(lab))$value, alone$value)
+    # Labels an earlier version read carry no list of their fields.
+    attr(lab, "fields") <- NULL
+    expect_error(gr_labels_scores(lab), class = "gr_bad_setting")
+  }
+  quiet(gr_label_sheet("extraction", items, path = path <- labels_tmp("two.csv"), fields = c("n", "arm")))
+  labels_fill(path, n = c("12", "30"), arm = c("x", "y"))
+  lab <- quiet(gr_read_labels(path, "extraction", items = items))
+  expect_error(gr_labels_scores(lab), "decision = \"n\"", fixed = TRUE, class = "gr_bad_setting")
+  lab$n <- NULL
+  expect_identical(quiet(gr_labels_scores(lab))$value, c("x", "y"))
+})
+
+test_that("the advice on how many labels a judge needs counts items, not rows", {
+  # The advice is a message, which follows hr_options(verbose). CI sets it off.
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old), add = TRUE)
+  said <- function(expr) paste(testthat::capture_messages(expr), collapse = "")
+  n <- 60L
+  items <- data.frame(item_id = sprintf("s%02d", seq_len(n)), candidate = sprintf("Summary %d.", seq_len(n)))
+  half <- rep(c("pass", "fail"), n / 2)
+  rows <- function(who, verdict) data.frame(item_id = items$item_id, reviewer = who, verdict = verdict)
+  two <- rbind(rows("r1", half), rows("r2", half))
+  m <- said(gr_read_labels(two, "judge"))
+  expect_match(m, "60 pass, 60 fail.", fixed = TRUE)
+  expect_match(m, "30 with pass, 30 with fail", fixed = TRUE)
+  expect_match(m, "at least 50 of each", fixed = TRUE)
+  # One row to an item says what it said.
+  m <- said(gr_read_labels(two[seq_len(n), ], "judge"))
+  expect_match(m, " 30 pass, 30 fail. Validating a judge needs at least 50 of each.", fixed = TRUE)
+
+  r <- hr_rubric("Is the finding kept?", levels = c("kept", "blurred", "lost"), pass_levels = "kept",
+                 id = "kept")
+  graded <- rbind(rows("r1", rep(c("kept", "lost"), n / 2)), rows("r2", rep(c("kept", "blurred"), n / 2)))
+  graded$rubric_sha256 <- r$rubric_sha256
+  m <- said(gr_read_labels(graded, "judge", rubric = r))
+  expect_match(m, "60 in a pass level, 60 not.", fixed = TRUE)
+  expect_match(m, "at least 50 of each", fixed = TRUE)
+  # Enough of both is still enough.
+  big <- do.call(rbind, lapply(1:2, function(k) data.frame(item_id = sprintf("i%03d", 1:100),
+                                                           reviewer = paste0("r", k),
+                                                           verdict = rep(c("pass", "fail"), 50))))
+  expect_no_match(said(gr_read_labels(big, "judge")), "at least 50", fixed = TRUE)
+
+  pairs <- data.frame(item_id = sprintf("p%02d", seq_len(n)), question = "Which is better?",
+                      candidate_a = sprintf("A %d.", seq_len(n)), candidate_b = sprintf("B %d.", seq_len(n)))
+  path <- labels_tmp("pairs.csv")
+  files <- paste0(sub("[.]csv$", "", path), c("_r1.csv", "_r2.csv"))
+  quiet(gr_label_sheet("pairwise", pairs, path = path, reviewers = 2))
+  for (f in files) {
+    s <- labels_fill(f)
+    a_first <- !vapply(seq_len(n), function(i) harnessr:::pair_unkey(s$order_key[i], s$item_id[i]), NA)
+    want_a <- s$item_id %in% pairs$item_id[seq_len(n / 2)]
+    labels_fill(f, preferred = ifelse(want_a == a_first, "1", "2"))
+  }
+  m <- said(gr_read_labels(files, "pairwise"))
+  expect_match(m, "60 prefer A, 60 B, 0 tie.", fixed = TRUE)
+  expect_match(m, "at least 50 A", fixed = TRUE)
 })

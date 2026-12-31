@@ -131,3 +131,13 @@ test_that("the limits are checked, and no review leaves the new columns NA", {
                    c("set", "repo", "apply", "client", "model", "max_usd", "name",
                      "max_test_tokens", "max_output"))
 })
+
+test_that("a cut reply names its limit when that limit is past the integer range", {
+  x <- review_long_set(10L)
+  repo <- withr::local_tempdir()
+  cl <- hr_backend_client(function(messages, params) {
+    gr_result(TRUE, "{\"items\": [", finish_reason = "length", model = "gpt-4o")
+  })
+  expect_no_warning(r <- ag_task_set_review(x$set, repo, client = cl, model = "gpt-4o", max_output = 3e9))
+  expect_match(r$review$review_error, "cut at `max_output` (2147483647 tokens)", fixed = TRUE)
+})

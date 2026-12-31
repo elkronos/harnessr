@@ -106,3 +106,84 @@ test_that("a function that writes the workspace stops the run", {
   res <- ag_toy_run(script, config = hr_config("automated", tools.extra = "sneaky_fn"))
   expect_identical(res$status, "error")
 })
+
+test_that("an object argument reaches the function with its names and types", {
+  got <- NULL
+  local_ag_tool("place_fn", function(where, at = NULL) {
+    got <<- list(where = where, at = at)
+    "ok"
+  }, "Take a place.", args = list(where = list(type = "object"), at = list(type = "array")))
+  fn <- entry_of("place_fn")$fn
+  read <- function(json) jsonlite::parse_json(json, simplifyVector = FALSE)
+  fn(read('{"where": {"lat": 1.5, "name": "x"}, "at": [1, 2]}'), list())
+  expect_identical(got$where, list(lat = 1.5, name = "x"))
+  expect_equal(got$at, c(1, 2))
+})
+
+test_that("a tool argument's schema given twice is refused", {
+  expect_error(ag_tool("twice_args", function(a) a, "d", args = list(a = "string", a = "integer")),
+               "more than once", class = "gr_bad_setting")
+})
+
+test_that("the version tells apart code that differs past the 15th digit of a number", {
+  version <- function(f) {
+    environment(f) <- globalenv()
+    local_ag_tool("probe_digits", f, "A number.")
+    entry_of("probe_digits")$version
+  }
+  one <- version(function() 0.1234567890123456)
+  expect_false(identical(version(function() 0.1234567890123457), one))
+  expect_match(one, "^[0-9a-f]{12}$")
+  # Code that 15 digits give back keeps the version it had.
+  plain <- function(x, n = 0.1) x[1, ] * n
+  expect_identical(version(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
+})
+
+test_that("an empty JSON array reaches the function as an empty vector of the item type", {
+  got <- NULL
+  local_ag_tool("empty_fn", function(xs, n, b, o, u) {
+    got <<- list(xs = xs, n = n, b = b, o = o, u = u)
+    "ok"
+  }, "Takes arrays.", args = list(
+    xs = "array", n = list(type = "array", items = list(type = "integer")),
+    b = list(type = "array", items = list(type = "boolean")),
+    o = list(type = "array", items = list(type = "object")), u = list(type = "object")))
+  fn <- entry_of("empty_fn")$fn
+  read <- function(json) jsonlite::parse_json(json, simplifyVector = FALSE)
+  fn(read('{"xs": [], "n": [], "b": [], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, character(0))
+  expect_identical(got$n, integer(0))
+  expect_identical(got$b, logical(0))
+  # An array of objects and an object stay lists.
+  expect_identical(got$o, list())
+  expect_identical(got$u, read("{}"))
+  fn(read('{"xs": ["q"], "n": [2], "b": [true], "o": [], "u": {}}'), list())
+  expect_identical(got$xs, "q")
+})
+
+test_that("the version of a function with text that is not ASCII is the same in every locale", {
+  version_of <- function(fn) {
+    local_ag_tool("locale_fn", fn, "Greets.")
+    entry_of("locale_fn")$version
+  }
+  greet <- function(path) paste("caf\u00e9", path)
+  here <- version_of(greet)
+  expect_identical(withr::with_locale(c(LC_CTYPE = "C"), version_of(greet)), here)
+  expect_match(here, "^[0-9a-f]{12}$")
+  expect_false(identical(version_of(function(path) paste("caf\u00e8", path)), here))
+  # What the function reads is no part of it, as for any other.
+  made <- function(k) function(path) paste("caf\u00e9", path, k)
+  expect_identical(version_of(made(1)), version_of(made(2)))
+  # One in ASCII keeps the version it had.
+  plain <- function(path, ..., n = c("a", "b")) paste("cafe", path[1, ], n)
+  expect_identical(version_of(plain), substr(hr_hash(paste(deparse(plain), collapse = "\n")), 1L, 12L))
+})
+
+test_that("a default of T or F makes a boolean", {
+  local_ag_tool("flag_fn", function(path, on = T, off = (F), full = FALSE) "ok", "Takes flags.")
+  props <- entry_of("flag_fn")$tool$parameters$properties
+  expect_identical(props$on, list(type = "boolean", default = TRUE))
+  expect_identical(props$off, list(type = "boolean", default = FALSE))
+  expect_identical(props$full, list(type = "boolean", default = FALSE))
+  expect_identical(props$path, list(type = "string"))
+})

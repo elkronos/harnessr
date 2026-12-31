@@ -68,7 +68,10 @@
 #'   schema resolved, or `params` without a schema), `extras` (settings the
 #'   schema does not name), `schema`, `input`, `output`, `version`, `build`
 #'   `skill` and `fingerprint`, a hash of the step's code, the values it
-#'   reads, its settings and its version.
+#'   reads, its settings and its version. The values are found as [hr_arm()]
+#'   finds them, except that nothing in an environment is seen: steps pass
+#'   things to each other there. Give a setting in `params`, or change
+#'   `version`.
 #' @seealso [hr_chain()], [gr_step()], [hr_arm()], [hr_set()]
 #' @family harness
 #' @export
@@ -151,8 +154,11 @@ hr_step <- function(name, fn = NULL, params = list(), schema = NULL, input = NUL
     gr_abort(sprintf("%s: its function must take two arguments, (input, ctx).", what),
              class = c("hr_bad_step", "gr_bad_setting"))
   }
-  fp <- hr_hash(list(fn_fingerprint(step_bare(fn), values = TRUE, follow = TRUE),
-                     fingerprint_value(resolved), fingerprint_value(extras), version))
+  # What the code changes is looked for in all three, for each.
+  top <- list(step_bare(fn), resolved, extras)
+  parts <- lapply(top[-1L], function(x) fingerprint_value(x, follow = TRUE, visited = fp_visit(top, parts = FALSE)))
+  fp <- hr_hash(c(list(fn_fingerprint(top[[1L]], values = TRUE, follow = TRUE,
+                                      visited = fp_visit(top, parts = FALSE))), parts, list(version)))
   cls <- unique(c(setdiff(oldClass(fn), c("hr_step", "function")), "hr_step", "function"))
   structure(fn, class = cls, name = name, params = params, resolved = resolved,
             extras = extras, schema = schema, input = input, output = output,
@@ -488,8 +494,17 @@ hr_settings <- function(x) {
 #' # A single step takes the setting's own name.
 #' attr(hr_set(gr_step_retrieve(), top_k = 2), "resolved")$top_k
 hr_set <- function(x, ...) {
-  steps <- settings_steps(x, "hr_set")
   changes <- list(...)
+  # A setting named x is matched to the argument, and the step is in `...`.
+  if (!missing(x) && !inherits(x, c("hr_step", "hr_arm")) && length(changes)) {
+    i <- if (is.null(names(changes))) 1L else match("", names(changes))
+    if (!is.na(i) && inherits(changes[[i]], c("hr_step", "hr_arm"))) {
+      step <- changes[[i]]
+      changes <- c(list(x = x), changes[-i])
+      x <- step
+    }
+  }
+  steps <- settings_steps(x, "hr_set")
   if (!length(changes)) return(x)
   single <- !inherits(x, "hr_arm")
   given <- names(changes)

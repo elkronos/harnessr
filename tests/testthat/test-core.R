@@ -172,3 +172,27 @@ test_that("the mock client records prompts for assertion", {
   cl$reset()
   expect_length(cl$calls(), 0L)
 })
+
+test_that("an option given twice is refused, and nothing is set", {
+  old <- hr_options(max_calls = 9)
+  withr::defer(hr_options(old))
+  expect_error(hr_options(max_calls = 5, max_calls = 2), "max_calls", class = "gr_bad_option")
+  expect_error(hr_options(list(max_calls = 5, verbose = FALSE, max_calls = 2)), "max_calls",
+               class = "gr_bad_option")
+  expect_identical(as.numeric(hr_options("max_calls")), 9)
+})
+
+test_that("blank text is cut to an empty string whatever the limit, and is no cut", {
+  for (n in list(100, Inf, 1, 0)) {
+    expect_identical(hr_truncate_tokens("   \n ", n), "")
+    expect_identical(hr_truncate_tokens("\u00a0\u3000", n), "")
+  }
+  # Bytes that are no valid UTF-8 are content, and so is text with white space round it.
+  bytes <- rawToChar(as.raw(c(0x20, 0xe9, 0x20)))
+  expect_identical(charToRaw(hr_truncate_tokens(bytes, 100)), charToRaw(bytes))
+  expect_identical(hr_truncate_tokens("  a\n", 100), "  a\n")
+  # Nothing was lost, so the trace holds no cut.
+  tr <- hr_trace()
+  expect_identical(harnessr:::truncate_logged("  \n", 100, "x.y", tr), list(text = "", dropped = 0L))
+  expect_length(tr$steps, 0L)
+})

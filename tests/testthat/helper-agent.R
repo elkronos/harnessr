@@ -58,3 +58,37 @@ ag_toy_run <- function(script, ..., repo = ag_toy_fix_repo(), test = "testthat",
   rd <- tempfile("ag-run-")
   ag_run(task, client, config, model = "mock-model", run_dir = rd, ...)
 }
+
+# Runs `fn(ctx)` as an item of a parallel batch does, with the ctx of a step in a
+# worker. `seen()` is what the run would count if the process ended at that
+# moment: requests and US dollars.
+ag_in_worker <- function(fn, base = list()) {
+  notes <- tempfile("notes-")
+  dir.create(notes)
+  on.exit(unlink(notes, recursive = TRUE, expand = FALSE))
+  seen <- function() {
+    tr <- hr_trace()
+    harnessr:::batch_recover(notes, tr)
+    c(calls = tr$calls, usd = tr$spent_usd)
+  }
+  item <- harnessr:::worker_item(function(x, trace) {
+    step <- harnessr:::flow_worker(base)
+    step(list(name = "s", fn = function(input, ctx) fn(ctx, seen), x = x, params = NULL, results = list()), trace)
+  }, harnessr:::new_hr_ctx(notes = notes), NULL)
+  out <- item("x")
+  list(value = out$value$value, error = out$value$error, trace = out$trace, after = seen())
+}
+
+# Commit whatever is new in a toy repository, so that HEAD moves.
+ag_toy_commit <- function(repo, file = "R/later.R", text = "later <- 1") {
+  writeLines(text, file.path(repo, file))
+  harnessr:::ag_git(c("-C", repo, "add", "-A"))
+  harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "later"))
+  harnessr:::ag_git(c("-C", repo, "rev-parse", "HEAD"))
+}
+
+# The commits the runs under a folder started from.
+ag_base_commits <- function(dir) {
+  f <- list.files(dir, "^run[.]json$", recursive = TRUE, full.names = TRUE)
+  vapply(f, function(x) jsonlite::fromJSON(x)$base_commit, "", USE.NAMES = FALSE)
+}

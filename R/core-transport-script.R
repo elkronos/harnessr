@@ -143,6 +143,7 @@ script_turn <- function(x, i) {
                 paste0("`", odd, "`", collapse = ", "),
                 paste0("`", .hr_script_fields, "`", collapse = ", ")))
   }
+  if (anyDuplicated(names(x))) bad("each field may be given once.")
   reply <- x$reply %||% "mock answer"
   if (!is.character(reply) || length(reply) != 1L || is.na(reply)) {
     bad("`reply` must be one string.")
@@ -155,10 +156,10 @@ script_turn <- function(x, i) {
   usage <- x$usage
   if (!is.null(usage)) {
     ok <- is.list(usage) && length(usage) && !is.null(names(usage)) &&
-      all(names(usage) %in% c("input", "output", "cached_input")) &&
+      all(names(usage) %in% c("input", "output", "cached_input")) && !anyDuplicated(names(usage)) &&
       all(vapply(usage, function(v) is.numeric(v) && length(v) == 1L && !is.na(v) && v >= 0,
                  logical(1)))
-    if (!ok) bad("`usage` must be a list of `input`, `output` and `cached_input` token counts.")
+    if (!ok) bad("`usage` must be a list of `input`, `output` and `cached_input` token counts, each once.")
   }
   if (!is.null(x$match)) {
     if (!is_one_text(x$match)) bad("`match` must be one regular expression.")

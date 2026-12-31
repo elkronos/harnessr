@@ -54,9 +54,14 @@
 #'
 #' A person writes a rubric's prompt text, and someone other than you wrote
 #' a shared rubric. Printing a rubric shows its criterion, anchors and examples
-#' in full, with control characters and the marks that reorder text written
-#' as visible escape codes, so a terminal cannot hide any of it. Print a
-#' rubric you were sent and read all three before you use it.
+#' in full, with control characters, the marks that reorder text and the
+#' characters that Unicode lets a program leave out of what it shows (such as a
+#' zero-width space, a variation selector or a tag character) written as
+#' visible escape codes, so a terminal cannot hide any of it. Some of these are
+#' ordinary in Persian, Mongolian and Indic scripts and in emoji (U+FE0F, U+200D),
+#' and are shown as codes there too. A space of any kind is printed as it is, so
+#' a no-break space looks like a plain one. Print a rubric you were sent and
+#' read all three before you use it.
 #' [hr_judge_config()] takes a rubric for a grade-mode judge and shows the
 #' text the judge reads.
 #'
@@ -255,10 +260,12 @@ rubric_refuse_criteria <- function() {
 #' @noRd
 rubric_now <- function() format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
 
-#' Trim spaces, tabs and line ends at both ends, after CRLF becomes LF.
+#' Trim spaces, tabs and line ends at both ends, after CRLF becomes LF. Text
+#' with no encoding label is labelled first: in a C locale enc2utf8() would
+#' write its bytes as codes, and the rubric would have another hash there.
 #' @noRd
 rubric_trim <- function(x) {
-  x <- gsub("\r\n", "\n", enc2utf8(as.character(x)), fixed = TRUE)
+  x <- gsub("\r\n", "\n", enc2utf8(label_utf8(as.character(x))), fixed = TRUE)
   mark_utf8(gsub("^[ \t\r\n]+|[ \t\r\n]+$", "", x, perl = TRUE))
 }
 
@@ -278,8 +285,9 @@ rubric_labels <- function(x, what) {
     ok <- vapply(x, function(el) (is.character(el) || is.numeric(el)) && length(el) == 1L,
                  logical(1))
     if (!all(ok)) rubric_refuse(sprintf("`%s` must hold strings only.", what))
-    x <- unlist(x, use.names = FALSE)
+    x <- unlist(lapply(x, plain_int64), use.names = FALSE)
   }
+  x <- plain_int64(x)
   if (is.numeric(x)) {
     if (anyNA(x) || any(!is.finite(x)) || any(x != round(x))) {
       rubric_refuse(sprintf("`%s` must be strings or whole numbers.", what))
@@ -540,20 +548,34 @@ print.hr_rubric <- function(x, ...) {
 }
 
 #' Text from a rubric made safe to print: control characters other than tab
-#' and line end, and the Unicode marks that reorder text, are written as
-#' visible `\uXXXX`, so a terminal cannot hide or overwrite part of the text.
-#' Each line after the first starts with `indent`.
+#' and line end, and the characters of rubric_hidden() are written as visible
+#' `\uXXXX`, or `\UXXXXXXXX` above U+FFFF, so a terminal cannot hide or
+#' overwrite part of the text. Each line after the first starts with `indent`.
 #' @noRd
 rubric_show <- function(s, indent = "") {
   vapply(s, function(one) {
     cp <- utf8ToInt(enc2utf8(one))
     if (anyNA(cp)) return(encodeString(one))
-    hide <- (cp < 32L & !cp %in% c(9L, 10L)) | (cp >= 127L & cp <= 159L) |
-      cp %in% c(0x200EL, 0x200FL, 0x202AL:0x202EL, 0x2066L:0x2069L)
+    hide <- (cp < 32L & !cp %in% c(9L, 10L)) | (cp >= 127L & cp <= 159L) | rubric_hidden(cp)
     ch <- intToUtf8(cp, multiple = TRUE)
-    ch[hide] <- sprintf("\\u%04x", cp[hide])
+    ch[hide] <- ifelse(cp[hide] > 0xFFFFL, sprintf("\\U%08x", cp[hide]),
+                       sprintf("\\u%04x", cp[hide]))
     gsub("\n", paste0("\n", indent), paste(ch, collapse = ""), fixed = TRUE)
   }, character(1), USE.NAMES = FALSE)
+}
+
+#' Which code points a terminal may show nothing for, or that reorder text or
+#' end a line. The first three lines are Unicode's Default_Ignorable_Code_Point,
+#' whole and with its unassigned code points, so the list is not one of the
+#' cases met so far; it holds the bidi controls. The last adds the line and
+#' paragraph separators and the format controls outside that property that have
+#' no shape of their own.
+#' @noRd
+rubric_hidden <- function(cp) {
+  cp %in% c(0xADL, 0x34FL, 0x61CL, 0x115FL, 0x1160L, 0x17B4L, 0x17B5L, 0x180BL:0x180FL, 0x200BL:0x200FL,
+            0x202AL:0x202EL, 0x2060L:0x206FL, 0x3164L, 0xFE00L:0xFE0FL, 0xFEFFL, 0xFFA0L, 0xFFF0L:0xFFF8L,
+            0x1BCA0L:0x1BCA3L, 0x1D173L:0x1D17AL, 0xE0000L:0xE0FFFL,
+            0x2028L, 0x2029L, 0xFFF9L:0xFFFBL, 0x13430L:0x1343FL)
 }
 
 #' The text a judge reads for a rubric: the criterion, then the anchors in

@@ -741,3 +741,85 @@ test_that("max_calls on the given trace's governor holds for the run across clai
   expect_identical(p$calls, 2L)
   expect_true(any(vapply(p$refusals, function(r) identical(r$limit, "calls"), logical(1))))
 })
+
+test_that("a table read back from a CSV keeps its studies when duplicate_of is blank", {
+  tab <- claims_table(3L)
+  tab$duplicate_of[3] <- "b.pdf"
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  utils::write.csv(tab, f, row.names = FALSE, na = "")
+  back <- utils::read.csv(f, stringsAsFactors = FALSE)
+  expect_identical(back$duplicate_of, c("", "", "b.pdf"))
+  expect_identical(harnessr:::synth_studies(back)$document,
+                   harnessr:::synth_studies(tab)$document)
+  # A saved table bound to a fresh one holds both forms.
+  back$duplicate_of <- c(NA, "  ", "b.pdf")
+  expect_identical(harnessr:::synth_studies(back)$document, c("a.pdf", "b.pdf"))
+})
+
+test_that("the model is shown the numbers of a 64-bit integer column", {
+  sent <- function(run) {
+    seen <- character(0)
+    cl <- hr_mock_client(function(messages, params) {
+      seen <<- c(seen, vapply(messages, function(m) as.character(m$content), character(1)))
+      if (grepl("turn a table of studies", messages[[1]]$content, fixed = TRUE)) return(one_claim)
+      "Something [study 1]."
+    })
+    quiet(run(cl))
+    seen
+  }
+  tab <- claims_table()
+  wide <- tab
+  wide$n <- as_int64(tab$n)
+  wide$n_filled <- as_int64(tab$n_filled)
+  claims <- function(d) sent(function(cl) gr_claims(d, question = "Does it work?", client = cl))
+  expect_match(paste(claims(wide), collapse = "\n"), "n: 400", fixed = TRUE)
+  expect_identical(claims(wide), claims(tab))
+  write_up <- function(d) {
+    sent(function(cl) gr_synthesise(d, outline = "Findings", question = "Does it work?", client = cl))
+  }
+  expect_identical(write_up(wide), write_up(tab))
+})
+
+test_that("a section the reply names like the closing one joins it, last and with its own brief", {
+  closing <- "The questions this body of work cannot answer, and why"
+  f <- outline_fixture(paste0(
+    '{"sections":[{"heading":"What is missing","brief":"Evidence on B","claims":[2],"rationale":null},',
+    '{"heading":"Efficacy","brief":"b","claims":[1],"rationale":null}]}'))
+  o <- quiet(gr_outline(f$claims, client = f$client))
+  expect_identical(names(o), c("Efficacy", "What is missing"))
+  expect_identical(o[["What is missing"]], closing)
+  map <- attr(o, "claims")
+  expect_identical(map$claim_id[map$section == "What is missing"], 2:3)
+  expect_identical(map$claim_id[map$section == "Efficacy"], 1L)
+  # The only section proposed.
+  f <- outline_fixture(
+    '{"sections":[{"heading":"What is missing","brief":"all","claims":[1,2,3],"rationale":null}]}')
+  o <- quiet(gr_outline(f$claims, client = f$client))
+  expect_identical(names(o), "What is missing")
+  expect_identical(o[["What is missing"]], closing)
+  expect_identical(attr(o, "claims")$claim_id, 1:3)
+})
+
+test_that("a moderator of 'Not reported.' is a study that does not report it", {
+  used <- data.frame(study = 1:4, design = c("Not reported.", " NOT REPORTED ", "N/A.", "RCT."))
+  expect_identical(harnessr:::moderator_values(used, "design"), c(NA, NA, NA, "rct."))
+  expect_identical(harnessr:::moderator_split(used, "design", 1L, 4L),
+                   "the table does not report it for any supporting study")
+})
+
+test_that("a section limit past the integer range is sent as a number", {
+  f <- outline_fixture('{"sections":[{"heading":"A","brief":"all","claims":[1,2,3],"rationale":null}]}')
+  asked <- function(n) {
+    sent <- NULL
+    cl <- hr_mock_client(function(messages, params) {
+      sent <<- messages[[length(messages)]]$content
+      '{"sections":[{"heading":"A","brief":"all","claims":[1,2,3],"rationale":null}]}'
+    })
+    expect_no_warning(o <- suppressMessages(gr_outline(f$claims, client = cl, max_sections = n)))
+    expect_true("A" %in% names(o))
+    sent
+  }
+  expect_identical(asked(3e9), "Use at most 2147483647 sections.")
+  expect_identical(asked(2.7), "Use at most 2 sections.")
+})

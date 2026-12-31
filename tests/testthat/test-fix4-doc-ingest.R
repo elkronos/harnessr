@@ -98,3 +98,101 @@ test_that("a host with a trailing dot is held to the address that was checked", 
   expect_identical(seen$url, "http://start.example:8080/ok")
   expect_identical(seen$resolve, "start.example:8080:93.184.216.34")
 })
+
+test_that("in a C locale what a UTF-16 file cannot say becomes U+FFFD, not its code", {
+  f <- tempfile(fileext = ".txt")
+  on.exit(unlink(f, expand = FALSE))
+  # A byte-order mark, "a", half of a pair, "b".
+  writeBin(as.raw(c(0xff, 0xfe, 0x61, 0x00, 0x00, 0xdc, 0x62, 0x00)), f)
+  here <- harnessr:::read_text_snapshot(f)$bytes
+  there <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::read_text_snapshot(f)$bytes)
+  expect_identical(there, here)
+  expect_false(grepl("<U+", rawToChar(there), fixed = TRUE, useBytes = TRUE))
+})
+
+test_that("a page that calls itself UTF-16 and holds no zero byte is not read as UTF-16", {
+  page <- function(...) c(charToRaw(paste0(...)), charToRaw("<p>caf"), as.raw(0xe9), charToRaw("</p>"))
+  for (cs in c("utf-16", "UTF-16LE", "utf-16be", "utf-32")) {
+    for (b in list(page("<meta charset=\"", cs, "\">"),
+                   page("<?xml version=\"1.0\" encoding=\"", cs, "\"?>"))) {
+      got <- harnessr:::html_encoding(b)
+      expect_false(grepl("16|32", got$enc), info = cs)
+      if (isTRUE(got$mend)) b <- harnessr:::mend_utf8(b)
+      txt <- iconv(rawToChar(b), got$enc, "UTF-8")
+      expect_match(txt, "caf\u00e9</p>", fixed = TRUE)
+    }
+  }
+  # Another declaration on the page still counts, and so does the server's.
+  both <- page("<?xml version=\"1.0\" encoding=\"windows-1251\"?><meta charset=\"utf-16\">")
+  expect_identical(harnessr:::html_encoding(both)$enc, "windows-1251")
+  expect_identical(harnessr:::html_encoding(page("<meta charset=\"utf-16\">"), "utf-16le")$enc, "utf-16le")
+})
+
+test_that("an extractor registered for an extension with its dot is used", {
+  local_registries()
+  fn <- function(path, opts) data.frame(text = "Read by the extractor registered with a dot.")
+  gr_register_extractor("dotted", c(".Zzdot", " .txt"), fn)
+  f <- tempfile(fileext = ".zzdot")
+  g <- tempfile(fileext = ".txt")
+  # add = TRUE: local_registries() puts the registry back on exit too.
+  on.exit(unlink(c(f, g), expand = FALSE), add = TRUE)
+  writeLines("The file's own words, which are not read.", f)
+  writeLines("The file's own words, which are not read.", g)
+  for (p in c(f, g)) {
+    expect_match(quiet(gr_ingest(p, cache = FALSE))$text, "registered with a dot", fixed = TRUE)
+  }
+  ext <- subset(gr_extractors(), name == "dotted")$extensions
+  expect_identical(ext, "zzdot, txt")
+})
+
+test_that("an extractor registered again is the last registration for its extension", {
+  local_registries()
+  says <- function(what) function(path, opts) data.frame(text = paste("This was read by", what))
+  gr_register_extractor("one", "zzq", says("one"))
+  gr_register_extractor("two", "zzq", says("two"))
+  f <- tempfile(fileext = ".zzq")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  writeLines("words", f)
+  read <- function() quiet(gr_ingest(f))$text
+  expect_match(read(), "read by two", fixed = TRUE)
+  expect_identical(quiet(gr_inventory(f))$files$extractor, "two")
+  gr_register_extractor("one", "zzq", says("one, corrected"))
+  expect_match(read(), "read by one, corrected", fixed = TRUE)
+  expect_identical(quiet(gr_inventory(f))$files$extractor, "one")
+  # A built-in's name registered again takes its extension back too.
+  gr_register_extractor("mine", "md", says("mine"))
+  gr_register_extractor("md", "md", says("md"))
+  expect_identical(harnessr:::extractor_for("MD")$name, "md")
+  expect_null(harnessr:::extractor_for("zznone"))
+})
+
+test_that("a product under a fraction bar is in brackets, in MathML and in Word", {
+  skip_if_not_installed("xml2")
+  html <- function(...) {
+    x <- xml2::read_html(paste0("<html><body><math>", ..., "</math></body></html>"))
+    harnessr:::mathml_text(xml2::xml_find_first(x, "//math"))
+  }
+  two_n <- "<mrow><mn>2</mn><mi>n</mi></mrow>"
+  expect_identical(html("<mfrac><mn>1</mn>", two_n, "</mfrac>"), "1/(2n)")
+  expect_identical(html("<mfrac>", two_n, "<mn>3</mn></mfrac>"), "2n/3")
+  expect_identical(html("<mfrac><mn>1</mn><mn>2.5</mn></mfrac>"), "1/2.5")
+  expect_identical(html("<mfrac><mi>x</mi><mi>n1</mi></mfrac>"), "x/n1")
+  expect_identical(html("<msup><mn>10</mn>", two_n, "</msup>"), "10^2n")
+
+  ns <- c(m = harnessr:::.gr_math_ns)
+  word <- function(...) {
+    x <- xml2::read_xml(paste0("<m:oMath xmlns:m=\"", ns, "\">", ..., "</m:oMath>"))
+    harnessr:::keep_numbers_apart(harnessr:::docx_math_text(x, ns))
+  }
+  r <- function(s) paste0("<m:r><m:t>", s, "</m:t></m:r>")
+  frac <- function(num, den, type = "bar") {
+    paste0("<m:f><m:fPr><m:type m:val=\"", type, "\"/></m:fPr><m:num>", r(num), "</m:num><m:den>",
+           r(den), "</m:den></m:f>")
+  }
+  expect_identical(word(frac("1", "2n")), "1/(2n)")
+  expect_identical(word(frac("2n", "3")), "2n/3")
+  expect_identical(word(frac("1", "2.5")), "1/2.5")
+  expect_identical(word(frac("x", "n1")), "x/n1")
+  # With no bar there is no division to misread.
+  expect_identical(word(frac("n", "2k", "noBar")), "n, 2k")
+})

@@ -33,7 +33,8 @@
 #' caps by the runner.
 #'
 #' **A run that does not say what it cost.** A run whose `spent_usd` is `NA`
-#' or negative (an unpriced model, say) has an unknown cost. It is written
+#' or negative (an unpriced model, say), or more than one value, has an
+#' unknown cost. It is written
 #' with `spent_usd` `NA`, and the budget counts it as `run_usd`, the most it
 #' can have cost. With `max_usd` set and no `run_usd` there is no such bound,
 #' so the experiment stops there, as it does when the budget runs out, and
@@ -54,17 +55,27 @@
 #' sessions at a time, and this process writes each finished batch. A batch
 #' is sent only when all of it fits the budget at `run_usd` each; otherwise
 #' the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-#' one at a time. On a laptop use 2; more than 4 is refused.
+#' one at a time. A run that goes alone goes to a worker too. On a laptop use
+#' 2; more than 4 is refused.
 #'
 #' The workers are new R sessions (a socket cluster), not forks of this
 #' one: on macOS a forked R process that makes an HTTPS request aborts, so
 #' forked runs could not reach a model there. Each worker loads the
 #' installed harnessr, and `runner` and everything it refers to are sent to
-#' it; what this session set up some other way (a model registered with
+#' it, and it looks for packages where this session does (`.libPaths()`);
+#' what this session set up some other way (a model registered with
 #' [hr_register_model()], most [hr_options()]) is not. Give `worker_setup`, a
 #' function with no arguments, to set that up: it runs once on each worker
 #' before its first run. A worker that dies has its runs recorded as
 #' errors and is replaced.
+#'
+#' The functions and values of your workspace that `runner`, the arms, the
+#' tasks and `worker_setup` name are sent too, with those their own code
+#' names, and the attached packages they use are attached there. They are
+#' found by name, so an object of the workspace that shares its name with a
+#' variable of theirs goes along. They are in place before `worker_setup`,
+#' which may put something else there. A helper that is only named in text, as
+#' in `get("helper")`, is not found: define it in `worker_setup`.
 #'
 #' Two kinds of [hr_options()] do reach the workers. When `offline_only` is
 #' on in this session, it is on in each worker, during `worker_setup` and
@@ -103,7 +114,8 @@
 #' worker dies, has no result to report its cost. A runner that writes its
 #' running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 #' as it goes has that amount counted. A missing file counts as zero for
-#' a caught error. An existing file that reports `NA` or has no usable
+#' a caught error, and means unknown spend for a worker that died: nobody
+#' knows what its run did. An existing file that reports `NA` or has no usable
 #' amount means unknown spend. The same budget rules apply as when the
 #' runner returns an unknown cost.
 #'
@@ -167,11 +179,21 @@
 #' recorded at its next call and checked from then on. Adding arms, tasks or
 #' seeds is allowed.
 #'
+#' An arm that is neither an [hr_config()] nor an [hr_arm()] is hashed with its
+#' content. A function in it that another function made is hashed as its code
+#' and the values that code reads, so it is the same arm in another session.
+#' Of a function or an environment among those values only the code, or
+#' nothing, counts: use [hr_arm()], with a `version`, when that matters.
+#'
 #' **What ran.** `experiment.json` also holds what else a result rests on:
 #' the settings of each [hr_config()] arm that differ from its profile, the
 #' runner's details, the budget, the reruns, the harnessr and R versions,
 #' and the session options that are not at their defaults. No key or header
-#' value is written. A restart with other runner details, another harnessr
+#' value is written: in the runner's details an entry named as headers is
+#' recorded by their names, and `<masked>` stands for text whose name ends in
+#' key, token, secret, password, authorization or credential, and for what
+#' [hr_options()]'s `mask_secrets` would mask. A change of a masked value is
+#' therefore not seen. A restart with other runner details, another harnessr
 #' version or another such option is refused, since its runs would mix two
 #' setups under one name; `changed` relaxes this. Limits of the session and
 #' the experiment's own budget are recorded and may change. A folder with no
@@ -180,8 +202,8 @@
 #'
 #' A runner says what it runs in a `details` attribute, a named list; those
 #' of [gr_experiment_runner()] and the coding agent carry one. A client in
-#' it is recorded by its model, API and host. A runner without details is
-#' not checked.
+#' it is recorded by its model, API and host, and by a hash of its
+#' `extra_body` when it has one. A runner without details is not checked.
 #'
 #' **Arms that repeat another.** Two arms with the same hash run the same
 #' configuration, so a difference between them is rerun noise. That is
@@ -190,9 +212,13 @@
 #' one.
 #'
 #' @param arms A named list of arm configurations, each passed to `runner`
-#'   as it is: an [hr_config()] (hashed with [hr_config_hash()]), an
-#'   [hr_arm()] (by its own `hash`) or any other value (hashed with its
-#'   content).
+#'   as it is: an [hr_config()] (hashed with [hr_config_hash()], and with the
+#'   code of any tool its `tools.extra` names and the texts of a prompt set of
+#'   your own), an [hr_arm()] (by its own `hash`) or any other value (hashed
+#'   with its content). Names that differ only in case are refused, for arms
+#'   and for tasks, since macOS and Windows would give them one run folder; an
+#'   experiment that already has both warns instead (class
+#'   `hr_experiment_case`).
 #' @param tasks A list of tasks, each passed to `runner` as it is. Their ids
 #'   are the list's names or each task's `id`; a task's `cluster`, when it
 #'   has one, groups related tasks for the report, and defaults to its id;
@@ -201,7 +227,9 @@
 #'   results join a task's tags with one; in a folder that already has an
 #'   experiment it warns instead (class `hr_experiment_tags`).
 #' @param runner A function `(arm, task, seed, run_dir)` that does one run
-#'   and returns a list with at least `correct`.
+#'   and returns a list with at least `correct`. Each single value in it
+#'   becomes a column by its name; one without a name is left out, with a
+#'   warning (class `hr_experiment_unnamed`).
 #' @param dir The experiment's folder, created when missing.
 #' @param seeds The seeds: whole numbers, one run of each arm on each task
 #'   per seed. A seed is passed to the runner and recorded, and it labels a
@@ -210,8 +238,10 @@
 #'   several seeds measure.
 #' @param max_usd The budget for the whole experiment in US dollars, or
 #'   `NULL` for none.
-#' @param run_usd The most one run may cost in US dollars, or `NULL`. It may
-#'   change on a restart, for the runs made from then on: earlier runs of
+#' @param run_usd The most one run may cost in US dollars, or `NULL`. Give
+#'   several, named by task id with one for every task, when the runs of some
+#'   tasks may cost more than those of others: each run is then held at the
+#'   figure of its task. It may change on a restart, for the runs made from then on: earlier runs of
 #'   unknown cost keep the figure they were made under; see above.
 #' @param workers Runs at a time, 1 to 4.
 #' @param worker_setup A function with no arguments run once on each worker
@@ -241,7 +271,9 @@
 #' @param contrasts An [hr_contrast()] or a list of them: the comparisons the
 #'   study is run for. They are written to `experiment.json` with the time,
 #'   and [hr_experiment_report()] says which comparisons were registered, and
-#'   which only after results existed. A registered margin does not change.
+#'   which only after results existed. A registered contrast does not change:
+#'   another `margin`, `confirmatory` or `cost_test` for it is refused, with
+#'   class `hr_experiment_changed`.
 #' @param x An `hr_experiment`.
 #' @param ... Ignored.
 #' @return An object of class `hr_experiment`: the data frame
@@ -295,17 +327,23 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   seeds <- as.integer(seeds)
   workers <- as.integer(workers)
   task_list <- exp_tasks(tasks)
+  exp_check_run_usd(run_usd, names(task_list))
   exp_check_tags(task_list, started = file.exists(file.path(dir, "experiment.json")))
   exp_check_inputs(task_list)
+  exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
   arm_hash <- vapply(arms, exp_arm_hash, character(1))
   exp_check_reruns(arm_hash, reruns)
   # A runner may refuse arms it would not run as they are written, before
   # anything is written or spent.
   check_arms <- attr(runner, "check_arms", exact = TRUE)
   if (is.function(check_arms)) check_arms(arms)
-  # Or tasks an arm cannot run.
+  # Or tasks an arm cannot run. A runner may settle where the tasks start from,
+  # once for the folder, and the check is of the tasks as they will start.
+  # Nothing is kept yet: the call may still be refused.
   check_tasks <- attr(runner, "check_tasks", exact = TRUE)
-  if (is.function(check_tasks)) check_tasks(arms, task_list)
+  start_tasks <- attr(runner, "start_tasks", exact = TRUE)
+  starts <- if (is.function(start_tasks)) start_tasks(task_list, dir, keep = FALSE) else task_list
+  if (is.function(check_tasks)) check_tasks(arms, starts)
 
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   claim <- exp_claim(dir)
@@ -324,14 +362,14 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   counted_at <- numeric(0)
   # A run of unknown cost counts as the `run_usd` of the call that made it.
   usd_log <- exp_usd_log_read(manifest[["budget"]])
-  new_usd <- exp_usd_at(usd_log, nrow(done) + 1L)
-  count_spend <- function(x, usd = new_usd) {
+  new_usd <- function(task) exp_usd_at(usd_log, nrow(done) + 1L, task)
+  count_spend <- function(x, usd) {
     k <- exp_spend(x, usd)
     spent <<- spent + sum(k$usd)
     unknown <<- unknown + sum(k$unknown)
     counted_at <<- c(counted_at, k$usd[k$unknown])
   }
-  if (nrow(done)) count_spend(done$spent_usd, exp_usd_at(usd_log, seq_len(nrow(done))))
+  if (nrow(done)) count_spend(done$spent_usd, exp_usd_at(usd_log, seq_len(nrow(done)), done$task))
 
   # The queue, seed by seed, task by task, arm by arm, without what is written.
   grid <- expand.grid(arm = names(arms), task = names(task_list), seed = seeds,
@@ -345,6 +383,16 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   grid <- grid[!paste(grid$arm, arm_hash[grid$arm], grid$task, grid$seed) %in% done_keys, ,
                drop = FALSE]
   rownames(grid) <- NULL
+  # Where the tasks that are to run start from is kept now. The hashes above
+  # are of the tasks as they were given.
+  todo <- names(task_list) %in% grid$task
+  if (is.function(start_tasks) && any(todo)) {
+    task_list[todo] <- start_tasks(task_list[todo], dir, keep = TRUE)
+    # Another start than the one checked above, since something moved meanwhile.
+    if (is.function(check_tasks) && !identical(task_list[todo], starts[todo])) {
+      check_tasks(arms, task_list[todo])
+    }
+  }
   run_dir_of <- function(i) {
     file.path(dir, "runs", grid$arm[i], grid$task[i], paste0("seed-", grid$seed[i]))
   }
@@ -375,27 +423,37 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     if (!dir.create(run_dir, recursive = TRUE, showWarnings = FALSE)) {
       gr_abort("Cannot prepare an empty experiment run folder.", class = "hr_experiment_busy")
     }
-    exp_pending_start(dir, g, arm_hash[[g$arm]], coordinator, worker, run_usd)
+    exp_pending_start(dir, g, arm_hash[[g$arm]], coordinator, worker, exp_run_usd(run_usd, g$task))
   }
   one <- function(i) {
     g <- grid[i, ]
     exp_run_one(runner, arms[[g$arm]], task_list[[g$task]], g, arm_hash[[g$arm]], run_dir_of(i))
   }
+  # Whether the next `n` runs fit, each at the most it may cost.
   fits <- function(n) {
     if (is.null(max_usd)) return(TRUE)
     # A run of unknown cost and no `run_usd` to bound it: what is left of
     # the budget is not known, so nothing more starts.
     if (is.null(run_usd) && unknown > 0L) return(FALSE)
     if (is.null(run_usd)) return(n == 1L && spent < max_usd)
-    spent + n * run_usd <= max_usd + 1e-12
+    most <- if (length(run_usd) == 1L) n * run_usd else
+      sum(exp_run_usd(run_usd, grid$task[seq.int(i, length.out = n)]))
+    spent + most <= max_usd + 1e-12
   }
-  parallel_ok <- workers > 1L && nrow(grid) > 1L
+  # Every run goes to a worker then, a batch of one too: only the workers
+  # have what `worker_setup` set up.
+  parallel_ok <- workers > 1L && nrow(grid) > 0L
   cl <- NULL
   if (parallel_ok) {
-    cl <- exp_cluster(workers, worker_setup)
+    # Not kept here: each batch carries this frame to the workers.
+    start <- function() {
+      exp_cluster(workers, worker_setup, exp_workspace(list(runner, arms, task_list, worker_setup)))
+    }
+    cl <- start()
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
   i <- 1L
+  unnamed <- 0L
   stopped <- "done"
   while (i <= nrow(grid)) {
     n <- min(if (parallel_ok) workers else 1L, nrow(grid) - i + 1L)
@@ -405,32 +463,34 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       break
     }
     idx <- seq.int(i, length.out = n)
+    if (parallel_ok && is.null(cl)) cl <- start()
     # Publish the whole batch before any worker receives it. A coordinator
     # can die after sending a job but before its worker enters the runner.
-    owners <- if (n > 1L) attr(cl, "pids")[seq_len(n)] else coordinator
+    owners <- if (parallel_ok) attr(cl, "pids")[seq_len(n)] else coordinator
     for (k in seq_along(idx)) prepare(idx[k], owners[k])
-    recs <- if (n > 1L) {
+    recs <- if (parallel_ok) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
           rec <- tryCatch(one(j), error = function(e) e)
-          try(saveRDS(rec, rec_file(j)), silent = TRUE)
+          try(exp_record_save(rec, rec_file(j)), silent = TRUE)
           rec
         }),
         error = function(e) e)
       if (inherits(out_n, "error")) {
         # A worker died. The other runs of the batch go on to their end and
         # keep their own results; a run with no record is the failed one.
-        # The workers are started again for the rest.
+        # The workers are started again for the next batch, once the records
+        # of this one are written: a start that fails must not lose them.
         files <- vapply(idx, rec_file, "")
         pids <- attr(cl, "pids")[seq_len(n)]
         exp_cluster_stop(cl)
+        cl <- NULL
         exp_workers_wait(pids, files)
         failed <- out_n
         out_n <- lapply(files, function(f) {
           r <- if (file.exists(f)) tryCatch(readRDS(f), error = function(e) NULL)
           if (is.null(r)) failed else r
         })
-        cl <- exp_cluster(workers, worker_setup)
       }
       out_n
     } else {
@@ -448,12 +508,13 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                                 paste("The worker failed:",
                                       if (inherits(rec, "condition")) conditionMessage(rec)
                                       else paste(format(rec), collapse = " ")),
-                                Sys.time())
+                                Sys.time(), absent = NA_real_)
       }
+      if (isTRUE(attr(rec, "unnamed", exact = TRUE))) unnamed <- unnamed + 1L
       exp_append(results, rec)
-      if (n > 1L) unlink(rec_file(idx[k]), expand = FALSE)
+      if (parallel_ok) unlink(rec_file(idx[k]), expand = FALSE)
       exp_pending_clear(exp_pending_file(dir, grid[idx[k], ]))
-      count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]])
+      count_spend(if (is.null(rec[["spent_usd"]])) 0 else rec[["spent_usd"]], new_usd(grid$task[idx[k]]))
     }
     if (any(stale)) {
       # Save the spend now. The next call may request different seeds.
@@ -467,6 +528,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   out <- hr_experiment_read(dir)
   not_started <- if (i <= nrow(grid)) grid[seq.int(i, nrow(grid)), , drop = FALSE] else grid[0, ]
   rownames(not_started) <- NULL
+  if (unnamed > 0L) {
+    gr_warn(sprintf(paste("The runner returned a value without a name in %d run(s). It was left out:",
+                          "give each value of the list a name."), unnamed),
+            class = "hr_experiment_unnamed")
+  }
   blind <- !is.null(max_usd) && is.null(run_usd) && unknown > 0L &&
     identical(stopped, "budget")
   if (unknown > 0L) {
@@ -476,12 +542,13 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       if (left_unknown) {
         sprintf("%d of them were interrupted with no known final cost. ", left_unknown)
       } else "",
-      if (!is.null(run_usd) && isTRUE(all.equal(range(counted_at), c(run_usd, run_usd)))) {
+      if (length(run_usd) == 1L && isTRUE(all.equal(range(counted_at), c(run_usd, run_usd)))) {
         sprintf("Each is counted as `run_usd`, %s US dollars.", exp_usd_text(run_usd))
       } else if (!blind && any(counted_at > 0)) {
         at <- sort(unique(counted_at), decreasing = TRUE)
-        sprintf(paste0("Each is counted as the `run_usd` in force when it was made, not the one ",
-                       "given now: %s US dollars."),
+        sprintf(paste0("Each is counted as the `run_usd` ",
+                       if (length(run_usd) > 1L) "of its task when it was made: %s US dollars." else
+                         "in force when it was made, not the one given now: %s US dollars."),
                 paste(sprintf("%d at %s", tabulate(match(counted_at, at)),
                               vapply(at, exp_usd_text, "")), collapse = ", "))
       } else if (blind) {
@@ -580,6 +647,18 @@ exp_left_spend <- function(run_dir) {
   exp_spent_so_far(run_dir, absent = NA_real_)
 }
 
+#' Save a worker's record for the coordinator, which reads the file as soon as
+#' it has its name: it is written beside `path` and renamed. Where the rename
+#' fails, a scanner holding the file on Windows say, it is written directly.
+#' @noRd
+exp_record_save <- function(rec, path) {
+  tmp <- file.path(dirname(path), paste0(".", basename(path)))
+  on.exit(unlink(tmp, expand = FALSE), add = TRUE)
+  saveRDS(rec, tmp)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) saveRDS(rec, path)
+  invisible(path)
+}
+
 #' Wait for the runs of a batch whose cluster has been stopped: until each
 #' has its record file or its worker is gone. A worker that is told to stop
 #' in the middle of a run finishes the run first. Only Unix can ask whether
@@ -629,27 +708,88 @@ exp_strict_limits <- function() {
   out
 }
 
+#' What the functions in `x` need from this session's workspace, which does not
+#' travel with a function: `globals`, the objects there that their code names,
+#' and `packages`, the attached packages it names something of, as search()
+#' has them, the last attached last. A function they name, or hold in a list,
+#' is followed in turn. What a function finds in an environment of its own goes
+#' to a worker with it. user_globals() does this for a parallel batch with the
+#' future package, which an experiment does without.
+#' @noRd
+exp_workspace <- function(x) {
+  globals <- list()
+  packages <- character(0)
+  seen <- list()
+  attached <- setdiff(grep("^package:", search(), value = TRUE), "package:base")
+  follow <- function(v) {
+    if (is.list(v) && !is.data.frame(v)) {
+      for (el in unclass(v)) follow(el)
+    }
+    if (!is.function(v) || is.primitive(v) ||
+        any(vapply(seen, identical, logical(1), v))) return(NULL)
+    seen <<- c(seen, list(v))
+    used <- unique(c(fp_names(body(v)), unlist(lapply(formals(v), fp_names), use.names = FALSE)))
+    for (nm in setdiff(used[nzchar(used)], names(formals(v)))) {
+      env <- environment(v)
+      # As R looks a name up, out to the workspace. A package is installed
+      # there too, so the search ends at one.
+      while (!identical(env, globalenv()) && !nzchar(environmentName(env)) &&
+             !exists(nm, envir = env, inherits = FALSE)) env <- parent.env(env)
+      global <- identical(env, globalenv())
+      if (!global && nzchar(environmentName(env))) next
+      if (!exists(nm, envir = env, inherits = FALSE)) {
+        at <- Filter(function(p) exists(nm, envir = as.environment(p), inherits = FALSE), attached)
+        packages <<- c(packages, utils::head(at, 1L))
+        next
+      }
+      # NULL for an argument that was not given.
+      value <- tryCatch(get(nm, envir = env, inherits = FALSE), error = function(e) NULL)
+      if (global) globals[nm] <<- list(value)
+      follow(value)
+    }
+    NULL
+  }
+  follow(x)
+  list(globals = globals, packages = rev(intersect(attached, packages)))
+}
+
 #' The worker sessions of an experiment: a socket cluster of `n` R sessions
-#' with harnessr loaded and `setup` run on each. A worker gets this session's
+#' with harnessr loaded, from this session's library paths, and `setup` run
+#' on each. A worker gets this session's
 #' stricter spending limits before `setup`, which may change them, and
-#' `offline_only`, when it is on here, before `setup` and again after it. An
+#' `offline_only`, when it is on here, before `setup` and again after it.
+#' `needs` is what exp_workspace() found, put in place before `setup`. An
 #' error of class hr_experiment_workers when they cannot start or the setup
 #' fails.
 #' @noRd
-exp_cluster <- function(n, setup = NULL) {
+exp_cluster <- function(n, setup = NULL, needs = NULL) {
   offline <- if (isTRUE(hr_options("offline_only"))) list(offline_only = TRUE)
   before <- c(exp_strict_limits(), offline)
   cl <- tryCatch(parallel::makePSOCKcluster(n), error = function(e) {
     gr_abort(paste("Could not start the experiment's worker sessions:", conditionMessage(e)),
              class = "hr_experiment_workers")
   })
+  # Out of this package's namespace: a function that has it would make the
+  # worker load harnessr before it knows where to look.
+  look_in <- function(paths) .libPaths(paths)
+  environment(look_in) <- baseenv()
+  place <- function(needs) {
+    for (p in setdiff(needs$packages, search())) {
+      suppressWarnings(suppressPackageStartupMessages(
+        require(sub("^package:", "", p), character.only = TRUE, quietly = TRUE)))
+    }
+    for (nm in names(needs$globals)) assign(nm, needs$globals[[nm]], envir = globalenv())
+    NULL
+  }
   ok <- tryCatch({
+    parallel::clusterCall(cl, look_in, .libPaths())
     parallel::clusterCall(cl, function() {
       suppressPackageStartupMessages(loadNamespace("harnessr"))
       TRUE
     })
     set <- function(opts) harnessr::hr_options(opts)
     if (length(before)) parallel::clusterCall(cl, set, before)
+    if (any(lengths(needs) > 0L)) parallel::clusterCall(cl, place, needs)
     if (is.function(setup)) parallel::clusterCall(cl, setup)
     if (length(offline)) parallel::clusterCall(cl, set, offline)
     # Each worker's process id, to wait for its run when another worker dies.
@@ -724,7 +864,7 @@ hr_experiment_read <- function(dir) {
   }
   out <- if (!length(rows)) empty else {
     cols <- unique(c(base, unlist(lapply(rows, names))))
-    df <- as.data.frame(lapply(stats::setNames(cols, cols), function(cn) {
+    df <- lapply(stats::setNames(cols, cols), function(cn) {
       v <- lapply(rows, function(r) {
         x <- r[[cn]]
         if (is.null(x) || length(x) != 1L) NA else x
@@ -736,7 +876,9 @@ hr_experiment_read <- function(dir) {
       if (all(types %in% "logical")) return(as.logical(unlist(v)))
       if (all(types %in% c("integer", "numeric"))) return(as.numeric(unlist(v)))
       vapply(v, function(x) if (is.na(x)[1]) NA_character_ else as.character(x), character(1))
-    }), stringsAsFactors = FALSE, check.names = FALSE)
+    })
+    # Not as.data.frame(): in a C locale it writes a column's name in codes.
+    df <- structure(df, class = "data.frame", row.names = .set_row_names(length(rows)))
     df$seed <- as.integer(df$seed)
     df$correct <- as.logical(df$correct)
     df
@@ -833,7 +975,8 @@ print.hr_experiment <- function(x, ...) {
 #' `"wrong"` when it has neither.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param arms The arms to keep, or `NULL` for all.
+#' @param arms The arms to keep, or `NULL` for all. A name the results do not
+#'   have is refused (class `gr_bad_setting`).
 #' @param balance What to leave out when the tasks do not all have the same
 #'   seeds: `"seeds"` (the default) leaves out the seeds some task lacks,
 #'   `"tasks"` the tasks that lack some seed. See above.
@@ -862,7 +1005,19 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
     gr_abort("`x` has runs with a missing `task` or `seed`.", class = "gr_bad_setting")
   }
   df <- as.data.frame(unclass(x), stringsAsFactors = FALSE)
-  if (!is.null(arms)) df <- df[df$arm %in% arms, , drop = FALSE]
+  if (!is.null(arms)) {
+    if (is.factor(arms)) arms <- as.character(arms)
+    if (!is.character(arms)) {
+      gr_abort("`arms` must be arm names, or NULL.", class = "gr_bad_setting")
+    }
+    odd <- setdiff(arms, df$arm)
+    if (nrow(df) && length(odd)) {
+      gr_abort(sprintf("The results have no arm %s. Their arms: %s.",
+                       paste0("'", odd, "'", collapse = ", "),
+                       paste(unique(df$arm), collapse = ", ")), class = "gr_bad_setting")
+    }
+    df <- df[df$arm %in% arms, , drop = FALSE]
+  }
   notes <- character(0)
   all_arms <- unique(df$arm)
   if (!nrow(df)) gr_abort("The experiment has no finished runs.", class = "hr_bad_bench")
@@ -977,7 +1132,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
                     tokens_cached = num("tokens_cached"),
                     tokens_reasoning = num("tokens_reasoning"), seconds = num("seconds"),
                     reportable = TRUE, stringsAsFactors = FALSE)
-  out <- out[order(out$cluster, out$item, match(out$arm, all_arms), out$run), , drop = FALSE]
+  # By text in an order every locale shares: hr_report() draws the clusters in row order.
+  at <- function(v) if (is.character(v)) match(v, sort_radix(unique(v))) else v
+  out <- out[order(at(out$cluster), at(out$item), match(out$arm, all_arms), out$run), , drop = FALSE]
   rownames(out) <- NULL
   attr(out, "notes") <- notes
   out
@@ -1003,7 +1160,9 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #' read lower than the truth; `usd_unknown` is still given.
 #'
 #' @param x An [hr_experiment()] or [hr_experiment_read()] result.
-#' @param by The columns to group by; `"arm"` by default.
+#' @param by The columns to group by; `"arm"` by default. A column whose values
+#'   one of the computed columns below would replace, such as `usd` or `runs`,
+#'   is refused.
 #' @param unknown_usd How a run of unknown cost enters the cost columns:
 #'   `"leave_out"` (the default) or `"zero"`. See above.
 #' @return A data frame with one row per group and the columns `runs`,
@@ -1054,6 +1213,18 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
   # Columns are read by their exact name: `$` would take `status_code` for a
   # missing `status`.
   states <- sort(unique(stats::na.omit(as.character(df[["status"]] %||% character(0)))))
+  means <- c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
+             "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")
+  # A computed column would take the place of a group's own value of that name.
+  # The mean of a group is that value, unless it is text that is no number.
+  computed <- c("runs", "scored", "solved", "refusal_rate", "cap_hit_rate", "usd", "usd_per_run",
+                "usd_per_solved", "usd_unknown", if (length(states)) paste0("status_", states))
+  worded <- vapply(by, function(b) b %in% means && any(is.na(exp_num(df[[b]])) & !is.na(df[[b]])), NA)
+  taken <- by[by %in% computed | worded]
+  if (length(taken)) {
+    gr_abort(sprintf(paste("`by` names column(s) this table computes itself: %s. Rename them in",
+                           "`x` first."), paste(taken, collapse = ", ")), class = "gr_bad_setting")
+  }
   num_mean <- function(d, col) {
     if (!col %in% names(d)) return(NA_real_)
     v <- exp_num(d[[col]])
@@ -1069,10 +1240,7 @@ hr_experiment_metrics <- function(x, by = "arm", unknown_usd = c("leave_out", "z
     row$scored <- length(sc)
     row$solved <- if (length(sc)) mean(sc) else NA_real_
     for (s in states) row[[paste0("status_", s)]] <- sum(st %in% s)
-    for (col in c("steps", "calls", "seconds", "tokens_in", "tokens_out", "tokens_cached",
-                  "tokens_reasoning", "patch_lines", "rounds", "compactions", "denials")) {
-      row[[col]] <- num_mean(d, col)
-    }
+    for (col in means) row[[col]] <- num_mean(d, col)
     row$refusal_rate <- if ("refusals" %in% names(d) && any(!is.na(d[["refusals"]]))) {
       mean(exp_num(d[["refusals"]]) > 0, na.rm = TRUE)
     } else NA_real_
@@ -1161,6 +1329,14 @@ exp_known_usd <- function(d) {
   list(usd = usd, known = is.finite(usd) & usd >= 0)
 }
 
+#' The cost a runner gave, as one number, or as text that is one. Anything
+#' else, two figures too, is a cost nobody knows: NA.
+#' @noRd
+exp_given_usd <- function(usd) {
+  usd <- if (is.atomic(usd) && length(usd) == 1L) exp_num(usd) else NA_real_
+  if (is.finite(usd) && usd >= 0) usd else NA_real_
+}
+
 #' A column as numbers. A factor is read by its labels, not its level codes,
 #' and text that is no number is NA.
 #' @noRd
@@ -1170,14 +1346,49 @@ exp_num <- function(v) {
 }
 
 #' The hash an arm is recorded under: its configuration hash for an
-#' hr_config, its own hash for an hr_arm, its content hash otherwise. An
-#' hr_arm holds a closure, whose content hash differs between sessions, so
-#' a restarted experiment was refused as changed; its own hash is stable.
+#' hr_config, with the code the configuration only names when it names any (the
+#' tool kind says what that is), its own hash for an hr_arm, its content hash
+#' otherwise. An hr_arm holds a closure, whose content hash differs between
+#' sessions, so a restarted experiment was refused as changed; its own hash is
+#' stable. So is that of any other arm, whose closures are hashed as
+#' exp_arm_value() has them.
 #' @noRd
 exp_arm_hash <- function(arm) {
-  if (inherits(arm, "hr_config")) return(hr_config_hash(arm))
+  if (inherits(arm, "hr_config")) {
+    code_of <- hr_kinds()[["tool"]][["config_code"]]
+    code <- if (is.function(code_of)) code_of(arm$values)
+    hash <- hr_config_hash(arm)
+    return(if (is.null(code)) hash else hr_hash(list(config = hash, code = code)))
+  }
   if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
-  hr_hash(arm)
+  hr_hash(exp_arm_value(arm))
+}
+
+#' An arm with each function in it that has an unnamed environment replaced by
+#' its code and the values it reads: hr_hash() writes the address of such an
+#' environment, which is another one in every session. A function of a package
+#' or of the workspace is left as it is, and so is the hash of an arm that
+#' holds no other. What the code of the arm writes (`top`, the whole arm) is no
+#' value of it. A value whose attributes hr_hash() does not look at is given with
+#' them (fp_attributes()).
+#' @noRd
+exp_arm_value <- function(x, top = x) {
+  force(top)
+  if (is.function(x)) {
+    env <- environment(x)
+    if (is.null(env) || nzchar(environmentName(env))) return(x)
+    return(fn_fingerprint(x, values = TRUE, follow = TRUE, visited = fp_visit(top)))
+  }
+  more <- fp_attributes(x)
+  if (!is.list(x)) return(fp_with_attributes(x, more))
+  cls <- oldClass(x)
+  x <- unclass(x)
+  for (i in which(vapply(x, function(v) is.function(v) || is.list(v) || !is.null(attributes(v)),
+                         logical(1)))) {
+    x[[i]] <- exp_arm_value(x[[i]], top)
+  }
+  class(x) <- cls
+  fp_with_attributes(x, more)
 }
 
 #' Refuses an arm that repeats an earlier one unless `reruns` names it, and
@@ -1225,7 +1436,8 @@ exp_check_design <- function(seeds, max_usd, run_usd, workers) {
       anyDuplicated(seeds)) {
     gr_abort("`seeds` must be distinct whole numbers.", class = "gr_bad_setting")
   }
-  usd <- list(max_usd = max_usd, run_usd = run_usd)
+  # Several figures are one for each task: see exp_check_run_usd().
+  usd <- list(max_usd = max_usd, run_usd = if (length(run_usd) != 1L && is.numeric(run_usd)) NULL else run_usd)
   for (nm in names(usd)) {
     v <- usd[[nm]]
     if (!is.null(v) && (!is.numeric(v) || length(v) != 1L || is.na(v) || v <= 0)) {
@@ -1243,6 +1455,26 @@ exp_check_design <- function(seeds, max_usd, run_usd, workers) {
   invisible(NULL)
 }
 
+#' Check a `run_usd` of several figures: one for every task, by its id. One for
+#' a task that is not there is let be, since a call may take some of the tasks.
+#' @noRd
+exp_check_run_usd <- function(run_usd, tasks) {
+  if (is.null(run_usd) || length(run_usd) == 1L) return(invisible(NULL))
+  ids <- names(run_usd)
+  if (!is.numeric(run_usd) || !length(run_usd) || anyNA(run_usd) || any(run_usd <= 0) || is.null(ids) ||
+      anyDuplicated(ids) || !all(tasks %in% ids)) {
+    gr_abort(paste("`run_usd` must be NULL, one positive number, or one positive number for each task,",
+                   "named by task id."), class = "gr_bad_setting")
+  }
+  invisible(NULL)
+}
+
+#' The most a run of each of these tasks may cost, or NULL when that is not known.
+#' @noRd
+exp_run_usd <- function(run_usd, task) {
+  if (length(run_usd) > 1L) unname(run_usd[match(task, names(run_usd))]) else run_usd
+}
+
 #' Names usable as folder names.
 #' @noRd
 exp_check_name <- function(x, what) {
@@ -1251,6 +1483,34 @@ exp_check_name <- function(x, what) {
              class = "gr_bad_setting")
   }
   invisible(x)
+}
+
+#' Refuse arm names or task ids that differ only in case, from one another or
+#' from one the experiment has on record: they name the runs' folders, and a
+#' disk that does not tell upper from lower case would give two runs one. Two
+#' that are both on record, in the file `manifest`, only warn.
+#' @noRd
+exp_check_case <- function(arms, tasks, manifest = NULL) {
+  old <- if (!is.null(manifest) && file.exists(manifest)) exp_manifest_read(manifest)
+  one <- function(now, had, what) {
+    all <- unique(c(had, now))
+    # The names are ASCII, and tolower() is another in a Turkish locale.
+    low <- chartr(paste(LETTERS, collapse = ""), paste(letters, collapse = ""), all)
+    clash <- function(x) low %in% low[duplicated(low)] & all %in% x
+    for (l in unique(low[clash(now)])) {
+      both <- all[low == l]
+      msg <- sprintf(paste("The %s %s differ only in case, so on macOS and Windows their runs would",
+                           "share one folder."), what,
+                     paste0("'", both, "'", collapse = " and "))
+      if (!all(both %in% had)) {
+        gr_abort(paste(msg, "Give each another name."), class = "gr_bad_setting")
+      }
+      gr_warn(msg, class = "hr_experiment_case")
+    }
+  }
+  one(arms, names(old[["arms"]]), "arm names")
+  one(tasks, as.character(unlist(old[["tasks"]])), "task ids")
+  invisible(NULL)
 }
 
 #' The tasks as a named list, by name or by each task's `id`.
@@ -1394,7 +1654,7 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   done <- file.path(dir, "results.jsonl")
   mf$contrasts <- exp_contrasts_merge(old[["contrasts"]], contrasts, names(arms),
                                       file.exists(done) && file.size(done) > 0)
-  write_text_atomic(as.character(jsonlite::toJSON(mf, auto_unbox = TRUE, pretty = TRUE,
+  write_text_atomic(as.character(jsonlite::toJSON(label_utf8_deep(mf), auto_unbox = TRUE, pretty = TRUE,
                                                   digits = NA)), f)
   invisible(mf)
 }
@@ -1458,25 +1718,42 @@ exp_cluster_or_task <- function(cluster, task) {
 #' @noRd
 exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
   details <- attr(runner, "details", exact = TRUE)
+  if (!is.list(details)) details <- list()
   settings <- lapply(Filter(function(a) inherits(a, "hr_config"), arms), function(a) {
     d <- hr_config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
-  list(free = as.character(attr(runner, "details_free", exact = TRUE)),
-       arm_settings = settings,
-       runner = if (is.list(details)) exp_plain(details) else list(),
-       budget = exp_plain(list(max_usd = max_usd, run_usd = run_usd, workers = workers)),
-       reruns = as.list(as.character(reruns)),
-       harnessr = as.character(utils::packageVersion("harnessr")),
-       r = as.character(getRversion()),
-       options = hr_options_changed())
+  shown <- exp_plain(details)
+  # What an earlier version wrote for an entry that is masked now. It is
+  # compared with the folder's and never written.
+  plain <- exp_plain(details, mask = FALSE)
+  plain <- plain[!vapply(names(plain), function(n) identical(plain[[n]], shown[[n]]), logical(1))]
+  # Marked as UTF-8, to compare with what experiment.json gives back.
+  label_utf8_deep(list(
+    free = as.character(attr(runner, "details_free", exact = TRUE)),
+    plain = plain,
+    arm_settings = settings,
+    runner = shown,
+    # With a figure for each task, `run_usd` is the largest.
+    budget = c(exp_plain(list(max_usd = max_usd, run_usd = if (length(run_usd)) max(run_usd),
+                              workers = workers)),
+               if (length(run_usd) > 1L) {
+                 list(run_usd_by_task = lapply(as.list(run_usd), function(v) {
+                   with_plain_numbers(format(v, digits = 15))
+                 }))
+               }),
+    reruns = as.list(as.character(reruns)),
+    harnessr = as.character(utils::packageVersion("harnessr")),
+    r = as.character(getRversion()),
+    options = hr_options_changed()))
 }
 
 #' A named list as single strings. A client becomes three entries, its
-#' model, API and host; anything else that is not a plain value is recorded
-#' by its class.
+#' model, API and host, and a fourth, the hash of its `extra_body`, when it has
+#' one; anything else that is not a plain value is recorded
+#' by its class. A credential in it is masked (see exp_mask()).
 #' @noRd
-exp_plain <- function(x) {
+exp_plain <- function(x, mask = TRUE) {
   out <- list()
   for (n in names(x)) {
     v <- x[[n]]
@@ -1485,13 +1762,63 @@ exp_plain <- function(x) {
       out[[paste0(n, "_model")]] <- as_chr1(v[["model", exact = TRUE]], "")
       out[[paste0(n, "_api")]] <- as_chr1(v[["api", exact = TRUE]], class(v)[1])
       out[[paste0(n, "_host")]] <- exp_url_host(v[["base_url", exact = TRUE]])
+      out[[paste0(n, "_extra_body")]] <- client_extra_hash(v)$extra_body
     } else {
+      if (mask) v <- exp_mask(n, v)
       out[[n]] <- if (is.atomic(v)) paste(with_plain_numbers(format(v, digits = 15, trim = TRUE)),
                                               collapse = ", ")
                   else if (is.function(v)) "a function" else class(v)[1]
     }
   }
   out
+}
+
+#' Which names say that the text under them is a credential: those whose last
+#' word is one, so `api_key` and `authToken` do, and `max_tokens` and
+#' `key_metric` do not.
+#' @noRd
+exp_secret_name <- function(x) {
+  x <- tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", x))
+  grepl(paste0("(^|[^a-z])((api|access|auth)?(key|token)|api[^a-z]?keys|secrets?|passwords?|",
+               "passwd|authorization|credentials?)[^a-z]*$"), x)
+}
+
+#' The value `v` of the entry `name`, with no credential in it: headers by
+#' their names, the marker for text whose name, or whose element's name, says
+#' it is one, and any other text as mask_secrets() leaves it.
+#' @noRd
+exp_mask <- function(name, v) {
+  if (is.factor(v)) v <- stats::setNames(as.character(v), names(v))
+  if (grepl("(^|[^a-z])headers?$", tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", name)))) {
+    if (is.atomic(v) || is.list(v)) {
+      return(if (is.null(names(v))) .hr_secret_marker else paste(names(v), collapse = ", "))
+    }
+  }
+  if (!is.character(v)) return(v)
+  if (exp_secret_name(name)) return(.hr_secret_marker)
+  if (!is.null(names(v))) v[exp_secret_name(names(v))] <- .hr_secret_marker
+  exp_mask_text(v)
+}
+
+#' Text without the credentials of this session or anything shaped like one.
+#' @noRd
+exp_mask_text <- function(v) {
+  mask_secrets(v, c(outbound_secret_values(), as_chr1(getOption("harnessr.api_key"), "")))$text
+}
+
+#' The runner details of a folder as this version would have written them. An
+#' earlier version wrote a credential as it was. `now` is what is recorded
+#' now, and `plain` what that version would write for the entries masked now.
+#' @noRd
+exp_mask_old <- function(old, now, plain) {
+  for (n in names(old)) {
+    v <- old[[n]]
+    if (!is.character(v) || identical(v, now[[n]])) next
+    old[[n]] <- if (identical(v, plain[[n]])) now[[n]]
+                else if (n %in% names(plain) || exp_secret_name(n)) .hr_secret_marker
+                else exp_mask_text(v)
+  }
+  old
 }
 
 #' The host of a URL, without a user, password, path or query.
@@ -1522,6 +1849,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
   # Runner details that may change, such as a cap worked out from the budget.
   free <- sprintf("runner %s", setup$free)
   setup$free <- NULL
+  old$runner <- exp_mask_old(old[["runner"]], setup$runner, setup$plain)
+  setup$plain <- NULL
   results <- file.path(dir, "results.jsonl")
   ran <- file.exists(results) && file.size(results) > 0
   now <- setup
@@ -1579,7 +1908,8 @@ exp_setup_merge <- function(old, setup, changed, dir, rows = 0L) {
 
 #' Which `run_usd` was in force for which rows of results.jsonl: a list of
 #' entries, each with `after`, the rows there were when it took effect, and
-#' `run_usd`, left out for a call without one. `old` and `now` are the
+#' `run_usd`, left out for a call without one. When each task had its own,
+#' `run_usd` is the largest and `run_usd_by_task` holds them. `old` and `now` are the
 #' budgets of the last call and of this one. NULL when none was ever given.
 #' @noRd
 exp_usd_log <- function(old, now, rows) {
@@ -1590,7 +1920,7 @@ exp_usd_log <- function(old, now, rows) {
   if (rows && (!nrow(log) || any(log$after > rows))) {
     # An earlier version kept no log, or rows were taken out by hand: which
     # call made which run is not known, so each counts as the most it can.
-    log <- data.frame(after = 0, usd = highest(c(log$usd, num(now[["run_usd_held"]]), given)))
+    log <- data.frame(after = 0, usd = highest(c(log$usd, num(now[["run_usd_held"]]), given)), by = "")
   }
   # A figure no run was made under is forgotten.
   log <- log[log$after < rows, , drop = FALSE]
@@ -1598,16 +1928,26 @@ exp_usd_log <- function(old, now, rows) {
   if (!is.na(given)) for (i in which(is.na(log$usd))) {
     log$usd[i] <- highest(c(log$usd[seq_len(i)], given))
   }
-  if (!nrow(log) || !identical(log$usd[nrow(log)], given)) {
-    log <- rbind(log, data.frame(after = rows, usd = given))
+  by <- exp_usd_by(now)
+  if (!nrow(log) || !identical(log$usd[nrow(log)], given) || !identical(log$by[nrow(log)], by)) {
+    log <- rbind(log, data.frame(after = rows, usd = given, by = by))
   }
   if (all(is.na(log$usd))) return(NULL)
   lapply(seq_len(nrow(log)), function(i) {
     c(list(after = as.integer(log$after[i])),
       if (!is.na(log$usd[i])) {
         list(run_usd = with_plain_numbers(format(log$usd[i], digits = 15)))
-      })
+      },
+      if (nzchar(log$by[i])) list(run_usd_by_task = jsonlite::parse_json(log$by[i])))
   })
+}
+
+#' The figures by task of a budget or of an entry of its log, as JSON text to
+#' compare and to keep in a column. "" when there are none.
+#' @noRd
+exp_usd_by <- function(x) {
+  by <- x[["run_usd_by_task"]]
+  if (length(by)) as.character(jsonlite::toJSON(by, auto_unbox = TRUE)) else ""
 }
 
 #' The log of exp_usd_log() as a data frame, `usd` NA where none was given.
@@ -1615,17 +1955,25 @@ exp_usd_log <- function(old, now, rows) {
 exp_usd_log_read <- function(budget) {
   log <- budget[["run_usd_log"]]
   data.frame(after = vapply(log, function(e) as_num1(e[["after"]], 0), 0),
-             usd = vapply(log, function(e) as_num1(e[["run_usd"]]), 0))
+             usd = vapply(log, function(e) as_num1(e[["run_usd"]]), 0),
+             by = vapply(log, exp_usd_by, ""), stringsAsFactors = FALSE)
 }
 
 #' What a run of unknown cost in each of these rows counts as. One made with
 #' no figure, while none has been given since, counts as the largest before
-#' it, or as 0.
+#' it, or as 0. `task` is the task of each, for a call with a figure for each.
 #' @noRd
-exp_usd_at <- function(log, row) {
+exp_usd_at <- function(log, row, task) {
   if (!nrow(log)) return(rep(0, length(row)))
   usd <- ifelse(is.na(log$usd), cummax(ifelse(is.na(log$usd), 0, log$usd)), log$usd)
-  usd[findInterval(row - 1, log$after)]
+  at <- findInterval(row - 1, log$after)
+  out <- usd[at]
+  for (i in which(nzchar(log$by))) {
+    by <- jsonlite::parse_json(log$by[i])
+    own <- which(at == i & task %in% names(by))
+    out[own] <- vapply(by[match(task[own], names(by))], as_num1, 0)
+  }
+  out
 }
 
 #' Do one run and turn what the runner returned into a record.
@@ -1642,10 +1990,7 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   refuse <- function(msg) {
     rec <- exp_error_record(g, hash, task, run_dir, msg, started)
     usd <- if (is.list(res)) res[["spent_usd"]]
-    if (!is.null(usd)) {
-      known <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && usd >= 0
-      rec$spent_usd <- if (known) usd else NA_real_
-    }
+    if (!is.null(usd)) rec$spent_usd <- exp_given_usd(usd)
     rec
   }
   if (!is.list(res) || !"correct" %in% names(res)) {
@@ -1668,11 +2013,13 @@ exp_run_one <- function(runner, arm, task, g, hash, run_dir) {
   }
   # A cost the runner does not know (NA, or a negative number) is written as
   # NA, not as 0: exp_spend() decides what it counts toward the budget.
-  usd <- res[["spent_usd"]] %||% 0
-  usd <- if (is.atomic(usd)) exp_num(usd)[1] else NA_real_
-  rec$spent_usd <- if (is.finite(usd) && usd >= 0) usd else NA_real_
-  extra <- keep[setdiff(names(keep), names(rec))]
-  c(rec, extra)
+  rec$spent_usd <- exp_given_usd(res[["spent_usd"]] %||% 0)
+  # A value without a name has no column to go to; hr_experiment() says so.
+  named <- !is.na(names(keep)) & nzchar(names(keep))
+  extra <- keep[setdiff(names(keep)[named], names(rec))]
+  rec <- c(rec, extra)
+  if (!all(named)) attr(rec, "unnamed") <- TRUE
+  rec
 }
 
 #' A runner's `correct` as TRUE, FALSE or NA, or NULL when it is none of
@@ -1723,11 +2070,12 @@ exp_base_record <- function(g, hash, task, run_dir, started) {
   rec
 }
 
-#' The record of a run whose runner failed.
+#' The record of a run whose runner failed. `absent` is what it spent when it
+#' left no figure: 0 for an error that was caught, NA when a worker died.
 #' @noRd
-exp_error_record <- function(g, hash, task, run_dir, msg, started) {
+exp_error_record <- function(g, hash, task, run_dir, msg, started, absent = 0) {
   rec <- exp_base_record(g, hash, task, run_dir, started)
-  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir),
+  c(rec, list(correct = FALSE, status = "error", spent_usd = exp_spent_so_far(run_dir, absent),
               error = msg))
 }
 
@@ -1750,6 +2098,18 @@ exp_spent_so_far <- function(run_dir, absent = 0) {
   if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_
 }
 
+#' Whether the file at `path` ends in the middle of a line, as a write that a
+#' crash cut off leaves it. FALSE for one that is empty or not there.
+#' @noRd
+ends_mid_line <- function(path) {
+  size <- file.size(path)
+  if (is.na(size) || size == 0) return(FALSE)
+  con <- file(path, open = "rb")
+  on.exit(close(con))
+  seek(con, where = size - 1, origin = "start")
+  !identical(readBin(con, what = "raw", n = 1L), as.raw(10L))
+}
+
 #' Append one record as one JSON line. A file whose last line was cut off
 #' by a crash does not end in a newline, and a record appended to it would
 #' be glued to the fragment and lost with it; the fragment is closed with a
@@ -1758,19 +2118,12 @@ exp_spent_so_far <- function(run_dir, absent = 0) {
 exp_append <- function(path, rec) {
   # A string with a byte that is not UTF-8 (tool output in an error message,
   # say) would cut the line at that byte and lose the record, and with it
-  # what the run spent; the byte is replaced first.
-  line <- jsonlite::toJSON(repair_utf8_deep(rec), auto_unbox = TRUE, null = "null", na = "null",
+  # what the run spent; the byte is replaced first. Text with no encoding
+  # mark is marked: in a C locale toJSON() would write codes such as <c3>.
+  line <- jsonlite::toJSON(label_utf8_deep(repair_utf8_deep(rec)), auto_unbox = TRUE, null = "null", na = "null",
                            digits = NA)
   line <- repair_utf8(keep_utf8(line))
-  size <- file.size(path)
-  if (!is.na(size) && size > 0) {
-    rc <- file(path, open = "rb")
-    last <- tryCatch({
-      seek(rc, where = size - 1, origin = "start")
-      readBin(rc, what = "raw", n = 1L)
-    }, finally = close(rc))
-    if (!identical(last, as.raw(10L))) line <- paste0("\n", line)
-  }
+  if (ends_mid_line(path)) line <- paste0("\n", line)
   con <- file(path, open = "ab")
   on.exit(close(con), add = TRUE)
   writeBin(charToRaw(paste0(line, "\n")), con)

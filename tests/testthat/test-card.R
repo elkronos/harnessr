@@ -265,3 +265,25 @@ test_that("hr_module_graph() draws every module, and marks those a configuration
   expect_true(all(right <= 1000))
   expect_true("x y" %in% xml2::xml_text(xml2::xml_find_all(doc, "//text")))
 })
+
+test_that("a module registered again through its kind's own function has no old card", {
+  local_registries()
+  card <- hr_card(purpose = "Reads it all.", trigger = "always", effect = "read_only",
+                  changes_requests = FALSE, extra_calls = FALSE, events = character(0),
+                  switch = NA, default = "off")
+  read <- function(chunks, question, spec, client, trace) NULL
+  add <- function() gr_register_reader("carded", read, signature = "all|1|none")
+  add()
+  hr_set_module_card("reader", "carded", card)
+  hr_set_module_card("reader", "stuff", card)
+  add()
+  expect_null(hr_module_card("reader", "carded"))
+  expect_identical(hr_module_card("reader", "stuff"), card)
+  gr_register_cleaner("carded", function(text) text)
+  hr_set_module_card("cleaner", "carded", card)
+  gr_register_cleaner("carded", function(text) text)
+  expect_null(hr_module_card("cleaner", "carded"))
+  # hr_register() still sets the card it is given.
+  hr_register("reader", "carded", read, signature = "all|1|none", card = card)
+  expect_identical(hr_module_card("reader", "carded"), card)
+})

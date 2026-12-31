@@ -23,7 +23,10 @@ always \code{version} and \code{contract} (character): the module's version and
 the module contract it was registered under with \code{\link[=hr_register]{hr_register()}}, \code{NA}
 for a module registered through its kind's own function. Just before
 them comes \code{card}, a list column of each module's \code{\link[=hr_card]{hr_card()}}, \code{NULL}
-for a module without one.
+for a module without one. A verifier, a context strategy, an agent tool,
+a sandbox and a loop also have \code{code}, a hash of the code registered with
+\code{\link[=hr_register]{hr_register()}} and of the values it reads, which differs when other code
+is registered under the same name; it is \code{NA} for a built-in one.
 }
 \description{
 \code{hr_modules()} returns one table across the kinds of module: each

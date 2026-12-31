@@ -6,9 +6,13 @@
 # are distinct. That is enforced, because the old "MultiPass" was just
 # Retrieval + Chunked re-run verbatim and merged.
 # ---------------------------------------------------------------------------
+#' The readers an ensemble runs when its spec names none.
+#' @noRd
+.gr_ensemble_members <- c("retrieve", "map_reduce")
+
 #' @noRd
 read_ensemble <- function(chunks, question, client, spec, trace) {
-  members <- spec$members %||% c("retrieve", "map_reduce")
+  members <- spec$members %||% .gr_ensemble_members
   members <- unique(members[nzchar(members)])
   if ("ensemble" %in% members) {
     gr_abort("An ensemble cannot contain 'ensemble'.", class = "gr_bad_ensemble")
@@ -97,6 +101,11 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   # and so in what is adjudicated here.
   member_cut <- function(r) as_num1(as.list(r$notes %||% list())[["truncated_calls"]], 0)
   cut <- as.integer(sum(vapply(results[usable], member_cut, numeric(1))))
+  # The chunks a member put in front of the model, which is what a citation in
+  # its answer, or in the adjudication of it, is checked against. A reader that
+  # did not say (new_answer(chunks_sent =)), or left some out, sent at least
+  # what it used.
+  member_sent <- function(r) union(attr(r, "chunks_sent", exact = TRUE), r$chunks_used)
   # Members whose reply was a premise verdict: their answer is the correction,
   # and only the field says it is one.
   flagged <- isTRUE(spec$premise) & vapply(results, premise_flagged, logical(1)) & usable
@@ -105,12 +114,17 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
     hr_signal("gr.ensemble.adjudicate", "single member", trace,
               refs = list(members = length(members), answered = 1L))
     only <- results[[which(usable)]]
-    return(new_answer(only$answer, "ensemble", question, only$chunks_used, trace,
-                      evidence = only$evidence, partial = TRUE,
+    ans <- new_answer(only$answer, "ensemble", question, only$chunks_used, trace,
+                      chunks_sent = member_sent(only), evidence = only$evidence, partial = TRUE,
                       notes = c(list(members = members, adjudication = "single member answered",
                                      answered_by = members[usable], truncated_calls = cut,
                                      failed_calls = failed), premise_notes),
-                      premise = only[["premise", exact = TRUE]]))
+                      premise = only[["premise", exact = TRUE]])
+    # The member's reply is the ensemble's, so what with_structure() kept of
+    # it, the quote behind a verdict and its check, goes with it.
+    ans$notes$structured <- as.list(only$notes)[["structured", exact = TRUE]]
+    ans$premise_verdict <- only[["premise_verdict", exact = TRUE]]
+    return(ans)
   }
   # A member that reported the premise false goes to the adjudication as a
   # finding that says so, with the sentinel the merge rule looks for; without
@@ -185,7 +199,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
   new_answer(out$text,
              "ensemble", question,
              unique(unlist(lapply(results[usable], function(r) r$chunks_used))), trace,
-             evidence = ev,
+             chunks_sent = unique(unlist(lapply(results, member_sent))), evidence = ev,
              partial = !res$ok || any(!usable) || cut > 0L || length(member_partial) > 0L,
              notes = c(list(members = members, signatures = unname(sigs), truncated_calls = cut,
                             answered = members[usable],

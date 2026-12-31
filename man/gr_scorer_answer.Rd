@@ -37,8 +37,10 @@ item, labelled \code{"NOT_IN_DOCUMENT"}, the answer is right when
 An answer that is not right gets the first of these failure kinds that
 applies:
 \describe{
-\item{\code{"parse_failure"}}{There is no answer text: the output is not a
-string or has no \code{answer} or \code{text}, or the text is blank.}
+\item{\code{"parse_failure"}}{There is no answer text: the output is not one
+value, or is a list with no \code{answer} or \code{text} of one value, or that
+value is \code{NA} or blank. A number, a factor or a logical is read as
+text, as it is in a label.}
 \item{\code{"budget_stop"}}{The answer is \code{partial} and notes that a limit
 stopped it: the spending limit (\code{cost_cap_reached}), the call limit
 (\code{call_cap_reached}), or another limit that refused a request

@@ -65,7 +65,7 @@ an entry; the \code{\link[=hr_replay_client]{hr_replay_client()}} key keeps it.}
 
 \item{label}{Short label for the trace entry.}
 
-\item{...}{Extra top-level body fields.}
+\item{...}{Extra top-level body fields, each given once.}
 
 \item{effort}{Reasoning effort for this call, or \code{NULL} (the default) to
 send none. One string, or a character vector named by label prefix,

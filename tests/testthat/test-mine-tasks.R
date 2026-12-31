@@ -2,6 +2,7 @@
 # fixture repository has a commit that fits (a fix with its test), commits
 # that must be passed over (docs only, tests only, a change to NAMESPACE),
 # and one whose test passes before the change, which verification drops.
+# awkward folder: no [, since R loads no package from a folder with one
 
 mine_fixture <- function(eol = "\n", env = parent.frame()) {
   dir <- withr::local_tempdir(.local_envir = env)
@@ -228,4 +229,16 @@ test_that("a repository with Windows line endings is mined, and its tasks can be
   specs <- ag_mine_tasks(repo, "mine", prefix = "m")$specs
   subjects <- vapply(specs, function(s) s$source$subject, "")
   expect_identical(specs[[match("Add a doubling helper", subjects)]]$tags, "unstated_names")
+})
+
+test_that("each stored verification table marks as kept the tasks of its set", {
+  dir <- test_path("..", "..", "dev", "agent-tasks")
+  # dev/ is not in an installed package, where there is nothing to compare.
+  tables <- list.files(dir, "-verification[.]csv$", full.names = TRUE)
+  expect_identical(length(tables) > 0L, dir.exists(dir))
+  for (f in tables) {
+    ver <- utils::read.csv(f, encoding = "UTF-8")
+    set <- jsonlite::read_json(sub("-verification[.]csv$", ".json", f))
+    expect_setequal(ver$id[ver$kept], vapply(set$specs, function(s) s$id, ""))
+  }
 })

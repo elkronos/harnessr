@@ -48,7 +48,7 @@ doc_tool_walk <- function(root, max_dirs = 5000L) {
     d <- todo[1]
     todo <- todo[-1]
     seen <- seen + 1L
-    here <- list.files(if (nzchar(d)) file.path(root, d) else root, all.files = FALSE, no.. = TRUE)
+    here <- doc_list_files(if (nzchar(d)) file.path(root, d) else root, all.files = FALSE, no.. = TRUE)
     if (!length(here)) next
     rel <- if (nzchar(d)) paste0(d, "/", here) else here
     full <- file.path(root, rel)
@@ -73,13 +73,32 @@ doc_tool_walk <- function(root, max_dirs = 5000L) {
 #' @noRd
 doc_tool_lines <- function(path) {
   x <- tryCatch(readLines(path, warn = FALSE, encoding = "UTF-8"), error = function(e) character(0))
-  x <- iconv(x, from = "UTF-8", to = "UTF-8", sub = "?")
+  x <- doc_tool_utf8(x)
   if (grepl("\\.rd$", path, ignore.case = TRUE)) {
     x <- sub("^%.*$", "", x)
     x <- gsub("\\\\[A-Za-z]+\\{", "", x)
     x <- gsub("[{}]", "", x)
   }
   x
+}
+
+#' Lines as valid UTF-8. In a file with no letter that is UTF-8, the lines that
+#' are not are read as Windows-1252, else Latin-1, as older R packages write
+#' them. A file that does hold one is UTF-8 with damaged bytes, and each of
+#' those becomes "?".
+#' @noRd
+doc_tool_utf8 <- function(x) {
+  odd <- which(!validUTF8(x))
+  letters <- function() charToRaw(paste(iconv(x, "UTF-8", "UTF-8", sub = ""), collapse = ""))
+  if (length(odd) && !any(letters() > as.raw(0x7f))) {
+    for (enc in c("CP1252", "latin1")) {
+      got <- tryCatch(iconv(x[odd], enc, "UTF-8"), error = function(e) rep(NA_character_, length(odd)))
+      x[odd] <- ifelse(is.na(got), x[odd], got)
+      odd <- odd[is.na(got)]
+      if (!length(odd)) break
+    }
+  }
+  iconv(x, from = "UTF-8", to = "UTF-8", sub = "?")
 }
 
 #' The searchable passages of the documentation: blocks of up to `size`

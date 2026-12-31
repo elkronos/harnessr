@@ -82,3 +82,112 @@ test_that("hr_hash() is the same hash in every session for marked values", {
   expect_identical(hr_hash(list(a = NA_character_, b = 0.1 + 0.2, c = character(0))), "b764d4158ff16d7036f3a57e855fc2b7032e8662d6ef059ddd99e66c501888d9")
   expect_identical(hr_hash(list(a = 1, b = "x")), "b3fd7dc6a2430b1c04ea9130b7b95fada01f741dd5d6ba376a3c1dc2ce784eef")
 })
+
+test_that("hr_hash() counts the dimensions of a list", {
+  shaped <- function(...) {
+    x <- list(1, 2, 3, 4)
+    dim(x) <- c(...)
+    x
+  }
+  differ(shaped(2, 2), shaped(1, 4))
+  differ(shaped(2, 2), shaped(4, 1))
+  differ(matrix(list(), 0, 2), matrix(list(), 2, 0))
+  expect_identical(hr_hash(shaped(2, 2)), hr_hash(shaped(2, 2)))
+  # The earlier serialisation is as it was, and so is a data frame's.
+  expect_identical(hr_hash(shaped(2, 2), exact = FALSE), hr_hash(shaped(1, 4), exact = FALSE))
+  expect_identical(harnessr:::hash_parts(data.frame(x = 1:2))[1], "=<data.frame:1>")
+})
+
+test_that("hr_hash() tells apart code that differs in a number's last digits or in quotes", {
+  one <- eval(quote(function() 0.1234567890123456), globalenv())
+  two <- eval(quote(function() 0.1234567890123457), globalenv())
+  differ(one, two)
+  differ(eval(quote(function(a = 0.1234567890123456) a), globalenv()),
+         eval(quote(function(a = 0.1234567890123457) a), globalenv()))
+  differ(quote(f(x)), quote(f("x")))
+  differ(quote(f(0.1234567890123456)), quote(f(0.1234567890123457)))
+  differ(y ~ x, y ~ "x")
+  differ(expression(x), expression("x"))
+  # Ordinary code keeps its hash, an empty argument and a call to a function included.
+  plain <- eval(quote(function(x, n = 0.1) x[1, ] * n + 1e6), globalenv())
+  expect_identical(hr_hash(plain), hr_hash(plain, exact = FALSE))
+  expect_identical(hr_hash(sum), hr_hash(sum, exact = FALSE))
+  # An arm takes its code the same way.
+  arm <- function(f) hr_arm("a", f)$hash
+  expect_false(identical(arm(eval(quote(function(item, client, trace, seed) 0.1234567890123456), globalenv())),
+                         arm(eval(quote(function(item, client, trace, seed) 0.1234567890123457), globalenv()))))
+})
+
+test_that("hr_hash() takes a date-time as its instant, whatever the time zone", {
+  old <- Sys.getenv("TZ", unset = NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old))
+  at <- as.POSIXct(1.7e9, origin = "1970-01-01")
+  item <- list(id = "a", at = at)
+  hashes <- vapply(c("UTC", "America/Chicago", "Asia/Tokyo"), function(tz) {
+    Sys.setenv(TZ = tz)
+    c(hr_hash(item), hr_hash(at), hr_hash(as.POSIXlt(at)))
+  }, character(3))
+  for (i in 1:3) expect_length(unique(hashes[i, ]), 1L)
+  differ(as.POSIXct("2024-03-01 12:00", tz = "UTC"), as.POSIXct("2024-03-01 12:00", tz = "Asia/Tokyo"))
+  differ(as.POSIXlt("2024-03-01 12:00", tz = "UTC"), as.POSIXlt("2024-03-02 12:00", tz = "UTC"))
+  # The hash a session in UTC always gave.
+  Sys.setenv(TZ = "UTC")
+  expect_identical(hr_hash(at), hr_hash(at, exact = FALSE))
+  # A task's hash too, where the value goes through the fingerprint first.
+  lt <- as.POSIXlt("2024-03-01 12:00", tz = "Asia/Tokyo")
+  task_hash <- function(x) harnessr:::exp_task_hash(list(id = "a", at = x))
+  one <- task_hash(lt)
+  Sys.setenv(TZ = "America/Chicago")
+  expect_identical(task_hash(lt), one)
+})
+
+test_that("a POSIXlt made without a zone has one hash in an arm or a task, whatever the time zone", {
+  old <- Sys.getenv("TZ", unset = NA)
+  on.exit(if (is.na(old)) Sys.unsetenv("TZ") else Sys.setenv(TZ = old))
+  run <- function(item, ctx) 1
+  hashes <- function() {
+    # Made anew: R writes the session's zone into it.
+    v <- as.POSIXlt(as.POSIXct(1.7e9, origin = "1970-01-01"))
+    c(hr_arm("a", run, params = list(w = v))$hash,
+      harnessr:::exp_task_hash(list(id = "a", w = v)),
+      harnessr:::exp_arm_hash(list(name = "a", w = v)))
+  }
+  Sys.unsetenv("TZ")
+  want <- hashes()
+  for (tz in c("UTC", "Europe/Paris", "America/Chicago")) {
+    Sys.setenv(TZ = tz)
+    expect_identical(hashes(), want, info = tz)
+  }
+})
+
+test_that("hr_hash() gives code one hash whatever its place in a file, keep.source and the locale", {
+  code <- function(text, keep) hr_hash(parse(text = text, keep.source = keep))
+  text <- "x[1, ] + 1; {\n  y\n}; function(a, b = 2) { a }"
+  expect_identical(code(text, TRUE), code(text, FALSE))
+  expect_identical(code(paste0("\n\n", text), TRUE), code(text, FALSE))
+  differ(parse(text = "x + 1", keep.source = TRUE), parse(text = "x + 2", keep.source = TRUE))
+  nested <- function(keep) list(quote(f), as.call(list(quote(g), parse(text = "x + 1", keep.source = keep))))
+  expect_identical(hr_hash(nested(TRUE)), hr_hash(nested(FALSE)))
+  # Code placed in a function as a value.
+  inside <- function(keep) {
+    f <- eval(quote(function(item, client, trace, seed) NULL), globalenv())
+    body(f) <- as.call(list(quote(length), parse(text = "x + 1", keep.source = keep)))
+    f
+  }
+  expect_identical(hr_hash(inside(TRUE)), hr_hash(inside(FALSE)))
+  # An arm whose closure holds such code.
+  arm <- function(keep) {
+    p <- parse(text = "x + 1", keep.source = keep)
+    hr_arm("a", eval(quote(function(item, client, trace, seed) p), list2env(list(p = p), parent = globalenv())))$hash
+  }
+  expect_identical(arm(TRUE), arm(FALSE))
+  # Text in a call that is not ASCII, which deparse() writes by the locale.
+  loc <- Sys.getlocale("LC_CTYPE")
+  on.exit(suppressWarnings(Sys.setlocale("LC_CTYPE", loc)))
+  word <- "caf\u00e9"
+  cl <- as.call(list(quote(f), word, as.name("x")))
+  here <- hr_hash(cl)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", "C"))
+  expect_identical(hr_hash(cl), here)
+  differ(cl, as.call(list(quote(f), "caf<U+00E9>", as.name("x"))))
+})

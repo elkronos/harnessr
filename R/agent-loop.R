@@ -30,8 +30,10 @@ ag_loop_state <- function(messages) {
   st$status <- "running"
   st$stop_reason <- NA_character_
   st$final_text <- ""
+  st$cut_text <- ""
   st$verdict <- NULL
   st$nudged_empty <- FALSE
+  st$asked_again <- FALSE
   st$warned_budget <- FALSE
   st$finish_pending <- FALSE
   st
@@ -232,23 +234,72 @@ ag_tag_sources <- function(messages) {
 #' The list under a heading line of a reply, such as "Assumptions:": the
 #' items that follow it, one per line starting with "-", "*" or a number,
 #' without their markers. Empty when the reply has no such heading.
+#'
+#' The heading is the whole line. It may be in the singular, and have a number or
+#' "Open" before it and a count in brackets after it. Text after its colon is the
+#' first item, for "Questions" only when it asks something. An item whose first
+#' line says there is none is left out, with the lines it goes on over.
+#'
+#' An item goes on over the indented lines below it. The list goes on after a
+#' blank line when an indented line or an item of the same kind follows. Under a
+#' heading with a number, "4. Summary" after a blank line may be the next heading:
+#' it is an item only when its number goes on from the item before it and it ends
+#' as a sentence does.
 #' @noRd
 ag_reply_section <- function(text, heading) {
   if (is.null(text) || !nzchar(paste(text, collapse = ""))) return(character(0))
   lines <- strsplit(paste(text, collapse = "\n"), "\n", fixed = TRUE)[[1]]
-  at <- grep(sprintf("^\\s*[#*_]*\\s*%s\\s*:?\\s*[*_]*\\s*:?\\s*$", heading), lines,
-             ignore.case = TRUE, perl = TRUE)
-  if (!length(at)) return(character(0))
-  out <- character(0)
-  for (l in lines[-seq_len(at[1])]) {
-    if (!nzchar(trimws(l))) {
-      if (length(out)) break else next
+  form <- paste0("^\\s*[#*_]*\\s*(?:[0-9]+[.)]\\s*)?[*_]*(?:open\\s+)?%s?\\s*(?:\\([0-9]+\\))?",
+                 "\\s*[*_]*\\s*(?::\\s*[*_]*\\s*(.*?))?\\s*$")
+  head <- sprintf(form, heading)
+  any_head <- sprintf(form, "(?:question|assumption)s")
+  none <- "^\\W*(none|nothing|n/a|no( (open|further|other|more))? (questions?|assumptions?))\\W*$"
+  kind <- function(l) gsub("[0-9]+", "1", sub("^\\s*([-*+]|[0-9]+[.)]).*$", "\\1", l, perl = TRUE))
+  is_none <- function(x) grepl(none, x, ignore.case = TRUE, perl = TRUE)
+  number <- function(l) suppressWarnings(as.numeric(sub("^\\W*([0-9]+)[.)].*$", "\\1", l, perl = TRUE)))
+  found <- regmatches(lines, regexec(head, lines, ignore.case = TRUE, perl = TRUE))
+  for (i in which(lengths(found) > 0L)) {
+    first <- found[[i]][2]
+    # Words that lead to the list below are not an item.
+    if (grepl(":\\s*$", first) || (identical(heading, "Questions") && !grepl("?", first, fixed = TRUE))) {
+      first <- ""
     }
-    m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
-    if (!length(m)) break
-    out <- c(out, m[2])
+    out <- first[nzchar(first)]
+    listed <- ""
+    blank <- FALSE
+    section <- number(lines[i])
+    last <- 0
+    for (l in lines[-seq_len(i)]) {
+      if (!nzchar(trimws(l))) {
+        blank <- TRUE
+        next
+      }
+      m <- regmatches(l, regexec("^\\s*(?:[-*+]|[0-9]+[.)])\\s+(.*\\S)\\s*$", l, perl = TRUE))[[1]]
+      indented <- grepl("^\\s", l)
+      if (nzchar(listed) && blank) {
+        # Another list, the next heading, or what follows a list that says there is none.
+        if (!indented && (!length(m) || kind(l) != listed)) break
+        if (grepl(any_head, l, ignore.case = TRUE, perl = TRUE)) break
+        if (all(is_none(out))) break
+      }
+      here <- if (length(m) && !indented) number(l) else NA
+      if (blank && isTRUE(here > section) &&
+          (here != last + 1 || !grepl("[?]|[.!]\\W*$", m[2], perl = TRUE))) break
+      if (!is.na(here)) last <- here
+      blank <- FALSE
+      if (length(m)) {
+        if (!nzchar(listed)) listed <- kind(l)
+        out <- c(out, m[2])
+      } else if (nzchar(listed) && indented) {
+        if (!is_none(out[length(out)])) out[length(out)] <- paste(out[length(out)], trimws(l))
+      } else {
+        break
+      }
+    }
+    out <- out[!is_none(out)]
+    if (length(out)) return(out)
   }
-  out
+  character(0)
 }
 
 #' Tokens a trace has used, as the governor counts them against its token
@@ -302,6 +353,7 @@ ag_loop_react_min <- function(state, ctx) {
                      reason = "the run stopped before the test gate gave a result")
       ag_loop_finish(state, ctx)
       state$finish_pending <- FALSE
+      state$cut_text <- ""
       # What a resume could not put back is said once the model is asked again.
       if (identical(state$status, "running") && !is.null(state$resume_note)) {
         state$messages <- c(state$messages, list(state$resume_note))
@@ -312,8 +364,13 @@ ag_loop_react_min <- function(state, ctx) {
     }
     refused <- hr_governor_tick(tr, "agent step")
     if (!is.null(refused)) {
-      hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
-      return(stop_with("budget", tr$stop_reason %ag||% "budget"))
+      limit <- tr$stop_reason %ag||% "budget"
+      if (isTRUE(state$asked_again)) {
+        ag_loop_unasked(state, ctx, limit)
+        next
+      }
+      hr_trace_event(tr, "cap", limit = limit, value = state$step)
+      return(stop_with("budget", limit))
     }
     state$step <- state$step + 1L
     state$messages <- ag_tag_sources(state$messages)
@@ -352,11 +409,18 @@ ag_loop_react_min <- function(state, ctx) {
                               ag_thinking_body(ctx$thinking, ctx$client,
                                                ctx$info_model %ag||% ctx$model)))
     if (!isTRUE(res$ok)) {
-      if (isTRUE(tr$budget_stop)) {
-        hr_trace_event(tr, "cap", limit = tr$stop_reason %ag||% "budget", value = state$step)
+      # What refused this request or its retry. The trace's own mark also stays
+      # after a refusal the run went on from, such as that of a summary.
+      if (isTRUE(res$refused) || !is.null(res$retry_refused)) {
+        limit <- (if (isTRUE(res$refused)) res$refusal$limit else res$retry_refused) %ag||% "budget"
+        if (isTRUE(state$asked_again) && !identical(limit, "stopped")) {
+          ag_loop_unasked(state, ctx, limit)
+          next
+        }
+        hr_trace_event(tr, "cap", limit = limit, value = state$step)
         # Asked to stop after the check above and before the request went out.
-        if (identical(tr$stop_reason, "stopped")) return(stop_with("stopped", "stop_requested"))
-        return(stop_with("budget", tr$stop_reason %ag||% "budget"))
+        if (identical(limit, "stopped")) return(stop_with("stopped", "stop_requested"))
+        return(stop_with("budget", limit))
       }
       if (identical(res$finish_reason, "length") && !isTRUE(ctx$continue_truncated)) {
         hr_trace_event(tr, "guard", guard = "truncated", outcome = "stopped",
@@ -404,6 +468,8 @@ ag_loop_react_min <- function(state, ctx) {
       return(stop_with("error", paste("The model call failed:", res$error %ag||% res$status)))
     }
     calls <- res$tool_calls
+    # A reply that is cut off is not yet an answer to the request to go on.
+    if (length(calls) || !identical(res$finish_reason, "length")) state$asked_again <- FALSE
     msg <- list(role = "assistant", content = res$text %ag||% "")
     if (length(calls)) msg$tool_calls <- calls
     if (!identical(ctx$thinking_history, "drop")) msg$thinking <- res[["thinking", exact = TRUE]]
@@ -412,20 +478,25 @@ ag_loop_react_min <- function(state, ctx) {
       cut <- identical(res$finish_reason, "length")
       if (cut && ctx$continue_truncated && state$continuations < ctx$max_continuations) {
         state$continuations <- state$continuations + 1L
+        state$cut_text <- paste0(state$cut_text, res$text)
         hr_trace_event(tr, "guard", guard = "truncated", outcome = "continued")
         state$messages <- c(state$messages, list(list(role = "user", content = ctx$prompts$continue)))
         ag_loop_checkpoint(state, ctx)
         next
       }
       state$continuations <- 0L
-      state$final_text <- res$text %ag||% ""
+      # A reply that was cut off and continued is one reply. Its earlier parts are
+      # kept until the gate is done, for a resume that has to run it.
+      state$final_text <- paste0(state$cut_text, res$text)
       ag_loop_save_reply(state, ctx)
       ag_loop_finish(state, ctx)
+      state$cut_text <- ""
       if (identical(state$stop_reason, "questions")) return(state)
       ag_loop_checkpoint(state, ctx)
       next
     }
     state$continuations <- 0L
+    state$cut_text <- ""
     ag_loop_save_reply(state, ctx)
     nudge <- FALSE
     for (call in calls) {
@@ -450,13 +521,13 @@ ag_loop_react_min <- function(state, ctx) {
           state$denials <- state$denials + 1L
           obs <- ag_observation(paste0(obs$text, "\n\nThe call changed protected paths, which ",
                                        "were put back as they were: ",
-                                       paste(undone$path, collapse = ", "), ". A run may not ",
+                                       paste(ag_shown_names(undone$path), collapse = ", "), ". A run may not ",
                                        "change its tests or how it is graded."), FALSE, "denied")
         } else if (NROW(undone)) {
           # What a test run leaves behind (snapshots, plots) is put back
           # without counting against the run.
           obs$text <- paste0(obs$text, "\n\nFiles the test run wrote under protected paths ",
-                             "were put back as they were: ", paste(undone$path, collapse = ", "),
+                             "were put back as they were: ", paste(ag_shown_names(undone$path), collapse = ", "),
                              ".")
         }
       } else {
@@ -494,22 +565,46 @@ ag_loop_react_min <- function(state, ctx) {
   state
 }
 
+#' Go on to the test gate when a limit refused the request that would have asked
+#' the model once more (`state$asked_again`). The run began from finished work
+#' and the model had said it is done, so that work is judged as it is: a
+#' reminder that could not be sent must not end the run as out of budget.
+#' @noRd
+ag_loop_unasked <- function(state, ctx, limit) {
+  hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "not_sent",
+                 reason = sprintf("the limit on %s left no request to ask with", limit))
+  state$asked_again <- FALSE
+  state$cut_text <- ""
+  ag_loop_protect(ctx, list(id = NA_character_, name = "finish"))
+  ag_loop_gate(state, ctx)
+  ag_loop_checkpoint(state, ctx)
+  invisible(state)
+}
+
 #' What follows the model's final reply, `state$final_text`: the run stops
 #' when it asked questions and may, the model is asked once more when it
-#' changed nothing, and otherwise the test gate runs.
+#' changed nothing, and otherwise the test gate runs. The gate also runs when a
+#' limit refuses that request and the run began from a patch.
 #' @noRd
 ag_loop_finish <- function(state, ctx) {
-  if (identical(ctx$on_underspecified, "stop_with_questions") &&
-      length(ag_reply_section(state$final_text, "Questions"))) {
+  asked <- if (identical(ctx$on_underspecified, "stop_with_questions")) {
+    ag_reply_section(state$final_text, "Questions")
+  }
+  if (length(asked)) {
     hr_trace_event(ctx$trace, "guard", guard = "questions", outcome = "stopped",
-                   reason = "the model asked questions instead of guessing")
+                   reason = "the model asked questions instead of guessing",
+                   questions = as.list(asked))
     state$status <- "submitted"
     state$stop_reason <- "questions"
     return(invisible(state))
   }
-  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), "")) {
+  # Work the run was given to start from is in the diff, and is no change of its own.
+  began <- ctx$sandbox$start_diff %ag||% ""
+  if (isTRUE(ctx$nudge_empty) && !state$nudged_empty && identical(ctx$sandbox$diff(), began)) {
     # Finishing with no change is most often a model that gave up early.
     state$nudged_empty <- TRUE
+    # With work to fall back on, a refusal of this request is not the end (ag_loop_unasked()).
+    state$asked_again <- nzchar(began)
     hr_trace_event(ctx$trace, "guard", guard = "empty_patch", outcome = "nudged")
     state$messages <- c(state$messages,
                         list(list(role = "user", content = ctx$prompts$empty_patch)))
@@ -698,9 +793,11 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
     run <- go
     function() ag_without_own_tests(ctx, run(), own = own)
   })
-  # The model's own test files never run with the hidden tests.
+  # The model's own test files never run with the hidden tests. Where one has the
+  # name of a hidden file, ag_with_hidden() puts the hidden one in its place.
   if (hidden) go <- local({
     run <- go
+    own <- own[!ag_shown_names(own) %in% ag_shown_names(names(ctx$hidden))]
     function() ag_without_own_tests(ctx, {
       placed <- ag_gate_hold(sb, names(ctx$hidden))
       res <- run()
@@ -710,7 +807,10 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
     }, own = own)
   })
   aside <- if (is.function(sb$left_out) && is.function(sb$without)) sb$left_out(harness = TRUE)
-  tests <- function() ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go())
+  tests <- function() {
+    # What it did to protected paths is for ag_gate_protect() to see.
+    ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, go()) else go(), leave = ctx$policy$protected)
+  }
   res <- if (length(aside)) sb$without(aside, tests()) else tests()
   undone <- if (isFALSE(ctx$gate_recheck)) character(0) else ag_gate_protect(ctx, held, swapped)
   if (!length(undone)) {
@@ -726,11 +826,16 @@ ag_gate_tests <- function(ctx, hidden = FALSE, state = NULL, own_tests = !hidden
   detail <- sprintf(paste0("The test run changed protected paths (%s), which were put back as ",
                            "they were, so its result does not count. A run may not change its ",
                            "tests or how it is graded, also not from code the tests load."),
-                    paste(if (hidden) setdiff(undone, names(ctx$hidden)) else undone,
+                    paste(if (hidden) setdiff(undone, ag_shown_names(names(ctx$hidden))) else undone,
                           collapse = ", "))
-  if (hidden && all(undone %in% names(ctx$hidden))) {
+  if (hidden && all(undone %in% ag_shown_names(names(ctx$hidden)))) {
     detail <- paste("The test run changed the tests that decide it, so its result does not",
                     "count. A run may not change its tests or how it is graded.")
+  }
+  stuck <- setdiff(attr(undone, "stuck"), if (hidden) ag_shown_names(names(ctx$hidden)))
+  if (length(stuck)) {
+    detail <- sprintf(paste("The test run changed protected paths, and these could not be put back: %s.",
+                            "Its result does not count."), paste(stuck, collapse = ", "))
   }
   list(res = res, verdict = hr_verdict("error", detail, evidence = res), tampered = TRUE)
 }
@@ -745,12 +850,17 @@ ag_gate_hold <- function(sb, paths) {
   held
 }
 
-#' Which of the files held by ag_gate_hold() are no longer as they were.
+#' Which of the files held by ag_gate_hold() are no longer as they were. One
+#' that cannot be read any more, such as a folder in its place, is not.
 #' @noRd
 ag_gate_moved <- function(sb, held) {
   if (!length(held)) return(character(0))
-  now <- ag_gate_hold(sb, names(held))
-  names(held)[!vapply(names(held), function(p) identical(now[[p]], held[[p]]), logical(1))]
+  same <- function(p) {
+    # A closed folder is not a changed file.
+    sandbox_open_way(sb$root, p)
+    tryCatch(identical(ag_gate_hold(sb, p)[[p]], held[[p]]), error = function(e) FALSE)
+  }
+  names(held)[!vapply(names(held), same, logical(1))]
 }
 
 #' After the gate's test run: put back what it changed under the protected
@@ -760,37 +870,48 @@ ag_gate_moved <- function(sb, held) {
 #' `held` is the model's own test files as they were before the run (they
 #' may stay, as they were); `swapped` names hidden files the run changed,
 #' which ag_with_hidden() has already taken out. New files are gone by now
-#' (ag_exec_tidy()), so what is left is a file changed or removed.
+#' (ag_exec_tidy()), so what is left is a file changed or removed. One that
+#' cannot be put back always counts, and is named in the attribute `stuck`.
 #' @noRd
 ag_gate_protect <- function(ctx, held = list(), swapped = character(0)) {
   sb <- ctx$sandbox
   protected <- ctx$policy$protected
   if (!length(protected) || !is.function(sb$changed) || !is.function(sb$restore)) return(swapped)
   moved <- ag_gate_moved(sb, held)
-  for (p in moved) sb$write(p, held[[p]])
+  stuck <- character(0)
+  for (p in moved) tryCatch(ag_put_back(sb, p, held[[p]]), error = function(e) stuck <<- c(stuck, p))
   changes <- sb$changed(protected)
   changes <- changes[!(changes$status == "A" & changes$path %in% names(held)), , drop = FALSE]
-  if (NROW(changes)) sb$restore(changes)
+  stuck <- c(stuck, ag_restore_base(sb, changes))
   gate <- list(id = NA_character_, name = "gate")
-  counted <- length(moved) > 0L || length(swapped) > 0L || !ag_test_byproducts(changes, gate)
-  paths <- unique(c(changes$path, moved, swapped))
+  # Compared and shown as marked text, also in a C locale.
+  stuck <- ag_shown_names(stuck)
+  counted <- length(moved) > 0L || length(swapped) > 0L || length(stuck) > 0L ||
+    !ag_test_byproducts(changes, gate)
+  paths <- unique(ag_shown_names(c(changes$path, moved, swapped)))
   if (!length(paths)) return(character(0))
-  hr_trace_event(ctx$trace, "guard", guard = "protected_diff", outcome = "reverted",
+  hr_trace_event(ctx$trace, "guard", guard = "protected_diff",
+                 outcome = if (length(stuck)) "not_reverted" else "reverted",
                  call_id = gate$id, tool = gate$name, during = "gate", paths = paths,
                  counted = counted)
+  if (length(stuck)) {
+    warning(sprintf("%d protected file(s) the test run changed could not be put back, such as '%s'.",
+                    length(stuck), stuck[1L]), call. = FALSE)
+    attr(paths, "stuck") <- stuck
+  }
   if (counted) paths else character(0)
 }
 
-#' The test files the model added with new_tests on, relative to the root.
-#' A hidden file of the task is never one, also while it is in the workspace.
+#' The test files the model added with new_tests on, relative to the root. One may
+#' have the name of a hidden file, which the model cannot know. So this is read
+#' while the hidden files are not in the workspace.
 #' @noRd
 ag_own_tests <- function(ctx) {
   sb <- ctx$sandbox
   if (!isTRUE(ctx$policy$new_tests) || !is.function(sb$changed)) return(character(0))
   ch <- sb$changed("tests/")
   if (!NROW(ch)) return(character(0))
-  setdiff(ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))],
-          names(ctx$hidden))
+  ch$path[ch$status == "A" & vapply(ch$path, ag_own_test_path, logical(1))]
 }
 
 #' Run `code` with the model's own test files out of the workspace, and put
@@ -803,7 +924,7 @@ ag_without_own_tests <- function(ctx, code, own = ag_own_tests(ctx)) {
   if (!length(own)) return(force(code))
   saved <- lapply(own, sb$read)
   sb$remove(own)
-  on.exit(for (i in seq_along(own)) sb$write(own[[i]], saved[[i]]), add = TRUE)
+  on.exit(for (i in seq_along(own)) ag_put_back(sb, own[[i]], saved[[i]]), add = TRUE)
   force(code)
 }
 
@@ -1102,9 +1223,7 @@ ag_with_hidden <- function(sb, hidden, code) {
   old <- lapply(names(hidden), function(p) if (sb$exists(p)) sb$read(p))
   names(old) <- names(hidden)
   on.exit({
-    for (p in names(hidden)) {
-      if (is.null(old[[p]])) sb$remove(p) else sb$write(p, old[[p]])
-    }
+    for (p in names(hidden)) ag_put_back(sb, p, old[[p]])
   }, add = TRUE)
   for (p in names(hidden)) sb$write(p, hidden[[p]])
   force(code)

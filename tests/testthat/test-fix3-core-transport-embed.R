@@ -287,3 +287,19 @@ test_that("the built-in lexical embedder is not checked, and the guard off sends
   hr_embed(cl, txt, fallback = "error")
   expect_identical(given, txt)
 })
+
+test_that("the vectors of a client's own embed function are scaled to length 1", {
+  raw <- function(texts, params) rbind(c(3, 4), c(6, 8), c(0, 0))[seq_along(texts), , drop = FALSE]
+  want <- rbind(c(0.6, 0.8), c(0.6, 0.8), c(0, 0))
+  for (cl in list(hr_backend_client(function(m, p) "ok", embed = raw), hr_mock_client(embed_handler = raw))) {
+    for (i in 1:2) {  # the second time from the cache, where there is one
+      e <- hr_embed(cl, c("a", "b", "c"), cache = TRUE, fallback = "error")
+      expect_identical(attr(e, "embedding_source"), "api")
+      expect_equal(unname(e), want, ignore_attr = TRUE)
+    }
+  }
+  # Rows that have length 1 already come back bit for bit.
+  unit <- matrix(rep(sqrt(1 / 3), 3), nrow = 1)
+  cl <- hr_mock_client(embed_handler = function(texts, params) unit)
+  expect_identical(as.vector(hr_embed(cl, "a")), as.vector(unit))
+})

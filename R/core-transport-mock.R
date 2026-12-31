@@ -188,12 +188,14 @@ mock_mode_handler <- function(handler, mode, log) {
         out <- handler(messages, params)
         # A failed reply stays failed: only a reply can be cut off at the cap.
         if (inherits(out, "gr_result") && !isTRUE(out$ok)) return(out)
-        text <- if (inherits(out, "gr_result")) out$text else as_chr1(out, "")
+        if (!inherits(out, "gr_result")) out <- gr_result(TRUE, text = as_chr1(out, ""))
         cap <- as_int1(params$max_output, NA_integer_)
-        output <- if (is.na(cap)) sum(hr_count_tokens(text)) else cap
-        gr_result(TRUE, text = text, finish_reason = "length",
-                  usage = usage_record(as_int1(params$prompt_tokens, 0L), output,
-                                       local_provenance()))
+        output <- if (!is.na(cap)) cap else
+          sum(hr_count_tokens(reply_counted_text(out$text, out[["tool_calls", exact = TRUE]])))
+        # Changed in place, so its tool calls and thinking come along.
+        out$finish_reason <- "length"
+        out$usage <- usage_record(as_int1(params$prompt_tokens, 0L), output, local_provenance())
+        out
       })
   }
 }

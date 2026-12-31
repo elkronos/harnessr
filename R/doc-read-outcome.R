@@ -167,6 +167,11 @@ answer_outcome <- function(x, steps = NULL) {
   }
   stopped <- !is.null(get("call_cap_reached")) || !is.null(get("cost_cap_reached")) ||
     !is.null(get("limit_refused"))
+  # The agentic reader's tool loop has limits of its own (steps, cost, tokens),
+  # which the trace's notes above do not record: any stop that was neither the
+  # model's own nor a failed request.
+  loop_stop <- as_chr1(get("tool_stop"), "")
+  stopped <- stopped || (nzchar(loop_stop) && !loop_stop %in% c("answered", "cut_off", "error"))
   if (stopped) return("refused")
   # The readers' own words for a run with no reply to read: "every request
   # failed", "every request that was sent failed".

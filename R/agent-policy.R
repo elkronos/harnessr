@@ -1,12 +1,13 @@
 # agent-policy.R: what a model's tool calls may do.
 #
 # Every tool call passes the policy before it runs. The policy is an ordered
-# list of rules, each with an id; the first rule with an opinion decides
-# "allow", "deny" or "ask". Denied first: a rule that denies is listed before
-# any that allows. "ask" needs a person; in an automated run no person is
-# asked, so it is a denial, logged, never approved. A denied call is not
-# run: the model gets an observation that says which rule denied it and why,
-# and the run stops after too many denials (safety.max_denials).
+# list of rules, each with an id; a rule may say "allow", "deny" or "ask".
+# Every rule is heard: the first that denies decides, then any that ask, and
+# an allow counts only when no other rule objects. "ask" needs a person; in
+# an automated run no person is asked, so it is a denial, logged, never
+# approved. A denied call is not run: the model gets an observation that says
+# which rule denied it and why, and the run stops after too many denials
+# (safety.max_denials).
 #
 # The rules are pattern checks, not a sandbox: a command written to get past
 # them can. The container sandbox is what holds a real-model run; the policy
@@ -44,29 +45,43 @@ ag_protected_default <- function() {
 #'   \item{`irreversible`}{A shell command that reaches outside the workspace
 #'     or cannot be undone is denied: `git push`, `git remote`,
 #'     `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like,
-#'     and `rm`, `find -delete` or a recursive `chmod` or `chown` on the
+#'     and `rm`, a `find` that removes what it finds (`-delete`, `-exec rm`,
+#'     or through `xargs rm`) or a recursive `chmod` or `chown` on the
 #'     root, the home folder or a folder above the workspace. The recursive
-#'     ones and `find -delete` may not name a system folder (`/etc`,
+#'     ones and such a `find` may not name a system folder (`/etc`,
 #'     `/usr/local`) or a folder directly in the home folder either. A folder
 #'     elsewhere is not judged, nor what `rm` does after a `cd` out.}
 #'   \item{`network`}{A shell command that fetches or installs from the
 #'     network is denied when `network` is `FALSE`, and asks a person when it
-#'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`,
-#'     and R code given to `Rscript -e` that installs packages or calls a
+#'     is `TRUE`: `curl`, `wget`, `ssh`, `nc`, `git clone`, `git submodule
+#'     update`, `pip install`, `npm ci`, `npx` and what else makes a common package
+#'     manager fetch, and R code given to `Rscript -e` that installs packages or calls a
 #'     network tool through `system()`.}
 #'   \item{`opaque`}{A shell command the rules above cannot read asks a
 #'     person, so in an automated run it is denied: one whose name is left
-#'     to the shell (`$CMD`, `$(which curl)`), or one nested in `sh -c` or
-#'     `eval` more than three deep. The rules fail closed, not open.}
+#'     to the shell (`$CMD`, `$(which curl)`), one nested in `sh -c` or
+#'     `eval` more than three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail closed, not
+#'     open.}
 #'   These judge the commands a line runs, not its text: a word inside code
 #'   being written to a file, or a variable named `nc`, is not a command.
-#'   Wrappers (`env`, `timeout`, `xargs`), `sh -c`, `eval` and command
-#'   substitutions are read inside.
+#'   Wrappers (`env`, `timeout`, `xargs`, `xvfb-run`, `strace`, `su -c` and
+#'   the like), `sh -c`, `eval` and command
+#'   substitutions are read inside, and so is a command that another is given
+#'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
+#'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
+#'   `git rebase -x`, `git submodule foreach`, `sort --compress-program`,
+#'   `rg --pre` and `make SHELL=`. What a script file or a makefile runs is
+#'   not seen, nor a program that another variable given to `make` names. A
+#'   usual shell given to `make` (`/bin/bash -o pipefail`, `$SHELL`,
+#'   `$(which bash)`) is not judged; one from another folder (`./bash`) is.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
 #'     `tee`, `touch`, `sed -i`, `git checkout`, `find -delete`; for `cp`,
-#'     `ln` and `rsync` the destination). Reading a protected file, sending
+#'     `ln` and `rsync` the destination). A `find` that deletes or changes
+#'     what it finds is judged by the names it looks for as well, and
+#'     `git checkout` or `git restore` of another commit by whether the
+#'     folder it is given holds a protected path. Reading a protected file, sending
 #'     output to `/dev/null` or `2>&1`, and here-document text are not
 #'     writes, so `cat DESCRIPTION > notes.txt` is allowed. After `cd` into
 #'     a protected path every relative write counts, `sh -c` and `eval` are
@@ -90,7 +105,8 @@ ag_protected_default <- function() {
 #' model runs therefore also need the container sandbox (see [ag_sandbox()]).
 #'
 #' @param protected Paths a run may not change. A path ending in `/` covers
-#'   everything under it.
+#'   everything under it. A leading `./` counts for nothing, and a backslash is
+#'   read as a slash.
 #' @param network Whether a network command asks a person (`TRUE`) instead
 #'   of being denied (`FALSE`). It never allows one outright, so an automated
 #'   run denies it either way, and the container and seatbelt sandboxes deny
@@ -109,7 +125,8 @@ ag_protected_default <- function() {
 #'   returns `NULL` for no opinion or a list with `decision` and `reason`,
 #'   named by its id, which may not be blank, used twice or the name of a
 #'   rule above. They are checked after the default denials and before the
-#'   default allow.
+#'   default allow. All of them are heard: a rule that allows a call does not
+#'   keep a later rule from denying it or asking about it.
 #' @param new_tests Whether the model may add test files of its own: the
 #'   `create` tool may make a new `tests/testthat/test-*.R`, though the rest
 #'   of `tests/` stays protected. [ag_run()] takes such files out before the
@@ -134,6 +151,7 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
   if (!is.character(protected) || anyNA(protected)) {
     ag_abort("`protected` must be a character vector of paths.", "gr_bad_setting")
   }
+  protected <- ag_policy_clean(protected)
   for (nm in c("network", "automated", "new_tests")) {
     v <- get(nm)
     if (!is.logical(v) || length(v) != 1L || is.na(v)) {
@@ -176,6 +194,20 @@ ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_d
             class = "ag_policy")
 }
 
+#' Protected paths in the one form a call's path is compared in: slashes, and
+#' no `./` step or doubled slash. "./" alone would come out empty.
+#' @noRd
+ag_policy_clean <- function(protected) {
+  k <- grep("\\\\|//|(^|/)[.]/", protected, useBytes = TRUE)
+  if (!length(k)) return(protected)
+  x <- sub("^[.]/", "", gsub("/+([.]/+)*", "/", gsub("\\", "/", protected[k], fixed = TRUE)))
+  if (!all(nzchar(x))) {
+    ag_abort("`protected` may not name the whole workspace: name the paths in it.", "gr_bad_setting")
+  }
+  protected[k] <- x
+  protected
+}
+
 #' @export
 print.ag_policy <- function(x, ...) {
   cat(sprintf("<ag_policy> %s, network %s, stops after %d denials\n",
@@ -203,7 +235,7 @@ ag_policy_rel_path <- function(path, ctx) {
     full <- tryCatch(sb$path(path), error = function(e) NULL)
     if (ag_is_string(full)) {
       if (identical(full, root)) return(".")
-      if (startsWith(full, paste0(root, "/"))) return(substring(full, nchar(root) + 2L))
+      if (startsWith(full, paste0(root, "/"))) return(ag_shown_names(substring(full, nchar(root) + 2L)))
     }
   }
   out <- character(0)
@@ -235,7 +267,7 @@ ag_policy_real_path <- function(path, ctx) {
       at <- dirname(at)
     }
     full <- paste(c(normalizePath(at, winslash = "/", mustWork = TRUE), rest), collapse = "/")
-    if (startsWith(full, paste0(root, "/"))) substring(full, nchar(root) + 2L)
+    if (startsWith(full, paste0(root, "/"))) ag_shown_names(substring(full, nchar(root) + 2L))
   }, error = function(e) NULL)
 }
 
@@ -248,7 +280,7 @@ ag_policy_real_path <- function(path, ctx) {
 #' @noRd
 ag_policy_args <- function(arguments) {
   if (is.list(arguments)) return(arguments)
-  args <- tryCatch(jsonlite::parse_json(arguments %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(ag_marked(arguments) %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) list())
   if (is.list(args)) args else list()
 }
@@ -264,10 +296,12 @@ ag_policy_strings <- function(x) {
 #' Whether `path` is one of the protected paths or beneath one.
 #' Compared without case: on macOS and Windows, TESTS/x.R is tests/x.R, and
 #' on a filesystem that tells them apart, refusing both is the safe side.
+#' Compared as text: in a C locale R takes a name with an encoding mark and
+#' the same bytes without one for two names.
 #' @noRd
 ag_policy_under <- function(path, protected) {
-  p <- tolower(sub("^\\./", "", gsub("\\\\", "/", path %ag||% "")))
-  any(vapply(tolower(protected), function(pr) {
+  p <- tolower(sub("^\\./", "", gsub("\\\\", "/", ag_shown_names(path %ag||% ""))))
+  any(vapply(tolower(ag_shown_names(protected)), function(pr) {
     if (endsWith(pr, "/")) startsWith(p, pr) || identical(paste0(p, "/"), pr)
     else identical(p, pr)
   }, logical(1)))
@@ -288,7 +322,8 @@ ag_own_test_path <- function(path) {
 #' @param call A tool call: a list with `name` and `arguments` (JSON text,
 #'   or the arguments already parsed, as a named list). Text that is not a
 #'   JSON object is judged as a call with no arguments: no tool runs it,
-#'   each answers that its arguments are bad.
+#'   each answers that its arguments are bad. A call that gives an argument
+#'   more than once is denied, by rule `repeated_argument`.
 #' @param ctx A list the rules may read. The default rules read
 #'   `tool_names`, the names of the tools offered (or `tools`, those names
 #'   or the tool definitions); `sandbox` and `root`, the workspace a path is
@@ -318,13 +353,20 @@ ag_policy_check <- function(policy, call, ctx = list()) {
                 reason = "The call does not name a tool."))
   }
   args <- ag_policy_args(call$arguments)
+  # The rules read the first value of a name, and what runs the call may read
+  # the last.
+  if (anyDuplicated(names(args))) {
+    return(list(decision = "deny", rule = "repeated_argument",
+                reason = "The call gives an argument more than once. Give each once."))
+  }
   rules <- c(ag_policy_denials(policy), policy$rules,
              list(default_allow = function(call, args, ctx) {
                list(decision = "allow", reason = "no rule objects")
              }))
-  # Every rule that denies is heard before an approval counts: an approval
-  # used to end the check, so a later rule's denial was never reached.
+  # Every rule is heard before an approval or a rule's own allow counts:
+  # either used to end the check, so a later rule's denial was never reached.
   asks <- list()
+  allowed <- NULL
   # Taken by place, not by name: two rules may share one in a policy that
   # was changed by hand.
   ids <- make.unique(names(rules))
@@ -345,10 +387,15 @@ ag_policy_check <- function(policy, call, ctx = list()) {
       asks[[id]] <- reason
       next
     }
-    # An allow answers for itself, not for a rule that asked before it.
-    if (length(asks) && identical(decision, "allow")) next
+    if (identical(decision, "allow")) {
+      # The first rule that allowed is the one named, if none objects.
+      if (is.null(allowed)) allowed <- list(decision = decision, rule = id, reason = reason)
+      next
+    }
     return(list(decision = decision, rule = id, reason = reason))
   }
+  # An allow answers for itself, not for another rule that asked.
+  if (!length(asks)) return(allowed)
   ag_policy_ask(policy, call, asks, ctx$approve, ctx$rule_approver)
 }
 
@@ -499,14 +546,14 @@ ag_shell_stdin_code <- function(c) {
 #' The default denials of a policy, as named rule functions.
 #' @noRd
 ag_policy_denials <- function(policy) {
-  protected <- policy$protected
+  protected <- ag_shown_names(policy$protected)
   under <- function(path) ag_policy_under(path, protected)
   # A command that is not one string (a JSON array) is judged whole, each
   # element a line; the tool itself answers that the argument is bad.
   cmd_of <- function(call, args) {
     if (!identical(call$name, "bash")) return(NULL)
     cmd <- args$command
-    if (ag_is_string(cmd)) cmd else paste(ag_policy_strings(cmd), collapse = "\n")
+    ag_shown_names(if (ag_is_string(cmd)) cmd else paste(ag_policy_strings(cmd), collapse = "\n"))
   }
   list(
     unknown_tool = function(call, args, ctx) {
@@ -578,13 +625,15 @@ ag_policy_denials <- function(policy) {
           "command directly."), hit,
           if (identical(hit, "nested_too_deep")) {
             "it nests sh -c or eval more than three deep"
+          } else if (identical(hit, "sed_command")) {
+            "sed runs the text it has made, by the `e` command or the `e` flag of `s`"
           } else "its name is left to the shell, as in $CMD or $(which x)"))
       }
     },
     protected_write = function(call, args, ctx) {
       cmd <- cmd_of(call, args)
       if (is.null(cmd) || !length(protected)) return(NULL)
-      roots <- unique(c(ctx$root, ctx$sandbox$aliases))
+      roots <- ag_shown_names(unique(c(ctx$root, ctx$sandbox$aliases)))
       # The shell fills in a pattern from the files there are: `*.md` is no
       # write to an AGENTS.md the workspace does not have.
       there <- ctx$sandbox$exists

@@ -30,8 +30,9 @@
 #' not valid UTF-8.
 #'
 #' The bullets under a heading named "Rules", "Hard rules", "Constraints",
-#' "Hard constraints" or "Safety" (any level, any case) are kept as the
-#' files' constraints, an [hr_constraints()] object for
+#' "Hard constraints" or "Safety" (any level, any case, with or without a
+#' section number, emphasis or a colon at the end) are kept as the files'
+#' constraints, an [hr_constraints()] object for
 #' [hr_context_apply()] to restate after compaction.
 #'
 #' @param root The repository's root folder.
@@ -95,9 +96,12 @@ hr_instructions <- function(root, files = c("AGENTS.md", "CLAUDE.md"), max_token
     if (real %in% seen) next
     seen <- c(seen, real)
     raw <- readBin(real, "raw", file.size(real))
-    txt <- rawToChar(raw)
+    # rawToChar() drops NUL bytes at the end and stops at any other, as in UTF-16.
+    text_end <- max(0L, which(raw != as.raw(0L)))
+    nul <- any(raw[seq_len(text_end)] == as.raw(0L))
+    txt <- if (nul) "" else rawToChar(raw)
     Encoding(txt) <- "UTF-8"
-    if (!validUTF8(txt)) {
+    if (nul || !validUTF8(txt)) {
       gr_abort(sprintf("Instruction file '%s' is not valid UTF-8.", f),
                class = "hr_bad_instructions")
     }
@@ -139,7 +143,9 @@ instruction_paths <- function(root, files) {
                class = "hr_bad_instructions")
     }
     if (grepl("[*?[]", f)) {
-      hits <- Sys.glob(file.path(root, f))
+      # Only `f` is a pattern: in the root's own name these characters are plain.
+      plain <- gsub("([[*?])", "[\\1]", gsub("\\", "\\\\", root, fixed = TRUE))
+      hits <- Sys.glob(file.path(plain, f))
       hits <- hits[!dir.exists(hits)]
       out <- c(out, sort_radix(substring(hits, nchar(root) + 2L)))
     } else {
@@ -163,7 +169,7 @@ print.hr_instructions <- function(x, ...) {
 
 #' The bullets under the rule headings of one Markdown text, each as one
 #' line: a bullet's wrapped lines are joined. A heading of any other name
-#' ends the section.
+#' ends the section. Nothing in a fenced code block is a heading or a bullet.
 #' @noRd
 instruction_rules <- function(txt) {
   lines <- strsplit(txt, "\r?\n")[[1]]
@@ -174,15 +180,22 @@ instruction_rules <- function(txt) {
     if (!is.null(current)) out <<- c(out, gsub("[[:space:]]+", " ", trimws(current)))
     current <<- NULL
   }
-  for (ln in lines) {
-    if (grepl("^#{1,6}[[:space:]]", ln)) {
+  fenced <- instruction_fenced(lines)
+  for (i in seq_along(lines)) {
+    ln <- lines[i]
+    if (!fenced[i] && grepl("^#{1,6}[[:space:]]", ln)) {
       flush()
-      title <- trimws(sub("^#{1,6}[[:space:]]+", "", ln))
+      title <- instruction_title(ln)
       inside <- grepl(.hr_instruction_rule_headings, tolower(title))
       next
     }
     if (!inside) next
-    if (grepl("^[[:space:]]{0,3}[-*+][[:space:]]+", ln)) {
+    # A horizontal rule such as "* * *" starts as a bullet does.
+    if (!fenced[i] && grepl("^ {0,3}([-*])([ \\t]*\\1){2,}[ \\t]*$", ln, perl = TRUE)) {
+      flush()
+      next
+    }
+    if (!fenced[i] && grepl("^[[:space:]]{0,3}[-*+][[:space:]]+", ln)) {
       flush()
       current <- sub("^[[:space:]]{0,3}[-*+][[:space:]]+", "", ln)
     } else if (!is.null(current) && grepl("^[[:space:]]+[^[:space:]]", ln)) {
@@ -193,4 +206,36 @@ instruction_rules <- function(txt) {
   }
   flush()
   out[nzchar(out)]
+}
+
+#' A heading's words: without its marks, closing ones too, a section number,
+#' emphasis around it and a colon at its end.
+#' @noRd
+instruction_title <- function(line) {
+  title <- sub("^#{1,6}[[:space:]]+", "", line)
+  title <- sub("[[:space:]]+#+[[:space:]]*$", "", title)
+  title <- sub("[*_:[:space:]]+$", "", title)
+  sub("^[*_[:space:]]*([0-9]+([.][0-9]+)*[.)]?[[:space:]]+)?[*_[:space:]]*", "", title)
+}
+
+#' Which lines are in a fenced code block, its fences included: from a line of
+#' three or more backticks or tildes to one with at least as many of the same
+#' mark and nothing else. One that is never closed is plain text, so a stray
+#' mark hides no rule.
+#' @noRd
+instruction_fenced <- function(lines) {
+  fence <- sub("^[[:space:]]*(`{3,}|~{3,}).*$", "\\1", lines)
+  marks <- grepl("^[[:space:]]*(`{3,}[^`]*|~{3,}.*)$", lines)
+  bare <- marks & grepl("^[[:space:]]*[`~]+[[:space:]]*$", lines)
+  fenced <- logical(length(lines))
+  i <- 1L
+  while (i <= length(lines)) {
+    end <- if (marks[i]) which(bare & seq_along(lines) > i & startsWith(fence, fence[i]))
+    if (length(end)) {
+      fenced[i:end[1]] <- TRUE
+      i <- end[1]
+    }
+    i <- i + 1L
+  }
+  fenced
 }

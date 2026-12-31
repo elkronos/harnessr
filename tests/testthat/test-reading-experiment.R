@@ -655,3 +655,42 @@ test_that("an agentic read is estimated from what its tools can show", {
   expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 10000L), 10000)
   expect_identical(cost(max_tool_steps = 5L, max_tool_result_chars = 1e6), 100000)
 })
+
+test_that("a reading set with no encoding mark on its text keeps the text in a C locale", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  specs <- reading_specs()
+  specs[[1]]$question <- bare
+  back <- withr::with_locale(c(LC_CTYPE = "C"), {
+    gr_reading_set_read(gr_reading_set_write(gr_reading_set(specs, "s", root), root))
+  })
+  expect_identical(charToRaw(back$specs[[1]]$question), charToRaw(bare))
+})
+
+test_that("a reading run whose cap is below the session's reserve is run", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 2, max_calls = 100, reserve_calls = 60)
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  tasks <- gr_reading_tasks(gr_reading_set(reading_specs(), "s", root), root)
+  held <- NULL
+  arm <- hr_arm("look", function(item, ctx) {
+    held <<- ctx$governor
+    structure(list(answer = "12,400", partial = FALSE, evidence = NULL, notes = list()), class = "gr_answer")
+  })
+  run <- function(...) {
+    gr_experiment_runner(hr_mock_client(function(m, p) "unused"), ...)(arm, tasks[[1]], 1L, withr::local_tempdir())
+  }
+  expect_true(run()$correct)
+  expect_null(held$reserve_usd)
+  # A reserve the cap can hold is kept.
+  run(max_usd = 3, max_calls = 80)
+  expect_equal(c(held$reserve_usd, held$reserve_calls), c(2, 60))
+})
+
+test_that("a question's field given twice is refused", {
+  expect_error(harnessr:::reading_spec_check(list(id = "q", document = "a.txt", question = "one?",
+                                                  question = "two?", answers = "a", quote = "a")),
+               "'question'", class = "gr_bad_setting")
+})

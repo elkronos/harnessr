@@ -20,7 +20,8 @@
 #' only runs can give, so they are `NA` without a `pilot`. The detectable
 #' difference is [hr_mdd()]'s, at power 0.8, for `length(arms)` less the
 #' reference and its reruns comparisons, with one run per task: more seeds
-#' lower it by an amount the pilot is too small to say. The expected cost
+#' lower it by an amount the pilot is too small to say. Clusters of unequal
+#' size raise it, by the sizes the tasks have. The expected cost
 #' rests on the pilot runs whose cost is known, and a note counts the others.
 #'
 #' @param arms,tasks,seeds,max_usd,run_usd,workers As in [hr_experiment()],
@@ -57,24 +58,30 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
     gr_abort("`pilot` must come from hr_experiment_pilot().", class = "gr_bad_setting")
   }
   tasks <- exp_tasks(tasks)
+  exp_check_run_usd(run_usd, names(tasks))
   exp_check_tags(tasks)
+  exp_check_case(names(arms), names(tasks))
   exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
   n <- length(tasks)
   per_arm <- n * length(seeds)
+  # The cap of a run of each task, a column for each arm.
+  given <- exp_run_usd(run_usd, names(tasks)) %||% Inf
   cap <- vapply(arms, function(a) {
     # An arm built on one configuration is held to it as a whole.
     cfg <- if (inherits(a, "hr_arm")) a[["config"]] else a
     own <- if (inherits(cfg, "hr_config")) as_num1(cfg$values[["budget.max_usd"]], Inf) else Inf
-    min(run_usd %||% Inf, own)
-  }, 0)
+    pmin(rep_len(given, max(n, 1L)), own)
+  }, numeric(max(n, 1L)))
+  cap <- matrix(cap, ncol = length(arms))
   known <- function(col) {
     vapply(names(arms), function(a) {
       i <- match(a, pilot$arms$arm)
       if (is.null(pilot) || is.na(i)) NA_real_ else pilot$arms[[col]][i]
     }, 0)
   }
-  by_arm <- data.frame(arm = names(arms), runs = per_arm, run_cap_usd = unname(cap),
-                       worst_usd = unname(cap * per_arm),
+  by_arm <- data.frame(arm = names(arms), runs = per_arm, run_cap_usd = apply(cap, 2L, max),
+                       worst_usd = if (length(run_usd) > 1L) colSums(cap) * length(seeds) else
+                         cap[1L, ] * per_arm,
                        expected_usd = unname(known("usd_per_run") * per_arm),
                        expected_seconds = unname(known("seconds_per_run") * per_arm),
                        stringsAsFactors = FALSE)
@@ -111,10 +118,11 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
     })
   }
   p <- p_disc %||% pilot$p_disc_design %||% NA_real_
-  clusters <- length(unique(vapply(names(tasks), function(id) {
+  in_cluster <- vapply(names(tasks), function(id) {
     exp_cluster_or_task(as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id), id)
-  }, "")))
-  k <- max(1L, length(arms) - 1L - length(reruns))
+  }, "")
+  clusters <- length(unique(in_cluster))
+  k <- max(1L, length(arms) - 1L - length(unique(reruns)))
   mdd <- NA_real_
   if (length(arms) < 2L) {
     notes <- c(notes, "One arm: nothing is compared.")
@@ -122,7 +130,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
     notes <- c(notes, "The detectable difference needs a pilot or `p_disc`.")
   } else {
     mdd <- tryCatch(hr_mdd(n, n_clusters = if (clusters < n) clusters, icc = icc, p_disc = p,
-                           n_contrasts = k)$mdd,
+                           cv = exp_cluster_cv(in_cluster), n_contrasts = k)$mdd,
                     error = function(e) {
                       notes <<- c(notes, paste("No detectable difference:", conditionMessage(e)))
                       NA_real_
@@ -133,6 +141,18 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
                  expected_seconds = sum(by_arm$expected_seconds) / workers, max_usd = max_usd,
                  tasks = n, clusters = clusters, seeds = length(seeds), comparisons = k,
                  p_disc = p, mdd = mdd, notes = notes), class = "hr_experiment_preview")
+}
+
+#' How much clusters differ in size, for hr_mdd(): the coefficient of
+#' variation of the tasks per cluster, 0 when all have as many. `cluster` is
+#' the cluster of each task. The deviation is that of these clusters, not an
+#' estimate for others (n, not n - 1), as the correction (cv^2 + 1) x m needs
+#' to give the mean size of the cluster a task is in.
+#' @noRd
+exp_cluster_cv <- function(cluster) {
+  n <- tabulate(match(cluster, unique(cluster)))
+  if (length(unique(n)) < 2L) return(0)
+  sqrt(mean((n - mean(n))^2)) / mean(n)
 }
 
 #' @rdname hr_experiment_preview
@@ -221,6 +241,7 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
                class = "gr_bad_setting")
     }
   }
+  exp_check_run_usd(run_usd, names(tasks))
   pick <- with_private_rng(task_seed, sample(names(tasks), min(n_tasks, length(tasks))))
   ex <- hr_experiment(arms, tasks[sort(pick, method = "radix")], runner, dir, seeds = seeds,
                       max_usd = max_usd, run_usd = run_usd, ...)
@@ -245,7 +266,7 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
     data.frame(arm = a, runs = nrow(d), usd_per_run = mean_na(usd),
                usd_per_run_max = if (all(cost$known)) {
                  if (length(usd)) max(usd) else NA_real_
-               } else max(usd, run_usd %||% NA_real_),
+               } else max(usd, exp_run_usd(run_usd, d$task[!cost$known]) %||% NA_real_),
                seconds_per_run = mean_na(d$seconds), flip_rate = mean_na(flips),
                usd_unknown = sum(!cost$known), flip_tasks = sum(!is.na(flips)),
                stringsAsFactors = FALSE)

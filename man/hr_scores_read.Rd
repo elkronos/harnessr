@@ -22,8 +22,8 @@ rater, and passes it to \code{\link[=hr_scores]{hr_scores()}} with the arguments
 must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 line ends. Every column is read as text, so ids such as \code{007} keep their
 zeros, and an empty cell is a blank. A row whose cells are all empty or
-hold only spaces is skipped, and so is a line of spaces. The file is read with
-\code{utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")}.
+hold only spaces is skipped, and so is a line of spaces. The cells are read
+by \code{\link[utils:read.table]{utils::read.csv()}} as UTF-8 in every locale, a C locale among them.
 }
 \details{
 \code{source_sha256} is the SHA-256 of the file's bytes, so you can check later

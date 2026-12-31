@@ -51,8 +51,10 @@ test_that("links and odd names are removed, and what a link leads to stays", {
 
 test_that("letters past U+FFFF are lowered apart, and other text as before", {
   x <- c(a = "Ab \u00c9", b = NA, c = "", d = intToUtf8(c(0x41, 0x1F600, 0x10428, 0x1F601)))
+  # tolower() leaves the accented letter as it is in a C locale.
+  near <- if (l10n_info()[["UTF-8"]]) "ab \u00e9" else tolower(x[["a"]])
   expect_identical(unname(harnessr:::lower_plain(x, windows = TRUE)),
-                   c("ab \u00e9", NA, "", intToUtf8(c(0x61, 0x1F600, 0x10428, 0x1F601))))
+                   c(near, NA, "", intToUtf8(c(0x61, 0x1F600, 0x10428, 0x1F601))))
   expect_identical(harnessr:::lower_plain(x, windows = FALSE), tolower(x))
   # Two answers in Deseret capitals that differ stay different.
   up <- vapply(c(0x10400, 0x10401), intToUtf8, "")

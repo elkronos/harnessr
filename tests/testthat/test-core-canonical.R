@@ -30,6 +30,10 @@ canonical_vectors <- list(
        json = paste0('{"ctl":"tab\\there\\nline\\u0001","quote":"say \\"hi\\" \\\\ /",',
                      '"text":"caf\u00e9 \u65e5\u672c"}'),
        sha256 = "ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116"),
+  list(name = "a slash after <",
+       input = 'list(tag = "<b>x</b>", end = "a / b <br/>")',
+       json = '{"end":"a / b <br/>","tag":"<b>x<\\/b>"}',
+       sha256 = "3893fe72e141ed58a44d872c4d7bc4e86d55be5d2653a3dab8b168cb1d180e5b"),
   list(name = "key order",
        input = 'list(b = 1L, a = 2L, B = 3L, "\u00e9" = 4L, Z = 5L, "a b" = 6L)',
        json = '{"B":3,"Z":5,"a":2,"a b":6,"b":1,"\u00e9":4}',
@@ -139,7 +143,7 @@ test_that("a whole number is written by its value, as another language writes it
   # A writer in another language writes these as integers; R reads them as
   # doubles. The canonical text and its SHA-256 are the same either way.
   txt <- '{"dbl":7,"e15":1000000000000000,"e15_plus_1":1000000000000001,"int":7,"max_int":2147483647}'
-  v <- canonical_vectors[[8]]
+  v <- canonical_vectors[[9]]
   expect_identical(harnessr:::canonical_json(harnessr:::read_plain_json(txt)), v$json)
   expect_identical(harnessr:::canonical_sha256(harnessr:::read_plain_json(txt)), v$sha256)
   # A file whose SHA-256 a writer computed over that canonical text is read.

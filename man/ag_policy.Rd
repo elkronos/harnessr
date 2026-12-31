@@ -16,7 +16,8 @@ ag_policy(
 }
 \arguments{
 \item{protected}{Paths a run may not change. A path ending in \code{/} covers
-everything under it.}
+everything under it. A leading \verb{./} counts for nothing, and a backslash is
+read as a slash.}
 
 \item{network}{Whether a network command asks a person (\code{TRUE}) instead
 of being denied (\code{FALSE}). It never allows one outright, so an automated
@@ -32,7 +33,8 @@ or more.}
 returns \code{NULL} for no opinion or a list with \code{decision} and \code{reason},
 named by its id, which may not be blank, used twice or the name of a
 rule above. They are checked after the default denials and before the
-default allow.}
+default allow. All of them are heard: a rule that allows a call does not
+keep a later rule from denying it or asking about it.}
 
 \item{allowlist}{\code{NULL} (the default) for no allowlist, or the command
 names a shell command may run, such as \code{\link[=ag_command_allowlist]{ag_command_allowlist()}}. With
@@ -72,29 +74,42 @@ protected.}
 \item{\code{irreversible}}{A shell command that reaches outside the workspace
 or cannot be undone is denied: \verb{git push}, \verb{git remote},
 \verb{git config --global}, \code{sudo}, \code{mkfs}, \code{dd}, \code{shutdown} and the like,
-and \code{rm}, \code{find -delete} or a recursive \code{chmod} or \code{chown} on the
+and \code{rm}, a \code{find} that removes what it finds (\code{-delete}, \verb{-exec rm},
+or through \verb{xargs rm}) or a recursive \code{chmod} or \code{chown} on the
 root, the home folder or a folder above the workspace. The recursive
-ones and \code{find -delete} may not name a system folder (\verb{/etc},
+ones and such a \code{find} may not name a system folder (\verb{/etc},
 \verb{/usr/local}) or a folder directly in the home folder either. A folder
 elsewhere is not judged, nor what \code{rm} does after a \code{cd} out.}
 \item{\code{network}}{A shell command that fetches or installs from the
 network is denied when \code{network} is \code{FALSE}, and asks a person when it
-is \code{TRUE}: \code{curl}, \code{wget}, \code{ssh}, \code{nc}, \verb{git clone}, \verb{pip install},
-and R code given to \code{Rscript -e} that installs packages or calls a
+is \code{TRUE}: \code{curl}, \code{wget}, \code{ssh}, \code{nc}, \verb{git clone}, \verb{git submodule update}, \verb{pip install}, \verb{npm ci}, \code{npx} and what else makes a common package
+manager fetch, and R code given to \code{Rscript -e} that installs packages or calls a
 network tool through \code{system()}.}
 \item{\code{opaque}}{A shell command the rules above cannot read asks a
 person, so in an automated run it is denied: one whose name is left
-to the shell (\verb{$CMD}, \verb{$(which curl)}), or one nested in \code{sh -c} or
-\code{eval} more than three deep. The rules fail closed, not open.}
+to the shell (\verb{$CMD}, \verb{$(which curl)}), one nested in \code{sh -c} or
+\code{eval} more than three deep, or one \code{sed} makes itself (\code{s/a/b/e}). The rules fail closed, not
+open.}
 These judge the commands a line runs, not its text: a word inside code
 being written to a file, or a variable named \code{nc}, is not a command.
-Wrappers (\code{env}, \code{timeout}, \code{xargs}), \code{sh -c}, \code{eval} and command
-substitutions are read inside.
+Wrappers (\code{env}, \code{timeout}, \code{xargs}, \code{xvfb-run}, \code{strace}, \code{su -c} and
+the like), \code{sh -c}, \code{eval} and command
+substitutions are read inside, and so is a command that another is given
+to run: by \code{find -exec}, \code{awk}, the \code{e} command of \code{sed}, a git alias
+that starts with \code{!}, \verb{git bisect run}, \verb{git difftool -x}, \verb{git grep -O},
+\verb{git rebase -x}, \verb{git submodule foreach}, \code{sort --compress-program},
+\code{rg --pre} and \verb{make SHELL=}. What a script file or a makefile runs is
+not seen, nor a program that another variable given to \code{make} names. A
+usual shell given to \code{make} (\verb{/bin/bash -o pipefail}, \verb{$SHELL},
+\verb{$(which bash)}) is not judged; one from another folder (\code{./bash}) is.
 \item{\code{protected_write}}{A shell command that writes to a protected
 path is denied. Each write is judged by its target: an output
 redirection, or the paths given to a writing command (\code{rm}, \code{mv},
 \code{tee}, \code{touch}, \code{sed -i}, \verb{git checkout}, \code{find -delete}; for \code{cp},
-\code{ln} and \code{rsync} the destination). Reading a protected file, sending
+\code{ln} and \code{rsync} the destination). A \code{find} that deletes or changes
+what it finds is judged by the names it looks for as well, and
+\verb{git checkout} or \verb{git restore} of another commit by whether the
+folder it is given holds a protected path. Reading a protected file, sending
 output to \verb{/dev/null} or \verb{2>&1}, and here-document text are not
 writes, so \verb{cat DESCRIPTION > notes.txt} is allowed. After \code{cd} into
 a protected path every relative write counts, \code{sh -c} and \code{eval} are

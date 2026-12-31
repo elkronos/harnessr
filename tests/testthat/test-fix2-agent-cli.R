@@ -54,3 +54,23 @@ test_that("a run_dir that is not one path is refused", {
                                   run_dir = list("a", "b")))
   expect_error(ag_run_file(path), "run_dir", class = "gr_bad_setting")
 })
+
+test_that("a Windows network path in a run file is absolute", {
+  dir <- withr::local_tempdir()
+  share <- "\\\\server\\share\\proj"
+  asked <- NULL
+  local_mocked_bindings(ag_task = function(repo, ...) {
+    asked <<- repo
+    stop("no further")
+  }, .package = "harnessr")
+  repo_of <- function(repo) {
+    path <- fix2_run_file(dir, list(repo = repo, prompt = "x", offline = TRUE, run_dir = "run"))
+    expect_error(ag_run_file(path), "no further")
+    asked
+  }
+  expect_identical(repo_of(share), share)
+  expect_identical(repo_of("//server/share/proj"), "//server/share/proj")
+  # A name inside the run file's folder stays relative to it.
+  expect_identical(repo_of("proj"), file.path(dirname(normalizePath(file.path(dir, "run.json"), # checked: made alike
+                                                                    mustWork = FALSE)), "proj"))
+})

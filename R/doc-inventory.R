@@ -142,7 +142,7 @@ gr_inventory <- function(sources, recursive = TRUE, model = NULL,
     dir.exists(sources)
   root <- if (is_dir) sources else NA_character_
   walk <- function(d) {
-    f <- list.files(d, full.names = TRUE, recursive = recursive, no.. = TRUE)
+    f <- doc_list_files(d, full.names = TRUE, recursive = recursive, no.. = TRUE)
     f[!dir.exists(f)]
   }
   if (is_dir) {
@@ -250,7 +250,8 @@ gr_inventory <- function(sources, recursive = TRUE, model = NULL,
                                               "no_extractor", "empty", "unreadable"))),
                       stringsAsFactors = FALSE)
   names(by) <- c("status", "files")
-  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s]), numeric(1))
+  by$bytes <- vapply(by$status, function(s) sum(files$bytes[files$status == s], na.rm = TRUE),
+                     numeric(1))
   by <- by[by$files > 0L, , drop = FALSE]
   rownames(by) <- NULL
 
@@ -317,16 +318,14 @@ missing_extractor_deps <- function(extractor) {
   need[!vapply(need, requireNamespace, logical(1), quietly = TRUE)]
 }
 
-#' Which registered extractor claims each extension.
+#' The name of the extractor gr_ingest() would use for each extension, or NA.
 #' @noRd
 extractor_for_ext <- function(ext) {
-  reg <- gr_extractors()
-  map <- character(0)
-  for (i in seq_len(nrow(reg))) {
-    e <- tolower(trimws(strsplit(reg$extensions[i], ",\\s*")[[1]]))
-    map[e[nzchar(e)]] <- reg$name[i]
-  }
-  unname(map[ext])
+  known <- unique(ext)
+  name <- vapply(known, function(e) {
+    if (nzchar(e)) as_chr1(extractor_for(e)$name, NA_character_) else NA_character_
+  }, character(1), USE.NAMES = FALSE)
+  name[match(ext, known)]
 }
 
 #' @noRd
@@ -515,7 +514,7 @@ print.gr_inventory <- function(x, ...) {
                                 collapse = ", ")))
   }
   cat(sprintf("  tokens: %s%s   cost floor: %s\n",
-              format(round(t$tokens), big.mark = ","),
+              format(round(t$tokens), big.mark = ",", decimal.mark = "."),
               if (isTRUE(t$tokens_unknown > 0L))
                 sprintf(" + %d file(s) not yet countable", t$tokens_unknown) else "",
               inventory_cost_text(t, x$model)))
@@ -555,4 +554,26 @@ print.gr_inventory <- function(x, ...) {
                 nrow(none), paste(sprintf(".%s (%d)", nm, as.integer(e)), collapse = ", ")))
   }
   invisible(x)
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+doc_utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see doc_utf8_names().
+#' @noRd
+doc_list_files <- function(..., list = list.files) { # checked: the one place
+  names <- doc_utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) Encoding(names) <- "UTF-8"
+  names
 }

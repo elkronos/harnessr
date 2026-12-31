@@ -52,7 +52,7 @@ prose_words <- function(text, word = "study") {
   # "1." holds a digit and "-" does not, so a numbered list rewritten as
   # bullets lost a word per item, and a cut that removed nothing was kept.
   # Space after the marker is required, so a line opening on "1.5 mg" keeps it.
-  txt <- gsub("(^|\n)[ \t]*(?:[-*+]|[0-9]+[.)])[ \t]+", "\\1", txt, perl = TRUE)
+  txt <- gsub(paste0("(^|\n)[ \t]*(?:", .gr_list_mark, "|[0-9]+[.)])[ \t]+"), "\\1", txt, perl = TRUE)
   as.integer(sum(grepl("[\\p{L}\\p{N}]", words_of(txt), perl = TRUE)))
 }
 

@@ -449,3 +449,61 @@ test_that("numbers in a rubric's examples are written in full, each on its own",
   # A number and its text are the same rubric.
   expect_identical(out(1234567.89)$rubric_sha256, out("1234567.89")$rubric_sha256)
 })
+
+test_that("a rubric read from a file has the same text and hash in a C locale", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9, 0x74, 0x75, 0x64, 0x65)))
+  here <- hr_rubric(bare)
+  in_c <- withr::with_locale(c(LC_CTYPE = "C"), hr_rubric(bare))
+  expect_identical(charToRaw(in_c$criterion), charToRaw(bare))
+  expect_identical(in_c$rubric_sha256, here$rubric_sha256)
+  expect_identical(hr_rubric("\u00e9tude")$rubric_sha256, here$rubric_sha256)
+})
+
+test_that("64-bit integer grades are whole numbers", {
+  r <- function(f) {
+    hr_rubric("How well?", levels = f(5:1), scale = "ordinal", pass_levels = f(5:4),
+              examples = data.frame(input = f(1:2), output = f(c(1234567, NA)), grade = f(c(5, 1))))
+  }
+  got <- r(as_int64)
+  expect_identical(got$levels, as.character(5:1))
+  expect_identical(got$pass_levels, c("5", "4"))
+  expect_identical(got$examples$output, c("1234567", ""))
+  expect_identical(got$rubric_sha256, r(as.integer)$rubric_sha256)
+  listed <- hr_rubric("How well?", levels = list(as_int64(2), "1"))
+  expect_identical(listed$levels, c("2", "1"))
+  expect_error(hr_rubric("How well?", levels = as_int64(c(2, NA))), class = "hr_bad_rubric")
+})
+
+test_that("print shows every character that prints nothing or reorders text", {
+  cps <- c(0xad, 0x61c, 0x180e, 0x200b:0x200f, 0x2028:0x202e, 0x2060:0x2064, 0x2066:0x2069,
+           0xfeff, 0xe0001, 0xe0041)
+  for (cp in cps) {
+    r <- hr_rubric(paste0("Grade", intToUtf8(cp), "fairly."))
+    out <- paste(capture.output(print(r)), collapse = "\n")
+    code <- sprintf(if (cp > 0xffff) "\\U%08x" else "\\u%04x", as.integer(cp))
+    expect_match(out, paste0("Grade", code, "fairly."), fixed = TRUE)
+  }
+  # Ordinary text, accents and spaces among it, is printed as it is.
+  plain <- "na\u00efve \u4f60\u597d\u00a0x"
+  expect_identical(harnessr:::rubric_show(plain), plain)
+})
+
+test_that("print shows every code point that Unicode lets a terminal leave out", {
+  # Default_Ignorable_Code_Point, then the format controls and line ends outside it.
+  cps <- c(0xad, 0x34f, 0x61c, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180b:0x180f, 0x200b:0x200f,
+           0x202a:0x202e, 0x2060:0x206f, 0x3164, 0xfe00:0xfe0f, 0xfeff, 0xffa0, 0xfff0:0xfff8,
+           0x1bca0:0x1bca3, 0x1d173:0x1d17a, 0xe0000:0xe0fff,
+           0x2028, 0x2029, 0xfff9:0xfffb, 0x13430:0x1343f)
+  code <- sprintf(ifelse(cps > 0xffff, "\\U%08x", "\\u%04x"), as.integer(cps))
+  text <- paste0("Grade", intToUtf8(cps, multiple = TRUE), "fairly.")
+  expect_identical(harnessr:::rubric_show(text), paste0("Grade", code, "fairly."))
+  # In a printed rubric: a variation selector, an emoji's among them, and a blank letter.
+  for (cp in c(0xe0154, 0xfe0f, 0x3164)) {
+    out <- paste(capture.output(print(hr_rubric(paste0("Grade", intToUtf8(cp), "fairly.")))), collapse = "\n")
+    expect_match(out, sprintf(if (cp > 0xffff) "\\U%08x" else "\\u%04x", as.integer(cp)), fixed = TRUE)
+  }
+  # Their neighbours print, and so do letters, marks and spaces.
+  plain <- intToUtf8(c(0xac, 0xae, 0x34e, 0x350, 0x115e, 0x1161, 0x17b6, 0x180a, 0x1820, 0x2010, 0x202f,
+                       0x3163, 0x3165, 0xfe10, 0xfffc, 0xfffd, 0x1f600, 0x3000, 0x301))
+  expect_identical(harnessr:::rubric_show(plain), plain)
+})

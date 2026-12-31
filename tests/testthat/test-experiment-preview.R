@@ -171,3 +171,26 @@ test_that("an arm held to one configuration is priced at its cap", {
   open <- hr_experiment_preview(list(x = hr_arm("x", function(item, ctx) "y")), preview_tasks(3))
   expect_identical(open$worst_usd, Inf)
 })
+
+test_that("the detectable difference counts clusters of unequal size", {
+  arms <- list(a = list(x = 1), b = list(x = 2))
+  mdd <- function(cluster) {
+    tasks <- stats::setNames(lapply(cluster, function(k) list(cluster = k)), paste0("t", seq_along(cluster)))
+    hr_experiment_preview(arms, tasks, icc = 0.2, p_disc = 0.3)$mdd
+  }
+  sizes <- c(6, 1, 1, 1, 1, 1, 1)
+  cv <- sqrt(mean((sizes - mean(sizes))^2)) / mean(sizes)
+  expect_equal(mdd(paste0("r", c(rep(1, 6), 2:7))),
+               hr_mdd(12, n_clusters = 7, icc = 0.2, p_disc = 0.3, cv = cv)$mdd)
+  expect_identical(mdd(paste0("r", rep(1:6, each = 2))),
+                   hr_mdd(12, n_clusters = 6, icc = 0.2, p_disc = 0.3)$mdd)
+})
+
+test_that("a rerun named twice is one rerun", {
+  arms <- list(a = list(x = 1), b = list(x = 1), c = list(x = 2), d = list(x = 3))
+  look <- function(reruns) {
+    hr_experiment_preview(arms, preview_tasks(40), reruns = reruns, p_disc = 0.2)[c("comparisons", "mdd")]
+  }
+  expect_identical(look("b")$comparisons, 2L)
+  expect_identical(look(c("b", "b")), look("b"))
+})

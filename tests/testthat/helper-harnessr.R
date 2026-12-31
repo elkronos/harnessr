@@ -251,3 +251,39 @@ ag_container_ready <- function() {
     harnessr:::sandbox_container_has_image(harnessr:::ag_image_default())
   }, error = function(e) FALSE)
 }
+
+# A bit64::integer64 vector, made without 'bit64': the class stores the
+# integer's bits in a double. Takes whole numbers, given as text when they do
+# not fit an integer, and NA.
+as_int64 <- function(x) {
+  # What bit64 gives data.frame(). Before R 4.3 a table takes no such column without it.
+  if (is.null(utils::getS3method("as.data.frame", "integer64", optional = TRUE))) {
+    registerS3method("as.data.frame", "integer64", as.data.frame.vector, envir = baseenv())
+  }
+  one <- function(v) {
+    if (is.na(v)) return(as.raw(c(0, 0, 0, 0, 0, 0, 0, 0x80)))
+    v <- as.character(v)
+    neg <- startsWith(v, "-")
+    bytes <- numeric(8)
+    for (digit in as.integer(strsplit(sub("^-", "", v), "")[[1]])) {
+      carry <- digit
+      for (i in 1:8) {
+        sum <- bytes[i] * 10 + carry
+        bytes[i] <- sum %% 256
+        carry <- sum %/% 256
+      }
+    }
+    if (neg) {
+      carry <- 1
+      for (i in 1:8) {
+        sum <- 255 - bytes[i] + carry
+        bytes[i] <- sum %% 256
+        carry <- sum %/% 256
+      }
+    }
+    as.raw(bytes)
+  }
+  text <- if (is.character(x)) x else ifelse(is.na(x), NA, sprintf("%.0f", x))
+  structure(readBin(unlist(lapply(text, one)), "double", n = length(x), endian = "little"),
+            class = "integer64")
+}

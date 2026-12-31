@@ -17,9 +17,13 @@
 #'   holds the API key), none of which is data, is written as `null`. A
 #'   benchmark from [hr_benchmark()] is written as its rows only, without
 #'   its column types, attributes or traces; [hr_bench_save()] writes all of
-#'   them, and [hr_bench_read()] reads them back.
+#'   them, and [hr_bench_read()] reads them back. In a table of any object, an
+#'   infinite cost per correct or solved item (dollars or tokens were spent and
+#'   nothing was right), or bound of one, is written as the string `"Inf"`,
+#'   and one that is not known as `null`.
 #' @param pretty Whether to indent.
-#' @param ... Passed to `jsonlite::toJSON()`.
+#' @param ... Passed to `jsonlite::toJSON()`, whose `auto_unbox`, `null`, `na`
+#'   and `force` are `TRUE`, `"null"`, `"null"` and `TRUE` here unless given.
 #' @return A `json`-classed character string. `NULL` fields are written as
 #'   `null` rather than dropped, and each number is written with as many
 #'   significant digits as it takes to read back as the same number: 15 for
@@ -41,7 +45,8 @@
 as_json <- function(x, pretty = TRUE, ...) UseMethod("as_json")
 
 #' @export
-as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
+as_json.default <- function(x, pretty = TRUE, ..., digits = NA, auto_unbox = TRUE, null = "null",
+                            na = "null", force = TRUE) {
   # Every number as it is, unless the caller asks to round. jsonlite's own
   # default rounds every number to four decimal places, so a p-value of 0.00003
   # was written as 0 and an effect of 0.84321 as 0.8432. That happened in an
@@ -54,12 +59,16 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
   # here means exact: 15 digits, which is what jsonlite writes and is exact for
   # nearly every number, and more only for a number that needs them.
   exact <- length(digits) == 1L && is.na(digits) && !inherits(digits, "AsIs")
-  x <- json_ready(x, digits = digits, ...)
-  out <- jsonlite::toJSON(x, pretty = pretty, auto_unbox = TRUE, null = "null",
-                          na = "null", force = TRUE, digits = if (exact) NA else digits, ...)
+  # The ones that were changed, for the methods of the objects inside `x`.
+  given <- list(auto_unbox = auto_unbox, null = null, na = na, force = force)
+  usual <- list(auto_unbox = TRUE, null = "null", na = "null", force = TRUE)
+  given <- given[!mapply(identical, given, usual)]
+  x <- json_ready(x, digits = digits, ..., given = given)
+  out <- jsonlite::toJSON(x, pretty = pretty, auto_unbox = auto_unbox, null = null,
+                          na = na, force = force, digits = if (exact) NA else digits, ...)
   if (!exact || !needs_more_digits(x)) return(out)
-  shortest_numbers(jsonlite::toJSON(x, pretty = pretty, auto_unbox = TRUE, null = "null",
-                                    na = "null", force = TRUE, digits = I(17), ...))
+  shortest_numbers(jsonlite::toJSON(x, pretty = pretty, auto_unbox = auto_unbox, null = null,
+                                    na = na, force = force, digits = I(17), ...))
 }
 
 #' `x` with everything jsonlite cannot write replaced by what can be.
@@ -73,7 +82,8 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
 #' a document) is written by that method, so it has the same shape wherever it
 #' sits; and any other environment, a function, or a client (which holds the
 #' API key) becomes `null`, since none of them is data. `x` itself is left to
-#' the method that was called.
+#' the method that was called. An infinite cost per right answer in a table
+#' becomes "Inf" (json_infinite_costs()).
 #'
 #' Every string is labelled UTF-8 on the way (json_utf8()), and a byte that is
 #' not UTF-8 is written as its hex code, so the JSON always parses. jsonlite reads an
@@ -83,8 +93,11 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA) {
 #' criteria a screening records, in a document label. Only the JSON changes;
 #' the objects are left as they are, since other code compares them with
 #' strings of the caller's that carry no label either.
+#'
+#' `...` goes to those methods, and so does `given`, the arguments of toJSON()
+#' that as_json() has values of its own for and was given others.
 #' @noRd
-json_ready <- function(x, ...) {
+json_ready <- function(x, ..., given = list()) {
   own <- new.env(parent = emptyenv())
   has_method <- function(cls) {
     if (is.null(own[[cls]])) {
@@ -110,8 +123,11 @@ json_ready <- function(x, ...) {
       # Written by its own method and read back as plain lists, which keeps
       # every JSON type (an array stays a list, so stays an array) and lets the
       # whole document be indented as one.
-      return(jsonlite::parse_json(as_json(v, pretty = FALSE, ...), simplifyVector = FALSE))
+      own_json <- do.call(as_json, c(list(v, pretty = FALSE, ...), given))
+      return(json_as_read(jsonlite::parse_json(own_json, simplifyVector = FALSE),
+                          given[["auto_unbox"]] %||% TRUE, given[["null"]] %||% "null"))
     }
+    if (is.data.frame(v)) v <- json_infinite_costs(v)
     # unclass(), so no `[` or as.list() method of the object's class gets a
     # say: as.list() splits a POSIXlt into its times.
     out <- lapply(unclass(v), walk, depth = depth + 1L)
@@ -122,6 +138,44 @@ json_ready <- function(x, ...) {
     out
   }
   walk(x, 0L)
+}
+
+#' A table with each infinite cost per right answer as the string "Inf".
+#'
+#' JSON has no infinite number, so jsonlite writes null, which is also what a
+#' cost that is not known becomes. The same cost sits in several tables under
+#' several names (hr_report()'s `cost`, hr_experiment_report()'s
+#' `comparisons`, gr_compare()'s `summary`), so it is done here, by name, for
+#' all of them. A column with no infinite cost is not touched.
+#' @noRd
+json_infinite_costs <- function(x) {
+  for (i in grep("(usd|tokens)_per_(correct|solved)(_lower|_upper)?$", names(x))) {
+    v <- x[[i]]
+    if (is.numeric(v) && any(v %in% Inf)) {
+      # Each cell marked as one value, so that it stays one with `auto_unbox` off.
+      cells <- lapply(v, jsonlite::unbox)
+      cells[v %in% Inf] <- list(jsonlite::unbox("Inf"))
+      x[[i]] <- cells
+    }
+  }
+  x
+}
+
+#' `x`, JSON read with parse_json(), so that writing it again with these
+#' arguments of toJSON() gives the JSON it was read from. With `auto_unbox`
+#' off a scalar would come out as an array, and with `null = "list"` a `null`
+#' as an empty object. At as_json()'s own values `x` needs nothing.
+#' @noRd
+json_as_read <- function(x, auto_unbox, null) {
+  null_kept <- identical(null, "null")
+  if (isTRUE(auto_unbox) && null_kept) return(x)
+  walk <- function(v) {
+    if (is.null(v)) return(if (null_kept) NULL else jsonlite::unbox(NA))
+    if (!is.list(v)) return(jsonlite::unbox(v))
+    v[] <- lapply(v, walk)
+    v
+  }
+  walk(x)
 }
 
 #' `x`, a character vector, as text jsonlite writes as valid JSON: labelled

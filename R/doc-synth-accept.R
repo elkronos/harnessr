@@ -28,10 +28,14 @@ repair_candidate <- function(op, pieces, flagged, x, mode, ids) {
   if (!is.na(res$check)) return(res)
   updated <- suppressWarnings(gr_recheck(x, paste(res$pieces, collapse = "")),
                               classes = c("gr_synth_unbacked_figures", "gr_recheck_citations"))
-  for (field in c("unknown", "unsupplied", "unparsed")) {
-    if (length(setdiff(updated$recheck[[field]], x$recheck[[field]]))) {
-      res$check <- "the edit adds a citation that cannot be verified in this section"
-    }
+  # Counted, not only named: a bad citation the draft already has is no reason
+  # to refuse an edit that leaves it alone, nor leave to write it once more.
+  had <- bad_citations(x, paste(pieces, collapse = ""))
+  has <- bad_citations(x, paste(res$pieces, collapse = ""))
+  before <- had[match(names(has), names(had))]
+  before[is.na(before)] <- 0L
+  if (any(has > before)) {
+    res$check <- "the edit adds a citation that cannot be verified in this section"
   }
   conflicts <- function(syn) {
     tab <- syn$contradictions
@@ -62,7 +66,7 @@ gr_accept_repairs <- function(repair, synthesis, rows) {
     gr_abort("Choose each suggested row at most once.", class = "gr_bad_setting")
   }
   if (!length(rows)) return(x)
-  pieces <- sentence_spans(x$text_marked)
+  pieces <- sentence_spans(x$text_marked, wrapped = TRUE)
   ids <- seq_along(pieces)
   flagged <- repair_flagged(pieces, x)
   for (i in sort(as.integer(rows))) {

@@ -11,7 +11,10 @@ hr_judge_revalidate(
   human,
   client,
   governor = NULL,
-  draw_index = 0L
+  draw_index = 0L,
+  cluster = NULL,
+  inclusion_prob = NULL,
+  ceiling = NULL
 )
 }
 \arguments{
@@ -35,6 +38,12 @@ item.}
 
 \item{draw_index}{Draw index passed to every judge request (see
 \code{\link[=hr_call]{hr_call()}}).}
+
+\item{cluster, inclusion_prob}{The cluster and the inclusion probability of
+each row of \code{items}, as in \code{\link[=hr_judge_validate]{hr_judge_validate()}}, or \code{NULL}.}
+
+\item{ceiling}{An \code{\link[=hr_scores]{hr_scores()}} table of the double-labelled items, as in
+\code{\link[=hr_judge_validate]{hr_judge_validate()}}, or \code{NULL}.}
 }
 \value{
 A new \code{hr_judge_validation} with \code{origin = "session"}, as
@@ -47,7 +56,13 @@ Takes a validation record someone shared, usually read with
 \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, and runs your judge on the shared items
 through your client. Then it validates the verdicts against the shared
 human labels with \code{\link[=hr_judge_validate]{hr_judge_validate()}}, using the record's \code{B}, \code{seed},
-\code{n_pos_min}, \code{n_neg_min}, \code{conf} and \code{task}. The result is a new record
+\code{n_pos_min}, \code{n_neg_min}, \code{conf} and \code{task}. What the record says of
+clusters, weights and a human ceiling was worked out from data it does not
+hold, so give \code{cluster}, \code{inclusion_prob} or \code{ceiling} for a record made
+with one. Leaving one out is refused (\code{gr_bad_setting}) before any request
+is sent: without the clusters or the weights the new record would have only
+the narrower plain intervals, and \code{\link[=hr_judge_admit]{hr_judge_admit()}} could accept on those
+a judge it refused. The result is a new record
 made in your session (\code{origin = "session"}), which \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
 accepts like any record of your own.
 }

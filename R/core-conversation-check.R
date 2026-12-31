@@ -398,8 +398,8 @@ dialogue_value <- function(measure, i, seed, shift = 0L) {
   switch(measure,
          budget = sprintf("%d.%d", 12L + base, (i + seed + shift) %% 9L + 1L),
          staff = as.character(140L + 3L * base + i),
-         area = format(2000L + 37L * base + 11L * i, big.mark = ","),
-         visits = format(10000L + 211L * base + 13L * i, big.mark = ","))
+         area = format(2000L + 37L * base + 11L * i, big.mark = ",", decimal.mark = "."),
+         visits = format(10000L + 211L * base + 13L * i, big.mark = ",", decimal.mark = "."))
 }
 
 #' One arm of the check: the dialogue played under `mode`.
@@ -441,7 +441,7 @@ dialogue_play <- function(item, ctx, mode, share, opts) {
 #' match.
 #' @noRd
 dialogue_fold <- function(x) {
-  x <- enc2utf8(as.character(x))
+  x <- enc2utf8(label_utf8(as.character(x)))
   x <- gsub("(?<=[0-9])[,\u00a0\u202f\u2009](?=[0-9]{3}(?![0-9]))", "", x, perl = TRUE)
   x <- gsub("[\\s\u00a0\u202f\u2009]+", " ", x, perl = TRUE)
   lower_plain(trimws(x))

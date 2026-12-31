@@ -13,7 +13,7 @@ hr_trace_event(trace, type, ...)
 \code{"guard"}, \code{"checkpoint"}, \code{"parameter"}, \code{"profile"}, \code{"setup"} or
 \code{"repair"}.}
 
-\item{...}{The event's fields, by name.}
+\item{...}{The event's fields, by name, each given once.}
 }
 \value{
 The trace, invisibly.

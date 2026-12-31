@@ -475,9 +475,11 @@ ag_verify_one <- function(s, repo, sandbox, timeout, sandbox_args = list()) {
   }
   f <- tempfile("ag-sol-", fileext = ".diff")
   on.exit(unlink(f), add = TRUE)
-  writeBin(charToRaw(enc2utf8(sol)), f)
+  writeBin(charToRaw(ag_enc2utf8(sol)), f)
   applied <- tryCatch({
-    sb$track(ag_git(c("-C", sb$root, "apply", f)))
+    # With the sandbox's own git folder: another repository may be above it.
+    sb$track(ag_git(c("-C", sb$root, "apply", f), git_dir = sb$base_dir %ag||% ag_no_git_dir(sb$root),
+                    work_tree = if (!is.null(sb$base_dir)) sb$root))
     TRUE
   }, error = function(e) FALSE)
   if (!applied) {

@@ -223,10 +223,12 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   for (i in seq_len(nrow(rows))) {
     vals <- lapply(rows[i, , drop = FALSE], function(v) if (is.list(v)) v[[1]] else v)
     nm <- ag_calibrate_arm_name(vals)
-    cfg <- tryCatch(do.call(hr_config, c(list(base$profile),
-                                              utils::modifyList(ag_config_overrides(base), vals))),
+    cfg <- tryCatch(ag_calibrate_config(base, vals),
                     error = function(e) ag_abort(sprintf("Grid row %d is not a valid configuration: %s",
                                                          i, conditionMessage(e)), "gr_bad_setting"))
+    # A registered profile's settings are among the overrides; its name is
+    # part of the hash, so an arm equal to the base is told as one.
+    cfg$applied_profile <- base$applied_profile
     # Two values can clean up to one name ("a/b" and "a:b"): the later arm
     # is told apart by its configuration's hash.
     if (!is.null(arms[[nm]]) && !identical(hr_config_hash(arms[[nm]]), hr_config_hash(cfg))) {
@@ -275,8 +277,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   base_model <- base$values[["model.actor"]]
   on_model <- ag_runner_build(client, model, sandbox, sandbox_args, check = FALSE)
   on_arm <- ag_runner_build(client, NULL, sandbox, sandbox_args, check = FALSE)
-  # Before the pairing check spends anything: the runner below is a plain one.
-  ag_notes_check_tasks(c(list(base), arms), tasks)
+  # Before the pairing check spends anything: the grid's arms, on the commits
+  # its runs start from. Each hr_experiment() below checks its own.
+  ag_notes_check_tasks(arms, ag_pin_tasks(tasks, file.path(dir, "grid"), keep = FALSE))
   runner <- function(arm, task, seed, run_dir) {
     own <- if (inherits(arm, "hr_config")) arm$values[["model.actor"]] else NULL
     if (!is.null(own) && !identical(own, base_model)) {
@@ -288,6 +291,8 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   # What hr_experiment() compares when the folder is used again: without it
   # another model would be given the first one's results.
   attr(runner, "details") <- attr(on_model, "details", exact = TRUE)
+  attr(runner, "check_tasks") <- ag_notes_check_tasks
+  attr(runner, "start_tasks") <- ag_pin_tasks
 
   # 1. Pairing: the base configuration on a few tasks, once. Checks that
   # failed in earlier calls were set aside; what they spent still counts.
@@ -298,7 +303,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                      dir, format(round(spent_failed, 4)), format(max_usd)),
              "ag_pairing_not_run")
   }
-  pt <- tasks[seq_len(min(as.integer(pairing_tasks), length(tasks)))]
+  pt <- tasks[seq_len(as.integer(min(pairing_tasks, length(tasks))))]
   pairing <- ag_calibrate_quiet(hr_experiment(list(pairing = base), pt, runner,
                                               file.path(dir, "pairing"), seeds = 1L,
                                               max_usd = max_usd - spent_failed,
@@ -372,9 +377,9 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                                   current = list(model.actor = model))
   out <- structure(list(pairing = pairing, experiment = ex, report = report, proposals = props,
                         spent_usd = spent, dir = dir), class = "ag_calibration")
-  jsonlite::write_json(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
-                            base_hash = hr_config_hash(base), spent_usd = spent,
-                            applied = FALSE, proposals = props),
+  jsonlite::write_json(ag_marked(list(made = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), model = model,
+                                      base_hash = hr_config_hash(base), spent_usd = spent,
+                                      applied = FALSE, proposals = props)),
                        file.path(dir, "proposals.json"), auto_unbox = TRUE, pretty = TRUE,
                        digits = NA, na = "null")
   out
@@ -387,7 +392,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
 #' largest of `run_usd` and those the folder records.
 #' @noRd
 ag_pairing_failed_spend <- function(dir, run_usd = NULL) {
-  old <- list.files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
+  old <- ag_list_files(dir, pattern = "^pairing-failed-[0-9]+$", full.names = TRUE)
   number <- function(x) {
     x <- suppressWarnings(as.numeric(unlist(x)))
     if (length(x) == 1L && is.finite(x) && x >= 0) x else NA_real_
@@ -470,6 +475,12 @@ ag_calibrate_grid <- function(grid) {
     ag_abort("`grid` must be a named list of setting values or a data frame.", "gr_bad_setting")
   }
   if (!nrow(rows)) ag_abort("`grid` has no rows.", "gr_bad_setting")
+  # Given twice, only one of the two would be tried.
+  if (anyDuplicated(names(rows))) {
+    ag_abort(sprintf("`grid` names %s more than once.",
+                     paste(unique(names(rows)[duplicated(names(rows))]), collapse = ", ")),
+             "gr_bad_setting")
+  }
   # expand.grid() and older data frames hold text as factors.
   rows[] <- lapply(rows, function(v) if (is.factor(v)) as.character(v) else v)
   rows
@@ -491,8 +502,19 @@ ag_calibrate_arm_name <- function(vals) {
 ag_config_overrides <- function(cfg) {
   prof <- hr_config(cfg$profile)
   d <- hr_config_diff(prof, cfg)
-  if (!is.data.frame(d) || !nrow(d)) return(list())
-  stats::setNames(lapply(d$setting, function(s) cfg$values[[s]]), d$setting)
+  # The difference also lists what is no setting, such as the profile applied.
+  set <- intersect(d$setting, names(cfg$values))
+  stats::setNames(lapply(set, function(s) cfg$values[[s]]), set)
+}
+
+#' An arm's configuration: the base with each setting of `vals` in place of
+#' the base's. A map, such as controller.rules, is replaced whole:
+#' utils::modifyList() joined it to the base's, an arm nobody asked for.
+#' @noRd
+ag_calibrate_config <- function(base, vals) {
+  own <- ag_config_overrides(base)
+  own[names(vals)] <- vals
+  do.call(hr_config, c(list(base$profile), own))
 }
 
 #' One proposal per setting of the grid, each resting only on arms in which
@@ -544,7 +566,13 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
   noise <- suppressWarnings(abs(as.numeric(report$rerun$estimate %ag||% 0)[1L]))
   if (is.na(noise)) noise <- 0
   # Seven digits, R's default: under options(digits = 3) 0.55125 read "0.551".
-  show <- function(v) paste(ag_plain_numbers(format(v, digits = 7L)), collapse = "+")
+  # A map is shown with its names: two can hold the same values under others.
+  show <- function(v) {
+    if (!length(v)) return("(none)")
+    text <- ag_plain_numbers(format(v, digits = 7L))
+    if (is.list(v) && !is.null(names(v))) return(paste0(names(v), "=", text, collapse = ", "))
+    paste(text, collapse = "+")
+  }
   names_all <- unique(unlist(lapply(settings, names)))
   # No arm left to speak of (every grid row equalled the base): no proposals.
   if (!length(names_all)) return(empty)
@@ -555,7 +583,18 @@ ag_calibrate_proposals <- function(report, settings, base, ex, seeds, arms = NUL
     if (!is.null(arms[[a]])) return(arms[[a]]$values[[s]])
     if (s %in% names(settings[[a]])) settings[[a]][[s]] else base$values[[s]]
   }
-  same <- function(x, y) identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  # 5 and 5L are the same. A map is the same when each name has the same value,
+  # in any order: all.equal() without attributes does not look at the names.
+  same <- function(x, y) {
+    if (is.list(x) || is.list(y)) {
+      x <- as.list(x)
+      y <- as.list(y)
+      if (length(x) != length(y) || !setequal(names(x), names(y))) return(FALSE)
+      at <- names(x) %ag||% seq_along(x)
+      return(all(vapply(at, function(k) same(x[[k]], y[[k]]), logical(1))))
+    }
+    identical(x, y) || isTRUE(all.equal(x, y, check.attributes = FALSE))
+  }
   differs <- lapply(stats::setNames(names(settings), names(settings)), function(a) {
     names_all[!vapply(names_all, function(s) same(val(a, s), base$values[[s]]), logical(1))]
   })

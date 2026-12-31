@@ -28,7 +28,8 @@
 #'   \item{`system`, `owner`, `run_by`, `purpose`, `approved_by`}{character:
 #'     the run's actor.}
 #'   \item{`calls`, `cached`, `tokens_in`, `tokens_out`, `embed_tokens`,
-#'     `errors`, `n_steps`, `masked`}{integer.}
+#'     `errors`, `n_steps`, `masked`}{integer. A column of tokens with a total
+#'     past 2,147,483,647 is double.}
 #'   \item{`budget_stop`, `mask`, `replayable`}{logical.}
 #'   \item{`stop_reason`, `content`}{character.}
 #'   \item{`spent_usd`, `replayed_usd`}{double: the run's own figures.}
@@ -117,6 +118,11 @@ hr_store_runs <- function(store, ..., since = NULL, all = FALSE) {
   filters <- list(...)
   if (length(filters) && (is.null(names(filters)) || !all(nzchar(names(filters))))) {
     gr_abort("Filters in `...` must be named: column = value.", class = "gr_bad_setting")
+  }
+  if (anyDuplicated(names(filters))) {
+    gr_abort(sprintf(paste0("Column `%s` is filtered on more than once. For several values, give ",
+                            "them together: column = c(\"a\", \"b\")."),
+                     names(filters)[anyDuplicated(names(filters))]), class = "gr_bad_setting")
   }
   if (!is.logical(all) || length(all) != 1L || is.na(all)) {
     gr_abort("`all` must be TRUE or FALSE.", class = "gr_bad_setting")
@@ -414,6 +420,8 @@ store_bind <- function(rows, template) {
     proto <- template[[n]]
     if (inherits(proto, "POSIXct")) return(store_time(vapply(v, as_chr1, character(1), NA_character_)))
     out <- unlist(v, use.names = FALSE)
+    # A token total past the integer range stays a double: as an integer it is NA.
+    if (is.integer(proto) && is.double(out) && any(abs(out) > .Machine$integer.max, na.rm = TRUE)) return(out)
     storage.mode(out) <- typeof(proto)
     out
   })
@@ -602,5 +610,5 @@ store_fetch_all <- function(store, type, kind = NULL) {
 #' @noRd
 store_object_kinds <- function(store) {
   if (inherits(store, "hr_store_db")) return(store_db_kinds(store))
-  sort(basename(list.dirs(file.path(store$path, "objects"), recursive = FALSE)))
+  sort(basename(list_files(list = list.dirs, file.path(store$path, "objects"), recursive = FALSE)))
 }

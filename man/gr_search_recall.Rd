@@ -17,8 +17,8 @@ has them \code{authors} and \code{venue}. A logical \code{used_to_build} column 
 the seeds used to write the search. An empty seed set is refused. A row
 whose \code{duplicate_of} names another seed's \code{record_id} (two exports of one
 paper, as \code{\link[=gr_records]{gr_records()}} marks them) is a copy of that seed: the paper is
-counted once, as used to build the search when any copy is, and the copy
-is listed in \verb{$copies}.}
+counted once, as used to build the search when any copy is, a field blank
+in the seed is taken from its copy, and the copy is listed in \verb{$copies}.}
 
 \item{tier}{\code{NULL}, the name of a column of \code{known}, or one value per seed:
 a grouping set by a person (say, core papers and the rest), to report
@@ -46,7 +46,8 @@ tier: \code{found}, \code{n} (seeds counted), \code{estimate}, \code{lower}, \co
 \code{method} (\code{"clopper_pearson"}) and \code{conf}.}
 \item{\code{seeds}}{One row per distinct seed: \code{seed} (its row in \code{known}), \code{label},
 \code{tier}, \code{used_to_build}, \code{found} (\code{NA} for a seed left out),
-\code{record_id} (the record it matched) and \code{reason}.}
+\code{record_id} (the record it matched, by its \code{record_id} in \code{records},
+or by its row when \code{records} has no such column) and \code{reason}.}
 \item{\code{missed}}{The seeds counted and not found, with \code{reason}.}
 \item{\code{refused}}{The missed seeds the matching rules refused, as
 described above.}

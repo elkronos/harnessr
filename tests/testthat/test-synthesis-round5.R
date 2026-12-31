@@ -393,3 +393,34 @@ test_that("joint organisation authors by acronym are cited by name", {
   expect_match(s$text, "S1 (Smith & Okafor, 2019), S2 (UNICEF & WHO, 2020), S3 (FAO et al., 2021).",
                fixed = TRUE)
 })
+
+test_that("a full stop does not make an author out of a field that names none", {
+  f <- function(x) harnessr:::bib_surnames(x)
+  for (a in c("Not reported.", "Not stated.", "Not available. ", "Unknown.", "None.", "NR.", "N.R.", "n/a.",
+              "No authors listed.", "Not known!", "Not specified", "Not mentioned.", "Not provided",
+              "Not applicable.", "null")) {
+    expect_identical(f(a), character(0), info = a)
+  }
+  # A name that starts like one of these is a name.
+  expect_identical(as.character(f("Unknown, J.")), "Unknown")
+  expect_identical(as.character(f("Notman R.")), "Notman")
+  row <- data.frame(authors = "Not stated.", year = 2019)
+  expect_identical(harnessr:::bib_key(row, list(authors = "authors", year = "year")), NA_character_)
+})
+
+test_that("gr_recheck() does not go on saying that a citation it rendered is a marker", {
+  write <- c(Trials = "A benefit [study 1], with a 40% cut in deaths [study 3].",
+             Replication = "It replicated [study 3]. In other words, it was found again.")
+  swap <- function(d) {
+    d <- sub(", with a 40% cut in deaths [study 3]", "", d, fixed = TRUE)
+    d <- sub(" In other words, it was found again.", "", d, fixed = TRUE)
+    sub("It replicated [study 3].", "It replicated, with a 40% cut in deaths [study 3].", d,
+        fixed = TRUE)
+  }
+  s <- r5s_synth(r5s_client(write, revise = swap), cite_style = "author-year", coherence = "cut")
+  expect_identical(s$unrendered, 3L)
+  r <- quiet(gr_recheck(s))
+  expect_match(r$text, "Lee & Petrov, 2021", fixed = TRUE)
+  expect_identical(r$unrendered, integer(0))
+  expect_false(any(grepl("left as a marker", capture.output(print(r)), fixed = TRUE)))
+})

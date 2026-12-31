@@ -179,7 +179,9 @@ with \code{^} and ended with \code{$}, so \code{"PATH"} keeps \code{PATH} alone 
 case, except on Windows, where variable names ignore case. A kept
 variable that a name pattern, \code{command_hide_env} or
 \code{command_hide_url_credentials} would hide is shown, so naming
-\code{STRIPE_SECRET_KEY} here lets a program read it. A provider variable,
+\code{STRIPE_SECRET_KEY} here lets a program read it. It is a credential
+still: \code{mask_secrets} masks its value and \code{secret_guard} refuses a
+request that carries it. A provider variable,
 such as \code{OPENAI_API_KEY}, and a variable that holds one of the
 \code{api_headers} values or the \code{harnessr.api_key} key stay hidden unless
 an entry is the name itself: \code{".*"} does not show them, and
@@ -210,8 +212,8 @@ masked are OpenAI and Anthropic keys (\code{sk-...}), GitHub tokens
 (\code{ghp_...}, \code{github_pat_...}), AWS access key ids (\code{AKIA...}), Google
 API keys (\code{AIza...}), Slack tokens (\code{xox...}), Hugging Face tokens
 (\code{hf_...}), JSON web tokens and the token after \code{Bearer }. In a
-command step's output the values of the variables hidden as
-credentials are masked too; a variable hidden only because
+command step's output the values of the credential variables are
+masked too, those \code{command_env_keep} shows to the program included; a variable hidden only because
 \code{command_env_keep} does not keep it, such as \code{HOME}, is not. In a
 saved or printed trace only the shapes are masked. The trace
 records how many were masked: \code{masked} in a command step's note and at
@@ -225,10 +227,13 @@ so a key printed changed, such as base64 encoded, URL encoded or split
 across lines, is not masked; it is not a security boundary. Untested:
 a choice.}
 \item{\code{secret_guard} (FALSE)}{Whether \code{\link[=hr_call]{hr_call()}} refuses, with an
-error of class \code{hr_secret_outbound}, a request whose messages or tools
-carry the value of a credential variable: a variable
+error of class \code{hr_secret_outbound}, a request whose messages, tools,
+JSON schema or extra body fields (the call's and the client's
+\code{extra_body}) carry the value of a credential variable: a variable
 \code{\link[=hr_step_command]{hr_step_command()}} hides as a credential, such as \code{OPENAI_API_KEY},
-with a value of 8 characters or more. The error names the variable,
+with a value of 8 characters or more, also when \code{command_env_keep}
+shows it to programs. The client's key and headers are not checked.
+The error names the variable and the part of the request,
 never the value. Nothing is sent and nothing is spent. The automated
 run profiles turn it on (see \code{\link[=hr_config_options]{hr_config_options()}}). Like masking, it
 matches exact text and is not a security boundary. Untested: a
@@ -253,7 +258,7 @@ is not in the registry.}
 fields every \code{\link[=hr_trace]{hr_trace()}} records: \code{system}, \code{owner}, \code{run_by},
 \code{purpose} and \code{approved_by}, each one string. A field named here is
 recorded on each new trace unless \code{\link[=hr_trace]{hr_trace()}} is given its own; one
-named nowhere is \code{NA}. Other names are refused with an error of class
+named nowhere is \code{NA}. Other names, and a name given twice, are refused with an error of class
 \code{gr_bad_option}.}
 \item{\code{auto_max_tokens} (50000)}{The largest document, in tokens, that
 \code{\link[=answer_document]{answer_document()}} with \code{recipe = "auto"} reads with \code{"fast"} (one
@@ -341,7 +346,8 @@ more (one or more for \code{max_output_tokens}), with an error of class
 \code{gr_bad_option}, since ignoring a limit it cannot compare would leave the
 run's spending unbounded. \code{NULL} and \code{Inf} both mean "no limit".
 \code{allowed_models} must be \code{NULL} or a character
-vector of ids, and \code{allow_unpriced} \code{TRUE} or \code{FALSE}. The reserves,
+vector of ids, and \code{allow_unpriced} \code{TRUE} or \code{FALSE}. An option given
+twice in one call is refused with the same class. The reserves,
 \code{reserve_calls} and \code{reserve_usd}, must be a single finite number of 0 or
 more, and are refused otherwise with the same class; \code{reserve_calls} is
 rounded down. A reserve larger than its limit, as the two stand once every

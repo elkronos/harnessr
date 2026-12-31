@@ -730,3 +730,63 @@ test_that("a step needs what it reads", {
   expect_error(gr_step_retrieve()(list(question = "q", chunks = ro_rank_doc()), NULL),
                "ctx\\$client", class = "gr_bad_setting")
 })
+
+test_that("an ensemble one member answered keeps that member's structured verdict", {
+  verdict <- ro_verdict("contradicted", "Revenue rose 12% in 2023")
+  # `retrieve` is sent one chunk, which does not hold the answer.
+  cl <- hr_mock_client(function(m, p) {
+    said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+    if (grepl("Staff numbers", said, fixed = TRUE)) return(verdict(m, p))
+    "NOT_IN_DOCUMENT"
+  })
+  ask <- function(...) {
+    quiet(gr_read(ro_premise_doc(), "Why did revenue fall in 2023?", cl,
+                  gr_read_spec("ensemble", members = c("stuff", "retrieve"), top_k = 1, ...)))
+  }
+  a <- ask(premise = TRUE, premise_verdict = "structured")
+  expect_identical(a$notes$answered_by, "stuff")
+  expect_identical(a$premise, "Revenue rose 12% in 2023.")
+  expect_identical(a$premise_verdict,
+                   list(premise_status = "contradicted", quote = "Revenue rose 12% in 2023",
+                        quote_verified = TRUE))
+  expect_true(a$notes$structured$parsed)
+  # Asked for in a sentence, there is none to keep.
+  cl <- hr_mock_client(function(m, p) {
+    said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+    if (grepl("Staff numbers", said, fixed = TRUE)) "FALSE_PREMISE: Revenue rose." else "NOT_IN_DOCUMENT"
+  })
+  b <- ask(premise = TRUE)
+  expect_identical(b$notes$answered_by, "stuff")
+  expect_null(b$premise_verdict)
+  expect_false("structured" %in% names(b$notes))
+})
+
+test_that("a second retrieve step keeps what the first said of its retrieval", {
+  cl <- hr_mock_client(function(m, p) "x")
+  ctx <- list(client = cl, trace = hr_trace())
+  item <- list(question = "What was revenue?", chunks = ro_rank_doc())
+  first <- gr_step_retrieve(top_k = 4, min_score = 0.99)(item, ctx)
+  expect_true(first$chunks$retrieved$below_min_score)
+  second <- gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved
+  expect_true(second$below_min_score)
+  expect_identical(second$from, 6L)
+  first$chunks$retrieved$embedding_fallback <- TRUE
+  expect_true(gr_step_retrieve(top_k = 2)(first, ctx)$chunks$retrieved$embedding_fallback)
+  # One retrieval that passed says nothing of either.
+  only <- gr_step_retrieve(top_k = 2)(item, ctx)$chunks$retrieved
+  expect_null(only$below_min_score)
+  expect_false(only$embedding_fallback)
+})
+
+test_that("print() of an ingest, segment or read step shows what was set", {
+  shown <- function(...) capture.output(print(gr_step(...)))
+  expect_identical(shown("segment"), "<gr_step> segment (segment)")
+  expect_identical(shown("ingest"), "<gr_step> ingest (ingest)")
+  expect_identical(shown("read"), "<gr_step> read (read)")
+  expect_identical(shown("segment", method = "fixed", max_tokens = 50),
+                   "<gr_step> segment (segment): method=fixed, max_tokens=50")
+  expect_identical(shown("ingest", clean = "none", layout_opts = list(depth = 3)),
+                   "<gr_step> ingest (ingest): clean=none, layout_opts.depth=3")
+  expect_identical(shown("read", reader = "stuff", max_answer_tokens = 50),
+                   "<gr_step> read (read): reader=stuff, max_answer_tokens=50")
+})

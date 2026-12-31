@@ -66,3 +66,23 @@ test_that("the token breakdowns sum past the integer range", {
   expect_identical(sum_step_tokens(steps[1], "cached_input"), 1000000000L)
   expect_identical(sum_step_tokens(list(), "cached_input"), 0L)
 })
+
+test_that("a trace keeps no credentials of the api_base address", {
+  old <- hr_options("api_base")
+  on.exit(hr_options(api_base = old))
+  kept <- function(url) {
+    hr_options(api_base = url)
+    tr <- hr_trace()
+    path <- tempfile(fileext = ".json")
+    on.exit(unlink(path, expand = FALSE))
+    hr_trace_save(tr, path)
+    expect_identical(hr_options("api_base"), url)
+    list(value = tr$config$options$api_base, file = paste(readLines(path), collapse = "\n"))
+  }
+  got <- kept("https://user:hunter2@gw.example/v1?token=abcq1w2e3")
+  expect_match(got$value, "^https://gw.example/v1 \\[query hidden [0-9a-f]{6}\\]$")
+  expect_false(grepl("hunter2|abcq1w2e3|user:", got$file))
+  for (plain in c("https://gw.example:8080/v1", "http://127.0.0.1:9/v1", "http://localhost:11434/v1")) {
+    expect_identical(kept(plain)$value, plain)
+  }
+})

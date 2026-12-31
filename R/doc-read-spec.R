@@ -34,8 +34,8 @@
 #'   at worst. `params` is the [gr_read_spec()]; `input_stats` has `n_chunks`,
 #'   `tokens` (of all chunks), `texts`, `question`, `out_cap` (the largest
 #'   reply cap a request to `params$model` is sent), `embed_api` (whether
-#'   embeddings go to the endpoint at all), and the helpers
-#'   `reply_cap(model, cap)`, `room(system, restate)` and
+#'   embeddings go to the endpoint, or to the client's own embed function, at
+#'   all), and the helpers `reply_cap(model, cap)`, `room(system, restate)` and
 #'   `embed_requests(texts)`. The pre-flight check sums these to refuse a run
 #'   that cannot fit the call cap or spending limit before it starts. `NULL`
 #'   counts one request per chunk and, for a signature whose `select` is
@@ -168,7 +168,8 @@ with_calls <- function(df, reg) {
 #'
 #' @param reader Reader name, or a `gr_read_spec`.
 #' @return A single string `"select|calls|state"`, e.g. `"topk|1|none"`. For
-#'   `ensemble` the member list is appended in braces
+#'   `ensemble` the member list, the default one when the spec names none, is
+#'   appended in braces
 #'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
 #'   two ensembles with different members as different experiments.
 #' @seealso [gr_readers()] for every signature at once, [gr_compare()] which
@@ -188,7 +189,7 @@ gr_reader_signature <- function(reader) {
   if (inherits(reader, "gr_read_spec")) {
     base <- registry_get("reader", reader$reader)$signature
     if (identical(reader$reader, "ensemble")) {
-      base <- paste0(base, "{", paste(sort(reader$members %||% character(0)), collapse = "+"), "}")
+      base <- paste0(base, "{", paste(sort(reader$members %||% .gr_ensemble_members), collapse = "+"), "}")
     }
     return(base)
   }
@@ -276,8 +277,13 @@ gr_reader_signature <- function(reader) {
 #'   evidence has to be consolidated to fit and no `[chunk N]` label survives
 #'   the consolidation, citations are not asked for either
 #'   (`notes$cite_dropped = TRUE`); when some survive, a citation is checked
-#'   against those. `agentic` always asks for citations, whatever `cite` says:
-#'   its evidence is the chunks the answer cites.
+#'   against those. `refine` with `refine_state = "ledger"` asks for a chunk
+#'   id on each finding, and its last request asks for citations only when a
+#'   finding has one (`notes$cite_dropped = TRUE` when none has). `agentic`
+#'   always asks for citations, whatever `cite` says: its evidence is the
+#'   chunks the answer cites. For a chunk that only a search result showed,
+#'   that is the opening it showed, and the answer is marked partial when the
+#'   chunk goes on after it.
 #' @param skim_model,summary_model Optional cheaper models for the per-chunk
 #'   stages. The `skim` reader uses `skim_model` to extract evidence,
 #'   `rerank` uses it to score relevance and `preview` uses it to skim.
@@ -369,11 +375,12 @@ gr_reader_signature <- function(reader) {
 #'   nothing has measured whether accepting near-verbatim quotations gives
 #'   better answers, and on the package's labelled quotation set 25 of 46
 #'   quotations with one content word swapped scored `near_verbatim`.
-#' @param max_merge_levels The most merge levels `map_reduce`, `skim` and the
-#'   other readers that merge findings run before they give up and return the
-#'   findings unmerged and cut, with the answer partial. \[1, 12\], default
-#'   6, the cap the code had before it was a setting. Separate from
-#'   `max_levels`, which only `hierarchical` reads. Untested.
+#' @param max_merge_levels The merge levels after which `map_reduce`, `skim`
+#'   and the other readers that merge findings may run one more, and then give
+#'   up and return the findings unmerged and cut, with the answer partial. So
+#'   up to `max_merge_levels + 1` levels make requests. \[1, 12\], default 6,
+#'   the cap the code had before it was a setting. Separate from `max_levels`,
+#'   which only `hierarchical` reads. Untested.
 #' @param restate_tokens Under `restate = "auto"`, the length of the excerpts,
 #'   in tokens, above which the question is repeated before them. \[0, 1e6\],
 #'   default 1200, the value the code had before it was a setting. Untested:
@@ -404,7 +411,9 @@ gr_reader_signature <- function(reader) {
 #'   room), fitted whole to one request in document order. The re-read's
 #'   answer replaces the not-found when it finds one; `notes$reread` and a
 #'   `preview.reread` trace step say what was sent and whether it found an
-#'   answer. It costs at most one request. Untested.
+#'   answer. When it was sent all of those sections and found nothing either,
+#'   the skipped ones no longer make the answer partial. It costs at most one
+#'   request. Untested.
 #' @param low_score For `rerank`, what happens when every candidate the model
 #'   scored is below `rerank_min_score`. `"not_found"` (the default) makes no
 #'   answer request and returns `NOT_IN_DOCUMENT`, as before, now with
@@ -560,6 +569,8 @@ gr_reader_signature <- function(reader) {
 #' reported it, whatever the merge decided. `ensemble` does the same with its
 #' members (`notes$premise_members`). `refine` carries the verdict in its
 #' draft, so a later excerpt can add to the correction or overturn it.
+#' With `refine_state = "ledger"` a contradiction is a finding of the ledger,
+#' and the last request, `refine.answer`, gives the verdict.
 #' `iterative`'s step reports it in a `false_premise` field of its reply,
 #' which is in the schema only when the premise is checked, and stops there.
 #' A merge or adjudication that failed returns the findings joined, which is
@@ -988,7 +999,8 @@ as_read_spec <- function(spec) {
                                          "word swapped score near_verbatim (NEWS, 0.7.0)."))),
   hr_param("max_merge_levels", "integer", default = 6L, min = 1, max = 12, tier = "advanced",
            cost_class = "per_round",
-           help = "Most merge levels a reader runs before it returns its findings unmerged.",
+           help = paste0("Merge levels after which a reader runs at most one more, then returns ",
+                         "its findings unmerged."),
            evidence = ev_untested("The cap the merge code had as a constant; not tuned.")),
   hr_param("restate_tokens", "integer", default = 1200L, min = 0, max = 1e6,
            tier = "advanced", depends_on = "restate = \"auto\"",

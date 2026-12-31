@@ -34,8 +34,9 @@
 #' recorded `NA`, with its `failure_kind` kept.
 #'
 #' `hr_scorer_exact()` compares the output's text with the label, and is the
-#' default scorer. The text is `output` itself when it is one string, or its
-#' `answer` or `text` element when it is a list (a [gr_result] has `text`).
+#' default scorer. The text is `output` itself when it is one value, or its
+#' `answer` or `text` element when it is a list (a [gr_result] has `text`). A
+#' number, a factor or a logical there is read as text, as it is in a label.
 #' A label may hold several accepted answers; matching any one is correct.
 #' A number in a label is compared as written in plain digits, so the label
 #' `100000` accepts `"100000"` (not `"1e+05"`). With `normalise = TRUE` both sides are folded first: lower case, white
@@ -44,8 +45,8 @@
 #' * an output with a `failure_kind` element from the list above is wrong for
 #'   that reason, so an arm can report a refusal or a parse failure itself;
 #' * a [gr_result] with `ok = FALSE` is an `"error"`;
-#' * no text at all (`NULL`, `NA`, an empty string, something with no
-#'   `answer` or `text`) is a `"parse_failure"`;
+#' * no text at all (`NULL`, `NA`, an empty string, more than one value,
+#'   something with no `answer` or `text`) is a `"parse_failure"`;
 #' * the text `NOT_IN_DOCUMENT` (in any case) is `"not_in_document"` unless
 #'   the label accepts it.
 #'
@@ -233,10 +234,10 @@ case_map_lower <- function(x) {
 }
 
 #' Upper- and lower-case letters for fold_answer_case(), as two strings of the same
-#' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese),
-#' Greek, Cyrillic, Armenian and the scripts past U+FFFF that have case. Pairs
-#' whose lower case is not one code point (the Turkish dotted capital I) are
-#' left to tolower().
+#' length: ASCII, Latin-1, Latin Extended-A and Additional (Vietnamese), the
+#' accented letters of Latin Extended-B, Greek (with breathings too), Cyrillic,
+#' Armenian and the scripts past U+FFFF that have case. Pairs whose lower case
+#' is not one code point (the Turkish dotted capital I) are left to tolower().
 #' @noRd
 .hr_case_map <- local({
   plus <- function(from, by) list(up = from, low = from + by)
@@ -253,6 +254,15 @@ case_map_lower <- function(x) {
     plus(0x400:0x40F, 80L), plus(0x410:0x42F, 32L),                       # Cyrillic
     plus(c(seq(0x460L, 0x480L, 2L), seq(0x48AL, 0x4BEL, 2L), seq(0x4D0L, 0x52EL, 2L)), 1L),
     plus(seq(0x4C1L, 0x4CDL, 2L), 1L),
+    plus(c(0x1A0L, 0x1AFL, seq(0x1CDL, 0x1DBL, 2L), seq(0x1DEL, 0x1EEL, 2L), 0x1F4L,
+           seq(0x1F8L, 0x21EL, 2L), seq(0x226L, 0x232L, 2L)), 1L),                                 # Latin Extended-B, accented
+    list(up = 0x1B7L, low = 0x292L),                                      # Ezh
+    plus(c(0x1F08:0x1F0F, 0x1F18:0x1F1D, 0x1F28:0x1F2F, 0x1F38:0x1F3F, 0x1F48:0x1F4D,
+           seq(0x1F59L, 0x1F5FL, 2L), 0x1F68:0x1F6F, 0x1F88:0x1F8F, 0x1F98:0x1F9F, 0x1FA8:0x1FAF,
+           0x1FB8:0x1FB9, 0x1FD8:0x1FD9, 0x1FE8:0x1FE9), -8L),            # Greek with breathings
+    list(up = c(0x1FBA:0x1FBC, 0x1FC8:0x1FCC, 0x1FDA:0x1FDB, 0x1FEA:0x1FEC, 0x1FF8:0x1FFC),
+         low = c(0x1F70:0x1F71, 0x1FB3L, 0x1F72:0x1F75, 0x1FC3L, 0x1F76:0x1F77, 0x1F7A:0x1F7B, 0x1FE5L,
+                 0x1F78:0x1F79, 0x1F7C:0x1F7D, 0x1FF3L)),
     plus(0x531:0x556, 48L),                                               # Armenian
     plus(c(0x10400:0x10427, 0x104B0:0x104D3), 40L),                       # Deseret, Osage
     plus(0x10C80:0x10CB2, 64L),                                           # Old Hungarian
@@ -274,19 +284,26 @@ output_failure <- function(output) {
   NA_character_
 }
 
-#' The text of an output: itself when it is one string, else its answer or
-#' text element. NA when there is none. The text is valid UTF-8
-#' (answer_utf8()), so every scorer that reads it can trim and match it.
+#' The text of an output: itself when it is one value, else its answer or
+#' text element. NA when there is none. A number, a factor or a logical is
+#' written as label_text() writes it in a label, so both sides are read by one
+#' rule. The text is valid UTF-8 (answer_utf8()), so every scorer that reads
+#' it can trim and match it.
 #' @noRd
 output_text <- function(output) {
-  pick <- function(x) if (is.character(x) && length(x) == 1L) answer_utf8(x) else NA_character_
-  if (is.character(output)) return(pick(output))
+  pick <- function(x) {
+    if (length(x) != 1L) return(NA_character_)
+    if (is.character(x)) return(answer_utf8(x))
+    x <- plain_int64(x)
+    if (!(is.numeric(x) || is.logical(x) || is.factor(x)) || is.na(x)) return(NA_character_)
+    answer_utf8(label_text(x))
+  }
   if (is.list(output)) {
     a <- pick(output[["answer", exact = TRUE]])
     if (!is.na(a)) return(a)
     return(pick(output[["text", exact = TRUE]]))
   }
-  NA_character_
+  pick(output)
 }
 
 #' Call a scorer and hold what it returns to the contract.

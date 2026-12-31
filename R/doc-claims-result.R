@@ -4,11 +4,14 @@
 #' the reply limit, failed, or not sent), and `partial` says whether there
 #' are any. `hidden` is the columns withheld from the model as bibliographic,
 #' which gr_gaps() withholds too; `unmerged` says the reconcile pass could not
-#' run over claims that needed it.
+#' run over claims that needed it. `fields` is the extraction's schema, whose
+#' declared categories are kept: a cell that says "not applicable" is a value
+#' where the schema declares it, and the table alone does not say so.
 #' @noRd
 new_claims <- function(claims, used, question, dropped, trace, lost = integer(0),
                        hidden = character(0), unmerged = FALSE, values = NULL,
-                       unverified = "exclude", declared = character(0), moderators = NULL) {
+                       unverified = "exclude", declared = character(0), moderators = NULL,
+                       fields = NULL) {
   claims <- reindex_claims(claims)
   support <- claim_support_pointers(claim_support_table(claims), values)
   n_sup <- vapply(claims$.support, length, integer(1))
@@ -31,8 +34,17 @@ new_claims <- function(claims, used, question, dropped, trace, lost = integer(0)
                  values = values %||% value_status(NULL, used, character(0)),
                  moderators = moderators %||% moderator_tests(claims[0, , drop = FALSE], used),
                  declared = as.character(declared),
+                 categories = claims_categories(fields),
                  unverified = claims_unverified(values, unverified),
                  trace = trace), class = "gr_claims")
+}
+
+#' The categories a schema declares, by field: a named list, empty for a table
+#' that came without a schema.
+#' @noRd
+claims_categories <- function(fields) {
+  out <- lapply(fields %||% list(), function(f) as.character(f$values))
+  out[lengths(out) > 0L]
 }
 
 #' The unverified values, listed apart from the claims: `study`, `document`,
@@ -53,10 +65,11 @@ claims_unverified <- function(values, mode = "exclude") {
 }
 
 #' A sign test p as print() and the audit report give it: four significant
-#' digits, so 5 of 5 reads 0.0625 and 1 of 1 reads 1.
+#' digits, so 5 of 5 reads 0.0625 and 1 of 1 reads 1, with a point whatever
+#' `OutDec` is.
 #' @noRd
 format_sign_p <- function(p) {
-  ifelse(is.na(p), "NA", trimws(formatC(signif(p, 4), format = "g", digits = 4)))
+  ifelse(is.na(p), "NA", trimws(formatC(signif(p, 4), format = "g", digits = 4, decimal.mark = ".")))
 }
 
 #' Long form, the shape `$citations` already uses: one row per claim per study.

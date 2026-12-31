@@ -114,3 +114,21 @@ test_that("a question a crash cut short is asked again", {
   expect_error(letter(dir)$run("Ada", list()), class = "hr_flow_waits")
   expect_identical(hr_flow_waiting(dir)$input[[1]], "Dear Ada")
 })
+
+test_that("a refusal can be changed after an earlier refusal of another input", {
+  dir <- withr::local_tempdir()
+  run <- function(...) letter(dir, ...)$run("Ada", list())
+  expect_error(run(), class = "hr_flow_waits")
+  hr_flow_answer(dir, "send", approve = FALSE)
+  expect_error(run(), class = "hr_flow_refused")
+  expect_error(run(suffix = "!"), class = "hr_flow_waits")
+  # The answer goes with its question.
+  expect_length(list.files(dir, "^answer-", recursive = TRUE), 0L)
+  hr_flow_answer(dir, "send", approve = FALSE)
+  expect_error(run(suffix = "!"), class = "hr_flow_refused")
+  hr_flow_answer(dir, "send", approve = TRUE)
+  expect_identical(run(suffix = "!")$send, "sent: Dear Ada!")
+  # An approved answer is kept when the step asks about something else.
+  expect_error(run(suffix = "?"), class = "hr_flow_waits")
+  expect_identical(run(suffix = "!")$send, "sent: Dear Ada!")
+})

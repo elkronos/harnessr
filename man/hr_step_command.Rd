@@ -47,7 +47,8 @@ by path, as \code{"check.timeout"}. The result it records is a list of class
 \code{NA}), \code{seconds}, \code{degradation} (\code{NA} unless timed out), \code{counts} (for
 \code{"testthat"}: \code{fail}, \code{warn}, \code{skip} and \code{pass}, else \code{NULL}),
 \code{failures}, \code{stdout} and \code{stderr}, each cut to its last 64 KB,
-\code{fingerprint} and \code{stderr_hash} (see "Result").
+\code{stdout_cut} and \code{stderr_cut} (whether it was), \code{fingerprint} and
+\code{stderr_hash} (see "Result").
 }
 \description{
 \code{hr_step_command()} builds a step that runs one program you name, such as
@@ -88,7 +89,9 @@ With \code{expect_pass}, \code{"passed"} also needs \code{PASS} equal to
 }
 A program stopped at \code{timeout} seconds is \code{"timeout"}, with the
 degradation \code{"command_timeout"}, and a program that cannot be found is
-\code{"error"}. No warning from \code{\link[=system2]{system2()}} reaches the caller.
+\code{"error"}. No warning from \code{\link[=system2]{system2()}} reaches the caller. Ctrl+C while the
+program runs is an interrupt of the call, as it is anywhere else in R, and
+not a result of the program (on Windows it can still read as one).
 
 With \code{held = FALSE} the step returns its input, a list, with the result
 in \verb{$check}, so the next step can read it (a revise step, say). With
@@ -213,8 +216,8 @@ at an empty folder, so a program that looks in \code{~} for configuration or
 logins, such as \verb{~/.pgpass}, finds nothing, but it can still read the files
 under your real home by their full path.
 
-An element of \code{argv} that equals the value of a variable hidden as a
-credential is replaced with \verb{<masked>} in the result's \code{argv}, and the
+An element of \code{argv} that equals the value of a credential variable is
+replaced with \verb{<masked>} in the result's \code{argv}, and the
 trace hashes it that way, whatever \code{mask_secrets} says. The program gets
 the value as written. A credential inside a longer argument, such as
 \verb{--token=<value>}, is not replaced.
@@ -222,8 +225,8 @@ the value as written. A credential inside a longer argument, such as
 With \code{hr_options(mask_secrets = TRUE)} the \code{stdout}, \code{stderr} and
 \code{failures} kept in the result have key-shaped strings replaced with
 \verb{<masked>}, and the step records how many it replaced in stdout and stderr
-in the trace as \code{masked}. The values of the variables hidden as
-credentials are masked as well, and each line of 8 characters or more of
+in the trace as \code{masked}. The values of the credential variables are masked
+as well, those \code{command_env_keep} shows to the program included, and each line of 8 characters or more of
 a value that spans lines, such as a PEM key; a variable hidden only because
 \code{command_env_keep} does not keep it, such as \code{HOME}, is not. The hashes of
 the output, and the fingerprint, are taken before masking. Masking matches

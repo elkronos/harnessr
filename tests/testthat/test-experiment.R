@@ -1,6 +1,7 @@
 # test-experiment.R: the experiment runner writes each finished run once,
 # picks up after an interruption, keeps the arms level under a budget, and
 # refuses an arm that changed under its name.
+# awkward folder: no accent, since a C locale cannot name one
 
 exp_tasks <- function(n = 3) {
   stats::setNames(lapply(seq_len(n), function(i) list(answer = i)), paste0("t", seq_len(n)))
@@ -546,4 +547,474 @@ test_that("the report finds the rerun arm by its hash", {
   rpt <- suppressWarnings(hr_experiment_report(ex, "ref", B = 100))
   expect_identical(rpt$comparisons$rerun[rpt$comparisons$arm == "again"], TRUE)
   expect_true(any(grepl("read as the rerun", rpt$notes)))
+})
+
+test_that("in a C locale an experiment's record keeps settings whose text has no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE), details = list(note = bare))
+  go <- function(seeds) {
+    hr_experiment(list(a = hr_arm("a", function(item, ctx) item)), list(t1 = list(q = bare)), runner, dir,
+                  seeds = seeds)
+  }
+  ex <- withr::with_locale(c(LC_CTYPE = "C"), {
+    go(1L)
+    go(1:2)
+  })
+  expect_identical(nrow(ex), 2L)
+  made <- jsonlite::read_json(file.path(dir, "experiment.json"))
+  expect_identical(charToRaw(made$runner$note), charToRaw(bare))
+})
+
+test_that("in a C locale the results of an experiment keep text that has no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  runner <- function(arm, task, seed, run_dir) {
+    if (seed == 2L) stop(bare)
+    c(list(correct = TRUE, note = bare, error = bare, answer = bare), stats::setNames(list(bare), bare))
+  }
+  ex <- withr::with_locale(c(LC_CTYPE = "C"), {
+    hr_experiment(list(a = hr_arm("a", function(item, ctx) item)), list(t1 = list(q = "x")), runner, dir,
+                  seeds = 1:2)
+  })
+  bytes <- function(x) lapply(x, charToRaw)
+  for (f in c("note", "answer")) expect_identical(charToRaw(ex[[f]][1]), charToRaw(bare))
+  expect_identical(bytes(ex$error), bytes(c(bare, bare)))
+  expect_true(list(charToRaw(bare)) %in% bytes(names(ex)))
+  lines <- readLines(file.path(dir, "results.jsonl"), encoding = "UTF-8")
+  hits <- lengths(regmatches(lines, gregexpr(enc2utf8("caf\u00e9"), lines, fixed = TRUE)))
+  expect_identical(hits, c(5L, 1L))
+  expect_false(any(grepl("<c3>", lines, fixed = TRUE)))
+
+  # A byte that is not UTF-8 is still replaced, and so is half of a split
+  # emoji, by the character and not by its code.
+  f <- file.path(dir, "one.jsonl")
+  withr::with_locale(c(LC_CTYPE = "C"), harnessr:::exp_append(f, list(a = bare, b = "x\xff", c = "\xed\xb0\x80")))
+  got <- jsonlite::parse_json(readLines(f, encoding = "UTF-8"))
+  expect_identical(charToRaw(got$a), charToRaw(bare))
+  expect_identical(charToRaw(got$b), charToRaw(enc2utf8("x\ufffd")))
+  expect_identical(charToRaw(got$c), charToRaw(enc2utf8("\ufffd")))
+})
+
+test_that("every run goes to a worker when there are workers, a batch of one too", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (isTRUE(task$die)) {
+      writeLines("0", file.path(run_dir, "spent_usd.txt"))
+      quit(save = "no", status = 1)
+    }
+    list(correct = identical(getOption("harnessr.test.ready"), TRUE), spent_usd = 0,
+         pid = Sys.getpid())
+  }
+  setup <- function() options(harnessr.test.ready = TRUE)
+  go <- function(tasks, dir = withr::local_tempdir(.local_envir = parent.frame()), ...) {
+    hr_experiment(list(a = list()), tasks, runner, dir, seeds = 1, workers = 2,
+                  worker_setup = setup, ...)
+  }
+  # The last of an odd number of runs.
+  ex <- go(exp_tasks(3), d)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  expect_length(list.files(file.path(d, "runs"), pattern = "[.]rds$", recursive = TRUE), 0L)
+  expect_length(list.files(file.path(d, ".experiment-pending")), 0L)
+  # The one run left on a restart.
+  ex <- go(exp_tasks(4), d)
+  expect_identical(ex$correct, rep(TRUE, 4))
+  expect_false(Sys.getpid() %in% ex$pid)
+  # A budget with no `run_usd` holds the runs to one at a time. A worker that
+  # dies with a run of its own is replaced.
+  tasks <- exp_tasks(3)
+  ex <- go(tasks, max_usd = 5)
+  expect_identical(ex$correct, c(TRUE, TRUE, TRUE))
+  expect_false(Sys.getpid() %in% ex$pid)
+  tasks$t1$die <- TRUE
+  ex <- suppressWarnings(go(tasks, max_usd = 5, run_usd = 3))
+  expect_identical(ex$status, c("error", "passed", "passed"))
+})
+
+test_that("a run whose worker died without saying what it spent has an unknown cost", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$answer, 1L)) quit(save = "no", status = 1)
+    if (identical(task$answer, 2L)) stop("caught")
+    list(correct = TRUE, spent_usd = 0.01)
+  }
+  expect_warning(ex <- hr_experiment(list(a = list()), exp_tasks(4), runner, d, seeds = 1,
+                                     workers = 2, max_usd = 5, run_usd = 1),
+                 class = "hr_experiment_unknown_spend")
+  expect_identical(ex$status, c("error", "error", "passed", "passed"))
+  # An error that was caught still counts as nothing. Windows does not say of a
+  # run that was going when the other's worker died what it spent.
+  unknown <- if (.Platform$OS.type == "windows") sum(is.na(ex$spent_usd)) else 1L
+  expect_true(is.na(ex$spent_usd[1]))
+  expect_identical(ex$spent_usd[2], if (unknown == 2L) NA_real_ else 0)
+  expect_equal(attr(ex, "spent_usd"), unknown + 0.02)
+  expect_identical(attr(ex, "spend_unknown"), unknown)
+})
+
+test_that("workers look for packages where this session does", {
+  lib <- withr::local_tempdir("extra lib")
+  old <- .libPaths()
+  withr::defer(.libPaths(old))
+  .libPaths(c(lib, old))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = TRUE, libs = paste(.libPaths(), collapse = "\n"))
+  }
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, withr::local_tempdir(), seeds = 1,
+                      workers = 2)
+  expect_identical(ex$libs, rep(paste(.libPaths(), collapse = "\n"), 2))
+})
+
+test_that("a worker gets the helpers of the workspace that a runner calls", {
+  put <- function(name, value, env = parent.frame()) {
+    if (is.function(value)) environment(value) <- globalenv()
+    assign(name, value, envir = globalenv())
+    withr::defer(rm(list = name, envir = globalenv()), envir = env)
+  }
+  put("exp_test_limit", 1L)
+  put("exp_test_grade", function(task) task$answer > exp_test_limit)
+  put("exp_test_word", "sent")
+  put("exp_test_unused", "stays")
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = exp_test_grade(task), build = arm$build(), word = exp_test_word,
+         unused = exists("exp_test_unused"), own = inherits(hr_mock_client("x"), "gr_client"))
+  }
+  environment(runner) <- globalenv()
+  # The arm's function reaches a helper through one that a factory made.
+  put("exp_test_name", function() "built")
+  inner <- function() exp_test_name()
+  environment(inner) <- globalenv()
+  make <- function(f) { force(f); function() f() }
+  environment(make) <- globalenv()
+  setup <- function() assign("exp_test_word", "from setup", envir = globalenv())
+  environment(setup) <- globalenv()
+  go <- function(tasks = exp_tasks(2), ...) {
+    hr_experiment(list(a = list(build = make(inner))), tasks, runner,
+                  withr::local_tempdir(), seeds = 1, ...)
+  }
+  keep <- c("correct", "status", "build", "word", "own")
+  one <- as.list(go()[keep])
+  ex <- go(workers = 2)
+  expect_identical(as.list(ex[keep]), one)
+  expect_identical(ex$correct, c(FALSE, TRUE))
+  expect_identical(ex$unused, c(FALSE, FALSE))
+  # A setup may still put something else in its place.
+  expect_identical(go(workers = 2, worker_setup = setup)$word, rep("from setup", 2))
+})
+
+test_that("experiment.json holds no key or header value of the runner's details", {
+  d <- withr::local_tempdir()
+  withr::local_options(harnessr.api_key = "plain-option-value")
+  withr::local_envvar(MY_GATEWAY_TOKEN = "gateway-value-123")
+  key <- paste0("sk-", strrep("a1", 15))
+  runner <- function(key, bearer = "Bearer abc123def456", tokens = 900) {
+    r <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+    attr(r, "details") <- list(api_key = key, apiKey = "short1", client_secret = "short2",
+                               headers = c(Authorization = bearer, `x-org` = "org-7"),
+                               http_headers = "x-key: short3",
+                               auth = c(user = "me", password = "short4"),
+                               note = paste("with", key), url = "h?k=gateway-value-123",
+                               other = "plain-option-value",
+                               max_tokens = tokens, key_metric = "f1", token_budget = "12")
+    r
+  }
+  go <- function(r, seeds) hr_experiment(list(a = list()), exp_tasks(1), r, d, seeds = seeds)
+  go(runner(key), 1L)
+  path <- file.path(d, "experiment.json")
+  text <- paste(readLines(path), collapse = "\n")
+  expect_false(grepl("a1a1|abc123|org-7|short[1-4]|gateway-value|plain-option", text))
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)$runner
+  expect_identical(mf$headers, "Authorization, x-org")
+  expect_identical(mf[c("max_tokens", "key_metric", "token_budget")],
+                   list(max_tokens = "900", key_metric = "f1", token_budget = "12"))
+  expect_match(mf$auth, "^me *, <masked>$")
+  expect_error(go(runner(key, tokens = 901), 1:2), "runner max_tokens: 900, now 901",
+               class = "hr_experiment_changed")
+
+  # A folder an earlier version wrote holds the values. It goes on, and they go.
+  mf <- jsonlite::fromJSON(path, simplifyVector = FALSE)
+  mf$runner$api_key <- key
+  as_was <- function(...) paste(format(c(...)), collapse = ", ")
+  mf$runner$headers <- as_was("Bearer abc123def456", "org-7")
+  mf$runner$auth <- as_was("me", "short4")
+  mf$runner$note <- paste("with", key)
+  old <- as.character(jsonlite::toJSON(mf, auto_unbox = TRUE))
+  writeLines(old, path)
+  # Other headers are a change, told without the old values.
+  err <- tryCatch(go(runner(key, bearer = "Bearer zzz"), 1:2), error = identity)
+  expect_s3_class(err, "hr_experiment_changed")
+  expect_match(conditionMessage(err), "runner headers")
+  expect_false(grepl("a1a1|abc123|org-7|short4", conditionMessage(err)))
+  expect_identical(nrow(go(runner(key), 1:2)), 2L)
+  expect_false(grepl("a1a1|abc123|org-7|short4", paste(readLines(path), collapse = "\n")))
+})
+
+test_that("an arm that holds a function made by another keeps its hash in another session", {
+  hash <- harnessr:::exp_arm_hash
+  make <- function(prompt) function(x) paste(prompt, x)
+  arm <- function(prompt) list(k = 1, inner = list(build = make(prompt)))
+  # Each call of make() gives an environment with another address.
+  expect_identical(hash(arm("A")), hash(arm("A")))
+  expect_false(identical(hash(arm("A")), hash(arm("B"))))
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = nzchar(arm$inner$build("x")))
+  go <- function(seeds) {
+    hr_experiment(list(a = arm("A"), b = arm("B")), exp_tasks(1), runner, d, seeds = seeds)
+  }
+  go(1L)
+  expect_identical(nrow(go(1:2)), 4L)
+  # An arm whose hash was the same in every session keeps it.
+  plain <- list(k = 1, f = stats::median)
+  expect_identical(hash(plain), hr_hash(plain))
+  top <- function(x) x
+  environment(top) <- globalenv()
+  expect_identical(hash(list(top)), hr_hash(list(top)))
+})
+
+test_that("a registered contrast does not change its kind or its cost test", {
+  d <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE)
+  go <- function(...) {
+    hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(1), runner, d,
+                  contrasts = hr_contrast("a", "b", 0.1, ...))
+  }
+  go(confirmatory = FALSE)
+  expect_error(go(confirmatory = TRUE), "confirmatory = FALSE", class = "hr_experiment_changed")
+  expect_error(go(confirmatory = FALSE, cost_test = FALSE), "cost_test = TRUE",
+               class = "hr_experiment_changed")
+  kept <- attr(go(confirmatory = FALSE), "manifest")$contrasts
+  expect_length(kept, 1L)
+  expect_false(kept[[1]]$confirmatory)
+  # An entry that lacks the fields cannot differ in them.
+  bare <- list(kept[[1]][c("new", "reference", "margin")])
+  again <- hr_contrast("a", "b", 0.1, cost_test = FALSE)
+  expect_identical(harnessr:::exp_contrasts_merge(bare, again, c("a", "b"), TRUE), bare)
+})
+
+test_that("finished runs are kept when the workers cannot be started again", {
+  d <- withr::local_tempdir()
+  notes <- withr::local_tempdir()
+  # The first run dies once the other's record is on disk; after that no
+  # worker can be set up until the flag is gone.
+  flag <- file.path(notes, "died")
+  record <- file.path(d, "runs", "a", "t2", "seed-1", "record.rds")
+  runner <- function(arm, task, seed, run_dir) {
+    if (identical(task$answer, 1L)) {
+      tries <- 0L
+      while (is.null(tryCatch(suppressWarnings(readRDS(record)), error = function(e) NULL)) &&
+             tries < 1200L) {
+        Sys.sleep(0.05)
+        tries <- tries + 1L
+      }
+      file.create(flag)
+      quit(save = "no", status = 1)
+    }
+    cat("x\n", file = file.path(notes, paste0("ran-", task$answer)), append = TRUE)
+    list(correct = TRUE, spent_usd = 0.5)
+  }
+  setup <- function() if (file.exists(flag)) stop("no setup")
+  go <- function(n) {
+    suppressWarnings(hr_experiment(list(a = list()), exp_tasks(n), runner, d, seeds = 1, workers = 2,
+                                   worker_setup = setup))
+  }
+  expect_error(go(3), class = "hr_experiment_workers")
+  kept <- hr_experiment_read(d)
+  expect_identical(kept$task, c("t1", "t2"))
+  expect_identical(kept$status, c("error", "passed"))
+  unlink(flag)
+  ex <- go(3)
+  expect_identical(ex$task, c("t1", "t2", "t3"))
+  expect_identical(readLines(file.path(notes, "ran-2")), "x")
+  expect_identical(nrow(attr(ex, "interrupted")), 0L)
+  # With no run left, no new workers are needed.
+  unlink(file.path(d, list.files(d, all.files = TRUE, no.. = TRUE)), recursive = TRUE, expand = FALSE)
+  unlink(flag)
+  expect_identical(go(2)$status, c("error", "passed"))
+})
+
+test_that("a worker's record gets its name only once it is whole", {
+  log <- withr::local_tempfile()
+  # The workers note the name each record is saved under.
+  setup <- eval(bquote(function() {
+    suppressMessages(trace("saveRDS", where = baseenv(), print = FALSE, tracer = quote(
+      cat(paste0(basename(file), "\n"), file = .(normalizePath(log, "/", FALSE)), append = TRUE))))
+  }))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  ex <- hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = 2,
+                      worker_setup = setup)
+  expect_identical(ex$correct, c(TRUE, TRUE))
+  saved <- trimws(readLines(log))
+  expect_gt(length(saved), 0L)
+  expect_false("record.rds" %in% saved)
+  expect_length(list.files(file.path(d, "runs"), "record", recursive = TRUE, all.files = TRUE), 0L)
+})
+
+test_that("hr_experiment_metrics() refuses to group by a column it computes", {
+  x <- data.frame(arm = "a", task = c("t1", "t2"), seed = 1:2, correct = TRUE, spent_usd = 1,
+                  status = "passed", usd = 3:4, runs = 5:6, status_passed = 7:8, steps = 9:10,
+                  rounds = c("few", "many"), stringsAsFactors = FALSE)
+  for (by in c("usd", "runs", "status_passed", "rounds")) {
+    expect_error(hr_experiment_metrics(x, by = by), by, class = "gr_bad_setting")
+    expect_error(hr_experiment_metrics(x[0, ], by = c("arm", "usd")), "usd", class = "gr_bad_setting")
+  }
+  # The mean of a group is its label here, so the groups are told apart.
+  expect_equal(hr_experiment_metrics(x, by = "steps")$steps, 9:10)
+  names(x)[names(x) == "usd"] <- "price"
+  expect_equal(hr_experiment_metrics(x, by = "price")$price, 3:4)
+})
+
+test_that("arms or tasks that differ only in case do not share a run folder", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  d <- withr::local_tempdir()
+  go <- function(arms, tasks, dir = d, seeds = 1) {
+    hr_experiment(lapply(stats::setNames(nm = arms), function(a) list(k = a)),
+                  lapply(stats::setNames(nm = tasks), function(t) list(q = t)), runner, dir, seeds = seeds)
+  }
+  expect_error(go(c("A", "a"), "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("a", c("t", "T")), "'t' and 'T'", class = "gr_bad_setting")
+  expect_error(hr_experiment_preview(list(A = list(k = 1), a = list(k = 2)), list(t = list())),
+               class = "gr_bad_setting")
+  expect_length(list.files(d), 0L)
+  # Nor with one the folder already has.
+  go("A", "t")
+  expect_error(go("a", "t"), "'A' and 'a'", class = "gr_bad_setting")
+  expect_error(go("A", "T"), "'t' and 'T'", class = "gr_bad_setting")
+  expect_identical(nrow(go("A", "t", seeds = 1:2)), 2L)
+  # An experiment that has both on record goes on, with a warning.
+  f <- file.path(d, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  mf$arms$a <- harnessr:::exp_arm_hash(list(k = "a"))
+  writeLines(jsonlite::toJSON(mf, auto_unbox = TRUE, digits = NA), f)
+  expect_warning(ex <- go(c("A", "a"), "t"), class = "hr_experiment_case")
+  expect_setequal(ex$arm, c("A", "a"))
+})
+
+test_that("a cost given as text is read alike for a good run and a refused one", {
+  cost <- function(correct, usd) {
+    runner <- function(arm, task, seed, run_dir) list(correct = correct, spent_usd = usd)
+    suppressWarnings(hr_experiment(list(a = list()), exp_tasks(1), runner, withr::local_tempdir(),
+                                   seeds = 1))$spent_usd
+  }
+  expect_equal(cost(TRUE, "0.5"), 0.5)
+  expect_equal(cost(c(TRUE, TRUE), "0.5"), 0.5)
+  # Two figures are no known cost, whatever `correct` is.
+  for (usd in list(c(0.5, 0.7), "much", -1, list(1))) {
+    expect_true(is.na(cost(TRUE, usd)))
+    expect_true(is.na(cost(c(TRUE, TRUE), usd)))
+  }
+})
+
+test_that("a runner's value without a name is left out with a warning", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0, note = "x", 7)
+  for (workers in 1:2) {
+    d <- withr::local_tempdir()
+    said <- 0
+    ex <- withCallingHandlers(
+      hr_experiment(list(a = list()), exp_tasks(2), runner, d, seeds = 1, workers = workers),
+      hr_experiment_unnamed = function(w) {
+        said <<- said + 1
+        invokeRestart("muffleWarning")
+      })
+    expect_equal(said, 1)
+    named <- hr_experiment(list(a = list()), exp_tasks(2), function(arm, task, seed, run_dir) {
+      list(correct = TRUE, spent_usd = 0, note = "x")
+    }, withr::local_tempdir(), seeds = 1)
+    expect_identical(names(ex), names(named))
+    expect_identical(names(hr_experiment_read(d)), names(named))
+  }
+})
+
+test_that("hr_experiment_bench() stops on an arm the results do not have", {
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  ex <- hr_experiment(list(ref = list(k = 1), new = list(k = 2)), exp_tasks(2), runner,
+                      withr::local_tempdir(), seeds = 1)
+  expect_error(hr_experiment_bench(ex, arms = c("ref", "nwe")), "'nwe'.*ref, new", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = "nwe"), "'nwe'", class = "gr_bad_setting")
+  expect_error(hr_experiment_bench(ex, arms = 1), class = "gr_bad_setting")
+  expect_identical(unique(hr_experiment_bench(ex, arms = "new")$arm), "new")
+  expect_error(hr_experiment_bench(ex[0, ], arms = "new"), class = "hr_bad_bench")
+})
+
+test_that("an experiment's table and its report do not depend on the session's order of text", {
+  ids <- c(paste0("t", 1:6), paste0("T", 1:6))
+  x <- expand.grid(seed = 1:5, arm = c("a", "z"), task = ids, stringsAsFactors = FALSE)
+  k <- match(x$task, ids)
+  x$correct <- (k * 7 + x$seed * 3) %% 5 > ifelse(x$arm == "a", 1, 2)
+  x$spent_usd <- k / 100
+  got <- in_collations(function() {
+    b <- hr_experiment_bench(x)
+    list(b, hr_report(b, contrasts = c("z", "a"), method = "bootstrap", B = 200, seed = 1)$cost)
+  })
+  for (g in got) expect_identical(g, got[[1]])
+  expect_identical(unique(got[[1]][[1]]$item), sort(ids, method = "radix"))
+})
+
+test_that("run_usd may be given for each task, and each run is held at its own", {
+  arms <- list(a = list(k = 1))
+  tasks <- exp_tasks(3)
+  cost <- c(t1 = 0.5, t2 = NA, t3 = 0.5)
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = cost[[task$answer]])
+  each <- c(t3 = 1, t1 = 5, t2 = 1)
+  d <- withr::local_tempdir()
+  go <- function(max_usd = 6, run_usd = each, seeds = 1L, dir = d) {
+    suppressWarnings(hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd, run_usd = run_usd))
+  }
+  # 5 are held for the first run, and then 1 for each of the others.
+  ex <- go()
+  expect_identical(ex$task, c("t1", "t2", "t3"))
+  # The run of unknown cost counts as the 1 it was held at, on a restart too.
+  expect_equal(attr(ex, "spent_usd"), 2)
+  expect_equal(attr(go(), "spent_usd"), 2)
+  expect_warning(hr_experiment(arms, tasks, runner, d, seeds = 1L, max_usd = 6, run_usd = each),
+                 "1 at 1 US dollars", class = "hr_experiment_unknown_spend")
+  # And under a figure for all that is given later.
+  expect_equal(attr(go(run_usd = 3), "spent_usd"), 2)
+  expect_equal(attr(go(max_usd = 20, run_usd = 3, seeds = 1:2), "spent_usd"), 2 + 1 + 3)
+  # The most expensive run does not fit, so nothing starts.
+  expect_identical(nrow(go(max_usd = 4, dir = withr::local_tempdir())), 0L)
+  # An attempt that was cut off says what its own task was held at.
+  stops <- function(arm, task, seed, run_dir) {
+    if (task$answer == 2) {
+      signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+    }
+    list(correct = TRUE, spent_usd = 0.5)
+  }
+  cut <- withr::local_tempdir()
+  tryCatch(hr_experiment(arms, tasks, stops, cut, seeds = 1L, max_usd = 6, run_usd = each),
+           interrupt = function(e) NULL)
+  expect_equal(attr(go(dir = cut), "spent_usd"), 3)
+  bad <- function(run_usd) {
+    expect_error(go(run_usd = run_usd, dir = withr::local_tempdir()), "run_usd", class = "gr_bad_setting")
+  }
+  bad(c(t1 = 5, t2 = 1))
+  bad(c(5, 1, 1))
+  bad(c(t1 = 5, t2 = NA, t3 = 1))
+  bad(c(t1 = 5, t2 = 1, t2 = 1, t3 = 1))
+  # The preview adds up the same figures.
+  p <- hr_experiment_preview(arms, tasks, seeds = 1:2, run_usd = each)
+  expect_equal(p$arms$worst_usd, 14)
+  expect_equal(p$arms$run_cap_usd, 5)
+  pilot <- suppressWarnings(hr_experiment_pilot(arms, tasks, runner, withr::local_tempdir(), max_usd = 50,
+                                                n_tasks = 3L, seeds = 1L, run_usd = each))
+  expect_equal(pilot$arms$usd_per_run_max, 1)
+})
+
+test_that("a restart whose client has another extra_body is refused, and its value is not on file", {
+  dir <- withr::local_tempdir()
+  go <- function(extra, tasks) {
+    client <- hr_client("gpt-4o", api_key = "k", base_url = "https://gateway.example/v1", extra_body = extra)
+    runner <- structure(function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0),
+                        details = list(client = client))
+    hr_experiment(list(a = hr_arm("a", function(x, ctx) x)), tasks, seeds = 1, runner = runner, dir = dir,
+                  max_usd = 1, run_usd = 0.1)
+  }
+  tasks <- list(t1 = list(id = "t1"), t2 = list(id = "t2"))
+  go(list(note = "private words"), tasks[1])
+  expect_identical(nrow(as.data.frame(go(list(note = "private words"), tasks))), 2L)
+  expect_error(go(list(note = "other words"), tasks), class = "hr_experiment_changed")
+  expect_error(go(list(), tasks), class = "hr_experiment_changed")
+  expect_no_match(readLines(file.path(dir, "experiment.json")), "private words", fixed = TRUE)
 })

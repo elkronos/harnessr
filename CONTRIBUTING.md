@@ -23,7 +23,9 @@ The suite needs `testthat` and `withr`. Install `future` and
 cost counts are skipped. The tests of a stopped batch need `future` 1.40.0 or
 later. Every test runs offline: model calls go to a mock
 client, an R function or a local fake of the HTTP request, so no key is
-needed and no request leaves your machine. The parallel tests start worker processes, and each
+needed and no request leaves your machine. The suite is meant for a UTF-8
+locale: where the shell has none, as in some containers and cron jobs, set
+`LC_ALL` to one the machine has, such as `C.UTF-8`. The parallel tests start worker processes, and each
 worker loads the installed harnessr, not your source tree. `run-tests.sh`
 installs the package first; when you run a test file yourself, reinstall
 with `R CMD INSTALL .` before it, or the workers run the old code. The tests
@@ -103,18 +105,39 @@ are what has been seen so far.
 
 | Cause | Seen as | How it is looked for |
 |---|---|---|
-| Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | the script runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
-| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
+| Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | GitHub's Windows jobs; the script with `full` runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
+| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: with `full` the same Windows run; always a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
 | Several processes share a file or a folder | two workers' lines mixed in a log written by a `cat()` of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: `paste0()` a line before writing it, and let a deletion try again for a moment in its own `on.exit()` |
 | A test depends on speed, order, the clock or the time zone | a run given 0.2 seconds, which a busy machine used up before the first request | the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move `tr$started` in place of waiting, and hold speed to `cpu_time()`; by eye: any other wait or time limit |
+| A test leaves something behind for the next file | an `on.exit()` without `add = TRUE` dropped the clean-up set before it, and a registered extractor then read the documents of 7 later files, each of which passed alone | the script reads every test file for such an `on.exit()`; the whole suite, whose files share a process; by eye: options, registries and environment variables |
 | Older packages here than on GitHub | nine failures with `future` 1.33 | the script, against the versions it names |
-| Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | the script runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
-| A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules |
+| `R CMD check --as-cran` | a test that ran `Rscript` by its bare name, which that check answers with one that only refuses | the script runs each changed file of `tests/cran-tests.txt` with such an `R` and `Rscript` first on the path; use `file.path(R.home("bin"), "Rscript")` |
+| A newer R on GitHub than here | R 4.5 and 4.6 refused every command with an accented letter in a C locale, which R 4.3 ran | the script runs each changed test file, in the oddly named folder, with the R that `HARNESSR_R_NEWEST` names (the path of its `Rscript`) and stops when neither that nor the R in use is the newest release; the release for Ubuntu unpacks beside the installed one |
+| An older R on GitHub than here | R 4.1 made no table from a 64-bit integer column of a test and kept names on dates, which R 4.3 does not | the script runs each changed test file with the R that `HARNESSR_R_OLDEST` names, and stops when that is not the oldest one `DESCRIPTION` allows; conda-forge has R 4.1 built with its packages |
+| R for Windows itself | in a C locale it garbled or refused a file name that is not ASCII in `list.files()`, `tempfile(tmpdir = )`, `untar()` and `system2()`; `unlink()` removed no link; the other runs of a batch were lost with a worker that died | GitHub, whose Windows is real; a copy of Windows here took hours and failed for reasons of its own. By eye: a file name that is not ASCII, and what a test does with a link |
+| Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | GitHub, and the script with `full`, which runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
+| A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules, before the long runs |
+| A test nobody touched | a rule test read `unlink()` calls that a change to other lines of the same function had made look unsafe | the script runs the tests of the rules before the rest; GitHub runs every other file |
 | Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
 | A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
 
+What runs where: the script is meant to take about a quarter of an hour. It keeps
+what is quick and finds a fault before GitHub does: the rules, their tests, the
+test files changed since the last push on the oldest and the newest R, and the tests
+that need a package GitHub does not install. The pull request's own round is the one
+full test: every file, on Windows, macOS, Linux and as CRAN runs them. When it
+fails, wait until the Linux and Windows jobs have ended, about an hour, fix all they
+found, and push once. A new kind of failure gets a quick rule in the script, not a
+long run. `before-push.R origin/main HEAD full` still makes every run here, for a
+fault GitHub's log does not explain. Keep a pull request to about 50 fixes.
+
 For each cause, ask of the diff: does anything here do this in another way? The
 script cannot answer that.
+
+The test runs start only when every quick check has passed.
+A test run that passed is kept in `.git/before-push-tests` and not made again while
+the package, the helpers, the fixtures and the test file are the same, so a second
+try after a small fix is short.
 
 Run the whole suite as well when the change reaches past its own test files.
 Windows and macOS themselves are only tested on GitHub. When a check there
@@ -220,17 +243,16 @@ does with a Mac now and then, everything that job had done is lost.
 
 | Job | Minutes |
 |---|---|
-| macOS, each part | 20 to 35, expected; up to 45 for `package` on a slow machine |
-| Windows, each part | 20 to 35, expected |
-| Linux and R 4.1, each part | 15 to 30, expected |
+| macOS | tests 29 to 38, guides 39, `package` 28; up to 45 on a slow machine |
+| Windows, each part | 26 to 27 |
+| Linux and R 4.1, each part | 14 to 25 |
 | `source` groups and guides | 6 to 19 |
 | `as CRAN` on macOS | 45 to 70: over the limit |
 | `as CRAN` on Windows | 30 to 50: over the limit |
 
-The expected times come from the logs of the undivided jobs; replace them once
-the parts have run. The CRAN checks are over because each still runs in one
-piece, the way CRAN checks a package: the guides are built twice in one job, and
-the tests run in one process.
+Measured in December 2026. The CRAN checks are over because each still runs in
+one piece, the way CRAN checks a package: the guides are built twice in one job,
+and the tests run in one process.
 
 Plan with these limits:
 

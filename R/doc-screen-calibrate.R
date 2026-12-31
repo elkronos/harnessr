@@ -101,6 +101,11 @@
 #'   `human_decision_<reviewers>`, in place of `human_decision`, and a
 #'   `consensus` column for an adjudicator to fill where they disagree. See
 #'   [gr_reference_consensus()] for how their decisions become one.
+#' @param overwrite `TRUE` to replace a sheet at `path` that a person has
+#'   filled in. By default, when the file at `path` holds text in any column a
+#'   person fills, or cannot be read as a sheet, the call stops with an error
+#'   of class `gr_bad_setting` and leaves it as it is; a sheet nobody has
+#'   filled is replaced.
 #' @return A data frame of class `gr_reference_frame`, invisibly when written.
 #'   The `human_decision` column is empty and is yours to fill with `include` or
 #'   `exclude` (with several reviewers, each `human_decision_<reviewer>`
@@ -121,7 +126,10 @@
 #'              n = 2, of = "stacked", seed = 1, blind = FALSE)
 gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "stacked"),
                          seed = NULL, path = NULL, blind = TRUE, frame = NULL,
-                         reviewers = 1L) {
+                         reviewers = 1L, overwrite = FALSE) {
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   if (!is.null(frame)) {
     frame <- match.arg(frame, c("excluded", "kept", "all", "stacked"))
     if (!missing(of) && !identical(match.arg(of), frame)) {
@@ -258,10 +266,15 @@ gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "s
   # gr_calibrate() a frame that still claimed to know where it came from.
 
   if (!is.null(path)) {
+    if (!overwrite) check_unfilled(path, ref, "screening")
     write_reference_csv(ref, path)
-    gr_msg(sprintf(paste0("Wrote %d row(s) to '%s'. Fill in `human_decision` with 'include' or ",
-                          "'exclude', then read it back with gr_calibrate()."),
-                   nrow(ref), path))
+    fill <- if (rv > 1) {
+      sprintf(paste0("Each reviewer fills in their own column (%s) with 'include' or 'exclude', and ",
+                     "an adjudicator fills in `consensus` where they disagree. Then"),
+              paste0("`", names(dec), "`", collapse = ", "))
+    } else "Fill in `human_decision` with 'include' or 'exclude', then"
+    gr_msg(sprintf("Wrote %d row(s) to '%s'. %s read it back with gr_calibrate().",
+                   nrow(ref), path, fill))
     return(invisible(ref))
   }
   ref
@@ -274,6 +287,7 @@ as_screening_table <- function(screening) {
     gr_abort("`screening` must be a gr_screening, or a data frame shaped like its $table.",
              class = "gr_bad_screening")
   }
+  tab <- whole_columns(tab)
   if (is.null(tab$document) || is.null(tab$decision)) {
     gr_abort("`screening` needs `document` and `decision` columns.", class = "gr_bad_screening")
   }
@@ -969,7 +983,7 @@ gr_calibrate <- function(screening, reference, positive = "include", min_positiv
     list(rule = "positives", bar = min_pos, width = NA_real_,
          note = if (n_pos >= min_pos) NA_character_ else
            sprintf("Only %d eligible stud%s in the sample, below the %s this calibration asks for.",
-                   n_pos, if (n_pos == 1L) "y" else "ies", format(min_pos)))
+                   n_pos, if (n_pos == 1L) "y" else "ies", doc_plain_numbers(format(min_pos))))
   } else {
     h <- exact[exact$metric == headline, ]
     width <- h$upper - h$lower
@@ -1119,9 +1133,10 @@ read_reference <- function(reference) {
     # Every column as text, then typed here. Typed by read.csv(), a name such
     # as "007" came back as 7 and a document called "NA" as missing, and
     # gr_calibrate() refused the file gr_reference() wrote. Names and ids stay
-    # as written; every other column is typed as read.csv() typed it.
+    # as written, a reviewer's too ("T" came back as TRUE); every other column
+    # is typed as read.csv() typed it.
     raw <- read_reference_csv(reference, na.strings = "", colClasses = "character")
-    as_text <- names(raw) %in% c("document", "document_id")
+    as_text <- names(raw) %in% c("document", "document_id", "reviewer")
     raw[!as_text] <- lapply(raw[!as_text], utils::type.convert, na.strings = c("", "NA"),
                             as.is = TRUE)
     raw
@@ -1130,6 +1145,7 @@ read_reference <- function(reference) {
     gr_abort("`reference` must be a data frame, or a path to the CSV gr_reference() wrote.",
              class = "gr_bad_reference")
   }
+  ref <- whole_columns(ref)
   # Several reviewers' sheets have one `human_decision_<reviewer>` column each
   # in place of `human_decision`.
   if (is.null(ref$document) ||

@@ -31,7 +31,9 @@ again when the repository has moved.}
 the rule above. \code{NULL} keeps what the folder has, \code{"person"} at first.}
 
 \item{max_notes}{The most accepted notes to keep, or \code{NULL} for what the
-folder has, 100 at first.}
+folder has, 100 at first. A lower number takes effect at once: the oldest
+notes the rule accepted are deleted until the rest fit. Notes a person
+accepted stay, and a message says that they are above the limit.}
 
 \item{notes}{What \code{ag_notes()} returned.}
 

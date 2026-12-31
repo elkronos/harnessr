@@ -565,7 +565,7 @@ test_that("gr_recheck() renders an edited text and checks its citations again", 
 # Three studies: claim 1 (Mood) rests on 1 and 2 and is contradicted by 3;
 # claim 2 (Size) rests on study 1. The Mood section is shown 1 to 3, the Size
 # section study 1 only.
-recheck_mood_size <- function() {
+recheck_mood_size <- function(size = "One trial enrolled 120 people [study 1].") {
   tab <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 2L,
                     n_unverified = 0L, citation = c("Smith, 2019", "Lee, 2021", "Ode, 2020"),
                     finding = c("better", "better", "worse"), n = c(120L, 300L, 45L),
@@ -585,7 +585,7 @@ recheck_mood_size <- function() {
                     '"rationale":null}]}'))
     }
     all <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = " ")
-    if (grepl("Size", all)) "One trial enrolled 120 people [study 1]."
+    if (grepl("Size", all)) size
     else "Exercise improved mood [study 1] [study 2]."
   })
   cm <- suppressWarnings(suppressMessages(gr_claims(tab, question = "Q?", client = cl)))
@@ -726,4 +726,247 @@ test_that("a moderator needs values on every cited study and counts the declared
   claims$.contradict <- list(4:6)
   mt <- moderator_tests(claims, used, c("design", "setting", "age"))
   expect_equal(mt$holm_p, 3 * mt$fisher_p)
+})
+
+# How many parts claim_split_group() makes of two findings.
+finding_parts <- function(...) {
+  txt <- c(...)
+  cl <- data.frame(claim = txt, kind = "finding", scope = NA_character_, stringsAsFactors = FALSE)
+  cl$.support <- as.list(seq_along(txt))
+  length(ns$claim_split_group(cl, seq_along(txt)))
+}
+
+test_that("\"cannot\" and a contraction with a curly apostrophe are read as negations", {
+  null <- function(x) ns$claim_polarity(x)$null
+  expect_identical(null(c("Aspirin cannot improve survival", "Aspirin doesn\u2019t improve survival",
+                          "Aspirin doesn't improve survival", "Aspirin does not improve survival")),
+                   rep(TRUE, 4L))
+  expect_identical(finding_parts("Aspirin improves survival", "Aspirin cannot improve survival"), 2L)
+  expect_identical(finding_parts("Aspirin improves survival",
+                                 "Aspirin doesn\u2019t improve survival"), 2L)
+  # "only" after it still makes no null finding.
+  expect_identical(null(c("Exercise cannot only improve mood but sleep",
+                          "Exercise doesn\u2019t only improve mood but sleep",
+                          "Exercise not only improves mood but sleep")), rep(FALSE, 3L))
+})
+
+test_that("gr_recheck() leaves a citation the batch check refused, as gr_synthesise() did", {
+  local_registries()
+  hr_register_model("recheck-small", context_window = 3000, max_output = 400,
+                    input_usd = 0, output_usd = 0)
+  n <- 40L
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:n), status = "ok", n_filled = 2L,
+                    n_unverified = 0L, authors = sprintf("Author%02d, A.", 1:n), year = 2000L + 1:n,
+                    finding = strrep("The intervention reduced the outcome modestly in adults. ", 9),
+                    stringsAsFactors = FALSE)
+  # The batch that holds study 1 also cites study 40, which it was not given.
+  cl <- hr_mock_client(function(m, p) {
+    txt <- paste(vapply(m, `[[`, "", "content"), collapse = " ")
+    if (grepl("<draft", txt, fixed = TRUE)) {
+      return(paste(trimws(regmatches(txt, gregexpr("Draft[^<]*", txt))[[1]]), collapse = " "))
+    }
+    blk <- m[[length(m)]]$content
+    ids <- as.integer(regmatches(blk, gregexpr("(?<=\\[study )[0-9]+(?=\\])", blk, perl = TRUE))[[1]])
+    if (1L %in% ids) return("Draft A: a benefit [study 1], replicated in [study 40].")
+    sprintf("Draft B: similar [study %d].", ids[1])
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(Findings = "what"), question = "Q?", client = cl,
+                           model = "recheck-small", max_section_tokens = 300))
+  expect_match(s$text, "replicated in [study 40]", fixed = TRUE)
+  expect_warning(r <- gr_recheck(s), class = "gr_recheck_citations")
+  expect_identical(r$text, s$text)
+  expect_identical(r$references, s$references)
+  expect_identical(r$uncited, s$uncited)
+  expect_identical(r$recheck$unsupplied, 40L)
+  expect_identical(s$section_refused, data.frame(section = "Findings", study = 40L))
+  # A write-up that refused nothing has no such field.
+  expect_false("section_refused" %in% names(recheck_mood_size()$s))
+})
+
+test_that("gr_recheck() checks a subheading inside a section as that section is checked", {
+  s <- recheck_mood_size(paste0("One trial enrolled 120 people [study 1].\n\n### Detail\n\n",
+                                "Also harm [study 2]."))$s
+  expect_match(s$text, "Also harm [study 2]", fixed = TRUE)
+  check <- function(text = s$text_marked, from = s) suppressWarnings(gr_recheck(from, text))
+  same <- check()
+  expect_identical(same$text, s$text)
+  expect_identical(same$references, s$references)
+  expect_identical(same$recheck$unsupplied, 2L)
+  # Study 3 was shown to Mood, not to Size.
+  ed <- sub("harm [study 2]", "harm [study 3]", s$text_marked, fixed = TRUE)
+  expect_identical(check(ed)$recheck$unsupplied, 3L)
+  expect_match(check(ed)$text, "harm [study 3]", fixed = TRUE)
+  # Moved into the section that was shown the study, it is a citation there.
+  detail <- "### Detail\n\nAlso harm [study 2]."
+  moved <- sub("\n\n## Size", paste0("\n\n", detail, "\n\n## Size"),
+               sub(paste0("\n\n", detail), "", s$text_marked, fixed = TRUE), fixed = TRUE)
+  expect_length(check(moved)$recheck$unsupplied, 0L)
+  expect_match(check(moved)$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  # A heading the write-up did not have is held to no section, however often
+  # the text is checked.
+  added <- check(sub("### Detail", "### Harms", s$text_marked, fixed = TRUE))
+  expect_match(added$text, "Also harm (Lee, 2021)", fixed = TRUE)
+  expect_identical(check(added$text_marked, from = added)$text, added$text)
+})
+
+test_that("gr_recheck() leaves the draft's figures as gr_synthesise() found them", {
+  n <- 14L
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:n), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, citation = sprintf("Author%s, %d", letters[1:n], 2000L + 1:n),
+                    n = 100L + 1:n, stringsAsFactors = FALSE)
+  for (style in c("numeric", "author-year")) {
+    cl <- hr_mock_client(function(m, p) {
+      "Trials enrolled many people [study 12] [study 14] [study 13]. One had 101 people [study 1]."
+    })
+    s <- suppressWarnings(gr_synthesise(tab, question = "Q?", outline = c(Findings = "Size"),
+                                        client = cl, cite_style = style))
+    expect_identical(s$figures$number, "101", info = style)
+    r <- suppressWarnings(gr_recheck(s))
+    draft <- r$figures[r$figures$stage == "draft", ]
+    expect_identical(draft$number, "101", info = style)
+    expect_identical(draft$studies, "1", info = style)
+    expect_identical(draft$basis, s$figures$basis, info = style)
+    expect_identical(r$sections, s$sections, info = style)
+  }
+})
+
+test_that("a study whose request was never sent was not shown to a section", {
+  local_registries()
+  hr_register_model("shown-small", context_window = 3000, max_output = 400, input_usd = 0,
+                    output_usd = 0)
+  tab <- data.frame(document = sprintf("d%02d.pdf", 1:40), status = "ok", n_filled = 1L,
+                    n_unverified = 0L,
+                    finding = paste(rep("The intervention reduced the outcome modestly.", 9),
+                                    collapse = " "))
+  sent <- integer(0)
+  cl <- hr_mock_client(function(m, p) {
+    ids <- regmatches(m[[length(m)]]$content,
+                      gregexpr("(?<=\\[study )[0-9]+(?=\\])", m[[length(m)]]$content, perl = TRUE))[[1]]
+    sent <<- union(sent, as.integer(ids))
+    sprintf("It was similar [study %s].", ids[1])
+  })
+  s <- quiet(gr_synthesise(tab, outline = c(Findings = "what"), question = "Q?", client = cl,
+                           model = "shown-small", max_section_tokens = 300,
+                           trace = hr_trace(governor = hr_governor(max_calls = 1))))
+  expect_gt(s$sections$capped_batches, 0L)
+  expect_true(length(sent) > 1L && length(sent) < 40L)
+  expect_setequal(s$section_studies$study, sent)
+  expect_identical(s$uncited$shown, s$uncited$study %in% sent)
+
+  # Two sections and one call: the second was never written.
+  two <- quiet(gr_synthesise(figure_table()[1:4, ], outline = c(A = "what", B = "how"),
+                             question = "Q?", client = hr_mock_client("One [study 1]."),
+                             trace = hr_trace(governor = hr_governor(max_calls = 1))))
+  expect_identical(unique(two$section_studies$section), "A")
+  r <- quiet(gr_recheck(two, "## A\n\nOne [study 1].\n\n## B\n\nTwo [study 2]."))
+  expect_identical(r$recheck$unsupplied, 2L)
+  # A heading the editor added is held to what any section was shown.
+  r <- quiet(gr_recheck(two, "## A\n\nOne [study 1].\n\n## C\n\nTwo [study 2]."))
+  expect_length(r$recheck$unsupplied, 0L)
+  # The study of a call that was sent and failed was shown.
+  lost <- quiet(gr_synthesise(figure_table()[1:4, ], outline = c(A = "what"), question = "Q?",
+                              client = hr_mock_client(function(m, p) stop("down"))))
+  expect_true(all(lost$uncited$shown))
+})
+
+test_that("a sentence that says studies contradict or differ hides no contradiction", {
+  cm <- structure(list(
+    claims = data.frame(claim_id = 1L, claim = "The drug reduced deaths in patients",
+                        kind = "finding"),
+    support = data.frame(claim_id = 1L, study = 1:2, role = c("supports", "contradicts")),
+    studies = data.frame(study = 1:2)), class = "gr_claims")
+  flags <- function(end) nrow(ns$contradiction_flags(
+    paste0("The drug reduced deaths in patients", end, " [study 1] [study 2]."), cm))
+  for (end in c(", which contradicts others", ", and the trials disagreed",
+                ", with conflicting reports", ", and the results differed", ", and results differ",
+                ", contrasting with others", ", with some inconsistency",
+                ", but not elsewhere")) expect_identical(flags(end), 0L, info = end)
+  # Words that only begin alike say nothing of a disagreement.
+  for (end in c("", " at different doses", ", with no difference in cost",
+                " fed butter")) expect_identical(flags(end), 1L, info = end)
+})
+
+test_that("a study whose only verified values are bibliographic is a verified record", {
+  # Two values of study 1 verified, authors and year; its design and n did not.
+  used <- data.frame(study = 1:3, n_filled = c(4L, 2L, NA), n_unverified = c(2L, 2L, NA))
+  values <- data.frame(study = rep(1:3, each = 2L), field = c("design", "n"),
+                       status = c(rep("unverified", 4L), "verified", "unverified"))
+  expect_identical(ns$study_verified(used, values), c(`1` = TRUE, `2` = FALSE, `3` = TRUE))
+  # With no counts the values alone say it.
+  expect_identical(ns$study_verified(used["study"], values), c(`1` = FALSE, `2` = FALSE, `3` = TRUE))
+
+  d <- withr::local_tempdir()
+  writeLines("Smith and Jones, 2020. This was a study of 250 adults.", file.path(d, "a.txt"))
+  cl <- hr_mock_client(paste0(
+    '{"authors":"Smith and Jones","year":2020,"design":"cohort","n":300,',
+    '"authors__quote":"Smith and Jones, 2020.","year__quote":"Smith and Jones, 2020.",',
+    '"design__quote":"Made up.","n__quote":"Three hundred adults took part maybe."}'))
+  x <- suppressWarnings(gr_extract(d, gr_fields(
+    authors = "The authors", year = gr_field("The year", type = "integer"),
+    design = "The study design", n = gr_field("Participants", type = "integer")), client = cl))
+  expect_identical(c(x$table$n_filled, x$table$n_unverified), c(4L, 2L))
+  write <- function(extraction) {
+    suppressWarnings(gr_synthesise(extraction, question = "Q?", outline = c(Findings = "What"),
+                                   client = hr_mock_client("A cohort was followed [study 1].")))
+  }
+  s <- write(x)
+  expect_identical(s$sentences$linked, TRUE)
+  expect_identical(s$sentences$flag, NA_character_)
+  expect_identical(s$sentences$linked, write(x$table)$sentences$linked)
+  expect_identical(suppressWarnings(gr_recheck(s))$sentences$linked, TRUE)
+})
+
+test_that("a verified record is found from the evidence and not from the counts", {
+  # n_unverified also counts a value that was dropped, or could not be read,
+  # and n_filled counts neither, so the counts cannot say a value verified.
+  d <- withr::local_tempdir()
+  writeLines("Smith and Jones, 2020. This was a study of 250 adults.", file.path(d, "a.txt"))
+  extract <- function(reply, ...) {
+    suppressWarnings(gr_extract(d, gr_fields(
+      authors = "The authors", year = gr_field("The year", type = "integer"),
+      design = "The study design", n = gr_field("Participants", type = "integer")),
+      client = hr_mock_client(reply), ...))
+  }
+  write <- function(extraction) {
+    suppressWarnings(gr_synthesise(extraction, question = "Q?", outline = c(Findings = "What"),
+                                   client = hr_mock_client("A cohort was followed [study 1].")))
+  }
+  counts <- function(x) c(x$table$n_filled, x$table$n_unverified)
+  linked <- function(s) {
+    expect_identical(s$sentences$linked, TRUE)
+    expect_identical(s$sentences$flag, NA_character_)
+    expect_identical(s$sentences$verified, "1")
+    expect_identical(suppressWarnings(gr_recheck(s))$sentences, s$sentences)
+    # gr_repair() goes by the same records: a sentence that cites one stays.
+    del <- ns$repair_apply(list(op = "delete", sentence = 1L, reason = "Unsupported."),
+                           "A cohort was followed [study 1].", TRUE, s, "verbatim")
+    expect_identical(del$check, "the sentence cites a verified record")
+  }
+
+  dropped <- extract(paste0(
+    '{"authors":"Smith and Jones","year":2020,"design":"cohort","n":300,',
+    '"authors__quote":"Smith and Jones, 2020.","year__quote":"Smith and Jones, 2020.",',
+    '"design__quote":"Made up.","n__quote":"Three hundred adults took part maybe."}'),
+    require_quote = TRUE)
+  expect_identical(counts(dropped), c(2L, 2L))
+  linked(write(dropped))
+
+  unreadable <- extract(paste0(
+    '{"authors":"Smith and Jones","year":null,"design":null,"n":"120 (60 per arm)",',
+    '"authors__quote":"Smith and Jones, 2020.","n__quote":"This was a study of 250 adults."}'))
+  expect_identical(counts(unreadable), c(1L, 1L))
+  linked(write(unreadable))
+
+  # Nothing verified: the evidence says so, for the write-up and the recheck.
+  none <- extract(paste0(
+    '{"authors":"Brown","year":null,"design":"cohort","n":null,',
+    '"authors__quote":"Brown wrote it.","design__quote":"Made up."}'))
+  expect_identical(counts(none), c(2L, 2L))
+  s <- write(none)
+  expect_identical(s$verified_records, integer(0))
+  expect_identical(s$sentences$flag, "cites no verified record")
+  expect_identical(suppressWarnings(gr_recheck(s))$sentences, s$sentences)
+
+  # A bare table has the counts alone, and its write-up holds no list.
+  expect_null(write(none$table)$verified_records)
 })

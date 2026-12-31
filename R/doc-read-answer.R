@@ -134,6 +134,12 @@ new_answer <- function(text, reader, question, chunks_used, trace, evidence = NU
     trace_steps = if (inherits(trace, "gr_trace"))
       c(first = 1L, last = length(trace$steps)) else NULL
   ), class = "gr_answer")
+  # What the citations were checked against, for an ensemble that quotes this
+  # answer and checks them again. An attribute, and only when it says more
+  # than `chunks_used` does, so the answer prints and serialises as it did.
+  if (!is.null(chunks_sent) && !setequal(chunks_sent, chunks_used)) {
+    attr(out, "chunks_sent") <- as.integer(chunks_sent)
+  }
   # Only when the reader checked the premise (read-premise.R): an answer from a
   # run that did not ask has no such field, as it never had, so it prints,
   # serialises and compares exactly as it did. NA is "checked, nothing
@@ -176,6 +182,14 @@ answer_trace <- function(x) {
   trace_slice(tr, if (last >= first) seq.int(first, last) else integer(0))
 }
 
+#' A token count as an integer when it fits, else as a whole double, as a
+#' trace keeps its own totals.
+#' @noRd
+doc_token_count <- function(x) {
+  x <- as.numeric(x %||% 0L)[1]
+  if (!is.na(x) && abs(x) <= .Machine$integer.max) as.integer(x) else x
+}
+
 #' A copy of a trace holding only steps `idx`, for reporting on one run.
 #'
 #' The counts are worked out from the steps as trace_record() and
@@ -211,9 +225,10 @@ trace_slice <- function(trace, idx) {
   out$steps <- steps
   out$calls <- length(req)
   out$cached <- sum(cached)
-  out$tokens_in <- sum(tin[!emb])
-  out$tokens_out <- sum(tout[!emb])
-  out$embed_tokens <- sum(tin[emb])
+  # Summed in doubles: an integer sum past 2,147,483,647 is NA.
+  out$tokens_in <- doc_token_count(sum(as.numeric(tin[!emb])))
+  out$tokens_out <- doc_token_count(sum(as.numeric(tout[!emb])))
+  out$embed_tokens <- doc_token_count(sum(as.numeric(tin[emb])))
   out$spent_usd <- sum(usd)
   out$errors <- Filter(function(e) is.list(e) && as_int1(e$step, NA_integer_) %in% num,
                        trace$errors)
@@ -378,12 +393,13 @@ not_found_wording <- function(x) {
   else "Not found in the part of the document that was read."
 }
 
-#' Where the evidence came from, in a line: chunk, then page and section.
+#' Where the evidence came from, in a line: chunk, then page and section. A
+#' quote placed in no chunk has a `chunk_id` of NA.
 #' @noRd
 evidence_locations <- function(ev, max_rows = 6L) {
-  ids <- unique(ev$chunk_id)
+  ids <- unique(ev$chunk_id[!is.na(ev$chunk_id)])
   one <- function(id) {
-    row <- ev[ev$chunk_id == id, , drop = FALSE][1, , drop = FALSE]
+    row <- ev[which(ev$chunk_id == id)[1], , drop = FALSE]
     where <- c(if (!is.null(row$page) && !is.na(row$page)) sprintf("p. %s", row$page),
                if (!is.null(row$section) && !is.na(row$section) &&
                    nzchar(as.character(row$section)))
@@ -393,7 +409,8 @@ evidence_locations <- function(ev, max_rows = 6L) {
   }
   shown <- vapply(utils::head(ids, max_rows), one, character(1))
   more <- length(ids) - length(shown)
-  paste0(paste(shown, collapse = ", "), if (more > 0L) sprintf(", and %d more", more) else "")
+  paste0(paste(c(shown, if (anyNA(ev$chunk_id)) "text placed in no chunk"), collapse = ", "),
+         if (more > 0L) sprintf(", and %d more", more) else "")
 }
 
 #' Why an answer's evidence did not verify, in words, for partial_reasons().
@@ -445,10 +462,10 @@ partial_reasons <- function(x) {
               format(get("call_cap_reached"), scientific = FALSE)),
     if (!is.null(get("cost_cap_reached")))
       sprintf("stopped at the $%s spending limit",
-              format(get("cost_cap_reached"), scientific = FALSE)),
+              doc_plain_numbers(format(get("cost_cap_reached"), scientific = FALSE))),
     limit_reason(x),
     if (length(get("cited_unknown")))
-      sprintf("cites chunk(s) never sent: %s", paste(get("cited_unknown"), collapse = ", ")),
+      sprintf("cites chunk(s) never sent: %s", paste(id_text(get("cited_unknown")), collapse = ", ")),
     if (length(get("cited_unparsed")))
       sprintf("citation(s) that could not be checked: %s",
               paste(utils::head(get("cited_unparsed"), 5), collapse = ", ")),
@@ -458,7 +475,9 @@ partial_reasons <- function(x) {
     if (flag("summaries_truncated")) "summaries cut to fit",
     cnt("truncations", "text cut to fit %s time(s)"),
     cnt("tokens_truncated", "%s token(s) cut to fit"),
-    cnt("skipped", "%s section(s) skipped by the plan"),
+    # Not when a re-read has since read every one of them (preview_reread()).
+    if (!is.list(get("reread")) || !isTRUE(get("reread")[["covered", exact = TRUE]]))
+      cnt("skipped", "%s section(s) skipped by the plan"),
     if (flag("degraded_to_bm25")) "relevance scoring fell back to word matching",
     if (identical(get("prefilter"), "spread"))
       "no chunk shared a word with the question, so the candidates were an evenly spread sample",
@@ -519,14 +538,17 @@ limit_reason <- function(x) {
 is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = TRUE]])
 
 #' The notes fields that list things: chunk ids, pages, member names, queries,
-#' field names. Counts (`dropped_chunks`, `skipped`) are numbers, not lists,
-#' and stay out. A new notes field that lists things belongs here too.
+#' field names, or one entry for each field or criterion. Counts
+#' (`dropped_chunks`, `skipped`) are numbers, not lists, and stay out. A new
+#' notes field that lists things belongs here too.
 #' @noRd
 .gr_answer_note_arrays <- c(
   "cited_unknown", "cited_unparsed", "unread_pages", "queries",
   "members", "signatures", "answered", "partial_members",
   "not_reported", "unknown", "unsupported", "dropped_unverified", "unreadable", "unresolved",
-  "premise_chunks", "premise_members", "premise_dropped", "degradation")
+  "premise_chunks", "premise_members", "premise_dropped", "degradation",
+  "chunks_read", "chunks_cut", "findings_cited", "clean_members", "answered_by", "unskipped",
+  "sign_mismatch", "model_picks", "agreement", "criteria_status")
 
 #' An answer's notes as as_json() writes them: an object, with each field that
 #' lists things an array at every length (json_arrays()), an ensemble's
@@ -535,7 +557,9 @@ is_recovered_error <- function(e) is.list(e) && isTRUE(e[["recovered", exact = T
 answer_notes_json <- function(notes) {
   notes <- as.list(notes %||% list())
   if (!length(notes)) return(structure(list(), names = character(0)))
-  notes <- json_arrays(notes, .gr_answer_note_arrays)
+  # `answered` is an ensemble's list of member names, and map_reduce's count.
+  count <- if (is.numeric(notes[["answered", exact = TRUE]])) "answered"
+  notes <- json_arrays(notes, setdiff(.gr_answer_note_arrays, count))
   if (is.list(notes[["member_notes", exact = TRUE]])) {
     notes$member_notes <- lapply(notes$member_notes, answer_notes_json)
   }

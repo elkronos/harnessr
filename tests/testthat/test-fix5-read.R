@@ -341,3 +341,153 @@ test_that("the document tools list files in byte order and take any whole number
   search <- Filter(function(t) identical(t$tool$name, "search_document"), tools)[[1]]$fn
   expect_identical(search(list(query = "trees", k = 1e11)), search(list(query = "trees", k = 10)))
 })
+
+test_that("an ensemble judges citations by the chunks its members sent", {
+  local_registries()
+  # Both send every chunk; only chunk 1 gives them anything.
+  for (nm in c("left", "right")) local({
+    who <- nm
+    gr_register_reader(who, function(chunks, question, client, spec, trace) {
+      new_answer(paste(who, "says revenue rose [chunk 1, 2]."), who, question, 1L, trace,
+                 chunks_sent = 1:3)
+    }, signature = paste0(who, "|1|none"), cost_calls = "0", description = who)
+  })
+  gr_register_reader("silent", function(chunks, question, client, spec, trace) {
+    new_answer("NOT_IN_DOCUMENT", "silent", question, integer(0), trace)
+  }, signature = "silent|1|none", cost_calls = "0", description = "finds nothing")
+  # A reader that does not say what it sent: what it used stands for that.
+  gr_register_reader("terse", function(chunks, question, client, spec, trace) {
+    new_answer("Terse says revenue rose [chunk 4].", "terse", question, 4L, trace)
+  }, signature = "terse|1|none", cost_calls = "0", description = "names no chunks sent")
+  ch <- new_chunks(paste("Paragraph", 1:5, "says something of its own."), "precomputed",
+                   gr_segment_spec(max_tokens = 32L))
+  read <- function(members, reply = "unused") {
+    quiet(gr_read(ch, "Did revenue rise?", hr_mock_client(function(m, p) reply),
+                  gr_read_spec("ensemble", members = members, cite = TRUE)))
+  }
+  a <- read(c("left", "right"), "Revenue rose [chunk 1]; chunk 2 is silent [chunk 2].")
+  expect_null(a$notes$cited_unknown)
+  expect_false(a$partial)
+  # The one member that answered cites a chunk it was sent.
+  one <- read(c("left", "silent"))
+  expect_identical(one$notes$answered_by, "left")
+  expect_null(one$notes$cited_unknown)
+  # A chunk no member was sent is still caught, and one `terse` used is not.
+  b <- read(c("left", "terse"), "Revenue rose [chunk 3, 4, 5].")
+  expect_identical(b$notes$cited_unknown, 5L)
+  expect_true(b$partial)
+})
+
+test_that("a chunk that only preview's re-read sent is a chunk it sent", {
+  local_registries()
+  for (nm in c("silent", "left")) local({
+    who <- nm
+    gr_register_reader(who, function(chunks, question, client, spec, trace) {
+      if (who == "silent") return(new_answer("NOT_IN_DOCUMENT", who, question, integer(0), trace))
+      new_answer("45.2 million [chunk 2].", who, question, 2L, trace, chunks_sent = 2:3)
+    }, signature = paste0(who, "|1|none"), cost_calls = "0", description = who)
+  })
+  # Uses a chunk that its own list of what it sent leaves out.
+  gr_register_reader("forgets", function(chunks, question, client, spec, trace) {
+    new_answer("45.2 million.", "forgets", question, 1L, trace, chunks_sent = 3L)
+  }, signature = "forgets|1|none", cost_calls = "0", description = "leaves out a chunk")
+  ch <- new_chunks(paste("Paragraph", 1:3, "says something of its own."), "precomputed",
+                   gr_segment_spec(max_tokens = 32L), section = c("One", "Two", "Three"))
+  # The plan skips section 1 and the two skims find nothing, so the re-read is
+  # the first request to show chunk 1.
+  read <- function(reader, answer = "45.2 million [chunk 1].", ...) {
+    client <- hr_mock_client(function(messages, params) {
+      said <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = "\n")
+      if (grepl("You plan how to read a document", said, fixed = TRUE)) {
+        return(preview_plan_json(c("skip", "skim", "skim")))
+      }
+      if (grepl("extract evidence, not answers", said, fixed = TRUE)) return("NONE")
+      answer
+    })
+    quiet(gr_read(ch, "What was revenue?", client,
+                  gr_read_spec(reader, reread_on = "not_found", cite = TRUE, ...)))
+  }
+  a <- read("preview")
+  expect_identical(a$notes$plan$treatment, c("skip", "skim", "skim"))
+  expect_true(1L %in% a$chunks_used)
+  expect_null(a$notes$cited_unknown)
+  for (members in list(c("preview", "silent"), c("preview", "left"), c("forgets", "left"))) {
+    b <- read("ensemble", members = members)
+    expect_true(1L %in% b$chunks_used)
+    expect_null(b$notes$cited_unknown, label = paste(members, collapse = " and "))
+  }
+  # One that no request showed is still caught.
+  expect_identical(read("preview", "45.2 million [chunk 9].")$notes$cited_unknown, 9L)
+})
+
+test_that("hierarchical does not list a chunk whose summary failed as used", {
+  ch <- new_chunks(sprintf("Paragraph %d says something of its own.", 1:3), "precomputed",
+                   gr_segment_spec(max_tokens = 32L))
+  read <- function(fail, answer = "It rose.") {
+    quiet(gr_read(ch, "Did revenue rise?", hr_mock_client(function(m, p) {
+      said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+      if (grepl("<text>", said, fixed = TRUE)) {
+        if (grepl(fail, said, fixed = TRUE)) stop("outage")
+        return("A summary.")
+      }
+      answer
+    }), "hierarchical"))
+  }
+  a <- read("Paragraph 2")
+  expect_identical(a$notes$failed_summaries, 1L)
+  expect_identical(a$chunks_used, c(1L, 3L))
+  # The chunk was sent all the same, so naming it is not an invention.
+  expect_null(read("Paragraph 2", "It rose [chunk 2].")$notes$cited_unknown)
+  expect_identical(read("no such text")$chunks_used, 1:3)
+})
+
+test_that("rerank takes a score outside 0 to 10 for no score", {
+  ch <- new_chunks(paste("Revenue was high in region", 1:4), "precomputed", gr_segment_spec())
+  read <- function(first, rest) {
+    n <- new.env(parent = emptyenv()); n$asked <- 0L
+    client <- hr_mock_client(function(messages, params) {
+      if (!grepl("Rate how useful", messages[[1]]$content, fixed = TRUE)) return("High.")
+      n$asked <- n$asked + 1L
+      sprintf('{"score": %s, "reason": "r"}', if (n$asked == 1L) first else rest)
+    })
+    quiet(gr_read(ch, "What was revenue?", client, gr_read_spec("rerank", top_k = 4)))
+  }
+  a <- read(90, 8)
+  expect_identical(a$notes$unscorable, 1L)
+  expect_true(a$partial)
+  expect_equal(a$evidence$score, rep(8, 3))
+  # The two ends of the scale are scores.
+  expect_identical(read(10, 0)$notes$unscorable, 0L)
+  # No score on the scale at all: the word-matching order, and a warning.
+  b <- read(-3, -3)
+  expect_identical(b$notes$unscorable, 4L)
+  expect_true(b$notes$degraded_to_bm25)
+})
+
+test_that("a read of no chunks reports no failed request", {
+  ch <- new_chunks(character(0), "precomputed", gr_segment_spec())
+  for (reader in c("rerank", "preview", "hierarchical")) {
+    client <- mock_echo()
+    said <- character(0)
+    a <- withCallingHandlers(suppressMessages(gr_read(ch, "What was revenue?", client, reader)),
+                             warning = function(w) {
+                               said <<- c(said, conditionMessage(w))
+                               invokeRestart("muffleWarning")
+                             })
+    expect_length(client$calls(), 0L)
+    expect_identical(said, character(0), label = reader)
+    expect_true(a$partial)
+    expect_identical(a$notes$reason, "there are no chunks to read", label = reader)
+  }
+})
+
+test_that("the signature of a default ensemble names the members it runs", {
+  expect_identical(gr_reader_signature(gr_read_spec("ensemble")),
+                   gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "map_reduce"))))
+  expect_match(gr_reader_signature(gr_read_spec("ensemble")), "{map_reduce+retrieve}", fixed = TRUE)
+})
+
+test_that("the help of max_merge_levels counts the level past the cap", {
+  p <- as.data.frame(gr_settings("read"))
+  expect_match(p$help[p$name == "max_merge_levels"], "one more", fixed = TRUE)
+})

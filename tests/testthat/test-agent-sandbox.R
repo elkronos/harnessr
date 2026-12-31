@@ -79,6 +79,8 @@ test_that("paths that leave the workspace are refused", {
   for (p in c("../x", "R/../../x", "/etc/passwd", "~/x", "C:/x", ".git/config", "")) {
     expect_error(sb$path(p), class = "ag_path_escape", label = p)
   }
+  expect_identical(sb$path("./R/add.R"), file.path(sb$root, "R/add.R"))
+  skip_if_no_links()
   outside <- tempfile("ag-outside-")
   dir.create(outside)
   file.symlink(outside, file.path(sb$root, "out"))
@@ -88,14 +90,13 @@ test_that("paths that leave the workspace are refused", {
   file.symlink(file.path(outside, "made"), file.path(sb$root, "dangling"))
   expect_error(sb$write("dangling", "no"), class = "ag_path_escape")
   expect_false(file.exists(file.path(outside, "made")))
-  expect_identical(sb$path("./R/add.R"), file.path(sb$root, "R/add.R"))
 })
 
 test_that("writes show in the diff and never reach the repository; reset applies a patch", {
   skip_if_no_git()
   repo <- toy()
   before <- tools::md5sum(file.path(repo, c("R/add.R", "README.md")))
-  status_before <- system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE)
+  status_before <- system2("git", c("-C", shQuote(repo), "status", "--porcelain"), stdout = TRUE)
   sb <- ag_sandbox(repo)
   withr::defer(sb$dispose())
   sb$write("R/add.R", "add <- function(a, b) a + b + 0\n")
@@ -106,7 +107,7 @@ test_that("writes show in the diff and never reach the repository; reset applies
   expect_identical(unname(tools::md5sum(file.path(repo, c("R/add.R", "README.md")))),
                    unname(before))
   expect_false(file.exists(file.path(repo, "R/new.R")))
-  expect_identical(system2("git", c("-C", repo, "status", "--porcelain"), stdout = TRUE),
+  expect_identical(system2("git", c("-C", shQuote(repo), "status", "--porcelain"), stdout = TRUE),
                    status_before)
   sb$reset()
   expect_identical(sb$diff(), "")
@@ -471,4 +472,168 @@ test_that("a link or an odd name put under a protected path is taken out again",
   sb$restore(data.frame(status = "A", path = put, stringsAsFactors = FALSE))
   expect_identical(list.files(tests), "test-add.R")
   expect_identical(readLines(file.path(outside, "b.txt")), "keep")
+})
+
+test_that("an interrupt during a sandboxed command leaves the runner and ends the command", {
+  root <- tempfile("ag-int-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  run <- harnessr:::sandbox_run_local(root)
+  if (.Platform$OS.type == "unix" && nzchar(Sys.which("perl"))) {
+    # The signal goes to the group of the wrapper, as Ctrl+C in a terminal does.
+    got <- tryCatch(run(c("sh", "-c", paste(
+      "echo x > beat; perl -e 'kill q(INT), -getpgrp($ARGV[0])' $PPID;",
+      "while :; do echo x >> beat; sleep 0.02; done")), timeout = 60),
+      interrupt = function(e) "interrupted")
+    expect_identical(got, "interrupted")
+    # Ended, the command writes no more.
+    beat <- file.path(root, "beat")
+    quiet <- function() {
+      size <- file.size(beat)
+      Sys.sleep(0.3)
+      identical(file.size(beat), size)
+    }
+    until <- Sys.time() + 30
+    while (!(ended <- quiet()) && Sys.time() < until) NULL
+    expect_true(ended)
+  }
+  r <- run(c(file.path(R.home("bin"), "Rscript"), "-e", "quit(status=2)"))
+  expect_identical(r$status, "failed")
+})
+
+test_that("a sandboxed command that exits with 124 by itself is no timeout, and a real one is", {
+  root <- tempfile("ag-time-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  run <- harnessr:::sandbox_run_local(root)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  own <- run(c(rscript, "-e", "quit(status=124)"), timeout = 600)
+  expect_identical(own$status, "failed")
+  expect_identical(own$exit, 124L)
+  for (parse in c("exit", "testthat")) {
+    late <- run(c(rscript, "-e", "Sys.sleep(60)"), timeout = 1, parse = parse)
+    expect_identical(late$status, "timeout", info = parse)
+    expect_identical(late$degradation, "command_timeout", info = parse)
+    expect_null(late$counts, info = parse)
+    # As core's own, so a run that meets both sees one failure.
+    core <- harnessr:::command_exec("c", c(rscript, "-e", "Sys.sleep(60)"), parse, 1, root)
+    expect_identical(late$fingerprint, core$fingerprint, info = parse)
+    expect_identical(names(late), names(own))
+  }
+})
+
+test_that("the group of a command is on file before an interrupt can end the wrapper", {
+  root <- tempfile("ag-early-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE), add = TRUE)
+  # A wrapper that gets on slower than its command, as on a busy machine.
+  slow <- sub("setpgrp($pid, $pid);", "setpgrp($pid, $pid); sleep 20;", harnessr:::.ag_group_wrapper, fixed = TRUE)
+  expect_match(slow, "sleep 20;", fixed = TRUE)
+  killed <- NULL
+  local_mocked_bindings(.ag_group_wrapper = slow, .package = "harnessr", sandbox_kill_group = function(pidfile, perl) {
+    if (file.exists(pidfile)) {
+      killed <<- as.integer(readLines(pidfile, warn = FALSE)[1])
+      tools::pskill(killed, tools::SIGKILL)
+    }
+  })
+  if (.Platform$OS.type == "unix" && nzchar(Sys.which("perl"))) {
+    got <- tryCatch(harnessr:::sandbox_run_local(root)(c("sh", "-c", paste(
+      "echo $$ > pid; perl -e 'kill q(INT), -getpgrp($ARGV[0])' $PPID; exec sleep 30")), timeout = 60),
+      interrupt = function(e) "interrupted")
+    expect_identical(got, "interrupted")
+    expect_identical(killed, as.integer(readLines(file.path(root, "pid"))))
+  }
+})
+
+test_that("an ignored folder that is its own git repository is taken out of a protected path", {
+  skip_if_no_git()
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("R/a.R" = "1\n", "tests/a.R" = "1\n", ".gitignore" = "scratch/\n")))
+  withr::defer(sb$dispose())
+  made <- file.path(sb$root, "tests", "scratch")
+  dir.create(made)
+  harnessr:::ag_git(c("-C", made, "init", "--quiet"))
+  writeLines("2", file.path(made, "f.R"))
+  sb$restore(sb$changed("tests/"))
+  expect_false(dir.exists(made))
+  expect_identical(NROW(sb$changed("tests/")), 0L)
+  expect_identical(sb$files(), c(".gitignore", "R/a.R", "tests/a.R"))
+})
+
+test_that("a sandbox that cannot be prepared leaves nothing on disk", {
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "1\n"))
+  dir <- tempfile("ag-half-")
+  kept <- tempfile("ag-given-")
+  dir.create(kept)
+  # The last step fails, once the workspace and its git folder are there.
+  local_mocked_bindings(sandbox_warn_altered = function(top, commit, base) stop("no more room"),
+                        .package = "harnessr")
+  expect_error(ag_sandbox(repo, dir = dir), "no more room", fixed = TRUE)
+  expect_false(dir.exists(dir))
+  # A folder that was there before is emptied, and stays.
+  expect_error(ag_sandbox(repo, dir = kept), "no more room", fixed = TRUE)
+  expect_true(dir.exists(kept))
+  expect_identical(list.files(kept, all.files = TRUE, no.. = TRUE), character(0))
+})
+
+test_that("a repository with a long path makes a sandbox without a warning", {
+  # Longer than a plain tar entry holds, so git archive writes a pax header.
+  long <- paste0(strrep("n", 118L), ".R")
+  repo <- harnessr:::ag_toy_repo(stats::setNames(list("1\n"), long))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), long)
+  expect_identical(sb$diff(), "")
+})
+
+test_that("a commit with no files gives an empty workspace", {
+  repo <- harnessr:::ag_toy_repo(list("a.R" = "1\n"))
+  harnessr:::ag_git(c("-C", repo, "rm", "--quiet", "a.R"))
+  harnessr:::ag_git(c("-C", repo, "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify",
+                      "-m", "empty"))
+  expect_no_warning(sb <- ag_sandbox(repo))
+  withr::defer(sb$dispose())
+  expect_identical(sb$files(), character(0))
+  expect_identical(sb$diff(), "")
+  sb$write("b.R", "2\n")
+  expect_match(sb$diff(), "b.R", fixed = TRUE)
+})
+
+test_that("the wait for many files in a container fits the length of one argument", {
+  ran <- list()
+  late <- "harnessr: some workspace files may be out of date in the container."
+  local_mocked_bindings(
+    .package = "harnessr",
+    sandbox_container_preflight = function(docker) "no-such-docker",
+    sandbox_container_has_image = function(image, docker) TRUE,
+    sandbox_container_host = function(docker) NULL,
+    sandbox_container_image_id = function(...) NA_character_,
+    sandbox_container_host_size = function(...) list(host_cpus = 1, host_memory = 1),
+    sandbox_container_argv = function(docker, image, root, memory, argv, ...) argv,
+    sandbox_run_local = function(root) function(argv, timeout, parse) {
+      ran[[length(ran) + 1L]] <<- argv
+      # The first batch of files does not read back in time.
+      list(status = "passed", exit = 0L, stderr = if (length(ran) == 1L) paste0(late, "\n") else "")
+    })
+  repo <- harnessr:::ag_toy_repo(list("README.md" = "A.\n"))
+  sb <- ag_sandbox(repo, kind = "container", dir = tempfile("ag-sync-"))
+  withr::defer(sb$dispose())
+  paths <- sprintf("tests/testthat/fixtures/a folder/file-%04d.txt", 1:2000)
+  sb$pending <- stats::setNames(rep(strrep("0", 32L), 2000L), paths)
+  res <- sb$exec(c("echo", "hello"))
+  # One shell line holds the whole command, quoted, and Linux takes 128 KB.
+  size <- vapply(ran, function(a) nchar(paste(shQuote(a, type = "sh"), collapse = " "), "bytes"), 0)
+  expect_true(all(size < 100000))
+  # Every file is waited for, the newest in the command's own container.
+  text <- vapply(ran, paste, "", collapse = " ")
+  expect_true(all(vapply(paths, function(p) any(grepl(p, text, fixed = TRUE)), NA)))
+  expect_match(text[length(text)], paths[2000], fixed = TRUE)
+  expect_identical(utils::tail(ran[[length(ran)]], 2L), c("echo", "hello"))
+  expect_false(any(grepl("hello", text[-length(text)], fixed = TRUE)))
+  expect_match(res$stderr, late, fixed = TRUE)
+  expect_length(sb$pending, 0L)
+  # A few files need no container of their own.
+  ran <- list()
+  sb$write("README.md", "B.\n")
+  sb$exec("true")
+  expect_length(ran, 1L)
 })

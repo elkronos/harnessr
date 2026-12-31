@@ -123,9 +123,9 @@ source_chunk_intervals <- function(index, i, j, text, tail, previous) {
   right <- c(v[at], length(view))
   origin <- c(lo, s[at + 1L])
 
-  # An earlier join may itself have replaced a separator. Normalizing
-  # the carried tail can restore its original spelling by coincidence.
-  # Only bytes actually mapped in the previous view can be carried.
+  # An earlier join may itself have replaced a separator, and the carried
+  # tail holds that one. Only bytes actually mapped in the previous view
+  # can be carried.
   copied <- nchar(tail, "bytes")
   if (copied > 0L) {
     pos <- seq_len(copied)

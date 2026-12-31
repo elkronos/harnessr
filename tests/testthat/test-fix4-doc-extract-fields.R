@@ -55,3 +55,27 @@ test_that("a minus set apart from its number is not reported as the other sign",
     expect_false(turned(45, q), info = q)
   }
 })
+
+test_that("a full stop after 'not reported' or a placeholder does not make it a value", {
+  fields <- gr_fields(design = gr_field("Design", type = "string"),
+                      n = gr_field("Sample size", type = "integer"))
+  run <- function(design, n) {
+    js <- jsonlite::toJSON(list(design = design, n = n), auto_unbox = TRUE)
+    cl <- hr_mock_client(function(m, p) as.character(js))
+    suppressMessages(gr_extract(list("A study of adults in two towns."), fields, client = cl))$table
+  }
+  got <- run("Not reported.", "Not reported.")
+  expect_identical(got$design, NA_character_)
+  expect_identical(got$n_filled, 0L)
+  expect_identical(got$n_unverified, 0L)
+  expect_identical(got$unknown_fields, NA_character_)
+  expect_identical(got, run("Not reported", "Not reported"))
+  expect_identical(run("N/A.", "Not stated. ")$unknown_fields, NA_character_)
+  yes <- list(type = "boolean")
+  expect_true(harnessr:::coerce_field("Yes.", yes))
+  expect_false(harnessr:::coerce_field("no .", yes))
+  expect_null(harnessr:::coerce_field("None.", yes))
+  # Words after it are still an answer.
+  expect_identical(harnessr:::coerce_field("Not reported. Said to be open label.", list(type = "string")),
+                   "Not reported. Said to be open label.")
+})

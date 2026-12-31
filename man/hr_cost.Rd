@@ -30,7 +30,8 @@ Zero leaves it to the pre-flight check, which prices every request at
 module whose replies can exceed that states its own bound here, and the
 check uses the larger of the two.}
 
-\item{embed_max}{Requests to the embeddings endpoint.}
+\item{embed_max}{Requests to the embeddings endpoint, or calls of the
+client's own embed function.}
 
 \item{sends}{Input every run must send, as a list of \code{list(tokens =, model =)}: a reader that sends every chunk sends at least their tokens
 to the model that reads them. The pre-flight check prices it to refuse,

@@ -152,7 +152,7 @@ cost_preview <- function(stats, params) {
 
 #' @noRd
 cost_ensemble <- function(stats, params) {
-  members <- params$members %||% c("retrieve", "map_reduce")
+  members <- params$members %||% .gr_ensemble_members
   # An ensemble inside an ensemble is refused when the reader runs; counted
   # here as one request per chunk rather than as itself, which never ends.
   parts <- lapply(members, function(m) {

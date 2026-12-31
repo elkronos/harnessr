@@ -134,9 +134,12 @@ label depends on it.}
 An object of class \code{hr_experiment_report}, a list with
 \describe{
 \item{\code{comparisons}}{One row per arm other than the reference: \code{arm},
-\code{reference}, \code{rerun} (whether it is the rerun arm), \code{estimate},
+\code{reference}, \code{rerun} (whether it is a rerun of the reference), \code{estimate},
 \code{lower}, \code{upper}, \code{p_disc}, \code{mdd}, \code{margin}, \code{margin_below_mdd},
-\code{label}, \code{usd_per_solved} of the arm and of the reference, and
+\code{label}, \code{usd_per_solved} of the arm and \code{reference_usd_per_solved}
+(\code{Inf} when the arm cost something and solved nothing, \code{NA} when its
+cost is not known; \code{\link[=as_json]{as_json()}} writes these as the string \code{"Inf"}
+and as \code{null}), and
 \code{lower_family}, \code{upper_family} (the interval the label is read
 from), \code{family} (the number of comparisons it allows for) and
 \code{diff_var} (the variance the MDD rests on).}
@@ -204,10 +207,11 @@ gives the share of task and seed pairs whose outcome flipped between the
 two, and a difference no larger than the rerun's is read as noise. An
 experiment without a rerun arm warns (class \code{hr_no_rerun}), and a rerun
 arm whose hash differs from the reference's warns (class
-\code{hr_rerun_differs}).
+\code{hr_rerun_differs}). Every other arm with the reference's hash is a rerun
+too: it is outside the family, and a note names it.
 
-The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the tasks as items, their
-clusters, one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the
+The design MDD comes from \code{\link[=hr_mdd]{hr_mdd()}} with the scored tasks as items, their
+clusters and how much those differ in size (\code{cv}), one-sided alpha \code{(1 - conf) / 2}, power 0.8 and Holm over the
 comparisons other than the rerun (one comparison with \code{adjust = "none"}).
 The variance it is given (as \code{p_disc}) is that of the quantity the
 interval is on: with \code{mdd_from = "tasks"} (the default) the mean square

@@ -83,7 +83,7 @@
 #' @param type One of `"tool"`, `"policy"`, `"compaction"`, `"cap"`,
 #'   `"guard"`, `"checkpoint"`, `"parameter"`, `"profile"`, `"setup"` or
 #'   `"repair"`.
-#' @param ... The event's fields, by name.
+#' @param ... The event's fields, by name, each given once.
 #' @return The trace, invisibly.
 #' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()],
 #'   [hr_module_indicators()] to count the events by module, and
@@ -111,6 +111,7 @@ hr_trace_event <- function(trace, type, ...) {
   if (length(fields) && (is.null(names(fields)) || !all(nzchar(names(fields))))) {
     gr_abort("Give every field of an event by name.", class = "gr_bad_setting")
   }
+  refuse_repeats(fields, "in the event")
   if ("event" %in% names(fields)) {
     gr_abort("`event` is the type's own field; do not give it.", class = "gr_bad_setting")
   }
@@ -184,15 +185,22 @@ served_model_mismatches <- function(trace) {
 }
 
 #' Whether a served model id names another model than the one requested.
+#'
+#' A dated version of the model asked for is the same model. An id ending in
+#' "-latest" names whichever version is current, and an alias of the
+#' package's table names its target. An alias that holds a date itself asks
+#' for that version, so another version is another model.
 #' @noRd
 served_model_differs <- function(requested, served) {
-  if (identical(requested, served)) return(FALSE)
-  rest <- if (startsWith(served, paste0(requested, "-"))) {
-    substr(served, nchar(requested) + 2L, nchar(served))
-  } else {
-    return(TRUE)
-  }
   # A date, such as 2024-08-06, 2026-01 or 20250805, or a stamp such as 0613
   # or 001.
-  !grepl("^([0-9]{4}(-[0-9]{2}){0,2}|[0-9]{8}|[0-9]{3,4})$", rest)
+  dated <- "([0-9]{4}(-[0-9]{2}){0,2}|[0-9]{8}|[0-9]{3,4})$"
+  same <- c(requested, sub("(.)-latest$", "\\1", requested),
+            if (!grepl(paste0("-", dated), requested)) .gr_aliases[[requested]])
+  for (id in same) {
+    if (identical(id, served)) return(FALSE)
+    if (startsWith(served, paste0(id, "-")) &&
+        grepl(paste0("^", dated), substr(served, nchar(id) + 2L, nchar(served)))) return(FALSE)
+  }
+  TRUE
 }

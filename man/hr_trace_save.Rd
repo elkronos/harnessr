@@ -16,15 +16,16 @@ hr_trace_save(trace, path)
 \code{hr_trace_unsaved}, whose message gives the reason the system reported.
 }
 \description{
-Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus two
+Writes the trace as JSON, in the form \code{\link[=as_json]{as_json()}} produces, plus three
 top-level fields \code{\link[=as_json]{as_json()}} leaves out. \code{utc_offset} is the recording
 session's offset from UTC in seconds, which places a local step's \code{at} time
 when the file is read back in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}).
 \code{effort_state}, written only when an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy sent a
 request on the trace, is the policy's state at the end of the run, from
-which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back. The file
-holds everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so save a trace to take a run
-out of the session that recorded it.
+which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back.
+\code{effort_folded}, written only when there are any, holds the raises of the
+traces folded into this one. The file holds everything \code{\link[=hr_replay_client]{hr_replay_client()}}
+needs, so save a trace to take a run out of the session that recorded it.
 }
 \details{
 \code{hr_trace_save()} writes the JSON to a temporary file in the same directory
@@ -37,13 +38,15 @@ to gets the new content and the link stays.
 
 With \code{hr_options(mask_secrets = TRUE)} key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
-\verb{<masked>}, and a top-level field \code{masked} says how many. The trace in
+\verb{<masked>}, those that are the name of a list element, a row name or a
+factor level included, and a top-level field \code{masked} says how many. The trace in
 your session is left as it was, and each step's \code{replay_key} was taken
 from the prompt as it was sent, so a replay of the file still finds its
 replies. \code{\link[=hr_options]{hr_options()}} lists the shapes masked.
 
 A trace read back with \code{\link[=hr_trace_read]{hr_trace_read()}} can be saved again, to mask a copy
-for example. The copy keeps the run's \code{run_id}.
+for example. The copy keeps the run's \code{run_id}, and its \code{masked} counts the
+strings masked in the file it was read from as well.
 }
 \examples{
 cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

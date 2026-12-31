@@ -52,7 +52,11 @@ format_settings <- function(x) {
     val <- if (is.character(v) && !is.null(names(v)) && any(nzchar(names(v))))
              paste(ifelse(nzchar(names(v)), paste0(names(v), ":", v), v), collapse = "+")
            else if (is.character(v)) paste(v, collapse = "+")
-           else if (is.logical(v) || is.numeric(v)) paste(format(v, trim = TRUE), collapse = "+")
+           else if (is.logical(v)) paste(format(v, trim = TRUE), collapse = "+")
+           else if (is.numeric(v)) {
+             # In full and by itself, whatever the session's number options are.
+             paste(with_plain_numbers(vapply(v, format, "", digits = 15)), collapse = "+")
+           }
            else class(v)[1]
     paste0(nm, "=", val)
   }, character(1)), collapse = ", ")
@@ -96,7 +100,7 @@ format_settings <- function(x) {
 #'     is `NULL`.}
 #'   \item{`named_map`}{A character vector, or a list whose elements all have
 #'     non-empty names (an empty list is one), or `NULL` when the default is
-#'     `NULL`.}
+#'     `NULL`. A name given twice is an error.}
 #' }
 #' A `resolve` function replaces the type's rule for a parameter that needs
 #' its own, such as an effort map checked against declared call stems.
@@ -242,7 +246,7 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
 #' @noRd
 evidence_ok <- function(x) {
   one <- function(v, allowed) is.null(v) || (is.character(v) && length(v) == 1L && v %in% allowed)
-  is.list(x) && length(x$status) == 1L && is.character(x$status) &&
+  is.list(x) && !anyDuplicated(names(x)) && length(x$status) == 1L && is.character(x$status) &&
     x$status %in% .hr_evidence_status && is_nonblank(x$source) &&
     one(x$basis, .hr_evidence_basis) && one(x$confidence, .hr_evidence_confidence)
 }
@@ -268,6 +272,13 @@ ev_measured <- function(source) list(status = "measured", source = source)
 #' @noRd
 ev_cited <- function(source) list(status = "cited", source = source)
 
+#' The choice an enum has when none is given: its `default`, matched as
+#' hr_validate() matches it, or its first choice when it has none.
+#' @noRd
+enum_default <- function(p) {
+  tryCatch(match.arg(p$default, p$choices), error = function(e) as.character(p$default)[1L])
+}
+
 #' The defaults of a schema and where each comes from, as markdown for a help
 #' page: one item per parameter, in schema order. Called from roxygen inline
 #' code, so the help states what the schema declares.
@@ -280,7 +291,7 @@ schema_sources_md <- function(schema) {
     paste(format(v, trim = TRUE), collapse = ", ")
   }
   items <- vapply(schema, function(p) {
-    def <- if (identical(p$type, "enum")) show(p$choices[1]) else show(p$default)
+    def <- show(if (identical(p$type, "enum")) enum_default(p) else p$default)
     ev <- p$evidence
     sprintf("* `%s` (default `%s`, %s): %s %s", p$name, def, p$tier,
             if (is.null(ev)) "not declared." else paste0(ev$status, "."),
@@ -337,7 +348,7 @@ print.hr_schema <- function(x, ...) {
 #' @param row.names,optional Ignored.
 #' @rdname hr_schema
 #' @return `as.data.frame()` gives one row per parameter: `name`, `type`,
-#'   `default` (as text; an enum's is its first choice), `range` (the
+#'   `default` (as text; an enum with none has its first choice), `range` (the
 #'   bounds or choices, `f()` for a bound set by another parameter), `tier`,
 #'   `status` and `source` (from its `evidence`, `NA` when not declared) and
 #'   `help`.
@@ -358,7 +369,7 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
   data.frame(
     name = col(function(p) p$name),
     type = col(function(p) p$type),
-    default = col(function(p) if (identical(p$type, "enum")) p$choices[1] else show(p$default)),
+    default = col(function(p) if (identical(p$type, "enum")) enum_default(p) else show(p$default)),
     range = col(rng),
     tier = col(function(p) as_chr1(p$tier, NA_character_)),
     status = col(function(p) as_chr1(p$evidence$status, NA_character_)),
@@ -374,7 +385,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #'
 #' @param schema An [hr_schema()].
 #' @param values A named list of settings. A name the schema does not have is
-#'   an error of class `hr_unknown_param`.
+#'   an error of class `hr_unknown_param`, and one given twice an error of
+#'   class `gr_bad_setting`.
 #' @param loosen Whether a value may be on the loose side of the default for
 #'   a parameter declared with `tighten_only`. With `FALSE`, such a value is
 #'   an error of class `hr_loosened`, as in automated runs, where safety
@@ -398,6 +410,11 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
                      paste0("'", unknown, "'", collapse = ", "),
                      paste(names(schema), collapse = ", ")),
              class = c("hr_unknown_param", "gr_bad_setting"))
+  }
+  twice <- unique(given[duplicated(given)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once; set each once.",
+                     paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
   }
   out <- list()
   for (p in schema) {
@@ -440,9 +457,21 @@ param_resolve <- function(x, p, params) {
         gr_abort(sprintf("`%s` needs a number.", name), class = "gr_bad_setting")
       }
       x <- na_default(x, p$default, name)
+      # Nothing given and no default: no value, as for the other types, and not
+      # the lower bound clamp_warn() would make of it.
+      if (is.null(x)) return(NULL)
       if (is.character(x)) x <- as.numeric(x)
       if (is.null(p$min) && is.null(p$max)) {
-        if (identical(p$type, "integer")) as_int1(x, p$default) else x
+        if (!identical(p$type, "integer")) return(x)
+        n <- as_num1(x, NA_real_)
+        # Past the integer range it is held at the largest integer and said, as
+        # with bounds; the default in its place would come without a word.
+        most <- .Machine$integer.max
+        if (is.finite(n) && abs(n) > most) {
+          clamp_warn(n, -most, most, name, class = c("gr_clamped", "hr_param_clamped"))
+        } else {
+          as_int1(x, p$default)
+        }
       } else {
         clamp_warn(x, bound(p$min, -Inf), bound(p$max, Inf), name,
                    integer = identical(p$type, "integer"),
@@ -481,6 +510,14 @@ param_resolve <- function(x, p, params) {
         gr_abort(sprintf("`%s` must be a character vector or a list with every element named.",
                          name), class = "gr_bad_setting")
       }
+      # `[[` finds the first entry of a name, so another would be dropped
+      # unseen, and it may be the tighter bound.
+      keys <- names(x)
+      twice <- unique(keys[duplicated(keys) & nzchar(keys)])
+      if (length(twice)) {
+        gr_abort(sprintf("`%s` names %s more than once; name each once.", name,
+                         paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
+      }
       x
     })
 }
@@ -515,7 +552,8 @@ param_as_given <- function(x, p, params) x
 #'   `input_stats$out_cap`, the largest reply cap the run's model is sent. A
 #'   module whose replies can exceed that states its own bound here, and the
 #'   check uses the larger of the two.
-#' @param embed_max Requests to the embeddings endpoint.
+#' @param embed_max Requests to the embeddings endpoint, or calls of the
+#'   client's own embed function.
 #' @param sends Input every run must send, as a list of `list(tokens =,
 #'   model =)`: a reader that sends every chunk sends at least their tokens
 #'   to the model that reads them. The pre-flight check prices it to refuse,
@@ -544,6 +582,7 @@ hr_cost <- function(calls, calls_max = calls, tokens_in_max = 0, tokens_out_max 
     gr_abort("`sends` of a cost must be a list of list(tokens =, model =).",
              class = "gr_bad_setting")
   }
+  for (s in sends) refuse_repeats(s, "in an entry of `sends`")
   structure(list(calls = num(calls, "calls"), calls_max = num(calls_max, "calls_max"),
                  tokens_in_max = num(tokens_in_max, "tokens_in_max"),
                  tokens_out_max = num(tokens_out_max, "tokens_out_max"),

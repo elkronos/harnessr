@@ -19,17 +19,19 @@ the query string run against it. The query matters most; a review reporting
 "we searched PubMed" without it cannot be repeated.}
 
 \item{dates}{When each search was run, as \code{YYYY-MM-DD}. One value, or one per
-database. A database returns different records over time, so a review
+database: in order, or named by database, in any order. A database returns different records over time, so a review
 reports the date.}
 
 \item{limits}{Limits applied: language, publication years, study design
-filters. Free text; a review states them whatever they were.}
+filters. Free text; a review states them whatever they were. A named
+value is kept as \code{"name: value"}.}
 
 \item{registration}{Registration identifier (a PROSPERO number, say), or
 \code{NA} and say so. PRISMA item 24 asks either way.}
 
 \item{other}{Any further sources: reference lists checked, experts contacted,
-registers, preprint servers, hand-searched journals.}
+registers, preprint servers, hand-searched journals. Names are kept as
+in \code{limits}.}
 
 \item{notes}{Anything else the methods section has to say.}
 }

@@ -163,8 +163,9 @@ gr_read_label_studio <- function(path, from_name, rubric = NULL, rater_key = NUL
   if (!nzchar(trimws(txt))) ls_shape("The file is empty.")
   # parse_json() reads the text it is given; fromJSON() would take a short
   # string as a file name or a web address. The parser's own message can
-  # quote the file, an email included, so it is not passed on.
-  tasks <- tryCatch(jsonlite::parse_json(txt, simplifyVector = FALSE),
+  # quote the file, an email included, so it is not passed on. A whole number
+  # above 2^53 is kept as text: as a double, two different ids become one.
+  tasks <- tryCatch(jsonlite::parse_json(txt, simplifyVector = FALSE, bigint_as_char = TRUE),
                     error = function(e) NULL)
   if (is.null(tasks)) ls_shape("The file is not JSON. Export the project as JSON.")
   if (!is.list(tasks) || !is.null(names(tasks))) {
@@ -388,6 +389,10 @@ ls_rater <- function(x, where) {
   if (is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x)) {
     return(list(kind = "id", id = sprintf("%.0f", x)))
   }
+  # A whole number above 2^53, which comes as text; see the parse_json() call.
+  if (is.character(x) && length(x) == 1L && grepl("^-?[0-9]{16,}$", x)) {
+    return(list(kind = "id", id = x))
+  }
   if (is.character(x) && length(x) == 1L && grepl(email_re, x)) {
     return(list(kind = "email", id = tolower(trimws(x))))
   }
@@ -464,7 +469,7 @@ ls_key <- function(key) {
   if (is.null(key)) return(NULL)
   if (is.raw(key) && length(key)) return(key)
   if (is.character(key) && length(key) == 1L && !is.na(key) && nzchar(key)) {
-    return(charToRaw(enc2utf8(key)))
+    return(charToRaw(enc2utf8(mark_utf8(key))))
   }
   ls_abort("`rater_key` must be one non-blank string or a raw vector, or NULL.", "gr_bad_setting")
 }
@@ -476,6 +481,6 @@ ls_hmac <- function(ids, key) {
   if (is.null(key)) return(ids)
   vapply(ids, function(id) {
     if (is.na(id)) return(NA_character_)
-    digest::hmac(key, charToRaw(enc2utf8(id)), algo = "sha256", serialize = FALSE)
+    digest::hmac(key, charToRaw(enc2utf8(mark_utf8(id))), algo = "sha256", serialize = FALSE)
   }, character(1), USE.NAMES = FALSE)
 }

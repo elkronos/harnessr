@@ -425,3 +425,70 @@ test_that("equal spend keeps its interval when the correct answers picked nothin
   r <- quiet_report(scripted_study(same), "a", compare_at = "usd")$matched
   expect_true(r$gold_picked && is.na(r$lower))
 })
+
+# Two arms that differ on some seeds of some tasks; `more` tasks have no
+# score, and `cluster` gives each task's cluster.
+uneven_study <- function(n = 12, more = 0, cluster = NULL) {
+  tasks <- lapply(seq_len(n + more), function(i) {
+    c(list(i = i), if (!is.null(cluster)) list(cluster = cluster[i]))
+  })
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = if (task$i > n) NA else (task$i + (arm$name == "b") * seed) %% 3 > 0)
+  }
+  hr_experiment(list(a = list(name = "a"), b = list(name = "b")),
+                stats::setNames(tasks, paste0("t", seq_along(tasks))), runner,
+                withr::local_tempdir(.local_envir = parent.frame()), seeds = 1:5)
+}
+
+test_that("tasks with no score do not make the design look larger", {
+  few <- quiet_report(uneven_study(), "a", margin = 0.3)$comparisons
+  more <- quiet_report(uneven_study(more = 36), "a", margin = 0.3)
+  expect_identical(more$report$n_items, 12L)
+  expect_equal(more$comparisons[names(few)], few)
+  # The clusters are those of the scored tasks, too.
+  cl <- paste0("r", c(rep(1:6, each = 2), 7:42))
+  few <- quiet_report(uneven_study(cluster = cl), "a", icc = 0.1)$comparisons
+  more <- quiet_report(uneven_study(more = 36, cluster = cl), "a", icc = 0.1)$comparisons
+  expect_equal(more, few)
+})
+
+test_that("the MDD of a report counts clusters of unequal size", {
+  mdd <- function(cluster) {
+    r <- quiet_report(uneven_study(cluster = cluster), "a", icc = 0.2)$comparisons
+    c(r$mdd, r$diff_var)
+  }
+  uneven <- mdd(paste0("r", c(rep(1, 6), 2:7)))
+  sizes <- c(6, 1, 1, 1, 1, 1, 1)
+  cv <- sqrt(mean((sizes - mean(sizes))^2)) / mean(sizes)
+  expect_equal(uneven[1], hr_mdd(12, n_clusters = 7, icc = 0.2, p_disc = uneven[2], cv = cv)$mdd)
+  even <- mdd(paste0("r", rep(1:6, each = 2)))
+  expect_identical(even[1], hr_mdd(12, n_clusters = 6, icc = 0.2, p_disc = even[2])$mdd)
+})
+
+test_that("as_json() writes an infinite cost per solved task the same in both tables of a report", {
+  tasks <- stats::setNames(lapply(1:6, function(i) list(a = rep(FALSE, 2), b = rep(FALSE, 2))),
+                           paste0("t", 1:6))
+  r <- quiet_report(scripted_study(tasks), "a")
+  expect_identical(c(r$comparisons$usd_per_solved, r$comparisons$reference_usd_per_solved), c(Inf, Inf))
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)
+  expect_identical(got$comparisons[[1]]$usd_per_solved, "Inf")
+  expect_identical(got$comparisons[[1]]$reference_usd_per_solved, "Inf")
+  expect_identical(got$report$cost[[1]]$usd_per_correct, "Inf")
+  # The same inside a list, and for the table on its own.
+  got <- jsonlite::fromJSON(as_json(list(report = r)), simplifyVector = FALSE)$report
+  expect_identical(got$comparisons[[1]]$usd_per_solved, "Inf")
+  got <- jsonlite::fromJSON(as_json(r$comparisons), simplifyVector = FALSE)
+  expect_identical(got[[1]]$usd_per_solved, "Inf")
+
+  # A finite cost stays a number, and an unknown one is null.
+  for (i in 1:3) tasks[[i]]$b <- c(TRUE, TRUE)
+  r <- quiet_report(scripted_study(tasks), "a")
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$comparisons[[1]]
+  expect_equal(got$usd_per_solved, 0.04)
+  expect_identical(got$reference_usd_per_solved, "Inf")
+  r <- quiet_report(scripted_study(tasks, usd = c(a = NA, b = NA)), "a")
+  expect_true(is.na(r$comparisons$usd_per_solved))
+  got <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$comparisons[[1]]
+  expect_true("usd_per_solved" %in% names(got))
+  expect_null(got$usd_per_solved)
+})

@@ -9,7 +9,8 @@ hr_experiment_bench(x, arms = NULL, balance = c("seeds", "tasks"))
 \arguments{
 \item{x}{An \code{\link[=hr_experiment]{hr_experiment()}} or \code{\link[=hr_experiment_read]{hr_experiment_read()}} result.}
 
-\item{arms}{The arms to keep, or \code{NULL} for all.}
+\item{arms}{The arms to keep, or \code{NULL} for all. A name the results do not
+have is refused (class \code{gr_bad_setting}).}
 
 \item{balance}{What to leave out when the tasks do not all have the same
 seeds: \code{"seeds"} (the default) leaves out the seeds some task lacks,

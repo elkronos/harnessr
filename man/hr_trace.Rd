@@ -21,7 +21,7 @@ hr_trace(
 \arguments{
 \item{run_id}{Optional identifier; generated when omitted.}
 
-\item{meta}{Named list of run-level metadata.}
+\item{meta}{Named list of run-level metadata, each name given once.}
 
 \item{system, owner, run_by, purpose, approved_by}{Who the run is for and who
 ran it: the system it belongs to, the person or team accountable for that
@@ -141,7 +141,8 @@ replay key.}
 \item{\code{attempts}}{How many requests were sent for this one, retries
 included: 0 when a cache or a recording answered it.}
 \item{\code{started_utc}, \code{ended_utc}}{When the request started and ended,
-ISO 8601 in UTC with a trailing \code{Z}.}
+ISO 8601 in UTC with a trailing \code{Z}. A local step has \code{ended_utc}
+alone, the time it was recorded.}
 \item{\code{overflow}, \code{overflow_retry}}{Only on a request the provider
 refused as longer than the model's context window: \code{overflow} holds
 \code{estimate_tokens}, the local count of the prompt,

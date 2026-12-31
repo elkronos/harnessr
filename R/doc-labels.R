@@ -183,6 +183,12 @@
 #' a spreadsheet opens accented text correctly; save it back as "CSV UTF-8".
 #' Leave a decision empty only for an item not yet labelled.
 #'
+#' A sheet a person has begun to fill is never written over by chance: when a
+#' file about to be written exists and holds text in any column a person
+#' fills, or is not a sheet that can be read, the call stops with an error of
+#' class `gr_bad_setting` that names it, and writes nothing. A sheet nobody has
+#' filled is replaced. `overwrite = TRUE` replaces the file whatever it holds.
+#'
 #' @param kind `"qa"`, `"screening"`, `"extraction"`, `"calibration"`,
 #'   `"judge"` or `"pairwise"`; see "Kinds of sheet".
 #' @param items A data frame with one row per item. Its ids come from an
@@ -198,10 +204,13 @@
 #'   least 1, or their ids as a character vector; see "Several reviewers".
 #' @param fields For `kind = "extraction"`, the fields: names, a [gr_fields()]
 #'   schema or a [gr_protocol()]. A schema's descriptions and allowed values
-#'   go into the instructions.
+#'   go into the instructions. A field may not be named like one of the
+#'   sheet's own columns, nor start with `model_`.
 #' @param rubric For `kind = "judge"`: `NULL` for pass or fail, or an
 #'   [hr_rubric()] whose levels and text the sheet uses; see "Judge sheets
 #'   with a rubric".
+#' @param overwrite `TRUE` to replace a sheet that a person has filled in; the
+#'   default stops instead. See "The file".
 #' @return The sheet as a data frame (several reviewers' sheets stacked, with
 #'   their `reviewer` column), invisibly when written; then its `paths`
 #'   attribute holds the files written.
@@ -221,7 +230,7 @@
 gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibration", "judge",
                                     "pairwise"),
                            items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL,
-                           rubric = NULL) {
+                           rubric = NULL, overwrite = FALSE) {
   kind <- match.arg(kind)
   rubric <- label_rubric(rubric, kind)
   if (!isTRUE(blind) && !isFALSE(blind)) {
@@ -239,9 +248,13 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   if (!is.data.frame(items) || !nrow(items)) {
     gr_abort("`items` must be a data frame with one row per item.", class = "gr_bad_setting")
   }
+  items <- whole_columns(items)
   if (!is.null(path) && (!is.character(path) || length(path) != 1L || is.na(path) ||
                          !nzchar(path))) {
     gr_abort("`path` must be one file path, or NULL.", class = "gr_bad_setting")
+  }
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
   spec <- label_spec(kind, fields, blind)
   miss <- setdiff(spec$need, names(items))
@@ -334,6 +347,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   stem <- sub("[.]csv$", "", path, ignore.case = TRUE)
   files <- if (!is.null(rater_ids)) sprintf("%s_%s.csv", stem, rater_ids)
            else if (rv == 1) paste0(stem, ".csv") else sprintf("%s_r%d.csv", stem, seq_len(rv))
+  if (!overwrite) check_unfilled(files, sheet, kind)
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
   writeLines(enc2utf8(label_instructions(kind, spec, blind, rv, files, rubric,
@@ -345,6 +359,42 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
                  if (length(files) == 1L) "sheet" else "sheets"))
   attr(out, "paths") <- c(files, guide)
   invisible(out)
+}
+
+#' Stop when writing a sheet over any of `files` would erase what a person
+#' typed there. `sheet` is the sheet to be written, whose empty columns are the
+#' ones a person fills.
+#'
+#' The sheet on disk may have been written with other settings: other fields,
+#' or several reviewers' decision columns. So any text counts that is not in a
+#' column the package fills itself: the kind's item columns, the design
+#' columns, a `model_` column, one of `own`, or one that `sheet` has filled. A
+#' file that is not a sheet is not replaced either, unless it is empty.
+#' @noRd
+check_unfilled <- function(files, sheet, kind, own = character(0)) {
+  has_text <- function(v) any(!is.na(v) & nzchar(trimws(as.character(v))))
+  filled <- vapply(sheet, has_text, NA)
+  ours <- c("item_id", "reviewer", .gr_label_kinds[[kind]]$context, .gr_label_design,
+            .gr_pairwise_cols, "candidate", "reference", "rubric_id", "rubric_sha256", own)
+  ours <- c(setdiff(ours, names(sheet)[!filled]), names(sheet)[filled])
+  for (f in files[file.exists(files)]) {
+    if (file.size(f) %in% 0) next
+    advice <- "Give another `path`, or set `overwrite = TRUE` to replace the file."
+    old <- tryCatch(suppressWarnings(read_reference_csv(
+      f, na.strings = "", colClasses = "character", check.names = FALSE)), error = function(e) NULL)
+    if (!any(c("item_id", "document") %in% names(old))) {
+      gr_abort(sprintf("'%s' exists and cannot be read as a sheet. %s", f, advice),
+               class = "gr_bad_setting")
+    }
+    typed <- which(vapply(old, has_text, NA) & !names(old) %in% ours &
+                     !(startsWith(names(old), "model_") & !names(old) %in% names(sheet)[!filled]))
+    if (length(typed)) {
+      gr_abort(sprintf(paste("'%s' has been filled in (column `%s`), and writing the sheet again",
+                             "would erase that. %s"), f, names(old)[typed[1]], advice),
+               class = "gr_bad_setting")
+    }
+  }
+  invisible(NULL)
 }
 
 #' Read a filled label sheet
@@ -426,8 +476,8 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   when there are several, the item columns, the decisions and the note,
 #'   then any columns joined from `items`. An item column named like one of
 #'   the sheet's decision or note columns (`answer`, `verdict` and so on,
-#'   often the model's own output) is joined as `model_<name>`, unless the
-#'   sheet already has a column of that name. `answerable` and `correct` are
+#'   often the model's own output), or named `reviewer`, is joined as
+#'   `model_<name>`, unless the sheet already has a column of that name. `answerable` and `correct` are
 #'   logical; `human_decision` and `verdict` are lower case; extraction values
 #'   are text as written. A pairwise result has `preferred` as `"A"`, `"B"`
 #'   or `"tie"` in candidate order and `shown_first`, the candidate shown as
@@ -449,7 +499,9 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #'   `row`, `arm` and `inclusion_prob`) are joined by `item_id`, after any
 #'   joined from `items`. With `rubric`, the `rubric`
 #'   attribute holds it, and with `rubric` or `levels`, the `levels`
-#'   attribute holds the verdicts allowed. [gr_labels_scores()] reads both.
+#'   attribute holds the verdicts allowed. For an extraction sheet, the
+#'   `fields` attribute names its field columns. [gr_labels_scores()] reads
+#'   all three.
 #' @seealso [gr_label_sheet()], [gr_review_sheet()], [gr_labels_scores()],
 #'   [gr_calibrate()], [gr_extract_agreement()], [hr_calibrate_signal()],
 #'   [hr_agreement()]
@@ -469,6 +521,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
 #' write.csv(sheet, path, row.names = FALSE, na = "")
 #'
 #' gr_read_labels(path, "qa", items = qa)
+#' unlink(path)
 gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
                            levels = NULL, assignment = NULL) {
   kinds <- names(.gr_label_kinds)
@@ -480,6 +533,7 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     gr_abort("`items` must be the data frame the sheet was written from, or NULL.",
              class = "gr_bad_setting")
   }
+  if (!is.null(items)) items <- whole_columns(items)
   rubric <- label_rubric(rubric, kind)
   vocab <- label_levels(rubric, levels, kind)
   assigned <- if (!is.null(assignment)) label_assignment(assignment)
@@ -695,7 +749,8 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     # An item column named like a decision is usually the model's own output
     # (its answer, or a judge's verdict), the thing the labels are compared
     # with, so it comes back as model_<name>, as a blind = FALSE sheet names it.
-    own <- c(spec$decisions, "correct", spec$note)
+    # `reviewer` too: it says who graded the row, not where the item is from.
+    own <- c("reviewer", spec$decisions, "correct", spec$note)
     for (col in setdiff(names(items), c("item_id", "id"))) {
       nm <- if (col %in% own) paste0("model_", col) else col
       if (!nm %in% names(out)) out[[nm]] <- items[[col]][at]
@@ -730,14 +785,28 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
   attr(out, "source_rows") <- source_rows
   if (!is.null(rubric)) attr(out, "rubric") <- rubric
   if (!is.null(vocab)) attr(out, "levels") <- vocab
+  # Which columns are fields, and not joined from `items` or `assignment`.
+  if (kind == "extraction") attr(out, "fields") <- spec$fields
   msg <- sprintf("Read %d row(s): %d labelled, %d not yet labelled.", nrow(out),
                  nrow(out) - n_empty, n_empty)
+  # Advice on numbers of labels is about items, and several reviewers give an
+  # item several rows. One they disagree on counts on both sides.
+  n_items <- function(rows) length(unique(out[["item_id"]][rows]))
+  by_item <- function(is_pos, is_neg, words) {
+    n <- c(n_items(is_pos), n_items(is_neg))
+    list(few = min(n) < 50L,
+         text = if (n[1] == sum(is_pos) && n[2] == sum(is_neg)) ""
+                else sprintf(" By item: %d with %s, %d with %s.", n[1], words[1], n[2], words[2]))
+  }
   if (kind == "pairwise") {
     n_a <- sum(out[["preferred"]] %in% "A")
     n_b <- sum(out[["preferred"]] %in% "B")
     n_tie <- sum(out[["preferred"]] %in% "tie")
     msg <- paste0(msg, sprintf(" %d prefer A, %d B, %d tie.", n_a, n_b, n_tie))
-    if (min(n_a, n_b + n_tie) < 50L) {
+    each <- by_item(out[["preferred"]] %in% "A", out[["preferred"]] %in% c("B", "tie"),
+                    c("A", "B or tie"))
+    msg <- paste0(msg, each$text)
+    if (each$few) {
       msg <- paste0(msg, " Validating a judge with positive = \"A\" needs at least 50 A and ",
                     "50 B or tie.")
     }
@@ -746,9 +815,9 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
     n_pass <- sum(out[["verdict"]] %in% "pass")
     n_fail <- sum(out[["verdict"]] %in% "fail")
     msg <- paste0(msg, sprintf(" %d pass, %d fail.", n_pass, n_fail))
-    if (min(n_pass, n_fail) < 50L) {
-      msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
-    }
+    each <- by_item(out[["verdict"]] %in% "pass", out[["verdict"]] %in% "fail", c("pass", "fail"))
+    msg <- paste0(msg, each$text)
+    if (each$few) msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
   } else if (kind == "judge") {
     n_each <- vapply(vocab, function(l) sum(out[["verdict"]] %in% l), integer(1))
     msg <- paste0(msg, " ", paste(sprintf("'%s' %d", vocab, n_each), collapse = ", "), ".")
@@ -756,9 +825,11 @@ gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NUL
       n_pass <- sum(out[["verdict"]] %in% rubric$pass_levels)
       n_fail <- sum(!is.na(out[["verdict"]])) - n_pass
       msg <- paste0(msg, sprintf(" %d in a pass level, %d not.", n_pass, n_fail))
-      if (min(n_pass, n_fail) < 50L) {
-        msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
-      }
+      in_pass <- out[["verdict"]] %in% rubric$pass_levels
+      each <- by_item(in_pass, !is.na(out[["verdict"]]) & !in_pass,
+                      c("a pass level", "another level"))
+      msg <- paste0(msg, each$text)
+      if (each$few) msg <- paste0(msg, " Validating a judge needs at least 50 of each.")
     }
   }
   gr_msg(msg)
@@ -864,6 +935,9 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
                             "answerable", "answer", "quote", "correct", "human_decision",
                             "human_note", "verdict", "preferred", "shown_first",
                             .gr_pairwise_cols, ".sheet", ".row"))
+  # Nor does it take a `model_` column. A sheet already written with such a
+  # field can still be read by naming it in `fields`.
+  if (need_fields) clash <- union(clash, nms[startsWith(nms, "model_")])
   if (length(clash)) {
     gr_abort(sprintf("Field name(s) %s clash with the sheet's own columns.",
                      paste(sprintf("'%s'", clash), collapse = ", ")), class = "gr_bad_setting")
@@ -1031,6 +1105,29 @@ label_column_text <- function(v) {
   if (is.numeric(v) && !is.object(v)) label_text(v) else as.character(v)
 }
 
+#' A 64-bit integer vector, the class data.table, readr and database drivers
+#' return, as ordinary numbers: integers when they fit, as read.csv() gives
+#' them, else doubles, and text when one is past the 15 digits a double keeps.
+#' Anything else is returned as it is. The class stores the bits of its numbers
+#' in a double, so with 'bit64' not loaded as.character() and as.numeric() read
+#' a tiny fraction, and `[` and `[[` drop the class. So a vector is read here
+#' before any of these touch it.
+#' @noRd
+whole_numbers <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  txt <- label_text(v)
+  num <- as.numeric(txt)
+  most <- max(0, abs(num), na.rm = TRUE)
+  if (most >= 1e15) txt else if (most > .Machine$integer.max) num else as.integer(num)
+}
+
+#' A data frame with each 64-bit integer column as whole_numbers() gives it.
+#' @noRd
+whole_columns <- function(df) {
+  for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- whole_numbers(df[[i]])
+  df
+}
+
 #' Read the sheets as text, every column, and stack them, with the file and
 #' spreadsheet row of each row in `.sheet` and `.row`. Sheets without a
 #' `reviewer` column are numbered in the order given when there are several.
@@ -1039,7 +1136,7 @@ label_column_text <- function(v) {
 #' @noRd
 label_read_sheets <- function(path) {
   if (is.data.frame(path)) {
-    d <- as.data.frame(lapply(path, function(v) {
+    d <- as.data.frame(lapply(whole_columns(path), function(v) {
       v <- if (is.factor(v)) as.character(v) else v
       if (is.logical(v)) ifelse(v, "yes", "no") else label_column_text(v)
     }), stringsAsFactors = FALSE, optional = TRUE)

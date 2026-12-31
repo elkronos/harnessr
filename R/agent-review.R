@@ -28,7 +28,9 @@
 #' `"exact_wording"` or `"unstated_behaviour"`. With `apply = "state"`, the
 #' names the interface check found are written into the prompt instead (a
 #' sentence before the closing one), and the tag stays only for names the
-#' model found and the check did not. A model's findings never change a
+#' model found and the check did not. A tag the task already had, such as one
+#' from [ag_mine_tasks()], is taken off when its names are written in, or when
+#' neither the check nor the model finds an unstated name. A model's findings never change a
 #' prompt: they are not checked against the code, so a person reads them.
 #' [hr_findings()] reports tagged tasks apart.
 #'
@@ -62,14 +64,16 @@
 #'   unstated, joined with `"; "`, `model_findings`, the model's items as
 #'   `kind: detail` joined with `"; "`, `""` when the review found nothing,
 #'   and `NA` when there was no review; `review_error`, `NA` or why a review
-#'   is missing, such as a failed call; `tags`, the tags given; `tests_cut`,
+#'   is missing, such as a failed call or a request the secret guard
+#'   (`hr_options(secret_guard = TRUE)`) held back; `tags`, the tags given; `tests_cut`,
 #'   `TRUE` when the model read only part of the hidden tests, `FALSE` when
 #'   it read them all and `NA` when no review was read; and `tests_chars`
 #'   and `tests_chars_sent`, the characters of hidden tests the task has and
 #'   the model was sent, `NA` when nothing was sent), `set`, the set with
 #'   `apply` applied, `spent_usd` (`NA` when the model has no registered
 #'   price, so the cost is not known) and `stopped`, `TRUE` when the cap
-#'   stopped the review early. `decided_by` names what judged the prompts: the rule
+#'   or another limit stopped the review early (`review_error` says which).
+#'   `decided_by` names what judged the prompts: the rule
 #'   `ag_task_interface`, and the model when one was asked.
 #' @seealso [ag_mine_tasks()], [hr_findings()]
 #' @family agent
@@ -111,11 +115,13 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
   if (!whole(max_output)) {
     ag_abort("`max_output` must be a whole number of tokens, 1 or more.", "gr_bad_setting")
   }
-  trace <- if (!is.null(client)) hr_trace(governor = hr_governor(max_cost_usd = max_usd),
+  # No request here is a closing one, so none of the limit is held back for one.
+  trace <- if (!is.null(client)) hr_trace(governor = hr_governor(max_cost_usd = max_usd, reserve_usd = 0),
                                           purpose = "task prompt review")
   rows <- list()
   specs <- set$specs
   stopped <- FALSE
+  not_sent <- "not sent: the cap was reached"
   for (i in seq_along(specs)) {
     s <- specs[[i]]
     found <- if (!is.null(s$source$solution)) ag_task_interface(s, repo) else NULL
@@ -131,11 +137,16 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       if (isTRUE(trace$budget_stop)) {
         stopped <- TRUE
         items <- NULL
-        error <- "not sent: the cap was reached"
+        # Not every refusal is for the cap: the model may not be an allowed one.
+        why <- if (length(trace$refusals)) trace$refusals[[length(trace$refusals)]]$message
+        if (!identical(trace$stop_reason, "cost") && ag_is_string(why)) {
+          not_sent <- paste("not sent:", why)
+        }
+        error <- not_sent
         chars <- c(NA_integer_, NA_integer_)
       }
     } else if (!is.null(client)) {
-      error <- "not sent: the cap was reached"
+      error <- not_sent
     }
     tags <- character(0)
     if (length(items)) {
@@ -151,6 +162,15 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
       } else {
         tags <- c(tags, "unstated_names")
       }
+    }
+    # The tag the task came with goes once its names are stated, or when neither
+    # the check nor a model finds one missing. Without a model it stays: a model
+    # may have found the name it is for.
+    settled <- length(unstated$all) || (!is.null(found) && !is.null(client) && is.na(error))
+    if (identical(apply, "state") && settled && "unstated_names" %in% unlist(s$tags) &&
+        !"unstated_names" %in% tags) {
+      kept <- setdiff(as.character(unlist(s$tags)), "unstated_names")
+      s$tags <- if (length(kept)) kept
     }
     tags <- sort(unique(tags[!is.na(tags)]), method = "radix")
     if (!identical(apply, "none") && length(tags)) s$tags <- sort(unique(c(s$tags, tags)),
@@ -195,7 +215,14 @@ print.ag_task_review <- function(x, ...) {
                   sprintf("%s US dollars spent", format(signif(x$spent_usd, 3)))))
   }
   cat("\n")
-  if (isTRUE(x$stopped)) cat("The cap stopped the model review before every task was read.\n")
+  if (isTRUE(x$stopped)) {
+    why <- sub("^not sent: ", "", grep("^not sent: ", r$review_error, value = TRUE)[1])
+    if (is.na(why) || identical(why, "the cap was reached")) {
+      cat("The cap stopped the model review before every task was read.\n")
+    } else {
+      cat(sprintf("The model review stopped before every task was read: %s\n", why))
+    }
+  }
   failed <- !is.na(r$review_error) & !startsWith(r$review_error, "not sent")
   if (any(failed)) {
     cat(sprintf("%d review call(s) failed, so those tasks were not reviewed. The first: %s\n",
@@ -234,22 +261,24 @@ ag_task_interface <- function(s, repo) {
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
   tar <- file.path(dir, "r.tar")
   ok <- tryCatch({
-    ag_git(c("-C", normalizePath(repo), "archive", "--format=tar", "-o", tar, s$ref %ag||% "HEAD",
+    # From the top, where the solution's paths start.
+    top <- ag_git(c("-C", normalizePath(repo), "rev-parse", "--show-toplevel"))[1]
+    ag_git(c("-C", top, "archive", "--format=tar", "-o", tar, s$ref %ag||% "HEAD",
              "--", "R"))
     # R's own reader: a tar program on Windows takes "C:/" for a remote host.
     # It skips the archive's comment header with a warning.
-    suppressWarnings(utils::untar(tar, exdir = file.path(dir, "w"), tar = "internal"))
+    suppressWarnings(ag_utf8_names(utils::untar(tar, exdir = file.path(dir, "w"), tar = "internal")))
     TRUE
   }, error = function(e) FALSE)
   if (!ok) return(NULL)
   w <- file.path(dir, "w")
   before <- ag_interface_defs(w)
   patch <- file.path(dir, "s.diff")
-  writeBin(charToRaw(enc2utf8(s$source$solution)), patch)
-  # The copy is not a git repository, so git apply works on it as a plain
-  # patch, relative to the folder it runs in.
+  writeBin(charToRaw(ag_enc2utf8(s$source$solution)), patch)
+  # The copy is not a git repository, and git is not to find one above it, so git
+  # apply works on it as a plain patch, relative to the folder it runs in.
   applied <- tryCatch({
-    ag_git(c("-C", w, "apply", patch))
+    ag_git(c("-C", w, "apply", patch), git_dir = ag_no_git_dir(w))
     TRUE
   }, error = function(e) FALSE)
   if (!applied) return(NULL)
@@ -271,7 +300,7 @@ ag_task_interface <- function(s, repo) {
 #' @noRd
 ag_interface_defs <- function(dir) {
   out <- list()
-  for (f in list.files(file.path(dir, "R"), "[.][Rr]$", full.names = TRUE)) {
+  for (f in ag_list_files(file.path(dir, "R"), "[.][Rr]$", full.names = TRUE)) {
     ex <- tryCatch(parse(f, keep.source = FALSE, encoding = "UTF-8"), error = function(e) NULL)
     for (e in ex) {
       if (is.call(e) && as.character(e[[1]])[1] %in% c("<-", "=") && is.name(e[[2]]) &&
@@ -283,8 +312,10 @@ ag_interface_defs <- function(dir) {
   out
 }
 
-#' The functions test code calls, by name or through `::`/`:::`, and the
-#' argument names it passes to each.
+#' The functions test code uses: called by name or through `::`/`:::`, used as
+#' an operator, or named as a value (`sapply(x, f)`), and the argument names it
+#' passes to each. A name the test gives a value or an argument of its own is
+#' its own, unless it is called.
 #' @noRd
 ag_interface_uses <- function(texts) {
   calls <- character(0)
@@ -296,7 +327,8 @@ ag_interface_uses <- function(texts) {
                    error = function(e) NULL)
     if (is.null(pd) || !nrow(pd)) next
     pd <- pd[order(pd$line1, pd$col1), , drop = FALSE]
-    calls <- c(calls, pd$text[pd$token == "SYMBOL_FUNCTION_CALL"])
+    calls <- c(calls, pd$text[pd$token %in% c("SYMBOL_FUNCTION_CALL", "SPECIAL")],
+               ag_interface_values(pd))
     # pkg:::f, used without a call (f <- pkg:::f) or as a value.
     ns <- which(pd$token %in% c("NS_GET", "NS_GET_INT"))
     nxt <- ns + 1L
@@ -314,7 +346,33 @@ ag_interface_uses <- function(texts) {
       if (length(fn)) args[[fn[1]]] <- unique(c(args[[fn[1]]], pd$text[i]))
     }
   }
-  list(calls = unique(calls), args = args)
+  # A name in backticks is the name without them.
+  list(calls = unique(gsub("^`|`$", "", calls)), args = args)
+}
+
+#' The names test code reads as values, from its parse data in the order of the
+#' text: not the fields of a list, nor what the test assigns, loops over or
+#' takes as an argument.
+#' @noRd
+ag_interface_values <- function(pd) {
+  pd <- pd[pd$terminal & pd$token != "COMMENT", , drop = FALSE]
+  n <- nrow(pd)
+  before <- c("", pd$token[-n])
+  after <- c(pd$token[-1L], "")
+  sym <- pd$token == "SYMBOL" & !before %in% c("'$'", "'@'")
+  own <- pd$token == "SYMBOL_FORMALS" |
+    (sym & (after %in% c("LEFT_ASSIGN", "EQ_ASSIGN", "IN") | before == "RIGHT_ASSIGN"))
+  setdiff(pd$text[sym], pd$text[own])
+}
+
+#' Whether a function's name is an operator's (`%in%`).
+#' @noRd
+ag_interface_operator <- function(x) grepl("^%.*%$", x)
+
+#' Functions as text names them: `f()`, and an operator as it is written.
+#' @noRd
+ag_interface_label <- function(x) {
+  if (length(x)) ifelse(ag_interface_operator(x), x, paste0(x, "()"))
 }
 
 #' The names an interface check found that the prompt does not mention.
@@ -323,6 +381,8 @@ ag_interface_unstated <- function(found, prompt) {
   # Named as a whole word: "g" inside "change" does not name g(), and neither
   # does "g.default". Dots with no name after them end a sentence.
   said <- function(x) {
+    # An operator's own signs end its name, with or without a space around it.
+    if (ag_interface_operator(x)) return(grepl(x, prompt, fixed = TRUE))
     esc <- gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
     grepl(paste0("(^|[^A-Za-z0-9._])", esc, "(?![A-Za-z0-9_]|[.]+[A-Za-z0-9_])"), prompt,
           perl = TRUE)
@@ -333,7 +393,7 @@ ag_interface_unstated <- function(found, prompt) {
     a <- Filter(Negate(said), found$args[[fn]])
     if (length(a)) args[[fn]] <- a
   }
-  all <- c(if (length(fns)) paste0(fns, "()"),
+  all <- c(ag_interface_label(fns),
            unlist(lapply(names(args), function(fn) paste0(fn, "(", args[[fn]], " = )"))))
   list(fns = fns, args = args, all = all)
 }
@@ -345,7 +405,7 @@ ag_interface_state <- function(prompt, unstated) {
   q <- function(x) paste0("`", x, "`")
   parts <- c(if (length(unstated$fns)) paste0(
     if (length(unstated$fns) == 1L) "the function " else "the functions ",
-    paste(q(paste0(unstated$fns, "()")), collapse = ", ")),
+    paste(q(ag_interface_label(unstated$fns)), collapse = ", ")),
     vapply(names(unstated$args), function(fn) paste0(
       if (length(unstated$args[[fn]]) == 1L) "the argument " else "the arguments ",
       paste(q(unstated$args[[fn]]), collapse = ", "), " of ", q(paste0(fn, "()"))), ""))
@@ -423,11 +483,18 @@ ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NUL
   chars <- c(fit$total, fit$sent)
   text <- fit$text
   if (fit$sent < fit$total) text <- paste0(text, sprintf(note, fit$sent, fit$total))
-  res <- hr_call(client, list(
+  # A task whose request carries a credential is not sent, and does not end the
+  # others' reviews. The guard's message names the variable, never its value.
+  res <- tryCatch(hr_call(client, list(
     list(role = "system", content = sys),
     list(role = "user", content = paste0(head, text))),
     model = model, schema = schema, schema_name = "review", max_output = max_output,
-    trace = trace, label = paste0("task.review.", s$id))
+    trace = trace, label = paste0("task.review.", s$id)),
+    hr_secret_outbound = function(e) e)
+  if (inherits(res, "hr_secret_outbound")) {
+    return(list(items = NULL, chars = c(fit$total, NA_integer_),
+                error = paste("the call failed:", conditionMessage(res))))
+  }
   if (!isTRUE(res$ok)) {
     return(list(items = NULL, chars = chars,
                 error = paste("the call failed:", res$error %ag||% "no reason given")))
@@ -438,7 +505,7 @@ ag_review_call <- function(client, model, s, found, trace, max_test_tokens = NUL
     # A reply that ran out of `max_output` is cut JSON; say which limit to raise.
     return(list(items = NULL, chars = chars, error = if (identical(res$finish_reason, "length")) {
       sprintf("the reply was cut at `max_output` (%d tokens) and could not be read",
-              as.integer(max_output))
+              as.integer(min(max_output, .Machine$integer.max)))
     } else "the reply was not the list asked for"))
   }
   # An item of another shape is dropped; the rest of the reply still counts.

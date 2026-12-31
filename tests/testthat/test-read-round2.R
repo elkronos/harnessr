@@ -475,7 +475,7 @@ test_that("iterative counts its chunk and query embeddings, and a step a round a
   expect_identical(pf$est_calls, 2L + 3L + 3L + 1L)
   expect_lte(tr$calls, pf$est_calls)
 
-  # A client that brings its own embed function sends nothing to count.
+  # A mock sends nothing to count.
   tr <- hr_trace()
   quiet(gr_read(ch, "What was revenue?", mock_iterative_loop(refuse = 5L),
                 list(reader = "iterative", max_rounds = 3, top_k = 2), trace = tr))
@@ -519,4 +519,92 @@ test_that("a quote that does not carry its value is unverified in gr_verify_evid
     expect_identical(v$verified, c(FALSE, TRUE))
     expect_identical(v$match, c(1, 1))
   }
+})
+
+# ---------------------------------------------------------------------------
+# The calls of a client's own embed function count toward the cap
+# ---------------------------------------------------------------------------
+
+own_embed_client <- function(seen) {
+  hr_backend_client(function(m, p) {
+    seen$chat <- seen$chat + 1L
+    "Revenue in region 7 was 7 million."
+  }, embed = function(texts, params) {
+    seen$embed <- seen$embed + 1L
+    cbind(1, as.numeric(nchar(texts)))
+  })
+}
+
+test_that("the calls of a client's own embed function are counted before a read starts", {
+  local_registries()
+  local_clean_cache()
+  hr_options(cache_embeddings = TRUE, max_calls = 4)
+  seen <- list2env(list(embed = 0L, chat = 0L))
+  cl <- own_embed_client(seen)
+  ch <- many_chunks()
+  q <- "What was revenue in region 7?"
+  # 201 texts at 64 a call is four calls, and one for the answer.
+  expect_error(quiet(gr_read(ch, q, cl, "retrieve")), class = "gr_call_cap",
+               regexp = "5 more requests (4 of them for embeddings;", fixed = TRUE)
+  expect_identical(c(seen$embed, seen$chat), c(0L, 0L))
+  hr_options(max_calls = 5)
+  tr <- hr_trace()
+  a <- quiet(gr_read(ch, q, cl, "retrieve", trace = tr))
+  expect_false(a$partial)
+  expect_identical(preflight_detail(tr)$embed_calls, 4L)
+  expect_identical(c(seen$embed, seen$chat, tr$calls), c(4L, 1L, 5L))
+  # The vectors are kept now, so only the answer is left to ask for.
+  hr_options(max_calls = 1)
+  tr <- hr_trace()
+  a <- quiet(gr_read(ch, q, cl, "retrieve", trace = tr))
+  expect_false(a$partial)
+  expect_identical(preflight_detail(tr)$embed_calls, 0L)
+  expect_identical(c(seen$embed, tr$calls), c(4L, 1L))
+  # Not for a function put in the first one's place, whose calls count again.
+  f <- cl$embed_handler
+  cl$embed_handler <- function(texts, params) f(texts, params)
+  expect_error(quiet(gr_read(ch, q, cl, "retrieve")), class = "gr_call_cap",
+               regexp = "4 of them for embeddings", fixed = TRUE)
+})
+
+test_that("a read that names its embedder is counted by that one", {
+  local_registries()
+  local_clean_cache()
+  hr_options(cache_embeddings = TRUE, max_calls = 1)
+  seen <- list2env(list(embed = 0L, chat = 0L))
+  tr <- hr_trace()
+  a <- quiet(gr_read(many_chunks(), "What was revenue in region 7?", own_embed_client(seen),
+                     list(reader = "retrieve", embedder = "lexical"), trace = tr))
+  expect_false(a$partial)
+  expect_identical(preflight_detail(tr)$embed_calls, 0L)
+  expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
+})
+
+test_that("the count before a read uses the embedder the recipe names", {
+  local_registries()
+  local_clean_cache()
+  hr_options(cache_embeddings = FALSE, max_calls = 1)
+  seen <- fake_openai()
+  cl <- api_embed_client()
+  ch <- many_chunks(20)
+  q <- "What was revenue in region 7?"
+  # Word matching sends no request for embeddings, so one request is enough.
+  tr <- hr_trace()
+  a <- quiet(gr_read(ch, q, cl, gr_read_spec("retrieve", embedder = "lexical"), trace = tr))
+  expect_identical(a$answer, "45.2 million")
+  expect_identical(preflight_detail(tr)$embed_calls, 0L)
+  expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
+  # The recipe's endpoint, where the session's embedder is word matching.
+  hr_options(embedder = "lexical")
+  expect_error(quiet(gr_read(ch, q, cl, gr_read_spec("retrieve", embedder = "api"))),
+               class = "gr_call_cap", regexp = "1 of them for embeddings")
+  expect_identical(c(seen$embed, seen$chat), c(0L, 1L))
+  # An embed function the client carries is not what a recipe naming "api" uses.
+  # Its own calls are counted too, one for each batch of 64 texts.
+  own <- cl
+  own$embed_handler <- function(texts, params) matrix(1, length(texts), 2L)
+  hr_options(embedder = NULL)
+  expect_identical(harnessr:::embed_counter(own)(sprintf("text %d", 1:65)), 2L)
+  expect_type(harnessr:::embed_counter(own, "api"), "closure")
+  expect_null(harnessr:::embed_counter(cl, function(texts, params) NULL))
 })

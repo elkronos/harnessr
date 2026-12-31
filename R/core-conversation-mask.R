@@ -57,7 +57,7 @@ check_mask_settings <- function(condense, trigger, keep, recent, tags, budget) {
   }
   list(condense = condense, trigger = as.numeric(trigger), keep = as.numeric(keep),
        recent = as.integer(recent), tags = .hr_mask_tags[.hr_mask_tags %in% tags],
-       budget = if (is.null(budget)) NULL else as.integer(floor(budget)))
+       budget = if (is.null(budget)) NULL else as.integer(min(floor(budget), .Machine$integer.max)))
 }
 
 #' The title a stub shows for a turn: the one given, or the start of the
@@ -88,6 +88,11 @@ mask_stub <- function(turn, tokens) {
   sprintf("[turn %d omitted: \"%s\" (%d tokens %s). Ask for turn %d by id to see it again.]",
           turn$id, mask_title(turn), as.integer(tokens), from, turn$id)
 }
+
+#' The form of a stub mask_stub() writes, for a replay that undoes it.
+#' @noRd
+.hr_mask_stub_form <- paste0("^\\[turn [0-9]+ omitted: \"[^\"]*\" \\([0-9]+ tokens from [a-z ]+\\)\\. ",
+                             "Ask for turn [0-9]+ by id to see it again\\.\\]$")
 
 #' The turn ids a text names as "turn 7" or "turn #7", or after the plural as
 #' a list ("turns 3 and 7", "turns 3, 5, or 7") or a range ("turns 3 to 7",
@@ -150,7 +155,7 @@ mask_lift <- function(conv, ids, how) {
   if (!length(st$lifted)) return(integer(0))
   conv$turns <- st$turns
   conv$epoch <- st$epoch
-  trace_note(conv$trace, st$note$label, st$note$detail)
+  conversation_note(conv, st$note$label, st$note$detail)
   st$lifted
 }
 
@@ -182,7 +187,7 @@ mask_commit <- function(conv, packed) {
   }
   for (i in seq_along(conv$turns)) conv$turns[[i]]$hold <- NULL
   conv$epoch <- ch$epoch
-  for (n in ch$notes) trace_note(conv$trace, n$label, n$detail)
+  for (n in ch$notes) conversation_note(conv, n$label, n$detail)
   invisible(conv)
 }
 
@@ -342,7 +347,8 @@ hr_unmask <- function(conv, id) {
 #' The position in the history of the turn with id `id`, or an error.
 #' @noRd
 conversation_turn_index <- function(conv, id) {
-  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id)
+  ok <- is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id) &&
+    abs(id) <= .Machine$integer.max
   ids <- vapply(conv$turns, function(t) t$id, integer(1))
   i <- if (ok) match(as.integer(id), ids) else NA_integer_
   if (is.na(i)) {

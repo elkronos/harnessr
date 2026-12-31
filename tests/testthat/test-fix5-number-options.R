@@ -102,7 +102,7 @@ test_that("a reference with numeric clusters and strata keeps its hash", {
                  strata = rep(c(0.5, 200000), 3))
   }
   got <- same_everywhere(function() list(ref()$cluster, ref()$strata, hr_hash(ref())))
-  expect_identical(unname(got[[1L]]), rep(c("1e+05", "0.1", "3"), each = 2))
+  expect_identical(unname(got[[1L]]), rep(c("100000", "0.1", "3"), each = 2))
   bench <- no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL))
   for (o in number_options) {
     now <- withr::with_options(o, no_quiet(hr_benchmark(arm, ref(), runs = 2, client = NULL)))
@@ -283,4 +283,223 @@ test_that("the error about a changed margin names the registered margin in full"
     withr::with_options(o, expect_error(go(0.2), "registered with margin 0.12345678;", fixed = TRUE,
                                         class = "hr_experiment_changed"))
   }
+})
+
+# The value of `f()` in a session with a decimal comma, and the warnings it gave.
+no_comma <- function(f) {
+  said <- character()
+  value <- withr::with_options(list(OutDec = ","), withCallingHandlers(f(), warning = function(w) {
+    said <<- c(said, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  }))
+  list(value = value, warnings = said)
+}
+
+test_that("a count with a comma for thousands gives no warning under a decimal comma", {
+  probe <- structure(list(
+    model = "m", context_window = 200000L, effective_window = 7500L,
+    results = data.frame(length = c(8000L, 16000L), correct = c(TRUE, FALSE)),
+    estimate_usd = 0.125, spent_usd = 0.024, stopped_at = 16000L, stop_reason = "recall",
+    refused_at = NA_integer_, registered_as = NA_character_), class = "hr_window_probe")
+  short <- probe
+  short$effective_window <- NA_integer_
+  short$stop_reason <- "budget"
+  short$refused_at <- 32000L
+  works <- list(
+    function() hr_dialogue_check(n_facts = 5)$items,
+    function() gr_condensation_check(n_facts = 5, n_documents = 1, paragraphs = 10)$items,
+    function() capture.output(print(probe)),
+    function() capture.output(print(short)),
+    function() harnessr:::ag_report_tokens(list(tokens_in = 12000, tokens_cached = 1, tokens_cache_write = 2,
+                                                tokens_out = 3000)))
+  for (i in seq_along(works)) {
+    got <- no_comma(works[[i]])
+    expect_identical(got$warnings, character(), info = i)
+    expect_identical(got$value, works[[i]](), info = i)
+  }
+  expect_match(capture.output(print(probe)), "Spent 0.024 US dollars (estimate 0.125)", fixed = TRUE, all = FALSE)
+})
+
+test_that("an event's detail is the same for a trace and its file, in every session", {
+  tr <- hr_trace()
+  hr_trace_event(tr, "compaction", strategy = "x", tokens_before = 100000, tokens_after = 5)
+  hr_trace_event(tr, "setup", key = "k", value = c(1, 0.25, 10, 1e15, -0), source = "default")
+  hr_trace_event(tr, "setup", key = "k", value = list(100000, "a"), source = "default")
+  f <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, f)
+  got <- same_everywhere(function() list(hr_trace_events(tr)$detail, hr_trace_events(f)$detail))
+  expect_identical(got[[1]], got[[2]])
+  expect_match(got[[1]][1], "tokens_before=100000;", fixed = TRUE)
+  expect_match(got[[1]][2], "value=1,0.25,10,1e+15,0;", fixed = TRUE)
+  expect_match(got[[1]][3], "100000", fixed = TRUE)
+})
+
+test_that("the reports write every number with a point", {
+  tr <- hr_trace()
+  harnessr:::trace_record(tr, "x", list(list(role = "user", content = "Q")),
+                          list(ok = TRUE, text = "a", model = "gpt-4o-mini", elapsed_s = 1.25,
+                               usage = list(input = 300L, output = 10L)))
+  tr$steps[[1]]$elapsed_s <- 1.25
+  hr_trace_event(tr, "setup", key = "k", value = c(1, 0.25, 100000), source = "default")
+  page <- function() {
+    f <- withr::local_tempfile(fileext = ".html")
+    hr_trace_html(tr, f)
+    readLines(f, encoding = "UTF-8")
+  }
+  got <- same_everywhere(page)
+  expect_match(got, "0.25", fixed = TRUE, all = FALSE)
+  expect_match(got, "$0.0000", fixed = TRUE, all = FALSE)
+  expect_identical(no_comma(function() harnessr:::request_table(tr))$value, harnessr:::request_table(tr))
+  chance <- data.frame(chance = c(0.25, NA))
+  expect_identical(no_comma(function() harnessr:::figure_rows_shown(chance))$value$chance, c("0.25", NA))
+})
+
+test_that("the methods paragraph gives settings in full, with a point", {
+  tr <- hr_trace()
+  tr$steps <- list(list(kind = "local", label = "preflight", detail = list(
+    reader = "retrieve", settings = list(min_score = 0.123456789, mmr = 0.5, cuts = c(0.1, 12.25), top_k = 8L))))
+  harnessr:::trace_record(tr, "x", list(list(role = "user", content = "Q")),
+                          list(ok = TRUE, text = "a", model = "m", usage = list(input = 3000L, output = 1000L)))
+  text <- as.character(gr_methods_text(tr))
+  expect_match(text, "min_score = 0.123456789; mmr = 0.5; cuts = 0.1, 12.25; top_k = 8", fixed = TRUE)
+  expect_match(text, "3,000 prompt token(s)", fixed = TRUE)
+  expect_identical(no_comma(function() as.character(gr_methods_text(tr))), list(value = text, warnings = character()))
+  arm <- function(cut) hr_arm("m", function(item, ctx) "a", params = list(cut = cut))
+  bench <- no_quiet(hr_benchmark(hr_sweep(arm, list(cut = c(0.123456789, 0.5)), name = c("a", "b")),
+                                 hr_reference(c("i", "j"), labels = c("a", "b"), cluster = c("i", "j"),
+                                              split = "test"),
+                                 runs = 1, client = NULL))
+  text <- as.character(gr_methods_text(bench))
+  expect_match(text, "'a' (cut = 0.123456789)", fixed = TRUE)
+  expect_identical(no_comma(function() as.character(gr_methods_text(bench)))$value, text)
+})
+
+test_that("a stage's settings and a refused revision's reason have a point", {
+  work <- function() {
+    list(harnessr:::stage_settings(list(bands = c(about = 0.1, over = 0.25)))$bands,
+         harnessr:::figure_guard("The effect was -0.41 in one study.", "The effect was 0.41 in one study.")$reason)
+  }
+  got <- no_comma(work)$value
+  expect_identical(got[[1]], "about=0.10, over=0.25")
+  expect_match(got[[2]], "changed the sign of 0.41", fixed = TRUE)
+})
+
+test_that("a run records its settings in full, with a point", {
+  cfg <- hr_config("automated", budget.max_usd = 2.123456789)
+  got <- same_everywhere(function() {
+    changed <- harnessr:::ag_settings_changed(cfg)
+    list(harnessr:::ag_setup_text(c(0.25, 1234567.8)), harnessr:::ag_setup_text(list(0.25, "a")),
+         changed$value[changed$setting == "budget.max_usd"],
+         harnessr:::format_settings(list(a = 0.123456789, b = c(0.5, 12.25), c = TRUE)))
+  })
+  expect_identical(got[[1]], "0.25,1234567.8")
+  expect_match(got[[2]], "^0.25,a *$")
+  expect_identical(got[[3]], "2.123456789")
+  expect_identical(got[[4]], "a=0.123456789, b=0.5+12.25, c=TRUE")
+})
+
+test_that("the methods paragraph writes very large and very small settings the same in every session", {
+  tr <- hr_trace()
+  tr$steps <- list(list(kind = "local", label = "preflight", detail = list(
+    reader = "retrieve", settings = list(max_tokens = 100000, min_score = 1e-5, cuts = c(0.5, 1e5)))))
+  text <- same_everywhere(function() as.character(gr_methods_text(tr)))
+  expect_match(text, "max_tokens = 1e+05; min_score = 1e-05; cuts = 0.5, 1e+05", fixed = TRUE)
+  arm <- function(cut) hr_arm("m", function(item, ctx) "a", params = list(cut = cut))
+  told <- function(cuts) {
+    ref <- hr_reference(c("i", "j"), labels = c("a", "b"), cluster = c("i", "j"), split = "test")
+    arms <- hr_sweep(arm, list(cut = cuts), name = c("a", "b"))
+    same_everywhere(function() as.character(gr_methods_text(hr_benchmark(arms, ref, runs = 1, client = NULL))))
+  }
+  expect_match(told(c(1e5, 1e-5)), "'a' (cut = 1e+05) and 'b' (cut = 1e-05)", fixed = TRUE)
+  # A column that also holds a vector is text, with its numbers in full.
+  expect_match(told(list(0.123456789, c(1, 2))), "'a' (cut = 0.123456789) and 'b' (cut = c(1, 2))", fixed = TRUE)
+})
+
+test_that("a stage records very large and very small settings the same in every session", {
+  got <- same_everywhere(function() {
+    list(harnessr:::stage_settings(list(max_tokens = 1e5, min_score = 1e-5, bands = c(about = 0.1, over = 0.25))),
+         harnessr:::figure_guard("The change was -100,000 in one study.",
+                                 "The change was 100,000 in one study.")$reason)
+  })
+  expect_identical(got[[1]], list(max_tokens = "1e+05", min_score = "1e-05", bands = "about=0.10, over=0.25"))
+  expect_match(got[[2]], "changed the sign of 1e+05", fixed = TRUE)
+})
+
+test_that("why a moderator was cleared is the same text in every session", {
+  used <- data.frame(study = 1:4, dose = c(0.1, 0.35, 0.2, 0.4), size = c(1, 1e5, 2, 1234567.891))
+  claims <- data.frame(claim = c("a", "b"), moderator = c("dose", "size"), note = NA_character_)
+  claims$.support <- list(1:2, 1:2)
+  claims$.contradict <- list(3:4, 3:4)
+  got <- same_everywhere(function() harnessr:::claims_moderators(claims, used))
+  expect_identical(got$dropped$detail, c(
+    "dose: its values overlap (0.1 to 0.35 supporting, 0.2 to 0.4 contradicting)",
+    "size: its values overlap (1 to 1e+05 supporting, 2 to 1234567.891 contradicting)"))
+  expect_match(got$claims$note[1], "(0.1 to 0.35 supporting", fixed = TRUE)
+})
+
+test_that("the audit report and the flow table are the same in every session", {
+  saved <- function(name) readRDS(test_path("fixtures", "stages", paste0(name, ".rds")))
+  screening <- saved("screening")
+  screening$stopping <- list(target = 0.95, alpha = 0.05)
+  left <- which(is.na(screening$table$duplicate_of %||% rep(NA, nrow(screening$table))))[1]
+  screening$table$decision[left] <- NA
+  screening$table$error[left] <- "not screened: the stopping rule held"
+  synthesis <- saved("synthesis")
+  synthesis$claims$claims$sign_p <- rep(0.0625, nrow(synthesis$claims$claims))
+  flow <- same_everywhere(function() gr_flow(screening))
+  expect_match(flow$note, "(recall target 0.95, alpha 0.05)", fixed = TRUE, all = FALSE)
+  page <- same_everywhere(function() {
+    f <- withr::local_tempfile(fileext = ".html")
+    gr_audit_report(f, screening = screening, synthesis = synthesis, open = FALSE)
+    # This line has the time the report was written.
+    grep("Report written", readLines(f, encoding = "UTF-8"), value = TRUE, invert = TRUE, fixed = TRUE)
+  })
+  expect_match(page, "0.0625", fixed = TRUE, all = FALSE)
+  expect_match(page, "recall target 0.95, alpha 0.05", fixed = TRUE, all = FALSE)
+  expect_identical(same_everywhere(function() harnessr:::format_sign_p(c(0.0625, 1, NA))), c("0.0625", "1", "NA"))
+})
+
+test_that("a calibration's notes and its part of the report are the same in every session", {
+  tab <- data.frame(document = sprintf("d%02d", 1:20), document_id = NA_character_,
+                    decision = rep(c("include", "exclude"), 10), status = "ok",
+                    duplicate_of = NA_character_, error = NA_character_)
+  ref <- data.frame(document = tab$document, sampled_from = "all", human_decision = tab$decision)
+  notes <- same_everywhere(function() {
+    cal <- gr_calibrate(tab, ref, min_positives = 100000)
+    cal$projected <- list(frame_n = 100000, lost = 3, lower = 1, upper = 9)
+    old <- cal
+    old$adequacy <- NULL
+    list(cal$adequacy$note, gr_upgrade_stage(old)$adequacy$note,
+         grep("excluded record", harnessr:::doc_plain_numbers(harnessr:::audit_calibration(cal)), value = TRUE))
+  })
+  expect_match(notes[[1]], "below the 1e+05 this calibration", fixed = TRUE)
+  expect_match(notes[[2]], "below the 1e+05 this calibration", fixed = TRUE)
+  expect_match(notes[[3]], "all 1e+05 excluded record", fixed = TRUE)
+  bound <- same_everywhere(function() {
+    list(gr_screen_sample_size(prevalence = 0.0015, frame_n = 1000)$note,
+         harnessr:::screen_stop_when(0.95, 0.05)(
+           lapply(1:200, function(i) list(duplicate_of = NA_character_, status = "ok", document = paste0("d", i))),
+           stats::setNames(lapply(rep(c("include", "exclude"), c(20, 180)),
+                                  function(d) list(notes = list(decision = d))), paste0("d", 1:200)), 240L))
+  })
+  expect_match(bound[[1]], "about 1.5 eligible records", fixed = TRUE)
+  expect_match(bound[[2]], "recall below 0.95 rejected at p = 0[.][0-9]+, under 0.05")
+})
+
+test_that("the limit that stopped a read is named the same in every session", {
+  ans <- list(notes = list(cost_cap_reached = 0.35), evidence = NULL)
+  got <- same_everywhere(function() {
+    list(harnessr:::partial_reasons(ans), harnessr:::limit_note(ans)$limit, harnessr:::fmt_usd(0.0012))
+  })
+  expect_identical(got, list("stopped at the $0.35 spending limit", "$0.35 spending limit", "0.0012"))
+})
+
+test_that("a refused request names its spending limit the same in every session", {
+  got <- same_everywhere(function() {
+    tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.35))
+    request <- list(model = "m", label = "x", input_tokens = 100000, max_output = 5, worst_usd = 0.5)
+    conditionMessage(harnessr:::governor_check(tr, request))
+  })
+  expect_match(got, "100000 prompt tokens", fixed = TRUE)
+  expect_match(got, "of its $0.35 limit", fixed = TRUE)
 })

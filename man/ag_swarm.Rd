@@ -29,8 +29,7 @@ ag_swarm(
 and from one commit. With a \code{planner}, one \code{\link[=ag_task]{ag_task()}}.}
 
 \item{client}{The client every run uses, or a function of the task that
-returns one. In a worker such a function does not see the variables of
-your workspace: pass values in through a function that makes it.}
+returns one.}
 
 \item{config}{The \code{\link[=hr_config]{hr_config()}} of every run, or a list of them by task
 id. Each needs a dollar cap, and \code{safety.apply_patch} off.}
@@ -106,11 +105,13 @@ over, and what it had spent counts.
 \section{Workers}{
 
 With \code{workers} above 1 each agent runs in a new R session. This session's
-\code{\link[=hr_options]{hr_options()}}, the models the swarm uses, with their prices, and the
-tools and prompt sets its configurations name are sent there. Anything
+\code{\link[=hr_options]{hr_options()}}, a key set with \code{options(harnessr.api_key =)}, the models
+the swarm uses, with their prices, and the tools and prompt sets its
+configurations name are sent there, and so is what your functions name in
+your workspace (see \code{\link[=hr_experiment]{hr_experiment()}}). Anything
 else, such as a verifier or a sandbox of your own, is set up by
-\code{worker_setup}. A worker that lacks something a configuration needs stops
-the swarm before its first run.
+\code{worker_setup}. A worker that lacks something a configuration needs, or the
+key its client needs, stops the swarm before its first run.
 }
 
 \examples{

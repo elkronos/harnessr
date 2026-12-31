@@ -62,7 +62,8 @@ under a fixed name: \code{result.json}, \code{run.json}, \code{checkpoint.rds},
 last, so a run that was killed or interrupted has none: it is audited
 like any other, \code{result.json} is given in \code{unreadable}, its \code{status} and
 \code{denials} are missing, its \code{kind} is \code{"unfinished"} and it is flagged,
-since the audit cannot say how it ended. A folder under the \verb{own-tests/}
+since the audit cannot say how it ended. The same holds for a run that was
+killed after a resume, whose \code{result.json} is from before it. A folder under the \verb{own-tests/}
 or \verb{spill/} of a run folder is never taken for a run folder of its own,
 whatever its files are named.
 

@@ -200,6 +200,12 @@ test_that("an interrupt asks every running agent to stop", {
   expect_message(harnessr:::ag_swarm_halt(dir), "make the same call again")
   expect_true(file.exists(file.path(going, "STOP")))
   expect_false(file.exists(file.path(done, "STOP")))
+  # One that resumed by itself has a result.json from before that.
+  again <- run("again")
+  writeLines('{"status": "error"}', file.path(again, "result.json"))
+  saveRDS(list(segment = 1L), file.path(again, "checkpoint.rds"))
+  suppressMessages(harnessr:::ag_swarm_halt(dir))
+  expect_true(file.exists(file.path(again, "STOP")))
 })
 
 test_that("a worker has this session's options, models, tools and prompt sets", {
@@ -348,4 +354,235 @@ test_that("the files of a patch are read with the old names of moved ones", {
   sb$write("R/new name.R", text)
   expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/new name.R"))
   expect_identical(harnessr:::ag_swarm_files(""), character(0))
+})
+
+test_that("a key set as an option reaches the workers, and a missing key stops the swarm", {
+  local_registries()
+  withr::defer(hr_options(old))
+  old <- hr_options()
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA)
+  withr::local_options(harnessr.api_key = "sk-FAKE123")
+  tasks <- list(a = list(id = "a"))
+  configs <- list(a = small())
+  seen <- NULL
+  setup <- harnessr:::ag_swarm_setup(tasks, configs, tool_client(), "mock-model", NULL,
+                                     function() seen <<- getOption("harnessr.api_key"))
+  # A worker starts without the option.
+  options(harnessr.api_key = NULL)
+  setup()
+  expect_identical(seen, "sk-FAKE123")
+
+  hr_register_model("real-model", context_window = 50000, max_output = 3000, input_usd = 1, output_usd = 1)
+  ready <- function(...) {
+    harnessr:::ag_swarm_ready(tasks, configs, hr_client(model = "real-model", ...), "real-model",
+                              "container")
+  }
+  for (api in c("responses", "messages")) {
+    options(harnessr.api_key = NULL)
+    expect_error(ready(api = api), "No API key", class = "gr_auth_error")
+    expect_no_error(ready(api = api, api_key = "sk-own"))
+    expect_no_error(ready(api = api, headers = c(`x-gateway` = "abc")))
+    options(harnessr.api_key = "sk-FAKE123")
+    expect_no_error(ready(api = api))
+  }
+  # Each API reads its own variable.
+  options(harnessr.api_key = NULL)
+  Sys.setenv(ANTHROPIC_API_KEY = "sk-ant")
+  expect_no_error(ready(api = "messages"))
+  expect_error(ready(), class = "gr_auth_error")
+  # A blank key that was given is no key, and nothing takes its place.
+  Sys.setenv(OPENAI_API_KEY = "sk-other")
+  options(harnessr.api_key = "sk-FAKE123")
+  for (api in c("responses", "messages")) {
+    expect_error(ready(api = api, api_key = ""), "empty `api_key`", class = "gr_auth_error")
+    expect_error(ready(api = api, api_key = " "), "No API key", class = "gr_auth_error")
+    expect_no_error(ready(api = api, api_key = "", headers = c(`x-gateway` = "abc")))
+  }
+})
+
+test_that("a planner whose own limit is below the session's reserve is asked", {
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, reserve_usd = 0.5, reserve_calls = 1000, max_calls = 2000)
+  task <- ag_task(tool_repo(), "Fix f and g.", test = "testthat", id = "both")
+  client <- tool_client(plan = '{"parts": [], "why": "Small."}')
+  dir <- here_dir()
+  dir.create(dir)
+  got <- harnessr:::ag_swarm_divide(list(plan_usd = 0), dir, task, small(), ag_swarm_planner(3), client,
+                                    "mock-model", max_usd = 1.2)
+  expect_identical(names(got$tasks), "both")
+  expect_length(client$calls(), 1L)
+})
+
+test_that("a folder made with another version of a tool is refused, not taken as done", {
+  local_registries()
+  repo <- tool_repo()
+  dir <- here_dir()
+  log <- withr::local_tempfile()
+  run <- function(fn) {
+    ag_tool("score_it", fn, "Scores.")
+    ag_swarm(two_tasks(repo), tool_client(log), small(tools.extra = "score_it"), dir, max_usd = 2,
+             model = "mock-model")
+  }
+  run(function(x = 1) "one")
+  n <- lines_in(log)
+  expect_gt(n, 0L)
+  run(function(x = 1) "one")
+  expect_identical(lines_in(log), n)
+  expect_error(run(function(x = 1) "two"), class = "ag_swarm_changed")
+  expect_identical(lines_in(log), n)
+})
+
+test_that("a refused call leaves the tasks on file as they were", {
+  repo <- tool_repo()
+  dir <- here_dir()
+  tasks <- function(...) {
+    list(ag_task(repo, "Make ADDER add one.", id = "add", ...), ag_task(repo, "Make DOUBLER double.", id = "double"))
+  }
+  go <- function(tasks) ag_swarm(tasks, tool_client(), small(), dir, max_usd = 5, workers = 1, model = "mock-model")
+  s <- go(tasks(protected = "R/b.R"))
+  on_file <- function() readRDS(file.path(dir, "swarm.rds"))$tasks
+  first <- on_file()
+  expect_error(go(c(tasks(), list(ag_task(repo, "More.", id = "more")))), class = "ag_swarm_changed")
+  expect_identical(on_file(), first)
+  got <- ag_swarm_combine(s, test = "true", test_parse = "exit")
+  expect_no_match(paste(got$patch, collapse = "\n"), "x * 2", fixed = TRUE)
+  # A call that is accepted adds its task.
+  expect_identical(go(c(tasks(protected = "R/b.R"), list(ag_task(repo, "More.", id = "more"))))$task,
+                   c("add", "double", "more"))
+  expect_setequal(names(on_file()), c("add", "double", "more"))
+})
+
+test_that("every planner request that was cut off counts toward the budget", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  dir <- here_dir()
+  asked <- 0
+  client <- hr_mock_client(function(m, p) {
+    asked <<- asked + 1
+    stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+  })
+  go <- function() {
+    tryCatch({
+      ag_swarm(ag_task(repo, "Fix f and g.", id = "both"), client, small(), dir, max_usd = 4, workers = 1,
+               model = "mock-model", planner = ag_swarm_planner(3))
+      "ended"
+    }, interrupt = function(e) "cut off", error = conditionMessage)
+  }
+  expect_identical(c(go(), go(), go()), rep("cut off", 3))
+  # Three at up to 1 US dollar each, and one more would leave nothing for a run.
+  for (i in 1:2) expect_match(go(), "leaves too little")
+  expect_identical(asked, 3)
+  expect_equal(readRDS(file.path(dir, "swarm.rds"))$plan_usd, 3)
+})
+
+test_that("a crash while swarm.rds is saved leaves the one before, and a bad one is named", {
+  dir <- here_dir()
+  file <- file.path(dir, "swarm.rds")
+  task <- structure(list(repo = "r", ref = "HEAD", id = "both", hash = "h"), class = "ag_task")
+  local_mocked_bindings(ag_commit_of = function(...) "c1", ag_arm_priced = function(...) NULL,
+                        ag_swarm_plan = function(...) NULL, .package = "harnessr")
+  kept <- harnessr:::ag_swarm_folder(dir, list(task), NULL)
+  divide <- function() {
+    harnessr:::ag_swarm_divide(kept, dir, task, small(), ag_swarm_planner(3),
+                               hr_mock_client("x"), "mock-model", 4)
+  }
+  # The disk fills when half of the file is written.
+  local({
+    local_mocked_bindings(saveRDS = function(object, file, ...) {
+      cat("half", file = file)
+      stop("the disk is full")
+    }, .package = "base")
+    expect_error(divide(), "the disk is full")
+  })
+  expect_identical(readRDS(file), kept)
+  expect_identical(harnessr:::ag_swarm_folder(dir, list(task), NULL), kept)
+  divide()
+  expect_identical(readRDS(file)$whole$id, "both")
+  # A process that was killed in a new folder leaves no swarm, and one can start.
+  left <- setdiff(list.files(dir, all.files = TRUE, no.. = TRUE), "plan")
+  expect_identical(left, "swarm.rds")
+  new <- here_dir()
+  dir.create(new, recursive = TRUE)
+  writeLines("half", file.path(new, ".swarm-1a2b3c.rds"))
+  expect_identical(harnessr:::ag_swarm_folder(new, list(task), NULL)$base, "c1")
+  # A file cut short is named in the error.
+  writeBin(readBin(file, "raw", 60), file)
+  expect_error(harnessr:::ag_swarm_folder(dir, list(task), NULL), "swarm.rds", fixed = TRUE)
+  expect_error(ag_swarm_combine(dir), "swarm.rds", fixed = TRUE)
+})
+
+test_that("a task's configuration given twice to a swarm is refused", {
+  two <- list(t1 = hr_config("automated"), t1 = hr_config("automated", budget.max_usd = 0.5))
+  expect_error(harnessr:::ag_swarm_configs(two, "t1", 100), "more than one", class = "gr_bad_setting")
+})
+
+test_that("a line a crash cut off does not hide what interrupted attempts cost", {
+  dir <- withr::local_tempdir()
+  cost <- function(...) {
+    writeLines(c(...), file.path(dir, "interrupted.jsonl"))
+    harnessr:::ag_swarm_interrupted_usd(dir)
+  }
+  expect_identical(harnessr:::ag_swarm_interrupted_usd(dir), 0)
+  whole <- c('{"arm":"swarm","spent_usd":2}', '{"arm":"swarm","spent_usd":3}')
+  expect_identical(cost(whole), 5)
+  expect_identical(cost(whole[1], '{"arm":"swarm","spe', "", whole[2], '{"arm":"swa'), 5)
+  # One that says it does not know leaves the total unknown.
+  expect_identical(cost(whole, '{"arm":"swarm","spent_usd":null}'), NA_real_)
+})
+
+test_that("each task of a swarm is held at its own dollar cap", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 1, output_usd = 1)
+  repo <- tool_repo()
+  tasks <- list(ag_task(repo, "Make DOUBLER double.", id = "b"), ag_task(repo, "Nothing.", id = "a"))
+  # Each makes two requests at 1 US dollar each, so 2 + 3 of 6 are asked for the second.
+  s <- ag_swarm(tasks, tool_client(usage = c(1000000L, 0L)),
+                list(b = hr_config("automated", budget.max_usd = 5), a = hr_config("automated", budget.max_usd = 3)),
+                here_dir(), max_usd = 6, workers = 1, model = "mock-model")
+  expect_equal(s$spent_usd, c(2, 2))
+  expect_identical(s$status, c("submitted", "submitted"))
+})
+
+test_that("the old name of a moved file is read where git writes it quoted", {
+  repo <- tool_repo()
+  moved <- function(from, to) {
+    paste0("diff --git ", from[1], " ", to[1], "\nsimilarity index 100%\nrename from ", from[2],
+           "\nrename to ", to[2], "\n")
+  }
+  accent <- moved(c('"a/tests/\\303\\251.R"', '"tests/\\303\\251.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(accent), c("R/n.R", "tests/\u00e9.R"))
+  tab <- moved(c('"a/tests/a\\tb.R"', '"tests/a\\tb.R"'), c("b/R/n.R", "R/n.R"))
+  expect_identical(harnessr:::ag_swarm_files(tab), c("R/n.R", "tests/a\tb.R"))
+  expect_error(harnessr:::ag_step_start(accent, ag_task(repo, "Go on.", id = "t"), "two"),
+               "changes a protected file", class = "ag_step_failed")
+  # Added, removed, changed and binary files are listed once each, as before.
+  sb <- ag_sandbox(repo)
+  withr::defer(sb$dispose())
+  sb$remove("R/a.R")
+  sb$write("R/b.R", "g <- 1\n")
+  sb$write("R/new.R", "h <- 1\n")
+  writeBin(as.raw(c(1, 0, 2, 255)), file.path(sb$root, "x.bin"))
+  expect_identical(harnessr:::ag_swarm_files(sb$diff()), c("R/a.R", "R/b.R", "R/new.R", "x.bin"))
+})
+
+test_that("the merged test of a swarm has the longest time limit of its parts and the strictest network", {
+  repo <- tool_repo()
+  for (limits in list(c(60, 900), c(900, 60))) {
+    s <- ag_swarm(two_tasks(repo), tool_client(),
+                  list(add = small(tools.timeout_s = limits[1]), double = small(tools.timeout_s = limits[2])),
+                  here_dir(), max_usd = 3, workers = 1, model = "mock-model")
+    if (limits[1] == 900) {
+      # As a run that was allowed the network would have recorded it.
+      f <- file.path(s$run_dir[1], "config.rds")
+      config <- readRDS(f)
+      config$values[["safety.network"]] <- TRUE
+      saveRDS(config, f)
+    }
+    got <- ag_swarm_combine(s, test = "testthat")
+    expect_identical(got$status, "passed")
+    used <- readRDS(file.path(got$run_dir, "config.rds"))$values
+    expect_equal(used[["tools.timeout_s"]], 900)
+    expect_false(used[["safety.network"]])
+  }
 })

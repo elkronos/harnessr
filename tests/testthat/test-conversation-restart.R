@@ -355,3 +355,36 @@ test_that("requests do not change when no restart is made", {
   }
   expect_identical(a$calls(), b$calls())
 })
+
+test_that("a ledger emptied after a restart says that the restart's items no longer hold", {
+  cl <- restart_echo()
+  conv <- hr_conversation(cl, ledger = TRUE)
+  hr_say(conv, "Use euros.")
+  id <- hr_ledger_add(conv, "Currency is euros.", turns = 1)
+  hr_say(conv, "Revenue?")
+  hr_restart(conv)
+  hr_say(conv, "Costs?")
+  hr_ledger_edit(conv, 1, status = "dropped")
+  hr_say(conv, "Profit?")
+  calls <- cl$calls()
+  # Unchanged since the restart: the restart message alone carries it.
+  expect_identical(sum(grepl("ledger", restart_contents(calls[[3]]), ignore.case = TRUE)), 1L)
+  last <- restart_contents(calls[[4]])
+  expect_match(last[[1]], "Currency is euros.", fixed = TRUE)
+  expect_match(last[[length(last) - 1L]], "ledger is now empty", fixed = TRUE)
+  expect_identical(last[[length(last)]], "Profit?")
+  # The next restart carries no ledger, so nothing more is said of it.
+  hr_restart(conv)
+  hr_say(conv, "And now?")
+  expect_false(any(grepl("ledger", restart_contents(cl$calls()[[5]]), ignore.case = TRUE)))
+})
+
+test_that("an empty ledger adds nothing to a request when no restart carried one", {
+  cl <- restart_echo()
+  conv <- hr_conversation(cl, ledger = TRUE)
+  hr_say(conv, "Use euros.")
+  hr_say(conv, "Revenue?")
+  hr_restart(conv)
+  hr_say(conv, "Costs?")
+  expect_false(any(grepl("ledger", restart_contents(cl$calls()[[3]]), ignore.case = TRUE)))
+})

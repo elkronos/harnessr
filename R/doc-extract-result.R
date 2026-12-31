@@ -401,7 +401,7 @@ print.gr_extraction <- function(x, ...) {
                        "cited, one that does not state the value, or a value that could not ",
                        "be read as its field's type\n"), unver))
   }
-  cnf <- sum(!is.na(tab$conflicts))
+  cnf <- sum(!is.na(tab$conflicts[own]))
   if (cnf) cat(sprintf("  %d document(s) contradicted themselves on at least one field\n", cnf))
   # Counted over distinct documents, as the unverified values are.
   mp <- tab[["model_picks"]]

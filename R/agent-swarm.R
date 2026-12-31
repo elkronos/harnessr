@@ -72,14 +72,20 @@
 #' @param x An `ag_swarm_arm`.
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_arm`, for the `arms` of
-#'   [hr_experiment()]. Its hash covers `config` and `parts`. A function is
-#'   hashed as its code, without the values it captured, and a planner as its
-#'   model and limits.
+#'   [hr_experiment()]. Its hash covers `config` and `parts`. A planner is
+#'   hashed as its model, its limits and the `extra_body` of its client. A
+#'   function that another function made is hashed as its code and the values that code reads (see [hr_arm()]), so
+#'   two made with different values are two arms, and one made again in
+#'   another session is the same arm. Of an environment among those values
+#'   nothing is hashed, and of a function inside a list only its code. A
+#'   function written at top level, or in a package, is hashed as its code
+#'   alone.
 #'
 #'   The record of its runs has the fields of [ag_experiment_runner()] for
 #'   the merged patch, with these totals over everything the arm did:
-#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-#'   counts. It adds `swarm_parts` (how many parts), `swarm_started`,
+#'   `spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+#'   `refusals`, `governor_refusals` and the token counts. It adds
+#'   `swarm_parts` (how many parts), `swarm_started`,
 #'   `swarm_finished` (how many ended `"passed"` or `"submitted"`),
 #'   `swarm_merged` (how many patches went in), `swarm_left_out` (the parts
 #'   that conflicted, joined with `;`), `swarm_longest_s`, `swarm_note`,
@@ -121,10 +127,8 @@ ag_swarm_arm <- function(config, parts) {
     parts <- stats::setNames(lapply(names(parts), function(id) ag_swarm_parts(parts[[id]], id)),
                              names(parts))
   }
-  hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = hr_config_hash(config),
-                       parts = if (inherits(parts, "ag_swarm_planner")) {
-                         ag_swarm_planner_key(parts)
-                       } else parts))
+  hash <- hr_hash(list(kind = "ag_swarm_arm", version = 1L, config = ag_config_key(config),
+                       parts = ag_swarm_parts_key(parts)))
   structure(list(config = config, parts = parts, hash = hash),
             class = c("ag_swarm_arm", "hr_arm"))
 }
@@ -154,7 +158,8 @@ ag_swarm_parts <- function(x, id) {
     ag_abort(paste0(sprintf("The parts of task '%s': ", id), sprintf(...)), "gr_bad_setting")
   }
   if (is.list(x) && is.character(x[["prompt"]])) {
-    bad("give a list of parts, not one part.")
+    bad(paste("give a list of parts, not one part. A part that is named 'prompt' is written as",
+              "prompt = list(prompt = \"...\")."))
   }
   if (!(is.list(x) || is.character(x)) || !length(x)) bad("give at least one.")
   nms <- names(x) %ag||% rep("", length(x))
@@ -172,6 +177,7 @@ ag_swarm_parts <- function(x, id) {
     odd <- setdiff(names(p), c("prompt", "test", "test_parse"))
     if (length(odd)) bad("'%s' has %s, which a part does not take.", nms[i],
                          paste0("`", odd, "`", collapse = ", "))
+    if (anyDuplicated(names(p))) bad("'%s' has a field twice.", nms[i])
     test <- p[["test"]]
     if (!is.null(test) && (!is.character(test) || anyNA(test) || !length(test))) {
       bad("the `test` of '%s' must be \"testthat\" or a command as a character vector.", nms[i])
@@ -180,6 +186,20 @@ ag_swarm_parts <- function(x, id) {
          test_parse = ag_task_test_parse(p[["test_parse"]] %ag||% "testthat"))
   })
   stats::setNames(out, nms)
+}
+
+#' What of `parts` the arm's hash covers. hr_hash() writes the address of an
+#' environment with no name, another one in every session, so a function that
+#' another function made goes in as hr_arm() hashes a function: its code and
+#' the values that code reads. Its `run` takes two arguments, so it is a
+#' function that calls `parts`, which hr_arm() follows. A function of a
+#' package or of the workspace goes in as it is.
+#' @noRd
+ag_swarm_parts_key <- function(parts) {
+  if (inherits(parts, "ag_swarm_planner")) return(ag_swarm_planner_key(parts))
+  if (!is.function(parts) || is.null(environment(parts)) ||
+      nzchar(environmentName(environment(parts)))) return(parts)
+  hr_arm("parts", function(...) parts(...))$hash
 }
 
 #' The parts an arm has for a task. A task the arm has none for is an input
@@ -239,13 +259,13 @@ ag_swarm_run <- function(arm, task, run_dir, once, client, model = NULL, sandbox
   st$started <- Sys.time()
   st$runs <- list()
   st$used <- list(usd = 0, steps = 0, calls = 0, tokens = 0)
-  st$editor <- list(usd = 0, calls = 0, tokens_in = 0, tokens_out = 0)
+  st$editor <- ag_arm_own_spend()
   st$parts <- list()
   st$note <- NA_character_
   st$plan <- NA_character_
   # Every part starts from this commit, whatever `ref` points at later.
   whole <- task
-  whole$ref <- ag_git(c("-C", task$repo, "rev-parse", "--verify", paste0(task$ref, "^{commit}")))
+  whole$ref <- ag_commit_of(task$repo, task$ref)
   hr_watch({
     if (!is.null(planner)) parts <- ag_swarm_plan(st, whole, planner, asker, draw)
     if (is.null(parts)) {
@@ -268,6 +288,18 @@ ag_swarm_whole <- function(st, task, once) {
                     function(config, dir) once(config, dir, task, whole = TRUE), "swarm")
   st$parts <- list(whole = ag_swarm_row(got))
   ag_swarm_record(st, got$rec)
+}
+
+#' `config`, for a test of what several agents changed, with the limits their
+#' own `configs` agree on: the longest time any of them gave its tests, since
+#' the merged test holds theirs all, and the network only when every one had it.
+#' @noRd
+ag_merged_limits <- function(config, configs) {
+  limit <- vapply(configs, function(k) as.numeric(ag_setting(k$values, "tools.timeout_s")), 0)
+  config$values[["tools.timeout_s"]] <- max(limit)
+  open <- vapply(configs, function(k) isTRUE(k$values[["safety.network"]]), NA)
+  if (!all(open)) config$values[["safety.network"]] <- FALSE
+  config
 }
 
 #' The outcome of one part.
@@ -330,6 +362,10 @@ ag_swarm_each <- function(st, task, parts, once) {
 #' @noRd
 ag_swarm_share <- function(st, k) {
   config <- ag_edits_left(st)
+  # The reserve is divided with the caps, so that a share is never all reserve.
+  hold <- function(cap, what) min(ag_config_hold(config, what), config$values[[cap]] %ag||% Inf)
+  config$reserve <- list(usd = hold("budget.max_usd", "usd") / k,
+                         calls = floor(hold("budget.max_calls", "calls") / k))
   short <- character(0)
   for (cap in c("budget.max_usd", "budget.max_steps", "budget.max_calls", "budget.max_tokens",
                 "budget.max_wall_clock_s")) {
@@ -371,9 +407,10 @@ ag_swarm_finish <- function(st, task, client, model, sandbox, args) {
   left$values[["budget.max_wall_clock_s"]] <- max(0.001, left$values[["budget.max_wall_clock_s"]])
   got <- ag_arm_run(st, "merged", left, dir, function(config, dir) {
     res <- ag_merged_run(task, patches, client, config, model, dir, sandbox, args)
+    ag_run_not_cut(res)
     st$left_out <- res$left_out
     list(res = res, rec = ag_runner_record(res, client))
-  }, "swarm")
+  }, "swarm", key = ".merged")  # No part's name starts with a dot.
   for (n in names(st$left_out)) st$parts[[n]]$conflict <- st$left_out[[n]]
   ag_swarm_record(st, got$rec)
 }
@@ -389,7 +426,10 @@ ag_swarm_record <- function(st, rec) {
               "governor_refusals")) {
     if (length(st$runs)) rec[[k]] <- add(k)
   }
-  for (k in c("tokens_in", "tokens_out")) rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  for (k in c("tokens_in", "tokens_out", "tokens_cached", "tokens_cache_write", "tokens_reasoning",
+              "refusals", "governor_refusals")) {
+    rec[[k]] <- (rec[[k]] %ag||% 0) + st$editor[[k]]
+  }
   rec$calls <- st$used$calls
   rec$spent_usd <- st$used$usd
   rec$seconds <- round(as.numeric(difftime(Sys.time(), st$started, units = "secs")), 1)
@@ -399,7 +439,7 @@ ag_swarm_record <- function(st, rec) {
     swarm_parts = length(st$parts),
     swarm_started = sum(vapply(st$parts, function(p) isTRUE(p$calls > 0), NA)),
     swarm_finished = sum(finished),
-    swarm_merged = if (is.null(st$runs[["merged"]])) 0L else {
+    swarm_merged = if (is.null(st$runs[[".merged"]])) 0L else {
       sum(finished & vapply(st$parts, function(p) ag_is_patch(p$patch), NA)) - length(st$left_out)
     },
     swarm_left_out = if (length(st$left_out)) paste(names(st$left_out), collapse = ";") else
@@ -430,6 +470,8 @@ ag_merged_run <- function(task, patches, client, config, model = NULL, run_dir, 
   old_opts <- hr_options(c(hr_config_options(config), list(offline_only = ag_offline_only(pre))))
   on.exit(hr_options(old_opts), add = TRUE)
   run_dir <- ag_run_dir(run_dir)
+  claim <- ag_run_claim(run_dir)
+  on.exit(ag_run_release(claim), add = TRUE)
   meta <- list(run_id = sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                                 basename(tempfile(pattern = ""))),
                task = unclass(task), config_hash = hr_config_hash(config),

@@ -79,7 +79,10 @@ the SHA-256 digest of \code{"harnessr-split"}, the seed and the cluster id
 (as UTF-8, joined by a separator), divided by 16^13. A number that is a
 whole number is written out in full before it is hashed, so a document id
 of 100000 gets the same split whether it is stored as a double or as an
-integer (\code{as.character(100000)} would give \code{"1e+05"}).
+integer (\code{as.character(100000)} would give \code{"1e+05"}). A date or date-time
+is hashed as the text \code{as.character()} gives. For a date-time that text
+follows the time zone, so give it as text when the assignment has to be the
+same on another machine.
 \itemize{
 \item \code{method = "stable"} (the default) cuts [0, 1) into consecutive
 intervals whose widths are \code{props}, in the order \code{props} is given, and a

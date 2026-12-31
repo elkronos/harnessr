@@ -125,3 +125,42 @@ test_that("the hr_cache_sim_check example needs only exported names", {
   expect_equal(attr(chk, "summary")$hit[["requests"]], 2)
   expect_gt(chk$simulated_hit[2], 0)
 })
+
+# `n` requests that share one long prompt, at the times given.
+fix3_sim_at <- function(at) {
+  tr <- hr_trace()
+  msgs <- list(list(role = "system", content = strrep("You fix bugs. ", 600)),
+               list(role = "user", content = "Fix it."))
+  cl <- hr_mock_client("ok")
+  for (i in seq_along(at)) hr_call(cl, msgs, trace = tr)
+  rq <- hr_trace_requests(tr)
+  rq$at_s <- at
+  rq
+}
+
+test_that("a request with no start time is placed between the ones around it", {
+  sim <- function(at) hr_cache_sim(fix3_sim_at(at), fix3_sim_prices, ttl_s = 300)
+  got <- sim(c(1000, NA, 1290))
+  expect_equal(got, sim(c(1000, 1001, 1290)))
+  expect_gt(got$hit_tokens[3], 0)
+  # Before the first known time, several in a row, and never past the next one.
+  expect_equal(sim(c(NA, NA, 50, NA, NA, 51.5, NA))$at_s, c(48, 49, 50, 51, 51.5, 51.5, 52.5))
+  # A time out of order does not pull a request back before the one it follows.
+  expect_equal(sim(c(100, NA, 0))$at_s, c(100, 101, 0))
+  # With no time at all they are a second apart, from zero.
+  expect_equal(sim(rep(NA_real_, 3))$at_s, c(0, 1, 2))
+})
+
+test_that("a request reads only what an earlier one wrote, whatever the order of the rows", {
+  sim <- function(at) hr_cache_sim(fix3_sim_at(at), fix3_sim_prices, ttl_s = 300)
+  got <- sim(c(100, 0))
+  expect_identical(got$at_s, c(100, 0))
+  expect_identical(got$write_tokens > 0, c(FALSE, TRUE))
+  expect_identical(got$hit_tokens > 0, c(TRUE, FALSE))
+  # Further apart than an entry lives, both write.
+  far <- sim(c(1000, 0))
+  expect_identical(far$hit_tokens, c(0, 0))
+  expect_identical(far$step, 1:2)
+  # Rows with one time keep their order.
+  expect_identical(sim(c(5, 5))$hit_tokens > 0, c(FALSE, TRUE))
+})

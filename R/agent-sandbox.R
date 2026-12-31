@@ -147,29 +147,43 @@ ag_with_env <- function(vars, expr) {
   force(expr)
 }
 
+#' A git folder that is not there, for ag_git() on a patch in a folder that is no
+#' repository. git then looks for none. With a repository somewhere above, as when
+#' the temporary folder is in one, `git apply` would pass over the files and say
+#' that all went well.
+#' @noRd
+ag_no_git_dir <- function(dir) file.path(normalizePath(dir, winslash = "/"), "no-repository.git")
+
 #' Run git with arguments, from R, for the sandbox's own bookkeeping (never a
 #' model's command). Returns stdout; an error of class ag_sandbox_error when
-#' git fails.
+#' git fails. The machine's own attributes file is read only with
+#' `machine_attributes = TRUE`, for a patch to the user's checkout, whose line
+#' ends that file may have made.
 #' @noRd
 ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_file = NULL,
-                   index_file = NULL) {
-  git <- Sys.which("git")
+                   index_file = NULL, machine_attributes = FALSE) {
+  git <- ag_find_program("git")
   if (!nzchar(git)) ag_abort("git is not installed; a sandbox needs it.", "ag_sandbox_error")
   # No ignore file of the user's is read either. GIT_CONFIG_GLOBAL below
   # stops the config file, but git still reads its default excludes file
   # ($XDG_CONFIG_HOME/git/ignore, else ~/.config/git/ignore) unless
   # core.excludesFile names another: the null device, so `git add -A` takes
   # a new file whatever that file says, and a command in the workspace that
-  # writes it cannot hide a file from the protected-path check.
+  # writes it cannot hide a file from the protected-path check. The same goes
+  # for the attributes file beside it: a `text` there would take a change of
+  # line ends out of the diff.
   null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
   pre <- c("-c", paste0("core.excludesFile=", null_device),
+           "-c", paste0("core.attributesFile=", null_device),
            if (!is.null(git_dir)) paste0("--git-dir=", git_dir),
            if (!is.null(work_tree)) paste0("--work-tree=", work_tree))
   err <- tempfile("ag-git-err-")
   on.exit(unlink(err, expand = FALSE), add = TRUE)
   # The user's git settings are not read: a hook or a filter there must not
   # run on the sandbox, and the result must not depend on them.
-  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null", GIT_TERMINAL_PROMPT = "0",
+  env <- c(GIT_CONFIG_NOSYSTEM = "1", GIT_CONFIG_GLOBAL = "/dev/null",
+           if (!machine_attributes) c(GIT_ATTR_NOSYSTEM = "1"),
+           GIT_TERMINAL_PROMPT = "0",
            GIT_AUTHOR_NAME = "harnessr", GIT_AUTHOR_EMAIL = "harnessr@localhost",
            GIT_COMMITTER_NAME = "harnessr", GIT_COMMITTER_EMAIL = "harnessr@localhost",
            if (!is.null(index_file)) c(GIT_INDEX_FILE = index_file))
@@ -177,11 +191,11 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   # index, objects and refs. Even git -C then reads the wrong commit. Resolve
   # the arguments before changing the process environment and restore it on
   # both success and error. Keep explicit git_dir and work_tree in pre.
-  argv <- shQuote(c(pre, args))
+  argv <- ag_shell_arg(c(pre, args))
   force(stdout_file)
   force(input)
   out <- ag_without_git_context(ag_with_env(env, suppressWarnings(
-    system2(git, argv, stdout = stdout_file %ag||% TRUE, stderr = err, input = input)
+    ag_run_program(git, argv, stdout = stdout_file %ag||% TRUE, stderr = err, input = input)
   )))
   status <- attr(out, "status") %ag||% 0L
   if (!identical(as.integer(status), 0L)) {
@@ -191,10 +205,20 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
   if (is.null(stdout_file)) out else invisible(NULL)
 }
 
+#' The commit a branch, a tag or `HEAD` names now. Work of several runs asks once
+#' and gives each run the commit, since the name may move between them.
+#' @noRd
+ag_commit_of <- function(repo, ref) {
+  ag_git(c("-C", repo, "rev-parse", "--verify", paste0(ref, "^{commit}")))
+}
+
 #' Prepare the copy sandbox: a workspace from `git archive` at `ref`, and a
 #' base git folder beside it whose one commit is that tree.
 #' @noRd
 sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
+  # A path read back from a run's record has a mark, which R refuses in a C locale.
+  repo <- ag_native_names(repo)
+  dir <- ag_native_names(dir)
   if (!ag_is_string(repo) || !dir.exists(repo)) {
     ag_abort("`repo` must be a folder inside a git repository.", "ag_sandbox_error")
   }
@@ -202,9 +226,19 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   top <- ag_git(c("-C", normalizePath(repo), "rev-parse", "--show-toplevel"))
   commit <- ag_git(c("-C", top, "rev-parse", "--verify", paste0(ref, "^{commit}")))
   dir <- dir %ag||% tempfile("ag-sandbox-")
-  if (dir.exists(dir) && length(list.files(dir, all.files = TRUE, no.. = TRUE))) {
+  if (dir.exists(dir) && length(ag_list_files(dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The sandbox folder '%s' is not empty.", dir), "ag_sandbox_error")
   }
+  # Until this returns there is no sandbox to dispose of, so an error or an
+  # interrupt on the way takes away what was made. A folder that was there
+  # before (it is empty) stays.
+  prepared <- FALSE
+  given <- dir.exists(dir)
+  on.exit(if (!prepared) {
+    for (made in if (given) file.path(dir, c("workspace", "base.git", "base.tar")) else dir) {
+      sandbox_remove(made)
+    }
+  }, add = TRUE)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dir <- normalizePath(dir, winslash = "/")
   ws <- file.path(dir, "workspace")
@@ -213,10 +247,12 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   tar_file <- file.path(dir, "base.tar")
   ag_git(c("-C", top, "archive", "--format=tar", "-o", tar_file, commit))
   # git archive writes the commit id in a pax header, which R's own untar
-  # skips with a warning; the header holds nothing the workspace needs.
-  withCallingHandlers(utils::untar(tar_file, exdir = ws, tar = "internal"),
+  # skips with a warning; the header holds nothing the workspace needs. A
+  # path too long for a plain entry has one of its own, which untar reads,
+  # with a warning too.
+  withCallingHandlers(ag_utf8_names(utils::untar(tar_file, exdir = ws, tar = "internal")),
                       warning = function(w) {
-                        if (grepl("pax global", conditionMessage(w), fixed = TRUE)) {
+                        if (grepl("pax (global|extended)", conditionMessage(w))) {
                           invokeRestart("muffleWarning")
                         }
                       })
@@ -235,10 +271,13 @@ sandbox_copy_prepare <- function(repo, ref = "HEAD", dir = NULL) {
   # tracks although an ignore rule covers it is in the base too, and a
   # change to it shows in the diff.
   ag_git(c("add", "-A", "-f"), git_dir = base, work_tree = ws)
-  ag_git(c("commit", "--quiet", "--no-verify", "-m", paste("base", commit)),
+  # The commit may have no files.
+  ag_git(c("commit", "--quiet", "--no-verify", "--allow-empty", "-m", paste("base", commit)),
          git_dir = base, work_tree = ws)
   sandbox_warn_altered(top, commit, base)
-  list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prep <- list(dir = dir, root = normalizePath(ws, winslash = "/"), base_dir = base, base = commit)
+  prepared <- TRUE
+  prep
 }
 
 #' Warn when `git archive` left files of the commit out of the workspace
@@ -362,19 +401,21 @@ sandbox_object <- function(prep, kind, isolates, runner) {
     p <- sb$path(path)
     dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
     # Written beside the file, then renamed over it: a reader never sees half.
-    tmp <- tempfile(".ag-write-", tmpdir = dirname(p))
+    tmp <- ag_temp_path(".ag-write-", dir = dirname(p))
     con <- file(tmp, open = "wb")
-    # A raw vector is written as it is: a file in another encoding.
-    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
-    close(con)
     # The new file takes the mode of the one it replaces, so an executable
-    # script stays one. A link has the mode of what it leads to.
+    # script stays one. A link has the mode of what it leads to. Set while the
+    # file is empty, so the text of a private file is never in a readable one.
     link <- ag_readlink(p)
     if (file.exists(p) && (is.na(link) || !nzchar(link))) {
       Sys.chmod(tmp, file.mode(p), use_umask = FALSE)
     }
+    # A raw vector is written as it is: a file in another encoding.
+    writeBin(if (is.raw(text)) text else charToRaw(ag_enc2utf8(text)), con)
+    close(con)
     if (!file.rename(tmp, p)) {
-      unlink(tmp, expand = FALSE)
+      # By force: Windows removes no read-only file without it.
+      unlink(tmp, force = TRUE, expand = FALSE)
       ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
     }
     sb$mark(sb$rel(p))
@@ -475,7 +516,7 @@ sandbox_files <- function(root, aliases = FALSE) {
     rel <- todo[[1L]]
     todo <- todo[-1L]
     here <- if (nzchar(rel)) file.path(root, rel) else root
-    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- ag_list_files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
     names <- names[names != ".git"]
     if (!length(names)) next
     full <- file.path(here, names)
@@ -524,12 +565,12 @@ sandbox_files <- function(root, aliases = FALSE) {
 #' @noRd
 sandbox_special <- function(root) {
   if (identical(.Platform$OS.type, "windows")) return(character(0))
-  find <- Sys.which("find")
+  find <- ag_find_program("find")
   if (!nzchar(find)) return(NULL)
   f <- tempfile("ag-find-")
   on.exit(unlink(f, expand = FALSE), add = TRUE)
   status <- suppressWarnings(tryCatch(
-    system2(find, c(shQuote(root), "-name", ".git", "-prune", "-o", "!", "-type", "f",
+    ag_run_program(find, c(ag_shell_arg(root), "-name", ".git", "-prune", "-o", "!", "-type", "f",
                     "!", "-type", "d", "!", "-type", "l", "-print0"),
             stdout = f, stderr = FALSE),
     error = function(e) 127L))
@@ -542,7 +583,7 @@ sandbox_special <- function(root) {
   hits <- vapply(seq_along(ends), function(i) {
     if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
   }, character(1))
-  Encoding(hits) <- "UTF-8"
+  if (!ag_c_locale()) Encoding(hits) <- "UTF-8"
   pre <- paste0(sub("/+$", "", root), "/")
   hits <- hits[startsWith(hits, pre)]
   substring(hits, nchar(pre) + 1L)
@@ -557,7 +598,7 @@ sandbox_is_file <- function(p) {
   if (!file.exists(p) || dir.exists(p)) return(FALSE)
   if (identical(.Platform$OS.type, "windows")) return(TRUE)
   status <- suppressWarnings(tryCatch(
-    system2("test", c("-f", shQuote(p)), stdout = FALSE, stderr = FALSE),
+    ag_run_program("test", c("-f", ag_shell_arg(p)), stdout = FALSE, stderr = FALSE),
     error = function(e) 127L))
   # Where `test` cannot be run, only a file with bytes in it counts.
   if (identical(as.integer(status), 127L)) return(isTRUE(file.size(p) > 0))
@@ -584,13 +625,13 @@ ag_readlink <- function(paths, windows = .Platform$OS.type == "windows") {
   folders <- unique(dirname(paths))
   real_folder <- vapply(folders, resolve, character(1), USE.NAMES = FALSE)
   listed <- lapply(folders, function(d) {
-    tolower(list.files(d, all.files = TRUE, no.. = TRUE, include.dirs = TRUE))
+    tolower(ag_list_files(d, all.files = TRUE, no.. = TRUE, include.dirs = TRUE))
   })
   at <- match(dirname(paths), folders)
   vapply(seq_along(paths), function(i) {
     real <- if (file.exists(paths[i])) resolve(paths[i]) else NA_character_
     if (!is.na(real) && dir.exists(paths[i])) {
-      if (!length(list.files(paths[i], all.files = TRUE))) real <- NA_character_
+      if (!length(ag_list_files(paths[i], all.files = TRUE))) real <- NA_character_
     } else if (!is.na(real) && !isTRUE(file.size(paths[i]) > 0)) {
       opens <- tryCatch({
         readBin(paths[i], "raw", 1L)
@@ -621,10 +662,10 @@ ag_unlink <- function(paths, aside = tempdir(), windows = .Platform$OS.type == "
   unlink(paths[!is_link], expand = FALSE)
   for (p in paths[is_link]) {
     if (suppressWarnings(file.remove(p))) next
-    held <- tempfile("ag-link-", tmpdir = aside)
+    held <- ag_temp_path("ag-link-", dir = aside)
     if (suppressWarnings(file.rename(p, held))) {
       held <- shQuote(chartr("/", "\\", held), type = "cmd")
-      suppressWarnings(system2("cmd", c("/c", "rmdir", held), stdout = FALSE, stderr = FALSE))
+      suppressWarnings(ag_run_program("cmd", c("/c", "rmdir", held), stdout = FALSE, stderr = FALSE))
     }
   }
   invisible(NULL)
@@ -641,8 +682,9 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
     ag_abort("A path must be one non-empty string, relative to the root, such as \"R/a.R\".",
              "ag_path_escape")
   }
-  path <- gsub("\\\\", "/", path)
-  for (a in aliases) {
+  # With the same mark on both, or a C locale takes one name for two.
+  path <- gsub("\\\\", "/", ag_shown_names(path))
+  for (a in ag_shown_names(aliases)) {
     a <- sub("/+$", "", gsub("\\\\", "/", a))
     if (nzchar(a) && (identical(path, a) || startsWith(path, paste0(a, "/")))) {
       path <- sub("^/+", "", substring(path, nchar(a) + 1L))
@@ -671,7 +713,9 @@ ag_sandbox_path <- function(root, path, aliases = character(0)) {
   # Each existing step must resolve inside the root, so a link cannot lead out.
   # A link that leads nowhere is refused too: a write through it would make
   # its target, wherever that is.
+  # The file system knows a name by its bytes; the messages show it as text.
   cur <- root
+  parts <- ag_native_names(parts)
   for (p in parts) {
     cur <- file.path(cur, p)
     link <- ag_readlink(cur)
@@ -753,7 +797,7 @@ sandbox_nested_git <- function(root) {
     rel <- todo[[1L]]
     todo <- todo[-1L]
     here <- if (nzchar(rel)) file.path(root, rel) else root
-    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- ag_list_files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
     if (!length(names)) next
     if (".git" %in% names && nzchar(rel)) hits <- c(hits, paste0(rel, "/.git"))
     names <- names[names != ".git"]
@@ -770,7 +814,7 @@ sandbox_nested_git <- function(root) {
 #' root) set aside, beside the workspace, and put back after.
 #' @noRd
 sandbox_without_git <- function(sb, nested, code) {
-  hold <- tempfile("ag-nested-git-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  hold <- ag_temp_path("ag-nested-git-", dir = sb$dir %ag||% dirname(sb$root))
   dir.create(hold)
   from <- file.path(sb$root, nested)
   to <- file.path(hold, as.character(seq_along(nested)))
@@ -794,9 +838,9 @@ sandbox_without_git <- function(sb, nested, code) {
 #' commit) that the base commit does not hold that way.
 #' @noRd
 sandbox_new_gitlinks <- function(sb) {
-  out <- ag_git_z(c("-C", sb$root, "diff", "--cached", "--raw", "-z", "--no-renames",
-                    "--no-abbrev", "HEAD"),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  out <- sandbox_git_z(c("-C", sb$root, "diff", "--cached", "--raw", "-z", "--no-renames",
+                         "--no-abbrev", "HEAD"),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   odd <- seq_along(out) %% 2L == 1L
   meta <- out[odd]
   path <- out[!odd]
@@ -870,28 +914,34 @@ sandbox_unreadable <- function(sb) {
   files[(is.na(link) | !nzchar(link)) & file.access(full, 4L) != 0L]
 }
 
-#' The workspace's folders this user may not list or enter. `git add` only
-#' warns of one and leaves it out, so the change reads as whole without it. One
-#' an ignore rule covers counts too: code can read a file in it by name, and
-#' nothing could say so.
+#' The workspace's folders this user may not list or enter, among `dirs`.
+#' `git add` only warns of one and leaves it out, so the change reads as whole
+#' without it. One an ignore rule covers counts too: code can read a file in it
+#' by name, and nothing could say so.
 #' @noRd
-sandbox_closed_dirs <- function(sb) {
+sandbox_closed_dirs <- function(sb, dirs = sandbox_dirs(sb)) {
+  dirs[file.access(file.path(sb$root, dirs), 5L) != 0L]
+}
+
+#' The workspace's folders, relative to its root, without `.git`.
+#' @noRd
+sandbox_dirs <- function(sb) {
   # Folder by folder, never into a link: what it leads to is not the run's.
-  shut <- character(0)
+  found <- character(0)
   todo <- ""
   while (length(todo)) {
     here <- if (nzchar(todo[1L])) file.path(sb$root, todo[1L]) else sb$root
-    names <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- ag_list_files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
     names <- names[names != ".git"]
     full <- file.path(here, names)
     link <- ag_readlink(full)
     dir <- dir.exists(full) & (is.na(link) | !nzchar(link))
     sub <- if (nzchar(todo[1L])) paste0(todo[1L], "/", names[dir]) else names[dir]
     if (!any(dir)) sub <- character(0)
-    shut <- c(shut, sub[file.access(full[dir], 5L) != 0L])
+    found <- c(found, sub)
     todo <- c(todo[-1L], sub)
   }
-  shut
+  found
 }
 
 #' Take the files this user may not read out of the workspace, so the rest of
@@ -904,7 +954,7 @@ sandbox_drop_unreadable <- function(sb) {
   ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
            "--ignore-unmatch", "--", closed), git_dir = sb$base_dir, work_tree = sb$root)
   ag_unlink(file.path(sb$root, closed), aside = dirname(sb$root))
-  based <- ag_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
+  based <- sandbox_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
   kept <- intersect(closed, based)
   if (length(kept)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
@@ -922,14 +972,14 @@ sandbox_drop_unreadable <- function(sb) {
 #' read then, and the result is empty with the attribute `flood`.
 #' @noRd
 sandbox_ignored_text <- function(sb) {
-  cand <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                     "--exclude-per-directory=.gitignore"),
-                   git_dir = sb$base_dir, work_tree = sb$root)
+  cand <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                          "--exclude-per-directory=.gitignore"),
+                        git_dir = sb$base_dir, work_tree = sb$root)
   cand <- cand[nzchar(cand) & !endsWith(cand, "/")]
   if (!length(cand)) return(character(0))
-  left <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                     paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
-                   git_dir = sb$base_dir, work_tree = sb$root)
+  left <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                          paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                        git_dir = sb$base_dir, work_tree = sb$root)
   cand <- setdiff(cand, left)
   full <- file.path(sb$root, cand)
   link <- ag_readlink(full)
@@ -940,22 +990,22 @@ sandbox_ignored_text <- function(sb) {
                      warning = function(w) as.raw(0L))
     !any(head == as.raw(0L))
   }, logical(1), USE.NAMES = FALSE)
-  sort(cand[text], method = "radix")
+  audit_sort(cand[text])
 }
 
 #' The new files in the index that a `.gitignore` covers: those
 #' sandbox_add_ignored() put there, so the diff holds them.
 #' @noRd
 sandbox_ignored_included <- function(sb) {
-  inc <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--cached", "--ignored",
-                    "--exclude-per-directory=.gitignore"),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  inc <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--cached", "--ignored",
+                         "--exclude-per-directory=.gitignore"),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   inc <- inc[nzchar(inc)]
   if (!length(inc)) return(character(0))
-  added <- ag_git_z(c("-C", sb$root, "diff", "--cached", "-z", "--name-only", "--no-renames",
-                      "--diff-filter=A", "HEAD"),
-                    git_dir = sb$base_dir, work_tree = sb$root)
-  sort(intersect(inc, added), method = "radix")
+  added <- sandbox_git_z(c("-C", sb$root, "diff", "--cached", "-z", "--name-only", "--no-renames",
+                           "--diff-filter=A", "HEAD"),
+                         git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(intersect(inc, added))
 }
 
 #' With `sb$ignored_into_diff` (a list of `max_files` and `max_bytes`, set
@@ -999,6 +1049,11 @@ ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
   out
 }
 
+#' ag_git_z() for names the sandbox opens, removes or compares with those it
+#' lists: as the file system has them (ag_native_names()).
+#' @noRd
+sandbox_git_z <- function(...) ag_native_names(ag_git_z(...))
+
 #' Files in the workspace that are not in the base commit and that an ignore
 #' rule keeps out of `git add -A`, so out of sandbox_diff(): by default those
 #' a `.gitignore` in the workspace covers, whether the repository's own or
@@ -1009,18 +1064,18 @@ ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
 #' @noRd
 sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
   if (!is.null(paths)) {
-    paths <- sub("/+$", "", paths[nzchar(paths)])
+    paths <- sub("/+$", "", ag_native_names(paths[nzchar(paths)]))
     if (!length(paths)) return(character(0))
   }
   # The index must hold what `git add -A` takes, or a new file that is not
   # ignored would be listed here as well.
   sandbox_add_all(sb)
-  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
-                    "--exclude-per-directory=.gitignore",
-                    if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
-                    if (length(paths)) c("--", paths)),
-                  git_dir = sb$base_dir, work_tree = sb$root)
-  sort(out[nzchar(out)], method = "radix")
+  out <- sandbox_git_z(c("-C", sb$root, "--literal-pathspecs", "ls-files", "-z", "--others", "--ignored",
+                         "--exclude-per-directory=.gitignore",
+                         if (isTRUE(leftovers)) paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude")),
+                         if (length(paths)) c("--", paths)),
+                       git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(out[nzchar(out)])
 }
 
 #' Every new file the last diff() left out: those a `.gitignore` in the
@@ -1030,11 +1085,11 @@ sandbox_ignored <- function(sb, paths = NULL, leftovers = FALSE) {
 #' leaves out.
 #' @noRd
 sandbox_left_out <- function(sb, harness = FALSE) {
-  out <- ag_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
-                    if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
-                    paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
-                  git_dir = sb$base_dir, work_tree = sb$root)
-  sort(out[nzchar(out)], method = "radix")
+  out <- sandbox_git_z(c("-C", sb$root, "ls-files", "-z", "--others", "--ignored",
+                         if (!isTRUE(harness)) "--exclude-per-directory=.gitignore",
+                         paste0("--exclude-from=", file.path(sb$base_dir, "info", "exclude"))),
+                       git_dir = sb$base_dir, work_tree = sb$root)
+  audit_sort(out[nzchar(out)])
 }
 
 #' Is there a link at each of `paths`?
@@ -1053,6 +1108,37 @@ open_folder <- function(path) {
   file.access(path, 7L) == 0L
 }
 
+#' Open the workspace's folders that code closed to this user, each before
+#' what is in it. A link is not followed, and a folder named in `except`
+#' stays as it is, with all beneath it.
+#' @noRd
+sandbox_open_dirs <- function(root, except = character(0)) {
+  todo <- ""
+  while (length(todo)) {
+    rel <- todo[[1L]]
+    todo <- todo[-1L]
+    here <- if (nzchar(rel)) file.path(root, rel) else root
+    if (rel %in% except || !open_folder(here)) next
+    names <- ag_list_files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE)
+    names <- names[names != ".git"]
+    names <- names[dir.exists(file.path(here, names))]
+    if (length(names)) todo <- c(if (nzchar(rel)) paste0(rel, "/", names) else names, todo)
+  }
+  invisible(NULL)
+}
+
+#' Open the folders on the way to `path` (relative to `root`), as far as they
+#' are real folders.
+#' @noRd
+sandbox_open_way <- function(root, path) {
+  here <- root
+  for (step in strsplit(ag_native_names(path), "/", fixed = TRUE)[[1L]]) {
+    if (!open_folder(here)) break
+    here <- file.path(here, step)
+  }
+  invisible(NULL)
+}
+
 #' Remove the folder `dir` and all in it, closed folders included. Not
 #' unlink(force = TRUE), which gives everybody full rights on what a link in
 #' the folder leads to, anywhere on the machine. Folders are opened one by one,
@@ -1069,7 +1155,7 @@ sandbox_remove <- function(dir, windows = .Platform$OS.type == "windows") {
     here <- todo[1L]
     todo <- todo[-1L]
     if (!open_folder(here)) next
-    full <- list.files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE, full.names = TRUE)
+    full <- ag_list_files(here, all.files = TRUE, no.. = TRUE, include.dirs = TRUE, full.names = TRUE)
     full <- full[dir.exists(full)]
     if (length(full)) todo <- c(full[!is_link(full)], todo)
   }
@@ -1102,7 +1188,7 @@ sandbox_clear_way <- function(root, path, hold) {
     if (link || file.exists(p)) {
       # A folder is written to when it moves, so it is opened first.
       if (!link) open_folder(p)
-      if (!suppressWarnings(file.rename(p, tempfile("left-", tmpdir = hold)))) return(FALSE)
+      if (!suppressWarnings(file.rename(p, ag_temp_path("left-", dir = hold)))) return(FALSE)
     }
     if (k < length(steps) && !dir.create(p, showWarnings = FALSE)) return(FALSE)
   }
@@ -1114,7 +1200,7 @@ sandbox_clear_way <- function(root, path, hold) {
 #' @noRd
 sandbox_without <- function(sb, paths, code) {
   if (!length(paths)) return(force(code))
-  hold <- tempfile("ag-aside-", tmpdir = sb$dir %ag||% dirname(sb$root))
+  hold <- ag_temp_path("ag-aside-", dir = sb$dir %ag||% dirname(sb$root))
   dir.create(hold)
   from <- file.path(sb$root, paths)
   to <- file.path(hold, as.character(seq_along(paths)))
@@ -1152,13 +1238,14 @@ sandbox_without <- function(sb, paths, code) {
 #' @noRd
 sandbox_changed <- function(sb, paths, leftovers = FALSE) {
   none <- data.frame(status = character(0), path = character(0), stringsAsFactors = FALSE)
-  paths <- sub("/+$", "", paths[nzchar(paths)])
+  # One form for all: a pattern cannot be matched on names of both kinds.
+  paths <- sub("/+$", "", ag_native_names(paths[nzchar(paths)]))
   if (!length(paths)) return(none)
   sandbox_add_all(sb)
   # -z gives status and path as separate fields, the path as it is on disk.
-  out <- ag_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
-                    "--name-status", "--no-renames", "HEAD", "--", paths),
-                  git_dir = sb$base_dir, work_tree = sb$root)
+  out <- sandbox_git_z(c("-C", sb$root, "--literal-pathspecs", "diff", "--cached", "-z",
+                         "--name-status", "--no-renames", "HEAD", "--", paths),
+                       git_dir = sb$base_dir, work_tree = sb$root)
   odd <- seq_along(out) %% 2L == 1L
   status <- substr(out[odd], 1L, 1L)
   path <- out[!odd]
@@ -1184,7 +1271,13 @@ sandbox_restore <- function(sb, changes) {
   if (length(added)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", added),
            git_dir = sb$base_dir, work_tree = sb$root)
-    ag_unlink(file.path(sb$root, added), aside = dirname(sb$root))
+    # git names an ignored folder that is a repository of its own, with a
+    # slash at the end, and not the files in it: the folder goes whole.
+    folder <- endsWith(added, "/")
+    ag_unlink(file.path(sb$root, added[!folder]), aside = dirname(sb$root))
+    for (d in file.path(sb$root, sub("/+$", "", added[folder]))) {
+      if (!is_link(d)) sandbox_remove(d)
+    }
   }
   if (length(kept)) {
     ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
@@ -1240,8 +1333,9 @@ sandbox_reset <- function(sb, patch = "") {
 #'
 #' On this machine a small perl wrapper starts the command in a process group
 #' of its own and keeps the time itself: at the limit it kills the whole
-#' group and exits 124, which the core reads as a timeout, and when the
-#' command ends it kills what the command left running in the background.
+#' group, exits 124 and leaves a file that says so, since a command may exit
+#' with 124 itself, and when the command ends it kills what the command left
+#' running in the background.
 #' R's own timeout, a few seconds later, is the backstop; the group's id is
 #' written to a file so R can kill the group then too.
 #' @noRd
@@ -1251,12 +1345,16 @@ sandbox_run_local <- function(root) {
     if (!is.character(argv) || !length(argv) || anyNA(argv)) {
       ag_abort("A command must be a character vector.", "gr_bad_setting")
     }
-    perl <- Sys.which("perl")
+    perl <- ag_find_program("perl")
     pidfile <- tempfile("ag-pgid-")
-    on.exit(unlink(pidfile, expand = FALSE), add = TRUE)
+    timefile <- paste0(pidfile, "-time")
+    on.exit(unlink(c(pidfile, timefile), expand = FALSE), add = TRUE)
     grouped <- nzchar(perl) && .Platform$OS.type == "unix"
     if (grouped) {
       argv <- c(perl, "-e", .ag_group_wrapper, pidfile, as.character(ceiling(timeout)), argv)
+      # On the way out, so it is done after an interrupt too, and before the
+      # file with the group's id goes.
+      on.exit(sandbox_kill_group(pidfile, perl), add = TRUE, after = FALSE)
     }
     old <- hr_options(list(command_temp_home = TRUE))
     on.exit(hr_options(old), add = TRUE)
@@ -1266,16 +1364,34 @@ sandbox_run_local <- function(root) {
     res <- if (is.null(hr_options("command_env_keep"))) {
       ag_without_git_context(step(list(), list())$check)
     } else step(list(), list())$check
-    if (grouped && file.exists(pidfile)) {
-      pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
-      # tools::pskill() takes no group; the kill program does, as -pgid.
-      if (!is.na(pgid) && pgid > 1L && nzchar(Sys.which("kill"))) {
-        suppressWarnings(system2("kill", c("-KILL", "--", paste0("-", pgid)),
-                                 stdout = FALSE, stderr = FALSE))
-      }
-    }
-    res
+    if (file.exists(timefile)) sandbox_timed_out(res, parse) else res
   }
+}
+
+#' A command's result as core gives it for a program stopped at its limit: the
+#' core's own limit is later than the wrapper's, so it read an ordinary exit.
+#' @noRd
+sandbox_timed_out <- function(res, parse) {
+  res$status <- "timeout"
+  res$degradation <- "command_timeout"
+  res["counts"] <- list(NULL)
+  res$fingerprint <- hr_hash(if (identical(parse, "testthat")) list("timeout", NULL, res$failures$test)
+                             else list("timeout", res$exit))
+  res
+}
+
+#' Kill what is left of the process group whose id is in `pidfile`. By perl,
+#' as tools::pskill() takes no group, and the shell's own `kill`, which runs
+#' in place of the program of that name, does not take `--` in every shell.
+#' @noRd
+sandbox_kill_group <- function(pidfile, perl) {
+  if (!file.exists(pidfile)) return(invisible(NULL))
+  pgid <- suppressWarnings(as.integer(readLines(pidfile, warn = FALSE)[1]))
+  if (!is.na(pgid) && pgid > 1L) {
+    suppressWarnings(ag_run_program(perl, c("-e", shQuote("kill 'KILL', -$ARGV[0]"), pgid),
+                             stdout = FALSE, stderr = FALSE))
+  }
+  invisible(NULL)
 }
 
 #' The perl wrapper of sandbox_run_local(): arguments are the pid file, the
@@ -1284,10 +1400,13 @@ sandbox_run_local <- function(root) {
 .ag_group_wrapper <- paste(
   "my $pf = shift; my $t = shift;",
   "my $pid = fork(); die 'fork failed' unless defined $pid;",
-  "if ($pid == 0) { setpgrp(0, 0); exec @ARGV or exit 127; }",
+  # The id is on file before the group is: Ctrl+C can end this wrapper at any
+  # moment, and reaches the command itself as long as it has no group.
+  "if ($pid == 0) { if (open(my $f, '>', $pf)) { print $f $$; close $f; }",
+  "  setpgrp(0, 0); exec @ARGV or exit 127; }",
   "setpgrp($pid, $pid);",
-  "if (open(my $f, '>', $pf)) { print $f $pid; close $f; }",
-  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0); exit 124; };",
+  "local $SIG{ALRM} = sub { kill 'KILL', -$pid; waitpid($pid, 0);",
+  "  if (open(my $f, '>', \"$pf-time\")) { close $f; } exit 124; };",
   "alarm $t; waitpid($pid, 0); my $s = $?; alarm 0;",
   "kill 'KILL', -$pid;",
   "exit($s & 127 ? 128 + ($s & 127) : $s >> 8);")
@@ -1329,7 +1448,7 @@ ag_sandbox_image <- function(name = ag_image_default(), docker = "docker") {
   ctx <- system.file("agent-sandbox", package = "harnessr")
   if (!nzchar(ctx)) ag_abort("The package has no agent-sandbox folder.", "ag_sandbox_error")
   sandbox_container_preflight(docker)
-  status <- system2(docker, c("build", "-t", shQuote(name), shQuote(ctx)))
+  status <- ag_run_program(docker, c("build", "-t", ag_shell_arg(name), ag_shell_arg(ctx)))
   if (!identical(as.integer(status), 0L)) {
     ag_abort(sprintf("docker build failed with status %s.", status), "ag_sandbox_error")
   }
@@ -1339,11 +1458,11 @@ ag_sandbox_image <- function(name = ag_image_default(), docker = "docker") {
 #' Check that docker answers. An error of class ag_no_container otherwise.
 #' @noRd
 sandbox_container_preflight <- function(docker = "docker") {
-  bin <- Sys.which(docker)
+  bin <- ag_find_program(docker)
   if (!nzchar(bin)) {
     ag_abort("docker is not installed, so the container sandbox cannot run.", "ag_no_container")
   }
-  out <- suppressWarnings(system2(bin, c("info", "--format", "{{.ServerVersion}}"),
+  out <- suppressWarnings(ag_run_program(bin, c("info", "--format", "{{.ServerVersion}}"),
                                   stdout = TRUE, stderr = FALSE))
   if (!identical(as.integer(attr(out, "status") %ag||% 0L), 0L) || !length(out)) {
     ag_abort(paste0("The Docker daemon is not running. Start it (for colima: colima start) ",
@@ -1359,7 +1478,7 @@ sandbox_container_preflight <- function(docker = "docker") {
 sandbox_container_host <- function(docker = "docker") {
   env <- Sys.getenv("DOCKER_HOST")
   if (nzchar(env)) return(env)
-  out <- suppressWarnings(system2(Sys.which(docker),
+  out <- suppressWarnings(ag_run_program(ag_find_program(docker),
                                   c("context", "inspect", "--format", shQuote("{{.Endpoints.docker.Host}}")),
                                   stdout = TRUE, stderr = FALSE))
   if (!identical(as.integer(attr(out, "status") %ag||% 0L), 0L) || !length(out) ||
@@ -1372,7 +1491,7 @@ sandbox_container_host <- function(docker = "docker") {
 #' Whether `image` is present in the daemon.
 #' @noRd
 sandbox_container_has_image <- function(image, docker = "docker") {
-  out <- suppressWarnings(system2(Sys.which(docker), c("image", "inspect", shQuote(image)),
+  out <- suppressWarnings(ag_run_program(ag_find_program(docker), c("image", "inspect", ag_shell_arg(image)),
                                   stdout = FALSE, stderr = FALSE))
   identical(as.integer(out), 0L)
 }
@@ -1383,8 +1502,8 @@ sandbox_container_has_image <- function(image, docker = "docker") {
 #' @noRd
 sandbox_container_argv <- function(docker, image, root, memory, argv, name = NULL,
                                    host = NULL, cpus = NULL) {
-  uid <- suppressWarnings(system2("id", "-u", stdout = TRUE))
-  gid <- suppressWarnings(system2("id", "-g", stdout = TRUE))
+  uid <- suppressWarnings(ag_run_program("id", "-u", stdout = TRUE))
+  gid <- suppressWarnings(ag_run_program("id", "-g", stdout = TRUE))
   # A named container is kept after it stops, so the runner can ask whether
   # memory ran out, and removed by name then; one with no name goes at once.
   c(docker, if (!is.null(host)) c("-H", host), "run",
@@ -1420,9 +1539,14 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
   if (is.null(dir)) {
     cache <- file.path(tools::R_user_dir("harnessr", "cache"), "sandboxes")
     dir.create(cache, recursive = TRUE, showWarnings = FALSE)
-    dir <- tempfile("ag-sandbox-", tmpdir = normalizePath(cache, winslash = "/"))
+    dir <- ag_temp_path("ag-sandbox-", dir = normalizePath(cache, winslash = "/"))
   }
   host <- sandbox_container_host(docker)
+  # Asked before the workspace is made: once it is, nothing here can fail and
+  # leave it behind.
+  resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
+                      image_id = sandbox_container_image_id(bin, image, host)),
+                 sandbox_container_host_size(bin, host))
   prep <- sandbox_copy_prepare(repo, ref, dir)
   local <- sandbox_run_local(prep$root)
   runner <- function(argv, timeout = 300, parse = "exit", sync = character(0)) {
@@ -1430,19 +1554,30 @@ sandbox_container <- function(repo, ref = "HEAD", dir = NULL, image = ag_image_d
     # runs under a name and the container is removed by name afterwards.
     cname <- paste0("harnessr-", basename(prep$dir), "-",
                     basename(tempfile(pattern = "")))
-    on.exit(suppressWarnings(system2(bin, c(if (!is.null(host)) c("-H", host), "rm", "-f", cname),
+    on.exit(suppressWarnings(ag_run_program(bin, c(if (!is.null(host)) c("-H", host), "rm", "-f", cname),
                                      stdout = FALSE, stderr = FALSE)), add = TRUE)
     if (measure) argv <- sandbox_container_measure(argv)
-    argv <- sandbox_container_sync(argv, sync)
+    # Files too many for one command are waited for in containers of their
+    # own first: they all see the machine's one view of the workspace.
+    parts <- sandbox_sync_parts(sync)
+    late <- FALSE
+    for (part in parts[-length(parts)]) {
+      seen <- local(sandbox_container_argv(bin, image, prep$root, memory,
+                                           sandbox_container_sync("true", part), NULL, host, cpus),
+                    120, "exit")
+      late <- late || !identical(seen$status, "passed") ||
+        grepl(.ag_sync_late, seen$stderr %ag||% "", fixed = TRUE)
+    }
+    argv <- sandbox_container_sync(argv, if (length(parts)) parts[[length(parts)]] else sync)
     res <- local(sandbox_container_argv(bin, image, prep$root, memory, argv, cname, host, cpus),
                  timeout, parse)
-    sandbox_container_after(res, bin, host, cname, memory)
+    res <- sandbox_container_after(res, bin, host, cname, memory)
+    if (late && is.list(res)) res$stderr <- paste0(.ag_sync_late, "\n", res$stderr)
+    res
   }
   sb <- sandbox_object(prep, "container", TRUE, runner)
   sb$aliases <- c(sb$aliases, "/work")
-  sb$resources <- c(list(memory = memory, cpus = cpus %ag||% NA_real_, image = image,
-                         image_id = sandbox_container_image_id(bin, image, host)),
-                    sandbox_container_host_size(bin, host))
+  sb$resources <- resources
   sb
 }
 
@@ -1472,7 +1607,7 @@ sandbox_container_after <- function(res, bin, host, cname, memory) {
   }
   if (identical(res$exit, 137L)) {
     out <- suppressWarnings(tryCatch(
-      system2(bin, c(if (!is.null(host)) c("-H", host), "inspect", "-f",
+      ag_run_program(bin, c(if (!is.null(host)) c("-H", host), "inspect", "-f",
                      "{{.State.OOMKilled}}", cname), stdout = TRUE, stderr = FALSE),
       error = function(e) character(0)))
     if (identical(trimws(out[1]), "true")) {
@@ -1490,8 +1625,8 @@ sandbox_container_after <- function(res, bin, host, cname, memory) {
 #' @noRd
 sandbox_container_image_id <- function(bin, image, host = NULL) {
   out <- suppressWarnings(tryCatch(
-    system2(bin, c(if (!is.null(host)) c("-H", host), "image", "inspect", "--format",
-                   shQuote("{{.Id}}"), shQuote(image)), stdout = TRUE, stderr = FALSE),
+    ag_run_program(bin, c(if (!is.null(host)) c("-H", host), "image", "inspect", "--format",
+                   shQuote("{{.Id}}"), ag_shell_arg(image)), stdout = TRUE, stderr = FALSE),
     error = function(e) character(0)))
   id <- trimws(out[1] %ag||% "")
   if (grepl("^sha256:[0-9a-f]{64}$", id)) id else NA_character_
@@ -1503,7 +1638,7 @@ sandbox_container_image_id <- function(bin, image, host = NULL) {
 #' @noRd
 sandbox_container_host_size <- function(bin, host = NULL) {
   out <- suppressWarnings(tryCatch(
-    system2(bin, c(if (!is.null(host)) c("-H", host), "info", "--format",
+    ag_run_program(bin, c(if (!is.null(host)) c("-H", host), "info", "--format",
                    shQuote("{{.NCPU}} {{.MemTotal}}")), stdout = TRUE, stderr = FALSE),
     error = function(e) character(0)))
   v <- suppressWarnings(as.numeric(strsplit(trimws(out[1] %ag||% ""), "\\s+")[[1]]))
@@ -1519,7 +1654,16 @@ sandbox_container_host_size <- function(bin, host = NULL) {
 #' @noRd
 sandbox_container_sync <- function(argv, sync) {
   if (!length(sync)) return(argv)
-  checks <- vapply(names(sync), function(p) {
+  wait <- paste0("i=0; while [ $i -lt 200 ]; do ok=1; ", paste(sandbox_sync_checks(sync), collapse = "; "),
+                 "; [ $ok = 1 ] && break; i=$((i+1)); sleep 0.1; done; ",
+                 "[ $ok = 1 ] || echo '", .ag_sync_late, "' >&2; exec \"$@\"")
+  c("sh", "-c", wait, "sh", argv)
+}
+
+#' The shell text that checks each file of `sync`.
+#' @noRd
+sandbox_sync_checks <- function(sync) {
+  vapply(names(sync), function(p) {
     q <- shQuote(p, type = "sh")
     if (nzchar(sync[[p]])) {
       sprintf("[ \"$( (md5sum < %s) 2>/dev/null | cut -c1-32)\" = %s ] || ok=0", q, sync[[p]])
@@ -1527,11 +1671,33 @@ sandbox_container_sync <- function(argv, sync) {
       sprintf("[ ! -e %s ] || ok=0", q)
     }
   }, character(1))
-  wait <- paste0("i=0; while [ $i -lt 200 ]; do ok=1; ", paste(checks, collapse = "; "),
-                 "; [ $ok = 1 ] && break; i=$((i+1)); sleep 0.1; done; ",
-                 "[ $ok = 1 ] || echo 'harnessr: some workspace files may be out of date in ",
-                 "the container.' >&2; exec \"$@\"")
-  c("sh", "-c", wait, "sh", argv)
+}
+
+#' What a container says when files did not read back in time.
+#' @noRd
+.ag_sync_late <- "harnessr: some workspace files may be out of date in the container."
+
+#' The files of `sync` in parts, in order, each of a size whose checks (see
+#' sandbox_container_sync()) go in one command. R gives a command to a shell
+#' as one argument, for which Linux allows 128 KB; `max` bytes leave room for
+#' the command itself.
+#' @noRd
+sandbox_sync_parts <- function(sync, max = 65536) {
+  if (!length(sync)) return(list())
+  # As the shell line will hold them: quoted, with "; " after each.
+  size <- nchar(shQuote(sandbox_sync_checks(sync), type = "sh"), "bytes") + 2
+  part <- integer(length(size))
+  at <- 1L
+  used <- 0
+  for (i in seq_along(size)) {
+    if (used > 0 && used + size[i] > max) {
+      at <- at + 1L
+      used <- 0
+    }
+    used <- used + size[i]
+    part[i] <- at
+  }
+  unname(split(sync, part))
 }
 
 #' The rules a sandbox's conformance check applies to what its run returns.
@@ -1603,7 +1769,7 @@ ag_toy_repo <- function(files, dir = tempfile("ag-toy-")) {
   for (f in names(files)) {
     p <- file.path(dir, f)
     dir.create(dirname(p), recursive = TRUE, showWarnings = FALSE)
-    writeBin(charToRaw(enc2utf8(files[[f]])), p)
+    writeBin(charToRaw(ag_enc2utf8(files[[f]])), p)
   }
   ag_git(c("-C", dir, "init", "--quiet"))
   # Forced: a file the repository's own .gitignore covers is still one of

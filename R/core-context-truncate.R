@@ -8,7 +8,7 @@
 #' word (a CJK run, base64, a data URI, minified JSON, a long URL: anything that
 #' alone would cost more than 16 tokens) the cut goes inside it at a character,
 #' so a long unbroken run fills the budget instead of being dropped whole.
-#' Returns `""` for empty input and never returns `NA`.
+#' Returns `""` for empty or blank input and never returns `NA`.
 #'
 #' @param text A single string.
 #' @param n Maximum token count.
@@ -30,9 +30,10 @@ hr_truncate_tokens <- function(text, n, marker = " ...[truncated]") {
   force(n)   # see clamp(): forcing inside suppressWarnings() eats the caller's warnings
   n <- suppressWarnings(as.numeric(n)[1])
   if (is.na(n)) n <- 0
+  if (!has_visible(text)) return("")
   if (is.infinite(n) && n > 0) return(text)          # Inf used to crash
   n <- as.integer(clamp(n, 0, .Machine$integer.max))
-  if (n <= 0L || !nzchar(text)) return("")
+  if (n <= 0L) return("")
   if (hr_count_tokens(text) <= n) return(text)
   # Positions are characters, and the cuts below are substr() of the text
   # itself; that needs text R can index by character.
@@ -82,7 +83,8 @@ hr_truncate_tokens <- function(text, n, marker = " ...[truncated]") {
 #' Write a cut to the trace: where it was made and how many tokens it dropped.
 #'
 #' `before` is the text as it was and `after` what was kept. Nothing is written
-#' when the two are identical. `marker` is the text the cut appended, if any; it
+#' when the two are identical, or when `before` is blank and so nothing was
+#' lost. `marker` is the text the cut appended, if any; it
 #' is left out of the kept count, so `tokens_dropped` is the source text lost
 #' and not the source text lost less the marker. `where` names the cut site in
 #' the dotted style of call labels ("refine.draft"), and `...` adds detail such
@@ -97,7 +99,7 @@ trace_truncation <- function(trace, where, before, after, limit = NA_integer_,
                              marker = "", ...) {
   before <- as_chr1(before, "")
   after <- as_chr1(after, "")
-  if (identical(before, after)) return(invisible(0L))
+  if (identical(before, after) || !has_visible(before)) return(invisible(0L))
   kept <- after
   if (nzchar(marker) && endsWith(kept, marker)) {
     kept <- substr(kept, 1L, nchar(kept) - nchar(marker))

@@ -47,7 +47,9 @@ gate round); \code{"tests_failed:bash_only"} (tests ran only as commands
 through bash); \code{"tests_failed"} (none of
 those); \code{"cap:<limit>"}, such as \code{"cap:max_usd"}; \code{"guard:<name>"},
 such as \code{"guard:repeat"}; \code{"verifier"} (the tests passed, and the
-verifier that \code{verifier.kind} names turned the change down); \code{"denied"};
+verifier that \code{verifier.kind} names turned the change down);
+\code{"ignored_files"} (the tests passed with a file the patch leaves out, under
+\code{safety.ignored_files = "fail"}); \code{"denied"};
 \code{"stopped"}; \code{"model_error"}; \code{"oom"} (the test run ran out of memory);
 \code{"secret"} (the output carried a credential and was withheld);
 \code{"task_invalid"}; and \code{"other"}.
@@ -58,7 +60,15 @@ arm is an \code{\link[=hr_config]{hr_config()}} (or an \code{\link[=ag_edits_arm
 make several runs of a task), each task an \code{\link[=ag_task]{ag_task()}}, and each run an
 \code{\link[=ag_run]{ag_run()}} in the run folder the experiment gives it. A run counts as
 solved when it ends \code{"passed"}, as unscored (\code{NA}) when the task has no
-tests (\code{"submitted"}), and as not solved otherwise.
+tests (\code{"submitted"}), and as not solved otherwise. A run that Ctrl+C ended
+is no result: it stops the experiment with an error of class
+\code{ag_run_interrupted}, and the same call makes it again and goes on.
+}
+\details{
+All runs of a task start from one commit: the one its \code{ref} named when the
+experiment first ran it, kept in \code{start-commits.json} in the experiment's
+folder. A branch that moves later changes nothing. For the newer code, use a
+new folder.
 }
 \examples{
 \dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

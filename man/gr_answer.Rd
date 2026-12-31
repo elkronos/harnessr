@@ -34,7 +34,8 @@ reads it when given the answer. Under \code{answer_format = "schema"} in
 schema field, and \code{notes$structured} keeps what it said.}
 \item{\code{premise_verdict}}{Present only under \code{premise = TRUE} with
 \code{premise_verdict = "structured"} in \code{\link[=gr_read_spec]{gr_read_spec()}}, for readers whose
-answering request is structured: a list with \code{premise_status}
+answering request is structured, and for an ensemble only one such
+member of which answered: a list with \code{premise_status}
 (\code{"holds"} or \code{"contradicted"}), \code{quote} (the passage the model gave
 for a contradiction, or \code{NA}) and \code{quote_verified} (whether the quote
 was found in the excerpts sent, by the check \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}

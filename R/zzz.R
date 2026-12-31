@@ -56,7 +56,7 @@
 # paths that resolved from exactly one working directory.
 #' @noRd
 gr_load_all <- function(dir = "R") {
-  files <- list.files(dir, pattern = "\\.[Rr]$", full.names = TRUE)
+  files <- list_files(dir, pattern = "\\.[Rr]$", full.names = TRUE)
   order_first <- c("utils-misc.R", "core-state.R", "core-tokenize.R", "core-models.R")
   files <- c(file.path(dir, order_first[file.exists(file.path(dir, order_first))]),
              setdiff(files, file.path(dir, order_first)))

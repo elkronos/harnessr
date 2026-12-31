@@ -429,3 +429,147 @@ test_that("an automated run records each use of its approval list, and replays i
   expect_error(ag_toy_run(script, config = cfg, approve_rules = "seq 1 3"),
                class = "gr_bad_setting")
 })
+
+test_that("a rule that allows does not keep a later rule from denying or asking", {
+  say <- function(decision, reason = "") function(call, args, ctx) list(decision = decision, reason = reason)
+  view <- pcall("view", path = "R/a.R")
+  d <- decide(view, ag_policy(rules = list(a = say("allow"), b = say("deny", "no"))))
+  expect_identical(d[c("decision", "rule", "reason")], list(decision = "deny", rule = "b", reason = "no"))
+  # In an automated run a question is a denial.
+  d <- decide(view, ag_policy(rules = list(a = say("allow"), b = say("ask"))))
+  expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "b"))
+  # With no objection, the first rule that allowed is the one named.
+  d <- decide(view, ag_policy(rules = list(a = say("allow", "fine"), b = say("allow", "also"))))
+  expect_identical(d[c("decision", "rule", "reason")], list(decision = "allow", rule = "a", reason = "fine"))
+})
+
+test_that("a call that gives an argument twice is denied", {
+  call <- list(name = "bash", arguments = '{"command": "ls", "command": "curl x.org"}')
+  got <- ag_policy_check(ag_policy(), call)
+  expect_identical(got$decision, "deny")
+  expect_identical(got$rule, "repeated_argument")
+  call$arguments <- list(command = "ls", command = "curl x.org")
+  expect_identical(ag_policy_check(ag_policy(), call)$rule, "repeated_argument")
+  expect_identical(ag_policy_check(ag_policy(), list(name = "bash", arguments = '{"command": "ls"}'))$decision,
+                   "allow")
+})
+
+test_that("a protected path is matched however it is written", {
+  pol <- ag_policy(protected = c(harnessr:::ag_protected_default(), "./R/keep.R", "data\\raw/", "inst//./x.R"))
+  expect_true(all(c("R/keep.R", "data/raw/", "inst/x.R") %in% pol$protected))
+  for (p in c("R/keep.R", "./R/keep.R", "data/raw/a.csv", "inst/x.R")) {
+    d <- decide(pcall("edit", path = p, old_text = "a", new_text = "b"), pol)
+    expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "protected_path"), label = p)
+  }
+  d <- decide(pcall("bash", command = "echo 1 > R/keep.R"), pol)
+  expect_identical(d[c("decision", "rule")], list(decision = "deny", rule = "protected_write"))
+  expect_identical(decide(pcall("edit", path = "R/a.R", old_text = "a", new_text = "b"), pol)$decision, "allow")
+  # The default paths in another form are the default paths.
+  same <- ag_policy(protected = paste0("./", harnessr:::ag_protected_default()))
+  expect_setequal(same$protected, harnessr:::ag_protected_default())
+  expect_error(ag_policy(protected = c(harnessr:::ag_protected_default(), "./")), "whole workspace",
+               class = "gr_bad_setting")
+})
+
+test_that("a program that a listed command is told to run is judged like any other", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  for (cmd in c("sed '1e python3 x.py' a", "sed -n -e p -e '$ e python3 x.py' a",
+                "sed -ne'/x/,+2{e python3 x.py' -e '}' a",
+                "sed --expression='s/a/b/;1e python3 x.py' a", "sed 's/[/]e/x/;e python3 x.py' a",
+                "find . -exec sed '1e python3 x.py' {} \\;",
+                "git -c alias.x='!python3 x.py' x", "git config alias.x '!python3 x.py'",
+                "git -c diff.external=./x diff", "git bisect run node a.js", "git difftool -x 'node a.js' HEAD",
+                "git difftool --extcmd='node a.js' HEAD", "git grep -O./x foo",
+                "git grep --open-files-in-pager=./x foo", "git rebase -x 'node a.js' HEAD~2",
+                "git submodule foreach 'node a.js'",
+                "sort --compress-program=./x a", "sort --compress-program ./x a", "sort --comp=./x a",
+                "rg --pre ./x foo", "rg --pre=./x foo")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+  }
+  # The other rules judge it too, with or without the list.
+  for (p in list(pol, ag_policy())) {
+    expect_identical(rule("sed '1e curl http://x.org' a", p), "network")
+    expect_identical(rule("git -c alias.x='!curl http://x.org' x", p), "network")
+    expect_identical(rule("git -c alias.x='push origin' x", p), "irreversible")
+    # sed runs the line it has made, which is not known.
+    expect_identical(rule("sed 's/a/b/e' a", p), "opaque")
+    expect_identical(rule("sed -n '1!e' a", p), "opaque")
+  }
+})
+
+test_that("ordinary calls of those commands stay allowed", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  for (cmd in c("sed -n '1,20p' R/e.R", "sed -e 's/a/e/' e", "sed 's/e x/e y/g; /e/d' a", "sed '/e curl/p' a",
+                "sed 's|a|b|;s,e,f,2' a", "sed 's/a\\/b/e/' a", "sed 's/[^]/]/e x/' a", "sed '\\,e,d' a",
+                "sed ':e;N;$!be;s/\\n/ /g' a", "sed 'y/abe/xye/' a", "sed '1i e python3 x.py' a",
+                "sed '1a\\\ne python3 x.py' a", "sed '# e python3 x.py' a", "sed -n '/a/{p;q}' a", "sed -f e.sed a",
+                "sed -E '1~2s/(e)/\\1 e/w e.txt' a", "sed \"s/a/$e/\" a", "sed \"$expr\" a", "sed -n \"${n}p\" a",
+                "sed -n '$=' a", "sed --sandbox '1e python3 x.py' a", "sed", "sed -i.bak -e '1d' a",
+                "git log --oneline -3", "git -c user.name=e commit -m '!x'", "git -c core.fsmonitor=false status",
+                "git -c alias.co=checkout co", "git config alias.co", "git grep -n -e -Ofoo",
+                paste("git grep foo", "--", "-Ox"),
+                "git grep -O foo", "git bisect good", "git bisect run make test", "git difftool -y HEAD",
+                "git rebase -x 'make test' HEAD~2", "git submodule foreach 'git status'", "git -c", "git",
+                "sort -k2 -u a", "sort --check a", "sort --compress-program=",
+                "rg --pre-glob '*.x' foo", "rg --pre '' foo",
+                paste("rg foo", "--", "--pre x"), "sort --")) {
+    expect_identical(decide(pcall("bash", command = cmd), pol)$rule, "default_allow", label = cmd)
+  }
+})
+
+test_that("a program named behind short options that stand together, or as the shell of make, is judged", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  for (cmd in c("git rebase -ix 'node a.js' HEAD~2", "git rebase -ix'node a.js' HEAD~2",
+                "git rebase -s ours -kix 'node a.js' HEAD~2", "git difftool -yx 'node a.js' HEAD",
+                "git difftool -t vim -gyx'node a.js' HEAD", "git grep -nO./x foo", "git grep -inO./x -e foo",
+                "make SHELL=./x", "make -j2 SHELL:=./x all", "make 'SHELL = node a.js'")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+  }
+  for (cmd in c("git rebase -ix 'curl http://x.org' HEAD~2", "git difftool -yx 'curl http://x.org' HEAD",
+                "git grep -nO'curl http://x.org' foo", "make SHELL='curl http://x.org'")) {
+    expect_identical(rule(cmd, ag_policy()), "network", label = cmd)
+  }
+  # A letter behind one that takes a value is part of that value.
+  for (cmd in c("git rebase -ix 'make test' HEAD~2", "git rebase -iXours main", "git rebase -isx main",
+                "git rebase -iX -x main", "git rebase -i HEAD~2", "git difftool -yt x HEAD", "git difftool -Gx y",
+                "git grep -nO foo", "git grep -neO./x", "git grep -ne -O./x", "git grep -nA2 foo",
+                "sort -uk --compress-program=./x a", "rg -ne --pre ./x", "rg -nepre x",
+                "make SHELL=/bin/bash test", "make SHELL='/usr/bin/env bash' test", "make SHELL='bash -e' test",
+                "make MYSHELL=./x", "make CFLAGS=-O2 -C src", "make")) {
+    expect_identical(rule(cmd), "default_allow", label = cmd)
+  }
+})
+
+test_that("the shell given to make is read as make runs it, and only a usual one goes unjudged", {
+  pol <- ag_policy(allowlist = ag_command_allowlist())
+  rule <- function(cmd, p = pol) decide(pcall("bash", command = cmd), p)[["rule"]]
+  # A usual shell with its options, or found by the shell that starts make.
+  for (cmd in c("make SHELL='/bin/bash -o pipefail' test", "make SHELL='bash -euo pipefail' test",
+                "make SHELL='/usr/bin/env bash -e -o pipefail' test", "make SHELL='bash -O extglob +x' test",
+                "make SHELL='/usr/local/bin/bash --norc' test", "make SHELL=sh", "make SHELL=/usr/bin/zsh all",
+                "make SHELL='/bin/bash -o pipefail' .SHELLFLAGS=-ec test",
+                "make SHELL=$(which bash) test", "make SHELL=\"$(command -v bash) -e\" test",
+                "make SHELL=`which bash` test", "make SHELL='$(shell which bash)' test",
+                "make SHELL=$SHELL test", "make SHELL=\"${SHELL}\" test", "make SHELL=${SHELL:-/bin/sh} test",
+                "make SHELL=\"$BASH -o pipefail\" test")) {
+    for (p in list(pol, ag_policy())) expect_identical(rule(cmd, p), "default_allow", label = cmd)
+  }
+  # A shell from another folder may be any program: the allowlist asks, the other rules do not.
+  for (cmd in c("make SHELL=./sh", "make SHELL=./bash all", "make SHELL=evil/zsh", "make SHELL='./bash -e' all",
+                "make SHELL=bin/bash", "make SHELL=/tmp/bash", "make SHELL=/usr/bin/../../tmp/bash",
+                "make SHELL='env ./bash' all", "make SHELL='./env bash' all", "make SHELL='bash x.sh' all",
+                "make SHELL='bash -e x' all", "make SHELL='bash -o pipefail x' all",
+                "make SHELL=$PREFIX/bin/bash all", "make SHELL=\"$(brew --prefix)/bin/bash -e\" all")) {
+    expect_identical(rule(cmd), "allowlist", label = cmd)
+    expect_identical(rule(cmd, ag_policy()), "default_allow", label = cmd)
+  }
+  # What the shell is told to run is read, and a name that is not known is not passed by.
+  expect_identical(rule("make SHELL='bash -c \"curl http://x.org\"'", ag_policy()), "network")
+  expect_identical(rule("make SHELL=$(curl http://x.org)", ag_policy()), "network")
+  for (cmd in c("make SHELL=$X all", "make SHELL=$(which curl) all", "SHELL='curl http://x.org'; make SHELL=\"$SHELL\"",
+                "export SHELL=./x; make SHELL=$SHELL")) {
+    expect_identical(rule(cmd, ag_policy()), "opaque", label = cmd)
+  }
+})

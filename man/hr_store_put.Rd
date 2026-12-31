@@ -138,8 +138,8 @@ benchmark: delete \verb{benches/<uid>.json} and both files of every run whose
 \section{Masking and replay}{
 
 In a store created with \code{mask = TRUE}, each string of a run and a
-benchmark is masked as \code{\link[=hr_trace_save]{hr_trace_save()}} masks a trace, and \code{masked}
-records how many parts were replaced. A step keeps the \code{replay_key} it
+benchmark, its \code{name} and \code{tags} included, is masked as \code{\link[=hr_trace_save]{hr_trace_save()}}
+masks a trace, and \code{masked} records how many parts were replaced. A step keeps the \code{replay_key} it
 recorded from the prompt as it was sent, so a masked run replays. A step
 recorded before replay keys existed (readgpt 0.6.0) is looked up by its
 prompt at replay; when masking changed such a prompt, the run is stored
@@ -147,7 +147,8 @@ with \code{replayable = FALSE} and \code{\link[=hr_replay_client]{hr_replay_clie
 error of class \code{hr_store_unreplayable}. A record (a rubric, a judge
 validation, a registration and the other objects) is written unchanged:
 masking would change what its hash covers. In a masked store, a record
-that holds a key-shaped string is refused with \code{hr_store_unmaskable}.
+that holds a key-shaped string, in its \code{name} or \code{tags} too, is refused
+with \code{hr_store_unmaskable}.
 }
 
 \section{The writer guard}{

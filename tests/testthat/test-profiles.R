@@ -124,3 +124,24 @@ test_that("a profile's quality loss and source are read by exact name", {
   expect_null(hr_profile_choose("no-such-model", "no-such-family", "cost", 0.02))
   expect_identical(add(list(quality_loss_note = "not measured")), "only-upper")
 })
+
+test_that("a chosen profile keeps what a lowered configuration may hold back for closing requests", {
+  local_profile("slim", list(tools.output_tokens = 900L), objective = "cost", evidence = list(quality_loss = 0))
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 0.5, reserve_calls = 2)
+  st <- list2env(list(started = Sys.time(), runs = list(), used = list(usd = 0.1, steps = 0, calls = 1, tokens = 0),
+                      config = hr_config("automated", budget.max_usd = 1.2, budget.max_calls = 10)))
+  share <- harnessr:::ag_swarm_share(st, 3)
+  chosen <- hr_config_profile_apply(share, "slim")
+  expect_identical(chosen$values$tools.output_tokens, 900L)
+  expect_equal(hr_config_governor(chosen), hr_config_governor(share))
+  expect_equal(hr_config_governor(chosen)$reserve_usd, 0.5 / 3)
+  # A configuration nobody lowered has nothing to keep.
+  expect_null(hr_config_profile_apply(hr_config("automated"), "slim")[["reserve"]])
+})
+
+test_that("a profile's evidence given twice is refused", {
+  expect_error(hr_register_profile("twice", list(model.effort = "low"),
+                                   evidence = list(quality_loss = 0.01, quality_loss = 0.5)),
+               "'quality_loss'", class = "gr_bad_setting")
+})

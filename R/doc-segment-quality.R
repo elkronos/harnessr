@@ -320,6 +320,7 @@ seg_window_error <- function(reference, hypothesis, k, wrong) {
 #' A boundary sequence as an integer vector of 0 and 1.
 #' @noRd
 seg_boundary_vector <- function(x, what) {
+  x <- whole_numbers(x)
   v <- if (is.character(x) && length(x) == 1L && !is.na(x)) {
     if (!grepl("^[01]+$", x)) {
       gr_abort(sprintf("`%s` as a string must hold only 0 and 1.", what), class = "gr_bad_setting")
@@ -383,20 +384,24 @@ seg_boundary_vector <- function(x, what) {
 #'   `"fixed_32"`.
 #' @param k The cut-offs, whole numbers of at least 1.
 #' @param client The client that embeds, or `NULL` for the lexical embedder
-#'   (and for segmenters that call no model).
-#' @param read Named list of [gr_read_spec()] settings for the ranking.
+#'   (and for segmenters that call no model). With `NULL` the `embedder` of
+#'   [hr_options()] is not used; name one in `read` to rank with it.
+#' @param read Named list of [gr_read_spec()] settings for the ranking, for
+#'   example `list(embedder = "lexical")`.
 #' @param split The split or splits of `reference` to use.
 #' @param governor The limits for the whole comparison, from [hr_governor()],
-#'   for example `hr_governor(max_calls = 2000)`. `NULL` takes those of
-#'   `trace` less what it has spent, or else those of [hr_options()].
+#'   for example `hr_governor(max_calls = 2000)`. When `trace` has limits of
+#'   its own, the comparison is held to what they have left as well, whichever
+#'   is lower. `NULL` takes those of `trace` alone, or else those of
+#'   [hr_options()].
 #' @param trace A trace from [hr_trace()] to fold the comparison's requests
 #'   and cost into, or `NULL`.
 #' @return A data frame with one row per segmenter and `k`: `segmenter`,
 #'   `k`, `hits`, `questions`, `recall`, `no_chunk` (questions whose answer
 #'   is in no chunk), `chunks` (mean chunks per document), `documents` and
 #'   `fallback` (questions ranked on the lexical fallback because an
-#'   embedding request failed or was refused; always 0 with `client = NULL`,
-#'   where the lexical embedder is the one asked for).
+#'   embedding request failed or was refused; 0 with `client = NULL`, where
+#'   the lexical embedder is the one asked for, unless `read` names another).
 #'   Attribute `ranks` holds one row per segmenter and question with the
 #'   rank of the first chunk holding the answer (`NA` when none does) and
 #'   `fallback`, whether that ranking was made on the lexical fallback (`NA`
@@ -425,7 +430,7 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   if (!is.numeric(k) || !length(k) || anyNA(k) || any(k < 1) || any(k != round(k))) {
     gr_abort("`k` must be whole numbers of at least 1.", class = "gr_bad_setting")
   }
-  k <- sort(unique(as.integer(k)))
+  k <- sort(unique(as.integer(pmin(k, .Machine$integer.max))))
   if (!is.null(client) && !inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client(), or be NULL.",
              class = "gr_bad_setting")
@@ -434,6 +439,9 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
     gr_abort("`read` must be a named list of gr_read_spec() settings.", class = "gr_bad_setting")
   }
   spec <- do.call(gr_read_spec, c(list(reader = "retrieve"), read))
+  # No client asks for the lexical embedder. Left unnamed, the session's
+  # `embedder` option was used, or the client's own, which failed and fell back.
+  if (is.null(client) && is.null(spec[["embedder", exact = TRUE]])) spec$embedder <- "lexical"
   # One segmentation given on its own (a spec, or a named list of its
   # settings) is a list of one.
   one_spec <- inherits(segmenters, "gr_segment_spec") ||
@@ -478,12 +486,12 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
   # A given trace is the parent the comparison's accounting is folded into;
-  # the comparison records on a trace of its own, held to `governor`, or to
+  # the comparison records on a trace of its own, held to `governor` and to
   # the parent's governor less what the parent has spent.
   parent <- as_parent_trace(trace)
   trace <- hr_trace(meta = list(stage = "seg_recall"),
-                    governor = governor %||% fork_governor(parent))
-  trace_inherit_draw(trace, parent)
+                    governor = fork_governor(parent, own = governor))
+  trace_inherit_draw(trace, parent, follow = parent)
   # on.exit, so requests made before an error still reach the parent.
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
   docs <- list()
@@ -497,8 +505,8 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
   rows <- list()
   for (s in seq_along(specs)) {
     chunked <- lapply(docs, function(d) gr_segment(d, specs[[s]], client = client, trace = trace))
-    # Whether each question was ranked on the lexical fallback. With no
-    # client the lexical embedder is the one asked for, not a fallback.
+    # Whether each question was ranked on the lexical fallback. The lexical
+    # embedder asked for by name, as it is with no client, is not a fallback.
     fell <- rep(NA, length(items))
     first <- vapply(seq_along(items), function(j) {
       d <- chunked[[doc_key[j]]]$chunks
@@ -508,7 +516,7 @@ gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, 
                                                      text = t)), logical(1))
       if (!any(holds)) return(NA_integer_)
       ranked <- retrieve_scores(d$text, items[[j]]$question, client, spec, trace)
-      fell[j] <<- !is.null(client) && isTRUE(ranked$degraded)
+      fell[j] <<- isTRUE(ranked$degraded)
       sc <- ranked$scores
       ord <- order(-sc, seq_along(sc))
       as.integer(min(match(which(holds), ord)))

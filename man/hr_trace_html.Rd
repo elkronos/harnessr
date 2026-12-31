@@ -127,7 +127,8 @@ An input that is not a trace, such as an empty vector, a number, a
 missing value or a list inside the list, raises an error of class
 \code{hr_report_unsupported}. So does a path or an entry that
 \code{\link[=hr_trace_read]{hr_trace_read()}} cannot read; that error also has the class
-\code{gr_replay_unreadable}, as from \code{\link[=hr_trace_read]{hr_trace_read()}} itself.
+\code{gr_replay_unreadable}, as from \code{\link[=hr_trace_read]{hr_trace_read()}} itself, and
+\code{gr_file_not_found} when there is no such file.
 }
 
 \section{Conversation}{

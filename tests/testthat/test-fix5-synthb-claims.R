@@ -60,8 +60,12 @@ test_that("a `document_type` column is not taken for the document", {
   tab <- data.frame(document_type = c("journal article", "preprint"), n = c(5L, 9L))
   s <- write_up(tab)
   expect_true(all(is.na(s$citations$document)))
-  expect_false(any(grepl("journal article", s$references, fixed = TRUE)))
-  expect_true(all(is.na(gr_recheck(s, s$text_marked)$uncited$document)))
+  expect_null(s$references)
+  # One study cited, so that the other is listed as uncited.
+  half <- write_up(tab, hr_mock_client(function(m, p) "Five [study 1]."))
+  uncited <- gr_recheck(half, half$text_marked)$uncited
+  expect_identical(nrow(uncited), 1L)
+  expect_true(all(is.na(uncited$document)))
   page <- tempfile(fileext = ".html")
   on.exit(unlink(page))
   quietly(gr_audit_report(page, claims = claim_up(tab), synthesis = s, open = FALSE))

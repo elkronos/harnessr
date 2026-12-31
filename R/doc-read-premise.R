@@ -63,6 +63,14 @@
     "excerpt adds, unless the excerpt shows the assumption holds after all. If this excerpt ",
     "contradicts an assumption in the question, reply with FALSE_PREMISE: followed by one ",
     "sentence saying what the excerpts actually state."),
+  # ledger_system_prompt(): the ledger's replies are edits, so the verdict is a
+  # finding like any other, which a later excerpt can replace or drop. The
+  # request that answers from the ledger carries `answer` above.
+  ledger = paste0(
+    " If the excerpt contradicts an assumption in the question, add a finding for it: ADD: ",
+    "FALSE_PREMISE: followed by one sentence saying what the excerpt actually states. Keep a ",
+    "finding that begins with FALSE_PREMISE: unless this excerpt corrects its sentence, and ",
+    "then replace it, or shows the assumption holds after all, and then drop it."),
   # read_iterative()'s step, whose reply is JSON: the verdict has a field of
   # its own in the schema, which only a spec that checks the premise asks for.
   iterative = paste0(
@@ -97,11 +105,12 @@ merge_system_prompt <- function(premise = FALSE) {
   else .gr_prompts$merge_system
 }
 
-#' refine's revision prompt, with the premise rule when the spec checks it.
+#' refine's revision prompt, with the citation rule when the spec asks for
+#' citations and the premise rule when it checks the premise.
 #' @noRd
-refine_system_prompt <- function(premise = FALSE) {
-  if (isTRUE(premise)) paste0(.gr_prompts$refine_system, .gr_premise_prompts$refine)
-  else .gr_prompts$refine_system
+refine_system_prompt <- function(premise = FALSE, cite = FALSE) {
+  paste0(.gr_prompts$refine_system, if (isTRUE(cite)) .gr_refine_cite$draft,
+         if (isTRUE(premise)) .gr_premise_prompts$refine)
 }
 
 #' The sentinel opening a reply: decoration (.gr_reply_decoration), an

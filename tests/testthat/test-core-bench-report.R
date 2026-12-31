@@ -861,3 +861,91 @@ test_that("a report with budget stops and no registration says what they do to a
                         r$notes)))
   expect_error(hr_report(cut, B = 200, budget_stops = "ignore"))
 })
+
+test_that("pass^k of an arm with no spread between clusters has an interval with width", {
+  n <- 20L
+  ref <- hr_reference(stats::setNames(as.list(seq_len(n)), sprintf("q%02d", seq_len(n))),
+                      labels = rep("yes", n), cluster = sprintf("c%02d", seq_len(n)),
+                      split = "test")
+  arms <- list(hr_arm("right", function(item, ctx) "yes"),
+               hr_arm("wrong", function(item, ctx) "no"),
+               hr_arm("mixed", function(item, ctx) if (item %% 3 == 0) "no" else "yes"),
+               # Right on the first two runs of every item: the same share in every cluster.
+               hr_arm("same", function(item, ctx) if (ctx$run <= 2) "yes" else "no"))
+  r <- hr_report(hr_benchmark(arms, ref, runs = 5, client = NULL), B = 200, k = c(1, 2, 5))
+  pk <- function(arm, k) unlist(r$pass_k[r$pass_k$arm == arm & r$pass_k$k == k,
+                                         c("lower", "upper")], use.names = FALSE)
+  acc <- function(arm) unlist(r$accuracy[r$accuracy$arm == arm, c("lower", "upper")],
+                              use.names = FALSE)
+  for (k in c(1, 2, 5)) {
+    expect_equal(pk("right", k), acc("right"))
+    expect_equal(pk("wrong", k), acc("wrong"))
+  }
+  expect_lt(pk("right", 5)[1], 0.9)
+  # pass^1 is the accuracy; between 0 and 1 the interval has two sides.
+  expect_equal(pk("same", 1), acc("same"))
+  two <- pk("same", 2)
+  expect_true(two[1] > 0 && two[1] < 0.1 && two[2] > 0.1 && two[2] < 1)
+  expect_equal(pk("same", 5), acc("wrong"))
+  # An arm with spread between clusters keeps its bootstrap interval.
+  spread <- as.numeric(seq_len(n) %% 3 != 0)
+  counts <- harnessr:::with_private_rng(r$seed, harnessr:::cluster_counts(n, 200))
+  bca <- harnessr:::bca_table(harnessr:::ratio_boot(spread, rep(1, n), counts), 0.95)
+  expect_equal(pk("mixed", 1), c(bca$lower, bca$upper))
+  note <- grep("^pass\\^k of", r$notes, value = TRUE)
+  expect_length(note, 1L)
+  expect_match(note, "right (k = 1, 2, 5)", fixed = TRUE)
+  expect_false(grepl("mixed", note, fixed = TRUE))
+})
+
+test_that("arm names with spaces keep each pair's own simultaneous interval in print", {
+  arms <- c("a b", "c", "a", "b c")
+  g <- expand.grid(run = 1:5, arm = arms, item = 1:36, stringsAsFactors = FALSE)
+  g$cluster <- paste0("doc", (g$item - 1) %/% 3 + 1)
+  rate <- c(0.3, 0.8, 0.9, 0.5)[match(g$arm, arms)]
+  g$correct <- (g$item * 7 + g$run * 3 + match(g$arm, arms) * 5) %% 20 < 20 * rate
+  g$item <- paste0("q", g$item)
+  r <- hr_report(g, B = 200)
+  s <- r$simultaneous
+  out <- capture.output(print(r))
+  for (p in list(c("a b", "c"), c("a", "b c"))) {
+    row <- s[s$arm1 == p[1] & s$arm2 == p[2], ]
+    line <- grep(paste0("^ *", p[1], " - ", p[2], " "), out, value = TRUE)
+    expect_length(line, 1L)
+    want <- sprintf("[%.3f, %.3f]", row$lower, row$upper)
+    expect_true(endsWith(trimws(line), want), info = paste(line, want))
+  }
+})
+
+test_that("as_json() tells an infinite cost per correct item from one not computed", {
+  g <- expand.grid(run = 1:5, arm = c("a", "b", "none"), item = 1:12, stringsAsFactors = FALSE)
+  g$correct <- (g$arm == "a" & g$item == 1) | (g$arm == "b" & g$item %% 4 != 0)
+  g$cluster <- g$item <- paste0("q", g$item)
+  g$usd <- 0.01
+  r <- hr_report(g, B = 200)
+  cost <- r$cost
+  expect_identical(cost$usd_per_correct_upper[1], Inf)
+  expect_identical(cost$usd_per_correct[3], Inf)
+  expect_true(is.na(cost$usd_per_correct_upper[3]))
+  rows <- jsonlite::fromJSON(as_json(r), simplifyVector = FALSE)$cost
+  expect_identical(rows[[1]]$usd_per_correct_upper, "Inf")
+  expect_equal(rows[[1]]$usd_per_correct, cost$usd_per_correct[1])
+  expect_equal(rows[[1]]$usd_per_correct_lower, cost$usd_per_correct_lower[1])
+  expect_equal(rows[[2]]$usd_per_correct_upper, cost$usd_per_correct_upper[2])
+  expect_identical(rows[[3]]$usd_per_correct, "Inf")
+  expect_true("usd_per_correct_upper" %in% names(rows[[3]]))
+  expect_null(rows[[3]]$usd_per_correct_upper)
+  # Without intervals the bounds are null.
+  few <- suppressWarnings(hr_report(g[g$run <= 3, ]))
+  rows <- jsonlite::fromJSON(as_json(few), simplifyVector = FALSE)$cost
+  expect_null(rows[[1]]$usd_per_correct_upper)
+})
+
+test_that("a k past the integer range is left out with a note, as any k above the runs is", {
+  d <- expand.grid(run = 1:3, arm = c("a", "b"), item = paste0("q", 1:20), stringsAsFactors = FALSE)
+  d$cluster <- d$item
+  d$correct <- rep(c(TRUE, FALSE, TRUE, TRUE), 30)
+  expect_no_warning(r <- hr_report(d, B = 100, k = c(1, 3e9)))
+  expect_true(any(grepl("pass^k for k = 2147483647 left out", r$notes, fixed = TRUE)))
+  expect_identical(unique(r$pass_k$k), 1L)
+})

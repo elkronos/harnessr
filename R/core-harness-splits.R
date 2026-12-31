@@ -36,7 +36,10 @@
 #' (as UTF-8, joined by a separator), divided by 16^13. A number that is a
 #' whole number is written out in full before it is hashed, so a document id
 #' of 100000 gets the same split whether it is stored as a double or as an
-#' integer (`as.character(100000)` would give `"1e+05"`).
+#' integer (`as.character(100000)` would give `"1e+05"`). A date or date-time
+#' is hashed as the text `as.character()` gives. For a date-time that text
+#' follows the time zone, so give it as text when the assignment has to be the
+#' same on another machine.
 #'
 #' * `method = "stable"` (the default) cuts \[0, 1) into consecutive
 #'   intervals whose widths are `props`, in the order `props` is given, and a
@@ -245,17 +248,26 @@ split_props <- function(props) {
 #' stored as a double is written in full, as an integer is, so 100000 and
 #' 100000L both give "100000" (as.character() gives "1e+05" for the double).
 #' Other numbers keep as.character()'s 15 significant digits, with a decimal
-#' point whatever options(OutDec) is, so an id of 0.5 stays in its split.
+#' point whatever options(OutDec) is, so an id of 0.5 stays in its split. A
+#' date is a double too, and is written as a date.
 #' @noRd
 split_id_text <- function(x) {
   if (is.factor(x)) return(as.character(x))
   x <- plain_int64(x)
   out <- with_plain_numbers(as.character(x))
-  if (is.double(x)) {
+  if (is.double(x) && !inherits(x, c("Date", "POSIXt"))) {
     whole <- !is.na(x) & is.finite(x) & x == round(x) & abs(x) < 2^53
     out[whole] <- sprintf("%.0f", x[whole] + 0)
   }
   out
+}
+
+#' Ids of any kind as text: split_id_text() for numbers, and a date, a time
+#' or a factor as as.character() writes it.
+#' @noRd
+plain_id_text <- function(x) {
+  x <- plain_int64(x)
+  if (is.object(x)) with_plain_numbers(as.character(x)) else split_id_text(unname(x))
 }
 
 #' A number in [0, 1) for each cluster id, from the SHA-256 digest of the

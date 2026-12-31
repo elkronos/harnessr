@@ -29,7 +29,8 @@ hr_design_study(
 \item{goal}{What the study should find out, in a sentence.}
 
 \item{settings}{A named list of the settings the arms may differ in, with
-their allowed values: the model picks from these and nothing else.}
+their allowed values, each setting once: the model picks from these and
+nothing else.}
 
 \item{p_disc}{The measured share of tasks on which runs disagree, in
 (0, 1).}
@@ -56,10 +57,14 @@ own rule, or \code{"formula"} for the closed form of \code{\link[=hr_n_needed]{h
 
 \item{base}{An \code{\link[=hr_config]{hr_config()}} both arms start from, or \code{NULL} (the
 default). With one, every name in \code{settings} must be a setting of
-\code{\link[=hr_config]{hr_config()}} and a runnable design carries \code{spec}, ready to run.}
+\code{\link[=hr_config]{hr_config()}}, every value listed one it accepts, and a runnable design
+carries \code{spec}, ready to run.}
 
 \item{search_tasks, signoff_rule}{Passed to \code{\link[=hr_propose]{hr_propose()}} for \code{spec}. A
-rule's \code{min_conf} and \code{min_clusters} also set the least size of the study.}
+rule's \code{min_conf} and \code{min_clusters} also set the least size of the study.
+With a rule, \code{search_tasks} may not be empty and \code{settings} may list only
+what a profile may hold (see \code{\link[=hr_register_profile]{hr_register_profile()}}). Both are checked
+before the model is asked.}
 }
 \value{
 An object of class \code{hr_study_design}: a list with \code{hypothesis},
@@ -92,8 +97,9 @@ the arguments of \code{\link[=hr_experiment]{hr_experiment()}}, so that a caller
 \details{
 The design is \code{runnable} only when the tasks it needs are available, its
 cost fits \code{max_usd} and its two arms have names that differ, as
-\code{\link[=hr_experiment]{hr_experiment()}} needs. A model's margin outside (0, 1) is replaced by
-\code{margin}.
+\code{\link[=hr_experiment]{hr_experiment()}} needs. With \code{base} it must also state a hypothesis, and
+with a \code{signoff_rule} its margin may not be wider than the rule's
+\code{max_margin}. A model's margin outside (0, 1) is replaced by \code{margin}.
 }
 \section{How the study is sized}{
 

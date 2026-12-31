@@ -84,6 +84,8 @@ hr_prop_ci <- function(x, n, method = c("wilson", "clopper_pearson", "jeffreys")
   method <- match.arg(method)
   side <- match.arg(side)
   check_conf(conf)
+  x <- int64_numbers(x)
+  n <- int64_numbers(n)
   if (!is.numeric(x) || !is.numeric(n) || !length(x) || !length(n)) {
     gr_abort("`x` and `n` must be numeric vectors with at least one element.",
              class = "gr_bad_setting")

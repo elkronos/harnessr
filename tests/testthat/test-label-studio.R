@@ -408,3 +408,26 @@ test_that("an empty export gives an empty table", {
   expect_identical(nrow(s), 0L)
   expect_identical(attr(s, "source_sha256"), digest::digest(file = path, algo = "sha256"))
 })
+
+test_that("a rater's id and the key are hashed the same in a C locale", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), harnessr:::ls_hmac(bare, harnessr:::ls_key(bare)))
+  expect_identical(got, digest::hmac(charToRaw(bare), charToRaw(bare), algo = "sha256", serialize = FALSE))
+})
+
+test_that("ids above 2^53 stay apart", {
+  one <- function(id, by, choice) {
+    sprintf(paste0("{\"id\": %s, \"annotations\": [{\"id\": %s, \"completed_by\": %s, \"lead_time\": 6.5, ",
+                   "\"result\": [{\"from_name\": \"grade\", \"type\": \"choices\", ",
+                   "\"value\": {\"choices\": [\"%s\"]}}]}]}"), id, id, by, choice)
+  }
+  path <- tempfile(fileext = ".json")
+  on.exit(unlink(path, expand = FALSE))
+  ids <- c("9007199254740993", "9007199254740992", "12")
+  writeLines(paste0("[", paste(one(ids, c("10", "10", "9007199254740993"), c("pass", "fail", "pass")),
+                               collapse = ", "), "]"), path)
+  s <- gr_read_label_studio(path, "grade")
+  expect_setequal(s$item_id, ids)
+  expect_identical(s$value[match(ids, s$item_id)], c("pass", "fail", "pass"))
+  expect_identical(s$rater_id[match(ids, s$item_id)], c("10", "10", "9007199254740993"))
+})

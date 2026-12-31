@@ -11,7 +11,8 @@ gr_reader_signature(reader)
 }
 \value{
 A single string \code{"select|calls|state"}, e.g. \code{"topk|1|none"}. For
-\code{ensemble} the member list is appended in braces
+\code{ensemble} the member list, the default one when the spec names none, is
+appended in braces
 (\code{"ensemble|sum+1|none{map_reduce+retrieve}"}), so \code{\link[=gr_compare]{gr_compare()}} treats
 two ensembles with different members as different experiments.
 }

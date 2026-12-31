@@ -156,3 +156,127 @@ test_that("notes that start like an entry in parentheses are reported", {
   expect_identical(read("@article(k1, title={Harbour towns of old}"),
                    list(n = 0L, seen = "gr_bib_unterminated"))
 })
+
+test_that("an export or a file named twice is read as one", {
+  dir <- withr::local_tempdir()
+  ris <- file.path(dir, "one.ris")
+  writeLines(fix5_ris("A")$text, ris)
+  again <- file.path(dir, ".", "one.ris")
+  for (twice in list(c(ris, ris), c(ris, again))) {
+    r <- gr_records(twice, dedupe = "none")
+    expect_identical(r$counts$n[r$counts$stage == "records identified"], 1L)
+    expect_identical(r$exports, ris)
+  }
+  pdf <- file.path(dir, "adams2018.pdf")
+  writeLines("x", pdf)
+  for (twice in list(c(pdf, pdf), c(pdf, file.path(dir, ".", "adams2018.pdf")))) {
+    r <- gr_records(ris, files = twice)
+    expect_identical(r$records$file, pdf)
+    expect_length(r$unmatched_files, 0L)
+  }
+  # Two files of one name in two folders are still two.
+  other <- file.path(dir, "other", "adams2018.pdf")
+  dir.create(dirname(other))
+  writeLines("y", other)
+  r <- gr_records(ris, files = c(pdf, other))
+  expect_identical(r$records$file, NA_character_)
+  expect_length(r$unmatched_files, 2L)
+})
+
+test_that("a file a record keeps when files are matched again is not unmatched", {
+  dir <- withr::local_tempdir()
+  ris <- withr::local_tempfile(fileext = ".ris")
+  writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - Spaced practice in adults", "PY  - 2019",
+               "ER  - "), ris)
+  writeLines("x", file.path(dir, "smith2019.pdf"))
+  r <- suppressMessages(gr_records(ris, files = dir))
+  expect_identical(basename(r$records$file), "smith2019.pdf")
+  # Two files now fit the record, so the new match gives it neither.
+  writeLines("x", file.path(dir, "smith2019b.pdf"))
+  withr::local_dir(dirname(dir))
+  for (folder in c(dir, basename(dir))) {
+    again <- suppressMessages(gr_records(r, files = folder))
+    expect_identical(basename(again$records$file), "smith2019.pdf")
+    expect_identical(basename(again$unmatched_files), "smith2019b.pdf")
+  }
+})
+
+test_that("a search keeps the names of its limits and other sources", {
+  s <- gr_search(databases = c(PubMed = "x"), limits = c(language = "English", "2010-2020"),
+                 other = c(register = "ClinicalTrials.gov"))
+  expect_identical(s$limits, c("language: English", "2010-2020"))
+  expect_identical(s$other, "register: ClinicalTrials.gov")
+  expect_output(print(s), "limits : language: English; 2010-2020", fixed = TRUE)
+  # Saved and read back, the text is the same.
+  p <- gr_protocol("p", question = "Does it work?", include = "Adults", search = s)
+  back <- search_from_list(protocol_as_list(p)$search)
+  expect_identical(back[c("limits", "other")], s[c("limits", "other")])
+  plain <- gr_search(databases = c(PubMed = "x"), limits = c("English", "2010-2020"))
+  expect_identical(plain$limits, c("English", "2010-2020"))
+  expect_identical(gr_search(c(PubMed = "x"), limits = c(language = NA))$limits, NA_character_)
+})
+
+test_that("BibTeX authors are split at 'and' in any case, outside braces", {
+  expect_identical(bib_split_names("Smith, J. AND Okafor, A. and Lee, K."),
+                   c("Smith, J.", "Okafor, A.", "Lee, K."))
+  expect_identical(bib_split_names("{MINISTRY OF HEALTH AND WELFARE} And Lee, K."),
+                   c("{MINISTRY OF HEALTH AND WELFARE}", "Lee, K."))
+  expect_identical(bib_split_names("Anderson, B. ANDREWS"), "Anderson, B. ANDREWS")
+})
+
+test_that("BibTeX ties, page dashes and wrapped lines are read as BibTeX prints them", {
+  f <- withr::local_tempfile(fileext = ".bib")
+  writeLines(c("@article{k1,", "  author = {van~der~Berg, A. and M{\\\"u}ller,~K.},",
+               "  title = {A trial of", "    spaced practice in schools},",
+               "  pages = {211--219}, year = {2019},",
+               "  abstract = {In ~50 pupils of Class~4, see http://x.org/~berg and 5\\~{}m.},",
+               "  url = {http://x.org/a~b--c}", "}"), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$authors, "van der Berg, A.; M\u00fcller, K.")
+  expect_identical(r$title, "A trial of spaced practice in schools")
+  expect_identical(r$pages, "211-219")
+  expect_identical(r$abstract, "In ~50 pupils of Class 4, see http://x.org/~berg and 5\\~m.")
+  expect_identical(r$url, "http://x.org/a~b--c")
+})
+
+test_that("a link with percent escapes finds the file it names", {
+  disk <- c("My Paper.pdf", "other.pdf")
+  link <- "file:///home/z/My%20Paper.pdf"
+  expect_identical(fix5_match(disk, fix5_ris("A", link)), "A=My Paper.pdf")
+  expect_identical(fix5_match(disk, fix5_bib("A", fix5_zot(link))), "A=My Paper.pdf")
+  # A name with "%" in it is that name, in a link and in a plain path.
+  expect_identical(fix5_match(c("My%20Paper.pdf", "My Paper.pdf"), fix5_ris("A", link)),
+                   "A=My%20Paper.pdf")
+  expect_identical(fix5_match(disk, fix5_ris("A", "z/My%20Paper.pdf")), "A=-")
+  # An escape that is none stops nothing.
+  expect_identical(fix5_match(disk, fix5_ris("A", "file:///z/%00%zz%41.pdf")), "A=-")
+})
+
+test_that("a BibTeX tie is a space after any character, and an address keeps its '~'", {
+  read <- function(title) {
+    f <- withr::local_tempfile(fileext = ".bib")
+    writeLines(enc2utf8(c("@article{k1,", paste0("  title = {", title, "},"), "  year = {2019}", "}")),
+               f, useBytes = TRUE)
+    suppressMessages(gr_records(f))$records$title
+  }
+  same <- function(title, want) expect_identical(read(title), want, label = title)
+  same("Rates of 10\\%~of pupils", "Rates of 10% of pupils")
+  same("With $p$~$<$~0.05", "With $p$ $<$ 0.05")
+  same("See \"Fig\"~2 and 'Tab'~3", "See \"Fig\" 2 and 'Tab' 3")
+  same("Mem.~\\&~Lang. of \u00e9t\u00e9~2", "Mem. & Lang. of \u00e9t\u00e9 2")
+  same("Class{~}4 of {Year}~5", "Class 4 of Year 5")
+  same("See Table~\n    2 of it", "See Table 2 of it")
+  # In an address it is a character, and before one it is a tie.
+  same("At http://x.org/a~b and www.x.org/c~d now", "At http://x.org/a~b and www.x.org/c~d now")
+  same("At~http://x.org/~a~b, or x.org/~a", "At http://x.org/~a~b, or x.org/~a")
+  # Where a word opens it says "about".
+  same("~50 pupils (~20 boys), \"~30\" girls", "~50 pupils (~20 boys), \"~30\" girls")
+  same("Some 5\\~{}m", "Some 5\\~m")
+
+  f <- withr::local_tempfile(fileext = ".bib")
+  writeLines(c("@article{k1,", "  author = {O'~Neil, B. and van~der~Berg, A.},", "  title = {T one},",
+               "  journal = {J.~Mem.~\\&~Lang.}, year = {2019}", "}"), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$authors, "O' Neil, B.; van der Berg, A.")
+  expect_identical(r$venue, "J. Mem. & Lang.")
+})

@@ -74,6 +74,7 @@ hr_register_profile <- function(name, values, model = "*", task_family = "*",
     by <- signed$by
   }
   profile_check_values(values)
+  refuse_repeats(evidence, "in `evidence`")
   # By exact name: `$` would read `quality_loss_upper` for a missing `quality_loss`.
   loss <- evidence[["quality_loss", exact = TRUE]]
   if (!is.null(loss) && (!is.numeric(loss) || length(loss) != 1L || is.na(loss) ||
@@ -253,6 +254,8 @@ hr_config_profile_apply <- function(config, name) {
   out <- do.call(hr_config, c(list(config$profile), mine, list(overlay = layer)))
   out$overlay <- config$overlay
   out$given <- given
+  # What lowered the caps says how much of them may be held back.
+  out$reserve <- config$reserve
   # No tighten-only setting may end looser than it was before the profile.
   for (p in config_schema()) {
     if (is.null(p$tighten_only)) next

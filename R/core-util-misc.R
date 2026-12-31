@@ -47,7 +47,7 @@ as_chr1 <- function(x, default = "") {
 as_num1 <- function(x, default = NA_real_) {
   force(x)   # see clamp(): forcing inside suppressWarnings() eats the caller's warnings
   if (is.null(x) || length(x) == 0L) return(default)
-  x <- suppressWarnings(as.numeric(x)[1])
+  x <- suppressWarnings(as.numeric(int64_numbers(x))[1])
   if (is.na(x)) default else x
 }
 
@@ -124,6 +124,30 @@ na_default <- function(x, default, name) {
 #' @noRd
 isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 
+#' Refuse a list that holds one name twice.
+#'
+#' `x[[name]]` reads the first entry of that name, so the later one was dropped
+#' with no word. `where` ends the message's first half, such as "in `...`". With
+#' `deep` the lists inside `x` are looked at too, each on its own. `class` is
+#' the error's.
+#' @noRd
+refuse_repeats <- function(x, where, deep = FALSE, path = "", class = "gr_bad_setting") {
+  nms <- names(x) %||% rep("", length(x))
+  twice <- unique(nms[nzchar(nms) & duplicated(nms)])
+  if (length(twice)) {
+    gr_abort(sprintf("%s given more than once %s; give each once.",
+                     paste0("'", path, twice, "'", collapse = ", "), where),
+             class = class)
+  }
+  if (deep && is.list(x)) for (i in seq_along(x)) {
+    if (is.list(x[[i]])) {
+      refuse_repeats(x[[i]], where, deep = TRUE, class = class,
+                     path = if (nzchar(nms[i])) paste0(path, nms[i], ".") else path)
+    }
+  }
+  invisible(x)
+}
+
 #' Warn when a `...` name looks like a misspelt formal.
 #'
 #' `gr_read_spec()` and `gr_segment_spec()` keep a `...` because a custom reader
@@ -138,9 +162,11 @@ isTRUE_vec <- function(x) !is.na(x) & as.logical(x)
 #' `max_tokens`) and nothing else, so this covers the rest: a name one edit away
 #' from a formal, or the same name written with different case or punctuation.
 #' It warns rather than errors, because the escape hatch has to stay open for
-#' the field that is new.
+#' the field that is new. A name given twice is an error: only the first would
+#' be read.
 #' @noRd
 warn_near_miss <- function(dots, formals, what) {
+  refuse_repeats(dots, sprintf("in the `...` of a %s spec", what))
   nms <- names(dots)
   nms <- nms[nzchar(nms %||% "")]
   if (!length(nms)) return(invisible(NULL))
@@ -350,6 +376,23 @@ keep_utf8 <- function(x) {
   if (!isTRUE(l10n_info()[["UTF-8"]])) return(enc2utf8(x))
   bad <- !is.na(x) & Encoding(x) == "unknown" & !validUTF8(x)
   x[!bad] <- enc2utf8(x[!bad])
+  x
+}
+
+#' Text as UTF-8 where it can be read as text, and its bytes where not.
+#'
+#' enc2utf8() reads an unlabelled string in the session's encoding, so in a C
+#' locale it writes each byte that is not ASCII as a code such as `<c3>`, also
+#' in text that was UTF-8 all along (from readLines(), Sys.getenv() or a
+#' tool). So such text is only labelled. A string labelled latin1, or in the
+#' encoding of a session that has one, is converted. NA stays NA.
+#' @noRd
+readable_utf8 <- function(x) {
+  x <- label_utf8(as.character(x))
+  enc <- Encoding(x)
+  c_locale <- Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+  conv <- enc == "latin1" | (enc == "unknown" & !c_locale)
+  if (any(conv)) x[conv] <- keep_utf8(x[conv])
   x
 }
 
@@ -564,6 +607,34 @@ plain_int64 <- function(v) {
   out
 }
 
+#' A `bit64::integer64` vector of quantities as ordinary numbers, whatever its
+#' size; anything else as it is. For ids and labels use int64_text() or
+#' plain_int64(), which keep every digit.
+#' @noRd
+int64_numbers <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  v <- plain_int64(v)
+  storage.mode(v) <- "double"
+  v
+}
+
+#' A `bit64::integer64` vector of ids as text with every digit; anything else
+#' as it is.
+#' @noRd
+int64_text <- function(v) {
+  if (!inherits(v, "integer64")) return(v)
+  stats::setNames(split_id_text(v), names(v))
+}
+
+#' A data frame with its `bit64::integer64` columns as plain_int64() gives
+#' them. Done before rows are taken: with 'bit64' not loaded, `[` drops the
+#' class and leaves the raw bits.
+#' @noRd
+int64_columns <- function(df) {
+  for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- plain_int64(df[[i]])
+  df
+}
+
 #' Whether any of these cluster names is NA or blank text. An unfilled cell of a
 #' sheet names no cluster, and read as a name it made one cluster of every item
 #' whose cluster is unknown, which narrows an interval for no reason.
@@ -588,9 +659,14 @@ blank_label_na <- function(v) {
 #'
 #' The generators are R's defaults, whatever RNGkind() the session has, so a
 #' seed gives the same draw in every session. A session with no state yet has
-#' only its kinds, and they are put back too.
+#' only its kinds, and they are put back too. A number past the range set.seed()
+#' takes is refused with a class.
 #' @noRd
 with_private_rng <- function(seed, expr) {
+  if (is.numeric(seed) && length(seed) == 1L && !is.na(seed) && abs(seed) > .Machine$integer.max) {
+    gr_abort(sprintf("A seed must be one number from -%d to %d.", .Machine$integer.max,
+                     .Machine$integer.max), class = "gr_bad_setting")
+  }
   kinds <- RNGkind()
   had <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
   old <- if (had) get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL
@@ -654,7 +730,7 @@ format_bytes <- function(b) {
 .hr_secret_marker <- "<masked>"
 
 #' Replace key-shaped strings in `text` with the marker: each value in
-#' `values` of 8 characters or more, as it is, then each of
+#' `values` of 8 characters or more, as it is and as JSON text writes it, then each of
 #' .hr_secret_patterns. Returns the text and how many were replaced.
 #'
 #' Matching needs valid UTF-8: on a string with one stray byte gregexpr()
@@ -676,7 +752,7 @@ mask_secrets <- function(text, values = character(0)) {
     # An NA string has no match; gregexpr() gives it NA.
     sum(vapply(hits, function(h) sum(h > 0L, na.rm = TRUE), integer(1)))
   }
-  values <- unique(as.character(values))
+  values <- unique(unlist(lapply(as.character(values), secret_forms), use.names = FALSE))
   values <- values[!is.na(values) & nchar(values) >= 8L]
   # Longest first, so a value that holds another is replaced whole.
   for (v in values[order(-nchar(values))]) {
@@ -727,13 +803,13 @@ mask_valid_utf8 <- function(text) {
   text
 }
 
-#' The credential variables whose values a request must never carry: the
-#' variables command steps hide as credentials (command_hidden_env()), with
-#' values of 8 characters or more. A named character vector, name to value.
+#' The credential variables whose values a request must never carry: those
+#' command_hidden_env() takes for credentials, one a keep list shows to
+#' programs too, with values of 8 characters or more. A named character
+#' vector, name to value.
 #' @noRd
 outbound_secret_values <- function() {
-  hidden <- command_hidden_env()
-  vals <- hidden[attr(hidden, "secret")]
+  vals <- attr(command_hidden_env(), "credentials")
   vals <- vals[!is.na(vals) & nchar(vals, type = "bytes") >= 8L]
   vals
 }
@@ -743,10 +819,13 @@ outbound_secret_values <- function() {
 #' `hr_secrets_found()` says which credential variables have their values in
 #' `text`: the variables command steps hide as credentials (see
 #' [hr_step_command()]), such as `OPENAI_API_KEY`, with values of 8
-#' characters or more. It returns their names, never their values, so a
-#' caller can refuse to deliver output that carries one. It matches exact
-#' text: a value changed on the way (base64, URL encoding, split across
-#' lines) is not found, so it is a last check, not a security boundary.
+#' characters or more. One that `hr_options(command_env_keep = )` shows to
+#' programs is still looked for. It returns their names, never their values, so a
+#' caller can refuse to deliver output that carries one. It looks for the
+#' value as it is and as JSON text writes it (a quote, a backslash or a line
+#' break escaped): one changed on the way otherwise (base64, URL encoding,
+#' split across lines) is not found, so it is a last check, not a security
+#' boundary.
 #'
 #' @param text A character vector.
 #' @return The names of the variables found, sorted; `character(0)` when none.
@@ -766,9 +845,13 @@ hr_secrets_found <- function(text) {
     gr_abort("`text` must be a character vector.", class = "gr_bad_setting")
   }
   vals <- outbound_secret_values()
-  text <- enc2utf8(text[!is.na(text)])
+  text <- readable_utf8(text[!is.na(text)])
   if (!length(vals) || !length(text)) return(character(0))
-  hit <- vapply(vals, function(v) any(grepl(v, text, fixed = TRUE, useBytes = TRUE)), logical(1))
+  hit <- vapply(vals, function(v) {
+    any(vapply(secret_forms(v), function(f) {
+      any(grepl(f, text, fixed = TRUE, useBytes = TRUE))
+    }, logical(1)))
+  }, logical(1))
   sort(unique(names(vals)[hit]))
 }
 
@@ -785,7 +868,8 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
                                   extra = NULL) {
   vals <- outbound_secret_values()
   if (!length(vals)) return(invisible(NULL))
-  texts <- unlist(lapply(messages, function(m) {
+  parts <- list()
+  parts[["the messages"]] <- unlist(lapply(messages, function(m) {
     c(as_chr1(m$content, ""), m[["tool_call_id", exact = TRUE]],
       unlist(lapply(m[["tool_calls", exact = TRUE]] %||% list(), function(cl) {
         c(cl$id, cl$name, secret_list_texts(cl$arguments), secret_json_decoded(cl$arguments))
@@ -793,24 +877,33 @@ outbound_secret_check <- function(messages, tools = NULL, schema = NULL, schema_
       secret_json_decoded(m[["thinking", exact = TRUE]]$json))
   }), use.names = FALSE)
   if (!is.null(tools)) {
-    texts <- c(texts, unlist(lapply(tools, function(t) {
+    parts[["the tools"]] <- unlist(lapply(tools, function(t) {
       c(as_chr1(t$name, ""), as_chr1(t$description, ""), secret_list_texts(t$parameters))
-    }), use.names = FALSE))
+    }), use.names = FALSE)
   }
-  texts <- c(texts, secret_list_texts(schema), secret_list_texts(schema_name),
-             secret_list_texts(extra))
-  texts <- as.character(texts)
-  texts <- enc2utf8(texts[!is.na(texts)])
+  parts[["the schema"]] <- c(secret_list_texts(schema), secret_list_texts(schema_name))
+  parts[["the extra body fields"]] <- secret_list_texts(extra)
+  # One row per part of the request, one column per value.
   hit <- vapply(vals, function(v) {
-    forms <- unique(c(v, secret_json_escaped(v)))
-    any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
-               logical(1)))
-  }, logical(1))
+    forms <- secret_forms(v)
+    vapply(parts, function(texts) {
+      texts <- as.character(texts)
+      texts <- readable_utf8(texts[!is.na(texts)])
+      any(vapply(forms, function(f) any(grepl(f, texts, fixed = TRUE, useBytes = TRUE)),
+                 logical(1)))
+    }, logical(1))
+  }, logical(length(parts)))
+  hit <- matrix(hit, nrow = length(parts))
   if (any(hit)) {
-    gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. Remove the ",
-                            "secret from the prompt or tool output, or turn off ",
-                            "hr_options(secret_guard)."),
-                     paste(sort(unique(names(vals)[hit])), collapse = ", ")),
+    held <- names(parts)[rowSums(hit) > 0]
+    gr_abort(sprintf(paste0("The request carries the value of %s, so it was not sent. It is in ",
+                            "%s. Remove the secret from there, or turn off ",
+                            "hr_options(secret_guard).%s"),
+                     paste(sort(unique(names(vals)[colSums(hit) > 0])), collapse = ", "),
+                     paste(held, collapse = " and "),
+                     if ("the extra body fields" %in% held) {
+                       " A key a gateway asks for belongs in `api_key` or `headers` of hr_client()."
+                     } else ""),
              class = c("hr_secret_outbound", "gr_bad_setting"))
   }
   invisible(NULL)
@@ -837,7 +930,7 @@ secret_json_decoded <- function(x) {
   if (!is.character(x)) return(character(0))
   x <- x[!is.na(x) & grepl("\\", x, fixed = TRUE)]
   unlist(lapply(x, function(s) {
-    tryCatch(secret_list_texts(jsonlite::parse_json(s, simplifyVector = FALSE)),
+    tryCatch(secret_list_texts(jsonlite::parse_json(mark_utf8(s), simplifyVector = FALSE)),
              error = function(e) character(0))
   }), use.names = FALSE)
 }
@@ -846,25 +939,52 @@ secret_json_decoded <- function(x) {
 #' @noRd
 secret_json_escaped <- function(v) {
   tryCatch({
-    j <- as.character(jsonlite::toJSON(enc2utf8(v), auto_unbox = TRUE))
+    j <- as.character(jsonlite::toJSON(readable_utf8(v), auto_unbox = TRUE))
     substr(j, 2L, nchar(j) - 1L)
   }, error = function(e) v)
 }
 
-#' Mask every string in a nested list, as mask_secrets() does. Returns the
-#' list and how many were replaced.
+#' The forms a credential's value is looked for in: as it is, and as JSON
+#' text writes it when that differs.
+#' @noRd
+secret_forms <- function(v) if (is.na(v)) v else unique(c(v, secret_json_escaped(v)))
+
+#' Mask every string in a nested list as mask_secrets() does: the values, and
+#' the text a value carries as an attribute that JSON writes, which is its
+#' names, the row names of a data frame, the levels of a factor and the slots
+#' of an S4 object. Returns the list and how many were replaced.
+#'
+#' Two names, or two row names, of one value that both become the marker are
+#' numbered, so a JSON object made from it has no key twice. Two levels
+#' become one, as two strings of a character vector read alike once masked.
+#' A masked level counts once for each value that has it, as in the JSON.
 #'
 #' A trace repeats its text: every message is in the prompt of every later
 #' request. So the distinct strings are scanned once, and only the ones
 #' that hold a secret are masked one at a time for the count.
 #' @noRd
 mask_secrets_walk <- function(x) {
+  # attr() and not names(), which a date-time list answers with its times'.
+  own_names <- function(v) if (is.list(v) || is.atomic(v)) attr(v, "names", exact = TRUE)
+  row_names <- function(v) {
+    nms <- if (is.data.frame(v)) attr(v, "row.names", exact = TRUE)
+    if (is.character(nms)) nms
+  }
+  # A pointer or an environment is changed in place, and neither is written.
+  slots <- function(v) {
+    if (isS4(v) && !typeof(v) %in% c("closure", "environment", "externalptr", "weakref")) {
+      setdiff(names(attributes(v)), "class")
+    }
+  }
   # Build the tree once. Appending each message to a shared list
   # copies the growing list for every turn of a long conversation.
   collect <- function(v) {
-    if (is.character(v)) return(as.vector(v))
-    if (is.list(v)) return(lapply(v, collect))
-    NULL
+    if (is.atomic(v) && is.null(attributes(v))) return(if (is.character(v)) v)
+    held <- if (is.character(v)) as.vector(v) else if (is.list(v)) lapply(unclass(v), collect)
+    # Most of a trace is plain lists, which have names at most.
+    if (!is.object(v)) return(list(own_names(v), held))
+    list(own_names(v), row_names(v), if (is.factor(v)) levels(v),
+         lapply(slots(v), function(s) collect(attr(v, s, exact = TRUE))), held)
   }
   leaves <- unlist(collect(x), use.names = FALSE)
   if (!length(leaves)) return(list(value = x, n = 0L))
@@ -872,40 +992,65 @@ mask_secrets_walk <- function(x) {
   # encodings; mask_secrets() gives those the same result.
   uniq <- unique(leaves)
   all <- mask_secrets(uniq)
-  masked <- rep(NA_character_, length(uniq))
-  count <- integer(length(uniq))
-  if (all$n > 0L) {
-    plain <- mask_valid_utf8(uniq)
-    changed <- which(!is.na(uniq) & all$text != plain)
-    for (i in changed) {
-      m <- mask_secrets(uniq[i])
-      masked[i] <- m$text
-      count[i] <- m$n
-    }
+  if (all$n == 0L) return(list(value = x, n = 0L))
+  secret <- uniq[which(all$text != mask_valid_utf8(uniq))]
+  each <- lapply(secret, mask_secrets)
+  masked <- vapply(each, function(m) m$text, "")
+  count <- vapply(each, function(m) m$n, 1L)
+  # How many secrets each string holds.
+  held <- function(s) {
+    at <- match(s, secret, nomatch = 0L)
+    k <- integer(length(at))
+    k[at > 0L] <- count[at]
+    k
   }
   n <- 0L
+  # Names with the ones that hold a secret masked, or NULL when none does.
+  mask_labels <- function(nms) {
+    k <- held(nms)
+    hit <- which(k > 0L)
+    if (!length(hit)) return(NULL)
+    n <<- n + sum(k)
+    new <- make.unique(c(nms[-hit], masked[match(nms[hit], secret)]), sep = " ")
+    nms[hit] <- new[length(nms) - length(hit) + seq_along(hit)]
+    nms
+  }
+  mask_levels <- function(v) {
+    new <- levels(v)
+    k <- held(new)
+    hit <- which(k > 0L)
+    if (!length(hit)) return(v)
+    n <<- n + sum(k[hit] * pmax(tabulate(v, length(new))[hit], 1L))
+    new[hit] <- masked[match(new[hit], secret)]
+    levels(v) <- new
+    v
+  }
   walk <- function(v) {
+    at <- attributes(v)
     if (is.character(v)) {
-      if (!length(v) || all$n == 0L) return(v)
-      idx <- match(as.vector(v), uniq)
-      k <- sum(count[idx])
-      if (!k) return(v)
-      n <<- n + k
-      # As mask_secrets() on the whole vector: once one string is masked,
-      # the others come back as valid UTF-8.
-      at <- attributes(v)
-      out <- mask_valid_utf8(as.vector(v))
-      hit <- count[idx] > 0L
-      out[hit] <- masked[idx[hit]]
+      hit <- held(as.vector(v))
+      if (any(hit > 0L)) {
+        n <<- n + sum(hit)
+        # As mask_secrets() on the whole vector: once one string is masked,
+        # the others come back as valid UTF-8.
+        out <- mask_valid_utf8(as.vector(v))
+        hit <- hit > 0L
+        out[hit] <- masked[match(as.vector(v)[hit], secret)]
+        attributes(out) <- at
+        v <- if (isS4(v)) asS4(out) else out
+      }
+    } else if (is.list(v)) {
+      out <- lapply(unclass(v), walk)
       attributes(out) <- at
-      return(out)
+      v <- if (isS4(v)) asS4(out) else out
+    } else if (is.factor(v)) {
+      v <- mask_levels(v)
     }
-    if (is.list(v)) {
-      at <- attributes(v)
-      out <- lapply(v, walk)
-      attributes(out) <- at
-      return(out)
-    }
+    if (is.null(at)) return(v)
+    if (!is.null(nms <- mask_labels(own_names(v)))) attr(v, "names") <- nms
+    if (!is.object(v)) return(v)
+    if (!is.null(nms <- mask_labels(row_names(v)))) attr(v, "row.names") <- nms
+    for (s in slots(v)) attr(v, s) <- walk(attr(v, s, exact = TRUE))
     v
   }
   out <- walk(x)
@@ -927,11 +1072,11 @@ path_link <- function(path, windows = .Platform$OS.type == "windows") {
     if (is.na(to) || !nzchar(to)) return("none")
     return(if (file.exists(path)) "link" else "broken")
   }
-  names <- tolower(list.files(dirname(path), all.files = TRUE, no.. = TRUE))
+  names <- tolower(list_files(dirname(path), all.files = TRUE, no.. = TRUE))
   if (!tolower(basename(path)) %in% names) return("none")
   if (!file.exists(path)) return("broken")
   if (dir.exists(path)) {
-    if (!length(list.files(path, all.files = TRUE))) return("broken")
+    if (!length(list_files(path, all.files = TRUE))) return("broken")
   } else if (!isTRUE(file.size(path) > 0)) {
     opens <- tryCatch({
       readBin(path, "raw", 1L)
@@ -962,4 +1107,113 @@ lower_plain <- function(x, windows = .Platform$OS.type == "windows") {
     out[i] <- intToUtf8(cp)
   }
   out
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see utf8_names().
+#' @noRd
+list_files <- function(..., list = list.files) { # checked: the one place
+  names <- utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) Encoding(names) <- "UTF-8"
+  names
+}
+
+#' `x` quoted for the shell, for system2(). In a C locale each byte that is not
+#' ASCII is written as a code that `printf` in the shell turns back into the byte:
+#' R refuses a command that holds the byte itself, with a mark or, from R 4.5 on,
+#' without one. Everywhere else this is shQuote().
+#' @noRd
+shell_arg <- function(x) {
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) return(shQuote(x))
+  latin <- Encoding(x) == "latin1"
+  if (any(latin)) x[latin] <- enc2utf8(x[latin])
+  Encoding(x) <- "unknown"
+  plain <- shQuote(x)
+  # Not shQuote() for the others: it puts all in double quotes once one has a single one.
+  vapply(seq_along(x), function(k) {
+    b <- charToRaw(paste0("'", gsub("'", "'\\''", x[k], fixed = TRUE, useBytes = TRUE), "'"))
+    high <- b > as.raw(0x7fL)
+    if (!any(high)) return(plain[k])
+    run <- rle(high)
+    end <- cumsum(run$lengths)
+    paste(vapply(seq_along(end), function(i) {
+      at <- b[(end[i] - run$lengths[i] + 1L):end[i]]
+      if (!run$values[i]) return(rawToChar(at))
+      paste0("'\"$(printf '", paste(sprintf("\\%03o", as.integer(at)), collapse = ""), "')\"'")
+    }, ""), collapse = "")
+  }, "", USE.NAMES = FALSE)
+}
+
+#' system2() with `args` quoted already, for every program this layer starts. In a
+#' C locale R refuses a letter that is not ASCII in the program's own path, in a
+#' file its output goes to and in the file system2() writes `input` to as well, so
+#' those go into the command as shell_arg() writes them.
+#' @noRd
+run_program <- function(command, args = character(), stdout = "", stderr = "", input = NULL, ...) {
+  plain <- function(x) !is.character(x) || !any(charToRaw(x) > as.raw(0x7fL))
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")) {
+    return(utf8_names(
+      system2(command, args, stdout = stdout, stderr = stderr, input = input, ...) # checked: the one place
+    ))
+  }
+  if (!plain(command)) {
+    args <- c(shell_arg(command), args)
+    command <- "env"
+  }
+  if (!is.null(input)) {
+    from <- tempfile("hr-input-")
+    on.exit(unlink(from, expand = FALSE), add = TRUE)
+    writeLines(input, from)
+    args <- c(args, "<", shell_arg(from))
+  }
+  if (!plain(stderr)) {
+    args <- c(args, if (identical(stdout, stderr)) "2>&1" else c("2>", shell_arg(stderr)))
+    stderr <- ""
+  }
+  if (!plain(stdout)) {
+    # Before "2>&1", which sends messages to where the output goes by then.
+    args <- c(">", shell_arg(stdout), args)
+    stdout <- ""
+  }
+  system2(command, args, stdout = stdout, stderr = stderr, ...) # checked: the one place
+}
+
+#' The path of a program, "" where there is none. Sys.which() starts a program
+#' itself, so in a C locale it cannot look for a name that is not ASCII.
+#' @noRd
+find_program <- function(name) {
+  if (.Platform$OS.type == "windows" || !Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX") ||
+      !any(charToRaw(name) > as.raw(0x7fL))) {
+    return(utf8_names(unname(Sys.which(name)))) # checked: the one place
+  }
+  if (Encoding(name) == "latin1") name <- enc2utf8(name)
+  Encoding(name) <- "unknown"
+  dirs <- strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1L]]
+  at <- if (grepl("/", name, fixed = TRUE, useBytes = TRUE)) name else file.path(dirs, name)
+  at <- at[file.access(at, 1L) == 0L & !dir.exists(at)]
+  if (length(at)) at[1L] else ""
+}
+
+#' A new name in `dir`, as tempfile(tmpdir = ) gives it. In a C locale that one
+#' refuses a folder whose name is not ASCII, so only the last part of the name
+#' comes from tempfile().
+#' @noRd
+temp_path <- function(pattern, dir, fileext = "") {
+  repeat {
+    path <- file.path(dir, basename(tempfile(pattern, fileext = fileext)))
+    if (!file.exists(path)) return(path)
+  }
 }

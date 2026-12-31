@@ -164,3 +164,85 @@ test_that("a backend handler that reads the environment gets the key in parallel
   entries <- function(dir) sort(basename(list.files(dir, recursive = TRUE)))
   expect_identical(entries(cache_dir), entries(keyless_dir))
 })
+
+test_that("a key set as an option reaches the items of a batch, and does not stay", {
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA)
+  withr::local_options(harnessr.api_key = fake_key)
+  key_of <- function(cl) harnessr:::messages_key_value(cl$api_key)
+  # Without the future packages the batch runs here, and says so.
+  batch <- function(cl) suppressWarnings(harnessr:::gr_lapply(1:4, function(i, trace) {
+    key_of(cl)
+  }, parallel = TRUE, workers = 2, client = cl), classes = "gr_parallel_unavailable")
+  cl <- hr_client(model = "m", api = "messages")
+  expect_identical(batch(cl), rep(list(fake_key), 4))
+  # A client's own key comes first.
+  own <- hr_client(model = "m", api = "messages", api_key = "sk-own")
+  expect_identical(batch(own), rep(list("sk-own"), 4))
+
+  # As in a worker: the option is there for the item alone.
+  ctx <- harnessr:::new_hr_ctx(key_option = fake_key)
+  expect_false(any(grepl(fake_key, harnessr:::format_hr_ctx(ctx), fixed = TRUE)))
+  wrapped <- harnessr:::worker_item(function(item, trace) {
+    if (item == 2) stop("boom")
+    getOption("harnessr.api_key")
+  }, ctx, NULL)
+  withr::local_options(harnessr.api_key = NULL)
+  expect_identical(wrapped(1)$value, fake_key)
+  expect_null(getOption("harnessr.api_key"))
+  expect_s3_class(wrapped(2)$error, "error")
+  expect_null(getOption("harnessr.api_key"))
+})
+
+test_that("a key set after the workers started reaches a Messages client, and does not stay", {
+  withr::local_envvar(OPENAI_API_KEY = NA, ANTHROPIC_API_KEY = NA)
+  withr::local_options(harnessr.api_key = NULL)
+  # A plan that is already running, as in an app whose user gives the key
+  # later. Without the future packages the batch runs here, and says so.
+  if (requireNamespace("future", quietly = TRUE)) {
+    old_plan <- future::plan()
+    on.exit(future::plan(old_plan), add = TRUE)
+    future::plan(future::multisession, workers = 2)
+    future::value(lapply(1:2, function(i) future::future(i)))
+  }
+  Sys.setenv(ANTHROPIC_API_KEY = fake_key)
+  batch <- function(cl) {
+    suppressWarnings(harnessr:::gr_lapply(1:4, function(i, trace) {
+      harnessr:::messages_key_value(cl$api_key)
+    }, parallel = TRUE, workers = 2, client = cl), classes = "gr_parallel_unavailable")
+  }
+  expect_identical(batch(hr_client(model = "m", api = "messages")), rep(list(fake_key), 4))
+  # A client's own key comes first.
+  own <- hr_client(model = "m", api = "messages", api_key = "sk-own")
+  expect_identical(batch(own), rep(list("sk-own"), 4))
+  # A mock sends no key, so a worker is given none, and the items above left
+  # none behind.
+  if (requireNamespace("future.apply", quietly = TRUE)) {
+    mock <- hr_mock_client(function(messages, params) "x")
+    seen <- harnessr:::gr_lapply(1:4, function(i, trace) {
+      Sys.getenv("ANTHROPIC_API_KEY", unset = "<unset>")
+    }, parallel = TRUE, workers = 2, client = mock)
+    expect_identical(seen, rep(list("<unset>"), 4))
+  }
+})
+
+test_that("an item is given the Anthropic key for as long as it runs", {
+  withr::local_envvar(ANTHROPIC_API_KEY = NA)
+  ctx <- harnessr:::new_hr_ctx(key_anthropic = fake_key)
+  expect_true("  key: set" %in% harnessr:::format_hr_ctx(ctx))
+  expect_false(any(grepl(fake_key, harnessr:::format_hr_ctx(ctx), fixed = TRUE)))
+  expect_error(harnessr:::new_hr_ctx(key_anthropic = NA_character_), class = "gr_bad_ctx")
+  now <- function() Sys.getenv("ANTHROPIC_API_KEY", unset = "<unset>")
+  wrapped <- harnessr:::worker_item(function(item, trace) {
+    if (item == 2) stop("boom")
+    now()
+  }, ctx, NULL)
+  expect_identical(wrapped(1)$value, fake_key)
+  expect_identical(now(), "<unset>")
+  expect_s3_class(wrapped(2)$error, "error")
+  expect_identical(now(), "<unset>")
+  # A key the worker had is put back.
+  Sys.setenv(ANTHROPIC_API_KEY = "sk-before")
+  wrapped <- harnessr:::worker_item(function(item, trace) now(), ctx, NULL)
+  expect_identical(wrapped(1)$value, fake_key)
+  expect_identical(now(), "sk-before")
+})

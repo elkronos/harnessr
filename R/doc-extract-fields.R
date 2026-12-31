@@ -244,6 +244,25 @@ empty_record <- function(fields) {
 .gr_unreported_words <- c("not reported", "not stated", "not specified", "not mentioned",
                           "not given", "not provided", "not available", "not applicable")
 
+#' Which cells of a finished table say the study does not report the field: an
+#' empty one, "NA", "n/a", or a wording of `.gr_unreported_words`, whatever its
+#' case and with or without a full stop or exclamation mark after it (as
+#' is_one_of_words() has them). A string field keeps such a wording as
+#' its text, and a table made elsewhere may hold any of them. A category the
+#' field declares (`values`) is a value, whatever it spells, as it is for
+#' coerce_field().
+#' @noRd
+not_reported_cells <- function(v, values = NULL) {
+  words <- paste(c("na", "n/a", .gr_unreported_words), collapse = "|")
+  v <- as.character(v)
+  silent <- is.na(v) |
+    grepl(paste0("^\\s*(?:(?:", words, ")[\\s.!]*)?$"), v, ignore.case = TRUE, perl = TRUE)
+  if (length(values)) {
+    silent <- silent & !lower_text(trimws(v)) %in% lower_text(trimws(as.character(values)))
+  }
+  silent
+}
+
 #' The words a boolean field reads as TRUE and as FALSE. Anything else is not
 #' an answer to a yes-or-no question.
 #' @noRd
@@ -251,8 +270,8 @@ empty_record <- function(fields) {
 
 .gr_false_words <- c("false", "no", "n", "0")
 
-#' Is `v` one string that is one of `words`, whatever its case and the space
-#' around it?
+#' Is `v` one string that is one of `words`, whatever its case, the space
+#' around it and a full stop or exclamation mark after it ("Not reported.")?
 #'
 #' Matched without case rather than lower-cased: this runs for every value
 #' every chunk gives and again for every stored value a table is built from,
@@ -262,7 +281,7 @@ empty_record <- function(fields) {
 #' @noRd
 is_one_of_words <- function(v, words) {
   is.character(v) && length(v) == 1L && !is.na(v) &&
-    grepl(paste0("^\\s*(?:", paste(words, collapse = "|"), ")\\s*$"), v,
+    grepl(paste0("^\\s*(?:", paste(words, collapse = "|"), ")[\\s.!]*$"), v,
           ignore.case = TRUE, perl = TRUE)
 }
 
@@ -325,7 +344,7 @@ coerce_field <- function(value, field) {
     # the evidence check passed and an industry-funded trial was counted as
     # unfunded.
     boolean = { if (is.logical(v)) return(v)
-                s <- sub("[.!]+\\s*$", "", as_chr1(v), perl = TRUE)
+                s <- as_chr1(v)
                 if (is_one_of_words(s, .gr_true_words)) TRUE
                 else if (is_one_of_words(s, .gr_false_words)) FALSE else NULL },
     # Already the right type: take it as it is. Round-tripping a double through

@@ -85,14 +85,23 @@ normalise_quote_text <- function(x) {
 }
 
 #' Undo the escaping a JSON string adds, for a quotation copied out of a
-#' reply that was escaped twice. Only the escapes JSON defines.
+#' reply that was escaped twice. Only the escapes JSON defines. A character
+#' past U+FFFF is two escapes, a surrogate pair, read as one; half a pair
+#' stands for no character and stays as it was written.
 #' @noRd
 json_unescape <- function(x) {
   vapply(x, function(s) {
     if (grepl("\\u", s, fixed = TRUE)) {
-      m <- gregexpr("\\\\u[0-9A-Fa-f]{4}", s, perl = TRUE)
+      m <- gregexpr(paste0("\\\\u[Dd][89ABab][0-9A-Fa-f]{2}\\\\u[Dd][C-Fc-f][0-9A-Fa-f]{2}|",
+                           "\\\\u[0-9A-Fa-f]{4}"), s, perl = TRUE)
       regmatches(s, m) <- list(vapply(regmatches(s, m)[[1]], function(h) {
-        intToUtf8(strtoi(substr(h, 3L, 6L), 16L))
+        cp <- strtoi(substr(h, 3L, 6L), 16L)
+        if (nchar(h) == 12L) {
+          cp <- 65536L + (cp - 55296L) * 1024L + strtoi(substr(h, 9L, 12L), 16L) - 56320L
+        } else if (cp >= 55296L && cp <= 57343L) {
+          return(h)
+        }
+        intToUtf8(cp)
       }, character(1)))
     }
     s <- gsub("\\\\", "\001", s, fixed = TRUE)
@@ -209,21 +218,46 @@ lcs_coverage <- function(a, b) {
 #' Grow a window of `cp` to whole words: a window that starts or ends inside
 #' a word or a number takes all of it, and a sign directly before a number
 #' comes with it. "5%" matched inside "25%" is then the window "25%", and its
-#' number differs from the quotation's.
+#' number differs from the quotation's. Next to a letter of a script written
+#' without spaces (.gr_unspaced) nothing is taken in, as in boundaries_ok():
+#' what stands beside such a letter is the rest of the clause, not of a word
+#' (negated_beside() reads it for a negation).
 #' @noRd
 widen_window <- function(cp, start, end) {
-  alnum <- function(i) {
-    i >= 1L && i <= length(cp) &&
-      grepl("[\\p{L}\\p{M}\\p{N}]", intToUtf8(cp[i]), perl = TRUE)
+  is <- function(i, class) {
+    i >= 1L && i <= length(cp) && grepl(class, intToUtf8(cp[i]), perl = TRUE)
   }
-  while (start > 1L && alnum(start - 1L) && alnum(start)) start <- start - 1L
-  while (end < length(cp) && alnum(end + 1L) && alnum(end)) end <- end + 1L
+  alnum <- function(i) is(i, "[\\p{L}\\p{M}\\p{N}]")
+  spaced <- function(i) alnum(i) && !is(i, sprintf("[%s]", .gr_unspaced))
+  while (spaced(start - 1L) && spaced(start)) start <- start - 1L
+  while (spaced(end + 1L) && spaced(end)) end <- end + 1L
   if (start > 1L && cp[start - 1L] %in% c(45L, 43L) &&
       grepl("\\p{N}", intToUtf8(cp[start]), perl = TRUE) &&
       !alnum(start - 2L)) {
     start <- start - 1L
   }
   c(start, end)
+}
+
+#' Whether the letters of a script written without spaces that touch a window
+#' of `cp` negate it: a negation at most three letters before it, with no
+#' "but" between ("<not> <significantly>" and then the window), or a Japanese
+#' negative ending written on to its last word. A quotation that leaves such a
+#' negation out says the opposite of its source. One farther off belongs to
+#' another part of the clause.
+#' @noRd
+negated_beside <- function(cp, start, end) {
+  script <- sprintf("^[%s]", .gr_unspaced)
+  text <- function(i) if (length(i)) intToUtf8(cp[i]) else ""
+  before <- text(seq.int(max(1L, start - 8L), length.out = min(8L, start - 1L)))
+  after <- text(seq.int(end + 1L, length.out = min(8L, length(cp) - end)))
+  # <dan> and <que>, "but": what follows them starts afresh.
+  (grepl(script, text(start), perl = TRUE) &&
+     grepl(sprintf("(?:%s)(?:(?![\u4f46\u5374\u537b])[%s]){0,3}$", .gr_negation_marks, .gr_unspaced),
+           before, perl = TRUE)) ||
+    (grepl(script, text(end), perl = TRUE) &&
+       grepl(paste0("^\\p{Hiragana}{0,3}?(?:\u306a\u3044|\u306a\u304b\u3063|\u306a\u304f|",
+                    "\u306a\u3057|[\u305a\u306c]|\u307e\u305b\u3093)"), after, perl = TRUE))
 }
 
 #' Match one normalised passage against a normalised source.
@@ -239,7 +273,7 @@ match_passage <- function(qn, sn, scp = utf8ToInt(sn), max_cells = 5e7) {
   judge <- function(edits, start, end) {
     wide <- widen_window(scp, start, end)
     win <- intToUtf8(scp[wide[1L]:wide[2L]])
-    ok <- identical(critical_tokens(win), qcrit)
+    ok <- identical(critical_tokens(win), qcrit) && !negated_beside(scp, wide[1L], wide[2L])
     sim <- 1 - edits / max(length(qcp), end - start + 1L)
     list(sim = sim, coverage = lcs_coverage(qtok, quote_tokens(win)),
          n_edits = edits, critical_ok = ok, start = wide[1L], end = wide[2L], too_long = FALSE)

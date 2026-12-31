@@ -21,8 +21,9 @@
 #'
 #' The design is `runnable` only when the tasks it needs are available, its
 #' cost fits `max_usd` and its two arms have names that differ, as
-#' [hr_experiment()] needs. A model's margin outside (0, 1) is replaced by
-#' `margin`.
+#' [hr_experiment()] needs. With `base` it must also state a hypothesis, and
+#' with a `signoff_rule` its margin may not be wider than the rule's
+#' `max_margin`. A model's margin outside (0, 1) is replaced by `margin`.
 #'
 #' @section How the study is sized:
 #' With `size_by = "gate"`, the default, the number of tasks is the fewest
@@ -58,7 +59,8 @@
 #' @param client The client that proposes.
 #' @param goal What the study should find out, in a sentence.
 #' @param settings A named list of the settings the arms may differ in, with
-#'   their allowed values: the model picks from these and nothing else.
+#'   their allowed values, each setting once: the model picks from these and
+#'   nothing else.
 #' @param p_disc The measured share of tasks on which runs disagree, in
 #'   (0, 1).
 #' @param tasks_available How many held-out tasks there are.
@@ -74,9 +76,13 @@
 #'   own rule, or `"formula"` for the closed form of [hr_n_needed()] alone.
 #' @param base An [hr_config()] both arms start from, or `NULL` (the
 #'   default). With one, every name in `settings` must be a setting of
-#'   [hr_config()] and a runnable design carries `spec`, ready to run.
+#'   [hr_config()], every value listed one it accepts, and a runnable design
+#'   carries `spec`, ready to run.
 #' @param search_tasks,signoff_rule Passed to [hr_propose()] for `spec`. A
 #'   rule's `min_conf` and `min_clusters` also set the least size of the study.
+#'   With a rule, `search_tasks` may not be empty and `settings` may list only
+#'   what a profile may hold (see [hr_register_profile()]). Both are checked
+#'   before the model is asked.
 #' @return An object of class `hr_study_design`: a list with `hypothesis`,
 #'   `new` and `reference` (each a name and settings), `margin`, `n_tasks`,
 #'   `seeds`, `runs`, `cost_usd`, `max_usd`, `runnable`, `why` (when not
@@ -117,6 +123,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     gr_abort("`settings` must be a named list of settings and their allowed values.",
              class = "gr_bad_setting")
   }
+  refuse_repeats(settings, "in `settings`", deep = TRUE)
   unit <- function(x, nm) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x <= 0 || x >= 1) {
       gr_abort(sprintf("`%s` must be a number in (0, 1).", nm), class = "gr_bad_setting")
@@ -129,12 +136,21 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
       gr_abort(sprintf("With `base`, `settings` must name settings of hr_config(); these are not: %s.",
                        paste(unknown, collapse = ", ")), class = "gr_bad_setting")
     }
+    # Asked before the request is paid for: the arms need the profile applied
+    # to `base` as it was then, and it may be gone or registered anew.
+    if (!is.null(base$applied_profile) &&
+        !identical(hr_config_hash(design_arm(base)), hr_config_hash(base))) {
+      gr_abort(sprintf(paste0("The registered profile '%s' has changed since it was applied to ",
+                              "`base`. Apply it again with hr_config_profile_apply()."),
+                       base$applied_profile), class = "gr_bad_setting")
+    }
   } else if (length(search_tasks) || !is.null(signoff_rule)) {
     gr_abort("`search_tasks` and `signoff_rule` need `base`.", class = "gr_bad_setting")
   }
   if (!is.null(signoff_rule) && !inherits(signoff_rule, "hr_signoff_rule")) {
     gr_abort("`signoff_rule` must come from hr_signoff_rule().", class = "gr_bad_setting")
   }
+  if (!is.null(base)) design_check_spec(base, settings, search_tasks, signoff_rule)
   unit(p_disc, "p_disc")
   unit(margin, "margin")
   unit(power, "power")
@@ -164,7 +180,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   short <- rapply(settings, function(x) {
     vapply(x, function(v) isTRUE(all.equal(v, round(v, 4))), logical(1))
   }, classes = "numeric", how = "unlist")
-  listed <- jsonlite::toJSON(settings, auto_unbox = TRUE,
+  listed <- jsonlite::toJSON(label_utf8_deep(settings), auto_unbox = TRUE,
                              digits = if (all(as.logical(unlist(short)))) 4 else NA)
   msgs <- list(
     list(role = "system", content = paste(
@@ -185,6 +201,7 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   v <- res$value
   arms <- lapply(list(new = v$new, reference = v$reference), function(a) {
     s <- as.list(a$settings %||% list())
+    refuse_repeats(s, "in the design's settings of one arm", class = "hr_design_failed")
     off <- setdiff(names(s), names(settings))
     if (length(off)) {
       gr_abort(sprintf("The design changes a setting it may not: %s.", paste(off, collapse = ", ")),
@@ -198,7 +215,9 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
     }
     list(name = as_chr1(a$name, ""), settings = s)
   })
-  if (identical(arms$new$settings, arms$reference$settings)) {
+  # The order of the settings says nothing.
+  by_name <- function(s) s[order(names(s), method = "radix")]
+  if (identical(by_name(arms$new$settings), by_name(arms$reference$settings))) {
     gr_abort("The design's two arms are the same.", class = "hr_design_failed")
   }
   m <- suppressWarnings(as.numeric(v$margin))
@@ -220,6 +239,10 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
            if (n_tasks < (signoff_rule$min_clusters %||% 0))
              sprintf("the sign-off rule asks for %s clusters and it has %d tasks",
                      format(signoff_rule$min_clusters), n_tasks),
+           if (m > (signoff_rule$max_margin %||% 1))
+             sprintf("its margin of %s is wider than the %s the sign-off rule allows",
+                     format(m), format(signoff_rule$max_margin)),
+           if (!is.null(base) && !is_nonblank(v$hypothesis)) "it states no hypothesis",
            if (cost > max_usd)
              sprintf("it would cost up to %s US dollars, over the budget of %s",
                      format(signif(cost, 4)), format(max_usd)))
@@ -236,16 +259,46 @@ hr_design_study <- function(client, goal, settings, p_disc, tasks_available, run
   structure(out, class = "hr_study_design")
 }
 
+#' Refuse, before the request is paid for, what design_spec() would refuse
+#' after it whatever the model answers: search tasks hr_propose() does not take,
+#' and a listed value that the configuration, or a change a rule signs, may
+#' not hold.
+#' @noRd
+design_check_spec <- function(base, settings, search_tasks, signoff_rule) {
+  if (!is.character(search_tasks) || anyNA(search_tasks)) {
+    gr_abort("`search_tasks` must be a character vector of task ids.", class = "gr_bad_setting")
+  }
+  if (!is.null(signoff_rule) && !length(search_tasks)) {
+    gr_abort(paste("A rule signs only a held-out result: `search_tasks` must list the tasks",
+                   "the change was found on."), class = "gr_bad_setting")
+  }
+  for (k in names(settings)) {
+    for (value in as.list(settings[[k]])) {
+      one <- stats::setNames(list(value), k)
+      # Only errors matter here; a warning is given when the arm is made.
+      suppressWarnings({
+        if (!is.null(signoff_rule)) profile_check_values(one)
+        design_arm(base, one)
+      })
+    }
+  }
+  invisible(TRUE)
+}
+
+#' An arm of a design: `base` with the arm's settings given over it, and the
+#' registered profile applied to `base`, if any, laid under both again.
+#' @noRd
+design_arm <- function(base, settings = list()) {
+  mine <- base$values[base$given %||% character(0)]
+  mine[names(settings)] <- settings
+  out <- do.call(hr_config, c(list(base$profile), mine, list(overlay = base$overlay)))
+  if (is.null(base$applied_profile)) out else hr_config_profile_apply(out, base$applied_profile)
+}
+
 #' A design as the arguments of hr_experiment() and a registered proposal.
-#' Each arm is `base` with the arm's settings given over it.
 #' @noRd
 design_spec <- function(d, base, run_usd, search_tasks, signoff_rule) {
-  arm <- function(settings) {
-    mine <- base$values[base$given %||% character(0)]
-    mine[names(settings)] <- settings
-    do.call(hr_config, c(list(base$profile), mine, list(overlay = base$overlay)))
-  }
-  arms <- list(arm(d$new$settings), arm(d$reference$settings))
+  arms <- list(design_arm(base, d$new$settings), design_arm(base, d$reference$settings))
   names(arms) <- c(d$new$name, d$reference$name)
   changed <- hr_config_diff(arms[[2]], arms[[1]])$setting
   if (!length(changed)) {

@@ -358,3 +358,111 @@ test_that("hr_effort_check() says a comparison was not tested, and why, on budge
   expect_false(anyNA(clean$contrasts$verdict))
   expect_false(any(grepl("not tested", capture.output(print(clean)), fixed = TRUE)))
 })
+
+# A scored benchmark of `arms`, each right on 90% of 60 items.
+ee_scored <- function(arms, ref) {
+  g <- expand.grid(run = 1:5, i = seq_along(ref$ids), arm = arms, stringsAsFactors = FALSE)
+  d <- data.frame(cluster = ref$cluster[g$i], item = ref$ids[g$i], arm = g$arm, run = g$run,
+                  split = "test", reportable = TRUE,
+                  correct = (g$i + g$run + match(g$arm, arms)) %% 10 != 0, usd = 0.001,
+                  stringsAsFactors = FALSE)
+  attr(d, "reference_hash") <- ref$hash
+  d
+}
+ee_ref <- function() {
+  ids <- sprintf("q%02d", 1:60)
+  hr_reference(ids, labels = rep("yes", 60), cluster = ids, split = "test")
+}
+
+test_that("a comparator named twice is tested once", {
+  b <- ee_scored(c("e", "l"), ee_ref())
+  check <- function(k) hr_effort_check(b, "e", k, margin = 0.2, cost_test = FALSE, B = 100)
+  expect_identical(check(c("l", "l"))$contrasts, check("l")$contrasts)
+  expect_identical(check(c("l", "l"))$contrasts$level, 0.025)
+})
+
+test_that("an effort check with no registered contrast names its candidate and says so", {
+  ref <- ee_ref()
+  reg <- hr_register_contrasts(ref, hr_contrast("l", "h", margin = 0.3, cost_test = FALSE),
+                               hr_mdd(60, p_disc = 0.2))
+  b <- ee_scored(c("e", "l", "h"), ref)
+  chk <- hr_effort_check(b, "e", registration = reg, B = 100)
+  expect_identical(nrow(chk$contrasts), 0L)
+  expect_identical(chk$candidate, "e")
+  out <- capture.output(print(chk))
+  expect_match(out[1], "^<hr_effort_check> e$")
+  expect_match(out[2], "no registered contrast compares it with a comparator", fixed = TRUE)
+  # One saved before the candidate was kept has it only in its contrasts.
+  chk$candidate <- NULL
+  expect_match(capture.output(print(chk))[1], "^<hr_effort_check> -$")
+  old <- hr_effort_check(b, "e", "l", margin = 0.2, B = 100)
+  old$candidate <- NULL
+  expect_match(capture.output(print(old))[1], "^<hr_effort_check> e against l")
+})
+
+test_that("a reply trigger with a name of its own raises the next stage", {
+  sent <- function(pol) {
+    tr <- hr_trace()
+    cl <- hr_mock_client("NOPE")
+    for (lab in c("plan.a", "plan.b", "plan.c")) {
+      hr_call(cl, "x", model = ee_model, trace = tr, label = lab, effort = pol)
+    }
+    ee_efforts(tr)$effort
+  }
+  expect_no_warning(pol <- hr_effort_escalate(replies = c(nothing_found = "NOPE")))
+  expect_identical(pol$on, c(hr_effort_escalate()$on, "nothing_found"))
+  expect_identical(sent(pol), c("low", "high", "low"))
+  # A built-in name adds nothing, so such a policy is as it was.
+  expect_identical(hr_effort_escalate(replies = c(unclear = "Not sure"))$on, hr_effort_escalate()$on)
+  # Left out of `on` by hand, it cannot act, and the policy says so.
+  expect_warning(pol <- hr_effort_escalate(on = "truncated", replies = c(nothing_found = "NOPE")),
+                 "nothing_found", class = "hr_effort_reply_unused")
+  expect_identical(pol$on, "truncated")
+  expect_identical(sent(pol), c("low", "low", "low"))
+})
+
+test_that("a raised request that a cap refused is not counted as sent, nor its raise as resolved", {
+  pol <- hr_effort_escalate(replies = c(not_in_document = "NOT"))
+  cl <- hr_mock_client("NOT")
+  call <- function(tr, label) {
+    hr_call(cl, "x", model = ee_model, trace = tr, label = label, effort = pol)
+  }
+  tr <- hr_trace(governor = hr_governor(max_calls = 1))
+  call(tr, "p.a")
+  try(call(tr, "p.b"), silent = TRUE)
+  expect_identical(tr$calls, 1L)
+  log <- hr_effort_log(tr)
+  expect_identical(log$stage, "p.b")
+  expect_identical(log$calls, 0L)
+  expect_identical(log$resolved, NA)
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(tr, path)
+  expect_identical(hr_effort_log(hr_trace_read(path)), log)
+  # The run goes on to another stage: the raise stays unsettled.
+  tr$governor <- hr_governor(max_calls = 10)
+  call(tr, "p.c")
+  log <- hr_effort_log(tr)
+  expect_identical(log$calls, 0L)
+  expect_identical(log$resolved, NA)
+  # Of two raised requests, the one that was sent counts.
+  tr <- hr_trace(governor = hr_governor(max_calls = 2))
+  call(tr, "p.a")
+  call(tr, "p.b")
+  try(call(tr, "p.b"), silent = TRUE)
+  log <- hr_effort_log(tr)
+  expect_identical(log$calls, 1L)
+  expect_false(log$resolved)
+})
+
+test_that("a trigger whose name holds a comma is settled under its whole name", {
+  pol <- hr_effort_escalate(on = "a, b", replies = c("a, b" = "NOT"))
+  cl <- hr_mock_client("NOT")
+  tr <- hr_trace()
+  for (lab in c("p.a", "p.b")) hr_call(cl, "x", model = ee_model, trace = tr, label = lab, effort = pol)
+  expect_identical(hr_effort_log(tr)$resolved, FALSE)
+  # A saved trace without the names has only their text to go by.
+  assign("raised_for", character(0), envir = get("effort_state", envir = tr))
+  expect_identical(hr_effort_log(tr)$triggers, "a, b")
+  hr_call(cl, "x", model = ee_model, trace = tr, label = "p.c", effort = pol)
+  expect_identical(nrow(hr_effort_log(tr)), 1L)
+})

@@ -112,3 +112,13 @@ test_that("arms that differ in refine settings run on the check, and the summary
   expect_true(all(ledger$fact_recall == 1))
   expect_error(gr_condensation_summary(list(), bench), class = "gr_bad_setting")
 })
+
+test_that("the condensation scorer does not read a chunk citation as a value", {
+  s <- function(text, ...) harnessr:::score_condensation(NULL, text, c(...))
+  got <- s("I could not say; see [chunk 248].", answer = "248", lure = NA, superseded = NA)
+  expect_false(got$correct)
+  got <- s("The budget was 25.1 [chunk 80].", answer = "25.1", lure = "80", superseded = NA)
+  expect_true(got$correct)
+  expect_identical(got$outcome, "answer")
+  expect_true(s("It was 248 [chunk 3].", answer = "248", lure = NA, superseded = NA)$correct)
+})

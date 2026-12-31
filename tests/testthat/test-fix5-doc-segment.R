@@ -25,3 +25,83 @@ test_that("a numbered heading is printed once when no block is marked a heading"
   marked <- seg(c("Methods", "1. Methods"), "Methods", kind = c("heading", "body", "body"))
   expect_identical(marked, twice("1. Methods", "Methods"))
 })
+
+# A table of 13 rows, one block each, whose chunks open with rows of the last.
+fix5_drugs <- function(...) {
+  rows <- sprintf("drug%d | %d mg", 1:13, 1:13)
+  b <- data.frame(text = c("Doses follow.", rows, "All doses were given by mouth."), page = 1L,
+                  section = NA_character_, block_id = 1:15,
+                  table_id = c(NA, rep(1L, 13), NA), table_rows = c(NA, as.character(1:13), NA),
+                  stringsAsFactors = FALSE)
+  spec <- gr_segment_spec("paragraph", max_tokens = 50, overlap_tokens = 20, ...)
+  list(blocks = b, chunks = paragraph_chunks(b, spec)$chunks)
+}
+
+test_that("a chunk's table rows count the rows it opens with as overlap", {
+  for (packing in c("greedy", "balanced")) {
+    d <- fix5_drugs(packing = packing)$chunks
+    expect_gt(nrow(d), 2L)
+    held <- lapply(regmatches(d$text, gregexpr("(?<=drug)[0-9]+", d$text, perl = TRUE)), as.integer)
+    want <- vapply(held, function(h) if (length(h)) rows_label(min(h), max(h)) else NA_character_, "")
+    # At least one chunk opens with a row the chunk before it holds.
+    expect_true(any(mapply(function(a, b) length(intersect(a, b)) > 0L, held[-1], held[-length(held)])))
+    expect_identical(d$table_rows, want, label = packing)
+    expect_identical(d$table_id, ifelse(is.na(want), NA_integer_, 1L))
+  }
+  # Runts merged into the chunk before, or the first into the second.
+  u <- fix5_drugs()$blocks$text
+  for (balanced in c(FALSE, TRUE)) {
+    span <- pack_units(u, 50, 20, 25, balanced = balanced, runt_forward = TRUE)$span
+    expect_identical(span$opens[1], 1L)
+    expect_true(all(span$opens <= span$first))
+  }
+})
+
+test_that("overlap keeps the line breaks of the rows it is taken from", {
+  got <- fix5_drugs()
+  body <- paste(got$blocks$text, collapse = "\n\n")
+  # Each chunk, its overlap included, stands in the document as written.
+  for (x in got$chunks$text) expect_true(grepl(x, body, fixed = TRUE), label = x)
+  list_text <- "- first item here\n- second item here\n- third item here"
+  expect_identical(tail_by_tokens(list_text, 13), "- second item here\n- third item here")
+  # Sentences too, with their own spacing, and a letter that is not ASCII.
+  text <- "One is here. Two is \u00e9t\u00e9.\n\n  Three is there. "
+  tail <- tail_by_tokens(text, hr_count_tokens("Two is \u00e9t\u00e9.\n\n  Three is there."))
+  expect_identical(tail, "Two is \u00e9t\u00e9.\n\n  Three is there.")
+  # Never over what was asked for, with a tokenizer that counts spaces too.
+  withr::defer(hr_set_tokenizer("heuristic"))
+  hr_set_tokenizer("chars")
+  for (n in 1:12) for (x in c(list_text, text)) expect_lte(hr_count_tokens(tail_by_tokens(x, n)), n)
+})
+
+test_that("overlap is cut whole from text that ends in a no-break or ideographic space", {
+  en <- "She left early. She wrote \u201cwe met here today.\u201d"
+  zh <- paste0(strrep("\u4eca\u5929\u5929\u6c14\u5f88\u597d", 4), "\u3002")
+  for (end in c(" \u00a0", " \u3000", "\u00a0", "\u3000", " \u00a0 \u3000 ")) {
+    for (x in c(en, zh, paste(zh, zh))) {
+      for (n in 1:40) {
+        tail <- tail_by_tokens(paste0(x, end), n)
+        expect_true(validUTF8(tail))
+        expect_true(grepl(tail, paste0(x, end), fixed = TRUE) || !nzchar(tail))
+        expect_lte(hr_count_tokens(tail), n)
+      }
+    }
+    # The blank end changes nothing in what is carried.
+    n <- hr_count_tokens(en) - 1L
+    expect_identical(tail_by_tokens(paste0(en, end), n), "She wrote \u201cwe met here today.\u201d")
+  }
+  expect_identical(tail_by_tokens(strrep("\u00a0 ", 40), 2), "")
+
+  f <- withr::local_tempfile(fileext = ".txt")
+  para <- paste0("Paragraph ", 1:12, " is short. The pupils read it aloud in class and then ",
+                 "they wrote \u201cwe met here today.\u201d \u00a0")
+  writeLines(enc2utf8(paste(para, collapse = "\n\n")), f, useBytes = TRUE)
+  doc <- suppressMessages(gr_ingest(f, gr_ingest_spec(clean = "none"), cache = FALSE))
+  over <- list("40" = 10, "60" = 6)
+  for (cap in c(40, 60)) {
+    spec <- gr_segment_spec("paragraph", max_tokens = cap, overlap_tokens = over[[as.character(cap)]])
+    ch <- suppressMessages(gr_segment(doc, spec))$chunks
+    expect_true(all(validUTF8(ch$text)))
+    expect_false(any(grepl("^[[:space:]\u00a0]*[\"\u201d]", ch$text)))
+  }
+})

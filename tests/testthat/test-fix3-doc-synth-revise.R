@@ -260,3 +260,144 @@ test_that("a pass that reverses a claim or exchanges two studies is discarded", 
   expect_true(run(paste("In adults, the drug failed to reduce mortality [study 1].",
                         "In the larger trial, pain was unchanged [study 2]."))$kept)
 })
+
+test_that("a bullet, a table row and a paragraph are sentences of their own without a full stop", {
+  split <- harnessr:::split_sentences
+  bullets <- c("- The first trial enrolled 300 people [study 1]",
+               "- The second trial enrolled 120 people [study 2]", "- Most people improved greatly")
+  expect_identical(split(paste(bullets, collapse = "\n")), bullets)
+  expect_identical(split(paste(c("Sizes were as follows", bullets), collapse = "\n")),
+                   c("Sizes were as follows", bullets))
+  for (b in c("* ", "+ ", "\u2022 ")) {
+    items <- paste0(b, c("A fell", "B rose [study 1]"))
+    expect_identical(split(paste(items, collapse = "\n")), items)
+  }
+  expect_identical(split("Most people improved\n\nOne trial enrolled 120 [study 1]."),
+                   c("Most people improved", "One trial enrolled 120 [study 1]."))
+  # The header of a table and the line under it go with the first row.
+  expect_identical(split("| Trial | n |\n|---|---|\n| A | 120 [study 1] |\n| B | 300 |\nBoth held"),
+                   c("| Trial | n |\n|---|---|\n| A | 120 [study 1] |", "| B | 300 |", "Both held"))
+  # A header that cites the studies cites them for every row.
+  cited <- "| | [study 1] | [study 2] |\n|---|---|---|\n| n | 120 | 300 |"
+  expect_identical(split(cited), cited)
+  expect_identical(split(paste0("Sizes\n", cited)), c("Sizes", cited))
+  expect_identical(split("> A fell.\n>\n> B rose."), c("> A fell.", "> B rose."))
+  # A citation alone after a blank line is the paragraph's above, a rule is no
+  # sentence, and a wrapped line may start with a dash.
+  expect_length(harnessr:::measured_sentences("Most people improved\n\n[study 1]\n\nTwo fell"), 2L)
+  expect_identical(split("A fell.\n\n---\n\nB rose."), c("A fell.", "B rose."))
+  expect_length(split("The effect was large\n- larger than expected - in adults [study 1]."), 1L)
+
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(
+    tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste(bullets, collapse = "\n")))))
+  expect_identical(s$sentences$studies, c("1", "2", NA))
+  expect_identical(s$sentences$flag, c(NA, NA, "cites no study"))
+  expect_identical(s$figures$backed, c(FALSE, FALSE))
+})
+
+test_that("a dotted abbreviation in lower case does not cut its sentence", {
+  split <- harnessr:::split_sentences
+  txt <- c("Doses at 8 a.m. and 8 p.m. were tolerated by 120 people [study 1].",
+           "One group had 300 people b.i.d. for a year [study 2].")
+  expect_identical(split(paste(txt, collapse = " ")), txt)
+  expect_identical(trimws(harnessr:::sentence_spans(paste(txt, collapse = " "))), txt)
+  for (one in c("Given at 8a.m. (local time) in 12 homes.", "Given at 8 p.m.\nand at noon.",
+                "It rose at 8 a.m. [study 1] and fell [study 2].")) {
+    expect_identical(split(one), one)
+  }
+  # It still ends a sentence before a capital.
+  expect_identical(split("It was given at 8 p.m. The trial closed."),
+                   c("It was given at 8 p.m.", "The trial closed."))
+  expect_identical(split("It was given at 8 p.m. [study 1] The trial closed."),
+                   c("It was given at 8 p.m. [study 1]", "The trial closed."))
+})
+
+test_that("a full stop inside a quote mark or a bracket ends its sentence", {
+  cut <- function(...) {
+    want <- c(...)
+    txt <- paste(want, collapse = " ")
+    expect_identical(harnessr:::split_sentences(txt), want)
+    spans <- harnessr:::sentence_spans(txt)
+    expect_identical(paste(spans, collapse = ""), txt)
+    expect_identical(trimws(spans), want)
+  }
+  for (end in c("\"completely.\"", "\u201ccompletely.\u201d", "(completely.)", "[completely.]",
+                "(\"completely.\")")) {
+    cut(paste("Most people improved", end), "One trial enrolled 120 people [study 1].")
+  }
+  # Citations after it stay with it.
+  cut("One called it \"a relief.\" [study 1]", "Most people improved greatly.")
+  cut("Study 1 reports: \"We ran a trial.\" [study 1].", "It closed.")
+  cut("It was \"a relief.\"", "[Study 2] lost 41 people.")
+  # No new sentence opens, or the stop is an abbreviation's.
+  cut("They (e.g. in adults.) and \"Did it work?\" asked one trial [study 1].")
+  cut("The (U.S.) Army cohort and the \"U.S.\" Navy one held [study 1].")
+  # A closing mark with no space before the next sentence is not cut off.
+  expect_identical(harnessr:::split_sentences("\u4ed6\u8bf4\u300c\u597d\u3002\u300d\u4e8c\u3002"),
+                   c("\u4ed6\u8bf4\u300c\u597d\u3002\u300d", "\u4e8c\u3002"))
+})
+
+test_that("words that only begin like a hedge are no hedge", {
+  hedges <- function(x) sum(harnessr:::count_marks(tolower(x), harnessr:::.gr_hedges))
+  for (x in c("Fewer patients died", "The smallest dose", "Tendon and tender points fell",
+              "Evoked potentials rose", "Enrolled in May 2019", "Closed on May 3, 2019",
+              "The appearance of the wound")) expect_identical(hedges(x), 0L, info = x)
+  for (x in c("Few patients died", "A small trial", "It tends to fall", "It tended to fall",
+              "A tendency to fall", "A potential benefit", "It potentially helps", "It may help",
+              "Maybe it helps", "It appears to help", "It suggested a fall")) {
+    expect_identical(hedges(x), 1L, info = x)
+  }
+  guard <- function(b, a) harnessr:::strength_guard(b, a)$ok
+  expect_false(guard("The drug may reduce deaths [study 1].", "The drug leads to fewer deaths [study 1]."))
+  expect_false(guard("Exercise may reduce injury [study 1].", "Exercise reduces tendon injury [study 1]."))
+  expect_true(guard("Tendon pain fell [study 1].", "Pain fell [study 1]."))
+  expect_true(guard("In May 2019 the pain fell [study 1].", "In 2019 the pain fell [study 1]."))
+})
+
+test_that("every form of list mark starts a sentence without a full stop", {
+  split <- harnessr:::split_sentences
+  text <- c("The first trial enrolled 300 people [study 1]",
+            "The second trial enrolled 120 people [study 2]", "Most people improved greatly")
+  marks <- list(c("(1)", "(2)", "(3)"), c("(a)", "(b)", "(c)"), c("a)", "b)", "c)"),
+                c("A)", "B)", "C)"), c("i)", "ii)", "iii)"), c("(i)", "(ii)", "(iii)"),
+                c("a.", "b.", "c."), c("**1.**", "**2.**", "**3.**"), c("1.", "2.", "3."),
+                "\u25cf", "\u2023", "\u00b7", "\u25aa", "\u25e6")
+  tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L))
+  for (m in marks) {
+    items <- paste(m, text)
+    txt <- paste(items, collapse = "\n")
+    expect_identical(split(txt), items)
+    expect_identical(split(paste0("Sizes were as follows\n", txt)), c("Sizes were as follows", items))
+    expect_identical(trimws(harnessr:::sentence_spans(txt, wrapped = TRUE)), items)
+    s <- suppressWarnings(suppressMessages(gr_synthesise(
+      tab, question = "How large?", outline = c(F = "Sizes"), client = hr_mock_client(txt))))
+    expect_identical(s$sentences$flag, c(NA, NA, "cites no study"))
+    expect_identical(s$figures$backed, c(FALSE, FALSE))
+  }
+  expect_identical(split("A. Abe enrolled 300 [study 1]\nB. Bell enrolled 120 [study 2]"),
+                   c("A. Abe enrolled 300 [study 1]", "B. Bell enrolled 120 [study 2]"))
+  # A wrapped line may start with a number, a letter, an initial or a dot.
+  for (one in c("The aims were (1) less pain,\n(2) more sleep and\n(3) better mood [study 1].",
+                "The trials were led by\nJ. Smith and\nK. Jones [study 1].",
+                "One enrolled twelve\n(12) people [study 1].", "It took vitamin\na) daily [study 1].",
+                "The count was 3\n\u00b7 10 in adults [study 1].")) {
+    expect_length(split(one), 1L)
+  }
+  # A list number is no figure.
+  expect_identical(harnessr:::drop_list_numbers("(10) Abe enrolled 48"), " Abe enrolled 48")
+})
+
+test_that("the name of an outcome, all-cause mortality, is no universal claim", {
+  guard <- function(b, a) harnessr:::strength_guard(b, a)
+  for (dash in c("-", "\u2010", "\u2011", "\u2013")) {
+    expect_true(guard("Death from any cause fell [study 1].",
+                      paste0("All", dash, "cause mortality fell [study 1]."))$ok)
+  }
+  g <- guard("Mortality fell in trials [study 1].", "Mortality fell in all trials [study 1].")
+  expect_identical(g$reason, "the revision introduced all into a claim")
+  expect_false(guard("Mortality fell [study 1].", "An all-trial fall in mortality [study 1].")$ok)
+})

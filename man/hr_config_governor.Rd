@@ -18,7 +18,9 @@ The five budget caps of a run configuration as an \code{\link[=hr_governor]{hr_g
 \code{budget.max_wall_clock_s} and \code{budget.max_tokens} (as \code{max_tokens_total}).
 A cap set to \code{Inf} is no limit. The other limits (the per-reply token
 ceiling, the allowed models, the reserves) come from \code{\link[=hr_options]{hr_options()}} as
-they would for any governor.
+they would for any governor. When a run is given only a part of its caps,
+such as a part of a swarm or what an arm has left, it holds back no more
+than that part can cover.
 }
 \examples{
 hr_config_governor(hr_config(budget.max_usd = 1))

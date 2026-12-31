@@ -123,3 +123,32 @@ test_that("the text setting sends the requests it always sent", {
   expect_false("map.findings" %in% labels)
   expect_identical(unique(ans$evidence$kind), "answer")
 })
+
+test_that("a citation of a chunk a limit kept from being sent is caught", {
+  ch <- new_chunks(sprintf("Paragraph %d: revenue was %d million dollars in that region.", 1:9, 1:9),
+                   "precomputed", gr_segment_spec(max_tokens = 64L))
+  for (how in c("text", "structured")) {
+    sent <- 0L
+    cl <- hr_mock_client(function(m, p) {
+      said <- paste(vapply(m, function(x) as.character(x$content), ""), collapse = "\n")
+      n <- regmatches(said, regexpr("Paragraph [0-9]: revenue was [0-9] million", said))
+      merging <- grepl("Finding of", said, fixed = TRUE) || lengths(gregexpr("Paragraph [0-9]:", said)) > 1L
+      if (merging) return("45 million [chunk 8].")
+      sent <<- sent + 1L
+      # After the third reply the cap has room for the merge, which may write
+      # 100 tokens, and none for another chunk, which may write 1000.
+      usage <- list(input = 100L, output = if (sent == 3L) 90000L else 10L, provenance = "provider")
+      txt <- if (how == "text") paste("Finding of", n)
+             else jsonlite::toJSON(list(findings = list(f(paste("Finding of", n), n))), auto_unbox = TRUE)
+      gr_result(TRUE, text = as.character(txt), usage = usage)
+    })
+    a <- quiet(gr_read(ch, "What was revenue?", cl,
+                       gr_read_spec("map_reduce", findings = how, parallel = FALSE, max_chunk_tokens = 1000,
+                                    max_answer_tokens = 100),
+                       trace = hr_trace(governor = hr_governor(max_tokens_total = 91120))))
+    expect_true(sent >= 1L && sent < 8L, info = how)
+    expect_match(a$answer, "[chunk 8]", fixed = TRUE, info = how)
+    expect_identical(a$notes$cited_unknown, 8L, info = how)
+    expect_true(a$partial, info = how)
+  }
+})

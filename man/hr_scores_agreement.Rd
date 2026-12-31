@@ -31,7 +31,9 @@ With \code{level = NULL} the level comes from the scale of \code{scores}: the
 rubric's scale (\code{"nominal"} or \code{"ordinal"}) for a rubric, \code{"interval"} for
 \code{"numeric"}, and \code{"nominal"} otherwise. At the ordinal level, scores on a
 rubric or a list of allowed values are ranked in the order of its levels
-or values.
+or values. At the interval and ratio levels, scores on a rubric or a list
+of allowed values are read as numbers when every level or value is one, as
+with \code{scale = 1:5}.
 }
 \examples{
 set.seed(2)

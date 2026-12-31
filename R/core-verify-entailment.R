@@ -54,7 +54,9 @@ verifier_entailment <- function(candidate, ctx) {
   }
   # By exact name: `$` would read `source_url` for a missing `source`.
   claim <- trimws(as_chr1(candidate[["claim", exact = TRUE]], ""))
-  source <- paste(as.character(unlist(candidate[["source", exact = TRUE]])), collapse = "\n")
+  source <- as.character(unlist(candidate[["source", exact = TRUE]]))
+  # A missing passage is none, not the text "NA" that paste() makes of it.
+  source <- paste(source[!is.na(source)], collapse = "\n")
   if (!nzchar(claim)) return(hr_verdict("error", "The claim is empty."))
   if (!nzchar(trimws(source))) return(hr_verdict("error", "The source passage is empty."))
   client <- ctx[["client", exact = TRUE]] %||% candidate[["client", exact = TRUE]]

@@ -234,3 +234,87 @@ test_that("a tier string is always a column name, and an unused level is named a
   expect_match(e, "Tier 'c' has no seed in it at all", fixed = TRUE)
   expect_false(grepl("used to build", e, fixed = TRUE))
 })
+
+test_that("a blank duplicate_of is no copy, so seeds from a CSV count as in memory", {
+  rec <- data.frame(title = "Spaced practice and long-term retention in adults", year = "2019",
+                    doi = "10.1000/sp1", authors = "Smith, J.", stringsAsFactors = FALSE)
+  k <- data.frame(record_id = c("s1", "s2", "s3"), duplicate_of = c(NA, "s1", NA),
+                  title = c(rep("Spaced practice and long-term retention in adults", 2),
+                            "Sleep and memory consolidation in students"),
+                  year = c("2019", "2019", "2020"), doi = c("10.1000/sp1", "10.1000/sp1", NA),
+                  authors = c("Smith, J.", "Smith, J.", "Diaz, M."), stringsAsFactors = FALSE)
+  want <- gr_search_recall(rec, k)
+  expect_identical(c(want$recall$found, want$recall$n), c(1L, 2L))
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  utils::write.csv(k, f, row.names = FALSE, na = "")
+  back <- utils::read.csv(f, stringsAsFactors = FALSE)
+  expect_identical(back$duplicate_of, c("", "s1", ""))
+  got <- gr_search_recall(rec, back)
+  expect_identical(got$recall, want$recall)
+  expect_identical(got$copies$seed, 2L)
+  back$duplicate_of <- factor(c(" ", "s1", " "))
+  expect_identical(gr_search_recall(rec, back)$recall, want$recall)
+})
+
+test_that("64-bit integer columns of records and seeds are read as their values", {
+  title <- c("Spaced practice and long-term retention", "Sleep and memory consolidation study",
+             "Interleaving mathematics problems improves scores")
+  recall <- function(f) {
+    rec <- data.frame(title = title[1:2], year = f(c(2019, 2020)), authors = "Smith, J.")
+    seeds <- data.frame(title = title[c(1, 2, 3, 3)], year = f(c(2019, 2020, 2021, 2021)),
+                        authors = "Smith, J.", record_id = f(1:4), duplicate_of = f(c(NA, NA, NA, 3)),
+                        tier = f(c(1, 1, 2, 2)))
+    gr_search_recall(rec, seeds, tier = "tier", held_out = f(1:4))
+  }
+  got <- recall(as_int64)
+  expect_identical(got$recall$tier, c("all", "1", "2"))
+  expect_identical(got$recall$found, c(2L, 2L, 0L))
+  expect_identical(got$recall$n, c(3L, 2L, 1L))
+  expect_equal(got, recall(as.integer))
+})
+
+test_that("a seed names its record by the record's own id", {
+  recs <- recall_records()
+  n <- nrow(recs)
+  seed <- data.frame(title = recs$title[2:3], year = recs$year[2:3], doi = recs$doi[2:3],
+                     authors = recs$authors[2:3], stringsAsFactors = FALSE)
+  seed <- rbind(seed, data.frame(title = "A paper that no search has ever returned", year = "2011",
+                                 doi = "10.1000/none", authors = "Nobody, N."))
+  recs$record_id <- seq_len(n)
+  r <- gr_search_recall(recs[2:n, ], seed)
+  expect_identical(r$seeds$record_id, c(2L, 3L, NA))
+  expect_identical(r$seeds$found, c(TRUE, TRUE, FALSE))
+  # A database driver's 64-bit ids are the numbers they hold.
+  wide <- recs[2:n, ]
+  wide$record_id <- as_int64(2:n)
+  expect_equal(gr_search_recall(wide, seed)$seeds$record_id, c(2, 3, NA))
+  # Ids that are text stay text.
+  recs$record_id <- paste0("rec", seq_len(n))
+  expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c("rec2", "rec3", NA))
+  # An id that is missing does not make a seed that was found a miss.
+  recs$record_id[2] <- NA
+  m <- gr_search_recall(recs[2:n, ], seed)
+  expect_identical(m$seeds$found, c(TRUE, TRUE, FALSE))
+  expect_identical(m$recall$found, 2L)
+  # Records without ids are named by row, as before.
+  recs$record_id <- NULL
+  expect_identical(gr_search_recall(recs[2:n, ], seed)$seeds$record_id, c(1L, 2L, NA))
+})
+
+test_that("a seed is matched by a DOI only its copy has", {
+  rec <- data.frame(title = "A long piece of work on harbour towns", year = "2019",
+                    doi = "10.1000/abc", authors = "Kern, A.", stringsAsFactors = FALSE)
+  seeds <- data.frame(record_id = c(7, 8, 9), duplicate_of = c(NA, NA, 8),
+                      title = c("Sleep and memory consolidation in students",
+                                "Eine lange Arbeit ueber Hafenstaedte", "Another title for the work"),
+                      year = c("2020", "2019", "2019"), doi = c(NA, "", "10.1000/abc"),
+                      stringsAsFactors = FALSE)
+  r <- gr_search_recall(rec, seeds)
+  expect_identical(c(r$recall$found, r$recall$n), c(1L, 2L))
+  expect_identical(r$seeds$found, c(FALSE, TRUE))
+  # Only what is blank is filled.
+  expect_match(r$seeds$label[2], "Eine lange Arbeit", fixed = TRUE)
+  seeds$doi[2] <- "10.1000/other"
+  expect_identical(gr_search_recall(rec, seeds)$recall$found, 0L)
+})

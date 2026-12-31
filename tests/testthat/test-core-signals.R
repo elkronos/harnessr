@@ -537,3 +537,153 @@ test_that("the risk curve takes no scan per distinct score", {
   used <- cpu_time(harnessr:::risk_curve(seq_len(n) / n, rep(c(TRUE, FALSE), n / 2)))
   expect_lt(used, 3)
 })
+
+test_that("in a C locale the JSON of refs and tool calls keeps text with no encoding mark", {
+  bare <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)))
+  got <- withr::with_locale(c(LC_CTYPE = "C"), {
+    st <- list(step = 1L, detail = list(signal = "s", value = 1, type = "numeric", refs = list(doc = bare)))
+    list(refs = harnessr:::signal_rows(st, "r")$refs, wire = harnessr:::wire_json(list(q = bare)))
+  })
+  expect_identical(charToRaw(got$refs), charToRaw(paste0("{\"doc\":\"", bare, "\"}")))
+  expect_identical(charToRaw(got$wire), charToRaw(paste0("{\"q\":\"", bare, "\"}")))
+})
+
+test_that("64-bit integers are recorded and calibrated as their values", {
+  tr <- hr_trace()
+  hr_signal("s", as_int64(7), tr, item_id = as_int64(100000), refs = list(page = as_int64(3)))
+  got <- hr_signals(tr)
+  expect_identical(got$value, "7")
+  expect_identical(got$score, 7)
+  expect_identical(got$type, "numeric")
+  expect_identical(got$item_id, "100000")
+  expect_identical(got$refs, "{\"page\":3}")
+  expect_error(hr_signal("s", as_int64(c(1, NA))), "NA", class = "gr_bad_setting")
+  # A large one stays a number.
+  expect_identical(hr_signal("s", as_int64("4000000000000000"))$value, 4e15)
+
+  set.seed(3)
+  n <- 400
+  score <- sample(0:100, n, replace = TRUE)
+  graded <- data.frame(item_id = seq_len(n), cluster = rep(1:200, 2), score = score,
+                       correct = as.integer(runif(n) < score / 100),
+                       answerable = rep(c(0, 1, 1, 1), n / 4))
+  wide <- graded
+  wide[] <- lapply(graded, as_int64)
+  fit <- function(g) harnessr:::graded_items(g, "s")
+  expect_identical(fit(wide), fit(graded))
+  # Rows of another split are left out first.
+  graded$split <- wide$split <- rep(c("calibration", "test"), n / 2)
+  expect_identical(fit(wide), fit(graded))
+})
+
+test_that("a whole-number item id is recorded in plain digits", {
+  tr <- hr_trace()
+  hr_signal("s", c(0.1, 0.2, 0.3), tr, item_id = c(99999, 100000, 100001))
+  hr_signal("s", 0.5, tr, item_id = 100000L)
+  expect_identical(hr_signals(tr)$item_id, c("99999", "100000", "100001", "100000"))
+  day <- as.Date("2024-01-02")
+  expect_identical(hr_signal("s", 0.5, item_id = day)$item_id, "2024-01-02")
+  expect_identical(hr_signal("s", 0.5)$item_id, NA_character_)
+  ref <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(100000, 5), strata = c(1e5, 2))
+  expect_identical(unclass(ref)$cluster, c("100000", "5"))
+  expect_identical(unclass(ref)$strata, c("100000", "2"))
+  days <- hr_reference(list(a = 1, b = 2), c("x", "y"), cluster = c(day, day + 1))
+  expect_identical(unclass(days)$cluster, c("2024-01-02", "2024-01-03"))
+})
+
+test_that("a signal with an infinite value survives a saved and a stored trace", {
+  tr <- hr_trace()
+  hr_signal("a", c(Inf, 1 / 3), tr)
+  hr_signal("b", -Inf, tr)
+  hr_signal("c", c(1 / 3, 2), tr)
+  here <- hr_signals(tr)
+  expect_identical(here$score, c(Inf, 1 / 3, -Inf, 1 / 3, 2))
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "trace.json")
+  hr_trace_save(tr, f)
+  s <- hr_store(file.path(dir, "s"))
+  for (back in list(hr_trace_read(f), hr_store_get(s, hr_store_put(s, tr)))) {
+    got <- hr_signals(back)
+    expect_identical(got$score, here$score)
+    expect_identical(got$value, here$value)
+    expect_identical(got$type, rep("numeric", 5))
+  }
+  # The signal itself keeps its numbers.
+  expect_identical(hr_signal("a", c(Inf, 0.5), tr)$value, c(Inf, 0.5))
+  # A trace saved before holds null where the value was not finite.
+  old <- list(step = 1L, label = "signal",
+              detail = list(signal = "a", type = "numeric", value = list(NULL, 0.5)))
+  expect_identical(harnessr:::signal_rows(old, "r")$score, c(NA, 0.5))
+})
+
+test_that("floors past the integer range are read as very large ones", {
+  g <- data.frame(score = rep(c(0.9, 0.1), 10), correct = rep(c(TRUE, FALSE), 10),
+                  answerable = rep(c(TRUE, FALSE), c(15, 5)))
+  go <- function(...) hr_calibrate_signal("demo", g, sig_key(), seed = 1, B = 20, ...)
+  expect_no_warning(cal <- go(min_errors = 3e9, min_clusters = 3e9))
+  most <- go(min_errors = .Machine$integer.max, min_clusters = .Machine$integer.max)
+  expect_identical(cal[c("metrics", "notes")], most[c("metrics", "notes")])
+  expect_match(cal$notes, "min_errors was set to 2147483647", fixed = TRUE, all = FALSE)
+  expect_no_warning(expect_error(go(method = "isotonic", isotonic_min_items = 3e9),
+                                 "at least 2147483647 graded items", class = "hr_bad_calibration"))
+})
+
+test_that("a field given twice in a calibration key is refused", {
+  graded <- data.frame(score = rep(c(0.9, 0.2), 20), correct = rep(c(TRUE, FALSE), 20),
+                       answerable = rep(c(TRUE, TRUE, TRUE, FALSE), 10))
+  key <- list(served_model = "m1", version = "1", task = "qa", format = "pdf", prompt_hash = "a",
+              effort = NA, module = "iterative")
+  twice <- c(key, list(served_model = "m2"))
+  expect_error(hr_calibrate_signal("demo", graded, twice, seed = 1, B = 0), "'served_model'",
+               class = "gr_bad_setting")
+  cal <- hr_calibrate_signal("demo", graded, key, seed = 1, B = 0)
+  expect_true(isTRUE(as.vector(hr_calibration_valid(cal, key))))
+  expect_error(hr_calibration_valid(cal, twice), "'served_model'", class = "gr_bad_setting")
+  expect_error(hr_signal("s", 1, item_id = "i", refs = list(round = 1, round = 2)), "'round'",
+               class = "gr_bad_setting")
+})
+
+test_that("calibration intervals do not depend on the session's order of text", {
+  g <- seeded(3, {
+    s <- stats::runif(400)
+    data.frame(cluster = rep(c(paste0("doc", 1:10), paste0("Doc", 1:10)), 20), score = s,
+               correct = stats::runif(400) < s,
+               answerable = rep(c(TRUE, TRUE, TRUE, TRUE, FALSE), 80))
+  })
+  got <- in_collations(function() {
+    unclass(hr_calibrate_signal("s", g, sig_key(), seed = 1, B = 50))[["metrics"]]
+  })
+  expect_false(is.null(got[[1]]))
+  for (x in got) expect_identical(x, got[[1]])
+})
+
+test_that("with method \"none\" a score that is no probability is not acted on", {
+  g <- seeded(21, {
+    s <- stats::runif(2000)
+    data.frame(cluster = rep(1:200, each = 10), score = s,
+               correct = stats::runif(2000) < ifelse(s > 0.5, 0.99, 0.3),
+               answerable = rep(c(TRUE, TRUE, TRUE, TRUE, FALSE), 400))
+  })
+  cal <- hr_calibrate_signal("gr.iterative.can_answer", g, sig_key(), seed = 8, B = 0, method = "none")
+  cal <- hr_gate_threshold(cal, "stop", alpha = 0.15)
+  expect_equal(cal$status, "gating")
+  pol <- hr_signal_policy("gr.iterative.can_answer", "stop", on_fail = "route_person")
+  out <- hr_apply_signal(c(37, Inf, -4, 0, 1), pol, cal, sig_key())
+  expect_identical(out$p, c(NA, NA, NA, 0, 1))
+  expect_identical(out$act, c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  expect_identical(out$would_act, out$act)
+  expect_identical(out$route, ifelse(out$act, "act", "route_person"))
+  expect_match(out$reason[1:3], "not a probability")
+  expect_identical(out$reason[4:5], c("below the gate threshold", "at or above the gate threshold"))
+  # A record that gates nothing keeps its own reason.
+  expect_match(hr_apply_signal(37, pol, cal)$reason, "no run key")
+})
+
+test_that("a cluster name that is an unmarked accented letter does not stop a calibration", {
+  bare <- rawToChar(as.raw(c(0xc3, 0xa9)))
+  cal <- data.frame(cluster = rep(c(bare, "a", "b"), 10), score = seq_len(30) / 31, p = seq_len(30) / 31,
+                    correct = rep(c(TRUE, FALSE, TRUE, TRUE, FALSE), 6), stringsAsFactors = FALSE)
+  got <- seeded(1, harnessr:::signal_boot(cal, 5L, 3L))
+  expect_identical(dim(got), c(3L, 4L))
+  expect_false(anyNA(got[, "brier"]))
+})

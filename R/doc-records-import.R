@@ -436,8 +436,12 @@ records_from_medline <- function(lines, source_file) {
 #'
 #' The parenthesis form, `@article( key, ... )`, is valid BibTeX and is read
 #' too. Only the brace form was, and the other was dropped without a word.
+#'
+#' Each body is named by its type in lower case. With `strings = TRUE` the
+#' `@string` bodies are returned too, in their place among the entries, for the
+#' macros they define.
 #' @noRd
-bib_entries <- function(txt) {
+bib_entries <- function(txt, strings = FALSE) {
   txt <- paste(txt, collapse = "\n")
   starts <- gregexpr("@[A-Za-z]+[[:space:]]*[{(]", txt, perl = TRUE, useBytes = TRUE)[[1]]
   if (starts[1] == -1L) return(list())
@@ -477,15 +481,29 @@ bib_entries <- function(txt) {
     ok <- findInterval(cand, q) %% 2L == 0L
     if (any(ok)) cand[which(ok)[1]] else NA_integer_
   }
+  # Whether a marker begins its line and a key with its comma, or a field,
+  # follows it.
+  heads_line <- function(k) {
+    from <- c(0L, lines_at)[findInterval(starts[k], lines_at) + 1L] + 1L
+    lead <- if (from < starts[k]) rawToChar(b[from:(starts[k] - 1L)]) else ""
+    if (grepl("[^[:space:]]", lead, perl = TRUE, useBytes = TRUE)) return(FALSE)
+    grepl("^.[[:space:]]*[^[:space:],=\"{}]*[[:space:]]*[,=]",
+          rawToChar(b[open[k]:min(length(b), open[k] + 400L)]), perl = TRUE, useBytes = TRUE)
+  }
   out <- vector("list", length(starts))
   last_close <- 0L
   for (idx in seq_along(starts)) {
-    if (types[idx] %in% .gr_bib_skip) next
+    macro <- identical(types[idx], "string")
+    if (types[idx] %in% .gr_bib_skip && !(strings && macro)) next
     if (paren[idx]) {
       # "@who (2020)" inside an abstract is a sentence, not an entry.
       if (starts[idx] < last_close) next
       close <- paren_close(open[idx])
     } else {
+      # Nor is "@mention{user}" inside one: it became a record with no title.
+      # An entry that begins its own line is still read, since one stray brace
+      # can make an entry seem to enclose all those after it.
+      if (starts[idx] < last_close && !heads_line(idx)) next
       o <- match(open[idx], brace)
       # Depth moves one step at a time, so the first later brace at one level
       # below the opening brace is where it closes.
@@ -502,6 +520,7 @@ bib_entries <- function(txt) {
       if (!grepl("=", probe, fixed = TRUE, useBytes = TRUE)) next
     }
     if (is.na(close)) {
+      if (macro) next                             # no record is lost with it
       # Silently dropping it removed a study from the review (from the counts,
       # from screening and from the flow diagram) with nothing to notice.
       gr_warn(sprintf(paste0("A BibTeX @%s entry beginning on line %d has no closing ",
@@ -515,6 +534,7 @@ bib_entries <- function(txt) {
     last_close <- max(last_close, close)
     out[[idx]] <- body
   }
+  names(out) <- types
   out[!vapply(out, is.null, logical(1))]
 }
 
@@ -535,8 +555,12 @@ bib_entries <- function(txt) {
 #' does in BibTeX. A value ends where its braces or quotes close, so a
 #' hand-edited file that left out the comma before the next field still reads
 #' that field.
+#'
+#' `macros` holds the texts that `@string` blocks define, by lower-case name. A
+#' bare part that is one of those names stands for its text; a braced or quoted
+#' part never does.
 #' @noRd
-bib_fields <- function(body) {
+bib_fields <- function(body, macros = list()) {
   ch <- strsplit(body, "", fixed = TRUE)[[1]]
   n <- length(ch)
   if (!n) return(list())
@@ -591,7 +615,8 @@ bib_fields <- function(body) {
         nxt <- regexpr("[[:space:]]+[[:alnum:]_:.+-]+[[:space:]]*=", text(v, e))
         if (nxt > 0L) e <- v + nxt - 2L
         while (e > v && ws[e]) e <- e - 1L
-        parts <- c(parts, text(v, e))
+        bare <- text(v, e)
+        parts <- c(parts, macros[[tolower(bare)]] %||% bare)
       }
       nx <- after(solid, e)
       v <- if (!is.na(nx) && ch[nx] == "#" && top[nx]) after(solid, nx) else NA_integer_
@@ -696,6 +721,16 @@ bib_fields <- function(body) {
   to = c("\u00df", "\u00e6", "\u00c6", "\u0153", "\u0152", "\u00e5", "\u00c5", "\u00f8",
          "\u00d8", "\u0142", "\u0141", "\u0131", "\u0237", "\u01a1", "\u01a0", "\u01b0", "\u01af"))
 
+#' LaTeX commands that only set how text looks. The first take the text in
+#' braces and go when a brace follows; the second are switches and go with the
+#' space after them.
+#' @noRd
+.gr_tex_format <- c(
+  paste0("(?<!\\\\)\\\\(?:emph|underline|text(?:it|bf|sc|rm|tt|sl|sf|up|md|normal|superscript|subscript)|",
+         "math(?:rm|it|bf|sf))[[:space:]]*(?=\\{)"),
+  paste0("(?<!\\\\)\\\\(?:em|it|bf|sc|rm|tt|sl|sf|itshape|slshape|scshape|bfseries)",
+         "(?![A-Za-z])[[:space:]]*"))
+
 #' Turn LaTeX accents in a BibTeX value into the letters they spell.
 #'
 #' Scholar, JabRef and BibDesk write "Dvo{\\v{r}}{\\'a}k"; a database writes
@@ -710,6 +745,9 @@ bib_fields <- function(body) {
 #' non-letter; the space after it is dropped ("Stra\\ss e") unless an empty
 #' group ended it ("Pawe\\l{} Nowak"), which in LaTeX keeps the space. Eating
 #' that one too stored "Pawe\u0142Nowak", and "Wei\\ss{} and Smith" as one author.
+#'
+#' Formatting commands go last, while the braces that end them are still there:
+#' "\\emph{in vivo}" without its braces is "\\emphin vivo".
 #' @noRd
 bib_unlatex <- function(v) {
   if (is.na(v) || !grepl("\\", v, fixed = TRUE)) return(v)
@@ -731,6 +769,7 @@ bib_unlatex <- function(v) {
     }
     if (identical(v, before) || !grepl("\\", v, fixed = TRUE)) break
   }
+  for (re in .gr_tex_format) v <- gsub(re, "", v, perl = TRUE)
   mark_utf8(v)
 }
 
@@ -743,7 +782,8 @@ bib_unlatex <- function(v) {
 #' @noRd
 bib_split_names <- function(v) {
   if (is.na(v)) return(v)
-  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE)[[1]]
+  # In any case, as BibTeX reads it.
+  m <- gregexpr("[[:space:]]+and[[:space:]]+", v, perl = TRUE, ignore.case = TRUE)[[1]]
   if (m[1] == -1L) return(v)
   ch <- strsplit(v, "", fixed = TRUE)[[1]]
   depth <- cumsum((ch == "{") - (ch == "}"))
@@ -753,28 +793,63 @@ bib_split_names <- function(v) {
   substring(v, c(1L, at + len), c(at - 1L, nchar(v)))
 }
 
+#' The "~" that BibTeX prints as a space. Each line but the last matches a "~"
+#' that is something else, with the text that shows it, and passes over it.
+#' @noRd
+.gr_bib_tie <- paste0(
+  "(?:",
+  # An escaped character, so "\\~" stays and the tie of "10\\%~of" is found.
+  "\\\\.",
+  # An address, up to a space or the brace or quote that closes it.
+  "|(?i:[a-z][a-z0-9+.-]*://|www\\.)[^\\s{}\"<>]*",
+  # A home folder in an address written without its start ("x.org/~smith").
+  "|/~+",
+  # "About", where a word opens: "~50 patients", "(~20 boys)". Not "{~}".
+  "|(?<![^\\s\\p{Z}\\p{Ps}])[\"'`\\p{Pi}]*~++(?!\\})",
+  ")(*SKIP)(*FAIL)|~+")
+
 #' @noRd
 records_from_bib <- function(txt, source_file) {
-  entries <- bib_entries(txt)
-  if (!length(entries)) return(empty_records())
+  entries <- bib_entries(txt, strings = TRUE)
+  # Each entry is read with the macros defined above it, as BibTeX reads them:
+  # `journal = jcp` was recorded as the journal "jcp".
+  macros <- list()
+  read <- vector("list", length(entries))
+  for (i in seq_along(entries)) {
+    read[[i]] <- bib_fields(entries[[i]], macros)
+    if (names(entries)[i] == "string") macros[names(read[[i]])] <- read[[i]]
+  }
+  read <- read[names(entries) != "string"]
+  if (!length(read)) return(empty_records())
   clean <- function(v, nm) {
     # Not in a path or a link, where "\o" is a folder, not a letter.
-    if (!nm %in% c("file", "url", "doi")) v <- bib_unlatex(v)
+    if (!nm %in% c("file", "url", "doi")) {
+      v <- mark_utf8(bib_unlatex(v))
+      # A tie is a space, and so is a line break with its indentation.
+      v <- gsub(.gr_bib_tie, " ", v, perl = TRUE)
+      v <- gsub("[[:space:]]+", " ", v, perl = TRUE)
+      if (nm == "pages") v <- gsub("-{2,}", "-", v, perl = TRUE)
+    }
     # Capitalisation-protecting braces are not part of the value, and the
     # characters BibTeX makes you escape are not meant to keep their
     # backslash: "Memory {\\&} Cognition" is "Memory & Cognition".
     v <- gsub("\\\\([&%$#_{}])", "\\1", v, perl = TRUE)
     trimws(gsub("[{}]", "", v))
   }
-  rows <- lapply(entries, function(body) {
-    fields <- bib_fields(body)
+  rows <- lapply(read, function(fields) {
     tags <- lapply(names(fields), function(nm) {
       v <- trimws(fields[[nm]])
       if (!identical(nm, "author")) return(clean(v, nm))
       # BibTeX joins authors with " and "; RIS gives one per line. Normalise to
       # the RIS shape so downstream sees one convention. Split while the
       # braces that hold one name together are still there.
-      a <- vapply(bib_split_names(v), clean, character(1), nm = nm, USE.NAMES = FALSE)
+      who <- bib_split_names(v)
+      # "and others" ends a list that names only some of the authors.
+      n <- length(who)
+      if (n > 1L && grepl("^[[:space:]]*others[[:space:]]*$", who[n], ignore.case = TRUE)) {
+        who[n] <- "et al."
+      }
+      a <- vapply(who, clean, character(1), nm = nm, USE.NAMES = FALSE)
       paste(a[!is.na(a) & nzchar(a)], collapse = "; ")
     })
     names(tags) <- names(fields)
@@ -925,7 +1000,9 @@ finish_records <- function(df) {
 #'   carrying two different DOIs. A record without a DOI is merged with one that
 #'   has a DOI, and a title with fewer than 12 Latin letters or digits is merged
 #'   at all, only when the venues do not disagree and the surname (not a given
-#'   name) or the venue confirms it. The kept row takes any field it lacks (the
+#'   name) or the venue confirms it. The records that fit best are
+#'   merged first, and one that fits two different works equally well is merged
+#'   with neither, whatever the order of the records. The kept row takes any field it lacks (the
 #'   DOI, the journal) from the rows merged into it. `"none"` keeps everything.
 #'   Records with one DOI whose titles and first authors are both plainly
 #'   different, as in a conference supplement exported under a single DOI, are
@@ -1064,7 +1141,13 @@ rematch_records <- function(x, files, search = NULL) {
   matched <- contested_files(recs, matched, x[["left_records", exact = TRUE]], files)
   recs$file <- ifelse(is.na(matched$file), before, matched$file)
   x$records <- recs
-  x$unmatched_files <- matched$unmatched
+  # A file a record keeps from before is claimed, though the new match, which
+  # found the record two files, gave it to nobody. The folder may be given in
+  # another form than last time, so whole paths are compared.
+  whole <- function(p) tryCatch(normalizePath(p, winslash = "/", mustWork = FALSE),
+                                error = function(e) p)
+  claimed <- whole(matched$unmatched) %in% whole(recs$file[!is.na(recs$file)])
+  x$unmatched_files <- matched$unmatched[!claimed]
   recount_reports(x)
 }
 
@@ -1144,7 +1227,7 @@ abstract_sources <- function(x, rows = which(is.na(x$records$duplicate_of))) {
 export_paths <- function(exports) {
   ext <- c("ris", "bib", "bibtex", "txt", "nbib")
   in_dir <- function(d) {
-    f <- list.files(d, full.names = TRUE, no.. = TRUE)
+    f <- doc_list_files(d, full.names = TRUE, no.. = TRUE)
     f <- f[!dir.exists(f)]
     f <- f[tolower(tools::file_ext(f)) %in% ext]
     # Byte order, not sort(): sort() follows LC_COLLATE, so "adams" came before
@@ -1182,13 +1265,13 @@ export_paths <- function(exports) {
       }
       f
     }), use.names = FALSE)
-    # A file named on its own and found again in a folder is one export, not
-    # two: reading it twice would count its records twice as "identified".
-    real <- vapply(p, function(x) tryCatch(normalizePath(x, winslash = "/", mustWork = FALSE),
-                                           error = function(e) x), character(1), USE.NAMES = FALSE)
-    p <- p[!duplicated(real)]
   }
-  p
+  # A file named twice, or on its own and found again in a folder, is one
+  # export, not two: reading it twice would count its records twice as
+  # "identified".
+  real <- vapply(p, function(x) tryCatch(normalizePath(x, winslash = "/", mustWork = FALSE),
+                                         error = function(e) x), character(1), USE.NAMES = FALSE)
+  p[!duplicated(real)]
 }
 
 #' Read a reference export or protocol without losing the end of a line.
@@ -1321,14 +1404,16 @@ print.gr_records <- function(x, ...) {
 #'   the query string run against it. The query matters most; a review reporting
 #'   "we searched PubMed" without it cannot be repeated.
 #' @param dates When each search was run, as `YYYY-MM-DD`. One value, or one per
-#'   database. A database returns different records over time, so a review
+#'   database: in order, or named by database, in any order. A database returns different records over time, so a review
 #'   reports the date.
 #' @param limits Limits applied: language, publication years, study design
-#'   filters. Free text; a review states them whatever they were.
+#'   filters. Free text; a review states them whatever they were. A named
+#'   value is kept as `"name: value"`.
 #' @param registration Registration identifier (a PROSPERO number, say), or
 #'   `NA` and say so. PRISMA item 24 asks either way.
 #' @param other Any further sources: reference lists checked, experts contacted,
-#'   registers, preprint servers, hand-searched journals.
+#'   registers, preprint servers, hand-searched journals. Names are kept as
+#'   in `limits`.
 #' @param notes Anything else the methods section has to say.
 #' @return An object of class `gr_search`.
 #' @seealso [gr_records()], [gr_protocol()], [gr_flow()]
@@ -1358,9 +1443,24 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
                      paste(sprintf("'%s'", names(db)[!nzchar(trimws(db))]), collapse = ", ")),
              class = "gr_bad_search")
   }
-  dates <- if (is.null(dates)) NA_character_ else as.character(dates)
+  named <- names(dates)
+  dates <- if (is.null(dates)) NA_character_ else unname(as.character(dates)) # R before 4.3 keeps names on dates
   if (length(dates) > 1L && length(dates) != length(db)) {
     gr_abort("`dates` must be one value, or one per database.", class = "gr_bad_search")
+  }
+  # Named dates go to the databases by name, whatever their order: taken by
+  # position, one database was reported with another's search date.
+  if (length(dates) > 1L && !is.null(named) && !identical(named, names(db))) {
+    if (anyNA(named) || anyDuplicated(named) || !setequal(named, names(db))) {
+      odd <- setdiff(union(named, names(db)), intersect(named, names(db)))
+      gr_abort(sprintf(paste0("`dates` is named, but its names are not those of `databases`, each ",
+                              "once%s. Name each date by its database, or leave them unnamed to ",
+                              "give them in order."),
+                       if (length(odd)) paste0(": ", paste(sprintf("'%s'", utils::head(odd, 5)),
+                                                           collapse = ", ")) else ""),
+               class = "gr_bad_search")
+    }
+    dates <- dates[match(names(db), named)]
   }
   bad <- dates[!is.na(dates) & !grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", dates)]
   if (length(bad)) {
@@ -1370,11 +1470,22 @@ gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_
   structure(list(
     databases = db,
     dates = rep(dates, length.out = length(db)),
-    limits = if (is.null(limits)) NA_character_ else as.character(limits),
+    limits = if (is.null(limits)) NA_character_ else named_text(limits),
     registration = as_chr1(registration, NA_character_),
-    other = if (is.null(other)) character(0) else as.character(other),
+    other = if (is.null(other)) character(0) else named_text(other),
     notes = if (is.null(notes)) NA_character_ else as_chr1(notes)
   ), class = "gr_search")
+}
+
+#' Values as text, each named one as "name: value", so what it is goes wherever
+#' the text does. Without names, as.character().
+#' @noRd
+named_text <- function(v) {
+  text <- as.character(v)
+  if (is.null(names(v))) return(text)
+  named <- !is.na(text) & !is.na(names(v)) & nzchar(names(v))
+  text[named] <- paste0(names(v)[named], ": ", text[named])
+  text
 }
 
 #' @export

@@ -13,6 +13,7 @@
 #   run.json          the task, the config hash, the sandbox kind, the model
 #   config.rds        the run configuration, for resume
 #   checkpoint.rds    the loop state after the latest step, with its patch
+#                     (.checkpoint.rds: a newer one that could not take its place)
 #   trace.json        the trace (hr_trace_save()), written after every step
 #                     with the checkpoint; a resume adds trace-resume-<n>.json
 #   spill/            the full text of tool outputs that were capped
@@ -20,6 +21,7 @@
 #   result.json       the terminal state, its reason and the numbers
 #   report.html       the per-run report (ag_report())
 #   STOP              written by you to stop the run
+#   .running/         names the process at work in the folder, while it is
 
 #' The terminal states of a run, with what each means.
 #' @noRd
@@ -133,7 +135,9 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
       # An empty file is a file: test fixtures often hold empty markers.
       all(vapply(hidden, function(v) is.character(v) && length(v) == 1L && !is.na(v),
                  logical(1))) &&
-      !any(grepl("(^/|^~|^[A-Za-z]:|(^|/)\\.\\.(/|$)|(^|/)\\.git(/|$))", names(hidden)))
+      !any(grepl("(^/|^~|^[A-Za-z]:|(^|/)\\.\\.(/|$)|(^|/)\\.git(/|$))",
+                 # A backslash separates folders on Windows.
+                 gsub("\\", "/", names(hidden), fixed = TRUE)))
     if (!ok) {
       ag_abort(paste0("`hidden` must be a named list of file contents, each name a relative ",
                       "path inside the repository."), "gr_bad_setting")
@@ -205,7 +209,12 @@ ag_run_prepare <- function(sb, task) {
   # Work an agent goes on with (ag_step(), ag_team()). It is not made the
   # base, so the run's patch holds it too, as a change from the commit.
   sb$start <- ag_task_start(task)
-  if (ag_is_patch(sb$start)) sb$reset(sb$start)
+  sb$start_diff <- NULL
+  if (ag_is_patch(sb$start)) {
+    sb$reset(sb$start)
+    # As git prints it here, which may differ from the text of the patch.
+    sb$start_diff <- sb$diff()
+  }
   as.character(stale)
 }
 
@@ -388,6 +397,9 @@ ag_offline_client <- function(client) {
 #'     `"guard:repeat"`.}
 #'   \item{`"verifier"`}{The tests passed, and the verifier that
 #'     `verifier.kind` names turned the change down.}
+#'   \item{`"ignored_files"`}{The tests passed with a new file that a
+#'     `.gitignore` keeps out of the patch, and `safety.ignored_files` is
+#'     `"fail"`.}
 #'   \item{`"denied"`}{Too many tool calls were denied by the policy.}
 #'   \item{`"stopped"`}{The STOP file, or an interrupt, stopped the run.}
 #'   \item{`"model_error"`}{A model call failed.}
@@ -438,7 +450,9 @@ ag_offline_client <- function(client) {
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @param allow_uncapped Whether a run with a real model may run with its
 #'   dollar cap switched off (`budget.max_usd = Inf`), or on a model with
-#'   no registered price, whose cost the dollar cap cannot hold. `FALSE`,
+#'   no registered price, whose cost the dollar cap cannot hold: the run's
+#'   own, the one that writes its summaries (`model.summarizer`) or the
+#'   reviewer's of `approve_rules`. `FALSE`,
 #'   the default, refuses such a run with an error of class `ag_unsafe`.
 #'   Only a person passing `TRUE` here allows it: no profile, overlay or
 #'   setting can. The run records it in run.json (`uncapped`, and
@@ -494,7 +508,8 @@ ag_offline_client <- function(client) {
 #'     \item{`secrets_found`}{The names of credentials whose values turned up
 #'       in the patch, the last reply or the trace. Such a run ends
 #'       `"error"` and its patch is withheld.}
-#'     \item{`final_text`}{The model's last reply.}
+#'     \item{`final_text`}{The model's last reply, whole when it was cut off and
+#'       continued.}
 #'     \item{`run_dir`}{The run folder.}
 #'     \item{`trace`}{The run's trace, an [hr_trace()]; read it with
 #'       [hr_trace_events()] or [hr_trace_html()].}
@@ -586,7 +601,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   model <- model %ag||% config$values[["model.actor"]]
   info_model <- model %ag||% client_model
   client <- ag_client_transport(client, config$values)
-  pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model)
+  pre <- ag_preflight(client, config, sandbox, allow_uncapped, model = info_model,
+                      approve_rules = approve_rules)
   # The configuration's options hold for the whole run: secret_guard refuses
   # a request that carries a credential's value, and mask_secrets masks keys
   # in the saved trace. offline_only is turned on for an offline client and
@@ -603,6 +619,8 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   run_id <- sprintf("%s-%s-%s", task$id, format(Sys.time(), "%Y%m%d-%H%M%S"),
                     basename(tempfile(pattern = "")))
   run_dir <- ag_run_dir(run_dir)
+  claim <- ag_run_claim(run_dir)
+  on.exit(ag_run_release(claim), add = TRUE)
   meta <- list(run_id = run_id, task = unclass(task), config_hash = hr_config_hash(config),
                config_given_hash = hr_config_hash(config_given),
                profile = config$profile, sandbox = pre$sandbox, model = model %ag||% NA,
@@ -656,6 +674,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
     }
     tr <- hr_trace(run_id = run_id, governor = hr_config_governor(config), purpose = "agent run",
                    meta = list(task = task$id, config_hash = meta$config_hash))
+    ag_run_begun(run_dir, tr)
     ag_log_setup(tr, config, config_given,
                  list(model.actor = model %ag||% ag_client_model(client), safety.sandbox = pre$sandbox),
                  args_given)
@@ -691,6 +710,15 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   ag_auto_resume(res, state, given$client, values, pre$offline, allow_uncapped,
                  approve = approve, keep_sandbox = keep_sandbox, approve_rules = approve_rules,
                  sandbox_args = given$sandbox_args)
+}
+
+#' Give the trace of a run to the agent step that asked for it, if one did. Runs
+#' within that run have folders of their own, and are not its.
+#' @noRd
+ag_run_begun <- function(run_dir, tr) {
+  asked <- ag_state$run_begun
+  same <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  if (!is.null(asked) && identical(same(asked$dir), same(run_dir))) asked$tell(tr)
 }
 
 #' `deliver` checked: "patch" or "branch".
@@ -792,10 +820,10 @@ ag_settings_changed <- function(config) {
     if (is.null(x)) return("none")
     if (is.list(x)) {
       if (!length(x)) return("none")
-      return(paste(sprintf("%s=%s", names(x), vapply(x, function(e) paste(format(e), collapse = " "),
+      return(paste(sprintf("%s=%s", names(x), vapply(x, function(e) paste(ag_value_text(e), collapse = " "),
                                                      "")), collapse = ", "))
     }
-    if (!length(x)) "none" else paste(format(x), collapse = ", ")
+    if (!length(x)) "none" else paste(ag_value_text(x), collapse = ", ")
   }
   keys <- sort(union(names(v), names(ref)), method = "radix")
   keys <- keys[!vapply(keys, function(k) identical(v[[k]], ref[[k]]), logical(1))]
@@ -853,7 +881,7 @@ ag_restore_harness_files <- function(sb, cp, run_dir, name) {
     if (is.null(notes) && file.exists(kept)) notes <- readBin(kept, "raw", file.size(kept))
     if (length(notes)) sb$write(ag_scratch_rel(name), notes)
   }
-  spilled <- list.files(file.path(run_dir, "spill"), full.names = TRUE)
+  spilled <- ag_list_files(file.path(run_dir, "spill"), full.names = TRUE)
   for (f in spilled[!dir.exists(spilled)]) {
     sb$write(paste0(ag_spill_rel, "/", basename(f)), readBin(f, "raw", file.size(f)))
   }
@@ -988,8 +1016,17 @@ ag_log_thinking_dropped <- function(tr, client, values) {
 ag_setup_text <- function(v) {
   if (is.null(v) || !length(v)) return("none")
   if (is.numeric(v) && length(v) == 1L && is.infinite(v)) return("off")
-  if (is.list(v)) v <- unlist(v, use.names = FALSE)
-  paste(format(v, trim = TRUE), collapse = ",")
+  if (is.list(v)) v <- ag_plain_numbers(unlist(v, use.names = FALSE))
+  paste(ag_value_text(v, trim = TRUE), collapse = ",")
+}
+
+#' Values as text for the record: a number to 15 digits, by itself so that it
+#' is not padded, and the same whatever the session's number options are.
+#' `...` goes to format() for anything else.
+#' @noRd
+ag_value_text <- function(v, ...) {
+  if (is.numeric(v) && !is.object(v)) return(ag_plain_numbers(vapply(v, format, "", digits = 15)))
+  ag_plain_numbers(format(v, ...))
 }
 
 #' Record the settings a run starts with as setup events, before its first
@@ -1081,7 +1118,8 @@ ag_served_models <- function(traces) {
 
 #' End a run that failed before its loop started: result.json says so, with
 #' `error_kind` naming the stage (sandbox, prepare, instructions or
-#' baseline), so an experiment records it and a person can see why.
+#' baseline), so an experiment records it and a person can see why, and so
+#' does the report.
 #' @noRd
 ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
   result <- list(run_id = meta$run_id, task = task$id, status = "error",
@@ -1090,14 +1128,38 @@ ag_run_failed_early <- function(run_dir, meta, task, stage, e) {
                  error_kind = stage, failure_kind = "other", steps = 0L, calls = 0L, spent_usd = 0, rounds = list(),
                  verdict = NA, denials = 0L, patch_lines = 0L, applied = FALSE, resumes = 0L,
                  config_hash = meta$config_hash, sandbox = meta$sandbox, model = meta[["model"]],
-                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
+                 finished = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
+                 # A run with a cap off says so in its report, whatever its end.
+                 caps_off = unique(c(as.character(unlist(meta$caps_off)),
+                                     if (isTRUE(meta$usd_cap_unenforced)) "budget.max_usd")),
+                 caps_raised = as.character(unlist(meta$caps_raised)),
+                 safety_loosened = as.character(unlist(meta$safety_loosened)))
   ag_write_json(result, file.path(run_dir, "result.json"))
-  structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  out <- structure(c(result, list(patch = "", run_dir = run_dir, trace = NULL)), class = "ag_result")
+  ag_write_report(out)
+  out
+}
+
+#' The `error_kind` of a run that failed before its loop started: the stages
+#' of ag_run_failed_early().
+#' @noRd
+.ag_early_stages <- c("sandbox", "prepare", "instructions", "baseline")
+
+#' Write the report of a finished run into its folder. A page that cannot be
+#' written is a warning: the run has its result.
+#' @noRd
+ag_write_report <- function(result) {
+  tryCatch(ag_report(result, file.path(result$run_dir, "report.html")), error = function(e) {
+    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
+            call. = FALSE)
+  })
+  invisible(NULL)
 }
 
 #' The baseline: the tests that decide the run, on the workspace before the
-#' model touches it. Hidden tests that already pass there make the task
-#' invalid: the run could pass without changing anything.
+#' model touches it, which is put back as it was afterwards. Hidden tests
+#' that already pass there make the task invalid: the run could pass without
+#' changing anything.
 #' @noRd
 ag_run_baseline <- function(ctx) {
   if (is.null(ctx$test_argv)) return(NULL)
@@ -1106,6 +1168,9 @@ ag_run_baseline <- function(ctx) {
   run <- function() sb$exec(ctx$test_argv, timeout = ctx$timeout, parse = "testthat")
   res <- ag_exec_tidy(sb, if (hidden) ag_with_hidden(sb, ctx$hidden, run()) else run())
   verdict <- hr_tests_verdict(res)
+  # Tests can rewrite the repository's files. What they did is not the
+  # model's work: the run starts from the workspace as it was before them.
+  sb$reset(sb$start %ag||% "")
   invalid <- hidden && identical(verdict$status, "passed")
   hr_trace_event(ctx$trace, "guard", guard = "baseline", outcome = verdict$status,
                  detail = verdict$detail, invalid = invalid)
@@ -1115,9 +1180,11 @@ ag_run_baseline <- function(ctx) {
 
 #' Check, before anything starts, that a run is safe to start: the sandbox
 #' kind for this client, and a dollar cap when the client is a real model.
-#' Returns the sandbox kind and whether the client is offline.
+#' Returns the sandbox kind, whether the client is offline, and the models
+#' the run may ask whose cost the cap cannot hold.
 #' @noRd
-ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE, model = NULL) {
+ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE, model = NULL,
+                         approve_rules = NULL) {
   values <- config$values
   if (!is.null(values[["scratch.file"]])) ag_scratch_rel(values[["scratch.file"]])
   # A configuration read from a file may name a verifier this session lacks.
@@ -1152,6 +1219,7 @@ ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE,
                             "workspace, so it runs offline clients only. A real model needs ",
                             "sandbox = \"container\"."), kind), "ag_unsafe")
   }
+  no_price <- character(0)
   if (!offline) {
     usd <- values[["budget.max_usd"]]
     if ((is.null(usd) || !is.finite(usd)) && !isTRUE(allow_uncapped)) {
@@ -1162,15 +1230,30 @@ ag_preflight <- function(client, config, sandbox = NULL, allow_uncapped = FALSE,
     # A dollar cap holds only what can be priced: a model with no registered
     # price is sent every request whatever the cap says, so the cap is off
     # in effect, and only a person may run that way.
-    unpriced <- is.numeric(usd) && length(usd) == 1L && is.finite(usd) && ag_model_unpriced(model)
-    if (unpriced && !isTRUE(allow_uncapped)) {
-      ag_abort(sprintf(paste0("Model '%s' has no registered price, so budget.max_usd cannot hold ",
+    if (is.numeric(usd) && length(usd) == 1L && is.finite(usd)) {
+      no_price <- Filter(ag_model_unpriced, ag_run_models(values, model, approve_rules))
+    }
+    if (length(no_price) && !isTRUE(allow_uncapped)) {
+      ag_abort(sprintf(paste0("Model %s has no registered price, so budget.max_usd cannot hold ",
                               "what the run costs. Register its prices with hr_register_model(",
                               "input_usd =, output_usd =), or pass allow_uncapped = TRUE to run ",
-                              "with a dollar cap that does not act."), model), "ag_unsafe")
+                              "with a dollar cap that does not act."),
+                       paste0("'", no_price, "'", collapse = " and ")), "ag_unsafe")
     }
   }
-  list(sandbox = kind, offline = offline, unpriced = !offline && isTRUE(unpriced))
+  list(sandbox = kind, offline = offline, unpriced = length(no_price) > 0L, no_price = no_price)
+}
+
+#' The models a run may ask: the actor's; model.summarizer's, unless the
+#' context strategy is one that writes no summary; and the reviewer's of the
+#' approval list, when its client asks a real model.
+#' @noRd
+ag_run_models <- function(values, model, approve_rules = NULL) {
+  no_summary <- c("none", "clear_tool_outputs", "state_snapshot")
+  reviewer <- approve_rules$reviewer
+  unique(c(model,
+           if (!ag_setting(values, "context.strategy") %in% no_summary) values[["model.summarizer"]],
+           if (!is.null(reviewer) && !ag_offline_client(reviewer)) approve_rules$reviewer_model))
 }
 
 #' The value of offline_only for a run: on for an offline client, and on
@@ -1199,8 +1282,10 @@ ag_model_unpriced <- function(model) {
 ag_log_unpriced <- function(tr, pre, model) {
   if (!isTRUE(pre$unpriced)) return(invisible(tr))
   hr_trace_event(tr, "cap", limit = "budget.max_usd", value = "not enforced", actor = "user",
-                 reason = sprintf(paste("model '%s' has no registered price, and the run was",
-                                        "allowed with allow_uncapped = TRUE"), model %ag||% ""),
+                 reason = sprintf(paste("model %s has no registered price, and the run was",
+                                        "allowed with allow_uncapped = TRUE"),
+                                  paste0("'", pre$no_price %ag||% model %ag||% "", "'",
+                                         collapse = " and ")),
                  config_key = "budget.max_usd")
   invisible(tr)
 }
@@ -1232,11 +1317,87 @@ ag_run_dir <- function(run_dir) {
     ag_abort(paste0("Give `run_dir`, one folder path for the run's record, such as ",
                     "run_dir = \"runs/first\". Nothing was sent or written."), "gr_bad_setting")
   }
-  if (dir.exists(run_dir) && length(list.files(run_dir, all.files = TRUE, no.. = TRUE))) {
+  if (dir.exists(run_dir) && length(ag_list_files(run_dir, all.files = TRUE, no.. = TRUE))) {
     ag_abort(sprintf("The run folder '%s' is not empty.", run_dir), "gr_bad_setting")
   }
   dir.create(file.path(run_dir, "spill"), recursive = TRUE, showWarnings = FALSE)
   normalizePath(run_dir, winslash = "/")
+}
+
+#' Claim the run folder `run_dir` for this process, or stop with class
+#' ag_run_busy when another may be at work there. The claim is a folder,
+#' `.running`, with one file: its name holds the machine, the process and a
+#' name of its own, and its text the run folder. It is put in place whole, by
+#' one rename, which fails when there is one. Returns the file, for
+#' ag_run_release().
+#' @noRd
+ag_run_claim <- function(run_dir) {
+  run_dir <- normalizePath(run_dir, winslash = "/")
+  path <- file.path(run_dir, ".running")
+  held <- ag_list_files(path, all.files = TRUE, no.. = TRUE)
+  if (length(held) == 1L && ag_run_owner_gone(file.path(path, held), run_dir)) {
+    ag_run_release(file.path(path, held))
+  }
+  tmp <- ag_temp_path(".running-", dir = run_dir)
+  on.exit(unlink(tmp, recursive = TRUE, expand = FALSE), add = TRUE)
+  own <- paste(ag_run_host(), Sys.getpid(), basename(tmp), sep = "_")
+  if (!dir.create(tmp, showWarnings = FALSE)) {
+    ag_abort(sprintf("Could not write to the run folder '%s'.", run_dir))
+  }
+  writeLines(ag_enc2utf8(run_dir), file.path(tmp, own), useBytes = TRUE)
+  if (!isTRUE(suppressWarnings(file.rename(tmp, path)))) {
+    ag_abort(sprintf(paste0("The run in '%s' is going on in another process, or was started on ",
+                            "another machine. Two processes would each spend what is left of its ",
+                            "caps. Wait for it, or stop it with a file named STOP in the folder. If ",
+                            "you know that process is dead, delete '%s' and try again."),
+                     run_dir, path), "ag_run_busy")
+  }
+  ag_state$claims <- c(ag_state$claims, own)
+  file.path(path, own)
+}
+
+#' Give up a claim of ag_run_claim(). Only who removes its file removes the
+#' folder, and only while that is empty: on Unix another process's claim can
+#' take the place of an empty folder at once, and must be left alone.
+#' @noRd
+ag_run_release <- function(claim) {
+  ag_state$claims <- setdiff(ag_state$claims, basename(claim))
+  if (isTRUE(suppressWarnings(file.remove(claim)))) {
+    if (identical(.Platform$OS.type, "windows")) {
+      # file.remove() removes no folder here. No rename takes the place of a
+      # folder either, an empty one included, so this one is still ours.
+      unlink(dirname(claim), recursive = TRUE, expand = FALSE)
+    } else {
+      # This fails on a folder that is not empty.
+      suppressWarnings(file.remove(dirname(claim)))
+    }
+  }
+  invisible(NULL)
+}
+
+#' The machine's name, hashed: a run folder may be shared.
+#' @noRd
+ag_run_host <- function() hr_hash(unname(Sys.info()[["nodename"]]))
+
+#' Whether the process that made the claim `file` is known not to be at work
+#' in `run_dir`: it is dead, or the claim came with a copy of another folder.
+#' @noRd
+ag_run_owner_gone <- function(file, run_dir) {
+  made_for <- tryCatch(readLines(file, warn = FALSE, encoding = "UTF-8"), error = function(e) NULL)
+  # The two processes may not have the same locale.
+  if (length(made_for) == 1L && !identical(ag_enc2utf8(made_for), ag_enc2utf8(run_dir))) return(TRUE)
+  who <- strsplit(basename(file), "_", fixed = TRUE)[[1]]
+  pid <- suppressWarnings(as.integer(who[2]))
+  if (length(who) != 3L || is.na(pid) || pid < 1L || !identical(who[1], ag_run_host())) return(FALSE)
+  # A dead process may have had the number this one has now.
+  if (pid == Sys.getpid()) return(!basename(file) %in% ag_state$claims)
+  if (!identical(.Platform$OS.type, "windows")) return(identical(tools::pskill(pid, 0L), FALSE))
+  # On Windows pskill() ends the process whatever the signal.
+  said <- tryCatch(suppressWarnings(ag_run_program(
+    "tasklist", c("/NH", "/FO", "CSV", "/FI", shQuote(paste("PID eq", pid), type = "cmd")),
+    stdout = TRUE, stderr = FALSE)), error = function(e) NULL)
+  length(said) > 0L && is.null(attr(said, "status")) &&
+    !any(grepl(paste0("\"", pid, "\""), said, fixed = TRUE))
 }
 
 #' Write `x` as pretty JSON. The file is written beside `path` and renamed
@@ -1244,7 +1405,7 @@ ag_run_dir <- function(run_dir) {
 #' @noRd
 ag_write_json <- function(x, path) {
   tmp <- file.path(dirname(path), paste0(".", basename(path)))
-  writeLines(jsonlite::toJSON(x, auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
+  writeLines(jsonlite::toJSON(ag_marked(x), auto_unbox = TRUE, pretty = TRUE, null = "null", na = "null",
                               digits = NA), tmp, useBytes = TRUE)
   if (!file.rename(tmp, path)) ag_abort(sprintf("Could not write '%s'.", path))
   invisible(path)
@@ -1258,6 +1419,54 @@ ag_extra_tool_record <- function(extra) {
     e <- ag_entry("tools", n, "tool")
     list(name = n, version = e$version %ag||% "", description = e$tool$description)
   })
+}
+
+#' What a configuration names and does not hold: the tools of `tools.extra`,
+#' each with its definition, and the id of a prompt set, the verifiers, context
+#' strategy, loop and sandbox you registered. A module is known by the hash of
+#' its code and the values it reads, taken when it was registered, and by its
+#' version. The name is all that hr_config_hash() covers. NULL when it names
+#' none; one not registered yet is left out. What ships with the package is
+#' left out too: it never changes in a session.
+#' @noRd
+ag_config_code <- function(values) {
+  # Both, as a step's fingerprint has: a version left as it was while the code
+  # changed does not make it the same work.
+  code_id <- function(e) list(version = e$version %ag||% NA_character_, code = e$code)
+  tools <- ag_state$tools[intersect(as.character(values[["tools.extra"]]), names(ag_state$tools))]
+  tools <- lapply(unname(tools), function(e) list(tool = unclass(e$tool), id = code_id(e)))
+  set <- values[["prompts.set"]]
+  own <- if (ag_is_string(set)) ag_state$prompt_sets[[set]]
+  # The core's modules, as hr_modules() lists them. A built-in one has no
+  # code. The gate's own "tests" is no registered verifier.
+  core <- function(kind, names) {
+    m <- hr_modules(kind)
+    m <- m[m$name %in% names & !is.na(m$code), , drop = FALSE]
+    stats::setNames(lapply(seq_len(nrow(m)), function(i) code_id(m[i, ])), m$name)
+  }
+  # The agent layer's. Only a module registered by a person has a contract.
+  agent <- function(slot, name) {
+    e <- if (ag_is_string(name)) ag_state[[slot]][[name]]
+    if (ag_is_string(e$contract)) stats::setNames(list(code_id(e)), name)
+  }
+  found <- list(
+    tools = tools, prompt_set = if (!is.null(own)) ag_prompt_id(set, own),
+    verifiers = core("verifier", setdiff(c(values[["verifier.kind"]], values[["verifier.extra"]]),
+                                         "tests")),
+    context_strategy = core("context_strategy", values[["context.strategy"]]),
+    loop = agent("loops", values[["loop.kind"]]),
+    sandbox = agent("sandboxes", values[["safety.sandbox"]]))
+  found <- found[lengths(found) > 0L]
+  if (length(found)) found
+}
+
+#' The identity of a configuration's work: its hash, and with it what it names
+#' (ag_config_code()). The core's exp_arm_hash() makes the same for an arm.
+#' @noRd
+ag_config_key <- function(config) {
+  code <- ag_config_code(config$values)
+  hash <- hr_config_hash(config)
+  if (is.null(code)) hash else hr_hash(list(config = hash, code = code))
 }
 
 #' The first messages of a run: the system prompt (the repository's
@@ -1514,8 +1723,9 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
   cp <- list(step = state$step, status = state$status, stop_reason = state$stop_reason,
              messages = state$messages, denials = state$denials,
              continuations = state$continuations, round = state$round, rounds = state$rounds,
-             best = state$best, final_text = state$final_text, verdict = state$verdict,
-             nudged_empty = state$nudged_empty, warned_budget = state$warned_budget,
+             best = state$best, final_text = state$final_text, cut_text = state$cut_text,
+             verdict = state$verdict,
+             nudged_empty = state$nudged_empty, asked_again = state$asked_again, warned_budget = state$warned_budget,
              max_output = state$max_output, baseline = state$baseline,
              guards = list(bad = g$bad, recent = g$recent, nudged_repeat = g$nudged_repeat),
              patch = sv$patch,
@@ -1543,14 +1753,100 @@ ag_checkpoint_save <- function(state, ctx, run_dir, trace = TRUE, reply = FALSE)
              live = if (is.environment(ctx$live)) as.list(ctx$live))
   tmp <- file.path(run_dir, ".checkpoint.rds")
   saveRDS(cp, tmp)
-  file.rename(tmp, file.path(run_dir, "checkpoint.rds"))
-  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   # The running spend, one number, which hr_experiment() reads if the run's
   # worker dies before the result is written. Keep the known part in
   # the checkpoint. The experiment needs to know when the total is unknown.
+  # Written first: it holds also when the checkpoint cannot take its place.
   total <- if (cp$spend_unknown) NA_real_ else cp$spent_usd
   writeLines(format(total, digits = 15, decimal.mark = "."), file.path(run_dir, "spent_usd.txt"))
+  # The new state stays beside the old one then, where a resume finds it.
+  if (!ag_rename_over(tmp, file.path(run_dir, "checkpoint.rds"))) {
+    ag_abort(sprintf(paste("The checkpoint.rds in '%s' could not be written. The latest state is in",
+                           ".checkpoint.rds beside it, where a resume starts."), run_dir), "ag_checkpoint_stuck")
+  }
+  if (isTRUE(trace)) ag_trace_save_step(state, ctx, run_dir, reply = reply)
   sprintf("checkpoint.rds#step-%d", state$step)
+}
+
+#' The state in the .checkpoint.rds of a run folder: one that could not take
+#' the place of checkpoint.rds, or that the run was killed before it moved.
+#' NULL with none, and for one cut short by a kill, which cannot be read.
+#' @noRd
+ag_checkpoint_beside <- function(run_dir) {
+  f <- file.path(run_dir, ".checkpoint.rds")
+  cp <- if (file.exists(f)) tryCatch(suppressWarnings(readRDS(f)), error = function(e) NULL)
+  if (is.list(cp) && !is.null(cp$step)) cp
+}
+
+#' Whether a run folder holds a state to go on from. The first checkpoint of
+#' a run may be in .checkpoint.rds alone.
+#' @noRd
+ag_checkpoint_there <- function(run_dir) {
+  file.exists(file.path(run_dir, "checkpoint.rds")) || !is.null(ag_checkpoint_beside(run_dir))
+}
+
+#' The latest state a run folder holds: checkpoint.rds, or the state beside it
+#' (see ag_checkpoint_beside()) when that is no older.
+#' @noRd
+ag_checkpoint_read <- function(run_dir) {
+  read <- function() suppressWarnings(readRDS(file.path(run_dir, "checkpoint.rds")))
+  beside <- ag_checkpoint_beside(run_dir)
+  if (is.null(beside)) return(read())
+  cp <- tryCatch(read(), error = function(e) NULL)
+  older <- vapply(c("segment", "calls", "step"), function(k) {
+    (beside[[k]] %ag||% 0) < (cp[[k]] %ag||% 0)
+  }, NA)
+  if (any(older)) cp else beside
+}
+
+#' The checkpoint `cp` with what the run used raised to what the rest of its
+#' folder says, so a resume from an older state never gets back what was spent
+#' after it. `result` is the result.json of the segment that saved `cp`, or
+#' of a later one, or NULL.
+#' @noRd
+ag_checkpoint_floor <- function(cp, result, run_dir) {
+  num <- function(x) {
+    x <- suppressWarnings(as.numeric(x %ag||% NA_real_))
+    if (length(x) == 1L && is.finite(x)) x else 0
+  }
+  f <- file.path(run_dir, "spent_usd.txt")
+  spend <- if (file.exists(f)) readLines(f, n = 1L, warn = FALSE)
+  usd <- max(num(result$spent_known_usd), num(spend))
+  # result.json rounds the spending, so a smaller difference is none.
+  behind <- num(result$calls) > num(cp$calls) || num(result$steps) > num(cp$step) ||
+    usd > num(cp$spent_usd) + 1e-6
+  if (!behind) return(cp)
+  cp$calls <- max(num(cp$calls), num(result$calls))
+  cp$step <- as.integer(max(num(cp$step), num(result$steps)))
+  cp$spent_usd <- max(num(cp$spent_usd), usd)
+  cp$tokens <- max(num(cp$tokens), num(result$metrics$tokens_in) + num(result$metrics$tokens_out))
+  cp$elapsed_s <- max(num(cp$elapsed_s), num(result$metrics$seconds))
+  cp$spend_unknown <- isTRUE(cp$spend_unknown) || isTRUE(result$spend_unknown) || identical(spend, "NA")
+  cp
+}
+
+#' Rename `from` over `to`, trying again after each of the `pauses` (seconds):
+#' on Windows a virus scanner or a reader can hold `to` open for a moment.
+#' TRUE when it was done.
+#' @noRd
+ag_rename_over <- function(from, to, pauses = c(0.1, 0.3, 1)) {
+  for (pause in c(pauses, NA)) {
+    if (isTRUE(suppressWarnings(file.rename(from, to)))) return(TRUE)
+    if (!is.na(pause)) Sys.sleep(pause)
+  }
+  FALSE
+}
+
+#' Save the checkpoint of a run that has ended. When it cannot
+#' take the place of the one before, the run keeps its end and gets its result
+#' all the same, with a warning.
+#' @noRd
+ag_checkpoint_last <- function(...) {
+  tryCatch(ag_checkpoint_save(..., trace = FALSE), ag_checkpoint_stuck = function(e) {
+    warning(sprintf("The last checkpoint of the run was not saved: %s", conditionMessage(e)),
+            call. = FALSE)
+  })
+  invisible(NULL)
 }
 
 #' The new files the patch just taken leaves out, as a checkpoint keeps them:
@@ -1785,7 +2081,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # A change that cannot be read ends the run as an error, with a result.
   readable <- ag_finish_readable(state, ctx, traces[[length(traces)]])
   # The trace is saved below, once the last events are on it.
-  ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = !readable)
+  ag_checkpoint_last(state, ctx, run_dir, reply = !readable)
   # The model's own test files (safety.new_tests) are kept with the run,
   # out of the patch.
   own <- if (readable) ag_take_own_tests(ctx, file.path(run_dir, "own-tests"))
@@ -1806,7 +2102,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # The model's notes are kept with the run, out of the patch, unless they
   # carry a credential's value.
   if (!is.null(scratch) && !length(leaked)) {
-    writeBin(charToRaw(enc2utf8(scratch)), file.path(run_dir, "scratch.md"))
+    writeBin(charToRaw(ag_enc2utf8(scratch)), file.path(run_dir, "scratch.md"))
   }
   if (length(leaked)) {
     state$status <- "error"
@@ -1864,7 +2160,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
     ag_extra_verdicts(ctx, patch, state$status, traces[[length(traces)]])
   }
   # An opinion may have been paid for: its cost is saved before the result.
-  if (length(verdicts)) ag_checkpoint_save(state, ctx, run_dir, trace = FALSE, reply = TRUE)
+  if (length(verdicts)) ag_checkpoint_last(state, ctx, run_dir, reply = TRUE)
   # The patch is bytes: a change to a file that is not UTF-8 holds bytes
   # that are not, and they are written as they are.
   writeBin(ag_text_bytes(patch), file.path(run_dir, "patch.diff"))
@@ -1933,7 +2229,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # Hashed as the JSON run.json holds, so a resumed run, which reads it back,
   # gets the same hash for the same environment.
   env_hash <- if (!is.null(meta$environment)) {
-    hr_hash(as.character(jsonlite::toJSON(c(meta$environment, list(served_model = served)),
+    hr_hash(as.character(jsonlite::toJSON(ag_marked(c(meta$environment, list(served_model = served))),
                                           auto_unbox = TRUE, null = "null", na = "null",
                                           digits = NA)))
   }
@@ -2012,10 +2308,7 @@ ag_finish <- function(state, ctx, task, config, run_dir, traces, meta, segment =
   # there, and kept as they are in patch.diff and in the result.
   shown <- out
   shown$patch <- ag_valid_utf8(patch)
-  tryCatch(ag_report(shown, file.path(run_dir, "report.html")), error = function(e) {
-    warning(sprintf("The run's report could not be written: %s", conditionMessage(e)),
-            call. = FALSE)
-  })
+  ag_write_report(shown)
   out
 }
 
@@ -2043,6 +2336,15 @@ ag_trace_secrets <- function(path) {
   strings <- unlist(parsed, use.names = FALSE)
   strings <- if (is.null(strings)) character(0) else as.character(strings)
   sort(unique(c(hr_secrets_found(lines), hr_secrets_found(strings))))
+}
+
+#' The tokens the steps of a trace wrote to the provider's cache, which
+#' hr_trace_cost() has no column for.
+#' @noRd
+ag_cache_write_tokens <- function(steps) {
+  sum(vapply(steps, function(s) {
+    if (isTRUE(s$cached)) 0 else as.numeric(s$tokens$cache_write %ag||% 0)
+  }, numeric(1)), na.rm = TRUE)
 }
 
 #' The numbers of a run that experiments compare, over every segment of a
@@ -2075,10 +2377,6 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
     }, numeric(1)))
   }
   steps <- unlist(lapply(trs, function(t) t$steps), recursive = FALSE)
-  finish <- vapply(steps, function(s) {
-    v <- s$finish_reason
-    if (is.character(v) && length(v) == 1L && !is.na(v)) v else NA_character_
-  }, character(1))
   events <- unlist(lapply(trs, function(t) {
     ev <- tryCatch(hr_trace_events(t), error = function(e) NULL)
     if (is.null(ev) || !nrow(ev)) character(0) else as.character(ev$label)
@@ -2090,16 +2388,23 @@ ag_run_metrics <- function(tr, run_dir, segment, started, elapsed = NULL, comple
   list(tokens_in = whole(tok("paid_in")), tokens_out = whole(tok("paid_out")),
        tokens_cached = whole(tok("paid_cached_in")),
        tokens_cache_write = if (!isTRUE(complete)) NA_integer_ else
-         whole(sum(vapply(steps, function(s) {
-           if (isTRUE(s$cached)) 0 else as.numeric(s$tokens$cache_write %ag||% 0)
-         }, numeric(1)), na.rm = TRUE)),
+         whole(ag_cache_write_tokens(steps)),
        tokens_reasoning = whole(tok("paid_reasoning")),
        seconds = if (is.numeric(elapsed) && length(elapsed) == 1L && !is.na(elapsed)) {
          round(elapsed, 1)
        } else since,
        compactions = sum(events == "event.compaction"),
-       refusals = sum(finish %in% c("refusal", "content_filter")),
+       refusals = ag_refused_replies(steps),
        governor_refusals = sum(vapply(trs, function(t) length(t$refusals), integer(1))))
+}
+
+#' How many of a trace's steps hold a reply the provider marked as refused.
+#' @noRd
+ag_refused_replies <- function(steps) {
+  sum(vapply(steps, function(s) {
+    v <- s$finish_reason
+    is.character(v) && length(v) == 1L && v %in% c("refusal", "content_filter")
+  }, logical(1)))
 }
 
 #' Wall-clock seconds since `started`, a time as run.json holds it: for a
@@ -2120,6 +2425,33 @@ ag_read_result <- function(run_dir) {
   jsonlite::fromJSON(f, simplifyVector = FALSE)
 }
 
+#' The user's settings for line ends in the checkout `top`, as options for
+#' ag_git(), which reads none of the user's own. The files there were written
+#' under them, so a patch fits only when git knows them. Reading a setting
+#' runs no hook and no filter. The user's attributes file sets line ends too:
+#' the one a setting names, else the one git reads by default. The machine's
+#' file can be named by no option: ag_git() reads it when asked to.
+#' @noRd
+ag_line_ends <- function(top) {
+  get <- function(...) {
+    ag_without_git_context(suppressWarnings(
+      ag_run_program(ag_find_program("git"), ag_shell_arg(c("-C", top, "config", ...)), stdout = TRUE,
+              stderr = FALSE)))
+  }
+  ends <- unlist(lapply(c("core.autocrlf", "core.eol"), function(key) {
+    v <- get("--get", key)
+    if (length(v) == 1L && grepl("^[A-Za-z0-9]+$", v)) c("-c", paste0(key, "=", v))
+  }))
+  own <- get("--path", "--get", "core.attributesFile")
+  if (length(own) != 1L) {
+    base <- Sys.getenv("XDG_CONFIG_HOME")
+    if (!nzchar(base)) base <- file.path(Sys.getenv("HOME"), ".config")
+    own <- file.path(base, "git", "attributes")
+    if (!file.exists(own)) own <- ""
+  }
+  c(ends, if (nzchar(own)) c("-c", paste0("core.attributesFile=", own)))
+}
+
 #' Apply `patch` to the working tree of `repo` after checking that it
 #' applies cleanly. Returns whether it was applied.
 #' @noRd
@@ -2130,8 +2462,9 @@ ag_apply_patch <- function(repo, patch) {
   top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
   ok <- tryCatch({
     # The change is applied as it was tested, whatever apply.whitespace says.
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--check", f))
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", f))
+    pre <- c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn")
+    ag_git(c(pre, "--check", f), machine_attributes = TRUE)
+    ag_git(c(pre, f), machine_attributes = TRUE)
     TRUE
   }, ag_sandbox_error = function(e) {
     warning(sprintf("The patch was not applied: %s", conditionMessage(e)), call. = FALSE)
@@ -2152,7 +2485,8 @@ ag_patch_was_applied <- function(repo, patch, said) {
   writeBin(ag_text_bytes(patch), f)
   there <- tryCatch({
     top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
-    ag_git(c("-C", top, "apply", "--whitespace=nowarn", "--reverse", "--check", f))
+    ag_git(c("-C", top, ag_line_ends(top), "apply", "--whitespace=nowarn", "--reverse", "--check", f),
+           machine_attributes = TRUE)
     TRUE
   }, ag_sandbox_error = function(e) FALSE)
   if (!there) {
@@ -2173,7 +2507,10 @@ ag_patch_was_applied <- function(repo, patch, said) {
 #' @return An object of class `ag_result`, as [ag_run()] returns, without
 #'   the live trace: `trace` is `NULL`, so read `trace.json` in the folder
 #'   with [hr_trace_read()]. A field that was `NA` in the run's result, such
-#'   as the `failure_kind` of a run that passed, is `NULL` here.
+#'   as the `failure_kind` of a run that passed, is `NULL` here. A run with no
+#'   result yet is an error of class `gr_bad_setting`; so is one that was
+#'   resumed and is going on or was killed, whose `result.json` is from before
+#'   the resume.
 #' @seealso [ag_run()], [ag_report()] for the run's page, [ag_diagnose()] for
 #'   what went wrong in one run or a folder of them
 #' @family agent
@@ -2188,9 +2525,12 @@ ag_patch_was_applied <- function(repo, patch, said) {
 #' back$stop_reason
 ag_result <- function(run_dir) {
   res <- ag_read_result(run_dir)
-  if (is.null(res)) {
-    ag_abort(paste0(sprintf("No result.json in '%s'.", run_dir),
-                    if (file.exists(file.path(run_dir, "checkpoint.rds"))) {
+  stale <- ag_result_old(run_dir, res)
+  if (is.null(res) || stale) {
+    ag_abort(paste0(if (stale) {
+                      sprintf("The result.json in '%s' is from before the run was last resumed.", run_dir)
+                    } else sprintf("No result.json in '%s'.", run_dir),
+                    if (ag_checkpoint_there(run_dir)) {
                       " The run is going on, or was killed: ag_resume() finishes a killed run."
                     }), "gr_bad_setting")
   }
@@ -2258,14 +2598,32 @@ print.ag_result <- function(x, ...) {
 #' `"stopped"` or `"error"`, or that was killed while running, can resume;
 #' one that ended in another state and has its result is done, and so is one whose error is the
 #' harness's own verdict on the run: `stop_reason` `"task_invalid"` (the
-#' baseline found the hidden tests already pass) or `"secret_in_output"`.
+#' baseline found the hidden tests already pass) or `"secret_in_output"`. A run
+#' that failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+#' `"instructions"` or `"baseline"`, with no steps) asked no model and has
+#' nothing to go on with: start a new one.
 #' Those are refused with an error of class `ag_not_resumable`. The
-#' configuration must be the one the run started with: its hash is checked.
+#' configuration must be the one the run started with: its hash is checked,
+#' and so are the texts of its prompt set and the tools of `tools.extra`
+#' (class `ag_config_mismatch`).
+#'
+#' A run that is still going cannot be resumed, nor can one that another
+#' process is resuming: two would each spend what is left of its caps. While a
+#' process works on a run, the run folder holds a folder `.running`, which
+#' names it. A resume finds out whether that process is alive and is refused
+#' with an error of class `ag_run_busy` if it is, or if that cannot be told,
+#' as when it ran on another machine. If you know that it is dead, delete
+#' `.running` and resume.
 #'
 #' Each reply is saved with its cost before its tools or the tests run, so a
 #' run killed there keeps the reply it paid for, and its caps count it. A
 #' request the run was waiting on when it was killed is not counted: there
 #' was no reply to say what it cost, and the provider may charge for it.
+#' When `checkpoint.rds` could not be written or replaced (another program held
+#' it open, say), the run ends `"error"`, the newest state is in
+#' `.checkpoint.rds` in the same folder, and the resume starts from there.
+#' Where only an older one can be read, the caps still count what
+#' `result.json` and `spent_usd.txt` say was used.
 #'
 #' A run killed after it ended and before its result was written (while a
 #' verifier of `verifier.extra` gave its opinion, say) is finished from its
@@ -2327,6 +2685,12 @@ print.ag_result <- function(x, ...) {
 #' ag_resume(run_dir, scripted_model())$status
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
+  # Held for the resumes the run makes itself as well. A folder that is no run
+  # is refused below.
+  if (ag_is_string(run_dir) && ag_checkpoint_there(run_dir)) {
+    claim <- ag_run_claim(run_dir)
+    on.exit(ag_run_release(claim), add = TRUE)
+  }
   got <- ag_resume_once(run_dir, client, config = config, allow_uncapped = allow_uncapped, ...,
                         approve = approve, keep_sandbox = keep_sandbox,
                         approve_rules = approve_rules)
@@ -2361,16 +2725,24 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   extra <- ag_extra_tools(v[["tools.extra"]],
                           ag_tool_profiles()[[ag_setting(v, "tools.catalog")]], v[["tools.omit"]])
   now <- if (length(extra)) ag_extra_tool_record(extra) else NULL
-  if (!identical(jsonlite::toJSON(now, auto_unbox = TRUE, null = "null"),
-                 jsonlite::toJSON(meta$extra_tools, auto_unbox = TRUE, null = "null"))) {
+  if (!identical(jsonlite::toJSON(ag_marked(now), auto_unbox = TRUE, null = "null"),
+                 jsonlite::toJSON(ag_marked(meta$extra_tools), auto_unbox = TRUE, null = "null"))) {
     ag_abort(paste("A tool offered through tools.extra changed since the run started, so the",
                    "run cannot resume. Start a new run instead."), "ag_config_mismatch")
   }
-  cp <- readRDS(file.path(run_dir, "checkpoint.rds"))
+  # The configuration names the set, and a set registered anew under that name
+  # has other texts. A folder written before the set was recorded has none.
+  if (!is.null(meta$prompt_set) && !identical(meta$prompt_set, attr(ag_run_prompts(v), "id"))) {
+    ag_abort(sprintf(paste("The texts of the prompt set '%s' changed since the run started, so the",
+                           "run cannot resume. Start a new run instead."),
+                     ag_setting(v, "prompts.set")), "ag_config_mismatch")
+  }
+  cp <- ag_checkpoint_read(run_dir)
   prior <- ag_read_result(run_dir)
   # A result an earlier segment left says nothing of the segment that saved
   # the checkpoint: that one was killed before it wrote its own.
   last <- if (!ag_result_stale(prior, cp)) prior
+  cp <- ag_checkpoint_floor(cp, last, run_dir)
   status <- last$status %ag||% cp$status
   finishing <- is.null(last) && cp$status %in% .ag_ended
   if (!finishing && !status %in% c("stopped", "error", "running")) {
@@ -2391,7 +2763,8 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
   task <- ag_task_from_meta(meta)
   run_model <- meta[["model"]] %ag||% config$values[["model.actor"]] %ag||% ag_client_model(client)
   client <- ag_client_transport(client, config$values)
-  pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model)
+  pre <- ag_preflight(client, config, meta$sandbox, allow_uncapped, model = run_model,
+                      approve_rules = approve_rules)
   # Checked before anything in the run folder changes: a misspelt argument
   # must not cost the run its STOP file.
   ag_check_sandbox_args(pre$sandbox, list(...))
@@ -2442,6 +2815,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                                           isTRUE(cp$reply))) last_trace))
   tr <- hr_trace(run_id = meta$run_id, governor = governor, purpose = "agent run, resumed",
                  meta = list(task = task$id, config_hash = meta$config_hash, resume = segment))
+  ag_run_begun(run_dir, tr)
   ag_log_unpriced(tr, pre, run_model)
   ag_log_base_commit(tr, meta, sb, task)
   if (!is.null(auto) && ag_stop_asked(run_dir)) {
@@ -2480,7 +2854,7 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
     hr_trace_event(tr, "guard", guard = "unfinished_run", outcome = "finished",
                    reason = sprintf("the run was killed after it ended '%s', before its result was written",
                                     cp$status))
-  } else if (length(done) && isTRUE(state$finish_pending)) {
+  } else if (length(done) && (isTRUE(state$finish_pending) || isTRUE(state$asked_again))) {
     ag_run_loop(state, ctx, config$values, fn = ag_finish_used_up(done[1], run_dir))
   } else if (length(done)) {
     hr_trace_event(tr, "cap", limit = done[1], value = "used up before the resume")
@@ -2494,7 +2868,8 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
 }
 
 #' What a resume runs in place of the loop when the cap `limit` is used up and
-#' the model's final reply still waits for its tests: those tests, which a
+#' the model's final reply still waits for its tests, or for the request to go
+#' on that a run which began from a patch makes: those tests, which a
 #' run that was not interrupted also runs after its last request. Nothing is
 #' sent, so tests that fail end the run at the cap. The work stays as the
 #' model left it then: a fresh repair would undo it with nobody to start over.
@@ -2508,10 +2883,14 @@ ag_finish_used_up <- function(limit, run_dir) {
       state$stop_reason <- why
       return(state)
     }
-    hr_trace_event(ctx$trace, "guard", guard = "pending_gate", outcome = "run",
-                   reason = "the run stopped before the test gate gave a result")
     ctx$repair_strategy <- NULL
-    ag_loop_finish(state, ctx)
+    if (isTRUE(state$finish_pending)) {
+      hr_trace_event(ctx$trace, "guard", guard = "pending_gate", outcome = "run",
+                     reason = "the run stopped before the test gate gave a result")
+      ag_loop_finish(state, ctx)
+    }
+    # There is no request left to ask once more with.
+    if (isTRUE(state$asked_again)) ag_loop_unasked(state, ctx, limit)
     if (identical(state$status, "running")) {
       hr_trace_event(ctx$trace, "cap", limit = limit, value = "used up before the resume")
       state$status <- "budget"
@@ -2565,7 +2944,7 @@ ag_log_base_commit <- function(tr, meta, sb, task) {
 #' there is none.
 #' @noRd
 ag_resume_segments <- function(run_dir) {
-  f <- list.files(run_dir, pattern = "^trace-resume-[0-9]+\\.json$")
+  f <- ag_list_files(run_dir, pattern = "^trace-resume-[0-9]+\\.json$")
   if (!length(f)) return(0L)
   max(as.integer(sub("^trace-resume-([0-9]+)\\.json$", "\\1", f)))
 }
@@ -2601,6 +2980,15 @@ ag_result_stale <- function(result, cp) {
     as.integer(cp$segment) > as.integer(result$resumes %ag||% 0L)
 }
 
+#' Whether the result.json of a run folder, read as `result`, is one that a
+#' later resume left behind when it was killed, or has not replaced yet. FALSE
+#' with no checkpoint that can be read.
+#' @noRd
+ag_result_old <- function(run_dir, result) {
+  if (is.null(result) || !ag_checkpoint_there(run_dir)) return(FALSE)
+  tryCatch(isTRUE(ag_result_stale(result, ag_checkpoint_read(run_dir))), error = function(e) FALSE)
+}
+
 #' The stop reasons of an "error" run that are a verdict, not a failure: the
 #' baseline found the task invalid, or a credential's value was in what the
 #' run would have delivered. ag_resume() refuses them.
@@ -2611,7 +2999,13 @@ ag_result_stale <- function(result, cp) {
 #' @noRd
 ag_read_run <- function(run_dir) {
   f <- file.path(run_dir, "run.json")
-  if (!file.exists(f) || !file.exists(file.path(run_dir, "checkpoint.rds"))) {
+  if (!file.exists(f) || !ag_checkpoint_there(run_dir)) {
+    early <- if (file.exists(f)) ag_read_result(run_dir)
+    if (identical(early$status, "error") && any(early$error_kind %in% .ag_early_stages)) {
+      ag_abort(sprintf(paste("The run in '%s' failed before its first step (%s), so no model was",
+                             "asked and there is nothing to go on with. Start a new run instead."),
+                       run_dir, early$stop_reason), "ag_not_resumable")
+    }
     ag_abort(sprintf("'%s' is not a run folder with a checkpoint.", run_dir), "gr_bad_setting")
   }
   meta <- jsonlite::fromJSON(f, simplifyVector = FALSE)
@@ -2630,7 +3024,8 @@ ag_state_from_checkpoint <- function(cp, ctx) {
                                           "each was answered with a note"), closed$n))
   }
   for (f in c("step", "denials", "continuations", "round", "rounds", "best", "final_text",
-              "verdict", "nudged_empty", "warned_budget", "max_output", "baseline")) {
+              "cut_text", "verdict", "nudged_empty", "asked_again", "warned_budget", "max_output",
+              "baseline")) {
     if (!is.null(cp[[f]])) assign(f, cp[[f]], envir = state)
   }
   # A reply with no tool calls at the end is a final one: every other such
@@ -2639,7 +3034,7 @@ ag_state_from_checkpoint <- function(cp, ctx) {
   last <- if (length(state$messages)) state$messages[[length(state$messages)]]
   if (identical(last$role, "assistant") && !length(last$tool_calls)) {
     state$finish_pending <- TRUE
-    state$final_text <- as.character(last$content %ag||% "")
+    state$final_text <- paste0(state$cut_text, as.character(last$content %ag||% ""))
   }
   state$status <- "running"
   state$stop_reason <- NA_character_
@@ -2702,7 +3097,9 @@ ag_close_open_calls <- function(messages) {
 #' used before it stopped, wall clock included. A cap already used up is
 #' named in the attribute `exhausted`, and the resumed run ends at once, after
 #' the tests of a final reply that waits for them. A verifier or a later
-#' opinion then sends nothing either, unless steps alone are used up.
+#' opinion then sends nothing either, unless steps alone are used up. When what
+#' is left is no more than the session's reserve, only a closing request can be
+#' sent, and the run ends on its budget.
 #' @noRd
 ag_governor_left <- function(config, cp) {
   v <- config$values
@@ -2719,8 +3116,10 @@ ag_governor_left <- function(config, cp) {
   if (length(done)) left[done] <- list(NULL)
   whole <- function(x) if (is.numeric(x) && is.finite(x)) max(1, floor(x)) else x
   calls <- if (length(setdiff(done, "budget.max_steps"))) 0 else whole(left$budget.max_calls)
+  hold <- function(k, of) min(ag_config_hold(config, k), of %ag||% Inf)
   g <- hr_governor(max_calls = calls, max_cost_usd = left$budget.max_usd,
-                   reserve_calls = if (identical(calls, 0)) 0 else hr_options("reserve_calls"),
+                   reserve_calls = hold("calls", calls),
+                   reserve_usd = hold("usd", left$budget.max_usd),
                    max_steps = whole(left$budget.max_steps),
                    max_wall_clock_s = left$budget.max_wall_clock_s,
                    max_tokens_total = whole(left$budget.max_tokens))
@@ -2746,7 +3145,7 @@ ag_governor_left <- function(config, cp) {
 #' run had: a run recorded in the container sandbox replays in one, and
 #' fails with an error of class `ag_no_container` where there is none. A run
 #' whose starting commit is no longer in the repository is refused (class
-#' `ag_not_resumable`).
+#' `ag_not_resumable`), and so is one that failed before its first step.
 #'
 #' For observed and adaptive repairs, replay checks the recorded decisions
 #' against fresh visible test results. A difference raises `ag_replay_mismatch`.

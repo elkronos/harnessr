@@ -75,3 +75,15 @@ test_that("lexical_embed() gives the vectors it gave when it hashed each term in
   }
   expect_identical(dim(harnessr:::lexical_embed(character(0))), c(0L, 512L))
 })
+
+test_that("siblings below a skipped heading level are not put under each other", {
+  path <- function(text, section) harnessr:::chunk_section_paths(
+    data.frame(text = text, kind = "heading", stringsAsFactors = FALSE), section)
+  expect_identical(path(c("# Title", "### Alpha", "### Beta", "## Gamma", "#### Delta", "### Eps"),
+                        c("Alpha", "Beta", "Gamma", "Delta", "Eps")),
+                   c("Title > Alpha", "Title > Beta", "Title > Gamma", "Title > Gamma > Delta",
+                     "Title > Gamma > Eps"))
+  # A document that opens below the top level.
+  expect_identical(path(c("### Alpha", "## Beta", "# Title"), c("Alpha", "Beta", "Title")),
+                   c("Alpha", "Beta", "Title"))
+})

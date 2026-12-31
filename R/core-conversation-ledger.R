@@ -90,12 +90,19 @@ conv_ledger_need <- function(conv) {
   conv
 }
 
+#' An item id as an integer, or as it is when past the integer range: no item
+#' has such an id, and a refusal can then name the one that was given.
+#' @noRd
+conv_ledger_id <- function(id) {
+  if (abs(id) > .Machine$integer.max) as.numeric(id) else as.integer(id)
+}
+
 #' The position of item `id` in the ledger, or NA.
 #' @noRd
 conv_ledger_index <- function(conv, id) {
   ids <- vapply(conv$ledger$items, function(it) it$id, integer(1))
   if (is.null(id) || length(id) != 1L || is.na(id)) return(NA_integer_)
-  match(as.integer(id), ids)
+  match(conv_ledger_id(id), ids)
 }
 
 #' Turn ids, as a sorted integer vector, or NULL when `x` is not whole
@@ -152,7 +159,7 @@ conv_ledger_check <- function(conv, d, by) {
   }
   if (is.null(d$id)) return(sprintf("a %s must name an item id", d$op))
   i <- conv_ledger_index(conv, d$id)
-  if (is.na(i)) return(sprintf("item %d does not exist", as.integer(d$id)))
+  if (is.na(i)) return(sprintf("item %.0f does not exist", d$id))
   it <- conv$ledger$items[[i]]
   if (identical(it$status, "superseded")) {
     return(sprintf("item %d is already superseded by item %d", it$id, it$superseded_by))
@@ -229,13 +236,13 @@ conv_ledger_record <- function(conv, d, by, applied, why = NULL, new_id = NA_int
   L <- conv$ledger
   entry <- list(
     seq = length(L$log) + 1L, by = by, op = as_chr1(d$op, NA_character_),
-    id = if (is.null(d$id)) NA_integer_ else as.integer(d$id), new_id = as.integer(new_id),
+    id = as_int1(d$id), new_id = as.integer(new_id),
     applied = applied, why = why %||% NA_character_,
     turns = if (is.null(d$turns)) integer(0) else d$turns,
     text = d$text %||% NA_character_)
   L$log[[length(L$log) + 1L]] <- entry
   conv$ledger <- L
-  trace_note(conv$trace, "conversation.ledger", list(
+  conversation_note(conv, "conversation.ledger", list(
     op = entry$op, id = entry$id, new_id = entry$new_id, by = by, applied = applied,
     why = entry$why, turns = entry$turns))
   invisible(entry)
@@ -278,7 +285,7 @@ conv_ledger_caller_delta <- function(op, id = NULL, text = NULL, status = NULL, 
   if (!is.null(id) && (!is.numeric(id) || length(id) != 1L || is.na(id) || id != round(id))) {
     gr_abort("`id` must be one item id.", class = "gr_bad_setting")
   }
-  list(op = op, id = if (is.null(id)) NULL else as.integer(id), text = conv_ledger_text(text),
+  list(op = op, id = if (is.null(id)) NULL else conv_ledger_id(id), text = conv_ledger_text(text),
        status = status, turns = ids, reason = conv_ledger_text(reason),
        rejected = conv_ledger_text(rejected), lock = lock)
 }
@@ -328,6 +335,20 @@ conv_ledger_block <- function(conv, locked = FALSE) {
   mark_utf8(paste(lines, collapse = "\n"))
 }
 
+#' The form of a block conv_ledger_block() writes, or of .hr_ledger_emptied, for
+#' a replay that undoes it.
+#' @noRd
+.hr_ledger_block_form <- paste0("^Decisions ledger: (what this conversation has settled so far, each item with ",
+                                "the turns it rests on\\.\n(Open questions:\n)?\\[[0-9]+\\] |",
+                                "the ledger is now empty\\. The items the message at the restart of this ",
+                                "conversation lists no longer hold\\.$)")
+
+#' What a request carries in place of the ledger when a restart message
+#' holds one and every item of it has been dropped since.
+#' @noRd
+.hr_ledger_emptied <- paste("Decisions ledger: the ledger is now empty. The items the message",
+                            "at the restart of this conversation lists no longer hold.")
+
 #' The ledger block put into a packed request, as one user message just
 #' before the newest turn. Earlier requests' blocks are not kept, so a
 #' prompt cache matches only up to where the previous request put its block.
@@ -357,7 +378,7 @@ conv_ledger_model_delta <- function(x) {
   if (!is.list(x)) x <- list()
   get <- function(nm) x[[nm, exact = TRUE]]
   id <- get("id")
-  id <- if (is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id)) as.integer(id)
+  id <- if (is.numeric(id) && length(id) == 1L && !is.na(id) && id == round(id)) conv_ledger_id(id)
   status <- get("status")
   list(op = as_chr1(get("op"), NA_character_), id = id, text = conv_ledger_text(get("text")),
        status = if (is.character(status) && length(status) == 1L && !is.na(status)) status,
@@ -369,7 +390,7 @@ conv_ledger_model_delta <- function(x) {
 #' The deltas of a proposal's reply, parsed with arrays kept as lists.
 #' @noRd
 conv_ledger_parse <- function(text) {
-  text <- gsub("^\\s*```(?:json)?\\s*|\\s*```\\s*$", "", as_chr1(text), perl = TRUE)
+  text <- gsub("^\\s*```(?i:json)?\\s*|\\s*```\\s*$", "", as_chr1(text), perl = TRUE)
   text <- json_nul_marked(text)
   val <- tryCatch(suppressWarnings(jsonlite::parse_json(text, simplifyVector = FALSE)),
                   error = function(e) NULL)

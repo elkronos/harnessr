@@ -146,3 +146,106 @@ test_that("a run's carded modules, fill and repeated results are read", {
   expect_identical(names(empty$fill), c("run_dir", "requests", "max_tokens", "fill_max",
                                         "share_over_half"))
 })
+
+test_that("a conversation's ledger proposals are not the run's own requests", {
+  steps <- lapply(c("conversation", "conversation.ledger_propose", "conversation.summarise", "context.summary"),
+                  function(l) list(label = l))
+  expect_identical(harnessr:::ag_diag_own_requests(steps), c(TRUE, FALSE, FALSE, FALSE))
+})
+
+test_that("the status line counts a run with no readable result", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  diag_run(root, "a", list(model_step(1L, 0, 0)))
+  b <- diag_run(root, "b", list(model_step(1L, 0, 0)))
+  writeLines("{\"status\": \"fai", file.path(b, "result.json"))
+  out <- capture.output(print(ag_diagnose(root)))
+  expect_match(out[1], "2 run(s)", fixed = TRUE)
+  expect_true("  status: failed 1, no result 1" %in% out)
+})
+
+# The repeat_views of a run that made these calls, each list(name, status, ...).
+diag_views <- function(...) {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  steps <- list()
+  for (cl in list(...)) {
+    n <- length(steps) + 1L
+    id <- paste0("c", n)
+    args <- cl[setdiff(names(cl), c("name", "status", "observation"))]
+    steps[[n]] <- model_step(n, 0, 0, list(do.call(call, c(list(id, cl$name), args))))
+    steps[[n + 1L]] <- local_step(n, event = "tool", name = cl$name, call_id = id,
+                                  status = cl$status, observation = cl$observation, seconds = 1)
+  }
+  ag_diagnose(diag_run(root, "a", steps))$runs$repeat_views
+}
+
+test_that("a view after an edit of the file under another spelling is no repeat", {
+  view <- function(path) list(name = "view", status = "ok", observation = "x", path = path)
+  edit <- function(path) list(name = "edit", status = "ok", observation = "Edited.", path = path)
+  expect_identical(diag_views(view("R/a.R"), edit("./R/a.R"), view("R/a.R")), 0L)
+  expect_identical(diag_views(view("./R/a.R"), edit("R//a.R"), view("./R/a.R")), 0L)
+  expect_identical(diag_views(view("R/a.R"), edit("R/b.R"), view("./R/a.R")), 1L)
+  # A path that is not one string stops nothing.
+  expect_identical(diag_views(view(list("a", "b")), view("R/a.R")), 0L)
+})
+
+test_that("a call that failed or was refused does not hide a repeated view", {
+  view <- list(name = "view", status = "ok", observation = "x", path = "R/a.R")
+  expect_identical(diag_views(view, list(name = "edit", status = "no_match", observation = "None.",
+                                         path = "R/a.R"), view), 1L)
+  expect_identical(diag_views(view, list(name = "create", status = "denied", path = "R/a.R",
+                                         observation = "Denied by the policy (rule protected): no."),
+                              view), 1L)
+  bash <- function(status, observation) {
+    list(name = "bash", status = status, observation = observation, command = "make")
+  }
+  expect_identical(diag_views(view, bash("denied", "Denied by the policy (rule network): no."), view), 1L)
+  # A command that ran may have changed the file, whatever came of it.
+  expect_identical(diag_views(view, bash("ok", "x"), view), 0L)
+  expect_identical(diag_views(view, bash("error", "x"), view), 0L)
+  expect_identical(diag_views(view, bash("denied", "x\n\nThe call changed protected paths, which "),
+                              view), 0L)
+})
+
+test_that("views whose request is not on the trace are not repeat views", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  view <- function(step, id) {
+    local_step(step, event = "tool", name = "view", call_id = id, status = "ok", seconds = 0.1,
+               observation = paste("file", id))
+  }
+  diag_run(root, "unknown/seed-1", list(view(1, "c1"), view(2, "c2")))
+  diag_run(root, "known/seed-1", list(
+    model_step(1, 0, 100, list(call("c1", "view", path = "R/a.R"), call("c2", "view", path = "R/a.R"))),
+    view(2, "c1"), view(3, "c2")))
+  r <- ag_diagnose(root)$runs
+  expect_identical(r$repeat_views[r$task == "unknown"], 0L)
+  expect_identical(r$repeat_views[r$task == "known"], 1L)
+})
+
+test_that("an edit whose request is not on the trace may have changed any file", {
+  root <- tempfile("runs-")
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  tool <- function(step, name, id) {
+    local_step(step, event = "tool", name = name, call_id = id, status = "ok", seconds = 0.1,
+               observation = "done")
+  }
+  ask <- function(...) {
+    model_step(1, 0, 100, list(call("c1", "view", path = "R/a.R"), ...,
+                               call("c3", "view", path = "R/a.R")))
+  }
+  for (name in c("edit", "create")) {
+    steps <- list(tool(2, "view", "c1"), tool(3, name, "c2"), tool(4, "view", "c3"))
+    diag_run(root, paste0(name, "-unknown/seed-1"), c(list(ask()), steps))
+    diag_run(root, paste0(name, "-same/seed-1"), c(list(ask(call("c2", name, path = "R/a.R"))), steps))
+    diag_run(root, paste0(name, "-other/seed-1"), c(list(ask(call("c2", name, path = "R/b.R"))), steps))
+  }
+  r <- ag_diagnose(root)$runs
+  n <- stats::setNames(r$repeat_views, r$task)
+  for (name in c("edit", "create")) {
+    expect_identical(n[[paste0(name, "-unknown")]], 0L, label = name)
+    expect_identical(n[[paste0(name, "-same")]], 0L, label = name)
+    expect_identical(n[[paste0(name, "-other")]], 1L, label = name)
+  }
+})

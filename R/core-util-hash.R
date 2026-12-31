@@ -54,12 +54,15 @@ with_plain_numbers <- function(expr) {
 #' recompute a key that was stored before the change.
 #'
 #' Attributes other than names, dimensions and factor levels are not hashed,
-#' and a classed value such as a date-time goes in as `as.character()`
-#' prints it. Numbers are written the same whatever `options(OutDec)` and
+#' and a classed value such as a date goes in as `as.character()` prints it.
+#' A date-time goes in as its instant, in UTC, whatever its time zone or the
+#' session's. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
 #' valid UTF-8 is read as UTF-8. The code of a function goes in as
-#' `deparse()` writes it, which depends on the locale when the code holds
-#' text that is not ASCII.
+#' `deparse()` writes it, with its numbers in full, which depends on the
+#' locale when the code holds text that is not ASCII. A call, a formula or an
+#' expression goes in as its code too, the same in every locale and whether
+#' or not `options(keep.source)` is on.
 #'
 #' @param x Any R value.
 #' @param exact `TRUE`, the default, tells apart the values described above.
@@ -115,14 +118,18 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
   tag <- if (mark) hash_text else identity
   if (depth > 32L) return(paste0(prefix, "=<depth>"))
   if (is.null(x)) return(paste0(prefix, "=<null>"))
+  if (exact) x <- hash_utc(x)
   if (is.list(x)) {
-    if (!length(x)) return(paste0(prefix, "=<empty:", class(x)[1], ">"))
+    # The attribute, not dim(): that gives a data frame's size, which its
+    # class and columns say already.
+    shape <- if (exact && !is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
+    if (!length(x)) return(paste0(prefix, "=<empty:", class(x)[1], ">", shape))
     nms <- names(x)
     if (is.null(nms)) nms <- rep("", length(x))
     nms <- hash_escape(nms)
     if (exact) nms <- hash_list_names(nms)
     nms <- tag(nms)
-    return(c(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)),
+    return(c(paste0(sprintf("%s=<%s:%d>", prefix, class(x)[1], length(x)), shape),
              unlist(lapply(seq_along(x), function(i) {
                hash_parts(x[[i]],
                           paste0(prefix, "/", if (nzchar(nms[i])) nms[i] else i),
@@ -138,8 +145,13 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # it runs: the same code in two closures can hold different values. A
     # named environment (the global one, a package) goes in by name, so a key
     # built from one is the same in every session; any other by identity.
-    return(paste0(prefix, "=function:", paste(deparse(x), collapse = "\n"),
+    return(paste0(prefix, "=function:", paste(if (exact) hash_code(x) else deparse(x), collapse = "\n"),
                   "@", envid(environment(x))))
+  }
+  if (exact && is.language(x) && !is.name(x)) {
+    # as.character() writes f(x) and f("x") alike. Its text goes in as ASCII,
+    # since deparse() writes any other character by the locale.
+    return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(hash_code(fp_ascii_code(x)), collapse = "\n")))
   }
   v <- hash_escape(tryCatch(as.character(x), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
@@ -165,6 +177,54 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
          if (is.null(nms)) "" else paste0("[", paste(nms, collapse = ","), "]"),
          hash_shape(x, tag),
          if (length(v) || hash_plain_number(x)) paste(v, collapse = "\u0002") else "\u0003<0>")
+}
+
+#' A date-time on the UTC clock. as.character() writes the clock time of the
+#' value's zone, or of the session's when it has none, and leaves the zone
+#' out: one instant had two hashes and two instants could share one.
+#' @noRd
+hash_utc <- function(x) {
+  if (inherits(x, "POSIXlt")) x <- as.POSIXct(x)
+  if (inherits(x, "POSIXct")) attr(x, "tzone") <- "UTC"
+  x
+}
+
+#' Code as deparse() writes it, and once more in full when that text rounds a
+#' number: deparse() keeps 15 digits, so two functions that differ in the last
+#' digits of a constant had one text. Code with no such number keeps the plain
+#' text, and so its old key. What parse() keeps of the source with an
+#' expression is left out: with it the text would follow options(keep.source)
+#' and the line the code is on.
+#' @noRd
+hash_code <- function(x) {
+  text <- deparse(x)
+  if (any(grepl("srcfile|srcref", text, ignore.case = TRUE, useBytes = TRUE)) && !is.primitive(x)) {
+    x <- utils::removeSource(x)
+    text <- deparse(x)
+  }
+  if (!code_rounds(x)) return(text)
+  c(text, "\u0003n", deparse(x, control = c("keepNA", "keepInteger", "niceNames", "showAttributes",
+                                           "digits17")))
+}
+
+#' Whether code holds a number that 15 digits do not give back.
+#' @noRd
+code_rounds <- function(x) {
+  if (is.primitive(x)) return(FALSE)
+  if (is.function(x)) return(code_rounds(formals(x)) || code_rounds(body(x)))
+  if (is.complex(x)) return(code_rounds(c(Re(x), Im(x))))
+  if (is.double(x)) {
+    x <- as.numeric(x)
+    x <- x[is.finite(x)]
+    return(any(as.numeric(sprintf("%.15g", x)) != x))
+  }
+  if (!is.call(x) && !is.pairlist(x) && !is.expression(x) && !is.list(x)) return(FALSE)
+  x <- as.list(unclass(x))
+  # An empty argument, as in x[1, ], cannot be put in a variable.
+  for (i in seq_along(x)) {
+    if (!identical(x[[i]], quote(expr = )) && code_rounds(x[[i]])) return(TRUE)
+  }
+  FALSE
 }
 
 #' Text as UTF-8, labelled, whatever locale the session is in.

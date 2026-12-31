@@ -275,3 +275,69 @@ test_that("a blank duplicate_of read back from a CSV is not a duplicate", {
   expect_equal(b$table$percent_agreement, c(1, 2 / 3))
   expect_identical(b$unmatched, list(x = character(0), y = character(0)))
 })
+
+test_that("64-bit integer ids and values are compared as the numbers they hold", {
+  n <- c(120, 85, 30, NA, 40, 61)
+  tab <- function(f, v, ids = 1:6) data.frame(document = f(ids), n = f(v), n_unverified = f(rep(0, 6)))
+  other <- replace(n, 2, 58)
+  same <- function(f, ...) gr_extract_agreement(tab(f, n), tab(f, other), B = 0, ...)
+  got <- same(as_int64)
+  expect_identical(got$pairs$document, as.character(1:6))
+  expect_identical(got$pairs$x, c("120", "85", "30", "not reported", "40", "61"))
+  expect_identical(got$pairs$y, c("120", "58", "30", "not reported", "40", "61"))
+  expect_equal(got, same(as.numeric))
+  typed <- gr_fields(n = gr_field("Number randomised", type = "integer"))
+  expect_equal(same(as_int64, fields = typed), same(as.numeric, fields = typed))
+  expect_identical(sum(same(as_int64, fields = typed)$table$unknown), 0L)
+  # One table from a driver, the other from a CSV file.
+  mixed <- gr_extract_agreement(tab(as_int64, n), tab(as.integer, other), B = 0)
+  expect_equal(mixed$table, got$table)
+  # Ids and values past the digits a double holds are told apart.
+  long <- c("9007199254740993", "9007199254740992")
+  x <- data.frame(document = as_int64(long), code = as_int64(long))
+  y <- data.frame(document = long, code = rev(long))
+  far <- gr_extract_agreement(x, y, fields = "code", B = 0)
+  expect_identical(far$pairs$x, long)
+  expect_equal(far$table$percent_agreement, 0)
+  # Rows left out as copies leave the values as they are.
+  copy <- cbind(tab(as_int64, n), duplicate_of = c(rep(NA, 5), "1"))
+  expect_identical(gr_extract_agreement(copy, tab(as_int64, other), fields = "n", B = 0)$pairs$x,
+                   got$pairs$x[1:5])
+})
+
+test_that("a factor column is compared as its text is", {
+  x <- data.frame(document = letters[1:4], design = c("rct", "not reported", "", "cohort"))
+  y <- data.frame(document = letters[1:4], design = c("rct", "cohort", "", "cohort"))
+  fields <- gr_fields(design = gr_field("Design", type = "enum", values = c("rct", "cohort")))
+  as_factor <- function(d) {
+    d$design <- factor(d$design)
+    d
+  }
+  text <- gr_extract_agreement(x, y, fields = fields, B = 0)
+  made <- gr_extract_agreement(as_factor(x), as_factor(y), fields = fields, B = 0)
+  expect_identical(made$table, text$table)
+  expect_identical(made$pairs, text$pairs)
+  tab <- made$table
+  expect_identical(c(tab$n, tab$not_reported_x, tab$not_reported_y, tab$unknown), c(4L, 2L, 1L, 0L))
+})
+
+test_that("a declared value that reads like a missing one is compared as a value", {
+  fields <- gr_fields(outcome = gr_field("Outcome", type = "enum",
+                                         values = c("yes", "not applicable", "not stated")))
+  x <- data.frame(document = letters[1:4],
+                  outcome = c("yes", "Not applicable", "not applicable", "not stated"))
+  y <- data.frame(document = letters[1:4],
+                  outcome = c("yes", "not applicable", "", "not reported"))
+  ag <- gr_extract_agreement(x, y, fields = fields, B = 0)
+  expect_identical(ag$pairs$x_state, rep("value", 4))
+  # A wording the field does not declare is still a silent cell.
+  expect_identical(ag$pairs$y_state, c("value", "value", "not reported", "not reported"))
+  expect_identical(ag$pairs$x, c("yes", "not applicable", "not applicable", "not stated"))
+  expect_identical(c(ag$table$not_reported_x, ag$table$not_reported_y), c(0L, 2L))
+  expect_equal(sum(ag$pairs$x == ag$pairs$y), 2)
+})
+
+test_that("a field's level given twice is refused", {
+  expect_error(harnessr:::agreement_levels(c(a = "nominal", a = "ordinal"), "a"), "'a'",
+               class = "gr_bad_setting")
+})

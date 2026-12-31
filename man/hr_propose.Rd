@@ -22,14 +22,15 @@ arm without it (\code{reference}), the margin, and whether \code{new} must also
 be cheaper.}
 
 \item{change}{What the change is: a named list of the settings the new
-arm changes, or a string describing it.}
+arm changes, each given once, or a string describing it.}
 
 \item{hypothesis}{One sentence: what the change should do, and why.}
 
 \item{search_tasks}{The ids of the tasks the change was found or tuned
 on. The gate's experiment may not use any of them.}
 
-\item{max_usd}{The most the gate's experiment may spend, in US dollars.
+\item{max_usd}{The most the gate's experiment may spend, in US dollars, all
+its arms counted.
 Size it to the one study you plan: spending in the same folder adds up,
 so a tight budget also stops a study from being extended until it passes.}
 

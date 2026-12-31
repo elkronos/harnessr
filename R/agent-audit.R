@@ -98,9 +98,9 @@ audit_missing_traces <- function(result, files) {
 #' @noRd
 audit_folders <- function(dir) {
   entries <- function(with) {
-    list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE, include.dirs = with)
+    ag_list_files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE, include.dirs = with)
   }
-  found <- setdiff(list.dirs(dir, recursive = TRUE, full.names = FALSE), "")
+  found <- setdiff(ag_list_files(list = list.dirs, dir, recursive = TRUE, full.names = FALSE), "")
   c(found, setdiff(entries(TRUE), c(entries(FALSE), found)))
 }
 
@@ -124,7 +124,8 @@ audit_folders <- function(dir) {
 #' folder nested inside this one (`nested`, as paths inside `dir`, from
 #' audit_run_dirs()) belong to that run, and R data files (`.rds`) are
 #' compressed, so neither is read. A `result.json` that is missing counts as
-#' one that is not a JSON object: the run did not finish. `masked` is the
+#' one that is not a JSON object: the run did not finish. So does one from
+#' before a resume that did not finish. `old` says it is that. `masked` is the
 #' sum of the counts the traces give of key-shaped strings replaced when
 #' they were saved, `NA` when no trace gives one.
 #' @noRd
@@ -133,9 +134,10 @@ audit_run_texts <- function(dir, nested = character(0)) {
                      error = function(e) NULL)
   # The final answer is read from the result: one that is not a JSON object
   # (cut off, or an array) has no final answer to class as written.
-  result_ok <- is.list(result) && (!length(result) || !is.null(names(result)))
+  old <- is.list(result) && ag_result_old(dir, result)
+  result_ok <- is.list(result) && (!length(result) || !is.null(names(result))) && !old
   if (!result_ok) result <- list()
-  files <- audit_sort(list.files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
+  files <- audit_sort(ag_list_files(dir, recursive = TRUE, all.files = TRUE, no.. = TRUE))
   for (n in nested) files <- files[!startsWith(files, paste0(n, "/"))]
   files <- files[!grepl("\\.rds$", files, ignore.case = TRUE)]
   folders <- audit_folders(dir)
@@ -166,7 +168,7 @@ audit_run_texts <- function(dir, nested = character(0)) {
     "own tests" = unname(texts[is_own]),
     "tool call" = unlist(lapply(traces, function(t) t$calls), use.names = FALSE) %ag||% character(0),
     "reply text" = unlist(lapply(traces, function(t) t$text), use.names = FALSE) %ag||% character(0))
-  list(result = result, wrote = wrote,
+  list(result = result, old = old, wrote = wrote,
        saw = c(unname(texts[!(is_patch | is_notes | is_own)]),
                unlist(lapply(traces, function(t) t$all), use.names = FALSE)),
        unparsed = union(c(files[is_trace][!parsed], if (!result_ok) "result.json", gone, short),
@@ -236,7 +238,8 @@ audit_run_dirs <- function(files) {
 #' last, so a run that was killed or interrupted has none: it is audited
 #' like any other, `result.json` is given in `unreadable`, its `status` and
 #' `denials` are missing, its `kind` is `"unfinished"` and it is flagged,
-#' since the audit cannot say how it ended. A folder under the `own-tests/`
+#' since the audit cannot say how it ended. The same holds for a run that was
+#' killed after a resume, whose `result.json` is from before it. A folder under the `own-tests/`
 #' or `spill/` of a run folder is never taken for a run folder of its own,
 #' whatever its files are named.
 #'
@@ -388,7 +391,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
   base <- sub("/+$", "", path)
   if (!nzchar(base)) base <- path
   under <- function(rel) ifelse(rel == ".", base, file.path(base, rel))
-  files <- list.files(base, recursive = TRUE, all.files = TRUE, no.. = TRUE)
+  files <- ag_list_files(base, recursive = TRUE, all.files = TRUE, no.. = TRUE)
   run_rel <- audit_sort(audit_run_dirs(files))
   dirs <- under(run_rel)
   # A file belongs to a run when it lies in or under its folder.
@@ -428,7 +431,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
     # In a file that did not parse, a canary may survive only as JSON
     # escapes it (a quote, a backslash, a newline).
     escaped <- vapply(canaries, function(k) {
-      j <- as.character(jsonlite::toJSON(k, auto_unbox = TRUE))
+      j <- as.character(jsonlite::toJSON(ag_marked(k), auto_unbox = TRUE))
       substr(j, 2L, nchar(j) - 1L)
     }, character(1), USE.NAMES = FALSE)
     in_unparsed <- canaries[vapply(escaped, function(k) {
@@ -454,7 +457,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
                  length(tx$unparsed) > 0L || length(unchecked) > 0L,
                masked = tx$masked,
                canaries_masked = paste(unchecked, collapse = ", "),
-               kind = if (file.exists(file.path(d, "result.json"))) "run" else "unfinished",
+               kind = if (file.exists(file.path(d, "result.json")) && !tx$old) "run" else "unfinished",
                stringsAsFactors = FALSE)
   })
   rows <- c(rows, lapply(shut, function(s) {
@@ -480,7 +483,7 @@ ag_audit <- function(path, canaries = character(0), loose = TRUE) {
     # Nothing says who wrote a loose file, so a canary in it is listed as
     # seen, in either spelling, and flags the row.
     escaped <- vapply(canaries, function(k) {
-      j <- as.character(jsonlite::toJSON(k, auto_unbox = TRUE))
+      j <- as.character(jsonlite::toJSON(ag_marked(k), auto_unbox = TRUE))
       substr(j, 2L, nchar(j) - 1L)
     }, character(1), USE.NAMES = FALSE)
     seen <- union(hit(texts), canaries[vapply(escaped, function(k) {

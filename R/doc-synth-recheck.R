@@ -26,11 +26,12 @@ synth_uncited <- function(used, cited, section_studies) {
              stringsAsFactors = FALSE)
 }
 
-#' The studies each section was shown, long: `section`, `study`.
+#' The studies each section was shown, long: `section`, `study`; or with
+#' `field = "unsupplied"`, those whose markers it was left with.
 #' @noRd
-section_studies_table <- function(rows) {
+section_studies_table <- function(rows, field = "shown") {
   parts <- lapply(rows, function(r) {
-    s <- as.integer(r$shown %||% integer(0))
+    s <- as.integer(r[[field]] %||% integer(0))
     if (!length(s)) return(NULL)
     data.frame(section = r$row$section[1], study = sort(unique(s)), stringsAsFactors = FALSE)
   })
@@ -41,11 +42,14 @@ section_studies_table <- function(rows) {
   out
 }
 
-#' Words that say a sentence reports a disagreement rather than a finding.
+#' Words that say a sentence reports a disagreement rather than a finding, as
+#' patterns matched as whole words. A verb takes its endings; "differ" only its
+#' own, since "different doses" and "no difference" report no disagreement.
 #' @noRd
 .gr_contrast_words <- c("however", "but", "although", "though", "whereas", "while",
-                        "contrast", "except", "mixed", "inconsistent", "conflict",
-                        "contradict", "disagree", "differ", "unlike", "despite")
+                        "contrast(?:s|ed|ing)?", "except", "mixed", "inconsisten\\w*",
+                        "conflict\\w*", "contradict\\w*", "disagree\\w*",
+                        "differ(?:s|ed|ing)?", "unlike", "despite")
 
 #' The content words of a text, cut to their first five letters so that
 #' "improves" and "improved" are one word.
@@ -148,6 +152,105 @@ clause_points <- function(clauses, claim) {
   }, logical(1)))
 }
 
+#' The headings of a text, with the number of `#` before each.
+#' @noRd
+text_headings <- function(lines) {
+  h <- lines[grepl("^#{1,6}[[:space:]]", lines)]
+  data.frame(name = trimws(sub("[ \t]+#+[ \t]*$", "", sub("^#{1,6}[[:space:]]+", "", h))),
+             level = nchar(sub("^(#+).*$", "\\1", h)), stringsAsFactors = FALSE)
+}
+
+#' The headings a write-up had inside its sections: the `###` ones a model
+#' wrote in a section's text. Read from the sections as drafted and from the
+#' published text; once that has been edited, from what the first recheck kept.
+#' @noRd
+synth_subheadings <- function(x) {
+  kept <- x[["recheck", exact = TRUE]][["subheadings"]]
+  if (!is.null(kept)) return(kept)
+  s <- x$sections
+  body <- s[["text_marked"]] %||% s[["text"]]
+  texts <- c(if (length(body)) paste0("## ", s$section, "\n\n", body, collapse = "\n\n"),
+             if (is.null(x[["recheck", exact = TRUE]])) x$text_marked)
+  inside <- lapply(texts, function(t) {
+    h <- text_headings(strsplit(t, "\n", fixed = TRUE)[[1]])
+    own <- h$level <= 2L & h$name %in% s$section
+    h$name[!own & cumsum(own) > 0L]
+  })
+  unique(as.character(unlist(inside)))
+}
+
+#' The section each heading of an edited text stands in, whose studies its
+#' text is checked against; NA for a heading the write-up did not have. One it
+#' had inside a section belongs to the section it now stands under.
+#' @noRd
+heading_sections <- function(heads, sections, sub) {
+  out <- rep(NA_character_, nrow(heads))
+  current <- NA_character_
+  for (i in seq_len(nrow(heads))) {
+    name <- heads$name[i]
+    if (name %in% sections && (heads$level[i] <= 2L || !name %in% sub)) {
+      current <- name
+    } else if (!name %in% sub) {
+      if (heads$level[i] <= 2L) current <- NA_character_
+      next
+    }
+    out[i] <- current
+  }
+  out
+}
+
+#' A marked text cut at its headings, each piece with the section it stands in.
+#'
+#' `here` is the studies of the table the piece cites, and `leave` those of
+#' them its section was not shown, or was refused: they stay markers.
+#' @noRd
+recheck_pieces <- function(x, text_marked, sub = synth_subheadings(x)) {
+  used <- x$studies
+  sec_st <- x$section_studies
+  shown_all <- if (is.data.frame(sec_st)) unique(sec_st$study) else used$study
+  # The citations gr_synthesise() left as markers, by section. Absent when there
+  # were none, and from a synthesis saved before they were kept.
+  refused <- x[["section_refused", exact = TRUE]]
+  lines <- strsplit(text_marked, "\n", fixed = TRUE)[[1]]
+  group <- cumsum(grepl("^#{1,6}[[:space:]]", lines))
+  heads <- c(NA_character_, heading_sections(text_headings(lines), as.character(x$sections$section), sub))
+  lapply(sort(unique(group)), function(g) {
+    piece <- paste(lines[group == g], collapse = "\n")
+    head <- heads[g + 1L]
+    # A section of the write-up with no row there was shown nothing.
+    shown <- if (is.data.frame(sec_st) && !is.na(head) &&
+                 head %in% c(sec_st$section, x$sections$section))
+      sec_st$study[sec_st$section == head] else shown_all
+    here <- intersect(cited_ids(piece, "study"), used$study)
+    leave <- union(setdiff(here, shown), intersect(here, refused$study[refused$section %in% head]))
+    list(text = piece, section = head, here = here, leave = leave)
+  })
+}
+
+#' How often a marked text holds each citation that cannot be verified: one
+#' name for a study not in the table, for a study and the section that was not
+#' shown it, and for a citation the check cannot read.
+#' @noRd
+bad_citations <- function(x, text_marked) {
+  text_marked <- mark_utf8(text_marked)
+  # The studies `text` cites, each as often as it is cited.
+  ids_of <- function(text) {
+    n <- cite_counts(text)
+    # Numbers, since one written past the integer range is read too.
+    rep(as.numeric(names(n)), n)
+  }
+  left <- lapply(recheck_pieces(x, text_marked), function(p) {
+    ids <- ids_of(p$text)
+    ids <- ids[ids %in% p$leave]
+    if (length(ids)) paste("study", ids, "in", p$section)
+  })
+  unknown <- ids_of(text_marked)
+  unknown <- unknown[!unknown %in% x$studies$study]
+  unread <- unparsed_citations(text_marked, "study", all = TRUE)
+  table(as.character(c(if (length(unknown)) paste("study", id_text(unknown)), unlist(left, use.names = FALSE),
+                       if (length(unread)) paste("unread", unread))))
+}
+
 #' Check and render an edited write-up again
 #'
 #' [gr_synthesise()] keeps `$text_marked`, the write-up with its `[study N]`
@@ -160,15 +263,21 @@ clause_points <- function(clauses, claim) {
 #' The checks are those of `gr_synthesise()`. A marker naming a row that
 #' does not exist, or a study the section under whose heading it stands was
 #' not shown, is left as a marker and counted; one the check cannot read is
-#' counted. `gr_recheck()` warns about each (`gr_recheck_citations`). A heading the
+#' counted. `gr_recheck()` warns about each (`gr_recheck_citations`). So is a
+#' study that `gr_synthesise()` left as a marker in that section because the
+#' batch of studies being written from did not hold it (`$section_refused`): a
+#' citation of it written into the same section by hand stays a marker too, as
+#' the two cannot be told apart. A heading the
 #' write-up did not have is checked against every study any section was
-#' shown. A study cited honestly under one heading keeps its rendered
+#' shown; a subheading it had inside a section is checked as that section is. A
+#' study cited honestly under one heading keeps its rendered
 #' citation and its reference even where another heading cites it without
 #' being shown it. The figures are checked against the rows their sentence
 #' cites, with the `style` and `figure_bands` the write-up was made with, as
 #' the revised text of a write-up is (`stage` `"edited"` in `$figures`); the
 #' sentences are linked to verified records again; and `$uncited` and
-#' `$contradictions` are worked out again. The sections, their counts and
+#' `$contradictions` are worked out again, and `$unrendered` is emptied, since
+#' every citation that passes is rendered. The sections, their counts and
 #' `$draft` are left as written: they describe the draft, not the edit.
 #' For a synthesis saved before `$section_studies` was kept, `shown` in
 #' `$uncited` is `NA`, since what each section was shown is not known. A
@@ -186,8 +295,9 @@ clause_points <- function(clauses, claim) {
 #'   rendered from it, and `references`, `figures`, `sentences`, `uncited`
 #'   and `contradictions` worked out again, and `recheck`, a list of
 #'   `unknown` (studies cited that are not in the table), `unsupplied`
-#'   (studies cited under a heading whose section was not shown them) and
-#'   `unparsed` (citations the check cannot read).
+#'   (studies cited under a heading whose section was not shown them),
+#'   `unparsed` (citations the check cannot read) and `subheadings` (the
+#'   headings the write-up had inside its sections).
 #' @seealso [gr_synthesise()]
 #' @export
 #' @examples
@@ -214,35 +324,32 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   word <- "study"
   cols <- x$bib_columns
   keys <- bib_keys(used, cols)
-  style <- x$cite_style
+  # A write-up saved when "not reported" passed for a year has no key for every
+  # study now, and is rendered as a new one would be.
+  style <- resolve_cite_style(x$cite_style, keys, cols)
+  if (!identical(style, x$cite_style)) {
+    gr_warn(paste0("The studies table does not carry a citation key for every study, so the ",
+                   "citations are left as markers."), class = "gr_cite_unresolvable")
+    x$cite_style <- style
+  }
   sec_st <- x$section_studies
-  shown_all <- if (is.data.frame(sec_st)) unique(sec_st$study) else used$study
 
   cited <- cited_ids(text_marked, word)
   unknown <- sort(setdiff(cited, used$study))
   unparsed <- unparsed_citations(text_marked, word)
   # Rendered piece by piece, each under its heading, leaving a marker for a
   # study that piece's section was not shown.
-  lines <- strsplit(text_marked, "\n", fixed = TRUE)[[1]]
-  is_head <- grepl("^#{1,6}[[:space:]]", lines)
-  group <- cumsum(is_head)
-  heads <- c(NA_character_,
-             trimws(sub("[ \t]+#+[ \t]*$", "", sub("^#{1,6}[[:space:]]+", "", lines[is_head]))))
+  sub <- synth_subheadings(x)
+  parts <- recheck_pieces(x, text_marked, sub)
   unsupplied <- integer(0)
   # The studies some piece rendered: a study one heading cites without being
   # shown it, and another cites honestly, is cited by the published text and
   # keeps its reference, as in gr_synthesise().
   ok <- integer(0)
-  pieces <- vapply(sort(unique(group)), function(g) {
-    piece <- paste(lines[group == g], collapse = "\n")
-    head <- heads[g + 1L]
-    shown <- if (is.data.frame(sec_st) && !is.na(head) && head %in% sec_st$section)
-      sec_st$study[sec_st$section == head] else shown_all
-    here <- intersect(cited_ids(piece, word), used$study)
-    leave <- setdiff(here, shown)
-    unsupplied <<- c(unsupplied, leave)
-    ok <<- c(ok, setdiff(here, leave))
-    render_citations(piece, used, keys, style, leave = leave)
+  pieces <- vapply(parts, function(p) {
+    unsupplied <<- c(unsupplied, p$leave)
+    ok <<- c(ok, setdiff(p$here, p$leave))
+    render_citations(p$text, used, keys, style, leave = p$leave)
   }, character(1))
   unsupplied <- sort(unique(unsupplied))
   ok <- sort(unique(ok))
@@ -256,7 +363,7 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
     gr_warn(sprintf(paste0("The edited text cites %s. Those markers are left as written and kept ",
                            "out of the reference list; see `$recheck`."),
                     paste(c(if (length(unknown)) sprintf("study %s, not in the table",
-                                                         paste(unknown, collapse = ", ")),
+                                                         paste(id_text(unknown), collapse = ", ")),
                             if (length(unsupplied)) sprintf(
                               "study %s under a heading whose section was not shown %s",
                               paste(unsupplied, collapse = ", "),
@@ -272,7 +379,11 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   # The register text and the bands the write-up was checked with, so an
   # unchanged text gets the figures gr_synthesise() gave it. A synthesis saved
   # before they were kept is checked with no style and the default bands.
-  figs <- synth_figures(x$sections, text_marked, used, rendered, x$question, claims = x$claims,
+  # The sections in their marker form: `text` has the citations rendered, so a
+  # citation's number or year was read as a figure that no study backs.
+  drafted <- x$sections
+  drafted$text <- drafted[["text_marked"]] %||% drafted[["text"]]
+  figs <- synth_figures(drafted, text_marked, used, rendered, x$question, claims = x$claims,
                         assign_map = x$claim_sections, gaps = x$gaps,
                         closing = x$closing %||% NA_character_, style = x[["style", exact = TRUE]],
                         hide = hide, bands = x[["figure_bands", exact = TRUE]] %||% .gr_figure_bands)
@@ -283,13 +394,18 @@ gr_recheck <- function(synthesis, text_marked = synthesis$text_marked) {
   x$text_marked <- text_marked
   x$text <- append_references(published, refs)
   x$references <- refs
+  # It names studies the earlier text left as markers. Every honest citation of
+  # this one was rendered above, and the rest are in `$recheck`.
+  x$unrendered <- integer(0)
   x$list_if_cited <- if (wanted && !length(refs)) TRUE
   x$figures <- ft
-  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values),
+  records <- x[["verified_records", exact = TRUE]]
+  x$sentences <- sentence_links(text_marked, used, study_verified(used, x$values, records),
                                 pointers = study_pointers(x$values))
   x$uncited <- synth_uncited(used, ok, sec_st)
   x$contradictions <- contradiction_flags(text_marked, x$claims, x$claim_sections,
                                           sections = x$sections$section)
-  x$recheck <- list(unknown = unknown, unsupplied = unsupplied, unparsed = unparsed)
+  x$recheck <- list(unknown = unknown, unsupplied = unsupplied, unparsed = unparsed,
+                    subheadings = sub)
   x
 }

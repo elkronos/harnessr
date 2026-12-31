@@ -374,3 +374,102 @@ test_that("a reference built from scores works, and a locked one still refuses a
   expect_identical(length(fresh$ids), 6L)
   expect_false(isTRUE(fresh$.lock$locked))
 })
+
+test_that("verdicts and adjudications in 64-bit integers are read as their values", {
+  s <- views_scores(item = c("1", "1", "2"), rater = c("a", "b", "a"), value = c(1, 2, 3),
+                    scale = "numeric")
+  adj <- data.frame(item_id = 1)
+  adj$item_id <- as_int64(1)
+  adj$value <- as_int64(2)
+  expect_identical(hr_scores_consensus(s, "adjudicated", adjudication = adj)$value, c(2, 3))
+  cfg <- hr_judge_config("mock-judge", "Right?", mode = "grade")
+  judged <- data.frame(row = 1:2)
+  judged$item_id <- as_int64(1:2)
+  judged$judge <- as_int64(c(4, 5))
+  judged$consistent <- as_int64(c(1, NA))
+  got <- suppressMessages(hr_scores_judge_labels(s, judged, judge_config = cfg))
+  expect_identical(got$item_id, c("1", "2"))
+  expect_identical(got$judge, c(4, 5))
+  expect_identical(got$consistent, c(TRUE, NA))
+})
+
+test_that("part of a scores table keeps its scale however it is taken", {
+  s <- views_scores(item = rep(sprintf("q%02d", 1:40), 3), rater = rep(c("a", "b", "c"), each = 40),
+                    value = rep_len(c(1, 2, 3, 5, 4, 2, 1), 120), scale = "numeric")
+  rows <- s$rater_id != "c"
+  want <- hr_scores_agreement(s[rows, ], B = 0)
+  expect_identical(want$level, "interval")
+  for (part in list(subset(s, rater_id != "c"), s[rows, names(s)], s[names(s)][rows, ],
+                    subset(s, rater_id != "c", select = c(item_id, rater_id, value)))) {
+    expect_s3_class(part, "hr_scores")
+    expect_identical(attr(part, "scale"), "numeric")
+    expect_identical(attr(part, "source_sha256"), attr(s, "source_sha256"))
+    expect_identical(hr_scores_agreement(part, B = 0)$alpha, want$alpha)
+  }
+  expect_output(print(subset(s, rater_id != "c")), "scale: numeric")
+  # Without the fixed columns it is a table like any other.
+  few <- s[c("item_id", "value")]
+  expect_identical(class(few), "data.frame")
+  expect_null(attr(few, "scale"))
+  expect_identical(class(s[1:2, c("item_id", "value")]), "data.frame")
+  expect_identical(s[, "value"], s$value)
+  expect_identical(s[1:2, "item_id", drop = FALSE]$item_id, c("q01", "q02"))
+})
+
+test_that("a consensus of another column of the same file is refused", {
+  f <- withr::local_tempfile(fileext = ".csv")
+  d <- data.frame(item_id = rep(c("q1", "q2"), 2), rater_id = rep(c("a", "b"), each = 2),
+                  acc = "pass", flu = "fail")
+  write.csv(d, f, row.names = FALSE)
+  acc <- hr_scores_read(f, value = "acc", scale = c("pass", "fail"))
+  flu <- hr_scores_read(f, value = "flu", scale = c("pass", "fail"))
+  cfg <- hr_judge_config("mock-judge", "Right?", mode = "grade")
+  judged <- data.frame(item_id = c("q1", "q2"), judge = "pass")
+  pair <- function(s, cons) suppressMessages(hr_scores_judge_labels(s, judged, cons, judge_config = cfg))
+  expect_error(pair(acc, hr_scores_consensus(flu)), "other scores", class = "gr_bad_setting")
+  expect_error(pair(acc, hr_scores_consensus(acc[acc$rater_id == "a", ])), "other scores",
+               class = "gr_bad_setting")
+  # The order of the rows makes no difference, nor when the file was read.
+  again <- hr_scores_read(f, value = "acc", scale = c("pass", "fail"), source = "again")
+  expect_identical(pair(acc, hr_scores_consensus(again[4:1, ]))$human, c("pass", "pass"))
+  # One made before the scores had a hash of their own is known by its file.
+  old <- hr_scores_consensus(acc)
+  attr(old, "scores_sha256") <- NULL
+  expect_identical(pair(acc, old)$human, c("pass", "pass"))
+  attr(old, "source_sha256") <- "other"
+  expect_error(pair(acc, old), "other scores", class = "gr_bad_setting")
+})
+
+test_that("some rows of a consensus table print the counts of those rows", {
+  s <- hr_scores(data.frame(item_id = rep(c("q1", "q2", "q3"), each = 3),
+                            rater_id = rep(c("ana", "ben", "cy"), 3),
+                            value = c("pass", "pass", "fail", "pass", "fail", "unsure",
+                                      "fail", "fail", "fail")),
+                 scale = c("pass", "fail", "unsure"))
+  cons <- hr_scores_consensus(s)
+  second <- function(x) capture.output(print(x))[2]
+  expect_identical(second(cons), "  raters disagreed on 2; 1 left NA as a conflict")
+  expect_identical(second(cons[!cons$conflict, ]), paste0("  0 left NA as a conflict; raters ",
+                                                          "disagreed on 2 of the 3 items of the full table"))
+  expect_match(second(cons[cons$conflict, ]), "^  1 left NA as a conflict; ")
+})
+
+test_that("agreement at the interval and ratio levels reads a whole-number scale as numbers", {
+  truth <- rep(1:5, 8)
+  long <- data.frame(item_id = rep(sprintf("q%02d", 1:40), 2), rater_id = rep(c("ana", "ben"), each = 40),
+                     value = c(truth, pmin(5, truth + rep(c(0, 0, 1), length.out = 40))))
+  whole <- hr_scores(long, scale = 1:5)
+  number <- hr_scores(long, scale = "numeric")
+  grades <- hr_scores(long, scale = hr_rubric("How well?", levels = 5:1, scale = "ordinal",
+                                              pass_levels = 5:4))
+  for (level in c("interval", "ratio")) {
+    want <- hr_scores_agreement(number, level, B = 100)
+    expect_equal(hr_scores_agreement(whole, level, B = 100), want)
+    expect_equal(hr_scores_agreement(grades, level, B = 100), want)
+  }
+  # A scale with a value that is no number is still refused.
+  long$value <- ifelse(long$value > 3, "high", "1")
+  expect_error(hr_scores_agreement(hr_scores(long, scale = c("1", "high")), "interval"),
+               "needs numeric labels", class = "gr_bad_setting")
+  expect_error(hr_scores_agreement(whole, "cardinal"))
+})

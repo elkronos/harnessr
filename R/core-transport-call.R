@@ -96,8 +96,13 @@ repair_utf8 <- function(x) {
   if (!length(x) || !is.character(x)) return(x)
   bad <- which(!is.na(x) & !validUTF8(x))
   if (!length(bad)) return(x)
-  y <- gsub("\xed[\xa0-\xbf][\x80-\xbf]", "\ufffd", x[bad], useBytes = TRUE)
-  y <- iconv(y, "UTF-8", "UTF-8", sub = "\ufffd")
+  # Both made from their bytes. In a C locale iconv() writes a U+FFFD that is
+  # marked as UTF-8 as "<U+FFFD>", and R warns as it loads a function with
+  # such text in it. The pattern is \xed[\xa0-\xbf][\x80-\xbf].
+  fffd <- rawToChar(as.raw(c(0xef, 0xbf, 0xbd)))
+  half <- rawToChar(as.raw(c(0xed, 0x5b, 0xa0, 0x2d, 0xbf, 0x5d, 0x5b, 0x80, 0x2d, 0xbf, 0x5d)))
+  y <- gsub(half, fffd, x[bad], useBytes = TRUE)
+  y <- iconv(y, "UTF-8", "UTF-8", sub = fffd)
   # iconv() gives NA only when it cannot convert at all; drop what is left
   # then, as to_utf8()'s last resort does.
   gone <- is.na(y) | !validUTF8(y)
@@ -240,7 +245,7 @@ print.gr_result <- function(x, ...) {
 #' @param schema_name Name for the schema.
 #' @param trace Optional `gr_trace` to record this call into.
 #' @param label Short label for the trace entry.
-#' @param ... Extra top-level body fields.
+#' @param ... Extra top-level body fields, each given once.
 #' @param effort Reasoning effort for this call, or `NULL` (the default) to
 #'   send none. One string, or a character vector named by label prefix,
 #'   resolved against `label` as [gr_read_spec()] describes. Sent only when
@@ -444,6 +449,8 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # and a value that is no trace is refused, not ignored.
   check_trace(trace)
   trace_writable(trace)
+  refuse_repeats(schema, "in `schema`", deep = TRUE)
+  refuse_repeats(extra, "in the request's extra fields (`...`)", deep = TRUE)
   messages <- normalise_messages(messages)
   model <- as_chr1(model %||% client$model)
   # A request with tools, or with tool messages, goes only to a client that
@@ -455,7 +462,10 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   }
   # Under hr_options(secret_guard = TRUE), a request that carries the value
   # of a credential variable is refused before it is sent.
-  if (isTRUE(hr_options("secret_guard"))) outbound_secret_check(messages, tools)
+  if (isTRUE(hr_options("secret_guard"))) {
+    outbound_secret_check(messages, tools, schema, if (!is.null(schema)) schema_name,
+                          list(client$extra_body, extra))
+  }
   info <- hr_model_info(model)
 
   # Counted in the model's own encoding where the tokenizer has one (tiktoken).
@@ -937,7 +947,7 @@ governor_input_tokens <- function(client, req) {
   # Only an HTTP client puts the extra body fields on the request; a handler
   # is never given them.
   extra <- if (!inherits(client, c("gr_backend_client", "gr_mock_client", "gr_replay_client"))) {
-    utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
+    merge_body(client$extra_body %||% list(), req$extra)
   }
   framing <- .gr_message_overhead * length(req$messages) + .gr_reply_overhead
   margin <- as_num1(hr_options("safety_margin"), 0.1)
@@ -1450,7 +1460,7 @@ client_sent_params.gr_client <- function(client, req) {
             }
             else body[["reasoning_effort", exact = TRUE]]
   cap <- body_output_cap(body)
-  extra <- utils::modifyList(client$extra_body %||% list(), req$extra %||% list())
+  extra <- merge_body(client$extra_body %||% list(), req$extra)
   out <- sent_params(model = body[["model", exact = TRUE]], api = client$api,
                      base_url = client$base_url, max_output = cap,
                      temperature = body[["temperature", exact = TRUE]], effort = effort,
@@ -1480,13 +1490,14 @@ client_sent_params.gr_mock_client <- client_sent_params.gr_backend_client
 #' @noRd
 client_sent_params.gr_replay_client <- function(client, req) NULL
 
-#' The record client_sent_params() returns, with a fixed set of fields.
+#' The record client_sent_params() returns, with a fixed set of fields. The
+#' address is kept without its credentials: the record goes into the trace.
 #' @noRd
 sent_params <- function(model, api, base_url, max_output, temperature, effort, schema_name,
                         schema, extra) {
   list(model = as_chr1(model, NA_character_),
        api = as_chr1(api, NA_character_),
-       base_url = as_chr1(base_url, NA_character_),
+       base_url = stored_url(as_chr1(base_url, NA_character_)),
        max_output = as_int1(max_output, NA_integer_),
        temperature = as_num1(temperature, NA_real_),
        effort = as_chr1(effort, NA_character_),
@@ -1622,10 +1633,12 @@ weaker_provenance <- function(a, b) {
 }
 
 #' What a count made here is: "counted" with tiktoken, which encodes as the
-#' OpenAI models do, and "estimated" with any other tokenizer.
+#' OpenAI models do, and "estimated" with any other tokenizer, a function
+#' registered under that name included.
 #' @noRd
 local_provenance <- function() {
-  if (identical(hr_options("tokenizer"), "tiktoken")) "counted" else "estimated"
+  own <- is.null(hr_state$tokenizers[["tiktoken", exact = TRUE]])
+  if (own && identical(hr_options("tokenizer"), "tiktoken")) "counted" else "estimated"
 }
 
 #' One usage record, its fields always in this order.
@@ -1664,6 +1677,14 @@ handler_result <- function(out, model, prompt_tokens) {
     # A reply that only asks for tools has no text; its arguments are what the
     # model wrote, and are counted as its output when the handler says nothing.
     counted <- reply_counted_text(txt, calls)
+    # A reply with neither text nor calls is no answer, whoever built it: the
+    # rule a handler's "" is held to below.
+    if (isTRUE(out$ok) && !length(calls) && !nzchar(trimws(txt))) {
+      out$ok <- FALSE
+      txt <- ""
+      if (is.null(out$error)) out$error <- "empty completion"
+      if (is.na(as_chr1(out$finish_reason, NA_character_))) out$finish_reason <- "empty"
+    }
     if (is.list(usage) && is.null(usage$provenance) && nzchar(counted) &&
         identical(as_int1(usage$input, NA_integer_), 0L) &&
         identical(as_int1(usage$output, NA_integer_), 0L)) {

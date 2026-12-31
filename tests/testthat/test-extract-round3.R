@@ -7,7 +7,8 @@
 
 r3_file <- function(...) {
   f <- tempfile(fileext = ".txt")
-  writeLines(paste(c(...), collapse = "\n\n"), f)
+  # As UTF-8 whatever the locale: a C locale would write a minus sign as <U+2212>.
+  writeLines(enc2utf8(paste(c(...), collapse = "\n\n")), f, useBytes = TRUE)
   f
 }
 

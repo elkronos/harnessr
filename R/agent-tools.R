@@ -32,13 +32,157 @@ ag_observation <- function(text, ok = TRUE, kind = if (ok) "ok" else "error", da
                  kind = kind, data = data), class = "ag_observation")
 }
 
-#' enc2utf8() for one string, leaving bytes it cannot read as they are. In a
-#' UTF-8 session an unlabelled string is UTF-8 already; when its bytes are
-#' not valid, R 4.1 would write each bad one as the text "<e9>".
+#' enc2utf8(), leaving bytes it cannot read as they are. In a UTF-8 session
+#' an unlabelled string is UTF-8 already; when its bytes are not valid, R 4.1
+#' would write each bad one as the text "<e9>". In a C locale every R writes
+#' all bytes that are not ASCII that way, so there an unlabelled string is
+#' labelled when it is valid UTF-8, and never converted.
 #' @noRd
 ag_enc2utf8 <- function(text) {
-  if (identical(Encoding(text), "unknown") && isTRUE(l10n_info()[["UTF-8"]])) return(text)
-  enc2utf8(text)
+  bare <- Encoding(text) == "unknown"
+  as_is <- bare & (isTRUE(l10n_info()[["UTF-8"]]) | ag_c_locale())
+  if (any(bare) && !isTRUE(l10n_info()[["UTF-8"]])) text[bare] <- ag_marked(text[bare])
+  if (!all(as_is)) text[!as_is] <- enc2utf8(text[!as_is])
+  text
+}
+
+#' Whether the session's text has no encoding of its own (LC_ALL=C, as in
+#' cron or a small container).
+#' @noRd
+ag_c_locale <- function() Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
+
+#' File names from the file system as text to show or join to other text. In
+#' a C locale they carry no mark, and R would write each byte that is not
+#' ASCII as a code such as <c3>: a name no file has.
+#' @noRd
+ag_shown_names <- function(x) {
+  if (!is.character(x)) return(x)
+  bare <- ag_c_locale() & Encoding(x) == "unknown" & validUTF8(x)
+  if (any(bare)) Encoding(x[bare]) <- "UTF-8"
+  x
+}
+
+#' File names from text as the file functions take them: in a C locale the
+#' bytes without their mark, since R refuses a marked name there. Windows
+#' reads the mark in every locale, so there each name gets one: R refuses a
+#' vector of names with a mark and names without.
+#' @noRd
+ag_native_names <- function(x) {
+  if (!is.character(x)) return(x)
+  if (.Platform$OS.type == "windows") return(ag_shown_names(x))
+  latin <- Encoding(x) == "latin1"
+  if (any(latin) && ag_c_locale()) x[latin] <- enc2utf8(x[latin])
+  marked <- Encoding(x) == "UTF-8"
+  if (any(marked) && ag_c_locale()) Encoding(x[marked]) <- "unknown"
+  x
+}
+
+#' `code` with file names as UTF-8. R on Windows writes every name in the
+#' session's encoding when it lists a folder, makes a temporary name or starts a
+#' program: in a C locale that garbles a name that is not ASCII, or refuses it,
+#' and a listing stops at a letter Latin-1 lacks. So there, and only there, the
+#' locale is UTF-8 while `code` runs.
+#' @noRd
+ag_utf8_names <- function(code) {
+  old <- Sys.getlocale("LC_CTYPE")
+  if (.Platform$OS.type != "windows" || !old %in% c("C", "POSIX")) return(code)
+  on.exit(Sys.setlocale("LC_CTYPE", old), add = TRUE)
+  suppressWarnings(Sys.setlocale("LC_CTYPE", ".UTF-8"))
+  code
+}
+
+#' list.files() and list.dirs() for names of any script, see ag_utf8_names().
+#' @noRd
+ag_list_files <- function(..., list = list.files) { # checked: the one place
+  names <- ag_utf8_names(list(...))
+  if (.Platform$OS.type == "windows" && ag_c_locale()) Encoding(names) <- "UTF-8"
+  names
+}
+
+#' `x` quoted for the shell, for system2(). In a C locale each byte that is not
+#' ASCII is written as a code that `printf` in the shell turns back into the byte:
+#' R refuses a command that holds the byte itself, with a mark or, from R 4.5 on,
+#' without one. Everywhere else this is shQuote().
+#' @noRd
+ag_shell_arg <- function(x) {
+  if (.Platform$OS.type == "windows" || !ag_c_locale()) return(shQuote(x))
+  latin <- Encoding(x) == "latin1"
+  if (any(latin)) x[latin] <- enc2utf8(x[latin])
+  Encoding(x) <- "unknown"
+  plain <- shQuote(x)
+  # Not shQuote() for the others: it puts all in double quotes once one has a single one.
+  vapply(seq_along(x), function(k) {
+    b <- charToRaw(paste0("'", gsub("'", "'\\''", x[k], fixed = TRUE, useBytes = TRUE), "'"))
+    high <- b > as.raw(0x7fL)
+    if (!any(high)) return(plain[k])
+    run <- rle(high)
+    end <- cumsum(run$lengths)
+    paste(vapply(seq_along(end), function(i) {
+      at <- b[(end[i] - run$lengths[i] + 1L):end[i]]
+      if (!run$values[i]) return(rawToChar(at))
+      paste0("'\"$(printf '", paste(sprintf("\\%03o", as.integer(at)), collapse = ""), "')\"'")
+    }, ""), collapse = "")
+  }, "", USE.NAMES = FALSE)
+}
+
+#' system2() with `args` quoted already, for every program this layer starts. In a
+#' C locale R refuses a letter that is not ASCII in the program's own path, in a
+#' file its output goes to and in the file system2() writes `input` to as well, so
+#' those go into the command as ag_shell_arg() writes them.
+#' @noRd
+ag_run_program <- function(command, args = character(), stdout = "", stderr = "", input = NULL, ...) {
+  plain <- function(x) !is.character(x) || !any(charToRaw(x) > as.raw(0x7fL))
+  if (.Platform$OS.type == "windows" || !ag_c_locale()) {
+    return(ag_utf8_names(
+      system2(command, args, stdout = stdout, stderr = stderr, input = input, ...) # checked: the one place
+    ))
+  }
+  if (!plain(command)) {
+    args <- c(ag_shell_arg(command), args)
+    command <- "env"
+  }
+  if (!is.null(input)) {
+    from <- tempfile("hr-input-")
+    on.exit(unlink(from, expand = FALSE), add = TRUE)
+    writeLines(input, from)
+    args <- c(args, "<", ag_shell_arg(from))
+  }
+  if (!plain(stderr)) {
+    args <- c(args, if (identical(stdout, stderr)) "2>&1" else c("2>", ag_shell_arg(stderr)))
+    stderr <- ""
+  }
+  if (!plain(stdout)) {
+    # Before "2>&1", which sends messages to where the output goes by then.
+    args <- c(">", ag_shell_arg(stdout), args)
+    stdout <- ""
+  }
+  system2(command, args, stdout = stdout, stderr = stderr, ...) # checked: the one place
+}
+
+#' The path of a program, "" where there is none. Sys.which() starts a program
+#' itself, so in a C locale it cannot look for a name that is not ASCII.
+#' @noRd
+ag_find_program <- function(name) {
+  if (.Platform$OS.type == "windows" || !ag_c_locale() || !any(charToRaw(name) > as.raw(0x7fL))) {
+    return(ag_utf8_names(unname(Sys.which(name)))) # checked: the one place
+  }
+  if (Encoding(name) == "latin1") name <- enc2utf8(name)
+  Encoding(name) <- "unknown"
+  dirs <- strsplit(Sys.getenv("PATH"), ":", fixed = TRUE)[[1L]]
+  at <- if (grepl("/", name, fixed = TRUE, useBytes = TRUE)) name else file.path(dirs, name)
+  at <- at[file.access(at, 1L) == 0L & !dir.exists(at)]
+  if (length(at)) at[1L] else ""
+}
+
+#' A new name in `dir`, as tempfile(tmpdir = ) gives it. In a C locale that one
+#' refuses a folder whose name is not ASCII, so only the last part of the name
+#' comes from tempfile().
+#' @noRd
+ag_temp_path <- function(pattern, dir, fileext = "") {
+  repeat {
+    path <- file.path(dir, basename(tempfile(pattern, fileext = fileext)))
+    if (!file.exists(path)) return(path)
+  }
 }
 
 #' Text as valid UTF-8. A tool may hand back bytes that are not (the
@@ -49,7 +193,9 @@ ag_enc2utf8 <- function(text) {
 ag_valid_utf8 <- function(text) {
   text <- ag_enc2utf8(text)
   if (is.na(text) || validUTF8(text)) return(text)
-  out <- iconv(text, "UTF-8", "UTF-8", sub = "\ufffd")
+  # U+FFFD as bytes with no mark: in a C locale iconv() writes a marked one
+  # as "<U+FFFD>".
+  out <- iconv(text, "UTF-8", "UTF-8", sub = rawToChar(as.raw(c(0xef, 0xbf, 0xbd))))
   if (is.na(out) || !validUTF8(out)) out <- iconv(text, "UTF-8", "ASCII", sub = "?")
   if (is.na(out)) out <- ""
   Encoding(out) <- "UTF-8"
@@ -113,7 +259,7 @@ ag_tool_read <- function(sb, path) {
 #' character that encoding has no byte for.
 #' @noRd
 ag_file_bytes <- function(text, encoding) {
-  out <- tryCatch(suppressWarnings(iconv(enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
+  out <- tryCatch(suppressWarnings(iconv(ag_enc2utf8(text), "UTF-8", encoding, toRaw = TRUE))[[1]],
                   error = function(e) NULL)
   if (is.raw(out)) out else NULL
 }
@@ -124,13 +270,29 @@ ag_encoding_label <- function(encoding) {
   switch(encoding, CP1252 = "Windows-1252", latin1 = "Latin-1", encoding)
 }
 
-#' A text file's lines as valid UTF-8. A line that is not valid UTF-8 is
+#' A text file's lines as valid UTF-8, from its path or its bytes. A line ends
+#' at a line feed alone, as view counts them; readLines() ends one at a lone
+#' carriage return too. A carriage return before the line feed is left out, and
+#' so are a byte order mark and what follows a NUL byte in its line. A line that is not valid UTF-8 is
 #' read as ag_file_text() reads a file (Windows-1252, else Latin-1), so a
 #' search matches it and shows it; left as it was, grepl() skips it with a
 #' warning and the search says there is no match.
 #' @noRd
-ag_read_lines <- function(path) {
-  lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
+ag_read_lines <- function(x) {
+  if (!is.raw(x)) x <- readBin(x, "raw", n = file.size(x))
+  if (length(x) >= 3L && identical(x[1:3], as.raw(c(0xefL, 0xbbL, 0xbfL)))) x <- x[-(1:3)]
+  if (any(x == as.raw(0L))) {
+    ends <- x == as.raw(10L)
+    line <- cumsum(ends) - ends
+    nul <- which(x == as.raw(0L))
+    nul <- nul[!duplicated(line[nul])]
+    from <- rep(Inf, max(line) + 1)
+    from[line[nul] + 1] <- nul
+    x <- x[ends | seq_along(x) < from[line + 1]]
+  }
+  lines <- if (length(x)) strsplit(rawToChar(x), "\n", fixed = TRUE, useBytes = TRUE)[[1L]] else character(0)
+  lines <- sub("\r$", "", lines, useBytes = TRUE)
+  Encoding(lines) <- "UTF-8"
   bad <- !validUTF8(lines)
   if (!any(bad)) return(lines)
   for (enc in c("CP1252", "latin1")) {
@@ -174,6 +336,16 @@ ag_search_skip_note <- function(large, other, how = NULL) {
     })
   paste0("[Not searched: ", paste(parts, collapse = " and "), ".",
          if (!is.null(how)) paste0(" ", how), "]")
+}
+
+#' The line of a search result that names the links not followed, or NULL.
+#' @noRd
+ag_search_outside_note <- function(outside, place) {
+  if (!length(outside)) return(NULL)
+  sprintf("[Not searched, because %s not stay in %s: %s%s.]",
+          if (length(outside) == 1L) "it does" else "they do", place,
+          paste(utils::head(outside, 5L), collapse = ", "),
+          if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
 }
 
 #' The largest k from 0 to `m` for which `fits(k)` holds, when it holds for
@@ -278,10 +450,13 @@ ag_is_builtin_tool <- function(entry) {
 #' the model sees (the source's own name, then the path inside it), to its
 #' full path. Hidden folders and files over 1 MB or with NUL bytes are left
 #' out; their names are the attributes "large" and "binary", set only when
-#' there are any. A source that does not exist is an error.
+#' there are any. So is what a link in a source folder leads to outside it,
+#' since these files are read on the host: the attribute "outside" names the
+#' links, never what lies beneath one. A source may itself be a link. A source
+#' that does not exist is an error.
 #' @noRd
 ag_knowledge_files <- function(sources, pin = FALSE) {
-  out <- direct <- character(0)
+  out <- direct <- outside <- character(0)
   if (!length(sources)) return(out)
   for (s in sources) {
     if (!file.exists(s)) {
@@ -294,7 +469,10 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     }
     base <- basename(s)
     files <- if (dir.exists(s)) {
-      rel <- list.files(s, recursive = TRUE, all.files = FALSE)
+      rel <- ag_list_files(s, recursive = TRUE, all.files = FALSE)
+      left <- ag_knowledge_outside(s, rel)
+      outside <- c(outside, file.path(base, unique(left[!is.na(left)])))
+      rel <- rel[is.na(left)]
       stats::setNames(file.path(s, rel), file.path(base, rel))
     } else {
       direct <- c(direct, base)
@@ -302,6 +480,10 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
     }
     out <- c(out, files)
   }
+  # The names are what the model sees; the paths stay as the file system has them.
+  if (length(out)) names(out) <- ag_shown_names(names(out))
+  direct <- ag_shown_names(direct)
+  outside <- ag_shown_names(outside)
   if (anyDuplicated(names(out))) {
     ag_abort("Two knowledge files have the same visible name. Give each a distinct name.",
              "gr_bad_setting")
@@ -321,8 +503,30 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
   if (!length(files)) files <- character(0)
   if (any(large)) attr(files, "large") <- names(out)[large]
   if (any(binary)) attr(files, "binary") <- names(out)[binary]
+  if (length(outside)) {
+    attr(files, "outside") <- outside[order(audit_sort_key(outside), method = "radix")]
+  }
   if (pin) attr(files, "sha256") <- inspected[!omitted]
   files
+}
+
+#' For each file `rel` listed under the folder `root` (its resolved path), the
+#' first step of its name that leads outside the folder, or NA when none does.
+#' @noRd
+ag_knowledge_outside <- function(root, rel) {
+  pre <- paste0(sub("/+$", "", root), "/")
+  same <- if (.Platform$OS.type == "windows") tolower else identity
+  # A link that leads nowhere keeps its own name, and is left out as unreadable.
+  out <- function(p) {
+    real <- normalizePath(file.path(root, p), winslash = "/", mustWork = FALSE)
+    !startsWith(same(real), same(pre))
+  }
+  steps <- strsplit(rel, "/", fixed = TRUE)
+  paths <- lapply(steps, function(s) Reduce(function(a, b) paste0(a, "/", b), s, accumulate = TRUE))
+  # Each distinct step is resolved once.
+  all <- unique(unlist(paths, use.names = FALSE))
+  leaves <- all[vapply(all, out, NA)]
+  vapply(paths, function(p) p[p %in% leaves][1L], "")
 }
 
 #' Read a bounded amount once, including bytes beyond the initial 8 KB
@@ -330,6 +534,8 @@ ag_knowledge_files <- function(sources, pin = FALSE) {
 #' @noRd
 ag_knowledge_bytes <- function(path) {
   tryCatch({
+    # The file a link leads to: Windows may give the link's own size, 0.
+    path <- normalizePath(path, winslash = "/", mustWork = TRUE)
     size <- file.size(path)
     if (is.na(size) || !utils::file_test("-f", path)) return("unread")
     if (size > 1e6) return("large")
@@ -345,8 +551,10 @@ ag_knowledge_hash <- function(files) {
     if (!length(files)) return(NA_character_)
     return(hr_hash(list(names = names(files), md5 = unname(tools::md5sum(files)))))
   }
-  hr_hash(list(sha256 = attr(files, "sha256"), large = attr(files, "large"),
-               binary = attr(files, "binary")))
+  # `outside` only when there is any, so a set without links keeps its hash.
+  hr_hash(c(list(sha256 = attr(files, "sha256"), large = attr(files, "large"),
+                 binary = attr(files, "binary")),
+            if (length(attr(files, "outside"))) list(outside = attr(files, "outside"))))
 }
 
 #' @noRd
@@ -377,9 +585,7 @@ ag_knowledge_lines <- function(files, name) {
       !identical(hashes[[name]], digest::digest(bytes, algo = "sha256", serialize = FALSE))) {
     ag_abort("A reference changed after the run started. Prepare a new run.", "ag_config_mismatch")
   }
-  con <- rawConnection(bytes, "rb")
-  on.exit(close(con), add = TRUE)
-  ag_read_lines(con)
+  ag_read_lines(bytes)
 }
 
 #' A small reference set for the tools' conformance check: notes/style.md,
@@ -437,7 +643,8 @@ tool_search_knowledge <- function(args, ctx) {
     if (length(m)) hits <- c(hits, sprintf("%s:%d: %s", nm, m, ag_search_excerpt(lines[m], args$pattern)))
     if (length(hits) > limit) break
   }
-  skipped <- ag_search_skip_note(attr(files, "large"), attr(files, "binary"))
+  skipped <- c(ag_search_outside_note(attr(files, "outside"), "the reference folder"),
+               ag_search_skip_note(attr(files, "large"), attr(files, "binary")))
   if (!length(hits)) {
     return(ag_observation(c(sprintf("No match for '%s'.", args$pattern), skipped)))
   }
@@ -459,9 +666,12 @@ tool_read_knowledge <- function(args, ctx) {
   p <- files[args$path %ag||% ""]
   if (!ag_is_string(args$path) || is.na(p)) {
     left <- args$path %ag||% "" %in% c(attr(files, "large"), attr(files, "binary"))
+    away <- args$path %ag||% "" %in% attr(files, "outside")
     return(ag_observation(sprintf(
       "No reference file '%s'.%s Use search_knowledge to find names.", args$path %ag||% "",
-      if (left) " A file of that name is over 1 MB or binary, so it is not read here." else ""),
+      if (left) " A file of that name is over 1 MB or binary, so it is not read here."
+      else if (away) " A link of that name leads outside the reference folder, so it is not read."
+      else ""),
       FALSE, "no_file"))
   }
   lines <- ag_knowledge_lines(files, args$path)
@@ -629,12 +839,15 @@ ag_tool_run <- function(call, ctx) {
                            "Register it with mutates = TRUE, or fix it."), call$name),
              "ag_tool_wrote")
   }
-  if (!inherits(obs, "ag_observation") && is.list(obs) && is.character(obs$text)) {
+  if (!inherits(obs, "ag_observation") && is.list(obs) && is.character(obs[["text", exact = TRUE]])) {
     # A tool from another layer cannot build an ag_observation; a list with
-    # `text` and, if it failed, `ok = FALSE` stands for one.
-    obs <- ag_observation(obs$text, ok = !identical(obs$ok, FALSE),
-                          kind = if (is.character(obs$kind) && length(obs$kind) == 1L) obs$kind
-                                 else if (identical(obs$ok, FALSE)) "error" else "ok")
+    # `text` and, if it failed, `ok = FALSE` stands for one. By exact name:
+    # `$` would read `text_width` for a missing `text`.
+    failed <- identical(obs[["ok", exact = TRUE]], FALSE)
+    kind <- obs[["kind", exact = TRUE]]
+    obs <- ag_observation(obs[["text", exact = TRUE]], ok = !failed,
+                          kind = if (is.character(kind) && length(kind) == 1L) kind
+                                 else if (failed) "error" else "ok")
   }
   if (!inherits(obs, "ag_observation")) {
     obs <- ag_observation(paste(ag_plain_numbers(format(obs)), collapse = "\n"))
@@ -667,7 +880,14 @@ ag_cap_observation <- function(obs, ctx) {
     if (ag_is_string(ctx$spill_dir)) {
       dir.create(ctx$spill_dir, recursive = TRUE, showWarnings = FALSE)
       kept <- file.path(ctx$spill_dir, basename(spill))
-      if (!file.exists(kept)) file.copy(spill, kept)
+      # A copy a crash cut short is made again.
+      if (!identical(unname(tools::md5sum(kept)), unname(tools::md5sum(spill)))) {
+        tmp <- ag_temp_path(".observation-", dir = ctx$spill_dir)
+        if (!file.copy(spill, tmp) || !isTRUE(suppressWarnings(file.rename(tmp, kept)))) {
+          file.copy(spill, kept, overwrite = TRUE)
+        }
+        unlink(tmp, expand = FALSE)
+      }
       spill <- kept
     }
   }
@@ -710,7 +930,7 @@ ag_parse_args <- function(json, tool) {
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
   if (is.character(json) && length(json) == 1L && trimws(json) %in% c("", "null")) json <- "{}"
-  args <- tryCatch(jsonlite::parse_json(json %ag||% "{}", simplifyVector = FALSE),
+  args <- tryCatch(jsonlite::parse_json(ag_marked(json) %ag||% "{}", simplifyVector = FALSE),
                    error = function(e) NULL)
   if (is.null(args) && !identical(trimws(json %ag||% "{}"), "{}")) {
     return(bad("they are not valid JSON."))
@@ -727,18 +947,26 @@ ag_parse_args <- function(json, tool) {
   if (length(unknown)) {
     return(bad(sprintf("unknown %s.", paste0("`", unknown, "`", collapse = ", "))))
   }
+  twice <- unique(names(args)[duplicated(names(args))])
+  if (length(twice)) {
+    return(bad(sprintf("%s given more than once.", paste0("`", twice, "`", collapse = ", "))))
+  }
   # A null for an argument that may be left out means it was left out.
   args <- args[!(vapply(args, is.null, NA) & !names(args) %in% required)]
   for (nm in names(args)) {
-    type <- props[[nm]]$type %ag||% "string"
+    # A schema may give one type or a list of them.
+    types <- as.character(unlist(props[[nm]]$type %ag||% "string"))
     v <- args[[nm]]
-    ok <- switch(type,
+    fits <- function(type) switch(type,
       string = is.character(v) && length(v) == 1L,
       integer = is.numeric(v) && length(v) == 1L && !is.na(v) && v == round(v),
       number = is.numeric(v) && length(v) == 1L && !is.na(v),
       boolean = is.logical(v) && length(v) == 1L && !is.na(v),
+      null = is.null(v),
       TRUE)
-    if (!ok) return(bad(sprintf("`%s` must be a JSON %s.", nm, type)))
+    if (length(types) && !any(vapply(types, fits, NA))) {
+      return(bad(sprintf("`%s` must be a JSON %s.", nm, paste(types, collapse = " or "))))
+    }
   }
   args
 }
@@ -784,10 +1012,10 @@ ag_guard_count <- function(g, call, obs) {
 #' bash: run a shell command in the workspace.
 #' @noRd
 tool_bash <- function(args, ctx) {
-  sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else Sys.which("sh")
+  sh <- if (isTRUE(ctx$sandbox$isolates)) "sh" else ag_find_program("sh")
   res <- ctx$sandbox$exec(c(sh, "-c", args$command), timeout = ctx$timeout %ag||% 300)
-  out <- ag_stream_kept(res$stdout, "stdout")
-  err <- ag_stream_kept(res$stderr, "stderr")
+  out <- ag_stream_kept(res$stdout, "stdout", res$stdout_cut)
+  err <- ag_stream_kept(res$stderr, "stderr", res$stderr_cut)
   cut <- out$cut || err$cut
   if (identical(res$status, "timeout")) {
     return(ag_observation(c(sprintf("The command timed out after %s seconds and was stopped.",
@@ -812,12 +1040,13 @@ tool_bash <- function(args, ctx) {
 #' its last 64 KB starts in the middle of a line: that partial line is
 #' dropped (a number or a secret may be split there), and `note` is a line
 #' that says the start is gone and how to read all of it. Returns `text`,
-#' `note` (NULL when nothing was cut) and `cut`.
+#' `note` (NULL when nothing was cut) and `cut`. The result says whether it was
+#' `cut`; one that does not is judged by its size.
 #' @noRd
-ag_stream_kept <- function(x, name) {
+ag_stream_kept <- function(x, name, cut = NULL) {
   if (!is.character(x) || length(x) != 1L || is.na(x)) x <- ""
   # A cut that fell inside a character loses up to 3 more bytes.
-  if (nchar(x, type = "bytes") < .ag_stream_bytes - 3L) {
+  if (!isTRUE(cut) && (isFALSE(cut) || nchar(x, type = "bytes") < .ag_stream_bytes - 3L)) {
     return(list(text = x, note = NULL, cut = FALSE))
   }
   nl <- regexpr("\n", x, fixed = TRUE)
@@ -882,10 +1111,12 @@ ag_text_files <- function(sb, path = "") {
   # distinct step is resolved once.
   seen <- new.env(parent = emptyenv())
   step_in <- function(rel) {
-    v <- seen[[rel]]
+    # The bytes: a C locale cannot name a variable by other letters.
+    key <- paste(charToRaw(rel), collapse = "")
+    v <- seen[[key]]
     if (is.null(v)) {
       v <- is_in(real_of(file.path(sb$root, rel)))
-      assign(rel, v, envir = seen)
+      assign(key, v, envir = seen)
     }
     v
   }
@@ -944,13 +1175,13 @@ tool_search <- function(args, ctx) {
   limit <- ctx$search_max_hits %ag||% 100L
   files <- ag_text_files(sb, args$path %ag||% "")
   real <- attr(files, "real")
-  outside <- attr(files, "outside")
-  skipped <- if (length(outside)) {
-    sprintf("[Not searched, because %s not stay in the workspace: %s%s.]",
-            if (length(outside) == 1L) "it does" else "they do",
-            paste(utils::head(outside, 5L), collapse = ", "),
-            if (length(outside) > 5L) sprintf(" and %d more", length(outside) - 5L) else "")
+  # From here on the names are only shown.
+  for (a in c("outside", "large", "binary", "unlisted")) {
+    if (length(attr(files, a))) attr(files, a) <- ag_shown_names(attr(files, a))
   }
+  files <- ag_shown_names(files)
+  outside <- attr(files, "outside")
+  skipped <- ag_search_outside_note(outside, "the workspace")
   has_bash <- "bash" %in% vapply(ctx$tools %ag||% list(), function(t) t$name, "")
   skipped <- c(skipped, ag_search_skip_note(
     attr(files, "large"), attr(files, "binary"),
@@ -986,16 +1217,13 @@ tool_view <- function(args, ctx) {
   if (is.null(args$path) || identical(args$path, "")) args$path <- "."
   p <- sb$path(args$path)
   if (dir.exists(p)) {
-    entries <- list.files(p, all.files = TRUE, no.. = TRUE)
+    entries <- ag_list_files(p, all.files = TRUE, no.. = TRUE)
     entries <- entries[entries != ".git"]
-    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(entries, "/"), entries)
+    marks <- ifelse(dir.exists(file.path(p, entries)), paste0(ag_shown_names(entries), "/"),
+                    ag_shown_names(entries))
     return(ag_observation(if (length(marks)) audit_sort(marks) else "(empty folder)"))
   }
   txt <- ag_tool_read(sb, args$path)
-  if (isTRUE(ctx$view_unchanged)) {
-    note <- ag_view_unchanged(sb, args, txt, ctx)
-    if (!is.null(note)) return(ag_observation(note))
-  }
   # A file that is not UTF-8 (a Latin-1 source file, say) is shown as
   # Windows-1252 or Latin-1, with a line that says so; never as NA.
   dec <- ag_file_text(txt)
@@ -1013,6 +1241,11 @@ tool_view <- function(args, ctx) {
   range <- ag_line_range(args, n)
   if (is.null(range)) {
     return(ag_observation(sprintf("The file has %d lines.", n), FALSE, "bad_args"))
+  }
+  # Only here is it sure that the lines are shown, now or the time before.
+  if (isTRUE(ctx$view_unchanged)) {
+    same <- ag_view_unchanged(sb, args, txt, ctx)
+    if (!is.null(same)) return(ag_observation(same))
   }
   shown <- lines[range[1]:range[2]]
   # A carriage return at a line's end cannot be seen in what is shown, so it
@@ -1103,12 +1336,18 @@ tool_edit <- function(args, ctx) {
                             ag_edit_near(txt, args$old_text)),
                           FALSE, "no_match"))
   }
+  at <- hits[1]
+  # gregexpr() goes on after a match, so it does not see one that overlaps it.
+  if (n == 1L && grepl(old, substring(txt, at + 1L), fixed = TRUE)) {
+    return(ag_observation(sprintf(paste0("`old_text` occurs more than once in %s, at places that ",
+                                         "overlap. Add lines around it so it occurs once."), args$path),
+                          FALSE, "no_match"))
+  }
   if (n > 1L) {
     return(ag_observation(sprintf(paste0("`old_text` occurs %d times in %s. Add lines around ",
                                          "it so it occurs once."), n, args$path), FALSE,
                           "no_match"))
   }
-  at <- hits[1]
   new <- paste0(substr(txt, 1L, at - 1L), new_text,
                 substr(txt, at + attr(hits, "match.length")[1], nchar(txt)))
   if (identical(dec$encoding, "UTF-8")) {
@@ -1215,39 +1454,197 @@ tool_run_tests <- function(args, ctx) {
   }
   res <- ag_exec_tidy(ctx$sandbox, ctx$sandbox$exec(argv,
                                                      timeout = ctx$timeout %ag||% 300,
-                                                     parse = "testthat"))
+                                                     parse = "testthat"),
+                      leave = ctx$policy$protected)
   verdict <- hr_tests_verdict(res)
   ag_observation(c(sprintf("Tests: %s. %s", verdict$status, verdict$detail),
                    hr_command_digest(res)),
                  ok = TRUE, data = list(verdict = verdict$status))
 }
 
-#' Run `code` (a test run) and remove the files it left in the workspace,
-#' such as the `_problems/` folder and `testthat-problems.rds` that testthat
-#' writes when a test fails: they are the harness's, not the model's, and
-#' would otherwise end up in the patch, under the protected tests.
+#' Run `code` (a test run) and remove the files and the empty folders
+#' it left in the workspace, such as the `_problems/` folder and
+#' `testthat-problems.rds` that testthat writes when a test fails: they are the harness's, not the model's, and
+#' would otherwise end up in the patch, under the protected tests. A file it
+#' changed or deleted is put back for the same reason. What it did under the
+#' paths `leave` stays, for a caller that judges changes to protected paths.
+#' A folder it closed is opened first, or nothing in it could be put back. One
+#' that could not be read before stays closed: its files are not in `before`,
+#' and the end of the run names it.
 #' @noRd
-ag_exec_tidy <- function(sb, code) {
+ag_exec_tidy <- function(sb, code, leave = character(0)) {
   before <- sb$files()
+  had <- sandbox_dirs(sb)
+  shut <- sandbox_closed_dirs(sb, had)
+  held <- ag_tidy_hold(sb)
   on.exit({
+    sandbox_open_dirs(sb$root, except = shut)
     new <- setdiff(sb$files(), before)
     if (length(new)) {
       # By the names listed: sb$path() refuses a link that leads nowhere or
       # out of the workspace, and a test may leave one.
       ag_unlink(file.path(sb$root, new), aside = dirname(sb$root))
       if (is.function(sb$mark)) sb$mark(new)
-      dirs <- unique(dirname(new))
-      # Folders the run made and left empty go too, deepest first.
-      dirs <- dirs[order(-nchar(dirs))]
-      for (d in dirs) {
-        p <- file.path(sb$root, d)
-        if (d != "." && dir.exists(p) && !length(list.files(p, all.files = TRUE, no.. = TRUE))) {
-          unlink(p, recursive = TRUE, expand = FALSE)
-        }
-      }
     }
+    # Folders the run made and left empty go too, whether or not a file was in
+    # them. A folder is listed before those in it, so the deepest go first.
+    for (p in file.path(sb$root, rev(setdiff(sandbox_dirs(sb), had)))) {
+      if (!length(ag_list_files(p, all.files = TRUE, no.. = TRUE))) unlink(p, recursive = TRUE, expand = FALSE)
+    }
+    ag_tidy_undo(sb, held, leave)
   }, add = TRUE)
   force(code)
+}
+
+#' The files that differ from the base, and what the diff would lose of them:
+#' `changed`, their names; `gone`, those that were removed; and `was`, the
+#' state of each of the others (ag_tidy_state()). NULL when git cannot say, as
+#' for a file that may not be read.
+#' @noRd
+ag_tidy_hold <- function(sb) {
+  if (!is.function(sb$changed) || !is.function(sb$restore)) return(NULL)
+  changed <- ag_tidy_changed(sb)
+  if (is.null(changed)) return(NULL)
+  gone <- changed$path[changed$status == "D"]
+  # An ignored file is in no patch, and there may be many, so none is kept.
+  ignored <- if (is.function(sb$left_out)) sb$left_out()
+  keep <- setdiff(changed$path, c(gone, ignored))
+  was <- lapply(keep, function(p) ag_tidy_state(sb, p))
+  names(was) <- keep
+  list(changed = changed$path, gone = gone, was = Filter(Negate(is.null), was))
+}
+
+#' @noRd
+ag_tidy_changed <- function(sb) tryCatch(sb$changed("."), ag_sandbox_error = function(e) NULL)
+
+#' What stands at `path`: the target of a link, or the bytes and the mode of a
+#' regular file, and the real folder it is in, which tells a file from one of
+#' the same bytes behind a link. NULL for anything else, and for a link on
+#' Windows, where R cannot read the target as it was written.
+#' @noRd
+ag_tidy_state <- function(sb, path) {
+  f <- file.path(sb$root, path)
+  folder <- normalizePath(dirname(f), winslash = "/", mustWork = FALSE)
+  if (is_link(f)) {
+    to <- Sys.readlink(f)
+    return(if (nzchar(to)) list(link = to, folder = folder))
+  }
+  if (!file.exists(f) || dir.exists(f)) return(NULL)
+  read <- if (is.function(sb$read_raw)) sb$read_raw else sb$read
+  tryCatch(list(bytes = read(path), mode = file.mode(f), folder = folder), error = function(e) NULL)
+}
+
+#' Put back what changed since ag_tidy_hold(): a file or a link it holds as it
+#' was then, and any other as the base has it. What cannot be put back is told
+#' in a warning, so the result of the test run is not lost with it.
+#' @noRd
+ag_tidy_undo <- function(sb, held, leave = character(0)) {
+  if (is.null(held)) return(invisible(NULL))
+  failed <- character(0)
+  try_back <- function(paths, code) {
+    tryCatch(force(code), error = function(e) failed <<- c(failed, paths))
+  }
+  ours <- function(paths) paths[!vapply(paths, ag_policy_under, NA, protected = leave)]
+  for (p in ours(names(held$was))) {
+    was <- held$was[[p]]
+    if (identical(was, ag_tidy_state(sb, p))) next
+    try_back(p, {
+      ag_clear_way(sb, p)
+      ag_tidy_place(sb, p, was)
+    })
+  }
+  now <- ag_tidy_changed(sb)
+  if (is.null(now)) {
+    # A pipe, or a file that may not be read, in the place of one of the base
+    # stops git. With it out of the way the file counts as removed.
+    for (p in c(sandbox_special(sb$root), sandbox_unreadable(sb))) try_back(p, ag_clear_way(sb, p))
+    now <- ag_tidy_changed(sb)
+  }
+  if (!is.null(now)) {
+    # A removed file that came back is a new file, gone by now, unless it is a
+    # link to a folder of the workspace, which sb$files() does not list.
+    back <- ours(setdiff(held$gone, now$path[now$status == "D"]))
+    back <- back[is_link(file.path(sb$root, back))]
+    ag_unlink(file.path(sb$root, back), aside = dirname(sb$root))
+    if (is.function(sb$mark)) sb$mark(back)
+    fresh <- now[now$path %in% ours(setdiff(now$path, held$changed)), , drop = FALSE]
+    failed <- c(failed, ag_restore_base(sb, fresh))
+  }
+  if (length(failed)) {
+    warning(sprintf("%d file(s) the test run changed could not be put back, such as '%s'.",
+                    length(failed), failed[1L]), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+#' Put the files in `changes` (from sb$changed()) back as the base has them,
+#' and return the names of those that could not be. When git stops at one, each
+#' is tried on its own with the way to it cleared, so the others still come back.
+#' @noRd
+ag_restore_base <- function(sb, changes) {
+  if (!NROW(changes)) return(character(0))
+  back <- function(rows, clear = FALSE) {
+    tryCatch({
+      if (clear) ag_clear_way(sb, rows$path)
+      sb$restore(rows)
+      TRUE
+    }, error = function(e) FALSE)
+  }
+  if (back(changes)) return(character(0))
+  # The new files first, as in sandbox_restore().
+  changes <- changes[order(changes$status != "A"), , drop = FALSE]
+  done <- vapply(seq_len(nrow(changes)), function(i) {
+    back(changes[i, , drop = FALSE], clear = changes$status[i] != "A")
+  }, NA)
+  changes$path[!done]
+}
+
+#' Write the state `was`, from ag_tidy_state(), at `path`, where nothing is.
+#' @noRd
+ag_tidy_place <- function(sb, path, was) {
+  f <- file.path(sb$root, path)
+  if (is.null(was$link)) {
+    # Closed to others while still empty: sb$write() keeps the mode of the file
+    # it replaces, so the text is never in one with a wider mode. The owner may
+    # write to it until the end, since Windows replaces no read-only file.
+    sb$write(path, raw(0))
+    Sys.chmod(f, was$mode | as.octmode("200"), use_umask = FALSE)
+    sb$write(path, was$bytes)
+    Sys.chmod(f, was$mode, use_umask = FALSE)
+  } else {
+    if (!suppressWarnings(file.symlink(was$link, f))) {
+      ag_abort(sprintf("Could not write '%s'.", path), "ag_sandbox_error")
+    }
+    if (is.function(sb$mark)) sb$mark(path)
+  }
+  invisible(NULL)
+}
+
+#' Take away whatever stands at `path`, and a link or a file that stands where
+#' one of its folders should be. What a link leads to is not touched.
+#' @noRd
+ag_clear_way <- function(sb, path) {
+  hold <- ag_temp_path("ag-left-", dir = sb$dir %ag||% dirname(sb$root))
+  dir.create(hold)
+  on.exit(sandbox_remove(hold), add = TRUE)
+  if (!sandbox_clear_way(sb$root, ag_native_names(path), hold)) {
+    ag_abort(sprintf("Could not make room for '%s'.", path), "ag_sandbox_error")
+  }
+  invisible(NULL)
+}
+
+#' Put `text` back at `path` after a test run, or nothing when it is NULL. The
+#' run may have left a folder there, or a link that leads out of the workspace,
+#' which sb$write() and sb$remove() refuse, or have closed the file's folder.
+#' @noRd
+ag_put_back <- function(sb, path, text = NULL) {
+  f <- file.path(sb$root, ag_native_names(path))
+  sandbox_open_way(sb$root, path)
+  if (is.null(text) && !is_link(f) && !file.exists(f)) return(invisible(NULL))
+  escapes <- tryCatch(is.null(sb$path(path)), ag_path_escape = function(e) TRUE)
+  if (escapes || dir.exists(f) || !dir.exists(dirname(f))) ag_clear_way(sb, path)
+  if (is.null(text)) sb$remove(path) else sb$write(path, text)
+  invisible(NULL)
 }
 
 #' The rules a tool's conformance check applies to its observation.
@@ -1321,9 +1718,14 @@ ag_filtered_test_argv <- function(sb, filter) {
   }
   code <- paste0(
     "lib <- file.path(tempdir(), 'ag-lib'); dir.create(lib, showWarnings = FALSE); ",
-    "out <- suppressWarnings(system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', ",
-    "'--no-test-load', '--no-docs', '--no-html', '--no-help', '--no-byte-compile', ",
-    "paste0('--library=', lib), '.'), stdout = TRUE, stderr = TRUE)); ",
+    # The library goes in a variable: in the command, a & in its path or a letter
+    # that is not ASCII would break it.
+    "libs <- Sys.getenv('R_LIBS', NA); ",
+    "Sys.setenv(R_LIBS = paste(c(lib, .libPaths()), collapse = .Platform$path.sep)); ",
+    "out <- suppressWarnings(system2(file.path(R.home('bin'), 'R'), c('CMD', 'INSTALL', ", # checked: no path
+    "'--no-test-load', '--no-docs', '--no-html', '--no-help', '--no-byte-compile', '.'), ",
+    "stdout = TRUE, stderr = TRUE)); ",
+    "if (is.na(libs)) Sys.unsetenv('R_LIBS') else Sys.setenv(R_LIBS = libs); ",
     "if (!is.null(attr(out, 'status'))) { writeLines(utils::tail(out, 30)); ",
     "writeLines('[ FAIL 1 | WARN 0 | SKIP 0 | PASS 0 ]'); quit(status = 1) }; ",
     ".libPaths(c(lib, .libPaths())); ",

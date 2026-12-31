@@ -138,3 +138,14 @@ test_that("a block of short table rows keeps its line breaks when the rows fit",
   expect_identical(unlist(strsplit(pieces, "\n", fixed = TRUE)), rows)
   expect_true(all(hr_count_tokens(pieces) <= 100))
 })
+
+test_that("balanced cuts do not overflow when tokens times chunks pass the integer range", {
+  # The share of the total each cut aims at is a product of the two.
+  utk <- rep(100000L, 1000L)
+  expect_no_warning(ends <- harnessr:::balanced_nearest_ends(utk, 50L))
+  expect_identical(ends, 1:50 * 20L)
+  expect_identical(harnessr:::balanced_nearest_ends(rep(10L, 1000L), 50L), ends)
+  # So does the sum of the units' counts.
+  expect_no_warning(ends <- harnessr:::balanced_min_max_ends(rep(1000000000L, 4L), 2L))
+  expect_identical(ends, c(2L, 4L))
+})

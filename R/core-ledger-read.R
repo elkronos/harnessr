@@ -52,8 +52,9 @@
 #'
 #' The state of an [hr_effort_escalate()] policy, which [hr_trace_save()]
 #' writes as `effort_state` when a policy sent a request on the trace, is
-#' read back too, so [hr_effort_log()] lists the raises of the run. A file
-#' without it, from a run with no policy or from an older harnessr, gives an
+#' read back too, and so are the raises of traces folded into it
+#' (`effort_folded`), so [hr_effort_log()] lists the raises of the run. A file
+#' without them, from a run with no policy or from an older harnessr, gives an
 #' empty log.
 #'
 #' @section Fields only a trace read back has:
@@ -74,8 +75,8 @@
 #'     step holds only what the call asked for.}
 #'   \item{`tz`}{How local step times are placed: `"saved"` when the file
 #'     holds `utc_offset`, `"inferred"` when the offset is read from the
-#'     timed requests, and `"unknown"` when neither is there. Then local steps
-#'     cannot be placed in time, and `elapsed_s` in [hr_trace_summary()] is the
+#'     steps that hold their time in UTC, and `"unknown"` when neither is
+#'     there. Then local steps cannot be placed in time, and `elapsed_s` in [hr_trace_summary()] is the
 #'     measured parts, which can differ from what the live trace showed.}
 #' }
 #'
@@ -150,7 +151,8 @@ hr_trace_read <- function(source) {
   config = "object", summary = "object", steps = "array", errors = "array",
   budget_stop = "flag", stop_reason = "string", spent_usd = "number",
   replayed_usd = "number", refusals = "array", governor = "object", masked = "count",
-  utc_offset = "number", hr_schema_version = "count", effort_state = "object"
+  utc_offset = "number", hr_schema_version = "count", effort_state = "object",
+  effort_folded = "array"
 )
 
 #' The fields of a saved governor and the JSON type each must have, as
@@ -255,6 +257,8 @@ trace_from_json <- function(obj, source = "<object>") {
   e$governor <- governor_from_json(obj[["governor"]])
   effort <- effort_state_from_json(obj[["effort_state"]])
   if (!is.null(effort)) e$effort_state <- effort
+  folded <- effort_rows_from_json(obj[["effort_folded"]], "effort_folded")
+  if (length(folded)) e$effort_folded <- folded
   e$source <- as_chr1(source, "<object>")
   e$masked_at_save <- as_int1(obj[["masked"]], NA_integer_)
   meta <- if (is.list(obj[["meta"]])) obj[["meta"]] else list()
@@ -288,7 +292,8 @@ parse_started <- function(x) {
 
 #' The counters of a saved trace: from its `summary`, which holds the values
 #' the run counted, else counted from its steps. Steps do not restate every
-#' rule the live counters follow, so they are the fallback only.
+#' rule the live counters follow, so they are the fallback only. A token total
+#' past the integer range is a whole double, as the live counter is.
 #' @noRd
 trace_counts <- function(summary, steps) {
   s <- if (is.list(summary)) summary else list()
@@ -296,14 +301,13 @@ trace_counts <- function(summary, steps) {
   req <- Filter(function(st) !identical(st$kind, "local"), steps)
   emb <- Filter(function(st) identical(st$kind, "embedding"), req)
   chat <- Filter(function(st) !identical(st$kind, "embedding"), req)
-  # A token count that is not a number counts as 0. The sum is kept in the
-  # integer range, since the live counters are integers.
+  # A token count that is not a finite number counts as 0.
   tok <- function(sts, f) {
     n <- sum(vapply(sts, function(st) {
       v <- if (is.list(st$tokens)) st$tokens[[f]] else NULL
-      if (json_type_ok(v, "number")) as_num1(v, 0) else 0
+      if (json_type_ok(v, "number") && is.finite(as_num1(v, 0))) as_num1(v, 0) else 0
     }, numeric(1)))
-    as.integer(max(min(n, .Machine$integer.max), -.Machine$integer.max))
+    token_count(trunc(n))
   }
   # Each counter is taken from the steps only when the summary has no usable
   # entry for it.
@@ -316,7 +320,11 @@ trace_counts <- function(summary, steps) {
   )
   out <- lapply(names(from_steps), function(f) {
     v <- s[[f]]
-    if (json_type_ok(v, "count") && !is.null(v)) as.integer(v) else as.integer(from_steps[[f]]())
+    # A token total may be past the integer range; a number of requests may not.
+    ok <- !is.null(v) && if (f %in% c("calls", "cached")) json_type_ok(v, "count") else {
+      json_type_ok(v, "number") && is.finite(v) && v >= 0 && v == round(v)
+    }
+    token_count(if (ok) v else from_steps[[f]]())
   })
   stats::setNames(out, names(from_steps))
 }

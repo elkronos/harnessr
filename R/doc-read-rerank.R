@@ -59,6 +59,11 @@ rerank_prefilter <- function(d, question, client, trace, pre, m, embedder = NULL
 #' @noRd
 read_rerank <- function(chunks, question, client, spec, trace) {
   d <- chunks$chunks
+  # Nothing to score: no request is made, so none can be said to have failed.
+  if (!nrow(d)) {
+    return(new_answer(.NOT_FOUND, "rerank", question, integer(0), trace, partial = TRUE,
+                      notes = list(chunks = 0L, reason = "there are no chunks to read")))
+  }
   pre <- bm25_scores(d$text, question, k1 = as_num1(spec$bm25_k1, 1.5),
                      b = as_num1(spec$bm25_b, 0.75))
   m <- as.integer(clamp(spec$rerank_candidates, 1, nrow(d)))
@@ -103,7 +108,10 @@ read_rerank <- function(chunks, question, client, spec, trace) {
     # NA then went through `keep_sc >= thresh` as an NA LOGICAL, which selects
     # rather than drops. So `[chunk NA]` reached the prompt and the model
     # answered the question with no document in front of it, partial = FALSE.
+    # Nor is one off the scale asked for: an endpoint that does not enforce the
+    # schema can score out of 100, where a 5 would pass a floor of 4.
     sc <- json_num(out$value, "score", NA_real_)
+    if (!is.na(sc) && (sc < 0 || sc > 10)) sc <- NA_real_
     list(i = i, score = sc, status = if (is.na(sc)) "unscorable" else "scored")
   }, parallel = spec$parallel, label = "rerank candidate", trace = trace,
      client = client, item_usd = worst)

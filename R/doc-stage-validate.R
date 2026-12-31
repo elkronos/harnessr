@@ -44,7 +44,9 @@
 #'     no `NA`), `claim` and `kind`; `studies` a data frame with a unique
 #'     `study` number; `support` a data frame of `claim_id`, `study` and `role`
 #'     (`"supports"` or `"contradicts"`) whose claims and studies are in
-#'     `claims` and `studies`.}
+#'     `claims` and `studies`. The columns `n_support` and `n_contradict` are
+#'     counted from `support` when `claims` lacks them, and `moderator` and
+#'     `scope` are then `NA`.}
 #'   \item{synthesis}{`text` is one string; `studies`, when present, a data
 #'     frame with a unique `study` number; every study in `citations` one of
 #'     them; `claims`, when present, a valid claims object.}
@@ -52,7 +54,7 @@
 #'
 #' @param x The object to check.
 #' @return `x`, invisibly: for a screening, extraction, claims or
-#'   synthesis object, after the fields an older version lacked are filled.
+#'   synthesis object, after the fields it lacks are filled.
 #' @family corpus functions
 #' @export
 #' @examples
@@ -133,8 +135,8 @@ gr_validate_claims <- function(x) {
   v$whole_col("studies", "study", unique = TRUE, allow_na = FALSE)
   v$frame("support", cols = c("claim_id", "study", "role"))
   v$values_col("support", "role", c("supports", "contradicts"), allow_na = FALSE)
-  v$links("support", "claim_id", "claims", "claim_id")
-  v$links("support", "study", "studies", "study")
+  v$links("support", "claim_id", "claims", "claim_id", allow_na = FALSE)
+  v$links("support", "study", "studies", "study", allow_na = FALSE)
   invisible(x)
 }
 
@@ -238,8 +240,9 @@ stage_checker <- function(x, class, stage) {
                                               paste(allowed, collapse = ", ")))
       }
     },
-    links = function(field, col, to, to_col) {
+    links = function(field, col, to, to_col, allow_na = TRUE) {
       v <- get(field)[[col]]
+      if (!allow_na && anyNA(v)) fail(paste0(field, "$", col), "must not be NA")
       known <- get(to)[[to_col]]
       bad <- unique(v[!is.na(v) & !(v %in% known)])
       if (length(bad)) {

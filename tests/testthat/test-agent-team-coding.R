@@ -233,9 +233,15 @@ test_that("stopping one agent stops the team", {
   })
   one <- ag_step("one", "Do it.", config = hr_config("automated"), model = "team-model", client = stops)
   team <- ag_team(one = one, two = ag_step("two", "Talk.", client = other), shape = "peers", max_usd = 5)
-  expect_error(hr_flow(team = team, name = "f", max_usd = 5)$run(ag_task(repo, "Do it.", id = "add"),
-                                                               list(trace = hr_trace())),
-               "asked to stop", class = "ag_step_stopped")
+  go <- function() {
+    hr_flow(team = team, name = "f", max_usd = 5)$run(ag_task(repo, "Do it.", id = "add"), list(trace = hr_trace()))
+  }
+  # Ctrl+C stays an interrupt, so that nothing that runs the team goes on.
+  expect_identical(tryCatch(go(), interrupt = function(e) "interrupted"), "interrupted")
+  expect_identical(asked, 0)
+  local_mocked_bindings(ag_run = function(...) list(status = "stopped", stop_reason = "stop_requested"),
+                        .package = "harnessr")
+  expect_error(go(), "asked to stop", class = "ag_step_stopped")
   expect_identical(asked, 0)
 })
 
@@ -266,8 +272,11 @@ test_that("a real model's code does not reach a sandbox that does not isolate it
   expect_true(first$offline)
   agent$start <- first$patch
   agent$start_offline <- FALSE
-  agent$client <- hr_script_client(submit())
-  testthat::local_mocked_bindings(ag_entry = function(...) list(isolates = TRUE), .package = "harnessr")
+  # It adds nothing to the patch, so it is asked once more.
+  agent$client <- hr_script_client(submit("Nothing to add."))
+  entry <- harnessr:::ag_entry
+  testthat::local_mocked_bindings(ag_entry = function(...) utils::modifyList(entry(...), list(isolates = TRUE)),
+                                  .package = "harnessr")
   expect_false(harnessr:::ag_step_coding(agent, config, NULL, NULL, "", ctx)$offline)
 })
 
@@ -303,4 +312,58 @@ test_that("an agent whose patch conflicts goes on from the merged change", {
   expect_match(told, "Your patch did not merge with the others: it conflicts in R/a.R.", fixed = TRUE)
   expect_match(got$patch, "+f <- function(x) x + 1 + 2", fixed = TRUE)
   expect_identical(length(got$left_out), 0L)
+})
+
+test_that("Ctrl+C while the merged change is tested stops the team", {
+  local_registries()
+  repo <- team_repo()
+  go <- function(reason) {
+    local_mocked_bindings(ag_merged_run = function(...) list(status = "stopped", stop_reason = reason),
+                          .package = "harnessr")
+    led_team(list("a", "a"), task = ag_task(repo, "Change f().", test = "testthat", id = "add"),
+             a = coder(list(edit("R/a.R", "x + 0", "x + 1"), "Mine.", "More.")))
+  }
+  expect_identical(tryCatch(go("interrupt"), interrupt = function(e) "interrupted"), "interrupted")
+  expect_error(go("stop_requested"), "asked to stop", class = "ag_step_stopped")
+})
+
+test_that("a coding agent at its own limit has failed, whatever the team has left", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Change f().", id = "add")
+  poor <- function(...) {
+    ag_step("poor", "Do it.", config = hr_config("automated", repair.rounds = 0, ...), model = "team-model",
+            client = hr_script_client(submit()))
+  }
+  for (one in list(poor(budget.max_usd = 1e-6), poor(budget.max_tokens = 50))) {
+    run <- led_team(list("one", "one"), task = task, one = one)
+    expect_identical(run$got$status, "done")
+    expect_identical(run$got$log$status[run$got$log$agent == "one"], c("failed", "failed"))
+    expect_match(run$told[2], "does not cover its first request", fixed = TRUE)
+  }
+})
+
+test_that("the merged test of a team has the longest time limit of its agents", {
+  local_registries()
+  repo <- team_repo()
+  task <- ag_task(repo, "Make f() add one and g() add two.", test = "testthat", id = "add")
+  part <- function(path, new, limit) {
+    ag_step("c", "Do your part.", model = "team-model",
+            config = hr_config("automated", repair.rounds = 0, tools.timeout_s = limit),
+            client = hr_script_client(submit(edit(path, "x + 0", new))))
+  }
+  team <- ag_team(one = part("R/a.R", "x + 1", 60), two = part("R/b.R", "x + 2", 900), shape = "peers",
+                  rounds = 1, max_usd = 5)
+  got <- hr_flow(team = team, name = "f", max_usd = 5)$run(task, list(trace = hr_trace()))
+  expect_true(got$passed)
+  expect_equal(readRDS(file.path(got$run_dir, "config.rds"))$values[["tools.timeout_s"]], 900)
+})
+
+test_that("a patch to a path the task protects as ./path is not one to start from", {
+  repo <- team_repo()
+  patch <- paste0("diff --git a/R/a.R b/R/a.R\n--- a/R/a.R\n+++ b/R/a.R\n",
+                  "@@ -1 +1 @@\n-f <- function(x) x + 0\n+f <- function(x) x + 1\n")
+  start <- function(...) harnessr:::ag_step_start(patch, ag_task(repo, "Change g().", ...), "two")
+  expect_type(start(), "character")
+  expect_error(start(protected = "./R/a.R"), "changes a protected file, R/a.R", class = "ag_step_failed")
 })

@@ -190,12 +190,17 @@ restart_commit <- function(conv, rec) {
   conv$restarts[[length(conv$restarts) + 1L]] <- rec
   conv$epoch <- rec$epoch
   tokens <- as.integer(hr_count_tokens(rec$text, model = conversation_model(conv)))
-  trace_note(conv$trace, "conversation.restart", c(list(
+  conversation_note(conv, "conversation.restart", c(list(
     restart = rec$n, epoch = rec$epoch, how = rec$how, through = rec$through,
     carried = rec$carried, cut = rec$cut, left_out = rec$left_out,
     ledger = !is.null(rec$ledger), tokens = tokens), rec$detail))
   invisible(conv)
 }
+
+#' The form of a message restart_message() writes, for a replay that undoes it.
+#' @noRd
+.hr_restart_form <- paste0("^This conversation was restarted after turn [0-9]+\\. Its earlier turns ",
+                           "are not sent again; this message carries what they settled\\.(\n|$)")
 
 #' The restart message put into a packed request, right after the system
 #' prompt, or first when there is none.
@@ -277,7 +282,9 @@ restart_due <- function(conv, packed, max_output) {
 #' out. In a conversation that keeps a ledger, the request after a restart
 #' does not repeat the ledger before the new turn; once the ledger changes,
 #' each request carries it there again, as it then stands, while the
-#' restart message keeps the ledger of its time until the next restart.
+#' restart message keeps the ledger of its time until the next restart. When
+#' the ledger has been emptied, each request says there that the restart
+#' message's items no longer hold.
 #'
 #' @param conv An [hr_conversation()].
 #' @param chars `NULL` (the default) for the conversation's

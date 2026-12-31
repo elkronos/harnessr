@@ -528,3 +528,34 @@ test_that("the writing model is never shown who wrote a study", {
   # The audit still resolves a study number back to its document.
   expect_true(all(syn$citations$document %in% tab$document))
 })
+
+test_that("include_unclear writes from rows whose extraction was incomplete", {
+  tab <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf", "d.pdf"),
+                    status = c("ok", "incomplete", "failed", "ok"),
+                    n_filled = c(1L, 1L, 0L, 0L), n_unverified = 0L,
+                    n = c(120L, 43L, NA, NA), stringsAsFactors = FALSE)
+  seen <- ""
+  cl <- hr_mock_client(function(m, p) {
+    seen <<- paste(vapply(m, function(x) as.character(x$content), ""), collapse = " ")
+    "One trial enrolled 120 people [study 1]."
+  })
+  write <- function(...) quiet(gr_synthesise(tab, question = "Q?", client = cl,
+                                             outline = c(Findings = "What"), ...))
+  s <- write(include_unclear = TRUE)
+  expect_identical(s$studies$document, c("a.pdf", "b.pdf", "d.pdf"))
+  expect_identical(s$skipped, 1L)
+  expect_match(seen, "43", fixed = TRUE)
+  # Off, it is left out as before. gr_claims() numbers the studies the same way.
+  s <- write()
+  expect_identical(s$studies$document, "a.pdf")
+  expect_identical(s$skipped, 3L)
+  expect_identical(harnessr:::synth_studies(tab, TRUE)$document, c("a.pdf", "b.pdf", "d.pdf"))
+})
+
+test_that("a role given twice in `bib` is refused", {
+  tab <- data.frame(ref = "a", who = "b")
+  expect_error(harnessr:::bib_columns(tab, list(authors = "ref", authors = "who")), "'authors'",
+               class = "gr_bad_setting")
+  expect_error(harnessr:::bib_columns(tab, c(authors = "ref", authors = "who")), "'authors'",
+               class = "gr_bad_setting")
+})

@@ -79,7 +79,8 @@
 #' @param started,completed `NULL`, or the names of the columns that hold
 #'   when the rater started and finished the item.
 #' @param seconds `NULL`, or the name of the column that holds the time the
-#'   rater spent, in seconds.
+#'   rater spent, in seconds. A time difference (`difftime`) in another unit
+#'   is turned into seconds.
 #' @param source `NULL`, or one string saying where the scores came from,
 #'   such as `"label-studio export 2026-12-01"`.
 #' @param keep `NULL`, or the names of other columns to keep. They come after
@@ -169,8 +170,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 #' line ends. Every column is read as text, so ids such as `007` keep their
 #' zeros, and an empty cell is a blank. A row whose cells are all empty or
-#' hold only spaces is skipped, and so is a line of spaces. The file is read with
-#' `utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")`.
+#' hold only spaces is skipped, and so is a line of spaces. The cells are read
+#' by [utils::read.csv()] as UTF-8 in every locale, a C locale among them.
 #'
 #' `source_sha256` is the SHA-256 of the file's bytes, so you can check later
 #' that a table came from a given file. `row` is the row a spreadsheet shows,
@@ -261,7 +262,13 @@ hr_scores_read <- function(path, ...) {
   # cell short. Both would shift scores silently, so every row must have as
   # many cells as the header. count.fields() gives NA on the first line of a
   # quoted cell that holds a line end, and the record's count on its last.
-  counts <- scores_reading(utils::count.fields(path, sep = ",", quote = "\"",
+  # Both readers get the bytes without the mark, from a file of their own:
+  # asked to convert the file, read.csv() turns it into the session's
+  # encoding, and a C locale has no accented letters.
+  text_path <- tempfile(fileext = ".csv")
+  on.exit(unlink(text_path, expand = FALSE), add = TRUE)
+  writeBin(body, text_path)
+  counts <- scores_reading(utils::count.fields(text_path, sep = ",", quote = "\"",
                                                comment.char = "", blank.lines.skip = FALSE))
   counts <- counts[!is.na(counts)]
   # count.fields() counts a line of spaces as one cell, but it is an empty
@@ -279,9 +286,11 @@ hr_scores_read <- function(path, ...) {
                     stringsAsFactors = FALSE)
     scores_abort(p, dropped = scores_counts(character(0)))
   }
-  d <- scores_reading(utils::read.csv(path, fileEncoding = "UTF-8-BOM", colClasses = "character",
+  d <- scores_reading(utils::read.csv(text_path, encoding = "UTF-8", colClasses = "character",
                                       na.strings = "", check.names = FALSE,
                                       blank.lines.skip = FALSE, strip.white = FALSE))
+  names(d) <- mark_utf8(names(d))
+  d[] <- lapply(d, mark_utf8)
   rows <- seq_len(nrow(d)) + 1L
   if (nrow(d) && ncol(d)) {
     cells <- as.matrix(d)
@@ -385,7 +394,7 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
 
   if (!is.null(status)) {
     status_v <- scores_cells(data[[status]])
-    kept <- !is.na(status_v) & tolower(status_v) %in% tolower(trimws(keep_status))
+    kept <- !is.na(status_v) & fold_answer_case(status_v) %in% fold_answer_case(trimws(keep_status))
     dropped <- scores_counts(ifelse(is.na(status_v), "(empty)", status_v)[!kept])
   } else {
     status_v <- rep(NA_character_, n)
@@ -445,8 +454,11 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
   if (is.null(seconds)) {
     secs <- rep(NA_real_, n)
   } else {
-    secs <- scores_numbers(data[[seconds]])
-    txt <- scores_cells(data[[seconds]])
+    took <- data[[seconds]]
+    # A time difference may hold minutes or hours, and says which.
+    if (inherits(took, "difftime")) units(took) <- "secs"
+    secs <- scores_numbers(took)
+    txt <- scores_cells(took)
     bad <- k[!is.na(txt[k]) & (is.na(secs[k]) | secs[k] < 0)]
     flag(bad, sprintf("`%s` '%s' is not a number of seconds, zero or more.", seconds, txt[bad]))
   }
@@ -497,7 +509,11 @@ scores_make <- function(data, item = "item_id", rater = "rater_id", value = "val
                     status = status_v[k], started_utc = times$started[k],
                     completed_utc = times$completed[k], seconds = secs[k], row = rows[k],
                     stringsAsFactors = FALSE)
-  for (col in keep) out[[col]] <- data[[col]][k]
+  for (col in keep) {
+    v <- data[[col]]
+    # With 'bit64' not loaded, `[` drops the class and leaves the raw bits.
+    out[[col]] <- if (inherits(v, "integer64")) structure(unclass(v)[k], class = "integer64") else v[k]
+  }
   rownames(out) <- NULL
   attr(out, "scale") <- sc$scale
   if (sc$kind == "rubric") attr(out, "rubric_sha256") <- sc$scale$rubric_sha256
@@ -568,6 +584,22 @@ print.hr_scores <- function(x, n = 6L, ...) {
     if (nrow(x) > nrow(shown)) cat(sprintf("... and %d more row(s)\n", nrow(x) - nrow(shown)))
   }
   invisible(x)
+}
+
+#' Part of a scores table. `[` on a data frame drops its attributes when columns
+#' are chosen, as subset() does, and agreement was then nominal whatever the
+#' scale. Without the columns every view reads, it is a plain table.
+#' @noRd
+#' @export
+`[.hr_scores` <- function(x, ...) {
+  out <- NextMethod()
+  if (!is.data.frame(out)) return(out)
+  own <- attributes(x)
+  own <- own[setdiff(names(own), c("names", "row.names", "class"))]
+  whole <- all(c("item_id", "rater_id", "value") %in% names(out))
+  for (a in names(own)) attr(out, a) <- if (whole) own[[a]]
+  if (!whole) class(out) <- setdiff(class(out), "hr_scores")
+  out
 }
 
 #' @noRd
@@ -660,6 +692,7 @@ scores_scale <- function(scale) {
     return(list(kind = "rubric", scale = r, values = r$levels))
   }
   if (identical(scale, "numeric")) return(list(kind = "numeric", scale = "numeric", values = NULL))
+  scale <- plain_int64(scale)
   if (is.numeric(scale)) {
     if (anyNA(scale) || any(!is.finite(scale)) || any(scale != round(scale))) {
       scores_setting("A numeric `scale` must hold whole numbers; use scale = \"numeric\" for any number.")
@@ -686,6 +719,7 @@ scores_scale <- function(scale) {
 #' with 17 significant digits otherwise.
 #' @noRd
 scores_cells <- function(v, exact = FALSE) {
+  v <- plain_int64(v)
   if (is.factor(v)) v <- as.character(v)
   if (inherits(v, "POSIXt")) v <- format(v, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   if (is.numeric(v)) {
@@ -717,6 +751,8 @@ scores_ids <- function(v) scores_cells(v, exact = TRUE)
 #' in the file may already be one number here.
 #' @noRd
 scores_id_too_large <- function(v) {
+  # A 64-bit integer holds every digit of the id.
+  v <- plain_int64(v)
   if (!is.numeric(v) || is.factor(v) || inherits(v, c("POSIXt", "Date"))) {
     return(rep(FALSE, length(v)))
   }
@@ -740,6 +776,7 @@ scores_ids_checked <- function(v, arg) {
 #' number. Hex, Inf and NaN are not numbers here.
 #' @noRd
 scores_numbers <- function(v) {
+  v <- int64_numbers(v)
   if (is.numeric(v) && !is.factor(v)) {
     v <- as.numeric(v)
     v[!is.finite(v)] <- NA_real_
@@ -807,14 +844,14 @@ scores_time <- function(v) {
 #' @noRd
 scores_hashed_columns <- function(data, used) {
   cols <- lapply(used, function(nm) {
-    v <- data[[nm]]
+    v <- plain_int64(data[[nm]])
     if (is.factor(v)) v <- as.character(v)
     if (inherits(v, "POSIXt")) {
       v <- ifelse(is.na(v), NA_character_,
                   format(v, "%Y-%m-%dT%H:%M:%OS6Z", tz = "UTC"))
     }
     if (inherits(v, "Date")) v <- as.character(v)
-    if (is.character(v)) v <- mark_utf8(enc2utf8(v))
+    if (is.character(v)) v <- mark_utf8(enc2utf8(label_utf8(v)))
     v <- as.vector(unclass(v))
     if (is.numeric(v) && any(is.nan(v) | is.infinite(v))) {
       # Canonical JSON has no infinite number or NaN; such a cell is written
@@ -933,8 +970,9 @@ hr_scores_coders <- function(scores) {
 #'   `"majority"`, `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where
 #'   the raters disagreed and the rule left `value` `NA`). Attributes: `rule`,
 #'   `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
-#'   (the number of items whose raters gave more than one value), and the
-#'   `scale`, `rubric_sha256` and `source_sha256` of `scores`.
+#'   (the number of items whose raters gave more than one value), `n_items`
+#'   (the number of items both counts are of), the `scale`, `rubric_sha256` and `source_sha256` of `scores`, and
+#'   `scores_sha256`, a hash of the items, raters, values and scale read.
 #' @section Errors:
 #' `adjudication` with a rule other than `"adjudicated"`, of the wrong form,
 #' naming an item twice or an item `scores` does not hold, or holding a value
@@ -1001,9 +1039,11 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
   attr(out, "rule") <- rule
   attr(out, "conflicts") <- sum(conflict)
   attr(out, "disagreements") <- sum(differ)
+  attr(out, "n_items") <- length(items)
   attr(out, "scale") <- attr(scores, "scale", exact = TRUE)
   attr(out, "rubric_sha256") <- attr(scores, "rubric_sha256", exact = TRUE)
   attr(out, "source_sha256") <- attr(scores, "source_sha256", exact = TRUE)
+  attr(out, "scores_sha256") <- scores_used_sha256(scores)
   class(out) <- c("hr_scores_consensus", "data.frame")
   out
 }
@@ -1012,11 +1052,20 @@ hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjud
 #' @export
 print.hr_scores_consensus <- function(x, n = 6L, ...) {
   k <- nrow(x)
-  conflicts <- attr(x, "conflicts", exact = TRUE) %||% sum(x$conflict)
+  # Counted from the rows shown: some rows of a table keep the attributes of
+  # all of it. The rows do not say where the raters disagreed.
+  conflicts <- if (is.null(x$conflict)) attr(x, "conflicts", exact = TRUE) %||% NA_integer_
+               else sum(x$conflict, na.rm = TRUE)
+  differ <- attr(x, "disagreements", exact = TRUE) %||% NA_integer_
+  n_items <- attr(x, "n_items", exact = TRUE) %||% k
   cat(sprintf("<hr_scores_consensus> %d item%s, rule \"%s\"\n", k, if (k == 1L) "" else "s",
               attr(x, "rule", exact = TRUE) %||% "?"))
-  cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n",
-              attr(x, "disagreements", exact = TRUE) %||% NA_integer_, conflicts))
+  if (n_items == k) {
+    cat(sprintf("  raters disagreed on %d; %d left NA as a conflict\n", differ, conflicts))
+  } else {
+    cat(sprintf("  %d left NA as a conflict; raters disagreed on %d of the %d items of the full table\n",
+                conflicts, differ, n_items))
+  }
   if (k) {
     plain <- x
     class(plain) <- "data.frame"
@@ -1039,7 +1088,9 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #' rubric's scale (`"nominal"` or `"ordinal"`) for a rubric, `"interval"` for
 #' `"numeric"`, and `"nominal"` otherwise. At the ordinal level, scores on a
 #' rubric or a list of allowed values are ranked in the order of its levels
-#' or values.
+#' or values. At the interval and ratio levels, scores on a rubric or a list
+#' of allowed values are read as numbers when every level or value is one, as
+#' with `scale = 1:5`.
 #'
 #' @param scores An [hr_scores()] table with at least two raters.
 #' @param level `NULL`, or the level of measurement: `"nominal"`,
@@ -1077,6 +1128,11 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
     coders <- as.data.frame(lapply(seq_len(ncol(m)), function(j) factor(m[, j], levels = order_by)))
     names(coders) <- colnames(m)
   }
+  # A whole-number scale and its scores are kept as text.
+  if (is.character(m) && !is.null(order_by) && level %in% c("interval", "ratio") &&
+      !anyNA(scores_numbers(order_by))) {
+    storage.mode(coders) <- "double"
+  }
   hr_agreement(coders = coders, level = level, ...)
 }
 
@@ -1111,7 +1167,9 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #'   `config_hash` is each result's. Each item at most once.
 #' @param consensus The rule for [hr_scores_consensus()] (`"majority"`,
 #'   `"unanimous"` or `"adjudicated"`), or an `hr_scores_consensus` table
-#'   built from `scores`, such as one with an adjudication.
+#'   built from `scores`, such as one with an adjudication. Its items,
+#'   raters, values and scale must be those of `scores`, in any order: a
+#'   table with some rows left out counts as other scores.
 #' @param judge_config The [hr_judge_config()] the verdicts were made under.
 #'   Required: a verdict carries its configuration's `config_hash` but not
 #'   its `rubric_sha256`, so the rubric check needs the configuration
@@ -1186,10 +1244,17 @@ hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge
   if (is.character(consensus) && length(consensus) == 1L && !is.na(consensus)) {
     cons <- hr_scores_consensus(scores, rule = consensus)
   } else if (inherits(consensus, "hr_scores_consensus")) {
-    if (!identical(attr(consensus, "source_sha256", exact = TRUE),
-                   attr(scores, "source_sha256", exact = TRUE))) {
+    # One file can hold several score columns, so the hash of the source is
+    # read only for a consensus saved without the hash of its scores.
+    made <- attr(consensus, "scores_sha256", exact = TRUE)
+    same <- if (is.null(made)) {
+      identical(attr(consensus, "source_sha256", exact = TRUE), attr(scores, "source_sha256", exact = TRUE))
+    } else {
+      identical(made, scores_used_sha256(scores))
+    }
+    if (!same) {
       scores_setting(paste("`consensus` was built from other scores than `scores` (their",
-                           "source_sha256 differs). Build it from `scores`."))
+                           "hashes differ). Build it from `scores`."))
     }
     cons <- consensus
   } else {
@@ -1214,6 +1279,19 @@ hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge
   attr(out, "rubric_check") <- rubric_check
   attr(out, "imported_utc") <- attr(scores, "imported_utc", exact = TRUE)
   out
+}
+
+#' A hash of the scores a view reads: each item, rater and value, whatever the
+#' order of the rows, and the scale.
+#' @noRd
+scores_used_sha256 <- function(scores) {
+  cells <- data.frame(item = scores_ids(scores$item_id), rater = scores_ids(scores$rater_id),
+                      value = scores_ids(scores$value), stringsAsFactors = FALSE)
+  cells <- cells[order(cells$item, cells$rater, cells$value, method = "radix"), , drop = FALSE]
+  sc <- attr(scores, "scale", exact = TRUE)
+  canonical_sha256(list(item = I(cells$item), rater = I(cells$rater), value = I(cells$value),
+                        numeric = is.numeric(scores$value),
+                        scale = I(if (inherits(sc, "hr_rubric")) sc$rubric_sha256 else as.character(sc))))
 }
 
 #' Stop unless `scores` is an hr_scores table with its fixed columns.
@@ -1293,6 +1371,7 @@ scores_judged <- function(judged) {
                 config_hash = vapply(judged, function(j) as.character(j$config_hash)[1],
                                      character(1), USE.NAMES = FALSE))
   } else if (is.data.frame(judged)) {
+    judged <- int64_columns(judged)
     if (!all(c("item_id", "judge") %in% names(judged))) {
       scores_setting("A `judged` data frame needs the columns `item_id` and `judge`.")
     }

@@ -89,7 +89,9 @@
 #' @param model The model, which must be in the registry with prices.
 #' @param max_usd The most the probe may spend, in US dollars. Required.
 #' @param lengths Prompt lengths in tokens; by default 8k, 16k, 32k, 64k and
-#'   128k, those that fit the model's window with room for the reply.
+#'   128k, those that fit the model's window with room for the reply. Lengths
+#'   you give that do not fit are left out with a warning of class
+#'   `hr_probe_lengths_skipped` that names them.
 #' @param depths Where the fact goes, as shares of the prompt.
 #' @param threshold The share of depths a length must recall to count.
 #' @param register Whether to store the result in the model's entry.
@@ -108,7 +110,7 @@
 #'   `spent_usd`, `stopped_at` (the first length that fell short, or
 #'   `NA`), `stop_reason` (`"recall"` when a length fell short, `"budget"`
 #'   when the spending limit refused a request, `"limit"` when another
-#'   limit of the governor did, `"complete"` when every length ran),
+#'   limit of the governor did, `"complete"` when every length that fits the model's window ran),
 #'   `refused_at` (the length at which a limit refused a request, or `NA`),
 #'   `refused_by` (the limit that refused it, as the governor names it:
 #'   `"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
@@ -151,17 +153,26 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   window <- as_int1(info$context_window)
   reply <- 32L
   room <- window - reply - 200L
-  if (is.null(lengths)) lengths <- c(8000, 16000, 32000, 64000, 128000)
+  asked <- !is.null(lengths)
+  if (!asked) lengths <- c(8000, 16000, 32000, 64000, 128000)
   if (!is.numeric(lengths) || !length(lengths) || anyNA(lengths) || any(lengths < 200)) {
     gr_abort("`lengths` must be token counts of 200 or more.", class = "gr_bad_setting")
   }
-  lengths <- sort(unique(as.integer(lengths)))
-  if (any(lengths > room)) {
-    lengths <- lengths[lengths <= room]
-    if (!length(lengths)) {
-      gr_abort("No length fits the model's window with room for the reply.",
-               class = "gr_bad_setting")
-    }
+  # Made integers once the long ones are out, and held at the largest integer
+  # in a window longer still: one past the integer range would become NA and
+  # go missing.
+  lengths <- sort(unique(trunc(lengths)))
+  long <- lengths[lengths > room]
+  lengths <- unique(as.integer(pmin(lengths[lengths <= room], .Machine$integer.max)))
+  if (!length(lengths)) {
+    gr_abort("No length fits the model's window with room for the reply.",
+             class = "gr_bad_setting")
+  }
+  if (asked && length(long)) {
+    plain <- function(x) paste(format(x, scientific = FALSE, trim = TRUE), collapse = ", ")
+    gr_warn(sprintf(paste0("Not probed, because they do not fit the %s-token window of '%s' with room ",
+                           "for the reply: %s tokens."), plain(window), model, plain(long)),
+            class = "hr_probe_lengths_skipped")
   }
   # The estimate is made twice. First from the lengths alone, which costs
   # nothing and is never above the second: it refuses an unpriced model and a
@@ -332,7 +343,7 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
 #' @rdname hr_probe_window
 #' @export
 print.hr_window_probe <- function(x, ...) {
-  window <- format(x$context_window, big.mark = ",")
+  window <- format(x$context_window, big.mark = ",", decimal.mark = ".")
   # An object made before `stop_reason` and `refused_at` existed has neither.
   refused_at <- as_int1(x[["refused_at", exact = TRUE]], NA_integer_)
   by_budget <- identical(x[["stop_reason", exact = TRUE]], "budget")
@@ -352,16 +363,16 @@ print.hr_window_probe <- function(x, ...) {
     shortest <- if (is.finite(shortest)) shortest else as_num1(x$stopped_at, NA_real_)
     cat(sprintf(paste0("<hr_window_probe> %s: effective window below the shortest length ",
                        "probed, %s tokens (context window %s tokens)\n"), x$model,
-                format(shortest, big.mark = ","), window))
+                format(shortest, big.mark = ",", decimal.mark = "."), window))
   } else {
     cat(sprintf("<hr_window_probe> %s: effective window %s of %s tokens\n", x$model,
                 paste0(if (is.na(x$stopped_at)) "at least " else "",
-                       format(x$effective_window, big.mark = ",")),
+                       format(x$effective_window, big.mark = ",", decimal.mark = ".")),
                 window))
   }
   for (len in sort(unique(x$results$length))) {
     correct <- x$results$correct[x$results$length == len]
-    label <- format(len, big.mark = ",")
+    label <- format(len, big.mark = ",", decimal.mark = ".")
     if (anyNA(correct)) {
       # A length a limit interrupted has no recall figure: a share of the
       # requests that were answered would read as a measurement.
@@ -381,8 +392,8 @@ print.hr_window_probe <- function(x, ...) {
     if (length(held)) {
       cat(sprintf(paste0("  The provider counted %s tokens at the %s length, so the effective ",
                          "window is the lower figure.\n"),
-                  format(x$effective_window, big.mark = ","),
-                  format(max(held), big.mark = ",")))
+                  format(x$effective_window, big.mark = ",", decimal.mark = "."),
+                  format(max(held), big.mark = ",", decimal.mark = ".")))
     }
   }
   if (by_budget) {
@@ -390,7 +401,7 @@ print.hr_window_probe <- function(x, ...) {
                        "stopped there; that is not a recall failure. Raise `max_usd` to probe ",
                        "further.\n"),
                 if (is.na(refused_at)) "" else sprintf(" at the %s length",
-                                                       format(refused_at, big.mark = ","))))
+                                                       format(refused_at, big.mark = ",", decimal.mark = "."))))
   }
   if (by_other) {
     # The governor's own message says which limit and how to change it;
@@ -400,7 +411,7 @@ print.hr_window_probe <- function(x, ...) {
     cat(sprintf(paste0("  A run limit (%s) refused a request%s, so the probe stopped there; ",
                        "that is not a recall failure%s\n"), by,
                 if (is.na(refused_at)) "" else sprintf(" at the %s length",
-                                                       format(refused_at, big.mark = ",")),
+                                                       format(refused_at, big.mark = ",", decimal.mark = ".")),
                 if (nzchar(why)) paste0(": ", substr(why, 1L, 300L)) else "."))
   }
   # Stored under another id than the one probed: a gateway's spelling or an
@@ -410,8 +421,8 @@ print.hr_window_probe <- function(x, ...) {
     cat(sprintf("  Stored as the effective window of '%s', the entry this model uses.\n",
                 stored_as))
   }
-  cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4)),
-              format(signif(x$estimate_usd, 3))))
+  cat(sprintf("  Spent %s US dollars (estimate %s).\n", format(round(x$spent_usd, 4), decimal.mark = "."),
+              format(signif(x$estimate_usd, 3), decimal.mark = ".")))
   invisible(x)
 }
 

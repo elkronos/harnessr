@@ -183,3 +183,120 @@ test_that("a run file with test_parse and no test has no test", {
   res <- ag_run_file(f)
   expect_identical(res$status, "submitted")
 })
+
+test_that("the user's own git attributes do not change a sandbox's diff", {
+  home <- withr::local_tempdir()
+  dir.create(file.path(home, "git"))
+  writeLines("*.txt text", file.path(home, "git", "attributes"))
+  withr::local_envvar(XDG_CONFIG_HOME = home)
+  sb <- ag_sandbox(harnessr:::ag_toy_repo(list("a.txt" = "one\ntwo\n")))
+  on.exit(sb$dispose(), add = TRUE)
+  writeBin(charToRaw("one\r\ntwo\r\n"), file.path(sb$root, "a.txt"))
+  expect_match(sb$diff(), "+one\r", fixed = TRUE)
+})
+
+test_that("a patch is applied to a checkout whose line ends the user's git attributes made", {
+  home <- withr::local_tempdir()
+  dir.create(file.path(home, "git"))
+  own <- file.path(home, "git", "attributes")
+  patch <- "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n"
+  checkout <- function() {
+    repo <- harnessr:::ag_toy_repo(list("a.txt" = "one\n"))
+    writeBin(charToRaw("one\r\n"), file.path(repo, "a.txt"))
+    repo
+  }
+  now <- function(repo) rawToChar(readBin(file.path(repo, "a.txt"), "raw", 100L))
+  writeLines("*.txt text eol=crlf", own)
+  # The file git reads with no setting at all, then one a setting names.
+  withr::with_envvar(c(XDG_CONFIG_HOME = home, GIT_CONFIG_GLOBAL = withr::local_tempfile(lines = "[core]")), {
+    repo <- checkout()
+    expect_no_warning(expect_true(harnessr:::ag_apply_patch(repo, patch)))
+    expect_identical(now(repo), "two\r\n")
+  })
+  set <- withr::local_tempfile(lines = c(
+    "[core]", paste0("\tattributesFile = ", normalizePath(own, winslash = "/"))))
+  withr::with_envvar(c(GIT_CONFIG_GLOBAL = set), {
+    repo <- checkout()
+    expect_no_warning(expect_true(harnessr:::ag_apply_patch(repo, patch)))
+    expect_identical(now(repo), "two\r\n")
+  })
+})
+
+test_that("the machine's git attributes are read for the user's checkout, and not for a sandbox", {
+  # Where git keeps that file is fixed when git is built, so what is looked at is
+  # the variable that turns it off, as each git command finds it.
+  withr::local_envvar(GIT_ATTR_NOSYSTEM = NA)
+  seen <- list()
+  with_env <- harnessr:::ag_with_env
+  real <- harnessr:::ag_git
+  testthat::local_mocked_bindings(
+    ag_with_env = function(vars, expr) with_env(vars, {
+      seen[[length(seen) + 1L]] <<- Sys.getenv("GIT_ATTR_NOSYSTEM", unset = NA)
+      expr
+    }),
+    ag_git = function(args, ...) {
+      out <- real(args, ...)
+      names(seen)[length(seen)] <<- if ("apply" %in% args) "apply" else "other"
+      out
+    }, .package = "harnessr")
+  repo <- harnessr:::ag_toy_repo(list("a.txt" = "one\n"))
+  sb <- ag_sandbox(repo)
+  on.exit(sb$dispose(), add = TRUE)
+  writeBin(charToRaw("two\n"), file.path(sb$root, "a.txt"))
+  patch <- sb$diff()
+  expect_true(all(unlist(seen) %in% "1"))
+  seen <- list()
+  expect_true(harnessr:::ag_apply_patch(repo, patch))
+  expect_true(harnessr:::ag_patch_was_applied(repo, patch, "started"))
+  apply <- unlist(seen[names(seen) == "apply"])
+  expect_length(apply, 3L)
+  expect_true(all(is.na(apply)))
+})
+
+test_that("a write to a private file never holds the text in a readable one", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("private.txt" = "old\n")))
+  on.exit(sb$dispose())
+  f <- file.path(sb$root, "private.txt")
+  Sys.chmod(f, "600", use_umask = FALSE)
+  open <- NULL
+  # The text is worked out when it is written, so this sees the file it goes to.
+  sb$write("private.txt", {
+    open <- file.mode(list.files(sb$root, pattern = "^[.]ag-write-", all.files = TRUE, full.names = TRUE))
+    "new\n"
+  })
+  expect_identical(sb$read("private.txt"), "new\n")
+  expect_length(open, 1L)
+  if (.Platform$OS.type != "windows") expect_identical(format(as.octmode(open)), "600")
+})
+
+test_that("a private file put back after a test run is never held in a readable one", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("private.txt" = "old\n")))
+  on.exit(sb$dispose())
+  f <- file.path(sb$root, "private.txt")
+  sb$write("private.txt", "secret\n")
+  Sys.chmod(f, "600", use_umask = FALSE)
+  open <- character(0)
+  write <- sb$write
+  # The text is worked out when it is written, so this sees the file it goes to.
+  sb$write <- function(path, text) {
+    write(path, {
+      tmp <- list.files(sb$root, pattern = "^[.]ag-write-", all.files = TRUE, full.names = TRUE)
+      if (length(text)) open <<- c(open, format(as.octmode(file.mode(tmp))))
+      text
+    })
+  }
+  ag_exec_tidy(sb, unlink(f))
+  expect_identical(sb$read("private.txt"), "secret\n")
+  expect_length(open, 1L)
+  # Windows has no modes for a group and others.
+  if (.Platform$OS.type != "windows") {
+    expect_identical(open, "600")
+    expect_identical(format(file.mode(f)), "600")
+    # A file that cannot be written to comes back too, with its mode.
+    Sys.chmod(f, "400", use_umask = FALSE)
+    ag_exec_tidy(sb, unlink(f))
+    expect_identical(sb$read("private.txt"), "secret\n")
+    expect_identical(open, c("600", "600"))
+    expect_identical(format(file.mode(f)), "400")
+  }
+})

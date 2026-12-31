@@ -152,8 +152,13 @@ for citations there asks the model to invent them. For \code{skim}, when its
 evidence has to be consolidated to fit and no \verb{[chunk N]} label survives
 the consolidation, citations are not asked for either
 (\code{notes$cite_dropped = TRUE}); when some survive, a citation is checked
-against those. \code{agentic} always asks for citations, whatever \code{cite} says:
-its evidence is the chunks the answer cites.}
+against those. \code{refine} with \code{refine_state = "ledger"} asks for a chunk
+id on each finding, and its last request asks for citations only when a
+finding has one (\code{notes$cite_dropped = TRUE} when none has). \code{agentic}
+always asks for citations, whatever \code{cite} says: its evidence is the
+chunks the answer cites. For a chunk that only a search result showed,
+that is the opening it showed, and the answer is marked partial when the
+chunk goes on after it.}
 
 \item{skim_model, summary_model}{Optional cheaper models for the per-chunk
 stages. The \code{skim} reader uses \code{skim_model} to extract evidence,
@@ -254,11 +259,12 @@ nothing has measured whether accepting near-verbatim quotations gives
 better answers, and on the package's labelled quotation set 25 of 46
 quotations with one content word swapped scored \code{near_verbatim}.}
 
-\item{max_merge_levels}{The most merge levels \code{map_reduce}, \code{skim} and the
-other readers that merge findings run before they give up and return the
-findings unmerged and cut, with the answer partial. [1, 12], default
-6, the cap the code had before it was a setting. Separate from
-\code{max_levels}, which only \code{hierarchical} reads. Untested.}
+\item{max_merge_levels}{The merge levels after which \code{map_reduce}, \code{skim}
+and the other readers that merge findings may run one more, and then give
+up and return the findings unmerged and cut, with the answer partial. So
+up to \code{max_merge_levels + 1} levels make requests. [1, 12], default 6,
+the cap the code had before it was a setting. Separate from \code{max_levels},
+which only \code{hierarchical} reads. Untested.}
 
 \item{restate_tokens}{Under \code{restate = "auto"}, the length of the excerpts,
 in tokens, above which the question is repeated before them. [0, 1e6],
@@ -294,7 +300,9 @@ did not have read in full (skipped, skimmed, or demoted for lack of
 room), fitted whole to one request in document order. The re-read's
 answer replaces the not-found when it finds one; \code{notes$reread} and a
 \code{preview.reread} trace step say what was sent and whether it found an
-answer. It costs at most one request. Untested.}
+answer. When it was sent all of those sections and found nothing either,
+the skipped ones no longer make the answer partial. It costs at most one
+request. Untested.}
 
 \item{low_score}{For \code{rerank}, what happens when every candidate the model
 scored is below \code{rerank_min_score}. \code{"not_found"} (the default) makes no
@@ -471,6 +479,8 @@ report the premise false. \code{notes$premise_chunks} lists the chunks that
 reported it, whatever the merge decided. \code{ensemble} does the same with its
 members (\code{notes$premise_members}). \code{refine} carries the verdict in its
 draft, so a later excerpt can add to the correction or overturn it.
+With \code{refine_state = "ledger"} a contradiction is a finding of the ledger,
+and the last request, \code{refine.answer}, gives the verdict.
 \code{iterative}'s step reports it in a \code{false_premise} field of its reply,
 which is in the schema only when the premise is checked, and stops there.
 A merge or adjudication that failed returns the findings joined, which is

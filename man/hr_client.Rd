@@ -25,7 +25,10 @@ hr_client(
 \item{api}{\code{"responses"} (default), \code{"chat"}, or \code{"messages"} for
 Anthropic's Messages API (see the section below).}
 
-\item{api_key}{Optional key; resolved lazily at call time if omitted.}
+\item{api_key}{Optional key; resolved lazily at call time if omitted. An
+empty string is no key and is not replaced by the option or the
+environment variable: the run stops with a \code{gr_auth_error}, unless
+\code{headers} carries the credential.}
 
 \item{base_url}{API base, for proxies and compatible endpoints.}
 
@@ -35,7 +38,10 @@ Anthropic's Messages API (see the section below).}
 
 \item{timeout}{Per-request timeout in seconds.}
 
-\item{extra_body}{Named list merged into every request body. A reasoning
+\item{extra_body}{Named list merged into every request body: an object is
+merged field by field, the entries of an array (such as \code{tools}) are
+added after those the request already has, and any other value replaces
+the one there. A field given twice is refused. A reasoning
 effort set here (\code{list(reasoning = list(effort = "low"))}) is the client's
 default; the \code{effort} setting of \code{\link[=gr_read_spec]{gr_read_spec()}} replaces it for the
 calls it covers. Extra fields cannot replace or remove the selected

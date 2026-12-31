@@ -16,7 +16,14 @@
 #' make several runs of a task), each task an [ag_task()], and each run an
 #' [ag_run()] in the run folder the experiment gives it. A run counts as
 #' solved when it ends `"passed"`, as unscored (`NA`) when the task has no
-#' tests (`"submitted"`), and as not solved otherwise.
+#' tests (`"submitted"`), and as not solved otherwise. A run that Ctrl+C ended
+#' is no result: it stops the experiment with an error of class
+#' `ag_run_interrupted`, and the same call makes it again and goes on.
+#'
+#' All runs of a task start from one commit: the one its `ref` named when the
+#' experiment first ran it, kept in `start-commits.json` in the experiment's
+#' folder. A branch that moves later changes nothing. For the newer code, use a
+#' new folder.
 #'
 #' @param client The client every run uses, or a function `(arm, seed)`
 #'   that returns one, for arms that differ in model.
@@ -53,7 +60,9 @@
 #'   through bash); `"tests_failed"` (none of
 #'   those); `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`,
 #'   such as `"guard:repeat"`; `"verifier"` (the tests passed, and the
-#'   verifier that `verifier.kind` names turned the change down); `"denied"`;
+#'   verifier that `verifier.kind` names turned the change down);
+#'   `"ignored_files"` (the tests passed with a file the patch leaves out, under
+#'   `safety.ignored_files = "fail"`); `"denied"`;
 #'   `"stopped"`; `"model_error"`; `"oom"` (the test run ran out of memory);
 #'   `"secret"` (the output carried a credential and was withheld);
 #'   `"task_invalid"`; and `"other"`.
@@ -157,6 +166,7 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     once <- function(config, dir, work = task, args = sandbox_args) {
       res <- do.call(ag_run, c(list(work, cl, config, model = model, run_dir = dir,
                                     sandbox = sandbox), draw, args))
+      ag_run_not_cut(res)
       rec <- ag_runner_record(res, cl)
       if (length(config$values[["knowledge.sources"]])) looked <<- looked + ag_knowledge_calls(res)
       list(res = res, rec = rec)
@@ -181,14 +191,76 @@ ag_runner_build <- function(client, model = NULL, sandbox = NULL, sandbox_args =
     ag_swarm_check_tasks(arms, tasks)
     ag_notes_check_tasks(arms, tasks)
   }
+  attr(runner, "start_tasks") <- ag_pin_tasks
   runner
+}
+
+#' Refuse a run that Ctrl+C ended as a result: ag_run() returns it as any
+#' other, and it says nothing about the arm. hr_experiment() then notes what it
+#' spent, starts no other run, and makes this one again in the next call.
+#' @noRd
+ag_run_not_cut <- function(res) {
+  if (identical(res$stop_reason, "interrupt")) {
+    ag_abort("The run was interrupted. Make the same call again to go on.",
+             c("ag_run_interrupted", "hr_experiment_input_changed"))
+  }
+  invisible(res)
+}
+
+#' Tasks with `ref` as the commit it named when the experiment in `dir` first ran
+#' them, so that runs that are compared start from the same code. The commits are
+#' kept in the folder, for a later call. Where a repository was made again its
+#' commits are others: the task then starts from what `ref` names there, with a
+#' warning when the files are not the same. A task keeps its hash. With
+#' `keep = FALSE` it only says where the tasks would start: it writes nothing and
+#' does not warn.
+#' @noRd
+ag_pin_tasks <- function(tasks, dir, keep = TRUE) {
+  f <- file.path(dir, "start-commits.json")
+  kept <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE) else list()
+  # The commit and its tree, or NULL for a `ref` the repository does not have:
+  # the run says so itself.
+  ask <- function(repo, ref) {
+    got <- tryCatch(ag_git(c("-C", repo, "rev-parse", paste0(ref, c("^{commit}", "^{tree}")))),
+                    error = function(e) NULL)
+    if (length(got) == 2L) list(ref = ref, commit = got[1], tree = got[2])
+  }
+  now <- list()
+  new <- FALSE
+  for (n in names(tasks)) {
+    t <- tasks[[n]]
+    if (!inherits(t, "ag_task") || !ag_is_string(t$repo) || !ag_is_string(t$ref)) next
+    if (grepl("^[0-9a-f]{40}$", t$ref)) next
+    had <- kept[[n]]
+    if (identical(had$ref, t$ref) && !is.null(ask(t$repo, had$commit))) {
+      tasks[[n]]$ref <- had$commit
+      next
+    }
+    # Tasks on one branch start together.
+    key <- paste(t$repo, t$ref)
+    if (is.null(now[[key]])) now[[key]] <- ask(t$repo, t$ref)
+    if (is.null(now[[key]])) next
+    tasks[[n]]$ref <- now[[key]]$commit
+    if (!identical(had$ref, t$ref)) {
+      kept[[n]] <- now[[key]]
+      new <- TRUE
+    } else if (keep && !identical(had$tree, now[[key]]$tree)) {
+      warning(structure(class = c("ag_start_changed", "warning", "condition"), list(
+        message = sprintf(paste("Task '%s' starts from other code than its earlier runs in '%s': commit %s is",
+                                "not in its repository, where '%s' is now %s."), n, dir,
+                          substr(had$commit, 1L, 12L), t$ref, substr(now[[key]]$commit, 1L, 12L)),
+        call = NULL)))
+    }
+  }
+  if (new && keep) ag_write_json(kept, f)
+  tasks
 }
 
 #' The record of one agent run, as [hr_experiment()] writes it.
 #' @noRd
 ag_runner_record <- function(res, cl) {
   m <- res$metrics %ag||% list()
-  cap <- if (identical(res$status, "budget")) as.character(res$stop_reason %ag||% NA) else NA
+  cap <- if (identical(res$status, "budget")) ag_cap_hit(res$stop_reason) else NA
   rec <- c(list(correct = switch(res$status, passed = TRUE, submitted = NA, FALSE),
          status = res$status, stop_reason = res$stop_reason %ag||% NA,
          # NA, a cost that is not known, is passed on as it is.
@@ -327,10 +399,32 @@ ag_task_set_write <- function(set, dir) {
                                                "gr_bad_setting")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   path <- file.path(dir, sprintf("%s-%s.json", set$name, set$version))
-  txt <- jsonlite::toJSON(unclass(set), auto_unbox = TRUE, pretty = TRUE, null = "null",
+  txt <- jsonlite::toJSON(ag_marked(unclass(set)), auto_unbox = TRUE, pretty = TRUE, null = "null",
                           digits = NA)
   writeLines(ag_json_ascii(txt), path, useBytes = TRUE)
   path
+}
+
+#' `x` with the UTF-8 text and names in it marked as such, at any depth. Text
+#' with no mark is written to JSON by the session's encoding: in a C locale
+#' each byte that is not ASCII would become a code such as <c3>.
+#' @noRd
+ag_marked <- function(x) {
+  mark <- function(s) {
+    bare <- !is.na(s) & Encoding(s) == "unknown" & validUTF8(s)
+    if (any(bare)) Encoding(s[bare]) <- "UTF-8"
+    s
+  }
+  # An environment, such as a trace, or a function stays as it is.
+  if (is.environment(x) || is.function(x)) return(x)
+  if (is.character(x)) x <- mark(x)
+  if (is.list(x)) {
+    at <- attributes(x)
+    x <- lapply(unclass(x), ag_marked)
+    attributes(x) <- at
+  }
+  if (!is.null(names(x))) names(x) <- mark(names(x))
+  x
 }
 
 #' JSON text as plain ASCII: every other character, and the second hyphen of
@@ -448,6 +542,21 @@ ag_reference_config <- function(...) {
   cfg
 }
 
+#' `x` with the strings and names in it that are marked Latin-1 as UTF-8, at
+#' any depth. All others stay as they are, bytes with no mark included.
+#' @noRd
+ag_latin1_to_utf8 <- function(x) {
+  convert <- function(s) {
+    at <- which(Encoding(s) == "latin1")
+    if (length(at)) s[at] <- enc2utf8(s[at])
+    s
+  }
+  if (is.character(x)) x <- convert(x)
+  if (is.list(x)) x[] <- lapply(x, ag_latin1_to_utf8)
+  if (!is.null(names(x)) && (is.list(x) || is.character(x))) names(x) <- convert(names(x))
+  x
+}
+
 #' Check one task specification and return it in a fixed form, so the same
 #' content always hashes the same.
 #' @noRd
@@ -456,6 +565,12 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort("Give task specifications to ag_task_set(), not ag_task()s.", "gr_bad_setting")
   }
   if (!is.list(s)) ag_abort("Each task specification must be a list.", "gr_bad_setting")
+  twice <- unique(names(s)[duplicated(names(s))])
+  if (length(twice)) {
+    ag_abort(sprintf("A task specification gives %s more than once.", paste(twice, collapse = ", ")),
+             "gr_bad_setting")
+  }
+  s <- ag_latin1_to_utf8(s)
   if (!ag_is_string(s$id) || !grepl("^[A-Za-z0-9_.-]+$", s$id)) {
     ag_abort("Each task needs an `id` of letters, digits, '.', '_' and '-'.", "gr_bad_setting")
   }
@@ -465,8 +580,8 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
     ag_abort(sprintf("Task '%s' needs either `files` or `repo = TRUE`.", s$id), "gr_bad_setting")
   }
   # A task set is JSON, which holds only UTF-8 text: a file in another
-  # encoding (a Latin-1 test fixture, say) would be written as bytes no
-  # reader accepts.
+  # encoding (a Latin-1 test fixture, say), read with no mark that says so,
+  # would be written as bytes no reader accepts.
   strs <- unlist(s, use.names = FALSE)
   strs <- strs[is.character(strs)]
   if (length(strs) && !all(validUTF8(strs[!is.na(strs)]))) {
@@ -489,7 +604,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
                        paste0("'", bad, "'", collapse = ", ")), "gr_bad_setting")
     }
     v <- lapply(v, function(x) paste(x, collapse = "\n"))
-    v[order(audit_sort_key(enc2utf8(names(v))), method = "radix")]
+    v[order(audit_sort_key(ag_enc2utf8(names(v))), method = "radix")]
   }
   # Ordered by bytes, as every other part of a specification is, so the
   # set's version does not depend on the locale.
@@ -516,7 +631,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
   protected <- if (length(s$protected)) {
     p <- as.character(unlist(s$protected))
     if (isTRUE(protected_as_given)) p else {
-      p[order(audit_sort_key(enc2utf8(p)), method = "radix")]
+      p[order(audit_sort_key(ag_enc2utf8(p)), method = "radix")]
     }
   }
   out <- list(id = s$id, prompt = s$prompt,
@@ -537,7 +652,7 @@ ag_task_spec_check <- function(s, protected_as_given = FALSE) {
 #' @noRd
 ag_json_form <- function(x) {
   if (is.null(x)) return(NULL)
-  txt <- jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA)
+  txt <- jsonlite::toJSON(ag_marked(x), auto_unbox = TRUE, null = "null", digits = NA)
   jsonlite::fromJSON(txt, simplifyVector = FALSE)
 }
 

@@ -21,7 +21,8 @@
 #' Register a document extractor
 #'
 #' @param name Short name for the extractor.
-#' @param extensions Character vector of file extensions it claims.
+#' @param extensions Character vector of file extensions it claims, in either
+#'   case, with or without the leading dot.
 #' @param fn Function of `(path, opts)` returning a data frame with columns
 #'   `text`, and optionally `page`, `section`, `kind`. `fn` can list the pages
 #'   it could not turn into text in `attr(result, "gr_unread_pages")`;
@@ -42,7 +43,9 @@
 #' subset(gr_extractors(), name == "tsv")
 gr_register_extractor <- function(name, extensions, fn, description = "") {
   if (!is.function(fn)) gr_abort("`fn` must be a function of (path, opts).")
-  registry_set("extractors", name, list(name = name, extensions = tolower(extensions),
+  # Files are looked up by tools::file_ext(), which gives no dot.
+  extensions <- sub("^\\.", "", tolower(trimws(extensions)))
+  registry_set("extractors", name, list(name = name, extensions = extensions,
                                         fn = fn, description = description,
                                         registered = registration_stamp()), state = gr_state)
 }
@@ -82,7 +85,9 @@ gr_extractors <- function() {
 #' Find the extractor that claims an extension.
 #'
 #' LAST registration wins, matching [hr_register_model()]'s "registered entries
-#' take precedence" rule. Scanning forwards let the built-ins keep every
+#' take precedence" rule. It is told by the number each registration is
+#' stored with (registration_stamp()), since a name registered again keeps its
+#' old place in the registry. Scanning forwards let the built-ins keep every
 #' extension forever: `gr_register_extractor("my_pdf", "pdf", ...)` appeared to
 #' succeed, showed up in `gr_extractors()`, and was then never called, because
 #' the built-in `pdf` entry was reached first. An override that silently does
@@ -90,8 +95,11 @@ gr_extractors <- function() {
 #' @noRd
 extractor_for <- function(ext) {
   reg <- registry_get("extractor")
-  for (e in rev(reg)) if (tolower(ext) %in% e$extensions) return(e)
-  NULL
+  claims <- Filter(function(e) tolower(ext) %in% e$extensions, reg)
+  if (!length(claims)) return(NULL)
+  when <- vapply(claims, function(e) as_num1(e$registered, 0), numeric(1))
+  # The last of those with the highest number, for entries that have none.
+  claims[[max(which(when == max(when)))]]
 }
 
 #' Normalise any extractor return value into the canonical block frame.
@@ -163,7 +171,10 @@ read_text_snapshot <- function(path) {
     # Only a zero after decoding is a NUL. Keep the decoded result raw
     # until this check because R strings cannot contain a NUL.
     check_wide_text_end(bytes, from)
-    decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = "\ufffd", toRaw = TRUE)[[1L]]
+    # U+FFFD as bytes with no mark: in a C locale iconv() writes a marked one
+    # as "<U+FFFD>".
+    decoded <- iconv(list(bytes), from = from, to = "UTF-8", sub = rawToChar(as.raw(c(0xef, 0xbf, 0xbd))),
+                     toRaw = TRUE)[[1L]]
     if (!is.null(decoded)) bytes <- decoded
   }
   list(bytes = bytes, head = head, from = from)
@@ -284,18 +295,29 @@ charset_known <- function(x) {
 #'
 #' A byte-order mark first. Then UTF-8 when the bytes are valid UTF-8: text in
 #' any other encoding almost never is, and a page saved as UTF-8 under an old
-#' declaration is read right. Then the charset the server declared (`declared`,
+#' declaration is read right. A page that says it is UTF-8 and names no other
+#' charset, but holds a byte that is not, is UTF-8 all the same (`mend`: see
+#' mend_utf8()): one stray byte sent the whole page to Windows-1252, and every
+#' accented letter on it came out as two characters. Then the charset the server declared (`declared`,
 #' from the Content-Type), then the page's own `<meta>` or XML declaration,
 #' then UTF-16 told by its zero bytes, and failing all of those Windows-1252,
 #' which is what a browser assumes. Left to itself, libxml2 read every page as
 #' UTF-8 whatever it declared, so a Windows-1252 page lost every accented
 #' letter, micro sign, dash and curly quote to U+FFFD.
+#'
+#' A page's own declaration of UTF-16 or UTF-32 is not believed when the page
+#' holds no zero byte: one that can be read as ASCII shows that it is neither.
+#' Such a page is taken for UTF-8, as a browser takes it. A server's
+#' declaration stands, since a UTF-16 page in Chinese can hold no zero byte.
 #' @noRd
 html_encoding <- function(bytes, declared = NULL) {
   head <- bytes[seq_len(min(length(bytes), 8192L))]
   bom <- byte_order_mark(head)
-  if (!is.null(bom)) return(bom)
   zero <- any(bytes == as.raw(0))
+  if (!is.null(bom)) {
+    if (identical(bom$enc, "UTF-8") && !zero && !validUTF8(rawToChar(bytes))) bom$mend <- TRUE
+    return(bom)
+  }
   if (!zero && validUTF8(rawToChar(bytes))) return(list(enc = "UTF-8", n = 0L))
   txt <- rawToChar(head[head != as.raw(0)])
   own <- function(pattern) {
@@ -304,16 +326,37 @@ html_encoding <- function(bytes, declared = NULL) {
   }
   meta <- own("<meta[^>]*charset[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
   xml <- own("<\\?xml[^>]*encoding[[:space:]]*=[[:space:]]*[\"']?[A-Za-z0-9._:-]+")
+  says_utf8 <- FALSE
+  wide <- "^(utf-?(16|32)|ucs-?[24]|unicode|iso-10646)"
+  if (!zero) {
+    if (!is.null(meta) && grepl(wide, meta, ignore.case = TRUE)) meta <- "utf-8"
+    if (!is.null(xml) && grepl(wide, xml, ignore.case = TRUE)) xml <- "utf-8"
+  }
   for (cs in c(declared, meta, xml)) {
     cs <- charset_known(cs)
-    # A page that says UTF-8 and is not is read as a browser falls back.
+    if (identical(cs, "utf-8")) says_utf8 <- TRUE
     if (!is.null(cs) && !cs %in% .gr_utf8_names) return(list(enc = cs, n = 0L))
   }
   if (zero) {
     u <- utf16_by_zeros(head)
     if (!is.null(u)) return(list(enc = u, n = 0L))
   }
+  if (says_utf8 && !zero) return(list(enc = "UTF-8", n = 0L, mend = TRUE))
   list(enc = "windows-1252", n = 0L)
+}
+
+#' The bytes of a page that is UTF-8 but for some of them, as valid UTF-8.
+#'
+#' Read piece by piece, as a text file is read line by line: a piece that is
+#' valid stays, and one that is not is read as Windows-1252 (to_utf8()). So a
+#' page that says UTF-8 and is Windows-1252 throughout is read right too. A
+#' piece ends at a tag as well as at a line's end, since a page may be written
+#' on one line.
+#' @noRd
+mend_utf8 <- function(bytes) {
+  piece <- cumsum(bytes %in% charToRaw("<\n"))
+  text <- vapply(split(bytes, piece), rawToChar, character(1), USE.NAMES = FALSE)
+  charToRaw(paste(to_utf8(text), collapse = ""))
 }
 
 #' A setting an extractor reads: an entry of the spec, or of its
@@ -415,6 +458,23 @@ tab_table_blocks <- function(lines, indent = FALSE) {
 #' @noRd
 .gr_script_marks <- c(sup_open = "\uf8f0", sup_close = "\uf8f1",
                       sub_open = "\uf8f2", sub_close = "\uf8f3")
+
+#' The mark put where a number written as a fraction, a script or a formula
+#' starts or ends, while a paragraph is put together. A number on the other
+#' side of it is another number. Private use, as the script marks are.
+#' @noRd
+.gr_number_edge <- "\uf8f4"
+
+#' Takes out the marks of `.gr_number_edge`, leaving a space where one stands
+#' between two numbers: "2" and the fraction 1/2 is "2 1/2", not "21/2", and
+#' 1/2 and "3 mg" is "1/2 3 mg", not "1/23 mg". Done on the joined text, so it
+#' does not matter what wraps the fraction or which side of it the number is.
+#' @noRd
+keep_numbers_apart <- function(s) {
+  if (!grepl(.gr_number_edge, s, fixed = TRUE)) return(s)
+  s <- gsub(paste0("(?<=[0-9])", .gr_number_edge, "+(?=\\.?[0-9])"), " ", s, perl = TRUE)
+  gsub(.gr_number_edge, "", s, fixed = TRUE)
+}
 
 #' Superscripts and subscripts as text that still says what they are.
 #'
@@ -573,6 +633,7 @@ extract_html <- function(path, opts) {
   if (!length(bytes)) return(as_blocks(data.frame(text = character(0))))
   enc <- html_encoding(bytes, attr(path, "gr_charset", exact = TRUE))
   if (enc$n) bytes <- bytes[-seq_len(enc$n)]
+  if (isTRUE(enc$mend)) bytes <- mend_utf8(bytes)
   mode <- as_chr1(opts[["hidden_text", exact = TRUE]], "off")
   # Some libxml2 builds replace a form-feed reference with a non-space.
   # CSS treats form feeds as line feeds. Keep the substitution inside
@@ -599,9 +660,10 @@ extract_html <- function(path, opts) {
   }
   if (is.null(doc)) doc <- xml2::read_html(bytes)
   # Not content: code, styling, page chrome by the package's long-standing
-  # choice, what shows only without scripts, and the choices of a drop-down.
+  # choice, what shows only without scripts, the choices of a drop-down, and the
+  # reading set over a word (<rt>), which would be joined to the word.
   xml2::xml_remove(xml2::xml_find_all(doc, paste0(
-    "//script|//style|//nav|//footer|//noscript|//template|//svg|//select")))
+    "//script|//style|//nav|//footer|//noscript|//template|//svg|//select|//rt|//rp")))
   hidden <- if (!identical(mode, "off")) html_hidden_nodes(doc, mode)
   out <- as_blocks(html_blocks(doc, scripts = extract_opt(opts, "scripts", c("mark", "plain"))))
   if (!is.null(hidden)) attr(out, "gr_hidden") <- hidden
@@ -659,11 +721,11 @@ html_blocks <- function(doc, scripts = "mark") {
     in_script <<- FALSE
   }
   is_math <- function(nm) identical(nm, "math") || endsWith(nm, ":math")
-  # Never run on to a number before it: "2" and the formula 1/2 are "2 1/2".
+  # Never run on to a number before or after it: "2" and the formula 1/2 are
+  # "2 1/2". squish() takes the marks out.
   add_math <- function(run, node) {
     s <- mathml_text(node)
-    if (grepl("^[0-9]", s) && grepl("[0-9]$", run$last())) s <- paste0(" ", s)
-    run$add(s)
+    if (nzchar(s)) run$add(paste0(.gr_number_edge, s, .gr_number_edge))
   }
   # Looked up once: xml_find_all() otherwise collects the namespaces by walking
   # the whole page on every call, once per table row.
@@ -690,6 +752,7 @@ html_blocks <- function(doc, scripts = "mark") {
     kind[n] <<- k
   }
   squish <- function(s) {
+    s <- keep_numbers_apart(s)
     s <- gsub(" *\n *", "\n", gsub(" {2,}", " ", s, perl = TRUE), perl = TRUE)
     trimws(s)
   }
@@ -932,13 +995,36 @@ mathml_text <- function(node) {
     if (!nzchar(s) || grepl("^[\\p{L}\\p{N}.]+$", s, perl = TRUE) || grepl("^\\([^()]*\\)$", s)) s
     else paste0("(", s, ")")
   }
+  # A number and a name under the bar are a product: "1/2n" reads as (1/2)n.
+  under <- function(s) {
+    s <- wrap(s)
+    if (grepl(.gr_math_product, s)) paste0("(", s, ")") else s
+  }
   script <- function(mark, s) {
     s <- trimws(s)
     # A signed number needs no brackets: "10^-5".
     if (!nzchar(s)) "" else paste0(mark, if (grepl("^[-+\u2212][0-9]+$", s, perl = TRUE)) s else wrap(s))
   }
+  # What a script stands on: a fraction in brackets, so 2/3 cubed is
+  # "(2/3)^3". Of several parts in a row it stands on the last.
+  base <- function(x) {
+    k <- xml2::xml_children(x)
+    n <- length(k)
+    if (name(x) == "mfrac") return(wrap(rd(x)))
+    if (!n || !name(x) %in% c("mrow", "mstyle", "mpadded")) return(rd(x))
+    last <- base(k[[n]])
+    rest <- row(k[-n])
+    paste0(rest, if (grepl("[0-9]$", rest) && grepl("^[0-9.]", last)) " ", last)
+  }
   below <- function(base, s) {
     if (grepl("[0-9]$", base)) script("_", s) else gsub(" ", "", s, fixed = TRUE)
+  }
+  # A subscript and what it stands on. After a bracket put on here it needs
+  # its mark: "(2/3)_1".
+  based <- function(k, s) {
+    if (!length(k)) return(below("", s))
+    b <- base(k[[1L]])
+    paste0(b, if (identical(b, rd(k[[1L]]))) below(b, s) else script("_", s))
   }
   name <- function(x) sub("^.*:", "", tolower(xml2::xml_name(x)))
   row <- function(kids) {
@@ -958,12 +1044,13 @@ mathml_text <- function(node) {
     switch(nm,
       annotation = , `annotation-xml` = , mphantom = , mprescripts = , none = "",
       mspace = " ",
-      mfrac = paste0(wrap(part(1L)), "/", wrap(part(2L))),
-      msup = , mover = paste0(part(1L), if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
+      mfrac = paste0(wrap(part(1L)), "/", under(part(2L))),
+      msup = , mover = paste0(if (nm == "msup" && length(k)) base(k[[1L]]) else part(1L),
+        if (nm == "msup" || grepl("[\\p{L}\\p{N}]", part(2L), perl = TRUE))
         script("^", part(2L)) else part(2L)),
-      msub = { b <- part(1L); paste0(b, below(b, part(2L))) },
+      msub = based(k, part(2L)),
       munder = paste0(part(1L), script("_", part(2L))),
-      msubsup = { b <- part(1L); paste0(b, below(b, part(2L)), script("^", part(3L))) },
+      msubsup = paste0(based(k, part(2L)), script("^", part(3L))),
       munderover = paste0(part(1L), script("_", part(2L)), script("^", part(3L)), " "),
       msqrt = paste0("sqrt(", row(k), ")"),
       mroot = paste0("root(", part(2L), ", ", part(1L), ")"),
@@ -1098,7 +1185,6 @@ text_pieces <- function() {
       buf[len] <<- s
       invisible(NULL)
     },
-    last = function() if (len) buf[len] else "",
     take = function(collapse = "") {
       if (!len) return("")
       s <- paste(buf[seq_len(len)], collapse = collapse)
@@ -1358,9 +1444,21 @@ extract_docx <- function(path, opts) {
   # The old code never removed its unzip directory; temp files leaked for the
   # life of the session.
   on.exit(unlink(dir, recursive = TRUE, force = TRUE, expand = FALSE), add = TRUE)
-  ocr_media <- !identical(as_chr1(opts$ocr %||% "auto"), "never") &&
-    requireNamespace("tesseract", quietly = TRUE)
+  want_ocr <- !identical(as_chr1(opts$ocr %||% "auto"), "never")
+  ocr_media <- want_ocr && requireNamespace("tesseract", quietly = TRUE)
   docx_unzip(path, dir, media = ocr_media)
+  if (want_ocr && !ocr_media) {
+    listing <- tryCatch(utils::unzip(path, list = TRUE), error = function(e) NULL)
+    n_img <- sum(docx_image_parts(listing$Name))
+    if (n_img) {
+      gr_warn(sprintf(paste0("%d image%s in '%s' %s not read: reading text in images needs ",
+                             "'tesseract', which is not installed. Any text in %s is missing from ",
+                             "the document."),
+                      n_img, if (n_img == 1L) "" else "s", basename(path),
+                      if (n_img == 1L) "was" else "were", if (n_img == 1L) "it" else "them"),
+              class = "gr_ocr_unavailable")
+    }
+  }
 
   doc_xml <- file.path(dir, "word", "document.xml")
   blocks <- data.frame(text = character(0), section = character(0), kind = character(0),
@@ -1379,7 +1477,7 @@ extract_docx <- function(path, opts) {
 
   media <- file.path(dir, "word", "media")
   if (ocr_media && dir.exists(media)) {
-    imgs <- list.files(media, full.names = TRUE,
+    imgs <- doc_list_files(media, full.names = TRUE,
                        pattern = "\\.(png|jpe?g|tiff?|bmp)$", ignore.case = TRUE)
     if (length(imgs)) {
       gr_msg(sprintf("OCR-ing %d embedded image(s) in DOCX.", length(imgs)))
@@ -1407,6 +1505,12 @@ ocr_images <- function(imgs, eng, ocr = function(f, eng) tesseract::ocr(f, engin
             class = "gr_ocr_failed")
     ""
   }), character(1), USE.NAMES = FALSE)
+}
+
+#' Which names in a Word file's listing are images OCR can read, each once.
+#' @noRd
+docx_image_parts <- function(name) {
+  grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) & !duplicated(name)
 }
 
 #' Unpack the parts of a Word file that are read: the text, styles, footnotes
@@ -1439,8 +1543,7 @@ docx_unzip <- function(path, dir, media = FALSE, max_bytes = .gr_max_docx_bytes)
   }
   take <- unique(name[text])
   if (media) {
-    img <- which(grepl("^word/media/[^/]+\\.(png|jpe?g|tiff?|bmp)$", name, ignore.case = TRUE) &
-                   !duplicated(name))
+    img <- which(docx_image_parts(name))
     fits <- cumsum(size[img]) <= max_bytes
     if (!all(fits)) {
       gr_warn(sprintf(paste0("%d of %d images in '%s' are not OCR-ed: together they unpack to more ",

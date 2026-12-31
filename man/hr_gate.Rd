@@ -58,9 +58,11 @@ An object of class \code{hr_gate}: a list with \code{verdict} (\code{"pass"} or
 \code{interval} (\code{"t"}, \code{"t, widened"} or \code{"exact"}), \code{tasks}, \code{clusters}, \code{margin}, \code{cost}
 (mean cost per run of each arm, over the runs that say what they cost;
 \code{NA} for an arm with none), \code{spent_usd} (the sum over the same runs),
-\code{budget_checked} (whether every run said what it cost, so the spend
-could be held against the proposal's \code{max_usd}), \code{spend_unknown} (how
-many did not), \code{registration_checked} (whether every
+\code{spent_usd_all} (only when the experiment has other arms: the sum over
+all of them, which is held against the proposal's \code{max_usd}),
+\code{budget_checked} (whether every run, other arms' included, said what it
+cost, so the spend could be held against \code{max_usd}), \code{spend_unknown} (how
+many of the two arms' runs did not), \code{registration_checked} (whether every
 run carried a start time that could be compared with the proposal's),
 \code{runs_unstamped}, \code{heldout_checked} (\code{FALSE} when the proposal lists no
 \code{search_tasks}, so nothing shows the tasks are new to the change),

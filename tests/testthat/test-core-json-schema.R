@@ -156,3 +156,11 @@ test_that("a lone surrogate in a value that breaks the schema is a problem, not 
   expect_match(s$table$error, "$.decision", fixed = TRUE)
   expect_false(grepl("multibyte", s$table$error))
 })
+
+test_that("a JSON reply in a code fence is read whatever the case of its label", {
+  for (label in c("", "json", "JSON", "Json")) {
+    got <- harnessr:::json_reply(paste0("```", label, "\n{\"a\":1}\n```"))
+    expect_true(got$ok, info = label)
+    expect_equal(got$value$a, 1, info = label)
+  }
+})

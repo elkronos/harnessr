@@ -69,10 +69,11 @@
 #'       `tests_unrun`, `compactions`, `cache_rewrites`, `tokens_rewritten`
 #'       and `repeat_views` (views of the same lines of a file no call had
 #'       changed since; a shell command may change any file, so one resets
-#'       the count), `gate_runs` (test runs the harness made itself and
-#'       recorded: the baseline, each round of the test gate and the hidden
-#'       tests; these decide the result and are in neither `test_runs` nor
-#'       `tool_calls`), `gate_s` (their seconds; `NA` when the trace did
+#'       the count, as does an edit whose request is not on the trace; a
+#'       view whose request is not there is not counted), `gate_runs`
+#'       (test runs the harness made itself and recorded: the baseline,
+#'       each round of the test gate and the hidden tests; these decide
+#'       the result and are in neither `test_runs` nor `tool_calls`), `gate_s` (their seconds; `NA` when the trace did
 #'       not time them, and then that time is in none of the columns
 #'       above) and `trace_read` (`FALSE` when `trace.json` is missing or
 #'       a trace file could not be read; the counts read from the trace
@@ -115,7 +116,7 @@ ag_diagnose <- function(path) {
   if (!ag_is_string(path) || !dir.exists(path)) {
     ag_abort("`path` must be a run folder or a folder of runs.", "gr_bad_setting")
   }
-  found <- list.files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
+  found <- ag_list_files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
   dirs <- audit_sort(unique(dirname(found)))
   parts <- lapply(dirs, ag_diag_run)
   runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
@@ -216,7 +217,8 @@ print.ag_diagnosis <- function(x, ...) {
   r <- x$runs
   cat(sprintf("<ag_diagnosis> %d run(s), %d issue(s)\n", nrow(r), nrow(x$issues)))
   if (nrow(r)) {
-    st <- table(r$status)
+    # A run with no readable result has no status; it is counted all the same.
+    st <- table(ifelse(is.na(r$status), "no result", r$status))
     cat(sprintf("  status: %s\n", paste(sprintf("%s %d", names(st), as.integer(st)),
                                         collapse = ", ")))
   }
@@ -266,7 +268,7 @@ ag_diag_line <- function(text) {
 #' give). Named by segment: "0" is the first, "<k>" is resume k.
 #' @noRd
 ag_diag_trace_files <- function(dir) {
-  more <- list.files(dir, pattern = "^trace-resume-[0-9]+\\.json$")
+  more <- ag_list_files(dir, pattern = "^trace-resume-[0-9]+\\.json$")
   k <- suppressWarnings(as.numeric(sub("^trace-resume-([0-9]+)\\.json$", "\\1", more)))
   keep <- order(k, more)
   files <- c(file.path(dir, "trace.json"), file.path(dir, more[keep]))
@@ -308,7 +310,8 @@ ag_diag_unrun <- function(obs) {
 #' Which steps are the run's own model requests, the ones its prompt cache
 #' is followed through: those labelled `"agent.step.<n>"` when the trace has
 #' any, and otherwise every request but a summariser's (`"context.summary"`
-#' or `"<label>.summarise"`), the rule hr_context_replay() uses.
+#' or `"<label>.summarise"`) or the ones that ask for ledger entries
+#' (`"<label>.ledger_propose"`), the rule hr_context_replay() uses.
 #' @noRd
 ag_diag_own_requests <- function(steps) {
   model <- vapply(steps, function(s) !identical(s$kind %ag||% "model", "local"), logical(1))
@@ -318,14 +321,15 @@ ag_diag_own_requests <- function(steps) {
   }, character(1))
   agent <- model & startsWith(label, "agent.step.")
   if (any(agent)) return(agent)
-  model & label != "context.summary" & !endsWith(label, ".summarise")
+  model & label != "context.summary" & !endsWith(label, ".summarise") & !endsWith(label, ".ledger_propose")
 }
 
 #' Read one run folder: its row of `runs` and its rows of `issues`.
 #' @noRd
 ag_diag_run <- function(dir) {
   res <- tryCatch(jsonlite::read_json(file.path(dir, "result.json")), error = function(e) list())
-  if (!is.list(res)) res <- list()
+  # A result from before a resume that did not finish says nothing of the run.
+  if (!is.list(res) || ag_result_old(dir, res)) res <- list()
   trace <- ag_diag_trace(dir)
   steps <- trace$steps
   # A field of result.json as one string: NA when it is missing, empty or
@@ -451,16 +455,23 @@ ag_diag_run <- function(dir) {
         add(s$step, name, "tool_error", status, obs)
       }
       # Repeat views: the same lines of a file no call has changed since.
-      # A shell command may change anything, so it forgets every view.
+      # A shell command may change anything, so it forgets every view, unless a
+      # rule kept it from running, and so does an edit whose request is not on
+      # the trace: its file is not known. An edit that failed changed nothing.
+      # A view whose request is not on the trace names no file, so it repeats
+      # none. A path is compared with its "./" steps dropped.
+      p <- ag_policy_rel_path(args$path, list())
+      if (!ag_is_string(p)) p <- ""
       if (identical(name, "view") && identical(status, "ok")) {
-        key <- paste(args$path %ag||% "", args$start %ag||% "", args$end %ag||% "", sep = "|")
+        if (is.null(cl)) next
+        key <- paste(p, args$start %ag||% "", args$end %ag||% "", sep = "|")
         if (isTRUE(views[[key]])) n_views <- n_views + 1L
         views[[key]] <- TRUE
-      } else if (name %in% c("edit", "create")) {
-        p <- as.character(args$path %ag||% "")
-        if (length(views)) views <- views[!startsWith(names(views), paste0(p, "|"))]
       } else if (identical(name, "bash")) {
-        views <- list()
+        if (!(identical(status, "denied") && startsWith(obs, "Denied by the policy"))) views <- list()
+      } else if (name %in% c("edit", "create") && identical(status, "ok")) {
+        if (is.null(cl)) views <- list()
+        else if (length(views)) views <- views[!startsWith(names(views), paste0(p, "|"))]
       }
     }
   }
@@ -537,10 +548,10 @@ ag_diag_findings <- function(runs, issues) {
     } else sprintf(paste0("%s tokens were written to the prompt cache again after %d ",
                                  "lost cache(s), %d of them just after a compaction; normal ",
                                  "cache writes were %s."),
-                          format(sum(runs$tokens_rewritten), big.mark = ","),
+                          format(sum(runs$tokens_rewritten), big.mark = ",", decimal.mark = "."),
                           sum(runs$cache_rewrites), sum(after),
                           format(max(0, sum(runs$tokens_cache_write) - sum(runs$tokens_rewritten)),
-                                 big.mark = ",")))
+                                 big.mark = ",", decimal.mark = ".")))
   }
   if (sum(runs$repeat_views)) {
     out <- c(out, sprintf("%d view(s) repeated the same lines of a file no call had changed.",
@@ -565,7 +576,7 @@ ag_diag_findings <- function(runs, issues) {
     out <- c(out, paste0(
       sprintf(paste0("Of %s second(s) in all, %.0f%% went waiting on the model, %.0f%% on ",
                      "tools (%.0f%% on test runs the model asked for)"),
-              format(round(total), big.mark = ","), share(timed$model_s), share(timed$tool_s),
+              format(round(total), big.mark = ",", decimal.mark = "."), share(timed$model_s), share(timed$tool_s),
               share(timed$test_s)),
       if (sum(timed$gate_runs) > untimed) {
         sprintf(", %.0f%% on the harness's own test runs", share(timed$gate_s))

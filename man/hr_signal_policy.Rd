@@ -57,8 +57,9 @@ signal is advisory: \code{gated} is \code{FALSE}, the action is not taken, the i
 is routed by \code{on_fail}, and \code{reason} says which condition failed. If the
 signal does gate, the action is taken for a value whose mapped probability
 is at or above the gate's threshold, and a value below it is routed by
-\code{on_fail}. No reader calls this yet, so nothing in the package gates on a
-signal.
+\code{on_fail}. So is a value outside 0 to 1 when the record was made with
+\code{method = "none"}, which takes the value itself as the probability. No
+reader calls this yet, so nothing in the package gates on a signal.
 }
 \examples{
 pol <- hr_signal_policy("gr.iterative.can_answer", "stop")

@@ -27,9 +27,13 @@ hr_experiment(
 }
 \arguments{
 \item{arms}{A named list of arm configurations, each passed to \code{runner}
-as it is: an \code{\link[=hr_config]{hr_config()}} (hashed with \code{\link[=hr_config_hash]{hr_config_hash()}}), an
-\code{\link[=hr_arm]{hr_arm()}} (by its own \code{hash}) or any other value (hashed with its
-content).}
+as it is: an \code{\link[=hr_config]{hr_config()}} (hashed with \code{\link[=hr_config_hash]{hr_config_hash()}}, and with the
+code of any tool its \code{tools.extra} names and the texts of a prompt set of
+your own), an \code{\link[=hr_arm]{hr_arm()}} (by its own \code{hash}) or any other value (hashed
+with its content). Names that differ only in case are refused, for arms
+and for tasks, since macOS and Windows would give them one run folder; an
+experiment that already has both warns instead (class
+\code{hr_experiment_case}).}
 
 \item{tasks}{A list of tasks, each passed to \code{runner} as it is. Their ids
 are the list's names or each task's \code{id}; a task's \code{cluster}, when it
@@ -40,7 +44,9 @@ results join a task's tags with one; in a folder that already has an
 experiment it warns instead (class \code{hr_experiment_tags}).}
 
 \item{runner}{A function \verb{(arm, task, seed, run_dir)} that does one run
-and returns a list with at least \code{correct}.}
+and returns a list with at least \code{correct}. Each single value in it
+becomes a column by its name; one without a name is left out, with a
+warning (class \code{hr_experiment_unnamed}).}
 
 \item{dir}{The experiment's folder, created when missing.}
 
@@ -53,8 +59,10 @@ several seeds measure.}
 \item{max_usd}{The budget for the whole experiment in US dollars, or
 \code{NULL} for none.}
 
-\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}. It may
-change on a restart, for the runs made from then on: earlier runs of
+\item{run_usd}{The most one run may cost in US dollars, or \code{NULL}. Give
+several, named by task id with one for every task, when the runs of some
+tasks may cost more than those of others: each run is then held at the
+figure of its task. It may change on a restart, for the runs made from then on: earlier runs of
 unknown cost keep the figure they were made under; see above.}
 
 \item{workers}{Runs at a time, 1 to 4.}
@@ -92,7 +100,9 @@ does not always meet the same arm first.}
 \item{contrasts}{An \code{\link[=hr_contrast]{hr_contrast()}} or a list of them: the comparisons the
 study is run for. They are written to \code{experiment.json} with the time,
 and \code{\link[=hr_experiment_report]{hr_experiment_report()}} says which comparisons were registered, and
-which only after results existed. A registered margin does not change.}
+which only after results existed. A registered contrast does not change:
+another \code{margin}, \code{confirmatory} or \code{cost_test} for it is refused, with
+class \code{hr_experiment_changed}.}
 
 \item{x}{An \code{hr_experiment}.}
 
@@ -130,7 +140,8 @@ lists the runs not started. The runs themselves are held to their own
 caps by the runner.
 
 \strong{A run that does not say what it cost.} A run whose \code{spent_usd} is \code{NA}
-or negative (an unpriced model, say) has an unknown cost. It is written
+or negative (an unpriced model, say), or more than one value, has an
+unknown cost. It is written
 with \code{spent_usd} \code{NA}, and the budget counts it as \code{run_usd}, the most it
 can have cost. With \code{max_usd} set and no \code{run_usd} there is no such bound,
 so the experiment stops there, as it does when the budget runs out, and
@@ -151,17 +162,27 @@ counts as the largest the folder was ever given. A run that returns no
 sessions at a time, and this process writes each finished batch. A batch
 is sent only when all of it fits the budget at \code{run_usd} each; otherwise
 the runs go one at a time. Without \code{run_usd}, a budgeted experiment runs
-one at a time. On a laptop use 2; more than 4 is refused.
+one at a time. A run that goes alone goes to a worker too. On a laptop use
+2; more than 4 is refused.
 
 The workers are new R sessions (a socket cluster), not forks of this
 one: on macOS a forked R process that makes an HTTPS request aborts, so
 forked runs could not reach a model there. Each worker loads the
 installed harnessr, and \code{runner} and everything it refers to are sent to
-it; what this session set up some other way (a model registered with
+it, and it looks for packages where this session does (\code{.libPaths()});
+what this session set up some other way (a model registered with
 \code{\link[=hr_register_model]{hr_register_model()}}, most \code{\link[=hr_options]{hr_options()}}) is not. Give \code{worker_setup}, a
 function with no arguments, to set that up: it runs once on each worker
 before its first run. A worker that dies has its runs recorded as
 errors and is replaced.
+
+The functions and values of your workspace that \code{runner}, the arms, the
+tasks and \code{worker_setup} name are sent too, with those their own code
+names, and the attached packages they use are attached there. They are
+found by name, so an object of the workspace that shares its name with a
+variable of theirs goes along. They are in place before \code{worker_setup},
+which may put something else there. A helper that is only named in text, as
+in \code{get("helper")}, is not found: define it in \code{worker_setup}.
 
 Two kinds of \code{\link[=hr_options]{hr_options()}} do reach the workers. When \code{offline_only} is
 on in this session, it is on in each worker, during \code{worker_setup} and
@@ -200,7 +221,8 @@ a new \code{dir}, which makes, and pays for, every run again.
 worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to \code{spent_usd.txt} in \code{run_dir}
 as it goes has that amount counted. A missing file counts as zero for
-a caught error. An existing file that reports \code{NA} or has no usable
+a caught error, and means unknown spend for a worker that died: nobody
+knows what its run did. An existing file that reports \code{NA} or has no usable
 amount means unknown spend. The same budget rules apply as when the
 runner returns an unknown cost.
 
@@ -264,11 +286,21 @@ are different content. An experiment started before task hashes were kept has th
 recorded at its next call and checked from then on. Adding arms, tasks or
 seeds is allowed.
 
+An arm that is neither an \code{\link[=hr_config]{hr_config()}} nor an \code{\link[=hr_arm]{hr_arm()}} is hashed with its
+content. A function in it that another function made is hashed as its code
+and the values that code reads, so it is the same arm in another session.
+Of a function or an environment among those values only the code, or
+nothing, counts: use \code{\link[=hr_arm]{hr_arm()}}, with a \code{version}, when that matters.
+
 \strong{What ran.} \code{experiment.json} also holds what else a result rests on:
 the settings of each \code{\link[=hr_config]{hr_config()}} arm that differ from its profile, the
 runner's details, the budget, the reruns, the harnessr and R versions,
 and the session options that are not at their defaults. No key or header
-value is written. A restart with other runner details, another harnessr
+value is written: in the runner's details an entry named as headers is
+recorded by their names, and \verb{<masked>} stands for text whose name ends in
+key, token, secret, password, authorization or credential, and for what
+\code{\link[=hr_options]{hr_options()}}'s \code{mask_secrets} would mask. A change of a masked value is
+therefore not seen. A restart with other runner details, another harnessr
 version or another such option is refused, since its runs would mix two
 setups under one name; \code{changed} relaxes this. Limits of the session and
 the experiment's own budget are recorded and may change. A folder with no
@@ -277,8 +309,8 @@ next call.
 
 A runner says what it runs in a \code{details} attribute, a named list; those
 of \code{\link[=gr_experiment_runner]{gr_experiment_runner()}} and the coding agent carry one. A client in
-it is recorded by its model, API and host. A runner without details is
-not checked.
+it is recorded by its model, API and host, and by a hash of its
+\code{extra_body} when it has one. A runner without details is not checked.
 
 \strong{Arms that repeat another.} Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is

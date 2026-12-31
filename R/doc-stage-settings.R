@@ -2,6 +2,15 @@
 # attribute "settings" (so its fields stay the ones it had) and printed by
 # gr_audit_report().
 
+#' Evaluate `expr` with numbers written as R writes them by default, not as
+#' `options(OutDec)` and `options(scipen)` ask. Both are put back.
+#' @noRd
+doc_plain_numbers <- function(expr) {
+  old <- options(OutDec = ".", scipen = 0)
+  on.exit(options(old))
+  force(expr)
+}
+
 #' A stage's settings as one named list of single strings.
 #'
 #' `parts` are lists of settings, such as a recipe's reading and segmenting
@@ -9,22 +18,27 @@
 #' class, and nothing in a client but its model is kept. `prompts` names the
 #' system prompts of `.gr_prompts` the stage sends: each is recorded by an id
 #' made from its text, so two runs with the same id sent the same words.
+#' Numbers do not follow the session's options, so two runs with the same
+#' settings record the same strings.
+#' `texts` are prompts kept elsewhere, as a named vector of their texts.
 #' @noRd
-stage_settings <- function(..., client = NULL, prompts = character(0)) {
+stage_settings <- function(..., client = NULL, prompts = character(0),
+                           texts = character(0)) {
   text <- function(v) {
     if (is.null(v) || !length(v)) return(NULL)
     if (is.factor(v)) v <- as.character(v)
     if (!is.atomic(v)) return(sprintf("<%s>", class(v)[1L]))
-    if (is.numeric(v)) v <- format(v, trim = TRUE, digits = 15)
+    if (is.numeric(v)) v <- doc_plain_numbers(format(v, trim = TRUE, digits = 15))
     if (!is.null(names(v))) v <- paste0(names(v), "=", v)
-    mark_utf8(paste(as.character(v), collapse = ", "))
+    mark_utf8(paste(doc_plain_numbers(as.character(v)), collapse = ", "))
   }
   given <- c(...)
   given <- given[nzchar(names(given) %||% character(0)) & !duplicated(names(given), fromLast = TRUE)]
   out <- lapply(given, text)
   if (is.null(out$model)) out$model <- text(if (inherits(client, "gr_client")) client$model)
-  ids <- lapply(stats::setNames(prompts, sprintf("prompt %s", sub("_system$", "", prompts))),
-                function(p) substr(hr_hash(.gr_prompts[[p]]), 1L, 12L))
+  sent <- c(stats::setNames(.gr_prompts[prompts], sub("_system$", "", prompts)), as.list(texts))
+  ids <- lapply(sent, function(p) substr(hr_hash(p), 1L, 12L))
+  if (length(ids)) names(ids) <- paste("prompt", names(ids))
   Filter(Negate(is.null), c(out, ids))
 }
 
@@ -81,6 +95,7 @@ revision_check_spec <- function(revision_check) {
       !all(names(revision_check) %in% c("client", "model", "effort"))) {
     bad("`revision_check` as a list takes `client`, `model` and `effort`, by name.")
   }
+  opts_once(revision_check, "revision_check")
   if (!is.null(revision_check$client) && !inherits(revision_check$client, "gr_client")) {
     bad("`revision_check$client` must come from hr_client() or hr_mock_client().")
   }

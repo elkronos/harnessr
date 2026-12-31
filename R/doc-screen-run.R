@@ -427,7 +427,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' A group is only as large as the limits allow with every reply at its
 #' longest: the limits of the trace's [hr_governor()], `max_total_calls` and,
 #' when the model has a price, `max_total_usd`. Near a limit it goes back to
-#' one document at a time and stops where it would have stopped. Two things
+#' one document at a time and stops where it would have stopped. Under
+#' `on_error = "stop"`, the answers of the group that failed are recorded and
+#' saved before the error is raised, and nothing more is sent. Two things
 #' differ. A request to stop ([hr_request_stop()]) takes effect after the
 #' group in flight, and an interrupted group's requests are counted but its
 #' replies are lost. So are those of a group whose worker process was killed:
@@ -700,7 +702,7 @@ check_second_model <- function(second_model, unclear) {
     gr_abort(paste("`unclear = \"second_model\"` needs `second_model`, a list with `model` (the",
                    "model's id) and, when it needs its own, `client`."), class = "gr_bad_setting")
   }
-  second_model
+  opts_once(second_model, "second_model")
 }
 
 #' Where a second look's draws start: past any the first look can send, so a
@@ -757,7 +759,7 @@ screen_second_look <- function(res, how, second_model, rec, question, client, st
   # used to leave the calls it had made out of the caller's.
   parent <- as_parent_trace(trace)
   own <- hr_trace(governor = fork_governor(res$trace))
-  trace_inherit_draw(own, res$trace)
+  trace_inherit_draw(own, res$trace, follow = parent)
   out <- tryCatch(
     read_corpus(src, question, again, second_model$client %||% client, store, on_error,
                 usd %||% Inf, calls, keep_answers = TRUE, recursive = FALSE,
@@ -1032,8 +1034,10 @@ criterion_key <- function(x) {
   x <- gsub("[[:space:]]+", " ", to_utf8(x), perl = TRUE)
   x <- sub("^ *[-*\u2022]+ *", "", x, perl = TRUE)
   q <- "[\"'\u2018\u2019\u201c\u201d]"
-  x <- gsub(sprintf("^ *%s+|%s+ *$", q, q), "", x, perl = TRUE)
-  x <- sub("[.;:,]+ *$", "", x, perl = TRUE)
+  x <- sub(sprintf("^ *%s+", q), "", x, perl = TRUE)
+  # Quotes and closing punctuation in either order: "Not adults." and
+  # "Not adults". name one criterion.
+  x <- sub(sprintf("(?:%s|[.;:, ])+$", q), "", x, perl = TRUE)
   lower_text(trimws(x))
 }
 

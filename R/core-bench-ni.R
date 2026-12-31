@@ -153,6 +153,9 @@ hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NU
                    power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE,
                    zero_floor = TRUE) {
   check_flag(zero_floor, "zero_floor")
+  n_items <- int64_numbers(n_items)
+  n_clusters <- int64_numbers(n_clusters)
+  m <- int64_numbers(m)
   check_positive(n_items, "n_items")
   check_whole(n_items, "n_items")
   if (!is.null(n_clusters)) {
@@ -283,7 +286,7 @@ check_flag <- function(x, what) {
 #' come from mdd_t(), once the number of clusters is known).
 #' @noRd
 mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
-  if (is.null(m)) m <- 1
+  m <- if (is.null(m)) 1 else int64_numbers(m)
   if (!is.numeric(m) || length(m) != 1L || is.na(m) || m < 1) {
     gr_abort("`m` must be one number, at least 1.", class = "gr_bad_setting")
   }
@@ -316,10 +319,14 @@ mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
       alpha >= 0.5) {
     gr_abort("`alpha` must be one number in (0, 0.5).", class = "gr_bad_setting")
   }
+  n_contrasts <- int64_numbers(n_contrasts)
   if (!is.numeric(n_contrasts) || length(n_contrasts) != 1L || is.na(n_contrasts) ||
       n_contrasts < 1 || n_contrasts != round(n_contrasts)) {
     gr_abort("`n_contrasts` must be one whole number, at least 1.", class = "gr_bad_setting")
   }
+  # Held at the largest integer before it is used, so that the level and the
+  # count reported agree.
+  n_contrasts <- as.integer(min(n_contrasts, .Machine$integer.max))
   if (!is.logical(holm) || length(holm) != 1L || is.na(holm)) {
     gr_abort("`holm` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -327,7 +334,7 @@ mdd_design <- function(m, icc, p_disc, cv, power, alpha, n_contrasts, holm) {
   alpha_adj <- if (holm) alpha / n_contrasts else alpha
   list(m = m, m_adj = m_adj, icc = icc, cv = cv, de = 1 + (m_adj - 1) * icc, p_disc = p_disc,
        power = power, alpha = alpha, alpha_adj = alpha_adj,
-       n_contrasts = as.integer(n_contrasts), holm = holm,
+       n_contrasts = n_contrasts, holm = holm,
        z_alpha = stats::qnorm(1 - alpha_adj), z_power = stats::qnorm(power))
 }
 
@@ -426,7 +433,8 @@ print.hr_n_needed <- function(x, ...) {
 #' [hr_mdd()], and [hr_report()] tests them.
 #'
 #' **Registration.** A confirmatory contrast whose margin is below the design
-#' MDD at 80% power after Holm over the confirmatory contrasts is refused
+#' MDD at 80% power (or the design's own, when that is higher) after Holm
+#' over the confirmatory contrasts is refused
 #' with an error of class `hr_margin_below_mdd`: a non-inferiority claim at a
 #' margin finer than the design can detect says more than the items hold.
 #' Registering it with `confirmatory = FALSE` labels it exploratory instead;
@@ -590,13 +598,14 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
   low <- tab$confirmatory & tab$margin < held$mdd
   if (any(low)) {
     gr_abort(sprintf(paste0(
-      "The margin of %s is below the design MDD of %.1f points (80%% power, one-sided alpha ",
+      "The margin of %s is below the design MDD of %.1f points (%s%% power, one-sided alpha ",
       "%s after Holm over %d contrast(s)), so the design cannot support a non-inferiority ",
       "claim at it.%s Widen the margin, enlarge the design, or register the contrast with ",
       "confirmatory = FALSE as exploratory."),
       paste(sprintf("%s vs %s (%.1f points)", tab$new[low], tab$reference[low],
                     100 * tab$margin[low]), collapse = ", "),
-      100 * held$mdd, format(signif(held$alpha_adj, 4)), held$n_contrasts,
+      100 * held$mdd, format(signif(100 * held$power, 4)), format(signif(held$alpha_adj, 4)),
+      held$n_contrasts,
       if (identical(held$set_by, "floor")) {
         sprintf(paste0(" The MDD is set by the bound the report gives when no item is ",
                        "discordant, which this design expects in %.0f%% of runs (the closed ",

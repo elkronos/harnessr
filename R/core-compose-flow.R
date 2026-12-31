@@ -113,7 +113,14 @@ node_line <- function(name, node) {
 #' the run may still use, a list of `usd`, `calls` and `tokens`, each `Inf` when
 #' it has no limit. `ctx$add_trace(trace)` adds the requests of a trace of its
 #' own to the run's. `ctx$left()$governor` is a governor with what is left, for a
-#' trace of your own.
+#' trace of your own. Call `ctx$add_trace(trace, later = TRUE)` before its first
+#' request as well: with several `workers`, what the step had sent is then counted
+#' even when its process dies before it adds the trace.
+#'
+#' `ctx$once(key, make)` settles a value for the whole run: the first step to ask
+#' for `key` gets what the function `make()` returns, and every later one gets that
+#' value, in a run that goes on from `save_dir` too. [ag_step()] keeps the commit
+#' its coding agents start from there.
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -145,15 +152,15 @@ node_line <- function(name, node) {
 #' Steps that run together each get an equal share of what the run has left, so
 #' together they cannot pass a limit. One that its share stops part way is an
 #' error, though the run may have more. When a step fails, those beside it finish
-#' and are saved. A step cannot change a variable in your session from its own
-#' process.
+#' and are saved. When a process dies, those that had finished are saved. A step
+#' cannot change a variable in your session from its own process.
 #'
 #' @section Going on after a stop:
 #' With `save_dir`, what each step returned is saved there as it finishes. Run
 #' the flow on the same item again, after an error, an interrupt or a crash, and
 #' it goes on from there. A saved step runs again when its code, its settings,
-#' what it was given, or the address or model of the client changed. A change to
-#' anything else you put in `ctx` is not noticed. A step that
+#' what it was given, or the address, model or `extra_body` of the client
+#' changed. A change to anything else you put in `ctx` is not noticed. A step that
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'
@@ -275,7 +282,8 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
              max_times = nodes[[n]]$max_times, at_limit = nodes[[n]]$at_limit,
              wait_for = nodes[[n]]$wait_for, input = nodes[[n]]$input,
              when = if (!is.null(nodes[[n]]$when)) {
-               fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE)
+               fn_fingerprint(nodes[[n]]$when, values = TRUE, follow = TRUE,
+                              visited = fp_visit(nodes[[n]]$when, parts = FALSE))
              }), if (isTRUE(nodes[[n]]$named)) list(named = TRUE))
     }),
     max_usd = max_usd, version = version))
@@ -514,10 +522,11 @@ flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name, workers) {
       trace_writable(trace)
       own <- trace[["governor"]]
       on.exit(trace[["governor"]] <- own, add = TRUE)
-      # The trace's limits count what it had spent before the flow began.
+      # The trace's limits count what it had spent before the flow began. The
+      # run's reserve is held out of the run's own limit, not out of the flow's.
       cap <- hr_governor(max_calls = NULL, max_cost_usd = budget_spent(trace) + flow_left(max_usd, saved),
                          max_tokens_total = NULL, max_output_tokens = NULL,
-                         allowed_models = NULL, allow_unpriced = TRUE)
+                         allowed_models = NULL, allow_unpriced = TRUE, reserve_calls = 0, reserve_usd = 0)
       trace[["governor"]] <- governor_tighter(trace_governor(trace), cap)
       base[["governor"]] <- trace[["governor"]]
     }
@@ -540,15 +549,44 @@ trace_shares <- function(trace) {
     left = function() {
       gov <- trace_governor(trace)
       of <- function(limit, used) max((finite_limit(limit) %||% Inf) - used, 0)
-      list(governor = fork_governor(trace) %||% hr_governor(), usd = of(gov$max_cost_usd, budget_spent(trace)),
+      list(governor = fork_governor(trace, gov), usd = of(gov$max_cost_usd, budget_spent(trace)),
            calls = of(gov$max_calls, trace$calls), tokens = of(gov$max_tokens_total, tokens_used(trace)))
     },
-    add_trace = function(own) {
+    add_trace = function(own, later = FALSE) {
       if (!inherits(own, "gr_trace") || identical(own, trace)) {
         gr_abort("`trace` must be another trace, from hr_trace().", class = "gr_bad_setting")
       }
-      trace_absorb(trace, own)
+      if (isTRUE(later)) trace_follow(trace, own) else trace_absorb(trace, own)
     })
+}
+
+#' A function that answers a question once for a whole run: the first call with a
+#' key makes the value, and every later one gets that value, from another step or
+#' another process too. The answers are files in `dir`. `outer` is the one of the
+#' run this run is part of.
+#' @noRd
+run_once <- function(dir = tempfile("once-"), outer = NULL) {
+  force(dir)
+  force(outer)
+  function(key, make) {
+    file <- file.path(dir, paste0("once-", substr(hr_hash(key), 1L, 24L), ".rds"))
+    read <- function() {
+      got <- if (file.exists(file)) tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
+      if (is.list(got) && identical(names(got), "value")) got
+    }
+    if (!is.null(got <- read())) return(got$value)
+    value <- if (is.function(outer)) outer(key, make) else make()
+    if (flow_has_secret(flow_bytes(value))) return(value)
+    dir.create(dir, recursive = TRUE, showWarnings = FALSE, mode = "0700")
+    # A link fails when the file is there, so of two steps that ask at the same
+    # moment the first one's value stands.
+    tmp <- temp_path("once-new-", dir = dir)
+    on.exit(unlink(tmp, expand = FALSE))
+    if (!flow_put(list(value = value), tmp)) return(value)
+    suppressWarnings(file.link(tmp, file))
+    if (is.null(read())) flow_put(list(value = value), file)
+    (read() %||% list(value = value))$value
+  }
 }
 
 #' Run a flow's steps, each once its `after` steps have run or been skipped
@@ -557,6 +595,10 @@ trace_shares <- function(trace) {
 #' when they are done.
 #' @noRd
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
+  # With a folder, an answer outlives this process. A flow in a flow, or in a
+  # benchmark, shares the answers of what it runs in.
+  if (!is.null(saved)) base[["once"]] <- run_once(saved$dir, base[["once"]]) else
+    if (is.null(base[["once"]])) base[["once"]] <- run_once()
   state <- stats::setNames(rep("waiting", length(nodes)), names(nodes))
   passes <- stats::setNames(integer(length(nodes)), names(nodes))
   rounds <- passes
@@ -578,9 +620,9 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     }
     from <- node$after[state[node$after] == "ran"]
     if (length(node$after) && !length(from)) return(skip("skipped"))
+    listed <- length(node$after) > 1L || isTRUE(node$named)
     x <- if (!is.null(sent_back[[n]])) sent_back[[n]]$value[[1]] else
-      if (!length(node$after)) item else
-        if (length(node$after) == 1L && !isTRUE(node$named)) out[[from]][[1]] else lapply(out[from], `[[`, 1L)
+      if (!length(node$after)) item else if (listed) lapply(out[from], `[[`, 1L) else out[[from]][[1]]
     if (!is.null(node$when) && !flow_when(node$when, x, n, name)) return(skip("skipped"))
     if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
       if (node$at_limit == "stop") {
@@ -593,6 +635,8 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (node$input == "item") x <- item
     shown <- Filter(function(m) m %in% names(out) && !nodes[[m]]$held, plan$sees[[n]])
     given <- list(pass = passes[[n]] + 1L, from = from, back = sent_back[[n]]$by, seen = prints[shown])
+    # What `from` does not say: the item in place of its output, or a list of one output.
+    given$gets <- if (node$input == "item") "item" else if (listed && length(from) == 1L) "named"
     if (!is.null(node$wait_for)) {
       answer <- saved$ask(n, node, given, x)
       if (is.null(answer)) {
@@ -648,15 +692,28 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       jobs[[n]] <- job
     }
     # Once all are ready: an error in one leaves the others not begun.
-    if (!is.null(saved)) for (n in names(jobs)) jobs[[n]]$ledger <- saved$start(nodes[[n]])
+    if (!is.null(saved)) for (n in names(jobs)) {
+      jobs[[n]]$most <- nodes[[n]]$most
+      jobs[[n]]$ledger <- saved$start(nodes[[n]])
+    }
+    if (!is.null(saved) && length(jobs) > 1L) {
+      marks <- flow_secret_marks()
+      for (n in names(jobs)) jobs[[n]]$marks <- marks
+    }
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {
-      if (!is.null(done[[n]]$error)) next
-      if (!is.null(saved)) prints[[n]] <- saved$keep(jobs[[n]], done[[n]]$value)
+      if (!is.null(done[[n]]$error) || isTRUE(done[[n]]$interrupted)) next
+      # A worker has saved and printed its own (see flow_worker()).
+      if (!is.null(saved)) prints[[n]] <- done[[n]]$print %||% saved$keep(jobs[[n]], done[[n]]$value)
       finish(jobs[[n]], done[[n]]$value)
     }
-    # Raised once the steps beside it are recorded and saved.
+    # Raised once the steps beside it are recorded and saved. An interrupt goes
+    # on as one, so that no caller takes it for the failure of this item.
+    if (any(vapply(done, function(d) isTRUE(d$interrupted), NA))) {
+      signalCondition(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
+      invokeRestart("abort")
+    }
     for (n in names(done)) if (!is.null(done[[n]]$error)) stop(done[[n]]$error)
   }
   asked <- names(state)[state == "asked"]
@@ -683,6 +740,7 @@ flow_do <- function(job, ctx) {
   trace <- ctx[["trace"]]
   if (!is.null(job$ledger)) {
     start <- trace$spent_usd %||% 0
+    if (flow_ran(job$ledger)) flow_note(job$ledger, "start", min(job$most %||% 0, flow_room(trace)))
     told <- trace[["on_spend"]]
     trace[["on_spend"]] <- function(usd) {
       flow_note(job$ledger, "spent", usd - start)
@@ -711,6 +769,10 @@ flow_together <- function(jobs, base, workers) {
 #' The function a worker runs for one step. Made here, so that it carries the
 #' context alone. What in a context is tied to the run's trace is made again
 #' for the trace the step is given.
+#'
+#' What the step returned is saved here, as soon as it ends: a worker process
+#' that dies beside it takes the whole batch with it, and what this one was paid
+#' for would be lost. Its print goes back with it, made once (see flow_saved()).
 #' @noRd
 flow_worker <- function(base) {
   bench <- is.function(base[["note"]]) && is.function(base[["judge"]])
@@ -718,6 +780,7 @@ flow_worker <- function(base) {
     c("call", "call_json", "judge", "note")
   })
   base <- base[setdiff(names(base), tied)]
+  me <- Sys.getpid()
   function(job, trace) {
     ctx <- base
     if (bench) {
@@ -728,7 +791,14 @@ flow_worker <- function(base) {
     ctx[["trace"]] <- trace
     ctx[["governor"]] <- trace[["governor"]]
     ctx[c("left", "add_trace")] <- trace_shares(trace)
-    tryCatch(list(value = flow_do(job, ctx)), error = function(e) list(error = e))
+    run <- function() tryCatch({
+      value <- flow_do(job, ctx)
+      list(value = value, print = tryCatch(flow_keep_early(job, value, trace), error = function(e) NULL))
+    }, error = function(e) list(error = e))
+    if (identical(Sys.getpid(), me)) return(run())
+    # Left to end the worker, an interrupt would come back as the error of a
+    # worker that died, without what the step had spent.
+    tryCatch(run(), interrupt = function(e) list(interrupted = TRUE))
   }
 }
 

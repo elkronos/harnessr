@@ -62,7 +62,7 @@ ag_swarm_planner <- function(max_agents = 4L, model = NULL, client = NULL) {
   if (!is.null(client) && !inherits(client, "gr_client")) {
     ag_abort("`client` must be NULL or come from hr_client().", "gr_bad_setting")
   }
-  structure(list(max_agents = as.integer(max_agents),
+  structure(list(max_agents = as.integer(min(max_agents, .Machine$integer.max)),
                  model = model %ag||% if (!is.null(client)) ag_client_model(client),
                  client = client), class = "ag_swarm_planner")
 }
@@ -78,8 +78,9 @@ print.ag_swarm_planner <- function(x, ...) {
 #' What of a planner its arm's hash covers: who plans, and within what limits.
 #' @noRd
 ag_swarm_planner_key <- function(planner) {
-  list(kind = "ag_swarm_planner", version = 1L, max_agents = planner$max_agents,
-       model = planner$model %ag||% "", max_chars = .ag_plan_max_chars, rules = .ag_plan_rules)
+  c(list(kind = "ag_swarm_planner", version = 1L, max_agents = planner$max_agents,
+         model = planner$model %ag||% "", max_chars = .ag_plan_max_chars, rules = .ag_plan_rules),
+    ag_client_extra(planner$client))
 }
 
 #' What the planner is told.
@@ -135,9 +136,14 @@ ag_swarm_plan <- function(st, task, planner, asker, draw = list()) {
 #' @noRd
 ag_swarm_plan_text <- function(task, max_agents) {
   files <- ag_git(c("-C", task$repo, "-c", "core.quotePath=false", "ls-tree", "-r", "--name-only",
-                    task$ref))
+                    "--full-tree", task$ref))
   Encoding(files) <- "UTF-8"
-  files <- files[!files %in% enc2utf8(names(task$hidden) %ag||% "")]
+  # The workspace is the whole repository. When the task names a folder in it,
+  # that folder's files come first, before the list is cut.
+  own <- ag_git(c("-C", task$repo, "rev-parse", "--show-prefix"))
+  Encoding(own) <- "UTF-8"
+  if (length(own)) files <- files[order(!startsWith(files, own[1]))]
+  files <- files[!files %in% ag_enc2utf8(names(task$hidden) %ag||% "")]
   n <- length(files)
   if (n > .ag_plan_max_files) {
     files <- c(files[seq_len(.ag_plan_max_files)],
@@ -173,6 +179,8 @@ ag_swarm_plan_read <- function(v, max_agents) {
   nms <- gsub("^[-.]+|[-.]+$", "", gsub("[^A-Za-z0-9_-]+", "-", substr(nms, 1L, 40L)))
   nms[!nzchar(nms) | length(hr_secrets_found(nms)) > 0L] <- "part"
   nms <- make.unique(tolower(nms), sep = "-")
-  list(parts = ag_swarm_parts(stats::setNames(lapply(parts, function(p) p[["prompt"]]), nms),
-                              "planned"), why = why)
+  # Each as a list, not as text alone: a part named "prompt" would otherwise
+  # look like one part given in place of a list of them.
+  parts <- lapply(parts, function(p) list(prompt = p[["prompt"]]))
+  list(parts = ag_swarm_parts(stats::setNames(parts, nms), "planned"), why = why)
 }

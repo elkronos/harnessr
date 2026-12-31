@@ -20,7 +20,8 @@ model.}
 \value{
 A data frame with a row for each note, and for each run that gave none:
 \code{run}, \code{id}, \code{text} and \code{outcome}: \code{"waiting"}, \code{"accepted"}, or why there is
-no note. The attribute \code{spent_usd} holds the cost.
+no note. One that begins with \code{"removed"} was accepted by the rule and then
+deleted, because \code{max_notes} were kept already. The attribute \code{spent_usd} holds the cost.
 }
 \description{
 Makes one request a run. The model reads the task and what the agent did and

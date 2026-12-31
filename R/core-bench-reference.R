@@ -57,7 +57,10 @@
 #'   reference, in (0, 1]: one per item or one for all.
 #' @param strata The sampling stratum of each item, or `NULL`.
 #' @param coders The labels individual coders gave, one row per item and one
-#'   column per coder (a matrix or data frame), or `NULL`.
+#'   column per coder (a matrix or data frame), or `NULL`. Rows with names
+#'   go to the items by name, and the names must be the item ids, as
+#'   [hr_scores_coders()] gives them; without names, or with the row numbers
+#'   of a data frame, they go in order.
 #' @param reference An `hr_reference`.
 #' @return An object of class `hr_reference`: a list of `ids`, `items` (the
 #'   payloads, named by id), `labels`, `cluster`, `split`, `inclusion_prob`,
@@ -163,7 +166,8 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   names(payload) <- ids
   per_item <- function(x, what, recycle = TRUE) {
     if (length(x) == n) return(x)
-    if (recycle && length(x) == 1L) return(rep(x, n))
+    # The name of one value for all, as `lookup["x"]` has, is not an item id.
+    if (recycle && length(x) == 1L) return(rep(unname(x), n))
     gr_abort(sprintf("`%s` must have one value per item (%d)%s, not %d.", what, n,
                      if (recycle) " or one for all" else "", length(x)),
              class = "hr_bad_reference")
@@ -192,10 +196,10 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
   labels <- as.list(by_id(per_item(plain_int64(labels), "labels", recycle = FALSE), "labels"))
   names(labels) <- ids
   if (missing(cluster) || is.null(cluster) || !is.atomic(cluster) ||
-      unnamed_cluster(cluster)) {
+      unnamed_cluster(cluster <- int64_text(cluster))) {
     gr_abort("`cluster` must give each item a cluster, with no NA or blank.", class = "hr_bad_reference")
   }
-  cluster <- with_plain_numbers(as.character(by_id(per_item(cluster, "cluster"), "cluster")))
+  cluster <- plain_id_text(by_id(per_item(cluster, "cluster"), "cluster"))
   # Left as the default it is "dev": an item is only evidence when it was put
   # in a reported split on purpose.
   if (isTRUE(split_missing)) split <- "dev"
@@ -216,15 +220,28 @@ new_reference <- function(items, labels, cluster, split, inclusion_prob, strata,
     if (!is.atomic(strata) || anyNA(strata)) {
       gr_abort("`strata` must give each item a stratum, with no NA.", class = "hr_bad_reference")
     }
-    strata <- by_id(per_item(strata, "strata", recycle = FALSE), "strata")
-    strata <- with_plain_numbers(as.character(strata))
+    strata <- plain_id_text(by_id(per_item(int64_text(strata), "strata", recycle = FALSE), "strata"))
   }
   if (!is.null(coders)) {
     if (!(is.matrix(coders) || is.data.frame(coders)) || nrow(coders) != n) {
       gr_abort(sprintf("`coders` must be a matrix or data frame with one row per item (%d).", n),
                class = "hr_bad_reference")
     }
-    coders <- as.data.frame(coders, stringsAsFactors = FALSE)
+    # Rows named by item id are matched by name, as the values above are. The
+    # row numbers of a data frame name no item, so its rows go by position.
+    nm <- if (is.matrix(coders)) rownames(coders) else attr(coders, "row.names")
+    if (is.matrix(coders)) coders <- plain_int64(coders)
+    coders <- int64_columns(as.data.frame(coders, stringsAsFactors = FALSE))
+    if (is.character(nm)) {
+      if (anyNA(nm) || anyDuplicated(nm) || !setequal(nm, ids)) {
+        odd <- setdiff(union(nm, ids), intersect(nm, ids))
+        gr_abort(sprintf(paste0("The rows of `coders` are named, but their names are not the item ",
+                                "ids: %s. Name them by item id, or remove the row names to match ",
+                                "the items by position."), paste(utils::head(odd, 5), collapse = ", ")),
+                 class = "hr_bad_reference")
+      }
+      coders <- coders[match(ids, nm), , drop = FALSE]
+    }
     rownames(coders) <- ids
   }
   ref <- list(ids = ids, items = payload, labels = labels, cluster = cluster, split = split,

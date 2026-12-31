@@ -131,7 +131,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
     if (as.integer(clamp(workers %||% hr_options("workers"), 1, 32)) <= 1L) return(sequential())
     gr_msg(sprintf("Running %d %s(s) one at a time: a replay hands out its recording in order.",
                    length(x), label))
-    parent_meta <- if (inherits(trace, "gr_trace")) trace$meta else list()
+    parent_meta <- batch_meta(trace)
     ctx <- new_hr_ctx(parent_meta = parent_meta, governor = share, draw = trace_draw(trace))
     wrapped <- worker_item(fn, ctx, NULL)
     return(batch_collect(lapply(x, wrapped), trace, NULL, rerun))
@@ -160,6 +160,13 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # the environment itself. A mock client never sends it, so it gets none.
   key <- if (inherits(client, "gr_mock_client")) "" else
     as_chr1(key %||% tryCatch(hr_api_key(), error = function(e) ""), "")
+  # The option goes as an option too: a Messages client reads it, and never
+  # the variable above.
+  key_option <- if (inherits(client, "gr_mock_client")) "" else
+    as_chr1(getOption("harnessr.api_key"), "")
+  # Without the option a Messages client reads this variable. A worker of a
+  # plan that was already running has only what was set when it started.
+  key_anthropic <- if (inherits(client, "gr_mock_client")) "" else Sys.getenv("ANTHROPIC_API_KEY")
   opts <- hr_options()
   # The registries travel too. `future.packages` names this package, so the
   # worker loads it and re-runs .onLoad(), which registers the BUILT-INS and
@@ -225,7 +232,7 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   # and the parent absorbs them. Absorbing in the order `future_lapply()`
   # returns (the order of `x`, not of completion) means the
   # assembled trace reads the same whether or not the work was parallel.
-  parent_meta <- if (inherits(trace, "gr_trace")) trace$meta else list()
+  parent_meta <- batch_meta(trace)
   # The same holds for what the client keeps: a mock's or backend's log of the
   # calls it answered, and an attached cache's hit, miss and write counts. A
   # worker's copy recorded them and was thrown away, so $calls() came back
@@ -289,7 +296,8 @@ gr_lapply <- function(x, fn, parallel = NULL, workers = NULL, key = NULL, label 
   }
   ctx <- new_hr_ctx(key = key, opts = opts, regs = regs, parent_meta = parent_meta,
                     governor = share, draw = trace_draw(trace), globals = user$globals,
-                    packages = unique(c(utils::packageName(), user$packages)), notes = notes)
+                    packages = unique(c(utils::packageName(), user$packages)), notes = notes,
+                    key_option = key_option, key_anthropic = key_anthropic)
   wrapped <- worker_item(fn, ctx, state)
   # A limit on what a future may carry (future.globals.maxSize) is checked as
   # each future is made and launched: a FutureError from the plan, or a plain
@@ -422,7 +430,7 @@ batch_notes_drop <- function(notes) {
 #' @noRd
 batch_recover <- function(notes, trace) {
   if (is.null(notes)) return(invisible(NULL))
-  sent <- unlist(lapply(list.files(notes, pattern = "[.]rds$", full.names = TRUE), function(f) {
+  sent <- unlist(lapply(list_files(notes, pattern = "[.]rds$", full.names = TRUE), function(f) {
     tryCatch(readRDS(f), error = function(e) NULL)
   }), recursive = FALSE)
   if (!length(sent)) return(invisible(NULL))
@@ -472,6 +480,8 @@ batch_collect <- function(out, trace, state, rerun = NULL) {
   me <- Sys.getpid()
   again <- integer(0)
   cut <- 0L
+  # Before any item is in, so that the steps folded in are the new stage's.
+  effort_batch_stage(trace, Filter(function(tr) !share_refused(tr), lapply(out, `[[`, "trace")))
   # The notes are not read once the batch is back, so an interrupt waits until
   # every item is in.
   suspendInterrupts(for (i in seq_along(out)) {
@@ -572,14 +582,17 @@ trace_draw <- function(trace) {
 #' when the item ends, so it does not stay in the worker's environment after
 #' the item. A worker started from a session with OPENAI_API_KEY set has that
 #' key from the start, and the restore puts it back. A snapshot with no key
-#' leaves the environment alone.
+#' leaves the environment alone. ANTHROPIC_API_KEY and the option
+#' harnessr.api_key are handled the same way.
 #'
 #' The snapshot's `notes` is a folder of the process that sent the batch, or
 #' NULL. In it each item keeps one small file of the requests it has made: their
 #' labels, models, token counts and times, never their messages, replies or the key. It is
 #' written before each request is sent, with that request at the most it can
 #' cost (model_call() calls the item trace's `in_flight`), and again when the
-#' item ends. Only a batch that never returns is counted from these files. A
+#' item ends. A trace a step keeps of its own is in it too, from trace_follow()
+#' until it is folded into the item's. Only a batch that never returns is counted
+#' from these files. A
 #' worker that cannot see the folder or write to it keeps none.
 #' @noRd
 worker_item <- function(fn, ctx, state) {
@@ -595,6 +608,16 @@ worker_item <- function(fn, ctx, state) {
       on.exit(if (is.na(prior)) Sys.unsetenv("OPENAI_API_KEY") else
         Sys.setenv(OPENAI_API_KEY = prior), add = TRUE)
       Sys.setenv(OPENAI_API_KEY = ctx$key)
+    }
+    if (nzchar(ctx$key_anthropic)) {
+      prior_anthropic <- Sys.getenv("ANTHROPIC_API_KEY", unset = NA)
+      on.exit(if (is.na(prior_anthropic)) Sys.unsetenv("ANTHROPIC_API_KEY") else
+        Sys.setenv(ANTHROPIC_API_KEY = prior_anthropic), add = TRUE)
+      Sys.setenv(ANTHROPIC_API_KEY = ctx$key_anthropic)
+    }
+    if (nzchar(ctx$key_option)) {
+      was <- options(harnessr.api_key = ctx$key_option)
+      on.exit(options(was), add = TRUE)
     }
     # Empty for a batch run in this process, whose options are already these.
     if (length(ctx$opts)) hr_state$options <- ctx$opts
@@ -627,9 +650,12 @@ worker_item <- function(fn, ctx, state) {
     before <- counts()
     keep <- NULL
     if (!is.null(ctx$notes) && dir.exists(ctx$notes)) {
-      file <- tempfile("item-", tmpdir = ctx$notes, fileext = ".rds")
+      open_traces <- new.env(parent = emptyenv())
+      file <- temp_path("item-", dir = ctx$notes, fileext = ".rds")
       keep <- function(open = NULL) tryCatch(suppressWarnings({
-        sent <- lapply(Filter(function(s) !identical(s$kind, "local"), unname(sub$steps)),
+        steps <- c(list(sub$steps), lapply(open_traces$traces, function(t) t$steps))
+        steps <- unlist(lapply(steps, unname), recursive = FALSE)
+        sent <- lapply(Filter(function(s) !identical(s$kind, "local"), steps),
                        function(s) s[intersect(c("label", "kind", "model", "cached", "tokens",
                                                  "attempts", "started_utc", "ended_utc", "seconds"),
                                                names(s))])
@@ -639,9 +665,10 @@ worker_item <- function(fn, ctx, state) {
           part <- paste0(file, ".part")
           saveRDS(sent, part, compress = FALSE)
           file.rename(part, file)
-        } else unlink(file)
+        } else unlink(file, expand = FALSE)
       }), error = function(e) NULL)
       sub$in_flight <- keep
+      sub$open_traces <- open_traces
     }
     # Caught and handed back with the item's trace, for gr_lapply() to raise
     # once every trace is in, rather than raised here, which discarded them.
@@ -652,7 +679,9 @@ worker_item <- function(fn, ctx, state) {
     })
     if (!is.null(err)) failed <<- TRUE
     if (is.function(keep)) {
-      rm("in_flight", envir = sub)
+      # One a step never handed over is no part of the run.
+      for (t in c(list(sub), open_traces$traces)) rm(list = c("in_flight", "open_traces"), envir = t)
+      open_traces$traces <- NULL
       keep()
     }
     # The process it ran in: gr_lapply() adds back only what a worker did.

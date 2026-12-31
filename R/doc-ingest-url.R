@@ -476,9 +476,12 @@ fetch_url <- function(url) {
   url <- trimws(url)
   shown <- url_shown(url)
   dest <- tempfile("harnessr_url_")
-  # A space in an address is not allowed on the wire. Encoded here, and left
-  # alone when the address is encoded already.
-  got <- tryCatch(url_download(utils::URLencode(url), dest), error = function(e) e)
+  # A space in an address is not allowed on the wire. Encoded here, and what
+  # is encoded already is left alone. URLencode() on its own returns an address
+  # that holds one %xx as it is, raw spaces and all; `repeated` encodes the
+  # "%" of each %xx too, which is then put back.
+  sent <- gsub("%25([0-9A-Fa-f]{2})", "%\\1", utils::URLencode(url, repeated = TRUE))
+  got <- tryCatch(url_download(sent, dest), error = function(e) e)
   if (inherits(got, "error")) {
     unlink(dest, expand = FALSE)
     # A refusal (too large, a private address) already says what to do.

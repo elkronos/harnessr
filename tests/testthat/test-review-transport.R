@@ -908,3 +908,34 @@ test_that("a replay of a stopped run stops there when only some clients wrote a 
           cache_control = list(type = "ephemeral"))
   expect_true(tr$refusals[[1]]$cache_writes)
 })
+
+test_that("a request field given twice is refused, in a call and in a client", {
+  cl <- review_client()
+  expect_error(hr_call(cl, "x", seed = 1, seed = 2), "'seed'", class = "gr_bad_setting")
+  expect_error(hr_call(hr_mock_client("ok"), "x", seed = 1, seed = 2), "'seed'",
+               class = "gr_bad_setting")
+  expect_error(harnessr:::gr_call_json(cl, "x", list(type = "object"), seed = 1, seed = 2),
+               "'seed'", class = "gr_bad_setting")
+  expect_error(hr_client(extra_body = list(seed = 1, seed = 2)), "'seed'", class = "gr_bad_setting")
+  # A field of an object, which is merged field by field, and of one in an array.
+  expect_error(hr_client(extra_body = list(reasoning = list(effort = "low", effort = "high"))),
+               "'reasoning.effort'", class = "gr_bad_setting")
+  expect_error(hr_call(cl, "x", tools = NULL, stop = list(list(a = 1, a = 2))), "'stop.a'",
+               class = "gr_bad_setting")
+  # The entries of an array have no names, and two objects may share a field.
+  ok <- list(seed = 1, tools = list(list(type = "a"), list(type = "b")), stop = c("x", "y"))
+  expect_identical(hr_client(extra_body = ok)$extra_body, ok)
+  expect_true(hr_call(hr_mock_client("ok"), "x", seed = 1, top_p = 0.5)$ok)
+})
+
+test_that("a field given twice in a message, a schema or a tool is refused", {
+  cl <- hr_mock_client("ok")
+  expect_error(hr_call(cl, list(list(role = "user", content = "a", content = "b"))), "'content'",
+               class = "gr_bad_setting")
+  twice <- list(type = "object", properties = list(a = list(type = "string"), a = list(type = "number")))
+  expect_error(hr_call(cl, "x", schema = twice), "'properties.a'", class = "gr_bad_setting")
+  expect_error(hr_tool("t", "d", twice), "'properties.a'", class = "gr_bad_setting")
+  # Two properties may have a field of the same name.
+  once <- list(type = "object", properties = list(a = list(type = "string"), b = list(type = "string")))
+  expect_identical(hr_tool("t", "d", once)$parameters, once)
+})

@@ -29,7 +29,7 @@ gr_validate_synthesis(x)
 }
 \value{
 \code{x}, invisibly: for a screening, extraction, claims or
-synthesis object, after the fields an older version lacked are filled.
+synthesis object, after the fields it lacks are filled.
 }
 \description{
 Each stage of a review hands an object to the next: \code{\link[=gr_segment]{gr_segment()}} gives
@@ -62,7 +62,9 @@ each decision \code{"include"}, \code{"exclude"}, \code{"unclear"} or \code{NA}.
 no \code{NA}), \code{claim} and \code{kind}; \code{studies} a data frame with a unique
 \code{study} number; \code{support} a data frame of \code{claim_id}, \code{study} and \code{role}
 (\code{"supports"} or \code{"contradicts"}) whose claims and studies are in
-\code{claims} and \code{studies}.}
+\code{claims} and \code{studies}. The columns \code{n_support} and \code{n_contradict} are
+counted from \code{support} when \code{claims} lacks them, and \code{moderator} and
+\code{scope} are then \code{NA}.}
 \item{synthesis}{\code{text} is one string; \code{studies}, when present, a data
 frame with a unique \code{study} number; every study in \code{citations} one of
 them; \code{claims}, when present, a valid claims object.}

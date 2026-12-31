@@ -342,3 +342,98 @@ test_that("a team that cannot work is refused when it is made", {
   expect_error(team("x", list(client = hr_mock_client(function(m, p) "x"), trace = hr_trace())),
                "cannot add its requests", class = "gr_bad_setting")
 })
+
+test_that("a team is the same step in another folder, and another when an agent differs", {
+  id <- function(job, ...) {
+    team <- ag_team(a = ag_step("a", job), b = ag_step("b", "B."), max_usd = 1, ...)
+    attr(team, "fingerprint", exact = TRUE)
+  }
+  expect_identical(id("A.", run_dir = "one"), id("A.", run_dir = "two"))
+  expect_identical(id("A."), id("A.", run_dir = "one"))
+  expect_false(id("A.") == id("Else."))
+})
+
+test_that("an agent of a team works when its share is below the run's reserve", {
+  local_registries()
+  hr_register_model("team-priced", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 1000)
+  withr::defer(hr_options(old))
+  old <- hr_options(verbose = FALSE, max_cost_usd = 20, reserve_usd = 1)
+  cl <- team_client(list(boss = "The answer.\nDONE", reader = "45.2"))
+  got <- team_run(ag_team(boss = ag_step("b", "Plan.", model = "team-priced"),
+                          reader = ag_step("r", "Read.", model = "team-priced"), max_usd = 1), cl, max_usd = 20)
+  expect_identical(got$got$status, "done")
+  expect_identical(got$got$text, "The answer.")
+})
+
+test_that("a job under a numbered line, or for several agents on one line, reaches each", {
+  jobs <- function(x) harnessr:::ag_team_jobs(x, c("alice", "bob", "carol"))
+  for (x in c("1. TO: alice\nDo x.\n2. TO: bob\nDo y.", "1) TO: alice\nDo x.\n 2) **TO: bob**\nDo y.",
+              "- 1. TO: alice\nDo x.\n**2. TO: bob**\nDo y.")) {
+    expect_identical(jobs(x), list(jobs = list(alice = "Do x.", bob = "Do y."), bad = character(0)), label = x)
+  }
+  expect_identical(jobs("1. To: the board\nAll is well."), list(jobs = list(), bad = character(0)))
+  both <- list(alice = "Check it.", bob = "Check it.")
+  for (x in c("TO: alice and bob: Check it.", "TO: alice, bob: Check it.", "TO: alice & bob\nCheck it.",
+              "TO: alice, and bob Check it.", "TO: `alice`,bob: Check it.", "TO: Alice&Bob: Check it.")) {
+    expect_identical(jobs(x), list(jobs = both, bad = character(0)), label = x)
+  }
+  expect_identical(names(jobs("TO: alice, bob, and carol\nCheck it.")$jobs), c("alice", "bob", "carol"))
+  # Without a separator a name is part of the job, and so is what is no name.
+  expect_identical(jobs("TO: alice bob needs X")$jobs, list(alice = "bob needs X"))
+  expect_identical(jobs("TO: alice: bob, too, needs X")$jobs, list(alice = "bob, too, needs X"))
+  expect_identical(jobs("TO: alice, look at X")$jobs, list(alice = "look at X"))
+  expect_identical(jobs("TO: alice and find X")$jobs, list(alice = "and find X"))
+  # A lead that numbers its jobs is not taken to have answered.
+  cl <- team_client(list(lead = in_turn("1. TO: alice\nFind A.", "Found.\nDONE"), alice = "A."))
+  got <- team_run(ag_team(lead = ag_step("l", "Plan."), alice = ag_step("a", "Read."), max_usd = 1), cl)$got
+  expect_identical(got$text, "Found.")
+  expect_identical(got$log$agent, c("lead", "alice", "lead"))
+})
+
+test_that("an agent stopped by its own limit has failed, and the team has money", {
+  local_registries()
+  hr_register_model("team-model", context_window = 50000, max_output = 100, input_usd = 0, output_usd = 1000)
+  seen <- new.env()
+  cl <- team_client(list(a = "Never.", b = in_turn("Fact.", "DONE"), lead = "TO: b\nLook."), seen)
+  a <- function(max_usd) ag_step("a", "A.", model = "team-model", max_usd = max_usd)
+  b <- ag_step("b", "B.", model = "team-model", max_usd = 50)
+  got <- team_run(ag_team(a = a(1e-6), b = b, shape = "peers", rounds = 4, max_usd = 100), cl, max_usd = 100)$got
+  expect_false(identical(got$status, "budget"))
+  expect_identical(got$log$status[got$log$agent == "a"], c("failed", "failed"))
+  expect_true(any(got$messages$from == "a" & got$messages$to == "b" & grepl("did not finish", got$messages$text)))
+  expect_error(team_run(ag_team(lead = a(1e-6), b = b, max_usd = 100), cl, max_usd = 100), "its lead failed",
+               class = "ag_step_failed")
+  # The same small limit is the team's when it is the lower of the two.
+  expect_error(team_run(ag_team(lead = a(50), b = b, max_usd = 1e-6), cl, max_usd = 100),
+               "nothing was left to spend", class = "ag_step_failed")
+  # An agent that looks things up is told apart in the same way.
+  look <- hr_tool_fn(hr_tool("look", "Looks."), function(args) "found")
+  reads <- ag_step("a", "A.", model = "team-model", tools = look, max_usd = 1e-6)
+  got <- team_run(ag_team(a = reads, b = b, shape = "peers", rounds = 4, max_usd = 100), cl, max_usd = 100)$got
+  expect_identical(got$log$status[got$log$agent == "a"], c("failed", "failed"))
+})
+
+test_that("what an agent is given is cut once, with every message whole or marked", {
+  seen <- new.env()
+  cl <- team_client(list(a = in_turn(strrep("x", 5000), "DONE"), b = in_turn("Short b.", "DONE"),
+                         c = in_turn(strrep("y", 3000), "DONE")), seen)
+  team_run(ag_team(a = ag_step("a", "A."), b = ag_step("b", "B.", max_input_chars = 1000),
+                   c = ag_step("c", "C."), shape = "peers", max_usd = 1), cl, item = strrep("q", 4000))
+  text <- seen$b[2]
+  # The real lengths, and no second cut that takes the end off.
+  for (n in c(5000, 3000, 4000)) expect_match(text, sprintf("[cut: %d characters in all]", n), fixed = TRUE)
+  expect_no_match(text, "are shown]", fixed = TRUE)
+  expect_length(gregexpr("</message>", text, fixed = TRUE)[[1]], 2L)
+  expect_match(text, "Short b.", fixed = TRUE)
+  own <- function(max, task = "The question.") {
+    st <- list(replies = list(), given = task)
+    inbox <- data.frame(round = 1L, from = c("a", "c"), text = c(strrep("x", 300), "Short c."))
+    harnessr:::ag_team_text(st, "b", inbox, max, FALSE)
+  }
+  whole <- own(100000)
+  expect_no_match(whole, "[cut:", fixed = TRUE)
+  expect_identical(own(nchar(whole)), whole)
+  for (max in c(nchar(whole) - 1L, 300L, 250L)) expect_lte(nchar(own(max)), max)
+  # Nothing is left to share here, which is no error.
+  expect_match(own(100), "[cut: 300 characters in all]", fixed = TRUE)
+})

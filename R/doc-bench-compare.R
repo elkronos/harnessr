@@ -43,8 +43,9 @@
 #' @param client A `gr_client`.
 #' @param allow_duplicates Run duplicates anyway (useful at temperature > 0 to
 #'   measure variance).
-#' @param on_error `"continue"` keeps going and records the failure;
-#'   `"stop"` aborts the whole comparison.
+#' @param on_error `"continue"` keeps going and records the failure, also
+#'   that of a recipe whose own ingestion settings fail; `"stop"` aborts the
+#'   whole comparison. A source no recipe can read aborts it either way.
 #' @param correct How to tell whether an answer is right, for the `correct`
 #'   and `usd_per_correct` columns. `NULL` (the default) adds neither. A
 #'   character vector marks an answer right when its text contains any of the
@@ -84,7 +85,8 @@
 #'       answer was right, and `usd` divided by the number of right answers,
 #'       which is `usd` for a right answer, `Inf` for a wrong one that cost
 #'       something and `NA` for a wrong one that cost nothing or one whose
-#'       correctness is not known.}
+#'       correctness is not known. [as_json()] writes `Inf` as the string
+#'       `"Inf"` and `NA` as `null`.}
 #'     \item{`priced`, `as_of`, `certain`}{Where `usd`'s prices came from,
 #'       over the models the recipe used: `TRUE` when every one has a price,
 #'       the oldest month among their prices, and `TRUE` when every registry
@@ -174,7 +176,28 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
                                 source = source_label(source)))
   client <- client %||% hr_client(model = recs[[1]]$read$model)
   stop_if_no_credentials(client)
-  doc <- gr_ingest(source, recs[[1]]$ingest, trace = trace)
+  # Each distinct ingestion once: the document it gave, or the error it stopped
+  # with, which is that recipe's failure and is raised again in its turn.
+  docs <- new.env(parent = emptyenv())
+  read_doc <- function(r) {
+    key <- gr_hash(unclass(r$ingest))
+    if (is.null(docs[[key]])) {
+      docs[[key]] <- tryCatch(gr_ingest(source, r$ingest, trace = trace), error = identity)
+    }
+    docs[[key]]
+  }
+  doc <- read_doc(recs[[1]])
+  if (inherits(doc, "error")) {
+    first <- doc
+    # A file that is not there or a missing key fails every recipe the same way.
+    shared <- inherits(first, c("gr_file_not_found", "gr_auth_error"))
+    if (shared || identical(on_error, "stop")) stop(first)
+    for (r in recs) {
+      doc <- read_doc(r)
+      if (!inherits(doc, "error")) break
+    }
+    if (inherits(doc, "error")) stop(first)
+  }
 
   seg_cache <- new.env(parent = emptyenv())
   # Where in the comparison's trace each shared chunking's requests are, so a
@@ -205,8 +228,8 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
     skey <- NULL
     seg_hit <- FALSE
     out <- tryCatch({
-      d <- if (identical(gr_hash(unclass(r$ingest)), gr_hash(unclass(recs[[1]]$ingest)))) doc
-           else gr_ingest(source, r$ingest, trace = trace)
+      d <- read_doc(r)
+      if (inherits(d, "error")) stop(d)
       # Money is the exception. `max_cost_usd` is a limit on the run, and a
       # comparison is one run: a fresh count for each recipe let four recipes
       # spend four times the limit with nothing stopped and nothing partial.

@@ -115,7 +115,9 @@ arm2), \code{lower}, \code{upper}, \code{method} (\code{"cluster_robust_t"}, or
 \code{"tango_items"} when the cluster variance is 0) and the max-t
 \code{critical} value (\code{NA} on \code{"tango_items"} rows, which do not use it).}
 \item{\code{stability}}{Per arm: \code{flip_rate}, \code{tara}, \code{run_sd}.}
-\item{\code{pass_k}}{Per arm and k: \code{pass_k} with \code{lower} and \code{upper}.}
+\item{\code{pass_k}}{Per arm and k: \code{pass_k} with \code{lower} and \code{upper}. Where
+every cluster gives the same value, the bounds are Korn and Graubard's,
+and a note names the arms and k.}
 \item{\code{cost}}{Per arm: \code{usd_per_item}, \code{usd_per_correct},
 \code{tokens_per_item}, \code{tokens_per_correct}, each with \verb{_lower} and
 \verb{_upper}, \code{usd_estimated_share}, \code{estimated_flag}, and where the
@@ -125,7 +127,9 @@ registry entry is a fact, not a guess), from the columns of the same
 names in an \code{\link[=hr_benchmark]{hr_benchmark()}} result, \code{NA} for a table without them.
 When some cluster resamples have nothing correct, their cost per
 correct item has no limit: they count as above any cost, so the upper
-bound can be \code{Inf}, and a note says so.}
+bound can be \code{Inf}, and a note says so. \code{as_json()} writes an infinite
+cost per correct item, or bound of one, as the string \code{"Inf"}, and one
+that was not computed as \code{null}.}
 \item{\code{frontier}}{Per arm: \code{usd_per_item}, \code{accuracy}, \code{on_frontier},
 \code{frontier_share}.}
 \item{\code{failures}}{Per arm: counts by failure kind, \code{accuracy} and
@@ -297,7 +301,10 @@ without replacement from an item's runs are all correct, estimated without
 bias as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
 item's correct runs out of R. Values of \code{k} above the number of runs are
 left out. An item must be scored on every run or on none, so R is the
-same for every item.
+same for every item. Its interval is the BCa cluster bootstrap one. Where
+every cluster gives the same value (always 0 or 1, say) every resample is
+the same and that interval has no width, so the interval is Korn and
+Graubard's, one-sided from 0 or 1 at those bounds, as for accuracy.
 
 \strong{Cost}: dollars and tokens (in plus out) per item,
 the mean over runs and then items, and per correct item, the total over

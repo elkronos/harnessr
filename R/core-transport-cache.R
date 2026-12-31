@@ -299,10 +299,10 @@ legacy_cache_dir <- function(dir) {
 #' @noRd
 cache_files <- function(dir) {
   if (!nzchar(dir) || !dir.exists(dir)) return(character(0))
-  shards <- list.files(dir, pattern = "^[0-9a-f]{2}$", full.names = TRUE)
+  shards <- list_files(dir, pattern = "^[0-9a-f]{2}$", full.names = TRUE)
   shards <- shards[dir.exists(shards)]
   out <- unlist(lapply(shards, function(s) {
-    list.files(s, pattern = paste0("^", basename(s), "([0-9a-f]{14}|[0-9a-f]{62})\\.rds$"),
+    list_files(s, pattern = paste0("^", basename(s), "([0-9a-f]{14}|[0-9a-f]{62})\\.rds$"),
                full.names = TRUE)
   }), use.names = FALSE)
   if (!length(out)) return(character(0))

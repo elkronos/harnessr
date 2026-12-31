@@ -134,12 +134,14 @@ test_that("a run that finished keeps its result when another worker of its batch
     Sys.sleep(1.5)
     list(correct = TRUE, spent_usd = 0.5)
   }
-  ex <- hr_experiment(list(base = list(k = 0)), list(t1 = list(a = 1), t2 = list(a = 2)), runner,
-                      dir, seeds = 1L, workers = 2L)
+  expect_warning(ex <- hr_experiment(list(base = list(k = 0)), list(t1 = list(a = 1), t2 = list(a = 2)),
+                                     runner, dir, seeds = 1L, workers = 2L),
+                 class = "hr_experiment_unknown_spend")
   expect_identical(ex$task, c("t1", "t2"))
   expect_identical(ex$status, c("error", "passed"))
   expect_identical(ex$correct, c(FALSE, TRUE))
-  expect_equal(ex$spent_usd, c(0, 0.5))
+  # Nobody knows what the run of the dead worker spent.
+  expect_equal(ex$spent_usd, c(NA, 0.5))
   expect_match(ex$error[1], "The worker failed")
   # The record file is the experiment's own and does not stay in the folder.
   expect_false(file.exists(file.path(dir, "runs", "base", "t2", "seed-1", "record.rds")))

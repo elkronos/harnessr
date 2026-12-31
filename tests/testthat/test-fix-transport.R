@@ -845,3 +845,44 @@ test_that("quiet_temperature_drop() muffles that class alone and returns the val
   expect_warning(quiet(harnessr:::gr_warn("kept", class = "gr_other")), class = "gr_other")
   expect_no_warning(quiet(harnessr:::gr_warn("gone", class = "hr_temperature_dropped")))
 })
+
+test_that("an empty list where a schema wants an object is sent as an object", {
+  wire <- function(...) {
+    tool <- hr_tool("n", "No arguments.", list(type = "object", ...))
+    as.character(harnessr:::wire_json(harnessr:::schema_arrays(tool$parameters)))
+  }
+  expect_identical(wire(properties = list()), '{"type":"object","properties":{}}')
+  expect_identical(wire(properties = structure(list(), names = character(0))),
+                   '{"type":"object","properties":{}}')
+  # At any depth, and for a schema that allows anything.
+  expect_identical(wire(properties = list(a = list(type = "object", properties = list()), b = list())),
+                   '{"type":"object","properties":{"a":{"type":"object","properties":{}},"b":{}}}')
+  expect_identical(wire(items = list(), anyOf = list(list())), '{"type":"object","items":{},"anyOf":[{}]}')
+  # What is an array stays one, and so does data.
+  expect_identical(wire(required = list(), default = list()), '{"type":"object","required":[],"default":[]}')
+})
+
+test_that("an empty output_text does not hide the text of the output", {
+  body <- function(ot) sprintf(paste0(
+    '{"output_text":%s,"output":[{"type":"message","content":[{"type":"output_text","text":"hey"}]}]}'), ot)
+  for (ot in c('""', '" "', "[]", '[""]', "null")) {
+    r <- harnessr:::parse_response(fix_resp(body(ot)), "responses")
+    expect_true(r$ok, info = ot)
+    expect_identical(r$text, "hey", info = ot)
+  }
+  expect_identical(harnessr:::parse_response(fix_resp(body('"first"')), "responses")$text, "first")
+})
+
+test_that("an empty refusal field is not a refusal", {
+  body <- function(ref) sprintf(
+    '{"choices":[{"message":{"content":"hello","refusal":%s},"finish_reason":"stop"}]}', ref)
+  for (ref in c('""', '"  "', "null")) {
+    r <- harnessr:::parse_response(fix_resp(body(ref)), "chat")
+    expect_true(r$ok, info = ref)
+    expect_identical(r$text, "hello", info = ref)
+  }
+  r <- harnessr:::parse_response(fix_resp(body('"I cannot."')), "chat")
+  expect_false(r$ok)
+  expect_identical(r$finish_reason, "refusal")
+  expect_match(r$error, "I cannot.", fixed = TRUE)
+})

@@ -147,6 +147,11 @@ summary_message <- function(ids, text) {
                     restart_fmt_ids(ids), text))
 }
 
+#' The form of a message summary_message() writes, for a replay that undoes it.
+#' @noRd
+.hr_conversation_summary_form <- paste0("^\\[Summary of turns? [0-9][0-9, tonad]*, written by a summariser\\. ",
+                                        "The turns are stored whole; ask for a turn by id to see it again\\.\\]\n")
+
 #' The tokens each of `turns` counts in the view as part of a summary in
 #' `folds`: a summary's message counts at its first turn, 0 at the others,
 #' NA for a turn in no summary.
@@ -204,7 +209,7 @@ summary_lift <- function(conv, ids, how) {
   conv$turns <- st$turns
   conv$folds <- st$folds
   conv$epoch <- st$epoch
-  trace_note(conv$trace, st$note$label, st$note$detail)
+  conversation_note(conv, st$note$label, st$note$detail)
   st$lifted
 }
 
@@ -294,7 +299,7 @@ summary_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns
       if (sum(view) + extra <= goal) break
       got <- summary_fetch(conv, turns[g])
       if (!isTRUE(got$ok)) {
-        trace_note(conv$trace, "conversation.summary_failed", list(
+        conversation_note(conv, "conversation.summary_failed", list(
           turns = ids[g], model = got$model, reason = got$why))
         break
       }

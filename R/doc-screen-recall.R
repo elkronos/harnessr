@@ -49,6 +49,7 @@ check_recall_target <- function(recall_target) {
 #' @noRd
 check_count_arg <- function(v, name, min = 0) {
   if (is.null(v)) return(NULL)
+  if (inherits(v, "integer64") && length(v) == 1L) v <- as_num1(v)
   if (!is.numeric(v) || length(v) != 1L || is.na(v) || !is.finite(v) || v < min ||
       v != round(v)) {
     gr_abort(sprintf("`%s` must be NULL or one whole number of at least %s.", name, format(min)),
@@ -195,7 +196,7 @@ screening_recall <- function(of, kept, eligible, tab, recall_target, conf, max_l
                    100 * conf, 100 * recall$bound, 100 * recall_target)[!is.na(recall_ok)],
            if (!is.na(lost_ok) && !is.na(recall_ok)) " " else "",
            sprintf("The %.0f%% upper bound on records lost is %.0f, above the %s allowed.",
-                   100 * conf, lost$bound, format(max_lost))[!is.na(lost_ok)])
+                   100 * conf, lost$bound, doc_plain_numbers(format(max_lost)))[!is.na(lost_ok)])
   }
   verdict <- list(met = met, rule = if (length(rule)) paste(rule, collapse = " or ") else NA_character_,
                   recall_target = recall_target, conf = conf, max_lost = max_lost %||% NA_real_,
@@ -366,7 +367,8 @@ gr_screen_sample_size <- function(recall_target = 0.95, conf = 0.95, prevalence 
                                "every record (n = Inf in gr_reference()) can show the target; ",
                                "recall is then known exactly."),
                         format(n_binomial, scientific = FALSE), format(frame_n, scientific = FALSE),
-                        format(round(prevalence * frame_n, 1)), format(positives))
+                        doc_plain_numbers(format(round(prevalence * frame_n, 1))),
+                        doc_plain_numbers(format(positives)))
       }
     } else {
       note <- "Give `prevalence` to turn the eligible records needed into records to draw."

@@ -68,7 +68,8 @@
 #' missing value or a list inside the list, raises an error of class
 #' `hr_report_unsupported`. So does a path or an entry that
 #' [hr_trace_read()] cannot read; that error also has the class
-#' `gr_replay_unreadable`, as from [hr_trace_read()] itself.
+#' `gr_replay_unreadable`, as from [hr_trace_read()] itself, and
+#' `gr_file_not_found` when there is no such file.
 #'
 #' @section Conversation:
 #' With `conversation`, the page gets a conversation section after the
@@ -197,7 +198,8 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
   if (!nzchar(path)) gr_abort("`path` must be a file name.", class = "gr_bad_setting")
   items <- report_inputs(x)
   single <- length(items) == 1L && identical(items[[1]]$role, "trace")
-  page <- if (single) {
+  # Every number on the page has a point, whatever the session's options say.
+  page <- with_plain_numbers(if (single) {
     rp <- report_prepare(items[[1]], text, title)
     rp$timeline <- timeline
     apart <- !is.null(conversation) && !report_conversation_here(conversation, rp)
@@ -207,7 +209,7 @@ hr_trace_html <- function(x, path = NULL, text = c("none", "collapsed"), convers
                 report_footer())
   } else {
     report_multi_page(items, text, title, conversation, timeline)
-  }
+  })
   dir <- dirname(path)
   if (!dir.exists(dir)) dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   write_utf8_lines(page, path)
@@ -270,7 +272,8 @@ report_inputs <- function(x) {
   # list(baseline = "a.json", treatment = "b.json"): a parsed trace has
   # `steps` and `run_id`, and holds more than strings.
   all_traces <- is.list(x) && all(vapply(x, inherits, logical(1), "gr_trace"))
-  all_paths <- is.list(x) && is.null(x$steps) && is.null(x$run_id) &&
+  all_paths <- is.list(x) && is.null(x[["steps", exact = TRUE]]) &&
+    is.null(x[["run_id", exact = TRUE]]) &&
     all(vapply(x, function(v) {
       inherits(v, "gr_trace") || (is.character(v) && length(v) == 1L)
     }, logical(1)))
@@ -301,12 +304,15 @@ report_inputs <- function(x) {
 report_prepare <- function(item, text, title = NULL, k = NULL) {
   tr <- item$input
   if (!inherits(tr, "gr_trace")) {
-    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = function(e) {
+    refuse <- function(e) {
       what <- if (is.null(k)) "`x`" else sprintf("entry %d of `x`", k)
-      gr_abort(sprintf("hr_trace_html() cannot report %s, as it is not a trace. %s", what,
-                       conditionMessage(e)),
-               class = c("hr_report_unsupported", "gr_replay_unreadable"))
-    })
+      gone <- inherits(e, "gr_file_not_found")
+      gr_abort(sprintf("hr_trace_html() cannot report %s%s. %s", what,
+                       if (gone) "" else ", as it is not a trace", conditionMessage(e)),
+               class = c("hr_report_unsupported", "gr_replay_unreadable",
+                         if (gone) "gr_file_not_found"))
+    }
+    tr <- tryCatch(hr_trace_read(tr), gr_replay_unreadable = refuse, gr_file_not_found = refuse)
   }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"
@@ -414,7 +420,7 @@ report_withhold_trace <- function(obj, rp) {
   }
   each <- function(f) function(x) if (is.list(x)) lapply(x, f) else report_withhold_walk(x, rp)
   one <- function(v) is.character(v) && length(v) == 1L && !is.na(v)
-  whole <- function(v) if (one(v) && v %in% rp$withheld) v else report_withhold_walk(v, rp)
+  whole <- function(v) report_withhold_label(v, rp)
   params <- function(p) walk(p, .report_structural$params)
   step <- function(s) {
     lab <- if (is.list(s)) s[["label", exact = TRUE]] else NULL
@@ -432,6 +438,14 @@ report_withhold_trace <- function(obj, rp) {
   entry <- function(e) walk(e, .report_structural$entry, list(label = whole))
   walk(obj, .report_structural$top,
        list(steps = each(step), errors = each(entry), refusals = each(entry)))
+}
+
+#' A label as report_withhold_trace() leaves it: as it is when the whole of it
+#' is a withheld value, and with the values in it replaced otherwise.
+#' @noRd
+report_withhold_label <- function(v, rp) {
+  if (is.character(v) && length(v) == 1L && !is.na(v) && v %in% rp$withheld) v
+  else report_withhold_walk(v, rp)
 }
 
 #' `x`, a list read from JSON, with report_withhold() applied to every string
@@ -453,7 +467,8 @@ report_withhold_walk <- function(x, rp) {
 #' @noRd
 report_url_hosts <- function(urls) {
   urls <- urls[!is.na(urls) & grepl("^[A-Za-z][A-Za-z0-9+.-]*://", urls)]
-  hostport <- sub("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?([^/?#]*).*$", "\\2", urls)
+  # A kept address without a path has its query after a space (stored_url()).
+  hostport <- sub("^[A-Za-z][A-Za-z0-9+.-]*://([^/?#]*@)?([^/?#[:space:]]*).*$", "\\2", urls)
   host <- sub(":[0-9]*$", "", hostport)
   hosts <- unique(c(hostport, host))
   hosts[nzchar(hosts)]
@@ -666,7 +681,8 @@ report_problems <- function(rp) {
   if (!nrow(ev)) return(NULL)
   status <- c(error = "failed", refusal = "refused, not sent", budget_stop = "stopped by a limit")
   df <- data.frame(status = unname(status[ev$kind]), step = ev$step, label = ev$label,
-                   reason = report_url_text(report_withhold(ev$detail, rp)), note = ev$note,
+                   reason = report_url_text(report_withhold(ev$detail, rp)),
+                   note = report_url_text(ev$note),
                    stringsAsFactors = FALSE)
   df$note[ev$kind == "error" & is.na(ev$note)] <- "not recovered"
   c(report_h(rp, "Refusals, budget stop and errors"), "<div class=\"problems\">",
@@ -793,7 +809,7 @@ report_events <- function(rp) {
                                    format(ev$at_utc, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")),
                    kind = ev$kind, label = ev$label, stringsAsFactors = FALSE)
   if (identical(rp$text, "collapsed")) df$detail <- report_url_text(ev$detail)
-  df$note <- ev$note
+  df$note <- report_url_text(ev$note)
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",
     report_table(df, paste0(rp$cap, "Events of the run"), numeric_cols = "step"))
@@ -844,7 +860,7 @@ report_typed_events <- function(rp) {
       }, character(1))
     }
     for (cl in setdiff(names(df), "step")) {
-      df[[cl]] <- mask_secrets(df[[cl]])$text
+      df[[cl]] <- mask_secrets(report_url_text(df[[cl]]))$text
     }
     out <- c(out, report_h(rp, titles[[type]]),
              report_table(df, paste0(rp$cap, titles[[type]]), numeric_cols = "step"))
@@ -941,10 +957,12 @@ report_runs <- function(rps) {
     s <- hr_trace_summary(tr)
     cost <- hr_trace_cost(tr)
     ev <- hr_trace_events(tr)
+    # An error a fallback recovered from did not fail the run.
+    open <- Filter(function(e) is.list(e) && !isTRUE(e[["recovered", exact = TRUE]]), tr$errors)
     status <- if (any(ev$kind %in% c("refusal", "budget_stop")) ||
                   any(ev$label %in% "budget.preflight")) {
       "stopped by a limit"
-    } else if (any(ev$kind %in% "error") || any(ev$label %in% "bench.error")) {
+    } else if (length(open) || any(ev$label %in% "bench.error")) {
       "failed"
     } else {
       "ok"
@@ -955,8 +973,7 @@ report_runs <- function(rps) {
                item = as_chr1(meta[["item", exact = TRUE]], NA_character_),
                run = as_int1(meta[["run", exact = TRUE]], NA_integer_), status = status,
                calls = as_int1(s$calls, NA_integer_), errors = as_int1(s$errors, NA_integer_),
-               tokens_in = as_int1(s$tokens_in, NA_integer_),
-               tokens_out = as_int1(s$tokens_out, NA_integer_),
+               tokens_in = token_count(s$tokens_in), tokens_out = token_count(s$tokens_out),
                usd = if (is.na(usd)) NA_character_ else formatC(usd, format = "f", digits = 6),
                stringsAsFactors = FALSE)
   })

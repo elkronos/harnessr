@@ -63,10 +63,12 @@
 #'       warns and uses 0.4. Untested: set when the cleaner was written.}
 #'     \item{`header_max_chars` (80)}{For the `headers_footers` cleaner (in
 #'       the `scan` preset): the longest line, in characters, that can be
-#'       taken for a running head or foot. Untested.}
+#'       taken for a running head or foot. A value that cannot be read warns
+#'       and uses 80. Untested.}
 #'     \item{`header_min_repeats` (3)}{For `headers_footers`: how many times a
 #'       line must recur to be taken for one. Values below 3 are read as 3,
-#'       and a text of fewer than 8 lines is left alone. Untested.}
+#'       one that cannot be read warns and uses 3, and a text of fewer than 8
+#'       lines is left alone. Untested.}
 #'   }
 #'   The built-in extractors also use this list.
 #'   \describe{
@@ -211,6 +213,19 @@ ingest_note <- function(detail, spec) {
 #' @noRd
 .gr_layout_opt_names <- c("depth", "share", "min_pages", "max_chars", "max_words")
 
+#' Refuse an option given twice in the map setting `name`: the cleaners and
+#' the running-line pass read the first, and the other was dropped unseen.
+#' @noRd
+opts_once <- function(x, name) {
+  keys <- names(x)
+  twice <- unique(keys[duplicated(keys) & nzchar(keys)])
+  if (length(twice)) {
+    gr_abort(sprintf("`%s` names %s more than once; name each once.", name,
+                     paste0("'", twice, "'", collapse = ", ")), class = "gr_bad_setting")
+  }
+  x
+}
+
 #' Check `layout_opts`: a named list of single numbers, each a setting of
 #' drop_running_lines(), in range.
 #' @noRd
@@ -227,6 +242,7 @@ check_layout_opts <- function(x, p, params) {
                      paste0("'", bad, "'", collapse = ", "),
                      paste(.gr_layout_opt_names, collapse = ", ")), class = "gr_bad_setting")
   }
+  opts_once(x, "layout_opts")
   rng <- list(depth = c(1, 20), share = c(0, 1), min_pages = c(2, 1e4),
               max_chars = c(10, 1e4), max_words = c(1, 100))
   for (k in nm) {
@@ -286,7 +302,8 @@ check_layout_opts <- function(x, p, params) {
            evidence = ev_untested(paste0("Not a tuned value: NULL follows ",
                                          "hr_options(\"parallel\"). It does not change output."))),
   hr_param("cleaner_opts", "named_map", default = list(), tier = "advanced",
-           help = "Extra options passed to individual cleaners.", resolve = param_as_given,
+           help = "Extra options passed to individual cleaners.",
+           resolve = function(x, p, params) opts_once(x, "cleaner_opts"),
            evidence = ev_untested(paste0("Empty: each cleaner uses its own defaults, listed ",
                                          "under `cleaner_opts`."))),
   hr_param("layout_opts", "named_map", default = list(), tier = "advanced",
@@ -328,7 +345,7 @@ ingest_many_sources <- function(source, known_ext) {
   el <- unname(source[!is.na(source)])
   el <- el[grepl("[^ \t\r\n]", el, useBytes = TRUE)]
   if (!length(el)) return(no)
-  line <- nchar(el, type = "bytes") < 4096 & !grepl("[\r\n]", el, useBytes = TRUE)
+  line <- nchar(el, type = "bytes") < .gr_path_bytes & !grepl("[\r\n]", el, useBytes = TRUE)
   exists <- rep(FALSE, length(el))
   # file.exists() refuses a string marked as bytes. Such a vector was read as
   # text before this check existed, so the lookup must not raise.
@@ -466,7 +483,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
   # answering about a filename. nchar(type = "bytes") because a string holding
   # invalid UTF-8 makes the default nchar() raise.
   scalar <- is.character(source) && length(source) == 1L && !is.na(source) &&
-    nchar(source, type = "bytes") < 4096
+    nchar(source, type = "bytes") < .gr_path_bytes
   one_line <- scalar && !grepl("\n", source)
   # A web address is fetched, not read as text; see ingest-url.R. Space around
   # it is dropped, a trailing newline included.
@@ -721,6 +738,13 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
                  doc$stats$blocks, doc$stats$tokens, doc$stats$chars_removed))
   doc
 }
+
+#' The length in bytes from which a string is text and never a path. One limit
+#' for gr_ingest(), the store key and the labels: with a lower one in the store
+#' key, a file at a longer path was opened as a file and stored under its path,
+#' so after an edit the old answer came back.
+#' @noRd
+.gr_path_bytes <- 4096L
 
 #' What tells one state of a file from another, for the document cache key.
 #'

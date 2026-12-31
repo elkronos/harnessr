@@ -101,7 +101,7 @@ test_that("a reply cut off at the output limit is continued, at most twice in a 
   expect_identical(r$state$step, 3L)
   contents <- vapply(r$state$messages, `[[`, "", "content")
   expect_identical(sum(grepl("cut off at the output limit", contents)), 2L)
-  expect_identical(r$state$final_text, "part 3")
+  expect_identical(r$state$final_text, "part 1part 2part 3")
 })
 
 test_that("finishing with no change is nudged once", {
@@ -409,4 +409,384 @@ test_that("a run's configuration sets what a compaction keeps", {
                       context.summary_effort = "low")[keys],
                list(keep = 0.3, recent = 6L, keep_steps = 2L, summary_max_output = 800L,
                     summary_effort = "low"))
+})
+
+test_that("what a test run does to tracked files is not in the patch", {
+  logs <- "cat('ran\\n', file = '../../data/log.txt', append = TRUE)\n"
+  repo <- ag_toy_fix_repo(list("data/log.txt" = "log\n", "tests/testthat/helper-log.R" = logs))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # The model's own changes come back as it left them, the rest as the base has it.
+  sb <- ag_sandbox(ag_toy_fix_repo(list("data/log.txt" = "log\n", "data/gone.txt" = "here\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("b.txt", "mine\n")
+  sb$write("new/c.txt", "c\n")
+  sb$remove("data/log.txt")
+  before <- sb$diff()
+  harnessr:::ag_exec_tidy(sb, {
+    sb$write("b.txt", "theirs\n")
+    unlink(file.path(sb$root, "new"), recursive = TRUE, expand = FALSE)
+    sb$remove(c("data/gone.txt", "R/a.R"))
+    sb$write("data/log.txt", "again\n")
+  })
+  expect_identical(sb$diff(), before)
+  # A file named in `leave` stays as the run left it, for the caller to judge.
+  harnessr:::ag_exec_tidy(sb, sb$write("tests/testthat/test-a.R", "# nothing\n"), leave = "tests/")
+  expect_identical(sb$changed("tests/")$path, "tests/testthat/test-a.R")
+})
+
+test_that("a test run that leaves a folder where the model edited a file keeps its result", {
+  swap <- paste("withr::defer({",
+                "  unlink('../../R/a.R')",
+                "  dir.create('../../R/a.R/deep', recursive = TRUE)",
+                "}, testthat::teardown_env())", "", sep = "\n")
+  repo <- ag_toy_fix_repo(list("tests/testthat/helper-swap.R" = swap))
+  res <- ag_toy_run(ag_fix_script(), repo = repo)
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "+f <- function(x) x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "deleted file", fixed = TRUE)
+})
+
+test_that("a file a test run replaced with a folder is put back, the model's and the base's", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  before <- sb$diff()
+  value <- harnessr:::ag_exec_tidy(sb, {
+    unlink(file.path(sb$root, c("R/a.R", "b.txt", "d")), recursive = TRUE, expand = FALSE)
+    dir.create(file.path(sb$root, "R/a.R"))
+    dir.create(file.path(sb$root, "b.txt/deep"), recursive = TRUE)
+    writeLines("x", file.path(sb$root, "b.txt/deep/x.txt"))
+    # A file where a folder was.
+    writeLines("x", file.path(sb$root, "d"))
+    "the result"
+  })
+  expect_identical(value, "the result")
+  expect_identical(sb$diff(), before)
+  # A sandbox of someone else's may lack the functions only some callers use.
+  sb$left_out <- NULL
+  harnessr:::ag_exec_tidy(sb, sb$write("R/a.R", "theirs\n"))
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a link a test run left or changed is undone, and what it leads to is not touched", {
+  outside <- withr::local_tempdir()
+  # Windows may not allow this user to make one.
+  if (!isTRUE(suppressWarnings(file.symlink(outside, withr::local_tempfile())))) return(expect_true(TRUE))
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n", "d/c.txt" = "c\n", "d/e.txt" = "e\n",
+                                        "gone.txt" = "g\n")))
+  withr::defer(sb$dispose())
+  writeLines("keep", file.path(outside, "a.R"))
+  writeLines("keep", file.path(outside, "c.txt"))
+  sb$write("R/a.R", "mine\n")
+  sb$write("d/c.txt", "mine too\n")
+  sb$remove("gone.txt")
+  windows <- .Platform$OS.type == "windows"
+  # R does not read a link's target as it was written on Windows.
+  if (!windows) file.symlink("b.txt", file.path(sb$root, "own"))
+  before <- sb$diff()
+  relink <- function(to, path) {
+    f <- file.path(sb$root, path)
+    unlink(f, recursive = TRUE, expand = FALSE)
+    file.symlink(to, f)
+  }
+  harnessr:::ag_exec_tidy(sb, {
+    relink(file.path(outside, "a.R"), "R/a.R")
+    relink(file.path(outside, "a.R"), "b.txt")
+    relink(outside, "d")
+    relink(file.path(sb$root, "tests"), "gone.txt")
+    if (!windows) relink("R", "own")
+  })
+  expect_identical(sb$diff(), before)
+  # The same bytes behind a link to another folder are not the file.
+  harnessr:::ag_exec_tidy(sb, {
+    dir.create(file.path(sb$root, "copy"))
+    file.copy(file.path(sb$root, "d", c("c.txt", "e.txt")), file.path(sb$root, "copy"))
+    relink(file.path(sb$root, "copy"), "d")
+  })
+  expect_identical(sb$diff(), before)
+  expect_identical(readLines(file.path(outside, "a.R")), "keep")
+  expect_setequal(list.files(outside), c("a.R", "c.txt"))
+})
+
+test_that("a hidden test file or one of the model's that a run replaced with a folder is put back", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  own <- "tests/testthat/test-own.R"
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  sb$write(own, "# mine\n")
+  before <- sb$diff()
+  as_folder <- function(p) {
+    unlink(file.path(sb$root, p), expand = FALSE)
+    dir.create(file.path(sb$root, p))
+  }
+  held <- harnessr:::ag_gate_hold(sb, own)
+  as_folder(own)
+  expect_identical(harnessr:::ag_gate_moved(sb, held), own)
+  ctx <- list(sandbox = sb, policy = ag_policy(new_tests = TRUE), trace = hr_trace())
+  expect_identical(harnessr:::ag_gate_protect(ctx, held), own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_without_own_tests(ctx, as_folder(own), own = own)
+  expect_identical(sb$diff(), before)
+  harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), for (p in hidden) as_folder(p))
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(file.path(sb$root, hidden[2])))
+})
+
+test_that("a pipe a test run left in the place of a file does not stop the reading of the change", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  sb$write("R/a.R", "mine\n")
+  before <- sb$diff()
+  pipe_at <- function(p) {
+    f <- file.path(sb$root, p)
+    unlink(f, expand = FALSE)
+    # Where no pipe can be made the file is only gone, and comes back the same.
+    # The mkfifo of Rtools on Windows makes a file of another name.
+    if (.Platform$OS.type != "windows" && nzchar(Sys.which("mkfifo"))) system2("mkfifo", shQuote(f))
+  }
+  harnessr:::ag_exec_tidy(sb, for (p in c("R/a.R", "b.txt")) pipe_at(p))
+  expect_identical(sb$diff(), before)
+})
+
+# Root may write in every folder, so the next two tests show a closed folder
+# only for another user, and on Windows, which has no such modes, for none.
+test_that("a file a test run changed in a folder it then closed is put back", {
+  close_after <- function(change) {
+    paste("withr::defer({", change, "}, testthat::teardown_env())", "", sep = "\n")
+  }
+  run_with <- function(change) {
+    ag_toy_run(ag_fix_script(), repo = ag_toy_fix_repo(list(
+      "data/log.txt" = "log\n", "tests/testthat/helper-close.R" = close_after(change))))
+  }
+  res <- run_with("cat('x\\n', file = '../../data/log.txt', append = TRUE)\nSys.chmod('../../data', '555')")
+  expect_identical(res$status, "passed")
+  expect_match(res$patch, "x + 1", fixed = TRUE)
+  expect_no_match(res$patch, "log.txt", fixed = TRUE)
+  # Under a protected path the change is counted, and the run still has a result.
+  res <- run_with("cat('# x\\n', file = 'test-a.R', append = TRUE)\nSys.chmod('.', '555')")
+  expect_identical(res$status, "failed")
+  expect_gt(res$denials, 0L)
+  expect_no_match(res$patch, "test-a.R", fixed = TRUE)
+})
+
+test_that("a folder a test run closed is opened, and one the model closed stays as it was", {
+  sb <- ag_sandbox(ag_toy_fix_repo(list("d/c.txt" = "c\n", "d/in/e.txt" = "e\n", "b.txt" = "b\n")))
+  withr::defer(sb$dispose())
+  at <- function(...) file.path(sb$root, ...)
+  sb$write("R/a.R", "mine\n")
+  dir.create(at("own"))
+  writeLines("x", at("own", "x.txt"))
+  Sys.chmod(at("own"), "000")
+  shut <- sb$closed_dirs()
+  before <- sb$diff()
+  hidden <- c("tests/testthat/test-a.R", "tests/testthat/test-h.R")
+  harnessr:::ag_exec_tidy(sb, harnessr:::ag_with_hidden(sb, stats::setNames(list("# h\n", "# h\n"), hidden), {
+    unlink(at("b.txt"), expand = FALSE)
+    dir.create(at("b.txt"))
+    writeLines("x", at("b.txt", "x.txt"))
+    writeLines("x", at("d/in/new.txt"))
+    unlink(at("d/in/e.txt"), expand = FALSE)
+    Sys.chmod(at(c("b.txt", "d/in", "d", "R", "tests/testthat", "tests")), "000")
+  }))
+  expect_identical(sb$closed_dirs(), shut)
+  expect_identical(sb$diff(), before)
+  expect_false(file.exists(at("d/in/new.txt")))
+  expect_false(file.exists(at(hidden[2])))
+  # A protected file behind a closed folder of its own name.
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace())
+  harnessr:::ag_exec_tidy(sb, {
+    unlink(at(hidden[1]), expand = FALSE)
+    dir.create(at(hidden[1]))
+    Sys.chmod(at(hidden[1]), "000")
+    Sys.chmod(at("tests/testthat"), "555")
+  }, leave = "tests/")
+  expect_identical(as.character(harnessr:::ag_gate_protect(ctx)), hidden[1])
+  expect_identical(sb$diff(), before)
+})
+
+test_that("a protected file that cannot be put back after a test run counts against the run", {
+  sb <- ag_sandbox(ag_toy_fix_repo())
+  withr::defer(sb$dispose())
+  file <- "tests/testthat/test-a.R"
+  sb$exec <- function(argv, ...) {
+    sb$write(file, "# nothing\n")
+    structure(list(status = "passed", counts = list(passed = 1L, failed = 0L)), class = "hr_command_result")
+  }
+  sb$restore <- function(changes) stop("the disk is full")
+  ctx <- list(sandbox = sb, policy = ag_policy(), trace = hr_trace(), test_argv = "tests", timeout = 60)
+  state <- new.env()
+  state$denials <- 0L
+  expect_warning(run <- harnessr:::ag_gate_tests(ctx, state = state), "could not be put back")
+  expect_true(run$tampered)
+  expect_identical(run$verdict$status, "error")
+  expect_match(run$verdict$detail, "could not be put back", fixed = TRUE)
+  expect_identical(state$denials, 1L)
+})
+
+test_that("a wrapped item and a blank line between items do not end a list of questions", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "1. First one", "   goes on", "2. Second"), c("First one goes on", "Second"))
+  expect_identical(read("Questions:", "", "- a?", "", "- b?", "", "", "- c?"), c("a?", "b?", "c?"))
+  expect_identical(read("Questions:", "1. a?", "", "   More on it.", "", "2. b?"), c("a? More on it.", "b?"))
+  expect_identical(read("Assumptions:", "- x is", "  a number", heading = "Assumptions"), "x is a number")
+  # Other text ends the list, and so does a list of another kind.
+  expect_identical(read("Questions:", "- a?", "Thanks.", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "Changes:", "- not one"), "a?")
+  expect_identical(read("Questions:", "- a?", "", "1. not one"), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Assumptions", "- b"), "a?")
+  # A list that says there is none is not followed into the next.
+  expect_identical(read("Questions:", "- None", "", "- Changed f()."), character(0))
+})
+
+test_that("an agent that adds nothing to the patch it began from is asked once more", {
+  skip_if_no_git()
+  repo <- harnessr:::ag_toy_repo(list("R/a.R" = "f <- function(x) x + 1\n"))
+  other <- ag_sandbox(repo)
+  withr::defer(other$dispose())
+  other$write("R/a.R", "f <- function(x) x + 2\n")
+  task <- ag_task(repo, "Fix f.")
+  task$start <- jsonlite::base64_enc(charToRaw(other$diff()))
+  go <- function(script, max_steps = 20) {
+    sb <- ag_sandbox(repo)
+    withr::defer(sb$dispose())
+    harnessr:::ag_run_prepare(sb, task)
+    ctx <- harnessr:::ag_loop_ctx(hr_script_client(script, fallback = function(messages, params) "Done."), sb,
+                                  hr_trace(governor = hr_governor(max_steps = max_steps)), model = "mock-model",
+                                  context_tokens = 100000L)
+    st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+    harnessr:::ag_loop_react_min(st, ctx)
+  }
+  idle <- go(list("Nothing to do.", "Really nothing."))
+  expect_true(idle$nudged_empty)
+  expect_identical(idle$step, 2L)
+  busy <- go(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 2", new_text = "x + 3")), "Done."))
+  expect_false(busy$nudged_empty)
+  expect_identical(busy$step, 2L)
+  # With no request left to ask with, the work it began from is submitted.
+  expect_identical(go(list("Nothing to do."), max_steps = 1)$status, "submitted")
+})
+
+test_that("a wrapped item that says there is none is not a question, nor is the next numbered heading", {
+  read <- function(..., heading = "Questions") harnessr:::ag_reply_section(paste(..., sep = "\n"), heading)
+  expect_identical(read("Questions:", "- None.", "  The task was clear."), character(0))
+  expect_identical(read("Questions:", "- None.", "", "  The task was clear."), character(0))
+  expect_identical(read("Assumptions:", "1. None", "   to speak of.", heading = "Assumptions"), character(0))
+  expect_identical(read("Questions:", "- a?", "- None.", "  That is all."), "a?")
+  # A number that does not go on from the list is the next section's, and so is a title that does.
+  expect_identical(read("3. Questions", "1. a?", "", "4. Summary"), "a?")
+  expect_identical(read("## 3. Questions", "", "1. a?", "", "4. Summary of it."), "a?")
+  expect_identical(read("1. Questions", "1. a?", "", "2. Summary", "I changed f()."), "a?")
+  expect_identical(read("2. Questions: None", "", "3. Summary"), character(0))
+  expect_identical(read("2. Assumptions", "1. x is a number", "2. y too", "", "3. Summary", heading = "Assumptions"),
+                   c("x is a number", "y too"))
+  # A loose list under a numbered heading is read to its end.
+  expect_identical(read("1. Questions", "", "1. a?", "", "2. b?", "", "3. c?"), c("a?", "b?", "c?"))
+  expect_identical(read("3. Questions", "1. a", "", "2. b", "", "3. c"), c("a", "b", "c"))
+  expect_identical(read("Questions", "1. a", "", "2. b"), c("a", "b"))
+})
+
+test_that("a finished edit whose list of questions says there are none goes on to its tests", {
+  r <- loop_run(list(turn(tc("c1", "edit", path = "R/a.R", old_text = "x + 1", new_text = "x + 2")),
+                     "Done.\n\nQuestions:\n- None.\n  The task was clear."),
+                on_underspecified = "stop_with_questions")
+  expect_identical(r$state$stop_reason, "finished")
+})
+
+# A run that begins from finished work, as a second coding step does.
+patch_run <- function(script, governor = hr_governor(max_steps = 20), ..., passes = NULL) {
+  tests <- if (!is.null(passes)) {
+    list("tests/testthat/helper-load.R" = harnessr:::ag_toy_helper(),
+         "tests/testthat/test-a.R" = sprintf("test_that('f', expect_equal(f(1), %d))\n", if (passes) 3L else 9L))
+  }
+  repo <- harnessr:::ag_toy_repo(c(list("R/a.R" = "f <- function(x) x + 1\n"), tests))
+  other <- ag_sandbox(repo)
+  sb <- ag_sandbox(repo)
+  withr::defer({
+    other$dispose()
+    sb$dispose()
+  }, envir = parent.frame())
+  other$write("R/a.R", "f <- function(x) x + 2\n")
+  task <- ag_task(repo, "Fix f.")
+  task$start <- jsonlite::base64_enc(charToRaw(other$diff()))
+  harnessr:::ag_run_prepare(sb, task)
+  seen <- new.env()
+  seen$n <- 0L
+  client <- hr_mock_client(function(messages, params) {
+    seen$n <- seen$n + 1L
+    out <- script[[min(seen$n, length(script))]]
+    if (is.character(out)) out <- gr_result(TRUE, out, usage = list(input = 1500L, output = 10L))
+    out
+  })
+  tr <- hr_trace(governor = governor)
+  args <- utils::modifyList(list(context_tokens = 100000L, max_output = 100L), list(...))
+  if (!is.null(passes)) args$test_argv <- harnessr:::ag_toy_test_argv(sb)
+  ctx <- do.call(harnessr:::ag_loop_ctx, c(list(client, sb, tr, model = "patch-model"), args))
+  st <- harnessr:::ag_loop_state(list(list(role = "user", content = "Fix f.")))
+  out <- harnessr:::ag_loop_react_min(st, ctx)
+  list(state = out, asked = seen$n, sandbox = sb, ctx = ctx, trace = tr)
+}
+
+test_that("a limit that refuses the request to go on leaves the work a run began from to its tests", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  # One request is paid for, and each limit has no room for a second.
+  caps <- list(steps = hr_governor(max_steps = 1), calls = hr_governor(max_calls = 1),
+               cost = hr_governor(max_cost_usd = 0.02), tokens = hr_governor(max_tokens_total = 2000))
+  for (cap in names(caps)) {
+    r <- patch_run("Nothing to do.", caps[[cap]])
+    expect_identical(r$asked, 1L, label = cap)
+    expect_identical(r$state$status, "submitted", label = cap)
+    expect_identical(r$state$stop_reason, "finished", label = cap)
+    expect_identical(r$state$final_text, "Nothing to do.", label = cap)
+    expect_match(paste(hr_trace_events(r$trace)$detail, collapse = "\n"), "outcome=not_sent", fixed = TRUE)
+  }
+  # The time runs out while the model replies.
+  local_mocked_bindings(governor_late = function(trace, gov) if (as.numeric(trace$calls) > 0) 61, .package = "harnessr")
+  late <- patch_run("Nothing to do.", hr_governor(max_wall_clock_s = 60))
+  expect_identical(late$state$stop_reason, "finished")
+})
+
+test_that("the tests still judge that work, and a request that was answered is no way past a cap", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  one <- function() hr_governor(max_calls = 1)
+  expect_identical(patch_run("Done.", one(), passes = TRUE)$state$status, "passed")
+  # A repair needs a request, and there is none.
+  bad <- patch_run("Done.", one(), passes = FALSE)
+  expect_identical(bad$state$status, "budget")
+  expect_length(bad$state$rounds, 1L)
+  expect_identical(bad$asked, 1L)
+  # The model went back to work and then met the cap.
+  busy <- patch_run(list("Done.", gr_result(TRUE, "", usage = list(input = 1500L, output = 10L),
+                                            tool_calls = list(tc("c1", "view", path = "R/a.R")))),
+                    hr_governor(max_calls = 2))
+  expect_identical(busy$asked, 2L)
+  expect_identical(busy$state$status, "budget")
+  # A request to stop is still one.
+  stop_file <- tempfile("STOP")
+  withr::defer(unlink(stop_file, expand = FALSE))
+  quit <- patch_run("Done.", one(), stop_file = stop_file,
+                    checkpoint = function(state) if (state$nudged_empty) file.create(stop_file))
+  expect_identical(quit$state$stop_reason, "stop_file")
+})
+
+test_that("a resume whose cap is used up judges the work it began from, asked again or not", {
+  local_registries()
+  hr_register_model("patch-model", context_window = 100000, max_output = 100, input_usd = 10, output_usd = 10)
+  r <- patch_run("Done.", hr_governor(max_calls = 1))
+  dir <- withr::local_tempdir()
+  r$ctx$stop_file <- file.path(dir, "STOP")
+  for (asked in c(FALSE, TRUE)) {
+    cp <- list(messages = list(list(role = "user", content = "Fix f."), list(role = "assistant", content = "Done.")),
+               step = 1L, final_text = "Done.", nudged_empty = asked, asked_again = asked)
+    if (asked) cp$messages <- c(cp$messages, list(list(role = "user", content = "You have not changed any file.")))
+    state <- harnessr:::ag_state_from_checkpoint(cp, r$ctx)
+    out <- harnessr:::ag_finish_used_up("max_calls", dir)(state, r$ctx)
+    expect_identical(out$status, "submitted", label = as.character(asked))
+    expect_identical(out$final_text, "Done.")
+  }
 })

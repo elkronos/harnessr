@@ -16,14 +16,15 @@ task.}
 }
 \value{
 An object of class \code{ag_edits_arm}, for the \code{arms} of
-\code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config} and the editor's model, so it
-is never taken for a rerun of \code{config}.
+\code{\link[=hr_experiment]{hr_experiment()}}. Its hash covers \code{config}, the editor's model and
+the \code{extra_body} of \code{client}, so it is never taken for a rerun of \code{config}.
 
 The record of its runs has the fields of \code{\link[=ag_experiment_runner]{ag_experiment_runner()}}, for
 the run that answers, with these totals over everything the arm did:
-\code{spent_usd}, \code{steps}, \code{calls}, \code{seconds}, \code{denials} and the token
-counts. It adds \code{edits_answer} (\code{"reference"}, \code{"method"}, \code{"domain"} or
-\code{"combined"}), \code{edits_runs}, \code{edits_calls} and \code{edits_usd} (the editor's
+\code{spent_usd}, \code{steps}, \code{calls}, \code{seconds}, \code{denials}, \code{compactions},
+\code{refusals}, \code{governor_refusals} and the token counts. It adds
+\code{edits_answer} (\code{"reference"}, \code{"method"}, \code{"domain"} or \code{"combined"}),
+\code{edits_runs}, \code{edits_calls} and \code{edits_usd} (the editor's
 requests and their cost), \code{edits_tried}, \code{edits_kept} and \code{edits_note},
 why it stopped where it did. The run folder holds each run in a folder
 of its own, the editor's requests, and \code{edits.json}: each edit, whether

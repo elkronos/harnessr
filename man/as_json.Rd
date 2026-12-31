@@ -16,11 +16,15 @@ writes it, and any other environment, a function, or a client (which
 holds the API key), none of which is data, is written as \code{null}. A
 benchmark from \code{\link[=hr_benchmark]{hr_benchmark()}} is written as its rows only, without
 its column types, attributes or traces; \code{\link[=hr_bench_save]{hr_bench_save()}} writes all of
-them, and \code{\link[=hr_bench_read]{hr_bench_read()}} reads them back.}
+them, and \code{\link[=hr_bench_read]{hr_bench_read()}} reads them back. In a table of any object, an
+infinite cost per correct or solved item (dollars or tokens were spent and
+nothing was right), or bound of one, is written as the string \code{"Inf"},
+and one that is not known as \code{null}.}
 
 \item{pretty}{Whether to indent.}
 
-\item{...}{Passed to \code{jsonlite::toJSON()}.}
+\item{...}{Passed to \code{jsonlite::toJSON()}, whose \code{auto_unbox}, \code{null}, \code{na}
+and \code{force} are \code{TRUE}, \code{"null"}, \code{"null"} and \code{TRUE} here unless given.}
 }
 \value{
 A \code{json}-classed character string. \code{NULL} fields are written as

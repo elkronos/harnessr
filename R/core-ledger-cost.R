@@ -79,6 +79,12 @@ hr_trace_cost <- function(trace) {
   free <- !vapply(steps, function(s) isTRUE(s$ok), logical(1)) &
     tin %in% 0L & tout %in% 0L
 
+  # What each step's cached and written tokens are priced as: at most its own
+  # input, as as.data.frame.gr_trace() prices them. Held to the input only once
+  # summed, one step's excess took the full rate off another step's input.
+  cut <- function(x, most) pmax(pmin(as.numeric(x), most), 0)
+  from_cache <- cut(tcach, as.numeric(tin))
+
   models <- sort(unique(model))
   prices <- price_status(models)
   do.call(rbind, lapply(seq_along(models), function(k) {
@@ -86,6 +92,11 @@ hr_trace_cost <- function(trace) {
     i <- model == m
     pin <- sum(as.numeric(tin[i & paid])); pout <- sum(as.numeric(tout[i & paid]))
     pcach <- sum(as.numeric(tcach[i & paid]))
+    # Cached tokens leave less input to be written only where they have a rate.
+    info <- tryCatch(suppressWarnings(hr_model_info(m), classes = "gr_unknown_model"),
+                     error = function(e) NULL)
+    own_rate <- !is.na(as_num1(info$cached_input_usd, NA_real_))
+    written <- cut(twrite, as.numeric(tin) - (if (own_rate) from_cache else 0))
     data.frame(
       model = m, calls = sum(i), paid_calls = sum(i & paid),
       paid_in = whole_count(pin), paid_out = whole_count(pout),
@@ -93,8 +104,8 @@ hr_trace_cost <- function(trace) {
       # a model with no price is still NA. Nothing left, nothing to price.
       usd = if (!any(i & !free)) 0
             else tryCatch(as.numeric(hr_estimate_cost(m, pin, pout,
-                                                      cached_input_tokens = pcach,
-                                                      cache_write_tokens = sum(as.numeric(twrite[i & paid])))),
+                                                      cached_input_tokens = sum(from_cache[i & paid]),
+                                                      cache_write_tokens = sum(written[i & paid]))),
                           error = function(e) NA_real_,
                           # An unknown model is unpriced. A stale price still
                           # prices the calls, and warns.

@@ -2,6 +2,7 @@
 # A tool never throws at the loop: bad arguments, a path outside the
 # workspace or a failure come back as an observation that says what to fix,
 # and the guards stop a run that keeps making bad calls or repeats itself.
+# awkward folder: no [, since R loads no package from a folder with one
 
 skip_if_no_git <- function() {
   if (!nzchar(Sys.which("git"))) skip("git is not installed")
@@ -655,4 +656,163 @@ test_that("search leaves out a name that leaves the workspace through a link and
   files <- ag_text_files(w$sb)
   expect_identical(as.character(files), "R/a.R")
   expect_identical(attr(files, "outside"), "a")
+})
+
+test_that("an argument may be of any of the types its schema lists", {
+  parse <- function(json, type, required = FALSE) {
+    tool <- list(name = "t", parameters = list(type = "object", properties = list(a = list(type = type))))
+    if (required) tool$parameters$required <- list("a")
+    harnessr:::ag_parse_args(json, tool)
+  }
+  text <- list("string", "null")
+  expect_identical(parse('{"a": "x"}', text)$a, "x")
+  expect_identical(parse('{"a": 2}', c("string", "integer"))$a, 2L)
+  expect_identical(parse('{"a": null}', text), stats::setNames(list(), character(0)))
+  expect_identical(parse('{"a": null}', text, required = TRUE), list(a = NULL))
+  no <- parse('{"a": 1.5}', list("string", "integer"))
+  expect_identical(no$kind, "bad_args")
+  expect_match(no$text, "`a` must be a JSON string or integer", fixed = TRUE)
+  # One type is checked as before, null for a required argument among it.
+  expect_identical(parse('{"a": null}', "string", required = TRUE)$kind, "bad_args")
+  expect_identical(parse('{"a": 1}', "string")$kind, "bad_args")
+  expect_identical(parse('{"a": [1]}', "array")$a, list(1L))
+})
+
+test_that("a tool with a nullable argument answers and does not end the run", {
+  tool <- hr_tool("nullable_look", "Looks.", list(type = "object",
+                                                  properties = list(a = list(type = list("string", "null")))))
+  hr_register("tool", "nullable_look", function(args, ctx) list(text = paste("got", args$a)), tool = tool)
+  withr::defer({
+    reg <- harnessr:::ag_state$tools
+    reg[["nullable_look"]] <- NULL
+    assign("tools", reg, envir = harnessr:::ag_state)
+  })
+  ctx <- tool_ctx()
+  ctx$tools <- c(ctx$tools, list(tool))
+  o <- harnessr:::ag_tool_run(list(id = "x", name = "nullable_look", arguments = '{"a": "x"}'), ctx)
+  expect_identical(o$text, "got x")
+})
+
+test_that("a tool call that gives an argument twice is answered as bad", {
+  tool <- list(name = "t", parameters = list(type = "object",
+                                             properties = list(path = list(type = "string"))))
+  got <- harnessr:::ag_parse_args('{"path": "a", "path": "b"}', tool)
+  expect_identical(got$kind, "bad_args")
+  expect_match(got$text, "more than once")
+})
+
+test_that("edit refuses a text that occurs at two overlapping places", {
+  ctx <- tool_ctx(list("o.txt" = "aaa\n", "crlf.txt" = "x\r\n}\r\n}\r\n}\r\n", "one.txt" = "abab\n"))
+  o <- run_tool(ctx, "edit", list(path = "o.txt", old_text = "aa", new_text = "b"))
+  expect_identical(o$kind, "no_match")
+  expect_match(o$text, "more than once", fixed = TRUE)
+  expect_identical(ctx$sandbox$read("o.txt"), "aaa\n")
+  o <- run_tool(ctx, "edit", list(path = "crlf.txt", old_text = "}\n}\n", new_text = "}\n"))
+  expect_match(o$text, "more than once", fixed = TRUE)
+  # A text that starts and ends alike and stands once is changed.
+  o <- run_tool(ctx, "edit", list(path = "one.txt", old_text = "abab", new_text = "b"))
+  expect_identical(ctx$sandbox$read("one.txt"), "b\n")
+})
+
+test_that("tidying after a test run removes the folders it made, and no other", {
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  dir.create(file.path(root, "out"))
+  dir.create(file.path(root, "keep", "deep"), recursive = TRUE)
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    dir.create(file.path(root, "snaps", "a", "b"), recursive = TRUE)
+    dir.create(file.path(root, "keep", "deep", "new"))
+    for (f in c("out/r.txt", "snaps/a/b/f", "keep/deep/new/f")) writeLines("x", file.path(root, f))
+  })
+  expect_true(dir.exists(file.path(root, "out")))
+  expect_true(dir.exists(file.path(root, "keep", "deep")))
+  expect_false(dir.exists(file.path(root, "keep", "deep", "new")))
+  expect_false(dir.exists(file.path(root, "snaps")))
+  expect_false(file.exists(file.path(root, "out", "r.txt")))
+})
+
+test_that("search numbers lines as view does when a line holds a carriage return", {
+  ctx <- tool_ctx()
+  put <- function(name, bytes) writeBin(bytes, file.path(ctx$sandbox$root, name))
+  put("p.txt", charToRaw("one\rtwo\rTARGET\nlast TARGET\n"))
+  o <- run_tool(ctx, "search", list(pattern = "TARGET", path = "p.txt"))
+  lines <- strsplit(o$text, "\n", fixed = TRUE)[[1]]
+  expect_identical(sub("^(p[.]txt:[0-9]+):.*$", "\\1", lines), c("p.txt:1", "p.txt:2"))
+  expect_true(run_tool(ctx, "view", list(path = "p.txt", start = 2))$ok)
+  read <- harnessr:::ag_read_lines
+  f <- withr::local_tempfile()
+  same <- function(bytes, want) {
+    writeBin(bytes, f)
+    expect_identical(read(f), want)
+    expect_identical(read(bytes), want)
+  }
+  same(charToRaw("a\r\nb\r\n"), c("a", "b"))
+  same(charToRaw("a\n\nb"), c("a", "", "b"))
+  same(charToRaw("\n"), "")
+  same(raw(0), character(0))
+  # A byte order mark is no part of the line, and a NUL byte ends one early.
+  same(c(as.raw(c(0xef, 0xbb, 0xbf)), charToRaw("a\n")), "a")
+  same(c(charToRaw("ab"), as.raw(0), charToRaw("c\nd"), as.raw(0), charToRaw("e"), as.raw(0)), c("ab", "d"))
+  same(c(charToRaw("caf"), as.raw(0xe9), charToRaw("\n")), "caf\u00e9")
+  same(charToRaw("caf\u00e9\nb"), c("caf\u00e9", "b"))
+})
+
+test_that("bash gives output just under 64 KB whole", {
+  bash <- function(n) {
+    code <- sprintf("cat('FIRST\\n', strrep('a', %d), sep = '')", n - 6L)
+    res <- hr_step_command("c", c(file.path(R.home("bin"), "Rscript"), "-e", code))(list(), list())$check
+    sandbox <- list(isolates = TRUE, exec = function(...) res)
+    list(res = res, obs = harnessr:::tool_bash(list(command = "x"), list(sandbox = sandbox)))
+  }
+  whole <- bash(65533L)
+  expect_match(whole$obs$text, "FIRST\naaa", fixed = TRUE)
+  expect_no_match(whole$obs$text, "was dropped", fixed = TRUE)
+  expect_match(hr_command_digest(whole$res, max_chars = 100000), "FIRST\naaa", fixed = TRUE)
+  cut <- bash(65537L)
+  expect_match(cut$obs$text, "The start of stdout was dropped", fixed = TRUE)
+  expect_true(cut$obs$data$head_dropped)
+  # A result saved by an earlier version does not say, and goes by its size.
+  old <- whole$res
+  old$stdout_cut <- old$stderr_cut <- NULL
+  expect_no_match(hr_command_digest(old, max_chars = 100000), "FIRST", fixed = TRUE)
+})
+
+test_that("with view_unchanged, a view that failed is not taken for one that was shown", {
+  ctx <- tool_ctx()
+  ctx$view_unchanged <- TRUE
+  writeBin(as.raw(c(0x61, 0x00, 0x62)), file.path(ctx$sandbox$root, "nul.txt"))
+  for (i in 1:2) {
+    o <- run_tool(ctx, "view", list(path = "R/a.R", start = 50))
+    expect_false(o$ok)
+    expect_match(o$text, "The file has 1 lines.", fixed = TRUE)
+    expect_identical(run_tool(ctx, "view", list(path = "nul.txt"))$kind, "not_text")
+  }
+  first <- run_tool(ctx, "view", list(path = "R/a.R"))$text
+  second <- run_tool(ctx, "view", list(path = "R/a.R"))$text
+  expect_match(first, "x + 1", fixed = TRUE)
+  expect_match(second, "has not changed", fixed = TRUE)
+})
+
+test_that("tidying after a test run removes the empty folders it made, with or without a file", {
+  ctx <- tool_ctx()
+  root <- ctx$sandbox$root
+  dir.create(file.path(root, "keep", "deep"), recursive = TRUE)
+  make <- function(...) dir.create(file.path(root, ...), recursive = TRUE)
+  # No file is left anywhere, as by a test that deletes its own.
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    make("empty", "a", "b")
+    make("keep", "deep", "new")
+    make("wrote")
+    writeLines("x", file.path(root, "wrote", "f"))
+    unlink(file.path(root, "wrote", "f"), expand = FALSE)
+  })
+  expect_false(any(dir.exists(file.path(root, c("empty", "wrote", "keep/deep/new")))))
+  # A file is left beside empty folders.
+  harnessr:::ag_exec_tidy(ctx$sandbox, {
+    make("mix", "e", "f")
+    make("mix", "g", "f")
+    writeLines("x", file.path(root, "mix", "g", "f", "r.txt"))
+  })
+  expect_false(dir.exists(file.path(root, "mix")))
+  expect_true(dir.exists(file.path(root, "keep", "deep")))
 })

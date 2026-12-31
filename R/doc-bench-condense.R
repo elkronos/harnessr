@@ -236,8 +236,8 @@ condense_value <- function(measure, i, seed, shift = 0L) {
   switch(measure,
          budget = sprintf("%d.%d", 12L + base, (i + seed + shift) %% 9L + 1L),
          staff = as.character(140L + 3L * base + i),
-         area = format(2000L + 37L * base + 11L * i, big.mark = ","),
-         visits = format(10000L + 211L * base + 13L * i, big.mark = ","))
+         area = format(2000L + 37L * base + 11L * i, big.mark = ",", decimal.mark = "."),
+         visits = format(10000L + 211L * base + 13L * i, big.mark = ",", decimal.mark = "."))
 }
 
 #' Plant the facts, lures and correction in a list of paragraphs.
@@ -301,7 +301,9 @@ score_condensation <- function(item, output, label) {
   if (!is.na(given)) return(fail(given))
   text <- output_text(output)
   if (is.na(text) || !nzchar(trimws(text))) return(fail("parse_failure"))
-  seen <- fold_answer(text)
+  # "[chunk 248]" says where a value came from and is none, as score_answer()
+  # has it.
+  seen <- fold_answer(strip_cite_markers(text))
   val <- function(nm) {
     v <- unname(label[nm])
     if (!length(v) || is.na(v)) NA_character_ else fold_answer(v)

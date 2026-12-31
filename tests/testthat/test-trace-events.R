@@ -111,3 +111,27 @@ test_that("hr_context_apply() records a compaction event when it changes the mes
   hr_context_apply("clear_tool_outputs", msgs[1], budget = 400, trace = tr)
   expect_length(tr$steps, 1L)
 })
+
+test_that("an event's field given twice is refused", {
+  tr <- hr_trace()
+  expect_error(hr_trace_event(tr, "policy", action = "bash", decision = "allow", rule = "r",
+                              call_id = "c1", decision = "deny"), "'decision'",
+               class = "gr_bad_setting")
+  expect_length(tr$steps, 0L)
+  expect_error(hr_effort_event(tr, "unclear", n = 1, n = 2), "'n'", class = "gr_bad_setting")
+})
+
+test_that("an alias answered by the version it names is the same model", {
+  differs <- harnessr:::served_model_differs
+  expect_false(differs("claude-3-7-sonnet-latest", "claude-3-7-sonnet-20250219"))
+  expect_false(differs("claude-3-7-sonnet-latest", "claude-3-7-sonnet"))
+  # Aliases of the package's own table, whose target has another name.
+  expect_false(differs("chatgpt-4o-latest", "gpt-4o-2024-08-06"))
+  expect_false(differs("gpt-5.6", "gpt-5.6-sol"))
+  # Another model is still another model, and so is another dated version.
+  expect_true(differs("x-latest", "x-mini"))
+  expect_true(differs("chatgpt-4o-latest", "gpt-4o-mini"))
+  expect_true(differs("gpt-4o-2024-08-06", "gpt-4o-2024-05-13"))
+  expect_true(differs("gpt-3.5-turbo-1106", "gpt-3.5-turbo-0125"))
+  expect_true(differs("-latest", "other"))
+})

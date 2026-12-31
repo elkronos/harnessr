@@ -25,7 +25,9 @@ hr_probe_window(
 \item{max_usd}{The most the probe may spend, in US dollars. Required.}
 
 \item{lengths}{Prompt lengths in tokens; by default 8k, 16k, 32k, 64k and
-128k, those that fit the model's window with room for the reply.}
+128k, those that fit the model's window with room for the reply. Lengths
+you give that do not fit are left out with a warning of class
+\code{hr_probe_lengths_skipped} that names them.}
 
 \item{depths}{Where the fact goes, as shares of the prompt.}
 
@@ -51,7 +53,7 @@ refused), \code{prompt_tokens}, the count of the text sent,
 \code{spent_usd}, \code{stopped_at} (the first length that fell short, or
 \code{NA}), \code{stop_reason} (\code{"recall"} when a length fell short, \code{"budget"}
 when the spending limit refused a request, \code{"limit"} when another
-limit of the governor did, \code{"complete"} when every length ran),
+limit of the governor did, \code{"complete"} when every length that fits the model's window ran),
 \code{refused_at} (the length at which a limit refused a request, or \code{NA}),
 \code{refused_by} (the limit that refused it, as the governor names it:
 \code{"cost"} for the spending limit, or \code{"model"}, \code{"tokens"}, \code{"output"},

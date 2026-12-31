@@ -75,7 +75,8 @@ seconds.}
 \item{\code{system}, \code{owner}, \code{run_by}, \code{purpose}, \code{approved_by}}{character:
 the run's actor.}
 \item{\code{calls}, \code{cached}, \code{tokens_in}, \code{tokens_out}, \code{embed_tokens},
-\code{errors}, \code{n_steps}, \code{masked}}{integer.}
+\code{errors}, \code{n_steps}, \code{masked}}{integer. A column of tokens with a total
+past 2,147,483,647 is double.}
 \item{\code{budget_stop}, \code{mask}, \code{replayable}}{logical.}
 \item{\code{stop_reason}, \code{content}}{character.}
 \item{\code{spent_usd}, \code{replayed_usd}}{double: the run's own figures.}

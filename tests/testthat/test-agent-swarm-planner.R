@@ -226,3 +226,37 @@ test_that("an experiment takes a planned swarm beside one agent", {
   expect_identical(d$swarm_plan[d$arm == "swarm"], c("divided", "divided"))
   expect_s3_class(suppressWarnings(hr_experiment_report(ex, "one")), "hr_experiment_report")
 })
+
+test_that("a part a model names 'prompt' is a part like any other", {
+  plan <- list(why = "two", parts = list(list(name = "prompt", prompt = "Improve the prompt text."),
+                                         list(name = "docs", prompt = "Write docs.")))
+  got <- harnessr:::ag_swarm_plan_read(plan, 4L)
+  expect_null(got$problem)
+  expect_identical(lapply(got$parts, `[[`, "prompt"),
+                   list(prompt = "Improve the prompt text.", docs = "Write docs."))
+  # One part given in place of a list is still refused.
+  expect_error(harnessr:::ag_swarm_parts(list(prompt = "Do it.", tests = "testthat"), "toy"),
+               "not one part", class = "gr_bad_setting")
+})
+
+test_that("the planner sees the whole repository's files when the task names a folder in it", {
+  skip_if_no_agent()
+  repo <- harnessr:::ag_toy_repo(list("DESCRIPTION" = "Package: toy\n", "R/a.R" = "f <- 1\n",
+                                      "tests/testthat/test-a.R" = "1\n", "tests/testthat/test-b.R" = "1\n"))
+  listed <- function(task) {
+    text <- harnessr:::ag_swarm_plan_text(task, 2L)
+    strsplit(sub("^.*\n# The files\n", "", text), "\n", fixed = TRUE)[[1]]
+  }
+  hidden <- list("tests/testthat/test-a.R" = "2\n")
+  top <- listed(ag_task(repo, "Fix f.", hidden = hidden, test = "testthat"))
+  expect_identical(top, c("DESCRIPTION", "R/a.R", "tests/testthat/test-b.R"))
+  # The folder's own files come first, so a long list is not cut before them.
+  expect_identical(listed(ag_task(file.path(repo, "tests"), "Fix f.", hidden = hidden, test = "testthat")),
+                   c("tests/testthat/test-b.R", "DESCRIPTION", "R/a.R"))
+})
+
+test_that("a planner's limit past the integer range is held at the largest integer", {
+  expect_no_warning(p <- ag_swarm_planner(max_agents = 3e9))
+  expect_identical(p$max_agents, .Machine$integer.max)
+  expect_identical(ag_swarm_planner(max_agents = 3)$max_agents, 3L)
+})

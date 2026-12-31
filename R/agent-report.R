@@ -85,10 +85,10 @@ ag_report <- function(result, path = NULL, mask = TRUE) {
   # table the run's own page has, and a resumed run's covers the whole run.
   if (is.null(result$decisions)) result$decisions <- ag_report_decisions(segs)
   if (length(segs) > 1L) result$trace_segments <- ag_report_segments(segs)
-  summary <- ag_report_summary(result, mask = mask)
+  summary <- ag_report_summary(ag_marked(result), mask = mask)
   html <- sub("<main>", paste0("<main>\n", summary), body, fixed = TRUE)
   if (identical(html, body)) html <- sub("<body>", paste0("<body>\n", summary), body, fixed = TRUE)
-  writeLines(enc2utf8(html), path, useBytes = TRUE)
+  writeLines(ag_enc2utf8(html), path, useBytes = TRUE)
   invisible(path)
 }
 
@@ -162,9 +162,13 @@ ag_report_segments <- function(segs) {
     stringsAsFactors = FALSE)
 }
 
-#' Escape text for HTML.
+#' Escape text for HTML. A patch holds the bytes of the files it changes, which
+#' need not be UTF-8: those bytes are replaced, as ag_valid_utf8() does.
 #' @noRd
 ag_html <- function(x) {
+  x <- as.character(x)
+  bad <- which(!validUTF8(x))
+  x[bad] <- vapply(x[bad], ag_valid_utf8, "", USE.NAMES = FALSE)
   x <- gsub("&", "&amp;", x, fixed = TRUE)
   x <- gsub("<", "&lt;", x, fixed = TRUE)
   x <- gsub(">", "&gt;", x, fixed = TRUE)
@@ -212,7 +216,7 @@ ag_report_tokens <- function(m) {
   n <- function(x) {
     x <- suppressWarnings(as.numeric(unlist(x)))
     if (length(x) != 1L || is.na(x)) return("not known")
-    format(x, big.mark = ",", scientific = FALSE)
+    format(x, big.mark = ",", decimal.mark = ".", scientific = FALSE)
   }
   sprintf("%s in (%s read from the cache, %s written to it), %s out",
           n(m$tokens_in), n(m$tokens_cached), n(m$tokens_cache_write), n(m$tokens_out))
@@ -367,7 +371,7 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Stopped because", r$stop_reason %ag||% ""),
             row("Steps", r$steps), row("Model calls", r$calls),
             row("Spent", if (is.na(r$spent_usd %ag||% NA)) "not known"
-                else sprintf("%s US dollars", format(r$spent_usd, nsmall = 2))),
+                else sprintf("%s US dollars", format(r$spent_usd, nsmall = 2, decimal.mark = "."))),
             row("Policy denials", r$denials %ag||% 0),
             if (length(r$approvals)) row("Asked for approval", ag_approvals_text(r$approvals)),
             row("Sandbox", r$sandbox %ag||% ""), row("Model", r$model %ag||% ""),

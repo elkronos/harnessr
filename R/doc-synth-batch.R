@@ -43,9 +43,12 @@
 #' @param question The review question, for framing.
 #' @param client A `gr_client`.
 #' @param model,max_section_tokens,temperature Overrides for the writing calls.
-#' @param include_unclear Write from rows whose extraction was incomplete. Off by
-#'   default: a row with nothing in it adds nothing to the write-up,
-#'   and the count of skipped rows is reported either way.
+#' @param include_unclear Write also from rows with nothing extracted, and from
+#'   rows whose extraction was incomplete (status `"incomplete"`: some of the
+#'   requests failed, and the values are from the rest of the document). Off by
+#'   default: a row with nothing in it adds nothing to the write-up, and the
+#'   count of skipped rows is reported either way. Give [gr_claims()] the same
+#'   setting, since it numbers the studies by the rows kept.
 #' @param cite_style How citations appear in the finished prose. `"auto"` (the
 #'   default) names the studies when the table can name all of them and uses
 #'   markers when it cannot. `"author-year"` asks for names and warns if they
@@ -71,7 +74,7 @@
 #'   are not taken for bibliographic ones unless named here. A column found
 #'   this way is withheld from the writing prompts and used for the citations
 #'   and references; give a role as `NA` to keep a column of that name as a
-#'   finding (`bib = list(venue = NA)`). The most
+#'   finding (`bib = list(venue = NA)`). Any other role is an error. The most
 #'   reliable route is a `citation` field asked for during extraction: parsing
 #'   an arbitrary author list is a heuristic, and where it cannot be done
 #'   confidently the run falls back to markers rather than printing a name that
@@ -185,7 +188,8 @@
 #'   last, then by the weight of the studies behind them (see [gr_claims()],
 #'   "Direction of effect"). Default `c(top = 1/3, middle = 1/3)`,
 #'   thirds, set when claims were added and untested. Each share is in
-#'   \[0, 1\] and the two add up to at most 1. At least one claim is always
+#'   \[0, 1\] and the two add up to at most 1. Without names the first is
+#'   `top`; any other name is an error. At least one claim is always
 #'   in the top tier. Used only with `claims`.
 #' @param study_weights How much each study counts when claims are ranked,
 #'   among claims whose sign tests tie (and so which tier each claim gets, see
@@ -316,8 +320,10 @@
 #'       carried its evidence, also `document_ids`, `chunk_ids` and `pages`:
 #'       where the verified records it cites hold their verified values,
 #'       chunks and pages written `study:chunk` and `study:page`. A flag
-#'       marks nothing partial; it says where to look. With a bare table, a study is a
-#'       verified record when `n_filled` is above `n_unverified`.}
+#'       marks nothing partial; it says where to look. Every field of the
+#'       extraction counts, the bibliographic ones too. With a bare table,
+#'       which has no evidence, a study is a verified record when `n_filled`
+#'       is above `n_unverified`.}
 #'     \item{`uncited`}{The studies the text as published cites nowhere,
 #'       from the final cited set (the one the reference list follows):
 #'       `study`, `document`, `document_id` and `shown`, whether any section's
@@ -335,12 +341,18 @@
 #'       nothing partial.}
 #'     \item{`section_studies`}{The studies each section was shown:
 #'       `section`, `study`. [gr_recheck()] reads it.}
+#'     \item{`section_refused`}{Present when a section cited a study it was not
+#'       given and the marker was left: `section`, `study`. [gr_recheck()]
+#'       leaves those markers too.}
 #'     \item{`closing`,`style`,`figure_bands`,`bib_columns`}{The closing
 #'       section, the `style` and `figure_bands` given, and the bibliographic
 #'       columns the run used, which [gr_recheck()] reads.}
 #'     \item{`values`}{Each extracted value of the studies with its check and
 #'       quote, as `$values` of [gr_claims()]. The writing prompts show each
 #'       value with these, the unverified ones marked as such.}
+#'     \item{`verified_records`}{Present when the extraction carried its
+#'       evidence: the numbers of the studies with at least one value, of any
+#'       field, whose quote verified. [gr_recheck()] and [gr_repair()] read it.}
 #'     \item{`studies`}{The rows that were written from, with the `study` number
 #'       each was cited by.}
 #'     \item{`claims`}{The [gr_claims()] result written from, or `NULL`. When
@@ -533,6 +545,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
     gr_abort("`extraction` must be a gr_extraction, or a data frame shaped like its $table.",
              class = "gr_no_studies")
   }
+  tab <- whole_columns(tab)
   if (!is.null(protocol)) {
     if (!inherits(protocol, "gr_protocol")) {
       gr_abort("`protocol` must come from gr_protocol().", class = "gr_bad_protocol")
@@ -712,7 +725,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
                                     outline_of = chosen$of)),
                     governor = fork_governor(parent))
   # Each request is the draw of the run the parent is (trace_inherit_draw()).
-  trace_inherit_draw(trace, parent)
+  trace_inherit_draw(trace, parent, follow = parent)
   if (!is.null(parent)) on.exit(trace_absorb(parent, trace), add = TRUE)
 
   # The writing model is NOT shown who wrote each study. Adding bibliographic
@@ -900,7 +913,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   refs <- if (isTRUE(references)) reference_list(used, keys, cited, cols, resolved) else NULL
   # Every sentence of the text as published, linked to a verified record it
   # cites, or flagged. It sends nothing.
-  sentences <- sentence_links(final_marked, used, study_verified(used, values),
+  records <- verified_records(extraction, used)
+  sentences <- sentence_links(final_marked, used, study_verified(used, values, records),
                               pointers = study_pointers(values))
   # The studies the published text cites nowhere, from the final cited set,
   # and whether any section was shown each. A count, not a quota.
@@ -954,6 +968,12 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # A reference list that was asked for and is empty, since the text cites
   # nobody: gr_recheck() cannot tell it from one that was not wanted.
   if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
+  # `section_studies` cannot say that a batch cited a study only another batch
+  # of its section was shown, and gr_recheck() rendered that citation.
+  refused <- section_studies_table(rows, "unsupplied")
+  if (nrow(refused)) out$section_refused <- refused
+  # For gr_recheck() and gr_repair(), which have no evidence to read it from.
+  if (!is.null(records)) out$verified_records <- records
   # Only under revision_check = "judge".
   if (!is.null(revised$flags)) out$revision_flags <- revised$flags
   if (inherits(outline_trace, "gr_trace")) out$outline_trace <- outline_trace
@@ -964,6 +984,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
          coherence_rounds = if (length(passes)) coherence_rounds,
          context_policy = context_policy, context_order = context_order,
          figure_bands = figure_bands, prominence = prominence,
+         style = style, references = isTRUE(references), bib = unlist(cols),
          study_weights = study_weights, outline_chosen_by = chosen_by,
          revision_check = revision_check,
          revision_judge_model = if (identical(revision_check, "judge")) {
@@ -971,8 +992,8 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
          },
          revision_judge_effort = judge$effort),
     client = client,
-    prompts = c(if (is.null(claims)) "synthesise_system" else "claims_section_system",
-                if (length(passes)) "coherence_system"))
+    prompts = if (is.null(claims)) "synthesise_system" else "claims_section_system",
+    texts = .gr_revise_prompts[passes])
   out
 }
 
@@ -1282,12 +1303,16 @@ synth_studies <- function(tab, include_unclear = FALSE) {
 #' A duplicate is excluded even though it has perfectly good values, because it
 #' is the same study: counting it twice is the error the whole pipeline exists to
 #' avoid, and it is the easiest one to make here, where the rows all look alike.
+#' An `"incomplete"` row has real values from the part that was read, and is kept
+#' only when `include_unclear` asks for it.
 #' @noRd
 synth_usable <- function(tab, include_unclear) {
   ok <- if (is.null(tab[["status"]])) rep(TRUE, nrow(tab)) else
-    tab[["status"]] %in% c("ok", "restored", "duplicate")
-  distinct <- if (is.null(tab[["duplicate_of"]])) rep(TRUE, nrow(tab)) else
-    is.na(tab[["duplicate_of"]])
+    tab[["status"]] %in% c("ok", "restored", "duplicate", if (isTRUE(include_unclear)) "incomplete")
+  # A blank duplicate_of, as a table saved with write.csv(na = "") reads back,
+  # is not a duplicate, as in as_screening_table().
+  dup <- as.character(tab[["duplicate_of"]] %||% rep(NA_character_, nrow(tab)))
+  distinct <- is.na(dup) | !nzchar(trimws(dup))
   filled <- if (isTRUE(include_unclear) || is.null(tab[["n_filled"]])) rep(TRUE, nrow(tab)) else
     !is.na(tab[["n_filled"]]) & tab[["n_filled"]] > 0L
   ok & distinct & filled
@@ -1615,6 +1640,10 @@ check_figure_bands <- function(x) {
     gr_abort(sprintf("`figure_bands` has unknown name(s) %s; it takes about, over and under.",
                      paste0("'", bad, "'", collapse = ", ")), class = "gr_bad_setting")
   }
+  if (anyDuplicated(names(x))) {
+    gr_abort(sprintf("`figure_bands` gives '%s' more than once; set each once.",
+                     names(x)[anyDuplicated(names(x))]), class = "gr_bad_setting")
+  }
   out <- .gr_figure_bands
   for (nm in names(x)) {
     out[[nm]] <- clamp_warn(na_default(x[[nm]], .gr_figure_bands[[nm]],
@@ -1634,7 +1663,13 @@ check_prominence <- function(x) {
     gr_abort(paste0("`prominence` must be two shares, top and middle, each between 0 and 1 ",
                     "and adding up to at most 1."), class = "gr_bad_setting")
   }
-  nm <- names(x)
-  if (!is.null(nm) && all(c("top", "middle") %in% nm)) x <- x[c("top", "middle")]
+  if (!is.null(names(x))) {
+    # By name or by place, never a name that contradicts its place.
+    if (!setequal(names(x), names(def))) {
+      gr_abort("`prominence` takes the names top and middle, both of them, or no names.",
+               class = "gr_bad_setting")
+    }
+    x <- x[names(def)]
+  }
   stats::setNames(as.numeric(x), c("top", "middle"))
 }

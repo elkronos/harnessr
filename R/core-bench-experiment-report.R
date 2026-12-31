@@ -50,10 +50,11 @@
 #' two, and a difference no larger than the rerun's is read as noise. An
 #' experiment without a rerun arm warns (class `hr_no_rerun`), and a rerun
 #' arm whose hash differs from the reference's warns (class
-#' `hr_rerun_differs`).
+#' `hr_rerun_differs`). Every other arm with the reference's hash is a rerun
+#' too: it is outside the family, and a note names it.
 #'
-#' The design MDD comes from [hr_mdd()] with the tasks as items, their
-#' clusters, one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over the
+#' The design MDD comes from [hr_mdd()] with the scored tasks as items, their
+#' clusters and how much those differ in size (`cv`), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm over the
 #' comparisons other than the rerun (one comparison with `adjust = "none"`).
 #' The variance it is given (as `p_disc`) is that of the quantity the
 #' interval is on: with `mdd_from = "tasks"` (the default) the mean square
@@ -151,9 +152,12 @@
 #' @return An object of class `hr_experiment_report`, a list with
 #'   \describe{
 #'     \item{`comparisons`}{One row per arm other than the reference: `arm`,
-#'       `reference`, `rerun` (whether it is the rerun arm), `estimate`,
+#'       `reference`, `rerun` (whether it is a rerun of the reference), `estimate`,
 #'       `lower`, `upper`, `p_disc`, `mdd`, `margin`, `margin_below_mdd`,
-#'       `label`, `usd_per_solved` of the arm and of the reference, and
+#'       `label`, `usd_per_solved` of the arm and `reference_usd_per_solved`
+#'       (`Inf` when the arm cost something and solved nothing, `NA` when its
+#'       cost is not known; [as_json()] writes these as the string `"Inf"`
+#'       and as `null`), and
 #'       `lower_family`, `upper_family` (the interval the label is read
 #'       from), `family` (the number of comparisons it allows for) and
 #'       `diff_var` (the variance the MDD rests on).}
@@ -265,8 +269,8 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   notes <- c(attr(bench, "notes"), capped_note)
   hashes <- tapply(as.character(x$arm_hash), x$arm, function(h) h[1])
   # An arm with the reference's own hash is its rerun, named or not.
+  same <- setdiff(arms[which(hashes[arms] == hashes[[reference]])], reference)
   if (is.null(rerun)) {
-    same <- setdiff(arms[hashes[arms] == hashes[[reference]]], reference)
     if (length(same)) {
       rerun <- same[1L]
       said <- sprintf("Arm '%s' repeats the reference, so it is read as the rerun.", rerun)
@@ -291,6 +295,15 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                     rerun, reference), class = "hr_rerun_differs")
     notes <- c(notes, "The rerun arm's configuration differs from the reference's.")
   }
+  # All of them are the reference again: none is a comparison of the study. The
+  # flips are counted on the one in `rerun`.
+  reruns <- union(rerun, same)
+  if (length(more <- setdiff(same, rerun))) {
+    notes <- c(notes, sprintf(paste0("%s repeat%s the reference too, so %s outside the family; ",
+                                     "the rerun noise is that of '%s'."),
+                              paste(more, collapse = ", "), if (length(more) == 1L) "s" else "",
+                              if (length(more) == 1L) "it is" else "they are", rerun))
+  }
   others <- setdiff(arms, reference)
   reg <- attr(x, "manifest")[["contrasts"]]
   at_reg <- match(others, vapply(reg, function(r) {
@@ -304,26 +317,29 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
   pairs <- cbind(others, rep(reference, length(others)))
   rpt <- hr_report(bench, contrasts = pairs, B = B, conf = conf, seed = seed,
                    min_runs = min_runs)
-  items <- unique(bench$item)
+  # A task no run could score is in no interval, so it is not counted in the
+  # design either: a table holds a task with every score or with none.
+  scored <- bench[!is.na(bench$correct), , drop = FALSE]
+  items <- unique(scored$item)
   I <- length(items)
-  clusters <- unique(bench$cluster)
-  C <- length(clusters)
+  clusters <- scored$cluster[match(items, scored$item)]
+  C <- length(unique(clusters))
   # Each item's mean outcome over seeds, per arm.
   item_mean <- function(a) {
-    d <- bench[bench$arm == a, , drop = FALSE]
+    d <- scored[scored$arm == a, , drop = FALSE]
     tapply(as.numeric(d$correct), d$item, mean)[items]
   }
   ref_mean <- item_mean(reference)
-  n_family <- max(1L, length(setdiff(others, rerun)))
+  n_family <- max(1L, length(setdiff(others, reruns)))
   # The family the labels and the MDD allow for. The MDD's Holm level is
   # alpha / k one-sided, so the interval a label is read from is taken at
-  # the matching two-sided level, 1 - (1 - conf) / k. The rerun is outside
+  # the matching two-sided level, 1 - (1 - conf) / k. A rerun is outside
   # the family: its comparison measures noise and is read at `conf`.
   k_family <- if (identical(adjust, "none")) 1L else n_family
   conf_family <- 1 - (1 - conf) / k_family
   fam <- NULL
   if (k_family > 1L && !isTRUE(rpt$descriptive)) {
-    fam_pairs <- pairs[!pairs[, 1L] %in% rerun, , drop = FALSE]
+    fam_pairs <- pairs[!pairs[, 1L] %in% reruns, , drop = FALSE]
     # The same table, so what it warns of was said by the report above.
     fam <- suppressWarnings(hr_report(bench, contrasts = fam_pairs, B = B, conf = conf_family,
                                       seed = seed, min_runs = min_runs))$contrasts
@@ -342,7 +358,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       mean(item_mean(a) - ref_mean, na.rm = TRUE)
     lo <- if (length(k)) rpt$contrasts$lower[k] else NA_real_
     up <- if (length(k)) rpt$contrasts$upper[k] else NA_real_
-    is_rerun <- identical(a, rerun)
+    is_rerun <- a %in% reruns
     kf <- if (is_rerun) 1L else k_family
     lo_f <- lo
     up_f <- up
@@ -351,20 +367,20 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
       lo_f <- if (length(j)) fam$lower[j] else NA_real_
       up_f <- if (length(j)) fam$upper[j] else NA_real_
     }
-    pa <- bench[bench$arm == a, c("item", "run", "correct")]
-    pr <- bench[bench$arm == reference, c("item", "run", "correct")]
+    pa <- scored[scored$arm == a, c("item", "run", "correct")]
+    pr <- scored[scored$arm == reference, c("item", "run", "correct")]
     pm <- merge(pa, pr, by = c("item", "run"))
-    p_disc <- max(mean(pm$correct.x != pm$correct.y, na.rm = TRUE), 1 / nrow(pm))
+    p_disc <- mean(pm$correct.x != pm$correct.y, na.rm = TRUE)
     # The interval is on each task's mean over its seeds, so the MDD takes
     # the variance of that difference, not of one run's. With one seed the
-    # two are the same. The floor is one differing pair: 1 / seeds in one
-    # task, squared, over the tasks.
+    # two are the same. The floor, for the MDD alone, is one differing pair:
+    # 1 / seeds in one task, squared, over the tasks.
     d_task <- tapply(as.numeric(pm$correct.x) - as.numeric(pm$correct.y),
                      as.character(pm$item), mean, na.rm = TRUE)
-    diff_var <- if (identical(mdd_from, "runs")) p_disc else
+    diff_var <- if (identical(mdd_from, "runs")) max(p_disc, 1 / nrow(pm)) else
       min(1, max(mean(d_task^2, na.rm = TRUE), I / nrow(pm)^2, na.rm = TRUE))
     mdd <- tryCatch(hr_mdd(I, n_clusters = if (C < I) C else NULL, icc = icc,
-                           p_disc = diff_var, alpha = (1 - conf) / 2,
+                           p_disc = diff_var, cv = exp_cluster_cv(clusters), alpha = (1 - conf) / 2,
                            n_contrasts = kf)$mdd,
                     error = function(e) {
                       mdd_errors <<- c(mdd_errors, conditionMessage(e))
@@ -511,7 +527,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     }
   }
   notes <- c(notes, exp_caps_notes(caps, capped))
-  did <- if (acted) exp_acted(keep, attr(x, "manifest")[["arm_settings"]], setdiff(others, rerun), reference)
+  did <- if (acted) exp_acted(keep, attr(x, "manifest")[["arm_settings"]], setdiff(others, reruns), reference)
   if (!is.null(did)) {
     comp$never_acted <- vapply(comp$arm, function(a) {
       r <- did$result[did$arm == a]

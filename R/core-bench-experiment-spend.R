@@ -72,7 +72,7 @@ exp_outcome <- function(df, outcome) {
     gr_abort(sprintf("The results have no column %s.", paste(format(outcome), collapse = " ")),
              class = "gr_bad_setting")
   }
-  v <- df[[outcome]]
+  v <- int64_numbers(df[[outcome]])
   if (is.logical(v)) return(as.numeric(v))
   if (!is.numeric(v)) {
     gr_abort(sprintf("Column `%s` holds text, so it cannot be an outcome.", outcome),
@@ -195,7 +195,7 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf, gold 
 #' do so by their unit.
 #' @noRd
 exp_is_share <- function(df, outcome) {
-  v <- df[[outcome]]
+  v <- int64_numbers(df[[outcome]])
   is.logical(v) || (!outcome %in% c("spent_usd", "seconds") && all(v %in% c(0, 1, NA)))
 }
 
@@ -240,7 +240,7 @@ exp_group_table <- function(df, others, reference, by) {
 }
 
 #' Contrasts registered on an experiment, as the manifest keeps them. One
-#' already there keeps its margin and time; `after_runs` says that results
+#' already there keeps its margin, its kind and its time; `after_runs` says that results
 #' existed when it was registered.
 #' @noRd
 exp_contrasts_merge <- function(old, contrasts, arms, ran) {
@@ -265,6 +265,16 @@ exp_contrasts_merge <- function(old, contrasts, arms, ran) {
                        ct$reference,
                        with_plain_numbers(format(old[[at]][["margin"]], digits = 15))),
                class = "hr_experiment_changed")
+    } else {
+      # An entry that lacks a field has nothing to differ from.
+      for (nm in c("confirmatory", "cost_test")) {
+        was <- old[[at]][[nm]]
+        if (!is.null(was) && !identical(isTRUE(was), ct[[nm]])) {
+          gr_abort(sprintf(paste0("The contrast of '%s' and '%s' is registered with %s = %s; that ",
+                                  "is not changed after it is registered."), ct$new, ct$reference,
+                           nm, isTRUE(was)), class = "hr_experiment_changed")
+        }
+      }
     }
   }
   old

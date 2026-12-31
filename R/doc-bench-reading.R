@@ -128,6 +128,7 @@ reading_set_version <- function(documents, specs, exact = TRUE) {
 #' @noRd
 reading_spec_check <- function(s) {
   if (!is.list(s)) gr_abort("Each question specification must be a list.", class = "gr_bad_setting")
+  opts_once(s, "specs")
   str1 <- function(v, nm, id = "?") {
     if (!is_nonblank(v)) {
       gr_abort(sprintf("Question '%s' needs `%s`, one non-blank string.", id, nm),
@@ -193,9 +194,8 @@ gr_reading_set_write <- function(set, dir) {
   }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   path <- file.path(dir, sprintf("%s-%s.json", set$name, set$version))
-  txt <- jsonlite::toJSON(unclass(set), auto_unbox = TRUE, pretty = TRUE, null = "null",
-                          digits = NA)
-  writeLines(enc2utf8(as.character(txt)), path, useBytes = TRUE)
+  # as_json() reads text with no encoding mark as UTF-8, in every locale.
+  writeLines(enc2utf8(as.character(as_json(unclass(set)))), path, useBytes = TRUE)
   path
 }
 
@@ -455,7 +455,11 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       gr_abort("Each task of a reading experiment must come from gr_reading_tasks().",
                class = "gr_bad_setting")
     }
-    gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls)
+    # The session's reserve is meant for the session's limits. A run's own caps
+    # hold it back only where they are larger.
+    hold <- function(name, cap) if (hr_options(name) < cap) hr_options(name) else 0
+    gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls,
+                       reserve_usd = hold("reserve_usd", max_usd), reserve_calls = hold("reserve_calls", max_calls))
     tr <- hr_trace(purpose = "reading run", governor = gov,
                    meta = list(task = task$id, arm = arm$name, seed = seed))
     # Each seed is a draw of its own on every request, so a response cache

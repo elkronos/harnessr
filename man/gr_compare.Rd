@@ -27,8 +27,9 @@ gr_compare(
 \item{allow_duplicates}{Run duplicates anyway (useful at temperature > 0 to
 measure variance).}
 
-\item{on_error}{\code{"continue"} keeps going and records the failure;
-\code{"stop"} aborts the whole comparison.}
+\item{on_error}{\code{"continue"} keeps going and records the failure, also
+that of a recipe whose own ingestion settings fail; \code{"stop"} aborts the
+whole comparison. A source no recipe can read aborts it either way.}
 
 \item{correct}{How to tell whether an answer is right, for the \code{correct}
 and \code{usd_per_correct} columns. \code{NULL} (the default) adds neither. A
@@ -72,7 +73,8 @@ when \code{usd} is 0 or unknown.}
 answer was right, and \code{usd} divided by the number of right answers,
 which is \code{usd} for a right answer, \code{Inf} for a wrong one that cost
 something and \code{NA} for a wrong one that cost nothing or one whose
-correctness is not known.}
+correctness is not known. \code{\link[=as_json]{as_json()}} writes \code{Inf} as the string
+\code{"Inf"} and \code{NA} as \code{null}.}
 \item{\code{priced}, \code{as_of}, \code{certain}}{Where \code{usd}'s prices came from,
 over the models the recipe used: \code{TRUE} when every one has a price,
 the oldest month among their prices, and \code{TRUE} when every registry

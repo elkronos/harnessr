@@ -106,6 +106,13 @@
 #' same files; another seed gives another order and other ids. Your random
 #' state is left as it was.
 #'
+#' @section Writing a sheet again:
+#' A sheet a person has begun to fill is never written over by chance: when a
+#' file about to be written exists and holds text in any column a person
+#' fills, or is not a sheet that can be read, the call stops with an error of
+#' class `gr_bad_setting` that names it, and writes nothing. A sheet nobody has
+#' filled is replaced. `overwrite = TRUE` replaces the file whatever it holds.
+#'
 #' @param queue An [hr_review_sample()].
 #' @param outputs The outputs of the queue's runs: [hr_bench_outputs()] of
 #'   the benchmark and the queue, with any columns you add (`question`,
@@ -116,11 +123,14 @@
 #' @param rubric `NULL` for pass or fail, or an [hr_rubric()] whose levels
 #'   and text the sheet uses.
 #' @param reviewers How many people grade, a whole number of at least 1, or
-#'   their ids as a character vector; see "Reviewers and the shared rows".
+#'   their ids as a character vector; see "Reviewers and the shared rows". The
+#'   id `assignment` is refused, since the assignment file has that name.
 #' @param blind Leave the arm and the run out of the sheet; see "Blind
 #'   sheets".
 #' @param seed `NULL` for the queue's `draw_seed`, or a whole number; see
 #'   "The order and the seed".
+#' @param overwrite `TRUE` to replace a sheet that a person has filled in; the
+#'   default stops instead. See "Writing a sheet again".
 #' @return The sheets stacked as a data frame, one row per sheet row in
 #'   file order, invisibly. Attributes: `label_kind` (`"judge"`), `paths`
 #'   (the sheets, the instructions file and the assignment file) and
@@ -157,7 +167,7 @@
 #' head(attr(sheet, "assignment")[, c("item_id", "reviewer", "arm", "double_labelled")])
 #' unlink(attr(sheet, "paths"))
 gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, blind = TRUE,
-                            seed = NULL) {
+                            seed = NULL, overwrite = FALSE) {
   need_q <- c("row", "item", "arm", "run", "ledger_id", "double_labelled")
   if (!inherits(queue, "hr_review_sample") || !all(need_q %in% names(queue)) ||
       !nrow(queue) || is.null(attr(queue, "purpose"))) {
@@ -172,6 +182,9 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
                    "judge or correct an estimate, and a grader who sees the arm is no longer",
                    "blind. Use it with a triage sample."), class = "gr_bad_setting")
   }
+  if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
+    gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
+  }
   rubric <- label_rubric(rubric, "judge")
   if (missing(path) || !is.character(path) || length(path) != 1L || is.na(path) ||
       !nzchar(path)) {
@@ -179,6 +192,11 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
              class = "gr_bad_setting")
   }
   rater_ids <- if (is.character(reviewers)) label_reviewer_ids(reviewers)
+  # That reviewer's sheet would have the name of the assignment file.
+  if (any(own <- tolower(rater_ids) %in% "assignment")) {
+    gr_abort(sprintf("A reviewer cannot have the id '%s': the assignment file has that name.",
+                     rater_ids[own]), class = "gr_bad_setting")
+  }
   rv <- if (!is.null(rater_ids)) length(rater_ids) else suppressWarnings(as.numeric(reviewers))
   if (length(rv) != 1L || is.na(rv) || !is.finite(rv) || rv < 1 || rv != floor(rv)) {
     gr_abort(paste("`reviewers` must be a single whole number of at least 1, or the",
@@ -305,6 +323,7 @@ gr_review_sheet <- function(queue, outputs, path, rubric = NULL, reviewers = 1, 
   }))
   rownames(assignment) <- NULL
 
+  if (!overwrite) check_unfilled(files, base, "judge", own = c("arm", "item", "run"))
   for (k in seq_len(rv)) write_reference_csv(sheets[[k]], files[k])
   guide <- paste0(stem, "_instructions.txt")
   writeLines(enc2utf8(review_instructions(blind, files, rubric, has_ref)), guide, useBytes = TRUE)
@@ -378,7 +397,7 @@ label_assignment <- function(assignment) {
       a$double_labelled <- toupper(trimws(a$double_labelled)) %in% "TRUE"
     }
   } else if (is.data.frame(assignment)) {
-    a <- assignment
+    a <- whole_columns(assignment)
   } else {
     gr_abort(paste("`assignment` must be the assignment file gr_review_sheet() wrote, or its",
                    "`assignment` attribute."), class = "gr_bad_setting")

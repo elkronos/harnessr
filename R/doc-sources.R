@@ -75,11 +75,12 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
     gr_abort("Give each file a distinct, nonblank name.", class = "gr_bad_setting")
   }
   source_directory(work_dir)
-  scratch <- tempfile("sources-", tmpdir = work_dir)
+  scratch <- file.path(work_dir, basename(tempfile("sources-")))
   if (!dir.create(scratch, mode = "0700", showWarnings = FALSE)) {
     gr_abort("Could not create a private folder in `work_dir`.", class = "gr_bad_setting")
   }
-  on.exit(unlink(scratch, recursive = TRUE), add = TRUE)
+  # `force`: a copy of a read-only file is read-only, and Windows keeps it.
+  on.exit(unlink(scratch, recursive = TRUE, force = TRUE, expand = FALSE), add = TRUE)
   previous <- hr_tokenizer()
   on.exit(hr_options(tokenizer = previous), add = TRUE)
   hr_set_tokenizer("heuristic")
@@ -93,7 +94,7 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
                    offsets = "one-based inclusive UTF-8 bytes", tokenizer = "heuristic",
                    ingest = unclass(ingest), segment = unclass(segment),
                    version = as.character(utils::packageVersion("harnessr")))
-  files <- files[order(enc2utf8(keys), method = "radix")]
+  files <- files[order(enc2utf8(mark_utf8(keys)), method = "radix")]
   ids <- vapply(names(files), source_key, character(1), USE.NAMES = FALSE)
   private <- new.env(parent = emptyenv())
   items <- lapply(seq_along(files), function(i) {
@@ -108,7 +109,7 @@ gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
 }
 
 #' @noRd
-source_key <- function(name) hr_hash(list("source-v1", enc2utf8(unname(name))))
+source_key <- function(name) hr_hash(list("source-v1", enc2utf8(mark_utf8(unname(name)))))
 
 #' @noRd
 source_remote <- function(path) grepl("^[A-Za-z][A-Za-z0-9+.-]*://|^[/\\\\]{2}", path)
@@ -138,7 +139,7 @@ source_prepare_one <- function(path, id, scratch, settings, ingest, segment, pri
   ext <- tolower(tools::file_ext(path))
   if (!ext %in% c("txt", "md")) return(omit("unsupported"))
   path <- path.expand(path)
-  if (!grepl("^/|^[A-Za-z]:[/\\\\]", path)) path <- file.path(getwd(), path)
+  if (!grepl("^/|^[A-Za-z]:[/\\\\]|^\\\\\\\\", path)) path <- file.path(getwd(), path)
   if (!file.exists(path)) return(omit("missing"))
   if (!utils::file_test("-f", path)) return(omit("not_file"))
   # Preserve the supplied path for later checks, including retargeted links.

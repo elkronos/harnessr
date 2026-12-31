@@ -219,6 +219,16 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
     # unscored items were left out.
     all_items <- unique(as.character(bench$item))
     if (is.null(names(strata)) && length(strata) == length(all_items)) names(strata) <- all_items
+    # An item named twice is no harm while both give it the same stratum.
+    if (!is.null(names(strata))) {
+      given <- unique(data.frame(item = names(strata), stratum = as.character(strata),
+                                 stringsAsFactors = FALSE))
+      twice <- intersect(given$item[duplicated(given$item)], items)
+      if (length(twice)) {
+        gr_abort(sprintf("`strata` gives more than one stratum for: %s.",
+                         paste(twice, collapse = ", ")), class = "gr_bad_setting")
+      }
+    }
     if (!is.null(names(strata))) st <- as.character(strata[items])
     else if (length(strata) == length(items)) st <- as.character(strata)
     else gr_abort("`strata` must be named by item, or give one value per item.",
@@ -227,7 +237,7 @@ hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 
     if (anyNA(st)) gr_abort("`strata` gives no stratum for some items.", class = "gr_bad_setting")
     strata_of <- function(p) st
   }
-  norm <- function(x) tolower(trimws(x))
+  norm <- function(x) fold_answer_case(trimws(x))
   pairs <- utils::combn(arms, 2L, simplify = FALSE)
   phi_rows <- list(); pair_rows <- list(); unrated <- integer(length(pairs))
   pair_strata <- matrix(NA_character_, length(items), length(pairs),
