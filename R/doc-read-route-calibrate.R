@@ -251,6 +251,8 @@ gr_route_calibrate <- function(set, root, client, dir,
                           routes)
   max_calls <- max_calls %||% route_calls_default(docs)
   runner <- gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls)
+  assign("asked", c(max_cost_usd = "`run_usd` of gr_route_calibrate()",
+                    max_calls = "`max_calls` of gr_route_calibrate()"), envir = environment(runner))
   # Both caps follow from this call's budget and documents.
   attr(runner, "details_free") <- c("max_usd", "max_calls")
   # What a calibration sets with `apply`, or prints for the caller to set. Each

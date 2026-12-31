@@ -617,3 +617,60 @@ test_that("a limit an argument set is named by the argument, in a read of many a
   suppressWarnings(gr_experiment_runner(cl, max_usd = 0.01)(arm, task, 1L, withr::local_tempdir()))
   expect_match(seen$refusals[[1]]$message, "raise `max_usd` of gr_experiment_runner()", fixed = TRUE)
 })
+
+test_that("a team, a designed flow and a request for notes name their own limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  refused <- function(step, flow) {
+    tr <- hr_trace()
+    try(hr_flow(step, name = "fl", max_usd = flow)$run("x", list(client = cl, trace = tr)), silent = TRUE)
+    said <- vapply(tr$refusals, `[[`, "", "message")
+    expect_gt(length(said), 0L)
+    unique(sub(" or ask.*", "", sub(".*raise ", "", said)))
+  }
+  agent <- function(n) ag_step(n, "Work.", max_usd = 2, client = cl)
+  team <- function(usd) ag_team(anna = agent("a"), bert = agent("b"), shape = "peers", max_usd = usd, name = "pair")
+  expect_identical(refused(team(0.9), 9), "`max_usd` of the team 'pair'")
+  expect_identical(refused(team(9), 0.9), "`max_usd` of the flow 'fl'")
+  design <- function(usd) ag_flow_design_step(list(work = agent("w")), max_usd = usd, client = cl)
+  expect_identical(refused(design(0.01), 9), "`max_usd` of ag_flow_design_step()")
+  expect_identical(refused(design(9), 0.01), "`max_usd` of the flow 'fl'")
+  # The flow that ag_flow_design() returns is one the person did not write.
+  made <- ag_flow_design(ag_task(withr::local_tempdir(), "x", test = "testthat", id = "x"), list(work = agent("w")),
+                         max_usd = 0.01, client = cl)
+  tr <- hr_trace()
+  try(made$flow$run("x", list(client = cl, trace = tr)), silent = TRUE)
+  expect_match(tr$refusals[[1]]$message, "raise `max_usd` of ag_flow_design()", fixed = TRUE)
+
+  # What asks for notes, and what divides a swarm's task, makes a configuration of its own.
+  st <- list2env(list(config = hr_config("automated", budget.max_usd = 1), runs = list(),
+                      used = list(usd = 1, steps = 0, calls = 0, tokens = 0)))
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of budget.max_usd")
+  st$config$set_by <- c(max_cost_usd = "`max_usd` of x()", max_calls = "fixed by x()")
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of `max_usd` of x()")
+  st$used <- list(usd = 0, steps = 0, calls = 1e6, tokens = 0)
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of budget.max_calls (fixed by x())")
+})
+
+test_that("a limit that no setting raises is said to be fixed", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 1e7, max_output = 1000, input_usd = 10, output_usd = 7000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines(rep("A plain sentence of text.", 50), f)
+  seg <- suppressMessages(gr_segment(gr_ingest(f), "paragraph"))
+  tr <- hr_trace()
+  suppressWarnings(suppressMessages(gr_read(seg, "q?", cl, "agentic", trace = tr)))
+  expect_match(tr$refusals[[1]]$message, "of its $5 limit", fixed = TRUE)
+  expect_match(tr$refusals[[1]]$message, "this limit is fixed by the 'agentic' reader, and no setting raises it",
+               fixed = TRUE)
+  # The longest form has a comma before what else would help.
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.01))
+  expect_match(hr_call(cl, "hi", trace = tr)$error,
+               "whose default is hr_options(max_cost_usd =), or ask for a smaller max_output", fixed = TRUE)
+})

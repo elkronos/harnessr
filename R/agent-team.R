@@ -477,7 +477,12 @@ ag_team_turns <- function(st, due, last = FALSE) {
 #' @noRd
 ag_team_left <- function(st) {
   left <- ag_run_left(st$ctx)
-  left$usd <- min(left$usd, st$p$max_usd - st$spent)
+  own <- st$p$max_usd - st$spent
+  # What a refusal names. With as much left of both, that is the run's limit.
+  if (own < left$usd - 1e-9) {
+    attr(left$governor, "set_by")["max_cost_usd"] <- sprintf("`max_usd` of the team '%s'", st$plan$name)
+  }
+  left$usd <- min(left$usd, own)
   left
 }
 

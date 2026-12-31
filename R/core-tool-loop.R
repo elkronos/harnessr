@@ -174,8 +174,11 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   # Past the integer range a limit is held at the largest integer: as.integer()
   # would make it NA.
   max_steps <- as.integer(min(check_count(max_steps, "max_steps"), .Machine$integer.max))
-  max_usd <- check_count(max_usd, "max_usd", whole = FALSE)
-  max_tokens <- check_count(max_tokens, "max_tokens")
+  # A caller within the package may say what set them (governor_set_by()).
+  by <- c(max_cost_usd = attr(max_usd, "set_by", exact = TRUE) %||% "`max_usd` of hr_tool_loop()",
+          max_tokens_total = attr(max_tokens, "set_by", exact = TRUE) %||% "`max_tokens` of hr_tool_loop()")
+  max_usd <- as.numeric(check_count(max_usd, "max_usd", whole = FALSE))
+  max_tokens <- as.numeric(check_count(max_tokens, "max_tokens"))
   max_result_chars <- as.integer(min(check_count(max_result_chars, "max_result_chars"), .Machine$integer.max))
   if (!is.list(messages) || !length(messages)) {
     gr_abort("`messages` must be a non-empty list of messages.", class = "gr_bad_setting")
@@ -198,8 +201,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   local$reserve_usd <- NULL
   local$max_cost_usd <- budget_spent(trace) + max_usd
   local$max_tokens_total <- tokens_used(trace) + max_tokens
-  local <- governor_set_by(local, c(max_cost_usd = "`max_usd` of hr_tool_loop()",
-                                    max_tokens_total = "`max_tokens` of hr_tool_loop()"))
+  local <- governor_set_by(local, by)
   trace_writable(trace)
   trace$governor <- governor_tighter(base, local)
   on.exit({

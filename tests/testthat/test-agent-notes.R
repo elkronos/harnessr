@@ -542,3 +542,12 @@ test_that("a result.json of something else among the runs is a row, not an error
   expect_identical(unique(got$outcome[got$run != run$run_id]), "skipped: the run folder could not be read")
   expect_identical(attr(got, "spent_usd"), 0)
 })
+
+test_that("a request for notes that its limit refuses names the argument that set it", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  repo <- notes_repo()
+  notes <- ag_notes(notes_dir(), repo)
+  got <- ag_notes_propose(notes, notes_run(repo), hr_mock_client("x"), max_usd = 0.01)
+  expect_match(got$outcome, "raise `max_usd` of ag_notes_propose()", fixed = TRUE)
+})

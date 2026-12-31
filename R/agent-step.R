@@ -292,7 +292,9 @@ ag_step_asking <- function(agent, tools, input, ctx) {
     status <- if (!isTRUE(res$ok)) "failed" else if (isTRUE(res$incomplete)) "cut_off" else "answered"
   } else {
     res <- hr_tool_loop(agent$client, messages, tools, model = p$model, max_steps = p$max_steps,
-                        max_usd = p$max_usd, trace = tr, label = agent$name)
+                        max_usd = p$max_usd,
+                        max_tokens = structure(loop_tokens, set_by = "fixed by ag_step()"),
+                        trace = tr, label = agent$name)
     status <- res$stop
   }
   if (!status %in% c("answered", "cut_off")) {

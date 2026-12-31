@@ -808,10 +808,14 @@ once_read <- function(file) {
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
   # For the message of a refusal: whether the limit in force is the flow's own,
   # the `cap` that the run function made.
+  # What makes a flow for a person can note on the `max_usd` of its run function
+  # what set it (governor_set_by()).
   cap <- parent.frame()[["cap"]]
+  by <- attr(get0("max_usd", parent.frame()), "set_by", exact = TRUE) %||%
+    sprintf("`max_usd` of the flow '%s'", name)
   gov <- if (inherits(base[["trace"]], "gr_trace")) base[["trace"]][["governor"]]
   if (inherits(cap, "hr_governor") && identical(gov[["max_cost_usd"]], cap[["max_cost_usd"]])) {
-    gov <- governor_set_by(gov, c(max_cost_usd = sprintf("`max_usd` of the flow '%s'", name)))
+    gov <- governor_set_by(gov, c(max_cost_usd = by))
     trace <- base[["trace"]]
     trace[["governor"]] <- base[["governor"]] <- gov
   }
