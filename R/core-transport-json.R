@@ -36,12 +36,11 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
   # reply naming a FIFO hung the run. parse_json() only parses; with
   # simplifyVector = TRUE it simplifies exactly as fromJSON() did. Its warning
   # about an unpaired surrogate is quieted: the string is repaired below.
-  parse <- function(txt, simplify = TRUE) {
-    tryCatch(suppressWarnings(jsonlite::parse_json(txt, simplifyVector = simplify)),
-             error = function(e) NULL)
+  parse <- function(txt) {
+    tryCatch(suppressWarnings(jsonlite::parse_json(txt, simplifyVector = TRUE)), error = function(e) NULL)
   }
   # An id no double holds is given as its digits. The schema is checked below
-  # on the reply itself, where it is still a number.
+  # on the reply itself, where it is still a number, with every digit.
   value_of <- function(txt) parse(if (is.null(parse(txt))) txt else json_quote_big(txt))
   fail <- function(problem) list(ok = FALSE, value = NULL, problem = problem)
   text <- json_nul_marked(as_chr1(text))
@@ -72,7 +71,7 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
   if (is.list(schema)) {
     # The unsimplified parse needs the same surrogate repair as `val`, or the
     # checks below fail on the invalid bytes before they can report a problem.
-    raw <- parse(text, simplify = FALSE)
+    raw <- tryCatch(suppressWarnings(parse_json_exact(text)), error = function(e) NULL)
     if (grepl("\\\\u[dD][89a-fA-F]", text)) raw <- repair_utf8_deep(raw)
     problem <- schema_problem(raw, schema,
                               need_required = !isTRUE(allow_empty),
@@ -84,7 +83,7 @@ json_reply <- function(text, schema = NULL, allow_empty = FALSE, own_scalars = F
 
 #' Where a parsed reply breaks a JSON schema, or NULL if it does not.
 #'
-#' `x` is the reply parsed with `simplifyVector = FALSE`. Checked: `type`
+#' `x` is the reply parsed with parse_json_exact(). Checked: `type`
 #' (one name or several, so `c("string", "null")` is a nullable string),
 #' `enum`, `required`, and `properties` and `items` to any depth. Every other
 #' keyword is left to the provider. The answer names the first place that
@@ -150,13 +149,14 @@ schema_problem <- function(x, schema, path = "$", need_required = TRUE, own_scal
   NULL
 }
 
-#' Whether a value parsed with `simplifyVector = FALSE` is of this JSON Schema type.
+#' Whether a value parsed with parse_json_exact() is of this JSON Schema type.
 #'
 #' Unparsed, every JSON scalar is a length-one vector, an array an unnamed
 #' list and an object a named one (`{}` too: it parses to a named empty list).
 #' An integer is any whole number, so 3.0 counts, as JSON Schema says it does.
 #' @noRd
 json_is_type <- function(type, x) {
+  if (inherits(x, "hr_json_integer")) x <- as.numeric(x)
   scalar <- !is.list(x) && length(x) == 1L && !is.na(x)
   switch(type,
     null    = is.null(x),
@@ -174,6 +174,7 @@ json_is_type <- function(type, x) {
 json_type_name <- function(x) {
   if (is.null(x)) return("null")
   if (is.list(x)) return(if (is.null(names(x))) "an array" else "an object")
+  if (inherits(x, "hr_json_integer")) return(as.character(unclass(x)))
   if (is.character(x)) return(sprintf("the string \"%s\"", substr(x, 1L, 40L)))
   if (is.logical(x)) return(if (isTRUE(x)) "true" else "false")
   format(x)
@@ -184,12 +185,20 @@ json_type_name <- function(x) {
 #' Compared within one kind, so the string "1" is not the number 1. NA and
 #' NULL among the values are how this package writes JSON null there (see
 #' fields_schema()); a null reply never reaches this, as the type decides
-#' whether a field may be null.
+#' whether a field may be null. A long 64-bit integer among the values is
+#' compared digit for digit; an ordinary number as a double, as it always was.
 #' @noRd
 json_in_enum <- function(x, enum) {
   if (is.list(x) || length(x) != 1L) return(FALSE)
-  for (e in as.list(enum)) {
+  digits <- if (inherits(x, "hr_json_integer")) as.character(unclass(x))
+            else if (is.numeric(x) && isTRUE(x == round(x))) sprintf("%.0f", x)
+  if (inherits(x, "hr_json_integer")) x <- as.numeric(x)
+  for (e in if (is.list(enum)) enum else json_values(enum)) {
     if (is.null(e) || length(e) != 1L || is.na(e)) next
+    if (inherits(e, "hr_json_integer")) {
+      if (identical(digits, as.character(unclass(e)))) return(TRUE)
+      next
+    }
     same_kind <- (is.character(x) && is.character(e)) ||
       (is.numeric(x) && is.numeric(e)) || (is.logical(x) && is.logical(e))
     if (same_kind && x == e) return(TRUE)

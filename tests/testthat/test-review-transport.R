@@ -1140,3 +1140,30 @@ test_that("a table's 64-bit integers are sent as numbers when its rows are added
     }
   }
 })
+
+test_that("a long 64-bit integer in a schema or a tool's parameters is sent as a number", {
+  sent <- NULL
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    stop("no network in tests")
+  }, .package = "httr")
+  field <- list(type = "integer", minimum = as_int64(2), maximum = as_int64("9007199254740993"),
+                enum = as_int64(c("9007199254740993", "5")), default = as_int64("1152921504606846976"),
+                anyOf = list(list(const = as_int64("-1234567890123456"))))
+  schema <- list(type = "object", properties = list(n = field), required = "n")
+  want <- paste0("{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\",\"minimum\":2,",
+                 "\"maximum\":9007199254740993,\"enum\":[9007199254740993,5],\"default\":1152921504606846976,",
+                 "\"anyOf\":[{\"const\":-1234567890123456}]}},\"required\":[\"n\"]}")
+  for (api in c("chat", "responses", "messages")) {
+    cl <- hr_client(if (api == "messages") "claude-opus-4-1" else "gpt-4o", api_key = "k", api = api, max_retries = 0)
+    calls <- list(function() hr_call(cl, "q", schema = schema, max_output = 100),
+                  function() harnessr:::gr_call_json(cl, "q", schema = schema, max_output = 100),
+                  function() hr_call(cl, "q", tools = hr_tool("t", "A tool.", schema), max_output = 100))
+    for (ask in calls) {
+      sent <- NULL
+      suppressWarnings(ask())
+      expect_match(sent, want, fixed = TRUE, info = api)
+    }
+  }
+})

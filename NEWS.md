@@ -690,6 +690,9 @@
   `I()`, or a matrix or data frame, whose rows are added. One bare value replaces.
 * A matrix of `integer64` in those fields is sent row by row, not as one flat
   array, and long `integer64` values keep every digit in Messages requests too.
+* A long `integer64` value in a JSON schema, given to `hr_call()`, `hr_tool()` or
+  `ag_tool()`, is sent as a number with every digit, in a vector such as `enum`
+  too. A reply is held to such an `enum` value digit for digit.
 * A tool whose schema has `properties = list()`, or another empty schema, is
   sent with an empty object in place of an empty array.
 * Under `hr_effort_escalate()`, a parallel batch is raised, counted and logged

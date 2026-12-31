@@ -34,7 +34,8 @@
 #'              properties = list(path = list(type = "string")),
 #'              required = list("path")))
 hr_tool <- function(name, description, parameters = NULL) {
-  plain_args()
+  plain_args(skip = "parameters")
+  parameters <- body_values(parameters, digits = FALSE)
   if (!is.character(name) || length(name) != 1L || is.na(name) ||
       !grepl("^[A-Za-z0-9_-]{1,64}$", name)) {
     gr_abort(paste0("A tool's `name` must be one string of letters, digits, `_` or `-`, ",

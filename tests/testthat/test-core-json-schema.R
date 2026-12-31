@@ -164,3 +164,50 @@ test_that("a JSON reply in a code fence is read whatever the case of its label",
     expect_equal(got$value$a, 1, info = label)
   }
 })
+
+test_that("a reply is held to the long 64-bit integers of a schema digit for digit", {
+  ask <- function(reply, enum) {
+    harnessr:::gr_call_json(hr_mock_client(function(m, p) reply), "q",
+                            schema = list(type = "object", properties = list(n = list(type = "integer", enum = enum))))
+  }
+  ids <- as_int64(c("9007199254740993", "1152921504606846976", "5"))
+  for (enum in list(ids, list(as_int64("9007199254740993"), as_int64("1152921504606846976"), as_int64(5)))) {
+    got <- ask("{\"n\":9007199254740993}", enum)
+    expect_true(got$ok)
+    expect_identical(got$value$n, "9007199254740993")
+    expect_true(ask("{\"n\":1152921504606846976}", enum)$ok)
+    expect_true(ask("{\"n\":5}", enum)$ok)
+    # A number next to one of them, and its digits as a string, are not it.
+    expect_identical(ask("{\"n\":9007199254740995}", enum)$problem,
+                     "$.n: 9007199254740995 is not one of the allowed values")
+    expect_false(ask("{\"n\":9007199254740992}", enum)$ok)
+    expect_match(ask("{\"n\":\"9007199254740993\"}", enum)$problem, "expected integer, got the string", fixed = TRUE)
+  }
+  # An ordinary number is compared as before.
+  expect_true(ask("{\"n\":9007199254740993}", 2^53)$ok)
+})
+
+test_that("a handler gets a schema and tools it can write as JSON, with long 64-bit integers as numbers", {
+  seen <- character(0)
+  cl <- hr_mock_client(function(m, p) {
+    write <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = NA))
+    seen <<- c(seen, write(p$schema), if (length(p$tools)) write(p$tools[[1]]$parameters))
+    "{}"
+  })
+  limits <- function(top) list(type = "object", properties = list(n = list(minimum = as_int64(2), maximum = top)))
+  schema <- limits(as_int64("9007199254740993"))
+  tr <- hr_trace()
+  hr_call(cl, "q", schema = schema, tools = hr_tool("t", "A tool.", schema), trace = tr)
+  want <- "{\"type\":\"object\",\"properties\":{\"n\":{\"minimum\":2,\"maximum\":9007199254740993}}}"
+  expect_identical(seen, c(want, want))
+  # The record of the request is of the same JSON.
+  expect_identical(tr$steps[[1]]$params_sent$schema_hash, digest::digest(want, "sha256", serialize = FALSE))
+  # A number and its digits as text are two schemas to a cache.
+  key <- function(top) {
+    tr <- hr_trace()
+    hr_call(cl, "q", schema = limits(top), trace = tr)
+    tr$steps[[1]]$replay_key
+  }
+  expect_false(identical(key(as_int64("9007199254740993")), key("9007199254740993")))
+  expect_identical(key(as_int64(7)), key(7))
+})

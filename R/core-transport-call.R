@@ -364,7 +364,7 @@ hr_call <- function(client, messages, model = NULL, max_output = NULL,
                     temperature = NULL, schema = NULL, schema_name = "result",
                     trace = NULL, label = "call", ..., effort = NULL, draw_index = 0L,
                     closing = FALSE, tools = NULL) {
-  plain_args()
+  plain_args(skip = "schema")
   # Checked here too, so the error names the function the user called.
   if (!inherits(client, "gr_client")) gr_abort("`client` must come from hr_client() or hr_mock_client().")
   check_trace(trace)
@@ -454,6 +454,14 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   check_trace(trace)
   trace_writable(trace)
   extra <- body_values(extra)
+  # A handler is given the schema and the tools with a long 64-bit integer in
+  # its own class. The request, its keys and its hashes have it as digits.
+  given <- list(schema = body_values(schema, digits = FALSE), tools = tools)
+  schema <- body_values(schema)
+  if (!is.null(tools)) tools <- lapply(tools, function(t) {
+    t["parameters"] <- list(body_values(t[["parameters", exact = TRUE]]))
+    t
+  })
   refuse_repeats(schema, "in `schema`", deep = TRUE)
   refuse_repeats(extra, "in the request's extra fields (`...`)", deep = TRUE)
   messages <- normalise_messages(messages)
@@ -532,7 +540,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   unsent_temperature <- if (identical(client$api, "messages")) temperature_sent
   if (!is.null(unsent_temperature)) temperature_sent <- NULL
   params <- list(model = model, max_output = max_output, temperature = temperature_sent,
-                 schema = schema, schema_name = schema_name, prompt_tokens = prompt_tokens)
+                 schema = given$schema, schema_name = schema_name, prompt_tokens = prompt_tokens)
   # Resolved for this call's label here, where the label is the one the trace
   # records, and added only when there is one to send: params is what a
   # handler is given and what the trace keeps, and a NULL entry would change
@@ -555,7 +563,7 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   if (draw_index == 0L) draw_index <- trace_draw_index(trace)
   if (draw_index > 0L) params$draw_index <- draw_index
   # The tools offered, for a handler to see; only when there are some.
-  if (!is.null(tools)) params$tools <- tools
+  if (!is.null(tools)) params$tools <- given$tools
   # Whose draw it is, when the trace says (hr_benchmark() names the arm), so
   # a replay hands each arm its own recorded replies. Kept out of `params`,
   # and out of the cache and replay keys.
@@ -714,9 +722,9 @@ model_call <- function(client, messages, model = NULL, max_output = NULL,
   # One retry, as a request like any other: the governor checks it, the trace
   # records it, and it is never retried again.
   model_call(client, smaller, model = model, max_output = asked_cap, temperature = temperature,
-             schema = schema, schema_name = schema_name, trace = trace, label = label,
+             schema = given$schema, schema_name = schema_name, trace = trace, label = label,
              extra = extra, accept = accept, effort = effort_map, draw_index = draw_index,
-             closing = closing, overflow_retry = TRUE, tools = tools)
+             closing = closing, overflow_retry = TRUE, tools = given$tools)
 }
 
 #' Phrasings providers put in the error body of a request whose prompt is
@@ -1493,7 +1501,7 @@ client_sent_params.gr_backend_client <- function(client, req) {
   p <- req$params
   sent_params(model = p$model, api = client$api, base_url = client$base_url,
               max_output = p$max_output, temperature = p$temperature, effort = p$effort,
-              schema_name = if (!is.null(p$schema)) p$schema_name, schema = p$schema,
+              schema_name = if (!is.null(p$schema)) p$schema_name, schema = req$schema,
               extra = NULL)
 }
 
@@ -1769,12 +1777,13 @@ gr_call_json <- function(client, messages, schema, schema_name = "result",
                          allow_empty = FALSE, own_scalars = FALSE, ...) {
   # The same test decides what is cached, so a reply this function would call
   # a failure is never stored as a success (see model_call()).
-  accept <- function(txt) json_reply(txt, schema, allow_empty, own_scalars)$ok
+  read <- function(txt) json_reply(txt, body_values(schema), allow_empty, own_scalars)
+  accept <- function(txt) read(txt)$ok
   # hr_call()'s own arguments, so `...` is matched exactly as it was.
   send <- function(client, messages, model = NULL, max_output = NULL, temperature = NULL,
                    schema = NULL, schema_name = "result", trace = NULL, label = "call", ...,
                    effort = NULL, draw_index = 0L, closing = FALSE) {
-    plain_args()
+    plain_args(skip = "schema")
     model_call(client, messages, model = model, max_output = max_output,
                temperature = check_temperature(temperature), schema = schema,
                schema_name = schema_name,
@@ -1784,7 +1793,7 @@ gr_call_json <- function(client, messages, schema, schema_name = "result",
   }
   res <- send(client, messages, schema = schema, schema_name = schema_name, ...)
   if (!res$ok) return(list(ok = FALSE, value = NULL, result = res, problem = NULL))
-  out <- json_reply(res$text, schema, allow_empty, own_scalars)
+  out <- read(res$text)
   # Under an escalation policy a reply that is not the JSON asked for is a
   # trigger for the next stage.
   a <- list(...)

@@ -286,6 +286,14 @@ json_table <- function(v) {
   is.data.frame(v) || (length(dim(v)) > 1L && !inherits(v, c("factor", "Date", "POSIXt")))
 }
 
+#' The values of a vector as a list without names. as.list() drops the class of
+#' digits sent as a number, so each value gets it back.
+#' @noRd
+json_values <- function(v) {
+  out <- as.list(unname(v))
+  if (inherits(v, "hr_json_integer")) lapply(out, structure, class = "hr_json_integer") else out
+}
+
 #' The entries of such an array as a list: the values of a vector, or the rows
 #' of a matrix or a data frame. A row is not taken apart: it stays a table of
 #' one row, marked as jsonlite::unbox() marks one, so that jsonlite writes it as
@@ -294,8 +302,7 @@ json_table <- function(v) {
 json_entries <- function(v) {
   if (!json_table(v)) {
     dim(v) <- NULL
-    out <- as.list(unname(v))
-    return(if (inherits(v, "hr_json_integer")) lapply(out, structure, class = "hr_json_integer") else out)
+    return(json_values(v))
   }
   # Without the class of a contingency table, or I().
   if (!is.data.frame(v)) oldClass(v) <- if (inherits(v, "hr_json_integer")) "hr_json_integer"
@@ -326,23 +333,29 @@ json_row <- function(v, i) {
   structure(lapply(v, json_row, i), class = "data.frame", row.names = 1L)
 }
 
-#' Extra body fields with every 64-bit integer as a number that is sent digit
-#' for digit: ordinary numbers, or, where one has more than 15 digits, which a
-#' double may round and jsonlite may write with an exponent, digits of
-#' parse_json_exact()'s own class. The vector keeps its shape, so jsonlite still
-#' sees a column, a missing cell or a matrix. Not the text plain_values() gives,
-#' which the provider would get as a string. Done before any field is taken
-#' apart: with 'bit64' not loaded, as.list() and `[` leave the raw bits.
+#' Extra body fields, or a JSON schema, with every 64-bit integer as a number
+#' that is sent digit for digit: ordinary numbers, or, where one has more than
+#' 15 digits, which a double may round and jsonlite may write with an exponent,
+#' digits of parse_json_exact()'s own class. The vector keeps its shape, so
+#' jsonlite still sees a column, a missing cell or a matrix. Not the text
+#' plain_values() gives, which the provider would get as a string. Done before
+#' any field is taken apart: with 'bit64' not loaded, as.list() and `[` leave
+#' the raw bits.
+#'
+#' `digits = FALSE` leaves a vector with a long one in its own class. It is for
+#' a schema that code outside the package gets, a client's handler say: jsonlite
+#' writes that class as numbers and stops at the package's own.
 #' @noRd
-body_values <- function(v, depth = 0L) {
+body_values <- function(v, digits = TRUE, depth = 0L) {
   if (inherits(v, "integer64")) {
     out <- plain_int64(v)
+    if (is.character(out) && !digits) return(v)
     oldClass(out) <- c(if (inherits(v, "AsIs")) "AsIs", if (is.character(out)) "hr_json_integer")
     return(out)
   }
   if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
   for (i in which(vapply(unclass(v), function(e) is.list(e) || inherits(e, "integer64"), NA))) {
-    v[[i]] <- body_values(v[[i]], depth + 1L)
+    v[[i]] <- body_values(v[[i]], digits, depth + 1L)
   }
   v
 }
@@ -481,7 +494,7 @@ schema_arrays <- function(schema) {
     v <- schema[[i]]
     if (is.null(v)) next
     if (key %in% c("required", "enum")) {
-      if (is.atomic(v)) schema[[i]] <- as.list(unname(v))
+      if (is.atomic(v)) schema[[i]] <- json_values(v)
     } else if (identical(key, "type")) {
       if (is.atomic(v) && length(v) > 1L) schema[[i]] <- as.list(unname(v))
     } else if (identical(key, "dependentRequired")) {

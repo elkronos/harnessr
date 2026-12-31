@@ -56,10 +56,11 @@ ag_plain_values <- function(v, depth = 0L) {
 }
 
 #' The first line of every export of this layer that takes data: the arguments
-#' the caller gave, put through ag_plain_values().
+#' the caller gave, put through ag_plain_values(), but for those `skip` names,
+#' which the function converts itself.
 #' @noRd
-ag_plain_args <- function(env = parent.frame()) {
-  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), "...")) {
+ag_plain_args <- function(skip = NULL, env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), c("...", skip))) {
     if (eval(call("missing", as.name(k)), env)) next
     old <- get(k, envir = env, inherits = FALSE)
     if (!is.list(old) && !inherits(old, "integer64")) next

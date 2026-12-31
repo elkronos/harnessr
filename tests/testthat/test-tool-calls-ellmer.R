@@ -73,6 +73,13 @@ test_that("limits an ellmer type cannot carry go into the field's description", 
   expect_match(one$args$n$args$description, '{"enum":[2]}', fixed = TRUE)
 })
 
+test_that("a long 64-bit integer among those limits is written as a number", {
+  long <- as_int64("9007199254740993")
+  type <- ellmer_type_standin(list(type = "object", properties = list(
+    n = list(type = "integer", maximum = long, enum = as_int64(c("9007199254740993", "5"))))))
+  expect_match(type$args$n$args$description, '{"enum":[9007199254740993,5],"maximum":9007199254740993}', fixed = TRUE)
+})
+
 test_that("a schema that names no required field gives an ellmer type of optional fields", {
   props <- list(a = list(type = "string"), b = list(type = "integer"))
   need <- function(schema) vapply(ellmer_type_standin(schema)$args[c("a", "b")],

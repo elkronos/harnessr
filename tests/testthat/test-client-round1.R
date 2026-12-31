@@ -307,7 +307,8 @@ test_that("a schema ellmer cannot express is warned about and asked for in the p
   register_stub_model()
   log <- new.env(); log$calls <- list()
   cl <- hr_ellmer_client(stub_chat(reply = '{"a": "x"}', log = log))
-  odd <- list(type = "object", properties = list(a = list(anyOf = list(list(type = "string")))))
+  odd <- list(type = "object", properties = list(a = list(anyOf = list(list(type = "string"))),
+                                                   b = list(maximum = as_int64("9007199254740993"))))
   expect_warning(
     out <- muffle_cap(harnessr:::gr_call_json(cl, "Question?", schema = odd, schema_name = "odd")),
     class = "gr_ellmer_schema")
@@ -315,6 +316,7 @@ test_that("a schema ellmer cannot express is warned about and asked for in the p
   expect_identical(log$calls[[1]]$method, "chat")
   expect_match(log$calls[[1]]$user, "JSON Schema", fixed = TRUE)
   expect_match(log$calls[[1]]$user, "anyOf", fixed = TRUE)
+  expect_match(log$calls[[1]]$user, "\"b\":{\"maximum\":9007199254740993}", fixed = TRUE)
   # Once per client.
   suppressWarnings(expect_no_warning(harnessr:::gr_call_json(cl, "Again?", schema = odd),
                                      class = "gr_ellmer_schema"))
