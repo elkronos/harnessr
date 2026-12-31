@@ -275,20 +275,49 @@ merge_body <- function(body, extra) {
 #' matrix or a data frame, each an array of its rows.
 #' @noRd
 json_array <- function(v) {
-  if (is.data.frame(v)) return(TRUE)
-  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs") || length(dim(v)) > 1L)
+  if (json_table(v)) return(TRUE)
+  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs"))
+}
+
+#' Whether `v` is sent as an array of its rows. A factor or a vector of dates
+#' with dimensions is not: jsonlite writes it by its class, as one flat array.
+#' @noRd
+json_table <- function(v) {
+  is.data.frame(v) || (length(dim(v)) > 1L && !inherits(v, c("factor", "Date", "POSIXt")))
 }
 
 #' The entries of such an array as a list: the values of a vector, or the rows
-#' of a matrix or a data frame, which as.list() would give in another shape. A
-#' matrix row stays an array when it has one entry.
+#' of a matrix or a data frame. A row is not taken apart: it stays a table of
+#' one row, marked as jsonlite::unbox() marks one, so that jsonlite writes it as
+#' it writes that row of the whole, whatever the columns hold.
 #' @noRd
 json_entries <- function(v) {
-  if (length(dim(v)) < 2L) return(as.list(unname(v)))
-  if (is.data.frame(v)) return(lapply(seq_len(nrow(v)), function(i) lapply(v, function(col) col[[i]])))
-  rest <- dim(v)[-1L]
-  at <- slice.index(v, 1L)
-  lapply(seq_len(nrow(v)), function(i) if (length(rest) > 1L) array(v[at == i], rest) else I(as.vector(v[at == i])))
+  if (!json_table(v)) {
+    dim(v) <- NULL
+    return(as.list(unname(v)))
+  }
+  if (!is.data.frame(v)) v <- unclass(v)
+  lapply(seq_len(nrow(v)), function(i) {
+    row <- json_row(v, i)
+    oldClass(row) <- c("scalar", oldClass(row))
+    row
+  })
+}
+
+#' Row `i` of a data frame, a matrix or an array, or of a column, in the shape
+#' it had. Not `[` on the data frame, which takes one cell of a column that is
+#' an array of more than two dimensions.
+#' @noRd
+json_row <- function(v, i) {
+  if (length(dim(v)) < 2L) return(v[i])
+  if (!is.data.frame(v)) {
+    return(do.call(`[`, c(list(v, i), rep(list(quote(expr = )), length(dim(v)) - 1L), list(drop = FALSE))))
+  }
+  # jsonlite sends row names that are not just numbers, as a field of each row.
+  rows <- attr(v, "row.names")
+  v <- as.list(v)
+  if (is.character(rows) && !all(grepl("^[0-9]+$", rows))) v[["_row"]] <- rows
+  structure(lapply(v, json_row, i), class = "data.frame", row.names = 1L)
 }
 
 #' Extra body fields with every 64-bit integer as a number that is sent digit
@@ -321,7 +350,10 @@ body_values <- function(v, depth = 0L) {
 #' matrix as a list for each row.
 #' @noRd
 body_digits <- function(txt) {
-  if (length(dim(txt)) > 1L) return(lapply(json_entries(txt), body_digits))
+  if (length(dim(txt)) > 1L) {
+    at <- slice.index(txt, 1L)
+    return(lapply(seq_len(nrow(txt)), function(i) body_digits(array(txt[at == i], dim(txt)[-1L]))))
+  }
   lapply(as.vector(txt), function(d) {
     if (!is.na(d) && sprintf("%.0f", as.numeric(d)) != d) structure(d, class = "hr_json_integer") else as.numeric(d)
   })

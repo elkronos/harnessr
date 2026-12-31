@@ -981,3 +981,67 @@ test_that("the rows of a matrix or a data frame are added to the client's array 
   for (x in list(tools, listed)) for (y in list(tools, listed)) expect_identical(sent(x, y), twice)
   expect_identical(sent(list(a = 1), tools), sent(NULL, tools))
 })
+
+test_that("each row of a table added to an array is written as the table alone writes it", {
+  wire <- function(...) harnessr:::wire_json(harnessr:::merge_body(...)$at)
+  added <- function(v) {
+    alone <- wire(list(), list(at = v))
+    inner <- substr(alone, 2L, nchar(alone) - 1L)
+    expect_identical(wire(list(at = list("c")), list(at = v)), paste0("[\"c\",", inner, "]"))
+    expect_identical(wire(list(at = v), list(at = list("c"))), paste0("[", inner, ",\"c\"]"))
+    expect_identical(wire(list(at = v), list(at = v)), paste0("[", inner, ",", inner, "]"))
+    # A chat body is written by httr, with the defaults of toJSON() for NA.
+    plain <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = 22))
+    expect_identical(plain(harnessr:::merge_body(list(at = list("c")), list(at = v))$at),
+                     sub("[", "[\"c\",", substr(plain(list(v)), 2L, nchar(plain(list(v))) - 1L), fixed = TRUE))
+  }
+  # What fromJSON() gives for an array of objects that hold an object.
+  json <- paste0("[{\"type\":\"function\",\"function\":{\"name\":\"a\",\"description\":\"A\"}},",
+                 "{\"type\":\"function\",\"function\":{\"name\":\"b\",\"description\":\"B\"}}]")
+  tools <- jsonlite::fromJSON(json)
+  expect_identical(wire(list(at = list(list(type = "x"))), list(at = tools)),
+                   sub("[", "[{\"type\":\"x\"},", json, fixed = TRUE))
+  added(tools)
+  # More rows than the inner table has columns, and a table two levels down.
+  deep <- data.frame(id = 1:3)
+  deep$a <- data.frame(b = c("x", NA, "z"))
+  deep$a$c <- data.frame(d = c(TRUE, FALSE, NA), e = c(0.1, 1 / 3, 2))
+  added(deep)
+  held <- data.frame(id = 1:2)
+  held$m <- matrix(1:4, 2)
+  held$one <- matrix(5:6, 2)
+  held$cube <- array(1:8, c(2, 2, 2))
+  held$tags <- list("a", c("b", "c"))
+  held$mixed <- list(NULL, list(k = 1))
+  held$at <- as.Date(c("2024-01-02", NA))
+  held$f <- factor(c("u", "v"))
+  added(held)
+  added(data.frame(n = 1:2, row.names = c("1", "b")))
+  # Matrices, one of them of a list, which is not a flat array of its cells.
+  added(matrix(1:4, 2))
+  added(matrix(c("p", NA), 2))
+  added(array(1:12, c(2, 3, 2)))
+  added(matrix(list(1, "a", 2, "b"), 2))
+  added(matrix(0, 2, 0))
+  counts <- table(c("a", "b", "b"), c("u", "v", "v"))
+  expect_identical(wire(list(at = list("c")), list(at = counts)), "[\"c\",[1,0],[0,2]]")
+  # Written by their class, as one flat array.
+  added(structure(factor(c("a", "b", "c", "d")), dim = c(2L, 2L)))
+  added(structure(as.Date(c("2024-01-02", "2024-01-03")), dim = c(1L, 2L)))
+})
+
+test_that("a nested table given to a call is sent row by row after the client's entries", {
+  seen <- NULL
+  local_mocked_bindings(POST = function(url, body, ...) {
+    seen <<- body
+    stop("no network in tests")
+  }, .package = "httr")
+  cl <- hr_client("gpt-4o", api_key = "k", api = "chat", extra_body = list(plugins = list(list(id = "c"))))
+  plugins <- data.frame(id = c("a", "b"))
+  plugins$opt <- data.frame(x = 1:2, y = 3:4)
+  try(hr_call(cl, "q", plugins = plugins, max_tries = 1), silent = TRUE)
+  # Written as httr writes a body given as a list.
+  expect_match(as.character(jsonlite::toJSON(seen, auto_unbox = TRUE, digits = 22)), fixed = TRUE,
+               paste0("\"plugins\":[{\"id\":\"c\"},{\"id\":\"a\",\"opt\":{\"x\":1,\"y\":3}},",
+                      "{\"id\":\"b\",\"opt\":{\"x\":2,\"y\":4}}]"))
+})
