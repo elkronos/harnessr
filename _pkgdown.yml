@@ -36,8 +36,10 @@ navbar:
         href: articles/observe.html
       - text: Saving and sharing runs
         href: articles/sharing.html
-      - text: Composing steps, flows and agents
+      - text: Composing steps into chains
         href: articles/compose.html
+      - text: Building workflows
+        href: articles/workflows.html
       - text: Extending harnessr
         href: articles/extending.html
       - text: Measuring and comparing configurations
@@ -100,8 +102,9 @@ articles:
     keeping a prompt inside the context window; how hard a reasoning model
     reasons; spending limits, the cache and replay; reading back what a run
     did, what it cost and why it failed; saving and sharing runs;
-    composing steps into chains and flows, with agents and teams as steps;
-    registering modules of your own for any layer; measuring and comparing configurations; judges and the people who
+    composing steps into chains; building workflows with branches, loops, a
+    person's approval and agents as steps; registering modules of your own for
+    any layer; measuring and comparing configurations; judges and the people who
     check them; which steps a rule or a model may take over from a person;
     and every setting with its default.
   contents:
@@ -113,6 +116,7 @@ articles:
   - observe
   - sharing
   - compose
+  - workflows
   - extending
   - evaluate
   - judges
@@ -317,7 +321,8 @@ reference:
     loops as one arm, derive a chain by
     dropping or replacing a step, list, change and sweep its settings by path,
     give a step a skill, check a step's output by running a program, and turn
-    that program's result into text for a prompt. See `vignette("compose")`.
+    that program's result into text for a prompt. See `vignette("compose")` and
+    `vignette("workflows")`.
   contents:
   - hr_step
   - hr_chain

@@ -15,9 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_git)
 A swarm is several `ag_run()`s at once, on one repository, from one commit, under
 one budget. The agents do not talk to each other. git merges their patches, and a
 test you write judges the result. Read `vignette("agent")` first: it explains
-tasks, runs, patches and sandboxes. harnessr has no measurement that shows a
-swarm beats one agent. "Is it better than one agent?" below shows how to test it
-on your tasks.
+tasks, runs, patches and sandboxes.
 
 ```{r message = FALSE}
 library(harnessr)
@@ -30,6 +28,7 @@ Start with one agent. Divide the work when it holds pieces that are each complet
 without the others and touch different functions. Give one agent any work on the
 same function, and any work that needs the result of other work. A swarm may
 finish sooner. Each agent reads the code again, so do not expect a lower cost.
+harnessr has no measurement that shows a swarm beats one agent.
 
 | You want | Use | Do the agents talk? | What limits the cost |
 |---|---|---|---|
@@ -39,8 +38,8 @@ finish sooner. Each agent reads the code again, so do not expect a lower cost.
 | steps in an order you fix, such as write then review | `ag_step()` in `hr_flow()` | each reads what earlier steps returned | `max_usd` of the flow |
 | agents that answer each other | `ag_team()` | yes, in rounds | `max_usd` of the team |
 
-This guide is about swarms. "How a team differs" below covers the last row, and
-`vignette("compose")` shows flows and teams at work.
+This guide is about swarms. `vignette("workflows")` covers the last two rows, and
+"How a team differs" below sets a team beside a swarm.
 
 ## A first swarm, offline {#first-swarm}
 
@@ -105,9 +104,8 @@ s <- ag_swarm(tasks, stand_in, config, dir = tempfile("swarm-"), max_usd = 3, wo
 s
 ```
 
-Each agent passed the test of its own task. Two of them changed `R/price.R`,
-which the printed lines point out. Whether the three patches work together is still
-open: "Putting the patches together" answers it.
+Each agent passed the test of its own task. Two of them changed `R/price.R`, so
+the three patches may not fit together. "Putting the patches together" tests that.
 
 ## Dividing the work {#divide}
 
@@ -161,9 +159,8 @@ One agent then does the whole task, and the printed swarm says why.
 | the client and the configuration, unless you give one for each task | the conversation with the model |
 | the settings of your R session | the patch, the test results and the run folder |
 
-The agents start from committed files. A change you have not committed is not
-there. No agent sees another's edits, so none can build on them or work around
-them.
+A change you have not committed is not in their copies. No agent sees another's
+edits, so none can build on them or work around them.
 
 For a configuration of its own for each task, give `config` a list named by task
 id. For a client of its own, give a function of the task, as `stand_in` is.
@@ -177,14 +174,14 @@ a cap of 1 and a `max_usd` of 1.1, a swarm that has spent 0.12 starts no further
 run.
 
 - **To be sure that every task can start**, give `max_usd` the number of tasks
-  times the cap. With a planner, count its most agents and one cap more.
+  times the cap. With a planner, count its most agents and one cap more: its request
+  counts too.
 - **To have several at work together**, set `workers`, up to 4. Agents start in
   batches of at most `workers`. A batch holds only as many as have their full cap
   free in `max_usd`, and the next batch waits for all of it to end. For four at
   once under the default cap, `max_usd` must be at least 12.
 
-A planner's request counts toward `max_usd`, which must then be above the cap of
-one run. Every further try of a task counts too.
+Every further try of a task counts toward `max_usd` as well.
 
 ## Putting the patches together {#combine}
 
@@ -286,7 +283,7 @@ time, and a swarm in a new folder runs and pays for all its tasks again.
 
 A real model needs a dollar cap, a registered price and the container sandbox.
 "Running with a real model" in `vignette("agent")` explains them. Give the client
-itself and up to four `workers`, which run in R sessions of their own.
+itself. The `workers` run in R sessions of their own.
 
 The tests run in the container, where the path of Rscript on your machine may not
 exist. Change `check()` to name `"Rscript"`, then build the tasks again. The two
@@ -319,8 +316,8 @@ that each worker runs first.
 ## How a team differs {#team}
 
 Choose `ag_team()` when agents need each other's answers: a lead that gives out
-jobs, or reviewers who weigh each other's points. Agents of a team write messages,
-which reach the others at the end of a round.
+jobs, or reviewers who weigh each other's points. Their messages arrive at the end
+of a round.
 
 | | Swarm | Team |
 |---|---|---|
@@ -332,13 +329,12 @@ which reach the others at the end of a round.
 | It ends | when each run has ended | when they are done, have nothing new to read, or run out of rounds or money |
 
 A coding agent keeps its sandbox to itself in a team too. "Agents that work
-together" in `vignette("compose")` has an example you can run.
+together" in `vignette("workflows")` has an example you can run.
 
 ## Is it better than one agent? {#swarm-arm}
 
 Measure it on tasks like yours before you rely on it. `ag_swarm_arm()` makes an arm
-of an experiment in which several agents share a task. Their patches are merged,
-and the task's own tests judge the result, as they judge one agent's.
+of an experiment in which several agents share a task and their patches are merged.
 `vignette("experiments")` explains arms, seeds and margins.
 
 Give the parts by task id. A part is a prompt, or a prompt with a test of its own.
@@ -378,8 +374,8 @@ Three rules keep the comparison fair:
   use passes on. This differs from `ag_swarm()`, where each run has the full caps.
 - A part never sees the hidden tests, and a part without a test of its own is not
   given the task's: that can fail until the other parts are done.
-- The task's tests alone decide the score. A part that failed, or whose patch
-  conflicts with an earlier one, is left out and recorded.
+- The task's tests alone decide the score, as for one agent. A part that failed, or
+  whose patch conflicts with an earlier one, is left out and recorded.
 
 These columns of `as.data.frame(ex)` say what happened. `swarm.json` in the run
 folder has the outcome of each part.
@@ -401,7 +397,7 @@ agent's time: with a worker for each part, that is the least the parts could tak
 
 - `vignette("agent")`: what one run does and how to read it.
 - `vignette("agent-safety")`: the policy, the sandboxes and the caps of each run.
-- `vignette("compose")`: flows, agents as steps and teams.
+- `vignette("workflows")`: steps with loops and approval, agents as steps and teams.
 - `vignette("experiments")`: comparing arms and reading the report.
 
 ```{r include = FALSE}

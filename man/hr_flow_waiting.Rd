@@ -55,7 +55,7 @@ hr_flow_answer(folder, "send", value = "Dear Ada,")
 flow$run("Ada", list())
 }
 \seealso{
-\code{\link[=hr_node]{hr_node()}}, \code{\link[=hr_flow]{hr_flow()}}
+\code{\link[=hr_node]{hr_node()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{vignette("workflows")}
 
 Other harness: 
 \code{\link{gr_arm}()},

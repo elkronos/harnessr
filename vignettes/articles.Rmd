@@ -34,6 +34,7 @@ packageVersion("harnessr")
 | review a folder of documents | `vignette("review")` | `vignette("ingest")` |
 | run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
 | have several agents work at once | `vignette("swarms")` | `vignette("agent")`, `vignette("experiments")` |
+| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
@@ -115,14 +116,20 @@ scored against on the other, can keep numbers without text
 last section gives the rules every newer file format follows, with test
 vectors.
 
-**Composing steps, flows and agents**, `vignette("compose")`. Steps of your own
+**Composing steps into chains**, `vignette("compose")`. Steps of your own
 and the built-in ones (`hr_step()`, `gr_step()`), chains run as one arm
-(`hr_chain()`), branches and loops (`hr_flow()`), an agent as a step
-(`ag_step()`), a team of agents (`ag_team()`), a workflow a model designs
-(`ag_flow_design()`), registering a step and checking a module, and deriving a
+(`hr_chain()`), registering a step and checking a module, and deriving a
 chain by dropping or replacing a step. It also lists and sweeps settings by
 path (`hr_settings()`, `hr_set()`, `hr_sweep()`), defines skills (`hr_skill()`)
 and builds a draft, check and revise chain for code a model writes.
+
+**Building workflows**, `vignette("workflows")`. When one call or a chain is
+enough, and when you need more. One workflow (`hr_flow()`, `hr_node()`) built from
+two steps to a loop, a limit and a person's approval (`hr_flow_answer()`), then
+going on after a stop, steps at once and ready-made shapes (`hr_flow_revise()` and
+three more). Agents as steps (`ag_step()`), a team of agents (`ag_team()`), a
+workflow a model designs (`ag_flow_design()`), what goes wrong, and measuring
+whether a workflow does better than one call.
 
 **Extending harnessr**, `vignette("extending")`. Registering your own
 extractors, cleaners, segmenters, readers and embedders (`gr_register_reader()`

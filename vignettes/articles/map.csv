@@ -26,7 +26,7 @@ Core,Read a run back,hr_module_indicators,observe,What did each module change?
 Core,Read a run back,hr_context_replay,observe,"Another context strategy, offline"
 Core,Compose and configure,hr_step,compose,Steps
 Core,Compose and configure,hr_chain,compose,Chains
-Core,Compose and configure,hr_flow,compose,Branches and loops
+Core,Compose and configure,hr_flow,workflows,A first workflow: two steps
 Core,Compose and configure,hr_config,configuration,Building a configuration
 Core,Compose and configure,hr_register,extending,Registering any kind with hr_register()
 Core,Measure and compare,hr_benchmark,evaluate,Running a benchmark
@@ -58,8 +58,9 @@ Coding agent,Task and run,ag_notes,agent,Notes from earlier runs
 Coding agent,Several agents,ag_swarm,swarms,"A first swarm, offline"
 Coding agent,Several agents,ag_swarm_combine,swarms,Putting the patches together
 Coding agent,Several agents,ag_swarm_planner,swarms,Let a model divide it
-Coding agent,Several agents,ag_step,compose,Agents as steps
-Coding agent,Several agents,ag_team,compose,Agents that work together
+Coding agent,Several agents,ag_step,workflows,Use agents as steps
+Coding agent,Several agents,ag_team,workflows,Agents that work together
+Coding agent,Several agents,ag_flow_design,workflows,Let a model design it
 Coding agent,Policy and sandbox,ag_policy,agent-safety,The policy
 Coding agent,Policy and sandbox,ag_sandbox,agent-safety,Sandboxes
 Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs

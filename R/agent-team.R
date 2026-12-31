@@ -81,7 +81,7 @@
 #'   was sent; `log`, a data frame of each time an agent worked; `rounds`; and
 #'   `left_out`, why a patch is not in the merged one.
 #' @seealso [ag_step()], [hr_flow()], [ag_swarm()] for agents that do not talk;
-#'   `vignette("compose")` and `vignette("swarms")`
+#'   `vignette("workflows")` and `vignette("swarms")`
 #' @family agent
 #' @export
 #' @examples

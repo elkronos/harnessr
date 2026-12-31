@@ -1,8 +1,8 @@
 ---
-title: "Composing steps, flows and agents"
+title: "Composing steps into chains"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Composing steps, flows and agents}
+  %\VignetteIndexEntry{Composing steps into chains}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -20,9 +20,9 @@ segment the document, rank the chunks, read the best. A chain can add what a
 recipe lacks, such as a check after the answer or a step that rewrites the
 question.
 
-`hr_flow()` adds branches and loops. A step can also be an agent (`ag_step()`)
-or a team of agents that send each other messages (`ag_team()`), and a model can
-design the workflow (`ag_flow_design()`).
+This guide is about steps and chains: building them, changing and comparing their
+settings, and giving a step a skill. For branches, loops, a person's approval or
+agents as steps, read `vignette("workflows")` after it.
 
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
@@ -163,218 +163,22 @@ b <- hr_chain(segment = gr_step("segment"), retrieve = gr_step_retrieve(top_k = 
 identical(attr(a, "hr_config"), attr(b, "hr_config"))
 ```
 
-## Branches and loops
+<a id="branches-and-loops"></a>
+<a id="going-on-after-a-stop"></a>
+<a id="steps-at-the-same-time"></a>
+<a id="a-step-that-waits-for-a-person"></a>
+<a id="ready-made-flows"></a>
+<a id="agents-as-steps"></a>
+<a id="agents-that-work-together"></a>
+<a id="a-workflow-a-model-designs"></a>
 
-`hr_flow()` runs steps as a graph and is an arm like a chain, so everything above
-works on it. A plain step follows the one before it. `hr_node()` wires a step in
-another way:
+## From a chain to a workflow {#workflows}
 
-- `after` names the steps it follows. A step that follows several gets a named
-  list of what they returned, and `ctx$results` holds every output so far.
-- `when` is a function of the step's input. When it returns `FALSE`, the step is
-  skipped, and so are the steps that follow only it.
-- `back_to` sends the step's output back to an earlier step, at most `max_times`
-  times.
-
-```{r}
-draft <- hr_step("draft", function(input, ctx) list(text = input, passed = FALSE))
-check <- hr_step("check", function(input, ctx) {
-  input$passed <- grepl("[0-9]", input$text)
-  input
-})
-revise <- hr_step("revise", function(input, ctx) {
-  input$text <- paste(input$text, "It was 45.2 million.")
-  input
-})
-final <- hr_step("final", function(input, ctx) input$text)
-flow <- hr_flow(draft, check,
-                revise = hr_node(revise, back_to = "check",
-                                 when = function(x) !x$passed, max_times = 3),
-                final, name = "draft-check-revise", max_usd = 1)
-flow$run("Revenue rose.", list())
-```
-
-`final` waits until the loop is done. If the check still fails after three
-revisions, the run stops with an error of class `hr_flow_limit`, which a benchmark
-counts as a failed run. With `at_limit = "go_on"` it goes on to `final`.
-
-A flow with a loop needs `max_usd`, the most one run may spend on requests sent
-through `ctx`. Wiring that cannot run, such as steps that wait for each other, is
-an error when the flow is built. Derive one flow from another as you would a
-chain:
-
-```{r}
-once <- hr_flow(flow, revise = NULL, name = "no-revision")
-once$run("Revenue rose.", list())
-```
-
-### Going on after a stop
-
-With `save_dir`, a flow saves what each step returned. After an error, an
-interrupt or a crash, run it on the same item again and it goes on from the last
-step it finished:
-
-```{r}
-folder <- tempfile("saved-")
-costly <- hr_step("costly", function(input, ctx) {
-  message("working")
-  input * 2
-})
-last <- hr_step("last", function(input, ctx) {
-  if (!ctx$ready) stop("not ready")
-  input + 1
-})
-flow <- hr_flow(costly, last, name = "saved", save_dir = folder)
-try(flow$run(5, list(ready = FALSE)))
-flow$run(5, list(ready = TRUE))
-```
-
-The second run did not repeat the costly step. A step runs again when its code,
-settings or input changed. `max_usd` holds all the attempts at one item together.
-Use `hr_node(save = FALSE)` for a step that must run each time.
-
-### Steps at the same time
-
-`workers = 3` runs up to three steps at once, each in a process of its own, when
-they do not depend on each other. Each gets an equal share of what the flow has
-left, so together they stay within `max_usd`. The result is the same as with one
-worker. It needs the future and future.apply packages.
-
-### A step that waits for a person
-
-A step wired with `wait_for = "person"` stops the flow until someone answers:
-
-```{r}
-folder <- tempfile("letters-")
-letter <- hr_flow(
-  draft = hr_step("draft", function(input, ctx) paste("Dear", input)),
-  send = hr_node(hr_step("send", function(input, ctx) paste("sent:", input)),
-                 wait_for = "person"),
-  name = "letter", save_dir = folder)
-try(letter$run("Ada", list()))
-hr_flow_waiting(folder)[, c("flow", "step", "input")]
-hr_flow_answer(folder, "send", value = "Dear Ada,")
-letter$run("Ada", list())
-```
-
-`value` replaces what the step would have been given. `approve = FALSE` ends the
-run. An answer holds only for what was asked: another draft is asked about again.
-
-### Ready-made flows
-
-| Function | Shape |
-|---|---|
-| `hr_flow_revise()` | draft, check, revise until it is good enough |
-| `hr_flow_route()` | one step chooses which step does the work |
-| `hr_flow_split()` | parts of a job, then a merge |
-| `hr_flow_vote()` | several answers, the most frequent wins |
-
-```{r}
-cl <- hr_mock_client(function(m, p) if (grepl("lawyer", m[[1]]$content)) "No" else "Yes")
-vote <- hr_flow_vote(list(engineer = ag_step("engineer", "Answer as an engineer."),
-                          tester = ag_step("tester", "Answer as a tester."),
-                          lawyer = ag_step("lawyer", "Answer as a lawyer.")),
-                     name = "vote", max_usd = 1)
-vote$run("Can we ship it?", list(client = cl, trace = hr_trace()))
-```
-
-### Agents as steps
-
-`ag_step()` gives an agent one job in a flow. It gets what the steps before it
-returned, as text marked as data. Here one agent writes, another reviews, and a
-third corrects until the review approves, at most twice:
-
-```{r}
-cl <- hr_mock_client(function(m, p) {
-  if (grepl("Review", m[[1]]$content)) "APPROVED" else "Revenue rose to 45.2 million."
-})
-flow <- hr_flow(
-  writer = ag_step("writer", "Write one sentence about revenue."),
-  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
-  rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
-                    back_to = "reviewer", max_times = 2,
-                    when = function(x) !grepl("APPROVED", x$text)),
-  final = hr_step("final", function(input, ctx) {
-    corrected <- ctx$results[["rewrite"]]
-    if (is.null(corrected)) ctx$results$writer$text else corrected$text
-  }),
-  name = "write-and-review", max_usd = 1)
-flow$run("Revenue in 2024", list(client = cl, trace = hr_trace()))
-```
-
-Give an agent its own `model`, `client`, `tools` (read-only) or `max_usd`. With
-`config`, an `hr_config()`, it is a coding agent that works on an `ag_task()` in a
-sandbox of its own. Each starts from the task's commit and reads an earlier
-agent's patch; with `start = "patch"` it starts with that patch applied. A flow with an agent needs `max_usd`,
-which covers all of them. No study has yet shown that several agents beat one on
-your work: compare them with a benchmark first.
-
-### Agents that work together
-
-In a flow you decide what each agent is given. In a team, from `ag_team()`, agents
-send each other messages, in rounds. `shape` says who may write to whom:
-
-| Shape | Who sends to whom | Try it for |
-|---|---|---|
-| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
-| `"peers"` | everyone to everyone | reviewing, weighing options |
-| `"network"` | only along the `links` you give | a known order, such as design, build, test |
-
-```{r}
-cl <- hr_mock_client(function(m, p) {
-  if (grepl("Plan", m[[1]]$content)) {
-    if (grepl("45.2", m[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
-    return("TO: reader\nFind the revenue for 2024.")
-  }
-  "It was 45.2 million."
-})
-team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
-                reader = ag_step("reader", "Look things up."),
-                shape = "subagents", rounds = 3, max_usd = 1)
-got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
-  "What was the revenue in 2024?", list(client = cl, trace = hr_trace()))
-got
-got$messages
-```
-
-A team is a step, so a flow can hold one or several. Its coding agents each keep a
-sandbox and go on from their own earlier patch; git merges the patches after a
-round and the task's test is run on the result. `got$status` says why the team
-stopped and `got$log` who worked when, and what it cost. "How a team differs"
-in `vignette("swarms")` sets a team beside a swarm.
-
-### A workflow a model designs
-
-You can also let a model put the workflow together. Give `ag_flow_design()` the
-task and the parts it may use. It chooses the parts, their order, the branches, which
-work is checked and done again, and what each agent is asked to do. With `shapes`, it may make teams too.
-
-```{r}
-cl <- hr_mock_client(function(m, p) {
-  if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
-  '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
-    {"name": "look", "part": "reader", "job": "Find the revenue for 2024.",
-     "after": [], "only_if": "", "check_part": "", "check_job": "", "until": "",
-     "max_times": 0},
-    {"name": "answer", "part": "writer", "job": "Answer in one line.",
-     "after": ["look"], "only_if": "", "check_part": "", "check_job": "", "until": "",
-     "max_times": 0}]}'
-})
-x <- ag_flow_design("What was the revenue in 2024?",
-                    parts = list(reader = ag_step("reader", "Look things up."),
-                                 writer = ag_step("writer", "Write clearly.")),
-                    max_agents = 3, max_usd = 1, client = cl)
-x
-x$flow$run(x$task, list(client = cl, trace = hr_trace()))
-```
-
-Nothing runs until you run `x$flow`. To change the design, edit `x$design` and give
-it back as `design =`; no model is asked then. `approve = FALSE` designs and runs in
-one call. The model cannot change a part's tools, model or limits, and a design that
-breaks a rule or a limit is refused whole: `fallback`, or else the first agent, then
-does the task. To compare designs with a flow of your own or with one agent, put
-`ag_flow_design_step()` in a chain and give all of them to `hr_benchmark()` with the
-same `max_usd`. Whether a designed workflow does better is not measured.
+A chain runs each of its steps once, in order. To repeat a step, skip one, wait for a
+person or go on after a stop, give the same steps to `hr_flow()`. It returns an arm
+too, so the settings, sweeps and skills below work on it. `vignette("workflows")`
+builds one step by step. It also shows agents and teams of agents as steps, and how
+to let a model design the workflow.
 
 ## Registering a step
 
@@ -631,10 +435,9 @@ Steps do not have to read documents. This chain drafts code with a model, runs
 the tests on the draft, and asks the model once to fix a draft that failed.
 `hr_step_command()` (see `vignette("evaluate")`) runs the tests: it runs one
 program you name and reads its result as `"passed"` or `"failed"`. You write
-each step and their order. This chain has no agents, and no model picks its next
-step. For those, see "Agents as steps", "Agents that work together" and "A
-workflow a model designs" above. To run several coding agents at once, see
-`vignette("swarms")`.
+each step and their order, and the revise step runs once. To revise until the check
+passes, or to use agents as steps, see `vignette("workflows")`. To run several coding
+agents at once, see `vignette("swarms")`.
 
 The chain has two checks:
 
@@ -920,6 +723,8 @@ hr_options(old)
 
 ## Next
 
+- `vignette("workflows")`: steps with branches and loops, a person's approval, agents
+  as steps and workflows a model designs.
 - `vignette("compare")`: comparing arms, sweeping a setting over its values,
   and reading the report.
 - `vignette("experiments")`: running arms over tasks and seeds with

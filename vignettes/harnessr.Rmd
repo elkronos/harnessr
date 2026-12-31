@@ -347,7 +347,8 @@ goes wrong.
 ### More of the core
 
 The core also composes calls into steps and chains that run as one unit
-(`vignette("compose")`), and measures configurations against labelled answers,
+(`vignette("compose")`), builds workflows with loops and a person's approval
+(`vignette("workflows")`), and measures configurations against labelled answers,
 with intervals (`vignette("evaluate")` and `vignette("compare")`).
 
 ## The document layer
@@ -779,6 +780,7 @@ Pick the row that matches what you want to do:
 | review a folder of documents | `vignette("review")` | `vignette("ingest")` |
 | run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
 | have several agents work at once | `vignette("swarms")` | `vignette("agent")`, `vignette("experiments")` |
+| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
@@ -816,7 +818,7 @@ call, a policy decision or a refused request. `hr_trace_events()` lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
 
-**Flow**: steps with branches and loops. `hr_flow()` makes one.
+**Flow**, or workflow: steps with branches and loops. `hr_flow()` makes one.
 
 **Governor**: the object that holds a run's limits and checks each request
 against them before it is sent. `hr_governor()` makes one.

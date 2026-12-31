@@ -135,7 +135,8 @@ tr <- hr_trace()
 flow$run("2024", list(client = cl, trace = tr))
 }
 \seealso{
-\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_node]{hr_node()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}}
+\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_node]{hr_node()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}},
+\code{vignette("workflows")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

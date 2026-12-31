@@ -39,7 +39,7 @@
 #' @param name,... The flow's name, and more arguments of [hr_flow()], such as
 #'   `max_usd`, `save_dir` and `workers`.
 #' @return An [hr_arm()], as [hr_flow()] returns.
-#' @seealso [hr_flow()], [ag_step()], `vignette("compose")`
+#' @seealso [hr_flow()], [ag_step()], `vignette("workflows")`
 #' @family harness
 #' @name hr_flow_patterns
 #' @examples

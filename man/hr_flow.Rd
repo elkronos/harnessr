@@ -177,7 +177,7 @@ flow$run("hello", list())
 \seealso{
 \code{\link[=hr_node]{hr_node()}}, \link{hr_flow_patterns} for ready-made flows,
 \code{\link[=hr_flow_waiting]{hr_flow_waiting()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_sweep]{hr_sweep()}},
-\code{vignette("compose")}
+\code{vignette("workflows")}
 
 Other harness: 
 \code{\link{gr_arm}()},
