@@ -925,10 +925,11 @@
 * In a benchmark, a step of `hr_flow(save_dir = )` that reads `ctx$params`, `ctx$arm`
   or `ctx$item_id` has a saved result for each arm or item. It got what the first arm
   had saved. A step of yours that uses `ctx` in another way than `ctx$name`, as in
-  `arm$run(input, ctx)`, may read any of them, so it now runs once for each arm and
-  item. What an earlier version saved for such a step is used when it can be told
-  whose it is: a value of `ctx$once()` in it says so, or only one arm ran in the
-  folder. It then belongs to the first item that asks for it.
+  `arm$run(input, ctx)` or in a generic of yours that is given `ctx`, may read any of
+  them, so it now runs once for each arm and item. What an earlier version saved for
+  such a step is used when it can be told whose it is: a value of `ctx$once()` in it
+  says so, or only one arm ran in the folder. It then belongs to the first item that
+  asks for it.
 * Without a key, a client with `api = "messages"` names `ANTHROPIC_API_KEY`, the
   variable it reads, and no longer `OPENAI_API_KEY`.
 * A request for an OpenAI model to Anthropic's address, or a Claude model to
@@ -938,10 +939,12 @@
 * `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
   error came only when a user of the module left the parameter out.
 * A request or a read refused by a limit names what set it: `max_usd` or
-  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step,
-  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design()` or
-  `hr_probe_window()`, a cap of `hr_config()`, or a governor on the trace. It always
-  named `hr_options()`, which then changed nothing.
+  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step, a team,
+  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design()`,
+  `ag_notes_propose()`, the planner of `ag_swarm()` or `hr_probe_window()`, a cap of
+  `hr_config()`, or a governor on the trace. It always named `hr_options()`, which
+  then changed nothing. A limit that no setting raises, as the 5 US dollars of the
+  "agentic" reader, is said to be fixed.
 * An error in the code of a step of `hr_flow()`, or in its `when`, names the flow and
   the step. It read "Error in job$fn(job$x, ctx)".
 * `print()` of a flow shows its wiring: each step in order, what it follows, its
