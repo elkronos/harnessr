@@ -690,6 +690,9 @@ if (sys.nframe() == 0L) {
   if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
     stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
   }
+  # rmarkdown takes LC_ALL away before it calls pandoc, which then goes by LANG
+  # alone and cannot open a file in a folder with an accent when LANG is unset.
+  if (!nzchar(Sys.getenv("LANG"))) Sys.setenv(LANG = Sys.getenv("LC_ALL", "C.UTF-8"))
   # First, and alone: every later check compares with the base.
   if (check_current(args[1], args[2])) quit(status = 1L)
   # In the folder all worktrees of a clone share. It holds the commits that
