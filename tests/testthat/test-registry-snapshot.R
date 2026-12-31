@@ -26,7 +26,9 @@ listings_was <- function() readRDS(listings_path())
 # a "12." line only at the top or bottom of a page the caller knows, and
 # `headers_footers` without pages takes edge lines only from blocks of two or
 # more lines (cleaner_opts$header_no_pages), so the old text described what
-# the steps no longer do. Empty this list when listings.rds is next recorded.
+# the steps no longer do. The `retrieve` reader embeds every chunk, so its cost
+# does grow with the document, and no measurement says that `proposition` is
+# best for anything. Empty this list when listings.rds is next recorded.
 listings_reworded <- list(
   gr_cleaners = c(
     page_numbers = paste0(
@@ -36,7 +38,13 @@ listings_reworded <- list(
     headers_footers = paste0(
       "Drop running heads and feet: short lines repeated at the top or bottom ",
       "of many pages, or at the edge of blocks of two or more lines where ",
-      "pages are not known (cleaner_opts$header_no_pages)")))
+      "pages are not known (cleaner_opts$header_no_pages)")),
+  gr_readers = c(
+    retrieve = paste(
+      "Embed, rank by cosine similarity, answer from the top k. One answer request,",
+      "whose size does not grow with the document; every chunk is embedded.")),
+  gr_segmenters = c(
+    proposition = "Rewrite into standalone factual statements. Expensive; made for dense factual text."))
 
 test_that("the snapshot covers every listing and every built-in cleaner and extractor", {
   was <- listings_was()

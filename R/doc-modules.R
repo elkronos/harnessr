@@ -257,7 +257,8 @@ register_builtin_readers <- function() {
   gr_register_reader("retrieve", read_retrieve,
     calls = "retrieve.answer", cost = cost_retrieve,
     signature = "topk|1|none", cost_calls = "1 + embeddings",
-    description = "Embed, rank by cosine similarity, answer from the top k. Cost independent of length.")
+    description = paste("Embed, rank by cosine similarity, answer from the top k. One answer request,",
+                        "whose size does not grow with the document; every chunk is embedded."))
   gr_register_reader("rerank", read_rerank,
     calls = c("rerank.score", "rerank.answer"), cost = cost_rerank,
     signature = "topk|m+1|none", cost_calls = "m + 1",
@@ -342,7 +343,7 @@ register_builtin_segmenters <- function() {
                          "writes it per chunk, one request each (calls_max = chunks)."))
   hr_register("segmenter", "proposition", seg_proposition, calls = "segment.proposition",
     cost = "llm", needs_client = TRUE, effort_label = function(spec) "segment.proposition",
-    description = "Rewrite into standalone factual statements. Expensive; best for dense factual recall.")
+    description = "Rewrite into standalone factual statements. Expensive; made for dense factual text.")
   invisible(NULL)
 }
 

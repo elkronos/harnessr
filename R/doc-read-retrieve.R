@@ -3,8 +3,8 @@
 # ---------------------------------------------------------------------------
 # retrieve: topk | 1 | none
 # Embed once, rank by cosine similarity, answer from the top k only. The cheapest
-# strategy on a large corpus, and the only one whose cost does not scale with
-# document length.
+# strategy on a large corpus, and the only one whose answer request does not grow
+# with document length. Every chunk is embedded once.
 # ---------------------------------------------------------------------------
 #' How the retrieve reader scores chunk texts for a question: cosine
 #' similarity of their embeddings, blended with BM25 by `lexical_blend` when

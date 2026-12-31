@@ -124,6 +124,8 @@ quotation checks use `hr_verify()`.
 | `hr_flow_split()` | test-flow-patterns.R | Gives any parts of a job to steps of their own and merges what they return. |
 | `hr_flow_vote()` | test-flow-patterns.R | Puts any question to several steps and counts the answers. |
 | `hr_flow_waiting()` | test-flow-wait.R | Lists the steps of any saved flow that wait for a person. |
+| `hr_flow_log()` | test-graph.R | Keeps what each step of any flow was given and returned, as text, in memory. |
+| `hr_graph()` | test-graph.R, test-agent-graph.R | Draws any flow, chain or links as a page to explore, and replays a run; other layers draw their objects with it. |
 | `hr_flow_answer()` | test-flow-wait.R | Records a person's answer to any waiting step, with a changed input or a refusal. |
 | `hr_node()` | test-flow.R | Says which steps any step follows, when it runs and how often it goes back. |
 | `hr_command_digest()` | test-command.R, test-hardening-secrets.R, test-fix2-core-verify-command.R | Turns any command step's result into masked text of a set length for a prompt. |

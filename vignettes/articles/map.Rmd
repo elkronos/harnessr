@@ -134,8 +134,8 @@ panel <- function(fn, guide, section) {
 
 ## What you can build {#build}
 
-The steps, choices and settings here are the ones the installed package has. Nothing
-here says which choice works better, only how to test it.
+The steps, choices and settings here are the ones the installed package has. This
+page has not measured which choice works better; it shows how to test it.
 
 ```{r goals, purl = FALSE}
 # build.csv has the goals, their steps in order and the guides. A row at
@@ -497,17 +497,23 @@ cat(c("```{=html}", out, "```"), sep = "\n")
   function go(hash) {
     var y = window.scrollY;
     location.hash = hash;
-    window.scrollTo(window.scrollX, y);
+    window.scrollTo({ left: window.scrollX, top: y, behavior: "instant" });
     mark();
+  }
+  // No element has the id "closed", so the panel shuts and nothing scrolls.
+  function close() {
+    var box = document.querySelector('.map-box[aria-current="true"]');
+    go("#closed");
+    if (box) box.focus({ preventScroll: true });
   }
   boxes.forEach(function (b) {
     b.addEventListener("click", function (e) { e.preventDefault(); go(b.getAttribute("href")); });
   });
   document.querySelectorAll(".map-close").forEach(function (c) {
-    c.addEventListener("click", function (e) { e.preventDefault(); go("#map"); });
+    c.addEventListener("click", function (e) { e.preventDefault(); close(); });
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && /^#fn-/.test(location.hash)) go("#map");
+    if (e.key === "Escape" && /^#fn-/.test(location.hash)) close();
   });
   window.addEventListener("hashchange", mark);
   mark();
@@ -520,16 +526,32 @@ cat(c("```{=html}", out, "```"), sep = "\n")
   function goalOf(hash) {
     return Array.prototype.filter.call(goals, function (g) { return g.getAttribute("href") === hash; })[0];
   }
-  var open = null;
+  var open = null, from = null;
+  goals.forEach(function (g) {
+    g.addEventListener("click", function () { if (!open) from = window.scrollY; });
+  });
+  // Back to where the reader was when the first panel opened. A page opened at
+  // a panel has no such place, so there the goal itself comes into view.
+  function close() {
+    var goal = open;
+    location.hash = "#closed";
+    show();
+    goal.focus({ preventScroll: true });
+    if (from === null) goal.scrollIntoView({ block: "center", behavior: "instant" });
+    else window.scrollTo({ left: window.scrollX, top: from, behavior: "instant" });
+    from = null;
+  }
+  document.querySelectorAll(".build-close").forEach(function (c) {
+    c.addEventListener("click", function (e) { e.preventDefault(); close(); });
+  });
   function show(event) {
-    var goal = goalOf(location.hash), before = open;
+    var goal = goalOf(location.hash);
     goals.forEach(function (g) {
       if (g === goal) g.setAttribute("aria-current", "true"); else g.removeAttribute("aria-current");
     });
     open = goal || null;
     if (!event) return;
     if (goal) document.querySelector(location.hash + " h3").focus();
-    else if (before && location.hash === "#build") before.focus();
   }
 
   // The choices in the address: ?document.read=refine#build-document
@@ -601,7 +623,7 @@ cat(c("```{=html}", out, "```"), sep = "\n")
   });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && open) location.hash = "#build";
+    if (e.key === "Escape" && open) close();
   });
   window.addEventListener("beforeprint", function () {
     document.querySelectorAll(".build-panel details").forEach(function (d) { d.open = true; });

@@ -96,7 +96,8 @@ table[, c("document", "revenue", "n_unverified", "status")]
 ## ---- goal-agent
 run_agent <- function(client) {
   # This script makes `repo`, a small git repository with a test that fails.
-  # Put the path of your own repository there.
+  # Put the path of your own repository there. For a package, load it first:
+  # test = c("Rscript", "-e", "testthat::test_local('.')").
   source(system.file("examples", "scripted-run.R", package = "harnessr"),
          local = TRUE)
   task <- ag_task(repo, "Make f() add one to its argument.",

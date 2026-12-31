@@ -900,6 +900,10 @@
       "formals": ["save_dir", "step", "approve = TRUE", "value", "note = \"\"", "run = NULL"],
       "type": "function"
     },
+    "hr_flow_log": {
+      "formals": ["max_chars = 2000L"],
+      "type": "function"
+    },
     "hr_flow_revise": {
       "formals": ["draft", "check", "revise", "done", "name", "...", "max_times = 3L", "at_limit = c(\"stop\", \"go_on\")"],
       "type": "function"
@@ -934,6 +938,10 @@
     },
     "hr_governor_tick": {
       "formals": ["trace", "label = \"step\""],
+      "type": "function"
+    },
+    "hr_graph": {
+      "formals": ["x", "..."],
       "type": "function"
     },
     "hr_hash": {
@@ -1487,6 +1495,11 @@
       "formals": ["x", "row.names = NULL", "optional = FALSE", "..."],
       "generic": "as.data.frame"
     },
+    "as.data.frame.hr_flow_log": {
+      "class": "hr_flow_log",
+      "formals": ["x", "row.names = NULL", "optional = FALSE", "..."],
+      "generic": "as.data.frame"
+    },
     "as.data.frame.hr_schema": {
       "class": "hr_schema",
       "formals": ["x", "row.names = NULL", "optional = FALSE", "..."],
@@ -1631,6 +1644,36 @@
       "class": "hr_decider",
       "formals": ["x", "..."],
       "generic": "format"
+    },
+    "hr_graph.ag_swarm": {
+      "class": "ag_swarm",
+      "formals": ["x", "combined = NULL", "title = NULL", "path = NULL", "..."],
+      "generic": "hr_graph"
+    },
+    "hr_graph.ag_team": {
+      "class": "ag_team",
+      "formals": ["x", "run = NULL", "edit = FALSE", "title = NULL", "path = NULL", "..."],
+      "generic": "hr_graph"
+    },
+    "hr_graph.data.frame": {
+      "class": "data.frame",
+      "formals": ["x", "run = NULL", "nodes = NULL", "edit = NULL", "title = NULL", "path = NULL", "..."],
+      "generic": "hr_graph"
+    },
+    "hr_graph.default": {
+      "class": "default",
+      "formals": ["x", "..."],
+      "generic": "hr_graph"
+    },
+    "hr_graph.hr_arm": {
+      "class": "hr_arm",
+      "formals": ["x", "run = NULL", "title = NULL", "path = NULL", "..."],
+      "generic": "hr_graph"
+    },
+    "knit_print.hr_graph": {
+      "class": "hr_graph",
+      "formals": ["x", "..."],
+      "generic": "knit_print"
     },
     "print.ag_approve_rules": {
       "class": "ag_approve_rules",
@@ -2047,6 +2090,11 @@
       "formals": ["x", "..."],
       "generic": "print"
     },
+    "print.hr_flow_log": {
+      "class": "hr_flow_log",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
     "print.hr_gate": {
       "class": "hr_gate",
       "formals": ["x", "..."],
@@ -2054,6 +2102,11 @@
     },
     "print.hr_governor": {
       "class": "hr_governor",
+      "formals": ["x", "..."],
+      "generic": "print"
+    },
+    "print.hr_graph": {
+      "class": "hr_graph",
       "formals": ["x", "..."],
       "generic": "print"
     },
