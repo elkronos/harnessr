@@ -393,3 +393,53 @@ test_that("labels judged under the hash an earlier version gave a judge configur
   labels$config_hash[1] <- hr_hash("another")
   expect_error(hr_judge_validate(make("1.0"), labels, B = 100), class = "hr_judge_config_mismatch")
 })
+
+# As in a new session: what this one has worked out of earlier hashes is gone.
+forget_hashes <- function() {
+  was <- harnessr:::.hash_state$was
+  rm(list = ls(was, all.names = TRUE), envir = was)
+}
+
+# The object as a file gives it back, in a new session.
+from_file <- function(x) {
+  f <- tempfile(fileext = ".rds")
+  on.exit(unlink(f, expand = FALSE))
+  saveRDS(x, f)
+  forget_hashes()
+  readRDS(f)
+}
+
+test_that("a judge validation and gr_hash() have one hash of a 64-bit integer with 'bit64' loaded or not", {
+  # What 'bit64' adds when it is loaded, found from the workspace.
+  with_bit64 <- function(expr) {
+    assign("as.character.integer64", function(x, ...) as.character(harnessr:::int64_text(x)), envir = globalenv())
+    on.exit(rm("as.character.integer64", envir = globalenv()))
+    force(expr)
+  }
+  schema <- list(type = "object", properties = list(verdict = list(type = "string", enum = list("yes", "no"),
+                                                                   maxLength = as_int64("300"))))
+  make <- function() hr_judge_config("mock-model", "Is it right?", mode = "grade", schema = schema)
+  labels <- data.frame(judge = rep(c("yes", "no"), 60), human = rep(c("yes", "no"), 60))
+  cfg <- make()
+  v <- hr_judge_validate(cfg, labels, B = 100)
+  expect_true(hr_judge_valid(v, cfg))
+  expect_true(with_bit64(hr_judge_valid(v, cfg)))
+  # One made by an earlier version, in a session with 'bit64' and in one without.
+  for (form in 1:2) {
+    old <- hashed_earlier(hr_judge_validate(make(), labels, B = 100), form = form)
+    expect_identical(identical(harnessr:::validation_hash(old), old$hash), form == 1L)
+    old <- from_file(old)
+    expect_true(hr_judge_valid(old, cfg), info = form)
+    expect_true(with_bit64(hr_judge_valid(old, cfg)), info = form)
+    old$n <- old$n + 1L
+    expect_false(hr_judge_valid(old, cfg), info = form)
+  }
+  gr <- harnessr:::gr_hash
+  big <- as_int64(c("1234567890123456789", "1234567890123456788"))
+  x <- list(seed = as_int64("300"))
+  expect_identical(with_bit64(gr(x)), gr(x))
+  expect_identical(with_bit64(hr_hash(x, exact = FALSE)), hr_hash(x, exact = FALSE))
+  expect_false(identical(gr(as_int64("1234567890123456789")), gr(as_int64("1234567890123456788"))))
+  # The key a session with 'bit64' loaded always made.
+  expect_identical(gr(x), digest::digest("=<list:1>\u0001/seed=integer64:300", algo = "xxhash64"))
+})

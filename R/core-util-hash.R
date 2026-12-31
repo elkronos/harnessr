@@ -7,6 +7,9 @@
 #' keys in core-legacy-keys.R are made with it, and so are the keys that have
 #' not yet moved to hr_hash() (the ingest cache, the embedding cache, the
 #' corpus store). Changing it would orphan every one of them. Never returns NA.
+#' An integer64 goes in with every digit, the text it always had with 'bit64'
+#' loaded: a key made without it was of the raw bits, rounded, so two large ids
+#' shared one and a later session missed it. Such an entry is made again once.
 #' @noRd
 gr_hash <- function(x) {
   s <- with_plain_numbers(paste(hash_parts(x, exact = FALSE), collapse = "\u0001"))
@@ -65,7 +68,7 @@ with_plain_numbers <- function(expr) {
 #' only, so two of one class hash alike: what one holds may change as it is
 #' used, and a stored hash must not. Put what matters of it in a list. A list
 #' is read at any depth. A 64-bit integer (class `integer64`) goes in with
-#' every digit, whether or not 'bit64' is loaded.
+#' every digit, whether or not 'bit64' is loaded and whatever `exact` is.
 #' A date-time goes in as its instant, in UTC, whatever its time zone or the
 #' session's. Numbers are written the same whatever `options(OutDec)` and
 #' `options(scipen)` are, and text with no declared encoding whose bytes are
@@ -98,7 +101,7 @@ hr_hash <- function(x, exact = TRUE) {
   }
   .hash_state$moved <- FALSE
   h <- one()
-  if (exact && .hash_state$moved && !.hash_state$form) hash_remember(h, one)
+  if (.hash_state$moved && !.hash_state$form) hash_remember(h, one)
   h
 }
 
@@ -228,7 +231,7 @@ hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact =
     # since deparse() writes any other character by the locale.
     return(paste0(prefix, "=", class(x)[1], ":\u0003q", paste(hash_code(fp_ascii_code(x)), collapse = "\n")))
   }
-  v <- hash_escape(tryCatch(if (exact) hash_as_text(x) else as.character(x), error = function(e) class(x)[1]))
+  v <- hash_escape(tryCatch(hash_as_text(x, exact), error = function(e) class(x)[1]))
   nms <- hash_escape(names(x))
   if (!exact) {
     v <- tag(v)
@@ -336,15 +339,16 @@ hash_blind <- function(x) {
 
 #' as.character(), with every digit of an integer64: with 'bit64' loaded that is
 #' what as.character() gives, and without it the raw bits, rounded. In an
-#' earlier form a hash that is known by another goes in as that one.
+#' earlier form a hash that is known by another goes in as that one, which only
+#' the `exact` serialisation has two of.
 #' @noRd
-hash_as_text <- function(x) {
+hash_as_text <- function(x, exact = TRUE) {
   form <- .hash_state$form
   if (inherits(x, "integer64")) {
     .hash_state$moved <- TRUE
     return(if (form == 2L) as.character(unclass(x)) else split_id_text(x))
   }
-  if (is.character(x) && length(x) == 1L && length(.hash_state$was) && nchar(x, "bytes") %in% 64L) {
+  if (exact && is.character(x) && length(x) == 1L && length(.hash_state$was) && nchar(x, "bytes") %in% 64L) {
     was <- .hash_state$was[[x]]
     if (!is.null(was)) {
       .hash_state$moved <- TRUE

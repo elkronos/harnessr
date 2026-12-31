@@ -343,7 +343,7 @@ validation_intact <- function(x) {
     }
     return(TRUE)
   }
-  if (!identical(validation_hash(x), x$hash)) {
+  if (!hash_same(validation_hash(x), x$hash)) {
     return("the validation record was changed after it was made")
   }
   TRUE

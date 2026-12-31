@@ -1382,7 +1382,8 @@ validation_hash <- function(rec) {
                       "n_dropped", "kappa", "sensitivity", "specificity", "sens_halfwidth",
                       "swap_inconsistency", "conf", "validated_at")]
   x <- lapply(x, function(v) if (is.data.frame(v)) as.list(v) else v)
-  # Persisted validation records use the original numeric encoding.
+  # Persisted validation records use the original numeric encoding. An integer64
+  # was its raw bits in it when 'bit64' was not loaded: compare with hash_same().
   hr_hash(x, exact = FALSE)
 }
 
