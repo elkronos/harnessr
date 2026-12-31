@@ -77,6 +77,26 @@ ag_plain_numbers <- function(expr) {
 #' @noRd
 ag_usd_text <- function(x, ...) format(x, scientific = FALSE, trim = TRUE, ...)
 
+#' Text to show with each number in it in plain digits: "0.00005" for "5e-05".
+#' The text must have a point for the decimal mark, not the session's `OutDec`.
+#' For text that is saved or hashed in the short form format() gives. A number
+#' of 1e15 or more, or as small, stays as it is, since its digits would be
+#' harder to read, and so does one that is part of a longer word.
+#' @noRd
+ag_plain_digits <- function(x) {
+  number <- "(?<![[:alnum:]_.+-])-?[0-9](?:[.][0-9]+)?e[+-](?:0[0-9]|1[0-4])(?![[:alnum:]_]|[.][[:alnum:]])"
+  has <- !is.na(x) & validUTF8(x)
+  has[has] <- grepl(number, x[has], perl = TRUE)
+  if (!any(has)) return(x)
+  at <- gregexpr(number, x[has], perl = TRUE)
+  regmatches(x[has], at) <- lapply(regmatches(x[has], at), function(found) vapply(found, function(s) {
+    n <- as.numeric(s)
+    out <- ag_plain_numbers(format(n, digits = 15, scientific = FALSE))
+    if (as.numeric(out) == n) out else ag_plain_numbers(format(n, digits = 17, scientific = FALSE))
+  }, "", USE.NAMES = FALSE))
+  x
+}
+
 #' The shared checks of an entry registered with hr_register(): its name,
 #' description and calls. Returns the calls, unique.
 #' @noRd

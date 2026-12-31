@@ -108,7 +108,7 @@ decision_from_event <- function(d) {
            reason = why(as_chr1(d[["detail"]], sprintf("the %s guard fired", g))),
            config_key = as_chr1(key, NA_character_))
     },
-    setup = list(point = "setup", choice = sprintf("%s = %s", f("key"), f("value")),
+    setup = list(point = "setup", choice = sprintf("%s = %s", f("key"), plain_digits(f("value"))),
                  reason = why(sprintf("from the %s", f("source"))), config_key = f("key")),
     repair = list(point = "repair", choice = f("outcome"),
                   reason = why(sprintf("round %s: the best attempt was kept", f("round"))),
@@ -118,7 +118,8 @@ decision_from_event <- function(d) {
                    config_key = if (identical(f("by"), "rules")) "controller.rules"
                                 else "objective.goal"),
     parameter = list(point = "parameter",
-                     choice = sprintf("%s from %s to %s", f("key"), f("old"), f("new")),
+                     choice = sprintf("%s from %s to %s", f("key"), plain_digits(f("old")),
+                                      plain_digits(f("new"))),
                      reason = why(sprintf("set within %s", f("bound"))),
                      config_key = f("key")),
     policy = list(point = "policy", choice = paste0(f("decision"), ": ", f("action")),

@@ -265,7 +265,7 @@ hr_config_profile_apply <- function(config, name) {
       gr_abort(sprintf(paste0("Profile '%s' would make `%s` %s than the configuration sets ",
                               "it (%s); a profile may not loosen a tighten-only setting."),
                        name, p$name, if (identical(p$tighten_only, "lower")) "higher" else "lower",
-                       format(config$values[[p$name]])),
+                       plain_show(config$values[[p$name]])),
                class = c("hr_loosened", "gr_bad_setting"))
     }
   }

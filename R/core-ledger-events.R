@@ -144,11 +144,11 @@ typed_event_note <- function(label, detail) {
     cap = if (f("value") %in% c("off", .hr_cap_changed, "used up before the resume")) {
       paste(f("limit"), f("value"))
     } else {
-      sprintf("%s reached at %s", f("limit"), f("value"))
+      sprintf("%s reached at %s", f("limit"), plain_digits(f("value")))
     },
     guard = sprintf("%s: %s", f("guard"), f("outcome")),
     checkpoint = sprintf("checkpoint %s", f("ref")),
-    setup = sprintf("%s = %s (%s)", f("key"), f("value"), f("source")),
+    setup = sprintf("%s = %s (%s)", f("key"), plain_digits(f("value")), f("source")),
     repair = sprintf("round %s: %s%s", f("round"), f("outcome"),
                      if (isTRUE(detail$hidden)) ", hidden tests" else ""),
     NA_character_)

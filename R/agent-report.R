@@ -208,6 +208,15 @@ ag_report_table <- function(title, x, cols) {
          paste(rows, collapse = "\n"), "\n</table>\n")
 }
 
+#' The settings of a run that differ from the reference, as saved, with their
+#' numbers in plain digits. A data frame, or the list of rows result.json gives.
+#' @noRd
+ag_report_settings <- function(x) {
+  if (is.character(x)) return(ag_plain_digits(x))
+  if (is.list(x)) x[] <- lapply(x, ag_report_settings)
+  x
+}
+
 #' Tokens of a run, with the prompt-cache split, as one line. A count that is
 #' not known (NA, or null in result.json) is said to be so, never shown as 0.
 #' @noRd
@@ -403,7 +412,7 @@ ag_report_summary <- function(r, mask = TRUE) {
             row("Configuration hash", r$config_hash %ag||% ""),
             row("Environment hash", r$environment_hash %ag||% "")), collapse = "\n"),
     "\n</table>\n", rounds,
-    ag_report_table("Settings that differ from the reference", r$settings_changed,
+    ag_report_table("Settings that differ from the reference", ag_report_settings(r$settings_changed),
                     c(setting = "Setting", value = "This run", reference = "Reference")),
     if (!is.null(r$trace_segments)) {
       paste0(ag_report_table("Segments of the run", r$trace_segments,

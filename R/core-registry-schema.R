@@ -428,7 +428,7 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
         param_looser(v, p)) {
       gr_abort(sprintf("`%s` may only be made %s than its default (%s) here.", p$name,
                        if (identical(p$tighten_only, "lower")) "lower" else "higher",
-                       format(p$default)),
+                       plain_show(p$default)),
                class = c("hr_loosened", "gr_bad_setting"))
     }
     # `out[[name]] <- NULL` would drop the element; a NULL setting is kept.

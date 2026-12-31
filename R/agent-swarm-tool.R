@@ -349,7 +349,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   own <- min(cap, max_usd - cap)
   if (own <= 0) {
     ag_abort(sprintf(paste("`max_usd` leaves nothing for the planner: it must be above %s, the",
-                           "dollar cap of one run."), format(cap)), "gr_bad_setting")
+                           "dollar cap of one run."), ag_usd_text(cap)), "gr_bad_setting")
   }
   config$values[["budget.max_usd"]] <- own
   # Dividing takes no closing request, so nothing is held back for one.

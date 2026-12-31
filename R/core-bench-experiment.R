@@ -1858,7 +1858,7 @@ exp_setup <- function(arms, runner, max_usd, run_usd, workers, reruns) {
   details <- attr(runner, "details", exact = TRUE)
   if (!is.list(details)) details <- list()
   settings <- lapply(Filter(function(a) inherits(a, "hr_config"), arms), function(a) {
-    d <- hr_config_diff(hr_config(a$profile), a)
+    d <- config_diff(hr_config(a$profile), a)
     c(list(profile = a$profile), as.list(stats::setNames(d$b, d$setting)))
   })
   shown <- exp_plain(details)

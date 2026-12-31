@@ -260,3 +260,18 @@ test_that("a planner's limit past the integer range is held at the largest integ
   expect_identical(p$max_agents, .Machine$integer.max)
   expect_identical(ag_swarm_planner(max_agents = 3)$max_agents, 3L)
 })
+
+test_that("the refusal of a budget that leaves the planner nothing names the cap in plain digits", {
+  skip_if_no_agent()
+  x <- plan_client(two)
+  task <- ag_task(plan_repo(), "Fix f and g.", test = "testthat", id = "toy")
+  for (cap in c(100000, 0.00005)) {
+    err <- expect_error(
+      ag_swarm(task, x$client, hr_config("automated", budget.max_usd = cap), max_usd = cap,
+               planner = ag_swarm_planner(), model = "mock-model", dir = withr::local_tempdir()),
+      class = "gr_bad_setting")
+    expect_match(conditionMessage(err), sprintf("above %s, the dollar cap", format(cap, scientific = FALSE)),
+                 fixed = TRUE)
+  }
+  expect_length(x$seen$planner, 0L)
+})

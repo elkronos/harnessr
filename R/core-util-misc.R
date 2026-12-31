@@ -220,12 +220,38 @@ clamp_warn <- function(x, lo, hi, what, integer = TRUE, class = "gr_clamped") {
   if (integer) out <- as.integer(clamp(out, -.Machine$integer.max, .Machine$integer.max))
   same <- tryCatch(isTRUE(all.equal(as.numeric(x), as.numeric(out))), error = function(e) FALSE)
   if (!same) {
+    # An amount such as 0.00005 US dollars is named as it is written.
+    show <- function(v) if (integer) format(v) else plain_show(v)
     gr_warn(sprintf("`%s` %s is outside [%s, %s]; using %s.",
-                    what, format(x), format(lo), format(hi), format(out)),
+                    what, show(x), show(lo), show(hi), show(out)),
             class = class)
   }
   out
 }
+
+#' Text to show with each number in it in plain digits: "0.00005" for "5e-05".
+#' The text must have a point for the decimal mark, not the session's `OutDec`.
+#' For text that is saved or hashed in the short form format() gives. A number
+#' of 1e15 or more, or as small, stays as it is, since its digits would be
+#' harder to read, and so does one that is part of a longer word.
+#' @noRd
+plain_digits <- function(x) {
+  number <- "(?<![[:alnum:]_.+-])-?[0-9](?:[.][0-9]+)?e[+-](?:0[0-9]|1[0-4])(?![[:alnum:]_]|[.][[:alnum:]])"
+  has <- !is.na(x) & validUTF8(x)
+  has[has] <- grepl(number, x[has], perl = TRUE)
+  if (!any(has)) return(x)
+  at <- gregexpr(number, x[has], perl = TRUE)
+  regmatches(x[has], at) <- lapply(regmatches(x[has], at), function(found) vapply(found, function(s) {
+    n <- as.numeric(s)
+    out <- with_plain_numbers(format(n, digits = 15, scientific = FALSE))
+    if (as.numeric(out) == n) out else with_plain_numbers(format(n, digits = 17, scientific = FALSE))
+  }, "", USE.NAMES = FALSE))
+  x
+}
+
+#' One value as text to show, in plain digits and with a point.
+#' @noRd
+plain_show <- function(v) plain_digits(with_plain_numbers(format(v)))
 
 #' Clamp a numeric into [lo, hi].
 #' @noRd

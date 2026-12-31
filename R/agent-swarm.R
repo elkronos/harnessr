@@ -146,7 +146,7 @@ print.ag_swarm_arm <- function(x, ...) {
                 }))
   cat(sprintf("  the whole arm is held to %s US dollars and %s calls a task\n",
               ag_usd_text(x$config$values[["budget.max_usd"]]),
-              format(x$config$values[["budget.max_calls"]])))
+              format(x$config$values[["budget.max_calls"]], scientific = FALSE)))
   invisible(x)
 }
 

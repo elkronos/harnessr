@@ -452,8 +452,8 @@ print.ag_calibration <- function(x, ...) {
     cat("  No proposals: the budget left too little to compare.\n")
   } else {
     for (i in seq_len(nrow(p))) {
-      cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], p$current[i],
-                  if (p$change[i]) p$proposed[i] else "keep", p$label[i]))
+      cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], ag_plain_digits(p$current[i]),
+                  if (p$change[i]) ag_plain_digits(p$proposed[i]) else "keep", p$label[i]))
     }
   }
   if (any(p$change & !is.na(p$selected_from) & p$selected_from > 1L)) {
