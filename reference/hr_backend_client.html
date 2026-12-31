@@ -172,7 +172,8 @@ function with an <code>ellmer</code> chat object plugged in.</p>
 
 <p>A handler that raises is caught and reported as a failed <a href="gr_result.html">gr_result</a>, the
 same as an HTTP error, so one bad chunk does not abort a run. A handler that
-returns <code>""</code> is treated as an empty completion, which this package reports as
+returns <code>""</code>, or a successful <a href="gr_result.html">gr_result</a> with no text and no tool calls, is
+treated as an empty completion, which this package reports as
 <code>ok = FALSE</code> rather than passing <code>""</code> downstream as evidence.</p>
     </div>
     <div class="section level2">

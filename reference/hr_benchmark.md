@@ -66,7 +66,9 @@ print(x, ...)
 
 - seed:
 
-  The seed of the arms' private random stream.
+  The seed of the arms' private random stream, one number in the range
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) takes: at most
+  `.Machine$integer.max` either side of 0.
 
 - x:
 
@@ -180,9 +182,9 @@ item x arm x run and the columns
   [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)
   (`param.recipe`, `param.top_k` and so on) or by
   [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
-  `NA` for an arm that does not record that setting. A setting whose
-  values are not all single values is written as text. A benchmark of
-  arms made by
+  a date or a time as text, `NA` for an arm that does not record that
+  setting. A setting whose values are not all single values is written
+  as text. A benchmark of arms made by
   [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
   alone has none.
 

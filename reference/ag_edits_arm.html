@@ -109,13 +109,14 @@ task.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>ag_edits_arm</code>, for the <code>arms</code> of
-<code><a href="hr_experiment.html">hr_experiment()</a></code>. Its hash covers <code>config</code> and the editor's model, so it
-is never taken for a rerun of <code>config</code>.</p>
+<code><a href="hr_experiment.html">hr_experiment()</a></code>. Its hash covers <code>config</code>, the editor's model and
+the <code>extra_body</code> of <code>client</code>, so it is never taken for a rerun of <code>config</code>.</p>
 <p>The record of its runs has the fields of <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code>, for
 the run that answers, with these totals over everything the arm did:
-<code>spent_usd</code>, <code>steps</code>, <code>calls</code>, <code>seconds</code>, <code>denials</code> and the token
-counts. It adds <code>edits_answer</code> (<code>"reference"</code>, <code>"method"</code>, <code>"domain"</code> or
-<code>"combined"</code>), <code>edits_runs</code>, <code>edits_calls</code> and <code>edits_usd</code> (the editor's
+<code>spent_usd</code>, <code>steps</code>, <code>calls</code>, <code>seconds</code>, <code>denials</code>, <code>compactions</code>,
+<code>refusals</code>, <code>governor_refusals</code> and the token counts. It adds
+<code>edits_answer</code> (<code>"reference"</code>, <code>"method"</code>, <code>"domain"</code> or <code>"combined"</code>),
+<code>edits_runs</code>, <code>edits_calls</code> and <code>edits_usd</code> (the editor's
 requests and their cost), <code>edits_tried</code>, <code>edits_kept</code> and <code>edits_note</code>,
 why it stopped where it did. The run folder holds each run in a folder
 of its own, the editor's requests, and <code>edits.json</code>: each edit, whether

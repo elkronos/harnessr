@@ -27,7 +27,7 @@ hr_effort_event(trace, event, ...)
 
 - ...:
 
-  Further detail for the step.
+  Further detail for the step, each name given once.
 
 ## Value
 

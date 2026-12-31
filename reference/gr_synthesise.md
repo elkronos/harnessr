@@ -73,9 +73,13 @@ gr_synthesise(
 
 - include_unclear:
 
-  Write from rows whose extraction was incomplete. Off by default: a row
-  with nothing in it adds nothing to the write-up, and the count of
-  skipped rows is reported either way.
+  Write also from rows with nothing extracted, and from rows whose
+  extraction was incomplete (status `"incomplete"`: some of the requests
+  failed, and the values are from the rest of the document). Off by
+  default: a row with nothing in it adds nothing to the write-up, and
+  the count of skipped rows is reported either way. Give
+  [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
+  the same setting, since it numbers the studies by the rows kept.
 
 - cite_style:
 
@@ -108,11 +112,11 @@ gr_synthesise(
   `publication`) are not taken for bibliographic ones unless named here.
   A column found this way is withheld from the writing prompts and used
   for the citations and references; give a role as `NA` to keep a column
-  of that name as a finding (`bib = list(venue = NA)`). The most
-  reliable route is a `citation` field asked for during extraction:
-  parsing an arbitrary author list is a heuristic, and where it cannot
-  be done confidently the run falls back to markers rather than printing
-  a name that may be wrong.
+  of that name as a finding (`bib = list(venue = NA)`). Any other role
+  is an error. The most reliable route is a `citation` field asked for
+  during extraction: parsing an arbitrary author list is a heuristic,
+  and where it cannot be done confidently the run falls back to markers
+  rather than printing a name that may be wrong.
 
   Pass the same `bib` to
   [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
@@ -278,8 +282,9 @@ gr_synthesise(
   [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
   "Direction of effect"). Default `c(top = 1/3, middle = 1/3)`, thirds,
   set when claims were added and untested. Each share is in \[0, 1\] and
-  the two add up to at most 1. At least one claim is always in the top
-  tier. Used only with `claims`.
+  the two add up to at most 1. Without names the first is `top`; any
+  other name is an error. At least one claim is always in the top tier.
+  Used only with `claims`.
 
 - study_weights:
 
@@ -449,8 +454,9 @@ An object of class `gr_synthesis`:
   evidence, also `document_ids`, `chunk_ids` and `pages`: where the
   verified records it cites hold their verified values, chunks and pages
   written `study:chunk` and `study:page`. A flag marks nothing partial;
-  it says where to look. With a bare table, a study is a verified record
-  when `n_filled` is above `n_unverified`.
+  it says where to look. Every field of the extraction counts, the
+  bibliographic ones too. With a bare table, which has no evidence, a
+  study is a verified record when `n_filled` is above `n_unverified`.
 
 - `uncited`:
 
@@ -478,6 +484,13 @@ An object of class `gr_synthesis`:
   [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
   reads it.
 
+- `section_refused`:
+
+  Present when a section cited a study it was not given and the marker
+  was left: `section`, `study`.
+  [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+  leaves those markers too.
+
 - `closing`,`style`,`figure_bands`,`bib_columns`:
 
   The closing section, the `style` and `figure_bands` given, and the
@@ -492,6 +505,15 @@ An object of class `gr_synthesis`:
   [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md).
   The writing prompts show each value with these, the unverified ones
   marked as such.
+
+- `verified_records`:
+
+  Present when the extraction carried its evidence: the numbers of the
+  studies with at least one value, of any field, whose quote verified.
+  [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+  and
+  [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md)
+  read it.
 
 - `studies`:
 
@@ -690,8 +712,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1c0b1575ba24.txt
-#> Extracting 'file1c0b1575ba24.txt' with the 'txt' extractor.
+#> [1/1] file1aec3e86aeea.txt
+#> Extracting 'file1aec3e86aeea.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

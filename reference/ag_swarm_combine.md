@@ -80,6 +80,8 @@ the swarm started from. One that conflicts with those before it is left
 out and named. Then the test runs once, with protected files put back
 first, as at the end of an
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+It may take as long as the longest `tools.timeout_s` of the runs allows,
+and has the network only when every run had it.
 
 With `deliver = "branch"` you get a branch `harnessr/<run id>` only when
 the tests passed and nothing is missing: every task finished and every

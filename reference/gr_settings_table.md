@@ -115,9 +115,9 @@ s <- gr_settings_table()
 table(s$stage)
 #> 
 #> conversation     evaluate      extract       ingest      options         read 
-#>           25           34           11           22           47           55 
+#>           25           35           11           22           47           55 
 #>       screen      segment   synthesise 
-#>           41           20           32 
+#>           42           20           32 
 s[s$tier == "basic", c("stage", "name", "default")]
 #>            stage           name                         default
 #> 1         ingest            ocr                            auto
@@ -139,36 +139,36 @@ s[s$tier == "basic", c("stage", "name", "default")]
 #> 102       screen  max_total_usd                            NULL
 #> 117       screen              n                              50
 #> 118       screen             of                        excluded
-#> 126       screen  recall_target                            0.95
-#> 127       screen           conf                            0.95
-#> 130       screen  recall_target                            0.95
-#> 131       screen           conf                            0.95
-#> 132       screen     prevalence                            NULL
-#> 136       screen         target                            0.95
-#> 139      extract         recipe                        research
-#> 141      extract        resolve                           first
-#> 142      extract  require_quote                           FALSE
-#> 150   synthesise          model                            NULL
-#> 158   synthesise   max_sections                               6
-#> 166   synthesise          model                            NULL
-#> 170   synthesise     cite_style                            auto
-#> 172   synthesise      coherence                           FALSE
-#> 182     evaluate           runs                               5
-#> 183     evaluate         scorer               hr_scorer_exact()
-#> 185     evaluate       governor                            NULL
-#> 189     evaluate           conf                            0.95
-#> 192     evaluate         method                            auto
-#> 198     evaluate           mode                          select
-#> 199     evaluate          model                            NULL
-#> 200     evaluate         orders                               2
-#> 204     evaluate        recipes c("fast", "needle", "thorough")
-#> 212     evaluate          parse                            exit
-#> 238 conversation            tag                          pinned
-#> 241      options        verbose                            TRUE
-#> 243      options          model                   gpt-5.6-terra
-#> 256      options      cache_dir                            NULL
-#> 260      options   max_cost_usd                               5
-#> 261      options      max_calls                             400
+#> 127       screen  recall_target                            0.95
+#> 128       screen           conf                            0.95
+#> 131       screen  recall_target                            0.95
+#> 132       screen           conf                            0.95
+#> 133       screen     prevalence                            NULL
+#> 137       screen         target                            0.95
+#> 140      extract         recipe                        research
+#> 142      extract        resolve                           first
+#> 143      extract  require_quote                           FALSE
+#> 151   synthesise          model                            NULL
+#> 159   synthesise   max_sections                               6
+#> 167   synthesise          model                            NULL
+#> 171   synthesise     cite_style                            auto
+#> 173   synthesise      coherence                           FALSE
+#> 183     evaluate           runs                               5
+#> 184     evaluate         scorer               hr_scorer_exact()
+#> 186     evaluate       governor                            NULL
+#> 190     evaluate           conf                            0.95
+#> 193     evaluate         method                            auto
+#> 199     evaluate           mode                          select
+#> 200     evaluate          model                            NULL
+#> 201     evaluate         orders                               2
+#> 206     evaluate        recipes c("fast", "needle", "thorough")
+#> 214     evaluate          parse                            exit
+#> 240 conversation            tag                          pinned
+#> 243      options        verbose                            TRUE
+#> 245      options          model                   gpt-5.6-terra
+#> 258      options      cache_dir                            NULL
+#> 262      options   max_cost_usd                               5
+#> 263      options      max_calls                             400
 gr_settings_table("synthesise")[, c("name", "default", "status")]
 #>                  name                                   default   status
 #> 1               model                                      NULL     <NA>

@@ -568,6 +568,7 @@ uses fewer, so the guide builds quickly.</p>
 <span><span class="co">#&gt;  large  0    1.000                </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Variance on the probability scale: within-item runs 0.094, between items 0.003, within share 0.972.</span></span>
+<span><span class="co">#&gt; Note: pass^k of large (k = 1, 3, 5) is 0, 1 or the same in every cluster, where the bootstrap interval has no width; its interval is Korn and Graubard's, one-sided from 0 or 1 at those bounds. </span></span>
 <span><span class="co">#&gt; Note: More than 5% of the cost of small, large rests on estimated token counts; read its cost as approximate. </span></span>
 <span><span class="co">#&gt; Note: Run-to-run variance is 97% of the total, above 10%: use runs = 10. </span></span>
 <span><span class="co">#&gt; Note: Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough. </span></span>
@@ -899,10 +900,10 @@ class <code>hr_registration_after_scoring</code>.</p>
 <span><span class="va">design</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mdd.html">hr_mdd</a></span><span class="op">(</span><span class="va">n</span>, n_clusters <span class="op">=</span> <span class="fl">50</span>, icc <span class="op">=</span> <span class="fl">0.1</span>, p_disc <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
 <span><span class="va">reg</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_contrast.html">hr_register_contrasts</a></span><span class="op">(</span><span class="va">plan</span>, <span class="fu"><a href="../reference/hr_contrast.html">hr_contrast</a></span><span class="op">(</span><span class="st">"small"</span>, <span class="st">"large"</span>, margin <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span>, <span class="va">design</span><span class="op">)</span></span>
 <span><span class="va">reg</span></span>
-<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-30T08:40:00.940Z</span></span>
+<span><span class="co">#&gt; &lt;hr_contrast_registration&gt; 1 contrast(s), 1 confirmatory; registered 2026-12-31T02:57:50.712Z</span></span>
 <span><span class="co">#&gt;  contrast       label        margin mdd cost_test</span></span>
 <span><span class="co">#&gt;  small vs large confirmatory 10.0   7.8 yes      </span></span>
-<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 9781d06bd9d3</span></span></code></pre></div>
+<span><span class="co">#&gt;   Margins and MDD in points; reference d453122a93af; hash 449f37487163</span></span></code></pre></div>
 <p>Here the stand-in model finds each item easier or harder by document
 and by item, and <code>mock-small</code> is a little worse on every one.
 The governor allows the 3000 calls the benchmark needs:</p>

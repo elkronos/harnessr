@@ -48,8 +48,10 @@ applies:
 
 - `"parse_failure"`:
 
-  There is no answer text: the output is not a string or has no `answer`
-  or `text`, or the text is blank.
+  There is no answer text: the output is not one value, or is a list
+  with no `answer` or `text` of one value, or that value is `NA` or
+  blank. A number, a factor or a logical is read as text, as it is in a
+  label.
 
 - `"budget_stop"`:
 

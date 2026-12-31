@@ -75,7 +75,10 @@ An event is a named list, and one line of JSON in `progress.jsonl`:
 
 - `ok`:
 
-  Whether it worked, for an `"end"` and `"run_end"`.
+  Whether it worked, for an `"end"` and `"run_end"`. A `"run_end"` has
+  none when `expr` was left before its end and no error or interrupt was
+  seen, as with [`return()`](https://rdrr.io/r/base/function.html); its
+  `note` says so.
 
 - `usd`, `usd_total`, `calls`:
 

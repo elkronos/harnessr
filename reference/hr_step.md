@@ -84,7 +84,11 @@ A function of `(input, ctx)` with class `hr_step` and the attributes
 resolved, or `params` without a schema), `extras` (settings the schema
 does not name), `schema`, `input`, `output`, `version`, `build` `skill`
 and `fingerprint`, a hash of the step's code, the values it reads, its
-settings and its version.
+settings and its version. The values are found as
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+finds them, except that nothing in an environment is seen: steps pass
+things to each other there. Give a setting in `params`, or change
+`version`.
 
 ## Details
 

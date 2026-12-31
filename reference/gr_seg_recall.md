@@ -46,13 +46,15 @@ gr_seg_recall(
 - client:
 
   The client that embeds, or `NULL` for the lexical embedder (and for
-  segmenters that call no model).
+  segmenters that call no model). With `NULL` the `embedder` of
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+  is not used; name one in `read` to rank with it.
 
 - read:
 
   Named list of
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-  settings for the ranking.
+  settings for the ranking, for example `list(embedder = "lexical")`.
 
 - split:
 
@@ -62,8 +64,10 @@ gr_seg_recall(
 
   The limits for the whole comparison, from
   [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
-  for example `hr_governor(max_calls = 2000)`. `NULL` takes those of
-  `trace` less what it has spent, or else those of
+  for example `hr_governor(max_calls = 2000)`. When `trace` has limits
+  of its own, the comparison is held to what they have left as well,
+  whichever is lower. `NULL` takes those of `trace` alone, or else those
+  of
   [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
 
 - trace:
@@ -78,12 +82,12 @@ A data frame with one row per segmenter and `k`: `segmenter`, `k`,
 `hits`, `questions`, `recall`, `no_chunk` (questions whose answer is in
 no chunk), `chunks` (mean chunks per document), `documents` and
 `fallback` (questions ranked on the lexical fallback because an
-embedding request failed or was refused; always 0 with `client = NULL`,
-where the lexical embedder is the one asked for). Attribute `ranks`
-holds one row per segmenter and question with the rank of the first
-chunk holding the answer (`NA` when none does) and `fallback`, whether
-that ranking was made on the lexical fallback (`NA` when no chunk holds
-the answer, so nothing was ranked).
+embedding request failed or was refused; 0 with `client = NULL`, where
+the lexical embedder is the one asked for, unless `read` names another).
+Attribute `ranks` holds one row per segmenter and question with the rank
+of the first chunk holding the answer (`NA` when none does) and
+`fallback`, whether that ranking was made on the lexical fallback (`NA`
+when no chunk holds the answer, so nothing was ranked).
 
 ## Details
 

@@ -39,10 +39,14 @@ print(x, ...)
   an
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
   (hashed with
-  [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)),
-  an
+  [`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md),
+  and with the code of any tool its `tools.extra` names and the texts of
+  a prompt set of your own), an
   [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
   (by its own `hash`) or any other value (hashed with its content).
+  Names that differ only in case are refused, for arms and for tasks,
+  since macOS and Windows would give them one run folder; an experiment
+  that already has both warns instead (class `hr_experiment_case`).
 
 - tasks:
 
@@ -59,7 +63,9 @@ print(x, ...)
 - runner:
 
   A function `(arm, task, seed, run_dir)` that does one run and returns
-  a list with at least `correct`.
+  a list with at least `correct`. Each single value in it becomes a
+  column by its name; one without a name is left out, with a warning
+  (class `hr_experiment_unnamed`).
 
 - dir:
 
@@ -79,9 +85,12 @@ print(x, ...)
 
 - run_usd:
 
-  The most one run may cost in US dollars, or `NULL`. It may change on a
-  restart, for the runs made from then on: earlier runs of unknown cost
-  keep the figure they were made under; see above.
+  The most one run may cost in US dollars, or `NULL`. Give several,
+  named by task id with one for every task, when the runs of some tasks
+  may cost more than those of others: each run is then held at the
+  figure of its task. It may change on a restart, for the runs made from
+  then on: earlier runs of unknown cost keep the figure they were made
+  under; see above.
 
 - workers:
 
@@ -138,7 +147,9 @@ print(x, ...)
   written to `experiment.json` with the time, and
   [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
   says which comparisons were registered, and which only after results
-  existed. A registered margin does not change.
+  existed. A registered contrast does not change: another `margin`,
+  `confirmatory` or `cost_test` for it is refused, with class
+  `hr_experiment_changed`.
 
 - x:
 
@@ -177,41 +188,52 @@ the runs not started. The runs themselves are held to their own caps by
 the runner.
 
 **A run that does not say what it cost.** A run whose `spent_usd` is
-`NA` or negative (an unpriced model, say) has an unknown cost. It is
-written with `spent_usd` `NA`, and the budget counts it as `run_usd`,
-the most it can have cost. With `max_usd` set and no `run_usd` there is
-no such bound, so the experiment stops there, as it does when the budget
-runs out, and starts no run until `run_usd` is given. Without `max_usd`
-it counts as 0. Each case warns (class `hr_experiment_unknown_spend`),
-the `spend_unknown` attribute counts such runs, and a restart counts the
-runs already written by the same rule. Each counts as the `run_usd` of
-the call that made it, which `experiment.json` keeps, so a lower or
-higher `run_usd` on a restart holds for the new runs alone. A run made
-without a `run_usd` counts as the first one given later, or as the
-largest given before when that is more. In a folder an earlier version
-of harnessr wrote, the runs already there count as the largest `run_usd`
-it recorded or is given at the restart. An interrupted run follows the
-same rule; one that does not say its `run_usd` counts as the largest the
-folder was ever given. A run that returns no `spent_usd` at all is taken
-to have cost nothing.
+`NA` or negative (an unpriced model, say), or more than one value, has
+an unknown cost. It is written with `spent_usd` `NA`, and the budget
+counts it as `run_usd`, the most it can have cost. With `max_usd` set
+and no `run_usd` there is no such bound, so the experiment stops there,
+as it does when the budget runs out, and starts no run until `run_usd`
+is given. Without `max_usd` it counts as 0. Each case warns (class
+`hr_experiment_unknown_spend`), the `spend_unknown` attribute counts
+such runs, and a restart counts the runs already written by the same
+rule. Each counts as the `run_usd` of the call that made it, which
+`experiment.json` keeps, so a lower or higher `run_usd` on a restart
+holds for the new runs alone. A run made without a `run_usd` counts as
+the first one given later, or as the largest given before when that is
+more. In a folder an earlier version of harnessr wrote, the runs already
+there count as the largest `run_usd` it recorded or is given at the
+restart. An interrupted run follows the same rule; one that does not say
+its `run_usd` counts as the largest the folder was ever given. A run
+that returns no `spent_usd` at all is taken to have cost nothing.
 
 **Workers.** With `workers` above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
 is sent only when all of it fits the budget at `run_usd` each; otherwise
 the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-one at a time. On a laptop use 2; more than 4 is refused.
+one at a time. A run that goes alone goes to a worker too. On a laptop
+use 2; more than 4 is refused.
 
 The workers are new R sessions (a socket cluster), not forks of this
 one: on macOS a forked R process that makes an HTTPS request aborts, so
 forked runs could not reach a model there. Each worker loads the
 installed harnessr, and `runner` and everything it refers to are sent to
-it; what this session set up some other way (a model registered with
+it, and it looks for packages where this session does
+([`.libPaths()`](https://rdrr.io/r/base/libPaths.html)); what this
+session set up some other way (a model registered with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 most
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md))
 is not. Give `worker_setup`, a function with no arguments, to set that
 up: it runs once on each worker before its first run. A worker that dies
 has its runs recorded as errors and is replaced.
+
+The functions and values of your workspace that `runner`, the arms, the
+tasks and `worker_setup` name are sent too, with those their own code
+names, and the attached packages they use are attached there. They are
+found by name, so an object of the workspace that shares its name with a
+variable of theirs goes along. They are in place before `worker_setup`,
+which may put something else there. A helper that is only named in text,
+as in `get("helper")`, is not found: define it in `worker_setup`.
 
 Two kinds of
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
@@ -252,9 +274,10 @@ again.
 worker dies, has no result to report its cost. A runner that writes its
 running spend in US dollars, one number, to `spent_usd.txt` in `run_dir`
 as it goes has that amount counted. A missing file counts as zero for a
-caught error. An existing file that reports `NA` or has no usable amount
-means unknown spend. The same budget rules apply as when the runner
-returns an unknown cost.
+caught error, and means unknown spend for a worker that died: nobody
+knows what its run did. An existing file that reports `NA` or has no
+usable amount means unknown spend. The same budget rules apply as when
+the runner returns an unknown cost.
 
 **An interrupted run.** Each attempt gets an ID in `.experiment-pending`
 before the runner starts. On restart, the experiment counts unfinished
@@ -316,23 +339,41 @@ types, so `1L` and `1` are different content. An experiment started
 before task hashes were kept has them recorded at its next call and
 checked from then on. Adding arms, tasks or seeds is allowed.
 
+An arm that is neither an
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+nor an
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md) is
+hashed with its content. A function in it that another function made is
+hashed as its code and the values that code reads, so it is the same arm
+in another session. Of a function or an environment among those values
+only the code, or nothing, counts: use
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+with a `version`, when that matters.
+
 **What ran.** `experiment.json` also holds what else a result rests on:
 the settings of each
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 arm that differ from its profile, the runner's details, the budget, the
 reruns, the harnessr and R versions, and the session options that are
-not at their defaults. No key or header value is written. A restart with
-other runner details, another harnessr version or another such option is
-refused, since its runs would mix two setups under one name; `changed`
-relaxes this. Limits of the session and the experiment's own budget are
-recorded and may change. A folder with no finished run, or one an
-earlier version started, takes the setup of the next call.
+not at their defaults. No key or header value is written: in the
+runner's details an entry named as headers is recorded by their names,
+and `<masked>` stands for text whose name ends in key, token, secret,
+password, authorization or credential, and for what
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)'s
+`mask_secrets` would mask. A change of a masked value is therefore not
+seen. A restart with other runner details, another harnessr version or
+another such option is refused, since its runs would mix two setups
+under one name; `changed` relaxes this. Limits of the session and the
+experiment's own budget are recorded and may change. A folder with no
+finished run, or one an earlier version started, takes the setup of the
+next call.
 
 A runner says what it runs in a `details` attribute, a named list; those
 of
 [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
 and the coding agent carry one. A client in it is recorded by its model,
-API and host. A runner without details is not checked.
+API and host, and by a hash of its `extra_body` when it has one. A
+runner without details is not checked.
 
 **Arms that repeat another.** Two arms with the same hash run the same
 configuration, so a difference between them is rerun noise. That is

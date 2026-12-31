@@ -46,13 +46,17 @@ gives the earlier serialisation, in which those pairs shared a hash: use
 it only to recompute a key that was stored before the change.
 
 Attributes other than names, dimensions and factor levels are not
-hashed, and a classed value such as a date-time goes in as
-[`as.character()`](https://rdrr.io/r/base/character.html) prints it.
-Numbers are written the same whatever `options(OutDec)` and
+hashed, and a classed value such as a date goes in as
+[`as.character()`](https://rdrr.io/r/base/character.html) prints it. A
+date-time goes in as its instant, in UTC, whatever its time zone or the
+session's. Numbers are written the same whatever `options(OutDec)` and
 `options(scipen)` are, and text with no declared encoding whose bytes
 are valid UTF-8 is read as UTF-8. The code of a function goes in as
-[`deparse()`](https://rdrr.io/r/base/deparse.html) writes it, which
-depends on the locale when the code holds text that is not ASCII.
+[`deparse()`](https://rdrr.io/r/base/deparse.html) writes it, with its
+numbers in full, which depends on the locale when the code holds text
+that is not ASCII. A call, a formula or an expression goes in as its
+code too, the same in every locale and whether or not
+`options(keep.source)` is on.
 
 ## See also
 

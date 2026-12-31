@@ -62,8 +62,10 @@ when unsettled), `n_raters` (how many raters scored the item),
 `"adjudicated"` or `"none"`) and `conflict` (`TRUE` where the raters
 disagreed and the rule left `value` `NA`). Attributes: `rule`,
 `conflicts` (the number of rows with `conflict = TRUE`), `disagreements`
-(the number of items whose raters gave more than one value), and the
-`scale`, `rubric_sha256` and `source_sha256` of `scores`.
+(the number of items whose raters gave more than one value), `n_items`
+(the number of items both counts are of), the `scale`, `rubric_sha256`
+and `source_sha256` of `scores`, and `scores_sha256`, a hash of the
+items, raters, values and scale read.
 
 ## Details
 

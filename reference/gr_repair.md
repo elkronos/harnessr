@@ -141,7 +141,8 @@ text they move:
   Insert, after a flagged sentence, a quotation from a study's verified
   evidence, word for word, with its citation. Refused unless the quote
   is found in that study's verified values and starts and ends on whole
-  words and whole numbers, with their signs.
+  words and whole numbers, with their signs. One sentence at a time: a
+  longer quotation is refused.
 
 - `copy`, `move`:
 
@@ -209,8 +210,8 @@ writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
                      outline = c("Included studies" = "How many, of what design"),
                      client = cl)
-#> [1/1] file1c0ba503cd0.txt
-#> Extracting 'file1c0ba503cd0.txt' with the 'txt' extractor.
+#> [1/1] file1aec6c96f374.txt
+#> Extracting 'file1aec6c96f374.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

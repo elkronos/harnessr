@@ -130,7 +130,10 @@ always <code>version</code> and <code>contract</code> (character): the module's 
 the module contract it was registered under with <code><a href="hr_register.html">hr_register()</a></code>, <code>NA</code>
 for a module registered through its kind's own function. Just before
 them comes <code>card</code>, a list column of each module's <code><a href="hr_card.html">hr_card()</a></code>, <code>NULL</code>
-for a module without one.</p>
+for a module without one. A verifier, a context strategy, an agent tool,
+a sandbox and a loop also have <code>code</code>, a hash of the code registered with
+<code><a href="hr_register.html">hr_register()</a></code> and of the values it reads, which differs when other code
+is registered under the same name; it is <code>NA</code> for a built-in one.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

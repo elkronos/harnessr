@@ -8,7 +8,8 @@ and the end of its last message, as many as breakpoints names, when
 the prefix up to it holds at least min_prefix tokens. A later request
 reads the longest of its own prefixes that an earlier request wrote and
 that was written or read within ttl_s seconds; a read keeps the entry
-alive. Caches are kept apart by model."><meta property="og:description" content="hr_cache_sim() replays recorded requests against a prefix cache, as a
+alive. Caches are kept apart by model. Requests are taken in the order of
+their start times, whatever the order of the rows."><meta property="og:description" content="hr_cache_sim() replays recorded requests against a prefix cache, as a
 provider that caches marked prefixes does, and prices each one. Each
 request is cut into segments in the order a request is rendered: the
 tools, the system prompt, then each message. A request writes the cache
@@ -17,7 +18,8 @@ and the end of its last message, as many as breakpoints names, when
 the prefix up to it holds at least min_prefix tokens. A later request
 reads the longest of its own prefixes that an earlier request wrote and
 that was written or read within ttl_s seconds; a read keeps the entry
-alive. Caches are kept apart by model."></head><body>
+alive. Caches are kept apart by model. Requests are taken in the order of
+their start times, whatever the order of the rows."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -99,7 +101,8 @@ and the end of its last message, as many as <code>breakpoints</code> names, when
 the prefix up to it holds at least <code>min_prefix</code> tokens. A later request
 reads the longest of its own prefixes that an earlier request wrote and
 that was written or read within <code>ttl_s</code> seconds; a read keeps the entry
-alive. Caches are kept apart by model.</p>
+alive. Caches are kept apart by model. Requests are taken in the order of
+their start times, whatever the order of the rows.</p>
     </div>
 
     <div class="section level2">
@@ -169,7 +172,9 @@ the settings used.</p>
 with an HTTP 400, is left out: it was not billed and wrote no cache. A
 request answered by <code><a href="hr_cache.html">hr_cache()</a></code> or a replay is simulated as if it had
 been sent, so a mock or replayed run can be priced. To price only what
-was sent, drop those rows first: <code>requests[!requests$cached, ]</code>.</p>
+was sent, drop those rows first: <code>requests[!requests$cached, ]</code>. A request
+with no start time is placed one second after the row before it, or at the
+next known time when that is sooner.</p>
 <p>The tokens are counted with <code><a href="hr_count_tokens.html">hr_count_tokens()</a></code>, so they differ from the
 provider's own counts, and a trace does not keep the tools' definitions,
 only their names: give <code>tool_tokens</code> for their size, or the tools count

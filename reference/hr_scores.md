@@ -69,7 +69,8 @@ print(x, n = 6L, ...)
 - seconds:
 
   `NULL`, or the name of the column that holds the time the rater spent,
-  in seconds.
+  in seconds. A time difference (`difftime`) in another unit is turned
+  into seconds.
 
 - source:
 

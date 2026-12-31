@@ -34,7 +34,10 @@ as_json(x, pretty = TRUE, ...)
   [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
   writes all of them, and
   [`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
-  reads them back.
+  reads them back. In a table of any object, an infinite cost per
+  correct or solved item (dollars or tokens were spent and nothing was
+  right), or bound of one, is written as the string `"Inf"`, and one
+  that is not known as `null`.
 
 - pretty:
 
@@ -43,7 +46,9 @@ as_json(x, pretty = TRUE, ...)
 - ...:
 
   Passed to
-  [`jsonlite::toJSON()`](https://rdrr.io/pkg/jsonlite/man/fromJSON.html).
+  [`jsonlite::toJSON()`](https://rdrr.io/pkg/jsonlite/man/fromJSON.html),
+  whose `auto_unbox`, `null`, `na` and `force` are `TRUE`, `"null"`,
+  `"null"` and `TRUE` here unless given.
 
 ## Value
 

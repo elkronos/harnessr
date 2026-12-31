@@ -119,7 +119,9 @@ name of the registry its modules are kept in.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code> returns the kind's entries as a named list. <code>set(name, fn, ..., description, calls, version, contract)</code> registers one module with the
-layer's own checks and keeps <code>version</code> and <code>contract</code> on its entry.
+layer's own checks and keeps <code>version</code> and <code>contract</code> on its entry. A <code>set</code>
+with an argument named <code>code</code> is also given a hash of the module's code and
+of the values it reads, to keep on the entry.
 <code>check(name, client, path, input)</code> runs the kind's conformance check on
 one module and returns an <code><a href="hr_check_module.html">hr_check_module()</a></code> report. Any of the three may
 be <code>NULL</code>, and a kind without one cannot be used that way.</p>

@@ -137,11 +137,13 @@ step and an error; <code>NA</code> for a refusal and the budget stop.</p></dd>
 no offset; <code>NA</code> for a refusal and the budget stop.</p></dd>
 
 <dt><code>at_utc</code></dt>
-<dd><p>POSIXct in UTC. <code>at</code> placed with the offset from UTC of
-the session that recorded it: the offset the trace's requests show,
-else the <code>utc_offset</code> the trace holds. <code>NA</code> when neither is known, as
-for a file saved by harnessr 0.7.0 with no request, and when <code>at</code> is
-<code>NA</code>.</p></dd>
+<dd><p>POSIXct in UTC. The step's own UTC time, its
+<code>ended_utc</code>: when a local step was recorded, and when the request of an
+error ended, which can be a little before <code>at</code>. For a step saved
+without one, <code>at</code> placed with the offset from UTC of the session that
+recorded it: the offset the trace's requests show, else the
+<code>utc_offset</code> the trace holds. <code>NA</code> when neither is known, as for a
+file saved by harnessr 0.7.0 with no request, and when <code>at</code> is <code>NA</code>.</p></dd>
 
 <dt><code>kind</code></dt>
 <dd><p>Character. <code>"local"</code>, <code>"error"</code>, <code>"refusal"</code> or

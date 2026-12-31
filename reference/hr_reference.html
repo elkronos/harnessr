@@ -148,7 +148,10 @@ reference, in (0, 1]: one per item or one for all.</p></dd>
 
 <dt id="arg-coders">coders<a class="anchor" aria-label="anchor" href="#arg-coders"></a></dt>
 <dd><p>The labels individual coders gave, one row per item and one
-column per coder (a matrix or data frame), or <code>NULL</code>.</p></dd>
+column per coder (a matrix or data frame), or <code>NULL</code>. Rows with names
+go to the items by name, and the names must be the item ids, as
+<code><a href="hr_scores_coders.html">hr_scores_coders()</a></code> gives them; without names, or with the row numbers
+of a data frame, they go in order.</p></dd>
 
 
 <dt id="arg-reference">reference<a class="anchor" aria-label="anchor" href="#arg-reference"></a></dt>

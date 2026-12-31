@@ -127,8 +127,9 @@ measure variance).</p></dd>
 
 
 <dt id="arg-on-error">on_error<a class="anchor" aria-label="anchor" href="#arg-on-error"></a></dt>
-<dd><p><code>"continue"</code> keeps going and records the failure;
-<code>"stop"</code> aborts the whole comparison.</p></dd>
+<dd><p><code>"continue"</code> keeps going and records the failure, also
+that of a recipe whose own ingestion settings fail; <code>"stop"</code> aborts the
+whole comparison. A source no recipe can read aborts it either way.</p></dd>
 
 
 <dt id="arg-correct">correct<a class="anchor" aria-label="anchor" href="#arg-correct"></a></dt>
@@ -187,7 +188,8 @@ when <code>usd</code> is 0 or unknown.</p></dd>
 answer was right, and <code>usd</code> divided by the number of right answers,
 which is <code>usd</code> for a right answer, <code>Inf</code> for a wrong one that cost
 something and <code>NA</code> for a wrong one that cost nothing or one whose
-correctness is not known.</p></dd>
+correctness is not known. <code><a href="as_json.html">as_json()</a></code> writes <code>Inf</code> as the string
+<code>"Inf"</code> and <code>NA</code> as <code>null</code>.</p></dd>
 
 <dt><code>priced</code>, <code>as_of</code>, <code>certain</code></dt>
 <dd><p>Where <code>usd</code>'s prices came from,
@@ -261,13 +263,13 @@ cut short is not shared with a later recipe.</p>
 <span class="r-in"><span><span class="co"># One trace covers all three, so this is the cost of the whole comparison.</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">cmp</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls cached steps tokens_in tokens_out errors</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261230083232.156_514042     5      0    16      2122         65      0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261231025318.661_c2e5d3     5      0    16      2122         65      0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.15           0            0                0                0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.09           0            0                0                0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   usage_estimated request_s local_s overhead_s request_share local_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.15        0.0329           0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.08        0.0564           0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   overhead_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1         0.9671</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1         0.9436</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># What each recipe cost, and what a right answer cost. The mock is free, so</span></span></span>
 <span class="r-in"><span><span class="co"># register a price for it under another name to see the columns filled.</span></span></span>

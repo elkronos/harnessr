@@ -209,10 +209,16 @@ at random from the whole sample, and each row records whether it is one.</p>
 generator kinds fixed (Mersenne-Twister, Inversion, Rejection), so the
 same seed gives the same sample whatever your random state or
 <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">RNGkind()</a></code>, and your random state is left as it was.</p>
-<p>To pass the sample's probabilities to <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>, give one value
+<p>To pass the sample's probabilities to <code><a href="hr_judge_ppi.html">hr_judge_ppi()</a></code>, fill one value
 per row of the benchmark, <code>NA</code> off the sample:
-<code>pi &lt;- rep(NA, nrow(x)); pi[s$row] &lt;- s$inclusion_prob</code>, with the human
-labels set on the same rows.</p>
+<code>pi &lt;- rep(NA_real_, nrow(x)); pi[s$row] &lt;- s$inclusion_prob</code>, with the
+human labels set on the same rows. Then keep the reportable rows only, in
+every vector you pass (the judge's scores, the human labels, the
+probabilities and any clusters): <code>keep &lt;- x$reportable; pi &lt;- pi[keep]</code>.
+Rows of the <code>dev</code> split are not in the population, so left in they would
+count as unlabelled items the sample could never draw, and bias the
+estimate. Fill before you subset, since <code>s$row</code> counts the rows of all of
+<code>x</code>.</p>
 <p><code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>'s plain sensitivity and specificity hold for an
 equal-probability sample: one stratum, or proportional allocation.
 Proportional allocation rounds each stratum's size to a whole number, so

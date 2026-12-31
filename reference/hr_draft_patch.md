@@ -26,7 +26,9 @@ hr_draft_patch(
 - files:
 
   A named list: each name a path relative to `repo`, each value the
-  file's proposed content as one string, or `NULL` to delete it.
+  file's proposed content as one string, or `NULL` to delete it, which
+  must then be a file of the repository. A path may be given once, and
+  may not pass through a link to a folder.
 
 - repo:
 
@@ -38,7 +40,9 @@ hr_draft_patch(
 
 - name:
 
-  The draft's name: letters, digits, `-` and `_`.
+  The draft's name: letters, digits, `-` and `_`. A name that a draft in
+  `dir` already has is refused: choose another, or delete the old
+  draft's two files.
 
 - why:
 

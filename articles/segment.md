@@ -275,7 +275,7 @@ do.call(rbind, lapply(c(0, 30, 60), function(ov)
                                       overlap_tokens = ov)))))
 #>     method n total_tokens min median mean max over_cap
 #> 1 sentence 6          534  47   92.5 89.0 107        0
-#> 2 sentence 7          656  74   99.0 93.7 107        0
+#> 2 sentence 7          655  73   99.0 93.6 107        0
 #> 3 sentence 9          863  79   94.0 95.9 109        0
 ```
 
@@ -936,7 +936,7 @@ bench <- sweep(hr_sweep(gr_arm("needle", list(max_tokens = 100)),
                         list(method = c("paragraph", "contextual"))))
 aggregate(tokens_in ~ param.method, bench, mean)
 #>   param.method tokens_in
-#> 1   contextual       712
+#> 1   contextual       696
 #> 2    paragraph       790
 ```
 

@@ -402,7 +402,7 @@ short <- gr_read(chunks, "What was revenue in 2024?", tool_user(),
                  gr_read_spec("agentic", max_tool_steps = 2))
 c(outcome = short$outcome, partial = short$partial, reason = short$notes$reason)
 #>                                outcome                                partial 
-#>                            "not_found"                                 "TRUE" 
+#>                              "refused"                                 "TRUE" 
 #>                                 reason 
 #> "the tool loop reached its step limit"
 ```
@@ -1697,8 +1697,9 @@ here only the requests differ.
 
 **What it controls.** If the findings of `map_reduce`, `skim` and the
 other merging readers do not fit one merge request, the reader merges
-them in levels. `max_merge_levels` caps the levels. Past the cap, the
-reader returns its findings unmerged and cut, and marks the answer
+them in levels. `max_merge_levels` caps the levels. The level after the
+cap is the last that makes requests; if it does not finish the merge,
+the reader returns its findings unmerged and cut, and marks the answer
 partial. `fan_in` and `max_levels` play the same parts for
 `hierarchical`’s summaries.
 

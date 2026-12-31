@@ -39,7 +39,9 @@ ag_notes_propose(notes, runs, client, model = NULL, max_usd = 1)
 
 A data frame with a row for each note, and for each run that gave none:
 `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why
-there is no note. The attribute `spent_usd` holds the cost.
+there is no note. One that begins with `"removed"` was accepted by the
+rule and then deleted, because `max_notes` were kept already. The
+attribute `spent_usd` holds the cost.
 
 ## Details
 

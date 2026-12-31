@@ -24,7 +24,8 @@ hr_config(
 
 - ...:
 
-  Settings by name, such as `budget.max_usd = 1`.
+  Settings by name, such as `budget.max_usd = 1`. A setting given twice
+  is an error, here and in `overlay`.
 
 - overlay:
 

@@ -147,8 +147,8 @@ which covers labels such as <code>"longest.answer"</code> for a reader called
 at worst. <code>params</code> is the <code><a href="gr_read_spec.html">gr_read_spec()</a></code>; <code>input_stats</code> has <code>n_chunks</code>,
 <code>tokens</code> (of all chunks), <code>texts</code>, <code>question</code>, <code>out_cap</code> (the largest
 reply cap a request to <code>params$model</code> is sent), <code>embed_api</code> (whether
-embeddings go to the endpoint at all), and the helpers
-<code>reply_cap(model, cap)</code>, <code>room(system, restate)</code> and
+embeddings go to the endpoint, or to the client's own embed function, at
+all), and the helpers <code>reply_cap(model, cap)</code>, <code>room(system, restate)</code> and
 <code>embed_requests(texts)</code>. The pre-flight check sums these to refuse a run
 that cannot fit the call cap or spending limit before it starts. <code>NULL</code>
 counts one request per chunk and, for a signature whose <code>select</code> is

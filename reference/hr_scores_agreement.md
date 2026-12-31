@@ -49,7 +49,9 @@ With `level = NULL` the level comes from the scale of `scores`: the
 rubric's scale (`"nominal"` or `"ordinal"`) for a rubric, `"interval"`
 for `"numeric"`, and `"nominal"` otherwise. At the ordinal level, scores
 on a rubric or a list of allowed values are ranked in the order of its
-levels or values.
+levels or values. At the interval and ratio levels, scores on a rubric
+or a list of allowed values are read as numbers when every level or
+value is one, as with `scale = 1:5`.
 
 ## See also
 

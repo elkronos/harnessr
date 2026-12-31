@@ -397,7 +397,7 @@ duplicated tokens, which <code><a href="../reference/gr_chunk_stats.html">gr_chu
 <span>                                      overlap_tokens <span class="op">=</span> <span class="va">ov</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;     method n total_tokens min median mean max over_cap</span></span>
 <span><span class="co">#&gt; 1 sentence 6          534  47   92.5 89.0 107        0</span></span>
-<span><span class="co">#&gt; 2 sentence 7          656  74   99.0 93.7 107        0</span></span>
+<span><span class="co">#&gt; 2 sentence 7          655  73   99.0 93.6 107        0</span></span>
 <span><span class="co">#&gt; 3 sentence 9          863  79   94.0 95.9 109        0</span></span></code></pre></div>
 <p>The document is the same 534 tokens each time. At 60 tokens of
 overlap the model would be sent 863, about 60% more.</p>
@@ -1013,7 +1013,7 @@ with the segmenter it builds on:</p>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"contextual"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.method</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.method tokens_in</span></span>
-<span><span class="co">#&gt; 1   contextual       712</span></span>
+<span><span class="co">#&gt; 1   contextual       696</span></span>
 <span><span class="co">#&gt; 2    paragraph       790</span></span></code></pre></div>
 <p><code>contextual</code> sent 78 fewer prompt tokens here. The room it
 holds back for its lines makes its chunks smaller, 73 tokens on average

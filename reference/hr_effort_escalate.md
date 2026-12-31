@@ -42,7 +42,9 @@ print(x, ...)
 
 - on:
 
-  The triggers that raise the next stage.
+  The triggers that raise the next stage. When not given, the names in
+  `replies` are added to the default. A name in `replies` that a given
+  `on` leaves out never raises a stage, and a warning says so.
 
 - max_escalations:
 

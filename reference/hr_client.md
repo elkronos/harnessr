@@ -38,7 +38,10 @@ hr_client(
 
 - api_key:
 
-  Optional key; resolved lazily at call time if omitted.
+  Optional key; resolved lazily at call time if omitted. An empty string
+  is no key and is not replaced by the option or the environment
+  variable: the run stops with a `gr_auth_error`, unless `headers`
+  carries the credential.
 
 - base_url:
 
@@ -58,7 +61,10 @@ hr_client(
 
 - extra_body:
 
-  Named list merged into every request body. A reasoning effort set here
+  Named list merged into every request body: an object is merged field
+  by field, the entries of an array (such as `tools`) are added after
+  those the request already has, and any other value replaces the one
+  there. A field given twice is refused. A reasoning effort set here
   (`list(reasoning = list(effort = "low"))`) is the client's default;
   the `effort` setting of
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)

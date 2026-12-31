@@ -173,9 +173,11 @@ in <code>$capped</code>.</p></dd>
 <code>interval</code> (<code>"t"</code>, <code>"t, widened"</code> or <code>"exact"</code>), <code>tasks</code>, <code>clusters</code>, <code>margin</code>, <code>cost</code>
 (mean cost per run of each arm, over the runs that say what they cost;
 <code>NA</code> for an arm with none), <code>spent_usd</code> (the sum over the same runs),
-<code>budget_checked</code> (whether every run said what it cost, so the spend
-could be held against the proposal's <code>max_usd</code>), <code>spend_unknown</code> (how
-many did not), <code>registration_checked</code> (whether every
+<code>spent_usd_all</code> (only when the experiment has other arms: the sum over
+all of them, which is held against the proposal's <code>max_usd</code>),
+<code>budget_checked</code> (whether every run, other arms' included, said what it
+cost, so the spend could be held against <code>max_usd</code>), <code>spend_unknown</code> (how
+many of the two arms' runs did not), <code>registration_checked</code> (whether every
 run carried a start time that could be compared with the proposal's),
 <code>runs_unstamped</code>, <code>heldout_checked</code> (<code>FALSE</code> when the proposal lists no
 <code>search_tasks</code>, so nothing shows the tasks are new to the change),
@@ -483,8 +485,8 @@ fiducial limits illustrated in the case of the binomial. <em>Biometrika</em>,
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered</span>
 <span class="r-in"><span><span class="fu"><a href="hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g</span>, by <span class="op">=</span> <span class="st">"A. Person"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-30T08:33:28.460Z</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   gate 4c60b871e661</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_signoff&gt; short, signed by A. Person at 2026-12-31T02:53:53.871Z</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   gate e0b678bf683d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   note: the gate could not check that every run was made after the proposal was registered</span>
 </code></pre></div>
     </div>

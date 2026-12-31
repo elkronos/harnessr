@@ -156,7 +156,10 @@ attributes <code>name</code>, <code>params</code> (as given), <code>resolved</co
 schema resolved, or <code>params</code> without a schema), <code>extras</code> (settings the
 schema does not name), <code>schema</code>, <code>input</code>, <code>output</code>, <code>version</code>, <code>build</code>
 <code>skill</code> and <code>fingerprint</code>, a hash of the step's code, the values it
-reads, its settings and its version.</p>
+reads, its settings and its version. The values are found as <code><a href="hr_arm.html">hr_arm()</a></code>
+finds them, except that nothing in an environment is seen: steps pass
+things to each other there. Give a setting in <code>params</code>, or change
+<code>version</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

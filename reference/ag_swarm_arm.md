@@ -46,18 +46,25 @@ print(x, ...)
 
 An object of class `ag_swarm_arm`, for the `arms` of
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md).
-Its hash covers `config` and `parts`. A function is hashed as its code,
-without the values it captured, and a planner as its model and limits.
+Its hash covers `config` and `parts`. A planner is hashed as its model,
+its limits and the `extra_body` of its client. A function that another
+function made is hashed as its code and the values that code reads (see
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)),
+so two made with different values are two arms, and one made again in
+another session is the same arm. Of an environment among those values
+nothing is hashed, and of a function inside a list only its code. A
+function written at top level, or in a package, is hashed as its code
+alone.
 
 The record of its runs has the fields of
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md)
 for the merged patch, with these totals over everything the arm did:
-`spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-counts. It adds `swarm_parts` (how many parts), `swarm_started`,
-`swarm_finished` (how many ended `"passed"` or `"submitted"`),
-`swarm_merged` (how many patches went in), `swarm_left_out` (the parts
-that conflicted, joined with `;`), `swarm_longest_s`, `swarm_note`,
-`swarm_plan` (what an
+`spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+`refusals`, `governor_refusals` and the token counts. It adds
+`swarm_parts` (how many parts), `swarm_started`, `swarm_finished` (how
+many ended `"passed"` or `"submitted"`), `swarm_merged` (how many
+patches went in), `swarm_left_out` (the parts that conflicted, joined
+with `;`), `swarm_longest_s`, `swarm_note`, `swarm_plan` (what an
 [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
 led to: `"divided"`, `"one"` agent, or a plan `"refused"`; `NA` without
 one) and `swarm_plan_usd`. A task left to one agent has one part, run in

@@ -6,8 +6,8 @@ end of a word where the text has whitespace. When the next unit is too
 long to be a word (a CJK run, base64, a data URI, minified JSON, a long
 URL: anything that alone would cost more than 16 tokens) the cut goes
 inside it at a character, so a long unbroken run fills the budget
-instead of being dropped whole. Returns `""` for empty input and never
-returns `NA`.
+instead of being dropped whole. Returns `""` for empty or blank input
+and never returns `NA`.
 
 ## Usage
 

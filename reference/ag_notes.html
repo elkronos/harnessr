@@ -126,7 +126,9 @@ the rule above. <code>NULL</code> keeps what the folder has, <code>"person"</cod
 
 <dt id="arg-max-notes">max_notes<a class="anchor" aria-label="anchor" href="#arg-max-notes"></a></dt>
 <dd><p>The most accepted notes to keep, or <code>NULL</code> for what the
-folder has, 100 at first.</p></dd>
+folder has, 100 at first. A lower number takes effect at once: the oldest
+notes the rule accepted are deleted until the rest fit. Notes a person
+accepted stay, and a message says that they are above the limit.</p></dd>
 
 
 <dt id="arg-notes">notes<a class="anchor" aria-label="anchor" href="#arg-notes"></a></dt>

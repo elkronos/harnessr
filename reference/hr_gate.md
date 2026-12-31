@@ -90,16 +90,18 @@ An object of class `hr_gate`: a list with `verdict` (`"pass"` or
 `min_width`, `interval` (`"t"`, `"t, widened"` or `"exact"`), `tasks`,
 `clusters`, `margin`, `cost` (mean cost per run of each arm, over the
 runs that say what they cost; `NA` for an arm with none), `spent_usd`
-(the sum over the same runs), `budget_checked` (whether every run said
-what it cost, so the spend could be held against the proposal's
-`max_usd`), `spend_unknown` (how many did not), `registration_checked`
-(whether every run carried a start time that could be compared with the
-proposal's), `runs_unstamped`, `heldout_checked` (`FALSE` when the
-proposal lists no `search_tasks`, so nothing shows the tasks are new to
-the change), `change_checked` (whether `arms` showed that the arms
-differ by the proposed change alone, and every run that it was made with
-them), `caps` (per arm, the runs a cap stopped and the runs with a cap
-off, as in
+(the sum over the same runs), `spent_usd_all` (only when the experiment
+has other arms: the sum over all of them, which is held against the
+proposal's `max_usd`), `budget_checked` (whether every run, other arms'
+included, said what it cost, so the spend could be held against
+`max_usd`), `spend_unknown` (how many of the two arms' runs did not),
+`registration_checked` (whether every run carried a start time that
+could be compared with the proposal's), `runs_unstamped`,
+`heldout_checked` (`FALSE` when the proposal lists no `search_tasks`, so
+nothing shows the tasks are new to the change), `change_checked`
+(whether `arms` showed that the arms differ by the proposed change
+alone, and every run that it was made with them), `caps` (per arm, the
+runs a cap stopped and the runs with a cap off, as in
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)),
 `coverage_checked` (whether every run of both arms was made, scored and
 used), `runs_unscored` (runs with no score, apart from the next),
@@ -423,7 +425,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-30T08:33:28.460Z
-#>   gate 4c60b871e661
+#> <hr_signoff> short, signed by A. Person at 2026-12-31T02:53:53.871Z
+#>   gate e0b678bf683d
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

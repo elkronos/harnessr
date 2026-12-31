@@ -130,7 +130,9 @@ by call stem.</p></dd>
 
 
 <dt id="arg-on">on<a class="anchor" aria-label="anchor" href="#arg-on"></a></dt>
-<dd><p>The triggers that raise the next stage.</p></dd>
+<dd><p>The triggers that raise the next stage. When not given, the names
+in <code>replies</code> are added to the default. A name in <code>replies</code> that a given
+<code>on</code> leaves out never raises a stage, and a warning says so.</p></dd>
 
 
 <dt id="arg-max-escalations">max_escalations<a class="anchor" aria-label="anchor" href="#arg-max-escalations"></a></dt>

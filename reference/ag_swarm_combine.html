@@ -152,7 +152,9 @@ merged, and its run folder is under <code>combined</code> in the swarm's folder.
     <p>The patches are merged in order, as git merges branches, on the commit the
 swarm started from. One that conflicts with those before it is left out
 and named. Then the test runs once, with protected files put back first,
-as at the end of an <code><a href="ag_run.html">ag_run()</a></code>.</p>
+as at the end of an <code><a href="ag_run.html">ag_run()</a></code>. It may take as long as the longest
+<code>tools.timeout_s</code> of the runs allows, and has the network only when every
+run had it.</p>
 <p>With <code>deliver = "branch"</code> you get a branch <code>harnessr/&lt;run id&gt;</code> only when
 the tests passed and nothing is missing: every task finished and every
 patch merged. To accept a part of the work, name those <code>tasks</code>.</p>

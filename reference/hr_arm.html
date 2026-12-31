@@ -105,7 +105,8 @@ payload from <code><a href="hr_reference.html">hr_reference()</a></code>.</p></d
 
 
 <dt id="arg-params">params<a class="anchor" aria-label="anchor" href="#arg-params"></a></dt>
-<dd><p>A named list of the settings that make this arm what it is.
+<dd><p>A named list of the settings that make this arm what it is,
+each name given once.
 They are recorded with the benchmark and reach <code>run</code> as <code>ctx$params</code>.</p></dd>
 
 
@@ -128,18 +129,38 @@ hashed as text, with the values it names where it would find them: in
 the environment it was made in (the workspace for an arm written at top
 level, or the function of yours that built it) and in the environments
 around that one, out to the workspace. A helper function of yours found
-that way is hashed the same way, with the values it reads in turn. An
+that way is hashed the same way, with the values it reads in turn, and so
+is a function in <code>params</code> or in a plain list the code reads. A function
+inside an object with a class, such as a client, is hashed by its code
+alone, since what it keeps changes as it is used. The row names and
+other attributes of a value count too, except row names that are numbers,
+attributes that hold an environment, and what a value stores when it is
+only used, such as the index of a data.table. An
 arm that reads a global prompt therefore has a new hash when that prompt
 changes, whether it reads it itself, through a helper, or from inside a
 function that built the arm, and the same arm has the same hash in
 every session and after <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code>. A function from a package is hashed
 by its code and the package's name, and what it reads inside the
-package is not followed. A value the code assigns with <code>&lt;&lt;-</code> (a call
-counter, a log, a cache) is its state, not a setting, and is not
-hashed, so using a helper before the arm is built does not change the
-hash. A value the code reaches some other way (with <code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code>, from a
-file, from an option) is not seen: change <code>version</code> when such a value
-changes.</p>
+package is not followed. Every name in the code is looked up this way,
+except the arguments of the function itself. In a call such as <code>score(x)</code>
+a function is looked up as well, as R does: one of yours named <code>score</code>
+counts even when the code also has a number of that name. A value left in
+the workspace with the name of a local variable is counted too, so it can
+give the same arm another hash: remove it, or give the variable another
+name. A value the code assigns with <code>&lt;&lt;-</code> (a call counter, a log, a cache)
+is its state, not a setting, and is not hashed, whichever of the functions
+the arm reaches assigns it, so using a helper before the arm is built
+does not change the hash. Of an
+environment <code>s</code> that the code finds by name, the parts it reads as
+<code>s$prompt</code> or <code>s[["prompt"]]</code> are hashed, except those the arm's code
+also assigns, which are state too. A part that only other code changes,
+such as your runner, counts as a setting: give the environment a class to
+leave it out. Nothing in an environment is seen when the code uses it any
+other way (hands it whole to a function, or makes the name of a part as
+it runs), when it has a class, or when it sits in <code>params</code>, in a list or
+in another environment (<code>s$sub$prompt</code>). A value the code reaches some
+other way (with <code><a href="https://rdrr.io/r/base/get.html" class="external-link">get()</a></code>, from a file, from an option) is not seen either:
+change <code>version</code> when such a value changes.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -201,7 +222,8 @@ each.</p></dd>
 <dt><code>left</code>, <code>add_trace</code></dt>
 <dd><p>For requests sent outside <code>ctx</code>: <code>ctx$left()</code>
 says what the run may still use, and <code>ctx$add_trace(trace)</code> adds a trace
-of your own to the run's. See <code><a href="hr_flow.html">hr_flow()</a></code>.</p></dd>
+of your own to the run's, or with <code>later = TRUE</code> says that you will.
+See <code><a href="hr_flow.html">hr_flow()</a></code>.</p></dd>
 
 <dt><code>item_id</code>, <code>arm</code>, <code>run</code>, <code>params</code></dt>
 <dd><p>The item's id, the arm's name,

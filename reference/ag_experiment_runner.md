@@ -14,7 +14,9 @@ and each run an
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) in
 the run folder the experiment gives it. A run counts as solved when it
 ends `"passed"`, as unscored (`NA`) when the task has no tests
-(`"submitted"`), and as not solved otherwise.
+(`"submitted"`), and as not solved otherwise. A run that Ctrl+C ended is
+no result: it stops the experiment with an error of class
+`ag_run_interrupted`, and the same call makes it again and goes on.
 
 ## Usage
 
@@ -78,10 +80,19 @@ visible gate round); `"tests_failed:bash_only"` (tests ran only as
 commands through bash); `"tests_failed"` (none of those);
 `"cap:<limit>"`, such as `"cap:max_usd"`; `"guard:<name>"`, such as
 `"guard:repeat"`; `"verifier"` (the tests passed, and the verifier that
-`verifier.kind` names turned the change down); `"denied"`; `"stopped"`;
+`verifier.kind` names turned the change down); `"ignored_files"` (the
+tests passed with a file the patch leaves out, under
+`safety.ignored_files = "fail"`); `"denied"`; `"stopped"`;
 `"model_error"`; `"oom"` (the test run ran out of memory); `"secret"`
 (the output carried a credential and was withheld); `"task_invalid"`;
 and `"other"`.
+
+## Details
+
+All runs of a task start from one commit: the one its `ref` named when
+the experiment first ran it, kept in `start-commits.json` in the
+experiment's folder. A branch that moves later changes nothing. For the
+newer code, use a new folder.
 
 ## See also
 

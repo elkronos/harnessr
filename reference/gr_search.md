@@ -30,13 +30,14 @@ gr_search(
 - dates:
 
   When each search was run, as `YYYY-MM-DD`. One value, or one per
-  database. A database returns different records over time, so a review
-  reports the date.
+  database: in order, or named by database, in any order. A database
+  returns different records over time, so a review reports the date.
 
 - limits:
 
   Limits applied: language, publication years, study design filters.
-  Free text; a review states them whatever they were.
+  Free text; a review states them whatever they were. A named value is
+  kept as `"name: value"`.
 
 - registration:
 
@@ -46,7 +47,8 @@ gr_search(
 - other:
 
   Any further sources: reference lists checked, experts contacted,
-  registers, preprint servers, hand-searched journals.
+  registers, preprint servers, hand-searched journals. Names are kept as
+  in `limits`.
 
 - notes:
 

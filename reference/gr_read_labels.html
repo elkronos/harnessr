@@ -178,8 +178,8 @@ check for missing items follows the assignment; see "What is checked".</p></dd>
 when there are several, the item columns, the decisions and the note,
 then any columns joined from <code>items</code>. An item column named like one of
 the sheet's decision or note columns (<code>answer</code>, <code>verdict</code> and so on,
-often the model's own output) is joined as <code>model_&lt;name&gt;</code>, unless the
-sheet already has a column of that name. <code>answerable</code> and <code>correct</code> are
+often the model's own output), or named <code>reviewer</code>, is joined as
+<code>model_&lt;name&gt;</code>, unless the sheet already has a column of that name. <code>answerable</code> and <code>correct</code> are
 logical; <code>human_decision</code> and <code>verdict</code> are lower case; extraction values
 are text as written. A pairwise result has <code>preferred</code> as <code>"A"</code>, <code>"B"</code>
 or <code>"tie"</code> in candidate order and <code>shown_first</code>, the candidate shown as
@@ -201,7 +201,9 @@ and item id. With <code>assignment</code>, its columns other than <code>item_id<
 <code>row</code>, <code>arm</code> and <code>inclusion_prob</code>) are joined by <code>item_id</code>, after any
 joined from <code>items</code>. With <code>rubric</code>, the <code>rubric</code>
 attribute holds it, and with <code>rubric</code> or <code>levels</code>, the <code>levels</code>
-attribute holds the verdicts allowed. <code><a href="gr_labels_scores.html">gr_labels_scores()</a></code> reads both.</p>
+attribute holds the verdicts allowed. For an extraction sheet, the
+<code>fields</code> attribute names its field columns. <code><a href="gr_labels_scores.html">gr_labels_scores()</a></code> reads
+all three.</p>
     </div>
     <div class="section level2">
     <h2 id="what-is-checked">What is checked<a class="anchor" aria-label="anchor" href="#what-is-checked"></a></h2>
@@ -262,7 +264,7 @@ is returned with its decisions <code>NA</code>, and counted.</p>
 <span class="r-in"><span>                              <span class="st">"When did the trial start?"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"qa-read.csv"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">qa</span>, path <span class="op">=</span> <span class="va">path</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpNIPMHb/qa-read.csv', with instructions in '/tmp/RtmpNIPMHb/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/qa-read.csv', with instructions in '/tmp/RtmpLUSKmn/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># A person fills it in; here the filling is simulated.</span></span></span>
 <span class="r-in"><span><span class="va">sheet</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">path</span>, fileEncoding <span class="op">=</span> <span class="st">"UTF-8-BOM"</span><span class="op">)</span></span></span>
@@ -280,6 +282,7 @@ is returned with its decisions <code>NA</code>, and counted.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 1  &lt;NA&gt; &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 2  &lt;NA&gt; &lt;NA&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 3  &lt;NA&gt; &lt;NA&gt;</span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

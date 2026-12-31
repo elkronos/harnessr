@@ -136,7 +136,7 @@ such fields and is checked as it is.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>x</code>, invisibly: for a screening, extraction, claims or
-synthesis object, after the fields an older version lacked are filled.</p>
+synthesis object, after the fields it lacks are filled.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -163,7 +163,9 @@ each decision <code>"include"</code>, <code>"exclude"</code>, <code>"unclear"</c
 no <code>NA</code>), <code>claim</code> and <code>kind</code>; <code>studies</code> a data frame with a unique
 <code>study</code> number; <code>support</code> a data frame of <code>claim_id</code>, <code>study</code> and <code>role</code>
 (<code>"supports"</code> or <code>"contradicts"</code>) whose claims and studies are in
-<code>claims</code> and <code>studies</code>.</p></dd>
+<code>claims</code> and <code>studies</code>. The columns <code>n_support</code> and <code>n_contradict</code> are
+counted from <code>support</code> when <code>claims</code> lacks them, and <code>moderator</code> and
+<code>scope</code> are then <code>NA</code>.</p></dd>
 
 <dt>synthesis</dt>
 <dd><p><code>text</code> is one string; <code>studies</code>, when present, a data

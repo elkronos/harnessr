@@ -49,10 +49,11 @@ and, with three extra fields, by
   Present only under `premise = TRUE` with
   `premise_verdict = "structured"` in
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
-  for readers whose answering request is structured: a list with
-  `premise_status` (`"holds"` or `"contradicted"`), `quote` (the passage
-  the model gave for a contradiction, or `NA`) and `quote_verified`
-  (whether the quote was found in the excerpts sent, by the check
+  for readers whose answering request is structured, and for an ensemble
+  only one such member of which answered: a list with `premise_status`
+  (`"holds"` or `"contradicted"`), `quote` (the passage the model gave
+  for a contradiction, or `NA`) and `quote_verified` (whether the quote
+  was found in the excerpts sent, by the check
   [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
   uses, and, where those were passages or summaries a model wrote, in
   the document too; `NA` without a quote).

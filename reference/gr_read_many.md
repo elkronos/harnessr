@@ -81,14 +81,14 @@ gr_read_many(
   text and Markdown are checked for embedded NULs before reuse. Affected
   files go through ingestion again, as do older entries for compressed
   UTF-16 or UTF-32 files. The code of a cleaner, extractor, segmenter,
-  reader or embedder you registered counts too, so documents are read
-  again once you correct it. For a web address, every extractor you
-  registered counts, unless the recipe names one. Values such a function
-  captures and helpers it calls are not seen: after changing one, use a
-  new store. A result that cannot be written gives one warning a run,
-  and its document is read again by the next run. An entry that is not
-  plain data, as a file planted in a shared directory could be, is
-  ignored and the document read again.
+  reader, embedder or tokenizer you registered counts too, so documents
+  are read again once you correct it. For a web address, every extractor
+  you registered counts, unless the recipe names one. Values such a
+  function captures and helpers it calls are not seen: after changing
+  one, use a new store. A result that cannot be written gives one
+  warning a run, and its document is read again by the next run. An
+  entry that is not plain data, as a file planted in a shared directory
+  could be, is ignored and the document read again.
 
 - on_error:
 
@@ -277,13 +277,13 @@ The same paper reaches you from three databases under three filenames.
 Each source is extracted and cleaned, and a document whose cleaned text
 (and set of unread pages) is identical to one already read this run is
 not read again: its row is filled in from the first copy, except for
-`warnings`, which are its own; `status` is `"duplicate"` and
-`duplicate_of` names the row it repeats. Each run decides this afresh,
-for a restored row too: a copy whose first copy is not in this run is
-the first copy now. Nothing is dropped (every source you passed still
-has a row), so `subset(x$summary, is.na(duplicate_of))` is the
-deduplicated set and `sum(!is.na(x$summary$duplicate_of))` is the number
-to report as removed.
+`warnings` and what it cost, which are its own; `status` is
+`"duplicate"` and `duplicate_of` names the row it repeats. Each run
+decides this afresh, for a restored row too: a copy whose first copy is
+not in this run is the first copy now. Nothing is dropped (every source
+you passed still has a row), so `subset(x$summary, is.na(duplicate_of))`
+is the deduplicated set and `sum(!is.na(x$summary$duplicate_of))` is the
+number to report as removed.
 
 An
 [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
@@ -340,26 +340,26 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1c0b35ec28b0.txt
-#> Extracting 'file1c0b35ec28b0.txt' with the 'txt' extractor.
+#> [1/2] file1aec4b5a05ac.txt
+#> Extracting 'file1aec4b5a05ac.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1c0b1a920b6b.txt
-#> Extracting 'file1c0b1a920b6b.txt' with the 'txt' extractor.
+#> [2/2] file1aec1a9961ce.txt
+#> Extracting 'file1aec1a9961ce.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1c0b35ec28b0.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2 file1c0b1a920b6b.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1aec4b5a05ac.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1aec1a9961ce.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1c0b35ec28b0.txt
+#> [1/2] file1aec4b5a05ac.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -367,7 +367,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1c0b35ec28b0.txt     ok
+#> 1 file1aec4b5a05ac.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

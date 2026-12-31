@@ -4,14 +4,14 @@ rater, and passes it to hr_scores() with the arguments in .... The file
 must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 line ends. Every column is read as text, so ids such as 007 keep their
 zeros, and an empty cell is a blank. A row whose cells are all empty or
-hold only spaces is skipped, and so is a line of spaces. The file is read with
-utils::read.csv(fileEncoding = &quot;UTF-8-BOM&quot;, colClasses = &quot;character&quot;)."><meta property="og:description" content="hr_scores_read() reads a CSV file of human scores, one row per item and
+hold only spaces is skipped, and so is a line of spaces. The cells are read
+by utils::read.csv() as UTF-8 in every locale, a C locale among them."><meta property="og:description" content="hr_scores_read() reads a CSV file of human scores, one row per item and
 rater, and passes it to hr_scores() with the arguments in .... The file
 must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 line ends. Every column is read as text, so ids such as 007 keep their
 zeros, and an empty cell is a blank. A row whose cells are all empty or
-hold only spaces is skipped, and so is a line of spaces. The file is read with
-utils::read.csv(fileEncoding = &quot;UTF-8-BOM&quot;, colClasses = &quot;character&quot;)."></head><body>
+hold only spaces is skipped, and so is a line of spaces. The cells are read
+by utils::read.csv() as UTF-8 in every locale, a C locale among them."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -89,8 +89,8 @@ rater, and passes it to <code><a href="hr_scores.html">hr_scores()</a></code> wi
 must be UTF-8 text, with or without a byte order mark, and with LF or CRLF
 line ends. Every column is read as text, so ids such as <code>007</code> keep their
 zeros, and an empty cell is a blank. A row whose cells are all empty or
-hold only spaces is skipped, and so is a line of spaces. The file is read with
-<code>utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")</code>.</p>
+hold only spaces is skipped, and so is a line of spaces. The cells are read
+by <code><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">utils::read.csv()</a></code> as UTF-8 in every locale, a C locale among them.</p>
     </div>
 
     <div class="section level2">
@@ -174,7 +174,7 @@ cell (each such row is listed), and scores that break a rule of
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_scores&gt; 3 scores from 2 raters on 2 items</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   scale: numeric</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   source: "file1c0b336bdf4.csv", source_sha256 0d9832cf074d</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   source: "file1aec29b771c4.csv", source_sha256 0d9832cf074d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  item_id rater_id value    status started_utc       completed_utc seconds row</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       q1       r1     4 submitted        &lt;NA&gt; 2026-12-01 10:00:00      NA   2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       q1       r2     5 submitted        &lt;NA&gt; 2026-12-01 10:02:00      NA   3</span>

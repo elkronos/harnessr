@@ -103,7 +103,8 @@ denied call is not run; the model is told which rule denied it and why.</p>
 
 <dl><dt id="arg-protected">protected<a class="anchor" aria-label="anchor" href="#arg-protected"></a></dt>
 <dd><p>Paths a run may not change. A path ending in <code>/</code> covers
-everything under it.</p></dd>
+everything under it. A leading <code>./</code> counts for nothing, and a backslash is
+read as a slash.</p></dd>
 
 
 <dt id="arg-network">network<a class="anchor" aria-label="anchor" href="#arg-network"></a></dt>
@@ -127,7 +128,8 @@ or more.</p></dd>
 returns <code>NULL</code> for no opinion or a list with <code>decision</code> and <code>reason</code>,
 named by its id, which may not be blank, used twice or the name of a
 rule above. They are checked after the default denials and before the
-default allow.</p></dd>
+default allow. All of them are heard: a rule that allows a call does not
+keep a later rule from denying it or asking about it.</p></dd>
 
 
 <dt id="arg-allowlist">allowlist<a class="anchor" aria-label="anchor" href="#arg-allowlist"></a></dt>
@@ -171,35 +173,48 @@ protected.</p></dd>
 <dd><p>A shell command that reaches outside the workspace
 or cannot be undone is denied: <code>git push</code>, <code>git remote</code>,
 <code>git config --global</code>, <code>sudo</code>, <code>mkfs</code>, <code>dd</code>, <code>shutdown</code> and the like,
-and <code>rm</code>, <code>find -delete</code> or a recursive <code>chmod</code> or <code>chown</code> on the
+and <code>rm</code>, a <code>find</code> that removes what it finds (<code>-delete</code>, <code>-exec rm</code>,
+or through <code>xargs rm</code>) or a recursive <code>chmod</code> or <code>chown</code> on the
 root, the home folder or a folder above the workspace. The recursive
-ones and <code>find -delete</code> may not name a system folder (<code>/etc</code>,
+ones and such a <code>find</code> may not name a system folder (<code>/etc</code>,
 <code>/usr/local</code>) or a folder directly in the home folder either. A folder
 elsewhere is not judged, nor what <code>rm</code> does after a <code>cd</code> out.</p></dd>
 
 <dt><code>network</code></dt>
 <dd><p>A shell command that fetches or installs from the
 network is denied when <code>network</code> is <code>FALSE</code>, and asks a person when it
-is <code>TRUE</code>: <code>curl</code>, <code>wget</code>, <code>ssh</code>, <code>nc</code>, <code>git clone</code>, <code>pip install</code>,
-and R code given to <code>Rscript -e</code> that installs packages or calls a
+is <code>TRUE</code>: <code>curl</code>, <code>wget</code>, <code>ssh</code>, <code>nc</code>, <code>git clone</code>, <code>git submodule update</code>, <code>pip install</code>, <code>npm ci</code>, <code>npx</code> and what else makes a common package
+manager fetch, and R code given to <code>Rscript -e</code> that installs packages or calls a
 network tool through <code><a href="https://rdrr.io/r/base/system.html" class="external-link">system()</a></code>.</p></dd>
 
 <dt><code>opaque</code></dt>
 <dd><p>A shell command the rules above cannot read asks a
 person, so in an automated run it is denied: one whose name is left
-to the shell (<code>$CMD</code>, <code>$(which curl)</code>), or one nested in <code>sh -c</code> or
-<code>eval</code> more than three deep. The rules fail closed, not open.</p></dd>
+to the shell (<code>$CMD</code>, <code>$(which curl)</code>), one nested in <code>sh -c</code> or
+<code>eval</code> more than three deep, or one <code>sed</code> makes itself (<code>s/a/b/e</code>). The rules fail closed, not
+open.</p></dd>
 
 These judge the commands a line runs, not its text: a word inside code
 being written to a file, or a variable named nc, is not a command.
-Wrappers (env, timeout, xargs), sh -c, eval and command
-substitutions are read inside.
+Wrappers (env, timeout, xargs, xvfb-run, strace, su -c and
+the like), sh -c, eval and command
+substitutions are read inside, and so is a command that another is given
+to run: by find -exec, awk, the e command of sed, a git alias
+that starts with !, git bisect run, git difftool -x, git grep -O,
+git rebase -x, git submodule foreach, sort --compress-program,
+rg --pre and make SHELL=. What a script file or a makefile runs is
+not seen, nor a program that another variable given to make names. A
+usual shell given to make (/bin/bash -o pipefail, $SHELL,
+$(which bash)) is not judged; one from another folder (./bash) is.
 <dt><code>protected_write</code></dt>
 <dd><p>A shell command that writes to a protected
 path is denied. Each write is judged by its target: an output
 redirection, or the paths given to a writing command (<code>rm</code>, <code>mv</code>,
 <code>tee</code>, <code>touch</code>, <code>sed -i</code>, <code>git checkout</code>, <code>find -delete</code>; for <code>cp</code>,
-<code>ln</code> and <code>rsync</code> the destination). Reading a protected file, sending
+<code>ln</code> and <code>rsync</code> the destination). A <code>find</code> that deletes or changes
+what it finds is judged by the names it looks for as well, and
+<code>git checkout</code> or <code>git restore</code> of another commit by whether the
+folder it is given holds a protected path. Reading a protected file, sending
 output to <code>/dev/null</code> or <code>2&gt;&amp;1</code>, and here-document text are not
 writes, so <code>cat DESCRIPTION &gt; notes.txt</code> is allowed. After <code>cd</code> into
 a protected path every relative write counts, <code>sh -c</code> and <code>eval</code> are

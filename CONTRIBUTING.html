@@ -82,7 +82,7 @@
 <span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">bash</span> run-tests.sh <span class="at">--check</span>    <span class="co"># a full R CMD check instead, with every test</span></span>
 <span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="fu">bash</span> run-tests.sh <span class="at">--cran</span>     <span class="co"># only the test files CRAN runs; also with --check</span></span>
 <span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="fu">bash</span> run-tests.sh <span class="at">--help</span>     <span class="co"># the other options</span></span></code></pre></div>
-<p>The suite needs <code>testthat</code> and <code>withr</code>. Install <code>future</code> and <code>future.apply</code> too: without them, the tests of a parallel run’s call and cost counts are skipped. The tests of a stopped batch need <code>future</code> 1.40.0 or later. Every test runs offline: model calls go to a mock client, an R function or a local fake of the HTTP request, so no key is needed and no request leaves your machine. The parallel tests start worker processes, and each worker loads the installed harnessr, not your source tree. <code>run-tests.sh</code> installs the package first; when you run a test file yourself, reinstall with <code>R CMD INSTALL .</code> before it, or the workers run the old code. The tests workflow on GitHub runs the same suite, then runs the R blocks of the README, except those that install a package or need a PDF, a real key or ellmer, and compares the output each block documents with real output. It knits every guide with no key and no network, checks the registry counts the get started guide states against the registries, fails if two readers share a traversal signature, and fails if any of that left a new or changed file in the repository that <code>git status</code> reports. Files <code>.gitignore</code> names are not reported, so output that matches one of its patterns (<code>docs/</code>, <code>*.Rout</code>, <code>sim-results/</code>) passes that check unseen.</p>
+<p>The suite needs <code>testthat</code> and <code>withr</code>. Install <code>future</code> and <code>future.apply</code> too: without them, the tests of a parallel run’s call and cost counts are skipped. The tests of a stopped batch need <code>future</code> 1.40.0 or later. Every test runs offline: model calls go to a mock client, an R function or a local fake of the HTTP request, so no key is needed and no request leaves your machine. The suite is meant for a UTF-8 locale: where the shell has none, as in some containers and cron jobs, set <code>LC_ALL</code> to one the machine has, such as <code>C.UTF-8</code>. The parallel tests start worker processes, and each worker loads the installed harnessr, not your source tree. <code>run-tests.sh</code> installs the package first; when you run a test file yourself, reinstall with <code>R CMD INSTALL .</code> before it, or the workers run the old code. The tests workflow on GitHub runs the same suite, then runs the R blocks of the README, except those that install a package or need a PDF, a real key or ellmer, and compares the output each block documents with real output. It knits every guide with no key and no network, checks the registry counts the get started guide states against the registries, fails if two readers share a traversal signature, and fails if any of that left a new or changed file in the repository that <code>git status</code> reports. Files <code>.gitignore</code> names are not reported, so output that matches one of its patterns (<code>docs/</code>, <code>*.Rout</code>, <code>sim-results/</code>) passes that check unseen.</p>
 <p>These scripts rewrite fixtures the tests compare against. Run them from the repository root, and only when you mean to change what they record:</p>
 <table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Script</th>
 <th>What it rewrites</th>
@@ -132,11 +132,11 @@
 <th>How it is looked for</th>
 </tr></thead><tbody><tr><td>Another system writes files differently</td>
 <td>a test compared the git hash of a file written with <code><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines()</a></code>, which ends lines with <code>\r\n</code> on Windows</td>
-<td>the script runs each changed test file with base R acting as on Windows, for the tests and the package; use <code>writeBin(charToRaw(...))</code> where bytes matter</td>
+<td>GitHub’s Windows jobs; the script with <code>full</code> runs each changed test file with base R acting as on Windows, for the tests and the package; use <code>writeBin(charToRaw(...))</code> where bytes matter</td>
 </tr><tr><td>Another system reads paths differently</td>
 <td>
 <code><a href="https://rdrr.io/r/base/Sys.glob.html" class="external-link">Sys.glob()</a></code> on a folder with <code>[</code> in its name; a name with <code>*</code>, which Windows refuses; <code>dirname(normalizePath(x))</code> compared with <code>normalizePath(y)</code>, whose slashes differ</td>
-<td>the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use <code><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files()</a></code>, and <code><a href="https://rdrr.io/r/base/normalizePath.html" class="external-link">normalizePath()</a></code> round the whole of each path you compare</td>
+<td>the script: with <code>full</code> the same Windows run; always a run in a temporary folder with an awkward path, and a scan of the added lines; use <code><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files()</a></code>, and <code><a href="https://rdrr.io/r/base/normalizePath.html" class="external-link">normalizePath()</a></code> round the whole of each path you compare</td>
 </tr><tr><td>Several processes share a file or a folder</td>
 <td>two workers’ lines mixed in a log written by a <code><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat()</a></code> of several pieces; a folder left behind because a worker still held it</td>
 <td>the script scans for the first; by eye: <code><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0()</a></code> a line before writing it, and let a deletion try again for a moment in its own <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code>
@@ -144,16 +144,35 @@
 </tr><tr><td>A test depends on speed, order, the clock or the time zone</td>
 <td>a run given 0.2 seconds, which a busy machine used up before the first request</td>
 <td>the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move <code>tr$started</code> in place of waiting, and hold speed to <code>cpu_time()</code>; by eye: any other wait or time limit</td>
+</tr><tr><td>A test leaves something behind for the next file</td>
+<td>an <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code> without <code>add = TRUE</code> dropped the clean-up set before it, and a registered extractor then read the documents of 7 later files, each of which passed alone</td>
+<td>the script reads every test file for such an <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code>; the whole suite, whose files share a process; by eye: options, registries and environment variables</td>
 </tr><tr><td>Older packages here than on GitHub</td>
 <td>nine failures with <code>future</code> 1.33</td>
 <td>the script, against the versions it names</td>
+</tr><tr><td><code>R CMD check --as-cran</code></td>
+<td>a test that ran <code>Rscript</code> by its bare name, which that check answers with one that only refuses</td>
+<td>the script runs each changed file of <code>tests/cran-tests.txt</code> with such an <code>R</code> and <code>Rscript</code> first on the path; use <code>file.path(R.home("bin"), "Rscript")</code>
+</td>
+</tr><tr><td>A newer R on GitHub than here</td>
+<td>R 4.5 and 4.6 refused every command with an accented letter in a C locale, which R 4.3 ran</td>
+<td>the script runs each changed test file, in the oddly named folder, with the R that <code>HARNESSR_R_NEWEST</code> names (the path of its <code>Rscript</code>) and stops when neither that nor the R in use is the newest release; the release for Ubuntu unpacks beside the installed one</td>
+</tr><tr><td>An older R on GitHub than here</td>
+<td>R 4.1 made no table from a 64-bit integer column of a test and kept names on dates, which R 4.3 does not</td>
+<td>the script runs each changed test file with the R that <code>HARNESSR_R_OLDEST</code> names, and stops when that is not the oldest one <code>DESCRIPTION</code> allows; conda-forge has R 4.1 built with its packages</td>
+</tr><tr><td>R for Windows itself</td>
+<td>in a C locale it garbled or refused a file name that is not ASCII in <code><a href="https://rdrr.io/r/base/list.files.html" class="external-link">list.files()</a></code>, <code>tempfile(tmpdir = )</code>, <code><a href="https://rdrr.io/r/utils/untar.html" class="external-link">untar()</a></code> and <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code>; <code><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink()</a></code> removed no link; the other runs of a batch were lost with a worker that died</td>
+<td>GitHub, whose Windows is real; a copy of Windows here took hours and failed for reasons of its own. By eye: a file name that is not ASCII, and what a test does with a link</td>
 </tr><tr><td>Fewer packages on GitHub than here</td>
 <td>tests that needed <code>future</code> failed on every machine that leaves optional packages out</td>
-<td>the script runs each changed test file with only the packages <code>check-r-package</code> installs; test what the package does without one, beside what it does with it</td>
+<td>GitHub, and the script with <code>full</code>, which runs each changed test file with only the packages <code>check-r-package</code> installs; test what the package does without one, beside what it does with it</td>
 </tr><tr><td>A record the change made out of date</td>
 <td>
 <code>layers.csv</code> without a new helper; an export no list names</td>
-<td>the script: the layer map and the tests of the repository’s rules</td>
+<td>the script: the layer map and the tests of the repository’s rules, before the long runs</td>
+</tr><tr><td>A test nobody touched</td>
+<td>a rule test read <code><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink()</a></code> calls that a change to other lines of the same function had made look unsafe</td>
+<td>the script runs the tests of the rules before the rest; GitHub runs every other file</td>
 </tr><tr><td>Main moved on after the branch was made</td>
 <td>a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels</td>
 <td>the script and the hook fetch main and refuse a branch without its newest commit; after every merge, <code>sh dev/ci/open-prs.sh &lt;owner/repo&gt;</code> lists each open pull request in conflict or behind</td>
@@ -161,7 +180,9 @@
 <td>a weakened test, lint, a lost export, an attribution line, a dash</td>
 <td>the script runs every mode of <code>pr-checks.R</code>
 </td>
-</tr></tbody></table><p>For each cause, ask of the diff: does anything here do this in another way? The script cannot answer that.</p>
+</tr></tbody></table><p>What runs where: the script is meant to take about a quarter of an hour. It keeps what is quick and finds a fault before GitHub does: the rules, their tests, the test files changed since the last push on the oldest and the newest R, and the tests that need a package GitHub does not install. The pull request’s own round is the one full test: every file, on Windows, macOS, Linux and as CRAN runs them. When it fails, wait until the Linux and Windows jobs have ended, about an hour, fix all they found, and push once. A new kind of failure gets a quick rule in the script, not a long run. <code>before-push.R origin/main HEAD full</code> still makes every run here, for a fault GitHub’s log does not explain. Keep a pull request to about 50 fixes.</p>
+<p>For each cause, ask of the diff: does anything here do this in another way? The script cannot answer that.</p>
+<p>The test runs start only when every quick check has passed. A test run that passed is kept in <code>.git/before-push-tests</code> and not made again while the package, the helpers, the fixtures and the test file are the same, so a second try after a small fix is short.</p>
 <p>Run the whole suite as well when the change reaches past its own test files. Windows and macOS themselves are only tested on GitHub. When a check there finds something new, add it to this list, and to the script when code can find it, in the same change as the fix.</p>
 </div>
 <div class="section level3">
@@ -229,12 +250,12 @@
 <p>No job should take more than about 35 minutes. When one drifts past that, divide it further or make its tests faster. Do not raise its <code>timeout-minutes</code>, and do not drop a test or a check to get there. A merge waits for the slowest job, a push starts all of them again, and when GitHub loses a machine, as it does with a Mac now and then, everything that job had done is lost.</p>
 <table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Job</th>
 <th>Minutes</th>
-</tr></thead><tbody><tr><td>macOS, each part</td>
-<td>20 to 35, expected; up to 45 for <code>package</code> on a slow machine</td>
+</tr></thead><tbody><tr><td>macOS</td>
+<td>tests 29 to 38, guides 39, <code>package</code> 28; up to 45 on a slow machine</td>
 </tr><tr><td>Windows, each part</td>
-<td>20 to 35, expected</td>
+<td>26 to 27</td>
 </tr><tr><td>Linux and R 4.1, each part</td>
-<td>15 to 30, expected</td>
+<td>14 to 25</td>
 </tr><tr><td>
 <code>source</code> groups and guides</td>
 <td>6 to 19</td>
@@ -244,7 +265,7 @@
 </tr><tr><td>
 <code>as CRAN</code> on Windows</td>
 <td>30 to 50: over the limit</td>
-</tr></tbody></table><p>The expected times come from the logs of the undivided jobs; replace them once the parts have run. The CRAN checks are over because each still runs in one piece, the way CRAN checks a package: the guides are built twice in one job, and the tests run in one process.</p>
+</tr></tbody></table><p>Measured in December 2026. The CRAN checks are over because each still runs in one piece, the way CRAN checks a package: the guides are built twice in one job, and the tests run in one process.</p>
 <p>Plan with these limits:</p>
 <ul><li>GitHub runs about five Macs at once on this plan. One pull request uses all five: the two CRAN checks, two shares of the tests, and <code>package</code> or then <code>guides</code>. Another Mac job would wait for one of them.</li>
 <li>Main asks for its checks by their exact names, so a job that is divided needs a last job with the old name that requires every part.</li>

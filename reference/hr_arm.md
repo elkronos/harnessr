@@ -27,8 +27,9 @@ hr_arm(name, run, params = list(), derived_from = NULL, version = "0.0.1")
 
 - params:
 
-  A named list of the settings that make this arm what it is. They are
-  recorded with the benchmark and reach `run` as `ctx$params`.
+  A named list of the settings that make this arm what it is, each name
+  given once. They are recorded with the benchmark and reach `run` as
+  `ctx$params`.
 
 - derived_from:
 
@@ -49,18 +50,39 @@ hashed as text, with the values it names where it would find them: in
 the environment it was made in (the workspace for an arm written at top
 level, or the function of yours that built it) and in the environments
 around that one, out to the workspace. A helper function of yours found
-that way is hashed the same way, with the values it reads in turn. An
-arm that reads a global prompt therefore has a new hash when that prompt
-changes, whether it reads it itself, through a helper, or from inside a
-function that built the arm, and the same arm has the same hash in every
-session and after [`saveRDS()`](https://rdrr.io/r/base/readRDS.html). A
-function from a package is hashed by its code and the package's name,
-and what it reads inside the package is not followed. A value the code
-assigns with `<<-` (a call counter, a log, a cache) is its state, not a
-setting, and is not hashed, so using a helper before the arm is built
-does not change the hash. A value the code reaches some other way (with
-[`get()`](https://rdrr.io/r/base/get.html), from a file, from an option)
-is not seen: change `version` when such a value changes.
+that way is hashed the same way, with the values it reads in turn, and
+so is a function in `params` or in a plain list the code reads. A
+function inside an object with a class, such as a client, is hashed by
+its code alone, since what it keeps changes as it is used. The row names
+and other attributes of a value count too, except row names that are
+numbers, attributes that hold an environment, and what a value stores
+when it is only used, such as the index of a data.table. An arm that
+reads a global prompt therefore has a new hash when that prompt changes,
+whether it reads it itself, through a helper, or from inside a function
+that built the arm, and the same arm has the same hash in every session
+and after [`saveRDS()`](https://rdrr.io/r/base/readRDS.html). A function
+from a package is hashed by its code and the package's name, and what it
+reads inside the package is not followed. Every name in the code is
+looked up this way, except the arguments of the function itself. In a
+call such as `score(x)` a function is looked up as well, as R does: one
+of yours named `score` counts even when the code also has a number of
+that name. A value left in the workspace with the name of a local
+variable is counted too, so it can give the same arm another hash:
+remove it, or give the variable another name. A value the code assigns
+with `<<-` (a call counter, a log, a cache) is its state, not a setting,
+and is not hashed, whichever of the functions the arm reaches assigns
+it, so using a helper before the arm is built does not change the hash.
+Of an environment `s` that the code finds by name, the parts it reads as
+`s$prompt` or `s[["prompt"]]` are hashed, except those the arm's code
+also assigns, which are state too. A part that only other code changes,
+such as your runner, counts as a setting: give the environment a class
+to leave it out. Nothing in an environment is seen when the code uses it
+any other way (hands it whole to a function, or makes the name of a part
+as it runs), when it has a class, or when it sits in `params`, in a list
+or in another environment (`s$sub$prompt`). A value the code reaches
+some other way (with [`get()`](https://rdrr.io/r/base/get.html), from a
+file, from an option) is not seen either: change `version` when such a
+value changes.
 
 ## Details
 
@@ -151,7 +173,7 @@ is not seen: change `version` when such a value changes.
 
   For requests sent outside `ctx`: `ctx$left()` says what the run may
   still use, and `ctx$add_trace(trace)` adds a trace of your own to the
-  run's. See
+  run's, or with `later = TRUE` says that you will. See
   [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md).
 
 - `item_id`, `arm`, `run`, `params`:

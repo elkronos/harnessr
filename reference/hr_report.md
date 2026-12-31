@@ -192,7 +192,9 @@ An object of class `hr_bench_report`, a list with
 
 - `pass_k`:
 
-  Per arm and k: `pass_k` with `lower` and `upper`.
+  Per arm and k: `pass_k` with `lower` and `upper`. Where every cluster
+  gives the same value, the bounds are Korn and Graubard's, and a note
+  names the arms and k.
 
 - `cost`:
 
@@ -207,6 +209,9 @@ An object of class `hr_bench_report`, a list with
   have nothing correct, their cost per correct item has no limit: they
   count as above any cost, so the upper bound can be `Inf`, and a note
   says so.
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  writes an infinite cost per correct item, or bound of one, as the
+  string `"Inf"`, and one that was not computed as `null`.
 
 - `frontier`:
 
@@ -386,7 +391,11 @@ replacement from an item's runs are all correct, estimated without bias
 as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
 item's correct runs out of R. Values of `k` above the number of runs are
 left out. An item must be scored on every run or on none, so R is the
-same for every item.
+same for every item. Its interval is the BCa cluster bootstrap one.
+Where every cluster gives the same value (always 0 or 1, say) every
+resample is the same and that interval has no width, so the interval is
+Korn and Graubard's, one-sided from 0 or 1 at those bounds, as for
+accuracy.
 
 **Cost**: dollars and tokens (in plus out) per item, the mean over runs
 and then items, and per correct item, the total over runs divided by the

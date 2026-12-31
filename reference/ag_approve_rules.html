@@ -98,7 +98,8 @@ default, every such command is still denied.</p>
 
 <dl><dt id="arg-commands">commands<a class="anchor" aria-label="anchor" href="#arg-commands"></a></dt>
 <dd><p>The command lines to approve: a character vector, or a
-named one whose names are the rules' ids. An approved command runs with
+named one whose names are the rules' ids. A command with no name gets the
+id <code>command_&lt;n&gt;</code>, its position or the next number free. An approved command runs with
 what the run has put in the workspace, so approve only what is safe on
 files the model wrote.</p></dd>
 

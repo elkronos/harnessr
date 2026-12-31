@@ -161,9 +161,10 @@ those the stub cap leaves out. The pieces and the notice together stay
 within <code>budget</code> whenever the pinned pieces fit. When <code>stub_tokens</code> cannot
 hold one stub, the stubs shrink to the header and <code>"- and N more"</code>. The
 room set aside is at most half of <code>budget</code>, so the notice is <code>""</code> when
-nothing was cut away, when the policy asks for neither, or when that room
-cannot hold the subset line or that shortest list; the caller places it
-in the request.</p>
+nothing was cut away, when the policy asks for neither, or when that room,
+or what the pinned pieces leave of it, cannot hold the subset line or that
+shortest list; <code>omitted</code> names the pieces all the same. The caller places
+the notice in the request.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

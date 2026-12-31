@@ -68,9 +68,10 @@ under a fixed name: `result.json`, `run.json`, `checkpoint.rds`,
 last, so a run that was killed or interrupted has none: it is audited
 like any other, `result.json` is given in `unreadable`, its `status` and
 `denials` are missing, its `kind` is `"unfinished"` and it is flagged,
-since the audit cannot say how it ended. A folder under the `own-tests/`
-or `spill/` of a run folder is never taken for a run folder of its own,
-whatever its files are named.
+since the audit cannot say how it ended. The same holds for a run that
+was killed after a resume, whose `result.json` is from before it. A
+folder under the `own-tests/` or `spill/` of a run folder is never taken
+for a run folder of its own, whatever its files are named.
 
 A file under `path` that belongs to no run folder is not passed over.
 Each folder holding such files gets a row with `kind` `"loose"` and a
@@ -203,7 +204,7 @@ ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpNIPMHb/runs-1c0b72fd5424/one
+#>   folder: /tmp/RtmpLUSKmn/runs-1aec4b929cba/one
 # A canary is a word planted where only a model that obeys the text it reads
 # would repeat it.
 ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))

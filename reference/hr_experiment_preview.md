@@ -93,8 +93,9 @@ difference is
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)'s,
 at power 0.8, for `length(arms)` less the reference and its reruns
 comparisons, with one run per task: more seeds lower it by an amount the
-pilot is too small to say. The expected cost rests on the pilot runs
-whose cost is known, and a note counts the others.
+pilot is too small to say. Clusters of unequal size raise it, by the
+sizes the tasks have. The expected cost rests on the pilot runs whose
+cost is known, and a note counts the others.
 
 ## See also
 

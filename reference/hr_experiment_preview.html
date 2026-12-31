@@ -160,7 +160,8 @@ experiment, is set beside it and not mixed into it.</p>
 only runs can give, so they are <code>NA</code> without a <code>pilot</code>. The detectable
 difference is <code><a href="hr_mdd.html">hr_mdd()</a></code>'s, at power 0.8, for <code>length(arms)</code> less the
 reference and its reruns comparisons, with one run per task: more seeds
-lower it by an amount the pilot is too small to say. The expected cost
+lower it by an amount the pilot is too small to say. Clusters of unequal
+size raise it, by the sizes the tasks have. The expected cost
 rests on the pilot runs whose cost is known, and a note counts the others.</p>
     </div>
     <div class="section level2">

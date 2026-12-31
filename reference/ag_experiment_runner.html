@@ -4,12 +4,16 @@ arm is an hr_config() (or an ag_edits_arm() or ag_swarm_arm(), which
 make several runs of a task), each task an ag_task(), and each run an
 ag_run() in the run folder the experiment gives it. A run counts as
 solved when it ends &quot;passed&quot;, as unscored (NA) when the task has no
-tests (&quot;submitted&quot;), and as not solved otherwise."><meta property="og:description" content="Makes the runner hr_experiment() calls for coding-agent runs: each
+tests (&quot;submitted&quot;), and as not solved otherwise. A run that Ctrl+C ended
+is no result: it stops the experiment with an error of class
+ag_run_interrupted, and the same call makes it again and goes on."><meta property="og:description" content="Makes the runner hr_experiment() calls for coding-agent runs: each
 arm is an hr_config() (or an ag_edits_arm() or ag_swarm_arm(), which
 make several runs of a task), each task an ag_task(), and each run an
 ag_run() in the run folder the experiment gives it. A run counts as
 solved when it ends &quot;passed&quot;, as unscored (NA) when the task has no
-tests (&quot;submitted&quot;), and as not solved otherwise."></head><body>
+tests (&quot;submitted&quot;), and as not solved otherwise. A run that Ctrl+C ended
+is no result: it stops the experiment with an error of class
+ag_run_interrupted, and the same call makes it again and goes on."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -87,7 +91,9 @@ arm is an <code><a href="hr_config.html">hr_config()</a></code> (or an <code><a 
 make several runs of a task), each task an <code><a href="ag_task.html">ag_task()</a></code>, and each run an
 <code><a href="ag_run.html">ag_run()</a></code> in the run folder the experiment gives it. A run counts as
 solved when it ends <code>"passed"</code>, as unscored (<code>NA</code>) when the task has no
-tests (<code>"submitted"</code>), and as not solved otherwise.</p>
+tests (<code>"submitted"</code>), and as not solved otherwise. A run that Ctrl+C ended
+is no result: it stops the experiment with an error of class
+<code>ag_run_interrupted</code>, and the same call makes it again and goes on.</p>
     </div>
 
     <div class="section level2">
@@ -148,10 +154,19 @@ gate round); <code>"tests_failed:bash_only"</code> (tests ran only as commands
 through bash); <code>"tests_failed"</code> (none of
 those); <code>"cap:&lt;limit&gt;"</code>, such as <code>"cap:max_usd"</code>; <code>"guard:&lt;name&gt;"</code>,
 such as <code>"guard:repeat"</code>; <code>"verifier"</code> (the tests passed, and the
-verifier that <code>verifier.kind</code> names turned the change down); <code>"denied"</code>;
+verifier that <code>verifier.kind</code> names turned the change down);
+<code>"ignored_files"</code> (the tests passed with a file the patch leaves out, under
+<code>safety.ignored_files = "fail"</code>); <code>"denied"</code>;
 <code>"stopped"</code>; <code>"model_error"</code>; <code>"oom"</code> (the test run ran out of memory);
 <code>"secret"</code> (the output carried a credential and was withheld);
 <code>"task_invalid"</code>; and <code>"other"</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>All runs of a task start from one commit: the one its <code>ref</code> named when the
+experiment first ran it, kept in <code>start-commits.json</code> in the experiment's
+folder. A branch that moves later changes nothing. For the newer code, use a
+new folder.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

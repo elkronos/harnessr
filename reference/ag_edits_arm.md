@@ -34,19 +34,20 @@ ag_edits_arm(config, model = NULL, client = NULL)
 
 An object of class `ag_edits_arm`, for the `arms` of
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md).
-Its hash covers `config` and the editor's model, so it is never taken
-for a rerun of `config`.
+Its hash covers `config`, the editor's model and the `extra_body` of
+`client`, so it is never taken for a rerun of `config`.
 
 The record of its runs has the fields of
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 for the run that answers, with these totals over everything the arm did:
-`spent_usd`, `steps`, `calls`, `seconds`, `denials` and the token
-counts. It adds `edits_answer` (`"reference"`, `"method"`, `"domain"` or
-`"combined"`), `edits_runs`, `edits_calls` and `edits_usd` (the editor's
-requests and their cost), `edits_tried`, `edits_kept` and `edits_note`,
-why it stopped where it did. The run folder holds each run in a folder
-of its own, the editor's requests, and `edits.json`: each edit, whether
-it was tried and kept, and the reason.
+`spent_usd`, `steps`, `calls`, `seconds`, `denials`, `compactions`,
+`refusals`, `governor_refusals` and the token counts. It adds
+`edits_answer` (`"reference"`, `"method"`, `"domain"` or `"combined"`),
+`edits_runs`, `edits_calls` and `edits_usd` (the editor's requests and
+their cost), `edits_tried`, `edits_kept` and `edits_note`, why it
+stopped where it did. The run folder holds each run in a folder of its
+own, the editor's requests, and `edits.json`: each edit, whether it was
+tried and kept, and the reason.
 
 ## Details
 

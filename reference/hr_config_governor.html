@@ -4,12 +4,16 @@ budget.max_calls, budget.max_usd, budget.max_steps,
 budget.max_wall_clock_s and budget.max_tokens (as max_tokens_total).
 A cap set to Inf is no limit. The other limits (the per-reply token
 ceiling, the allowed models, the reserves) come from hr_options() as
-they would for any governor."><meta property="og:description" content="The five budget caps of a run configuration as an hr_governor():
+they would for any governor. When a run is given only a part of its caps,
+such as a part of a swarm or what an arm has left, it holds back no more
+than that part can cover."><meta property="og:description" content="The five budget caps of a run configuration as an hr_governor():
 budget.max_calls, budget.max_usd, budget.max_steps,
 budget.max_wall_clock_s and budget.max_tokens (as max_tokens_total).
 A cap set to Inf is no limit. The other limits (the per-reply token
 ceiling, the allowed models, the reserves) come from hr_options() as
-they would for any governor."></head><body>
+they would for any governor. When a run is given only a part of its caps,
+such as a part of a swarm or what an arm has left, it holds back no more
+than that part can cover."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -87,7 +91,9 @@ they would for any governor."></head><body>
 <code>budget.max_wall_clock_s</code> and <code>budget.max_tokens</code> (as <code>max_tokens_total</code>).
 A cap set to <code>Inf</code> is no limit. The other limits (the per-reply token
 ceiling, the allowed models, the reserves) come from <code><a href="hr_options.html">hr_options()</a></code> as
-they would for any governor.</p>
+they would for any governor. When a run is given only a part of its caps,
+such as a part of a swarm or what an arm has left, it holds back no more
+than that part can cover.</p>
     </div>
 
     <div class="section level2">

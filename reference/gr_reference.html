@@ -94,7 +94,8 @@ performance as figures with intervals.</p>
 <span>  path <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  blind <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  frame <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  reviewers <span class="op">=</span> <span class="fl">1L</span></span>
+<span>  reviewers <span class="op">=</span> <span class="fl">1L</span>,</span>
+<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -154,6 +155,14 @@ has one decision column per reviewer, <code>human_decision_1</code> to
 <code>human_decision_&lt;reviewers&gt;</code>, in place of <code>human_decision</code>, and a
 <code>consensus</code> column for an adjudicator to fill where they disagree. See
 <code><a href="gr_reference_consensus.html">gr_reference_consensus()</a></code> for how their decisions become one.</p></dd>
+
+
+<dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
+<dd><p><code>TRUE</code> to replace a sheet at <code>path</code> that a person has
+filled in. By default, when the file at <code>path</code> holds text in any column a
+person fills, or cannot be read as a sheet, the call stops with an error
+of class <code>gr_bad_setting</code> and leaves it as it is; a sheet nobody has
+filled is replaced.</p></dd>
 
 </dl></div>
     <div class="section level2">

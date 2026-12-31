@@ -27,7 +27,8 @@ hr_experiment_bench(x, arms = NULL, balance = c("seeds", "tasks"))
 
 - arms:
 
-  The arms to keep, or `NULL` for all.
+  The arms to keep, or `NULL` for all. A name the results do not have is
+  refused (class `gr_bad_setting`).
 
 - balance:
 

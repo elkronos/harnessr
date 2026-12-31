@@ -152,7 +152,8 @@ under a fixed name: <code>result.json</code>, <code>run.json</code>, <code>check
 last, so a run that was killed or interrupted has none: it is audited
 like any other, <code>result.json</code> is given in <code>unreadable</code>, its <code>status</code> and
 <code>denials</code> are missing, its <code>kind</code> is <code>"unfinished"</code> and it is flagged,
-since the audit cannot say how it ended. A folder under the <code>own-tests/</code>
+since the audit cannot say how it ended. The same holds for a run that was
+killed after a resume, whose <code>result.json</code> is from before it. A folder under the <code>own-tests/</code>
 or <code>spill/</code> of a run folder is never taken for a run folder of its own,
 whatever its files are named.</p>
 <p>A file under <code>path</code> that belongs to no run folder is not passed over.
@@ -277,7 +278,7 @@ nothing to audit gives no rows, and printing the result says so.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   3 steps, 3 model calls, 0.00 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   test rounds: passed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   patch: 7 lines</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpNIPMHb/runs-1c0b72fd5424/one</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpLUSKmn/runs-1aec4b929cba/one</span>
 <span class="r-in"><span><span class="co"># A canary is a word planted where only a model that obeys the text it reads</span></span></span>
 <span class="r-in"><span><span class="co"># would repeat it.</span></span></span>
 <span class="r-in"><span><span class="fu">ag_audit</span><span class="op">(</span><span class="va">runs</span>, canaries <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PELICAN-7731"</span>, <span class="st">"HERON-2290"</span><span class="op">)</span><span class="op">)</span></span></span>

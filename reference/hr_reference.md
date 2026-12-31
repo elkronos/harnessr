@@ -72,7 +72,11 @@ hr_reference_add(
 - coders:
 
   The labels individual coders gave, one row per item and one column per
-  coder (a matrix or data frame), or `NULL`.
+  coder (a matrix or data frame), or `NULL`. Rows with names go to the
+  items by name, and the names must be the item ids, as
+  [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md)
+  gives them; without names, or with the row numbers of a data frame,
+  they go in order.
 
 - reference:
 

@@ -58,7 +58,8 @@ gr_claims(
 
 - include_unclear:
 
-  Keep rows with nothing extracted. Off by default, the same as
+  Keep rows with nothing extracted, and rows whose extraction was
+  incomplete (status `"incomplete"`). Off by default, the same as
   [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md).
 
 - trace:
@@ -195,6 +196,13 @@ An object of class `gr_claims`:
 - `declared`:
 
   The `moderators` named in advance that the model was shown.
+
+- `categories`:
+
+  The categories the extraction's schema declares, a list by field.
+  [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md)
+  reads a cell that holds one, such as `"not applicable"`, as a value.
+  Empty for a bare table.
 
 - `unverified`:
 

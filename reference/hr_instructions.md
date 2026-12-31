@@ -57,8 +57,9 @@ object).
 ## Details
 
 The bullets under a heading named "Rules", "Hard rules", "Constraints",
-"Hard constraints" or "Safety" (any level, any case) are kept as the
-files' constraints, an
+"Hard constraints" or "Safety" (any level, any case, with or without a
+section number, emphasis or a colon at the end) are kept as the files'
+constraints, an
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md)
 object for
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)

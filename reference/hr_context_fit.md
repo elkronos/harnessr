@@ -80,8 +80,9 @@ within `budget` whenever the pinned pieces fit. When `stub_tokens`
 cannot hold one stub, the stubs shrink to the header and
 `"- and N more"`. The room set aside is at most half of `budget`, so the
 notice is `""` when nothing was cut away, when the policy asks for
-neither, or when that room cannot hold the subset line or that shortest
-list; the caller places it in the request.
+neither, or when that room, or what the pinned pieces leave of it,
+cannot hold the subset line or that shortest list; `omitted` names the
+pieces all the same. The caller places the notice in the request.
 
 ## See also
 

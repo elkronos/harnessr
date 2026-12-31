@@ -17,9 +17,13 @@ guard event). A run that ended `"stopped"` or `"error"`, or that was
 killed while running, can resume; one that ended in another state and
 has its result is done, and so is one whose error is the harness's own
 verdict on the run: `stop_reason` `"task_invalid"` (the baseline found
-the hidden tests already pass) or `"secret_in_output"`. Those are
-refused with an error of class `ag_not_resumable`. The configuration
-must be the one the run started with: its hash is checked.
+the hidden tests already pass) or `"secret_in_output"`. A run that
+failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+`"instructions"` or `"baseline"`, with no steps) asked no model and has
+nothing to go on with: start a new one. Those are refused with an error
+of class `ag_not_resumable`. The configuration must be the one the run
+started with: its hash is checked, and so are the texts of its prompt
+set and the tools of `tools.extra` (class `ag_config_mismatch`).
 
 ## Usage
 
@@ -91,10 +95,23 @@ returns.
 
 ## Details
 
+A run that is still going cannot be resumed, nor can one that another
+process is resuming: two would each spend what is left of its caps.
+While a process works on a run, the run folder holds a folder
+`.running`, which names it. A resume finds out whether that process is
+alive and is refused with an error of class `ag_run_busy` if it is, or
+if that cannot be told, as when it ran on another machine. If you know
+that it is dead, delete `.running` and resume.
+
 Each reply is saved with its cost before its tools or the tests run, so
 a run killed there keeps the reply it paid for, and its caps count it. A
 request the run was waiting on when it was killed is not counted: there
 was no reply to say what it cost, and the provider may charge for it.
+When `checkpoint.rds` could not be written or replaced (another program
+held it open, say), the run ends `"error"`, the newest state is in
+`.checkpoint.rds` in the same folder, and the resume starts from there.
+Where only an older one can be read, the caps still count what
+`result.json` and `spent_usd.txt` say was used.
 
 A run killed after it ended and before its result was written (while a
 verifier of `verifier.extra` gave its opinion, say) is finished from its

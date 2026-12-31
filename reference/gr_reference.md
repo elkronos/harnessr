@@ -19,7 +19,8 @@ gr_reference(
   path = NULL,
   blind = TRUE,
   frame = NULL,
-  reviewers = 1L
+  reviewers = 1L,
+  overwrite = FALSE
 )
 ```
 
@@ -86,6 +87,14 @@ gr_reference(
   `consensus` column for an adjudicator to fill where they disagree. See
   [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
   for how their decisions become one.
+
+- overwrite:
+
+  `TRUE` to replace a sheet at `path` that a person has filled in. By
+  default, when the file at `path` holds text in any column a person
+  fills, or cannot be read as a sheet, the call stops with an error of
+  class `gr_bad_setting` and leaves it as it is; a sheet nobody has
+  filled is replaced.
 
 ## Value
 

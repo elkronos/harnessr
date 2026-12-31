@@ -122,12 +122,12 @@ and how to test a change.</p>
 <span><span class="co">#&gt;               </span></span>
 <span><span class="co">#&gt;                advanced basic</span></span>
 <span><span class="co">#&gt;   options            42     5</span></span>
-<span><span class="co">#&gt;   evaluate           24    10</span></span>
+<span><span class="co">#&gt;   evaluate           25    10</span></span>
 <span><span class="co">#&gt;   conversation       24     1</span></span>
 <span><span class="co">#&gt;   ingest             19     3</span></span>
 <span><span class="co">#&gt;   segment            17     3</span></span>
 <span><span class="co">#&gt;   read               47     8</span></span>
-<span><span class="co">#&gt;   screen             30    11</span></span>
+<span><span class="co">#&gt;   screen             31    11</span></span>
 <span><span class="co">#&gt;   extract             8     3</span></span>
 <span><span class="co">#&gt;   synthesise         27     5</span></span></code></pre></div>
 <div class="section level2">
@@ -248,12 +248,12 @@ reserve in <code><a href="../articles/context.html">vignette("context")</a></cod
 <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p>
 <table class="table">
 <colgroup>
-<col width="8%">
-<col width="4%">
-<col width="7%">
-<col width="2%">
-<col width="2%">
-<col width="73%">
+<col width="6%">
+<col width="3%">
+<col width="5%">
+<col width="1%">
+<col width="1%">
+<col width="80%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
@@ -565,10 +565,11 @@ trace.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
 <td align="left">Whether hr_call() refuses, with an error of class
-hr_secret_outbound, a request whose messages or tools carry the value of
-a credential variable: a variable hr_step_command() hides as a
+hr_secret_outbound, a request whose messages, tools, JSON schema or
+extra body fields (the call’s and the client’s extra_body) carry the
+value of a credential variable: a variable hr_step_command() hides as a
 credential, such as OPENAI_API_KEY, with a value of 8 characters or
-more.</td>
+more, also when command_env_keep shows it to programs.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>offline_only</code></td>
@@ -772,200 +773,95 @@ NULL to take the limits from hr_options().</td>
 <td align="left"><code>1</code></td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">The seed of the arms’ private random stream.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>contrasts</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Pairs of arms to compare: a two-column character matrix
-of arm names, each row giving first minus second.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>B</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>2000</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Number of cluster bootstrap resamples, at least
-100.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>conf</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>0.95</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">Confidence level of every interval.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>k</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>c(1, 3, 5)</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">The values of k for pass^k.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>seed</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Seed of the private random stream the resamples are
-drawn from; the caller’s random state is left as it was.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>method</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>auto</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">“auto”, “bootstrap”, “cluster_t”, “bayes” or “exact”,
-as above.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>confirmatory</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">TRUE for a confirmatory report, which raises the
-default B to 5000 and refuses dev-split rows.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>auto_bootstrap_at</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>c(items = 300, clusters = 30)</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Under method = “auto”, the size at which the report
-switches from the cluster-robust t interval to the studentised cluster
-bootstrap: c(items = , clusters = ), both reached.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>min_runs</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>5</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">The fewest runs for which the report gives intervals;
-below it the report is descriptive only.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>budget_stops</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>withhold</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
-<td align="left">What the registered non-inferiority test does when a
+<td align="left">The seed of the arms’ private random stream, one number
+in the range set.seed() takes: at most .Machine<span class="math inline">$integer.max either side of
+0.                                                                                                                                                                                                                                                |
+|`contrasts`         |`hr_report()`            |`NULL`                            |advanced
+|         |Pairs of arms to compare: a two-column character matrix of
+arm names, each row giving first minus
+second.                                                                                                                                                                                                                                                                            |
+|`B`                 |`hr_report()`            |`2000`                            |advanced
+|         |Number of cluster bootstrap resamples, at least
+100.                                                                                                                                                                                                                                                                                                                                 |
+|`conf`              |`hr_report()`            |`0.95`                            |basic    |         |Confidence
+level of every
+interval.                                                                                                                                                                                                                                                                                                                                                  |
+|`k`                 |`hr_report()`            |`c(1, 3,
+5)`                      |advanced |         |The values of k for
+pass^k.                                                                                                                                                                                                                                                                                                                                                          |
+|`seed`              |`hr_report()`            |`1`                               |advanced
+|         |Seed of the private random stream the resamples are drawn
+from; the caller's random state is left as it
+was.                                                                                                                                                                                                                                                                         |
+|`method`            |`hr_report()`            |`auto`                            |basic    |         |"auto",
+"bootstrap", "cluster_t", "bayes" or "exact", as
+above.                                                                                                                                                                                                                                                                                                                      |
+|`confirmatory`      |`hr_report()`            |`FALSE`                           |advanced
+|         |TRUE for a confirmatory report, which raises the default B to
+5000 and refuses dev-split
+rows.                                                                                                                                                                                                                                                                                       |
+|`auto_bootstrap_at` |`hr_report()`            |`c(items = 300, clusters
+= 30)`   |advanced |         |Under method = "auto", the size at which
+the report switches from the cluster-robust t interval to the
+studentised cluster bootstrap: c(items = , clusters = ), both
+reached.                                                                                                                                                                                                        |
+|`min_runs`          |`hr_report()`            |`5`                               |advanced
+|         |The fewest runs for which the report gives intervals; below
+it the report is descriptive
+only.                                                                                                                                                                                                                                                                                       |
+|`budget_stops`      |`hr_report()`            |`withhold`                        |advanced
+|untested |What the registered non-inferiority test does when a
 reportable run of an arm the registration names ended in a budget stop:
-“withhold” (the default, the test is not run), “drop_items” (it runs on
+"withhold" (the default, the test is not run), "drop_items" (it runs on
 the items none of those arms was stopped on, and only when the stops
-look like the budget running out) or “count_wrong” (the stops count as
-wrong, as elsewhere in the report).</td>
+look like the budget running out) or "count_wrong" (the stops count as
+wrong, as elsewhere in the report). |
+|`registered_items`  |`hr_report()`            |`require`                         |advanced
+|untested |What a report with a registration does when the table does
+not hold the items the registration was made for: "require" (the
+default) refuses it with hr_registration_mismatch, "note" reports it and
+says so in a
+note.                                                                                                                                                              |
+|`mode`              |`hr_judge()`             |`select`                          |basic    |         |"select",
+"grade" or
+"pairwise".                                                                                                                                                                                                                                                                                                                                                     |
+|`model`             |`hr_judge()`             |`NULL`                            |basic    |         |The
+judge's model; the client's model when
+NULL.                                                                                                                                                                                                                                                                                                                                     |
+|`orders`            |`hr_judge()`             |`2`                               |basic    |         |Presentation
+orders.                                                                                                                                                                                                                                                                                                                                                                 |
+|[`governor`](runs.html#set-governor)|`hr_judge()`             |`NULL`                            |advanced
+|         |Optional hr_governor() for the judge's
+requests.                                                                                                                                                                                                                                                                                                                                     |
+|`draw_index`        |`hr_judge()`             |`0`                               |advanced
+|         |Draw index passed to every request (see
+hr_call()).                                                                                                                                                                                                                                                                                                                                  |
+|`effort`            |`hr_judge()`             |`NULL`                            |advanced
+|untested |Reasoning effort for the judge's requests, as in hr_call();
+NULL (the default) sends
+none.                                                                                                                                                                                                                                                                                           |
+|`positive`          |`hr_judge()`             |`NULL`                            |advanced
+|untested |For "grade", the grade that counts as positive, as in
+hr_judge_config(): the first allowed grade by
+default.                                                                                                                                                                                                                                                                         |
+|`recipes`           |`gr_compare()`           |`c("fast", "needle",
+"thorough")` |basic    |         |A character vector of recipe names, or
+a list of
+gr_recipes.                                                                                                                                                                                                                                                                                                                         |
+|`allow_duplicates`  |`gr_compare()`           |`FALSE`                           |advanced
+|         |Run duplicates anyway (useful at temperature &gt; 0 to
+measure
+variance).                                                                                                                                                                                                                                                                                                               |
+|`on_error`          |`gr_compare()`           |`continue`                        |advanced
+|         |"continue" keeps going and records the failure, also that of
+a recipe whose own ingestion settings fail; "stop" aborts the whole
+comparison.                                                                                                                                                                                                                                         |
+|[`strata`](evaluate.html#set-errcorr)|`hr_error_correlation()`
+|`NULL`                            |advanced |untested |NULL to stratify
+by difficulty, or each item's stratum: a vector named by item, or one
+value per item in the order of unique(bench$</span>item).</td>
 </tr>
 <tr class="even">
-<td align="left"><code>registered_items</code></td>
-<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
-<td align="left"><code>require</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
-<td align="left">What a report with a registration does when the table
-does not hold the items the registration was made for: “require” (the
-default) refuses it with hr_registration_mismatch, “note” reports it and
-says so in a note.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>mode</code></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>select</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">“select”, “grade” or “pairwise”.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>model</code></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>NULL</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">The judge’s model; the client’s model when NULL.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>orders</code></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>2</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">Presentation orders.</td>
-</tr>
-<tr class="even">
-<td align="left"><a href="runs.html#set-governor"><code>governor</code></a></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Optional hr_governor() for the judge’s requests.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>draw_index</code></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>0</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Draw index passed to every request (see
-hr_call()).</td>
-</tr>
-<tr class="even">
-<td align="left"><code>effort</code></td>
-<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
-<td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
-<td align="left">Reasoning effort for the judge’s requests, as in
-hr_call(); NULL (the default) sends none.</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>recipes</code></td>
-<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
-<td align="left"><code>c("fast", "needle", "thorough")</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
-<td align="left">A character vector of recipe names, or a list of
-gr_recipes.</td>
-</tr>
-<tr class="even">
-<td align="left"><code>allow_duplicates</code></td>
-<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
-<td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">Run duplicates anyway (useful at temperature &gt; 0 to
-measure variance).</td>
-</tr>
-<tr class="odd">
-<td align="left"><code>on_error</code></td>
-<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
-<td align="left"><code>continue</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
-<td align="left">“continue” keeps going and records the failure; “stop”
-aborts the whole comparison.</td>
-</tr>
-<tr class="even">
-<td align="left"><a href="evaluate.html#set-errcorr"><code>strata</code></a></td>
-<td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
-<td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
-<td align="left">NULL to stratify by difficulty, or each item’s stratum:
-a vector named by item, or one value per item in the order of
-unique(bench$item).</td>
-</tr>
-<tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_strata</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>3</code></td>
@@ -974,7 +870,7 @@ unique(bench$item).</td>
 <td align="left">The number of difficulty strata, when strata is NULL: a
 whole number from 1 to 10, default 3.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_check</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>10</code></td>
@@ -983,7 +879,7 @@ whole number from 1 to 10, default 3.</td>
 <td align="left">The number of items every arm got wrong to sample for a
 hand check: a whole number, 0 or more, default 10.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>held_out</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>TRUE</code></td>
@@ -992,7 +888,7 @@ hand check: a whole number, 0 or more, default 10.</td>
 <td align="left">TRUE (the default) reads only the rows that count as
 evidence (reportable, so not the dev split); FALSE reads every row.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>seed</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>1</code></td>
@@ -1001,7 +897,7 @@ evidence (reportable, so not the dev split); FALSE reads every row.</td>
 <td align="left">The seed of the private random stream the sample is
 drawn with; the caller’s random state is left as it was.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-command-parse"><code>parse</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>exit</code></td>
@@ -1010,7 +906,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">How the step reads the result: “exit” or
 “testthat”.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-timeout"><code>timeout</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>60</code></td>
@@ -1019,7 +915,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">Seconds the program may run before it is stopped, from
 1 to 86400.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="evaluate.html#set-command-held"><code>held</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -1028,7 +924,7 @@ drawn with; the caller’s random state is left as it was.</td>
 <td align="left">Whether the result is kept from the steps after this
 one and left for the scorer.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-expect-pass"><code>expect_pass</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2008,8 +1904,8 @@ iterative reader.</td>
 <td align="left"><code>6</code></td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Most merge levels a reader runs before it returns its
-findings unmerged.</td>
+<td align="left">Merge levels after which a reader runs at most one
+more, then returns its findings unmerged.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-context-order"><code>restate_tokens</code></a></td>
@@ -2500,6 +2396,15 @@ uses.</td>
 <td align="left">How many people will judge each record.</td>
 </tr>
 <tr class="even">
+<td align="left"><code>overwrite</code></td>
+<td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">TRUE to replace a sheet at path that a person has
+filled in.</td>
+</tr>
+<tr class="odd">
 <td align="left"><code>positive</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>include</code></td>
@@ -2508,7 +2413,7 @@ uses.</td>
 <td align="left">Which human decision counts as eligible: “include” or
 “exclude”.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>min_positives</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>10</code></td>
@@ -2517,7 +2422,7 @@ uses.</td>
 <td align="left">For an “all” sample: below this many eligible studies
 the sensitivity estimate is reported but marked inadequate.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>of</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2527,7 +2432,7 @@ the sensitivity estimate is reported but marked inadequate.</td>
 from: “excluded”, “kept”, “all” or “stacked”; anything else is an
 error.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="review.html#set-calibration"><code>recall_target</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -2536,7 +2441,7 @@ error.</td>
 <td align="left">The recall the screener should reach, strictly between
 0 and 1.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>conf</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -2544,7 +2449,7 @@ error.</td>
 <td align="left">untested</td>
 <td align="left">Confidence level of the recall and loss bounds.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_lost</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2553,7 +2458,7 @@ error.</td>
 <td align="left">Optional: the most eligible records the screener may
 have excluded.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>max_width</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.1</code></td>
@@ -2563,7 +2468,7 @@ have excluded.</td>
 proportion, its headline rate may have for the sample to be
 adequate.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="review.html#set-calibration"><code>recall_target</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -2571,7 +2476,7 @@ adequate.</td>
 <td align="left">untested</td>
 <td align="left">The recall to show, strictly between 0 and 1.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>conf</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -2579,7 +2484,7 @@ adequate.</td>
 <td align="left">untested</td>
 <td align="left">Confidence level of the one-sided bound.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>prevalence</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2589,7 +2494,7 @@ adequate.</td>
 for frame = “all”: turns the eligible records needed into records to
 draw.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>frame</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>all</code></td>
@@ -2598,7 +2503,7 @@ draw.</td>
 <td align="left">“all”, “excluded” or “stacked”, as in
 gr_reference().</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_lost</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2607,7 +2512,7 @@ gr_reference().</td>
 <td align="left">For “excluded” and “stacked”: the most eligible records
 the screener may have excluded while still meeting the target.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>frame_n</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2617,7 +2522,7 @@ the screener may have excluded while still meeting the target.</td>
 records for “excluded” and “stacked”, everything screened for “all”,
 where with prevalence it caps the draw at the whole frame.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>target</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>0.95</code></td>
@@ -2625,7 +2530,7 @@ where with prevalence it caps the draw at the whole frame.</td>
 <td align="left"></td>
 <td align="left">Recall level, strictly between 0 and 1.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>alpha</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>0.05</code></td>
@@ -2633,7 +2538,7 @@ where with prevalence it caps the draw at the whole frame.</td>
 <td align="left"></td>
 <td align="left">Significance level, strictly between 0 and 1.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>n_total</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2825,7 +2730,8 @@ with the other sign only, such as 0.41 for a quoted “-0.41”.</td>
 <td align="left"><code>FALSE</code></td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Keep rows with nothing extracted.</td>
+<td align="left">Keep rows with nothing extracted, and rows whose
+extraction was incomplete (status “incomplete”).</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>effort</code></td>
@@ -2879,7 +2785,8 @@ number, at least 1.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
 <td align="left">The heading of the closing section, which receives gap
-claims and anything unplaced.</td>
+claims and anything unplaced, with outer spaces and leading # marks
+taken off as for the other headings.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_outline_tokens</code></td>
@@ -2964,7 +2871,9 @@ is reported as not reported.</td>
 <td align="left"><code>FALSE</code></td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Write from rows whose extraction was incomplete.</td>
+<td align="left">Write also from rows with nothing extracted, and from
+rows whose extraction was incomplete (status “incomplete”: some of the
+requests failed, and the values are from the rest of the document).</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>cite_style</code></td>

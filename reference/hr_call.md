@@ -99,7 +99,7 @@ hr_call(
 
 - ...:
 
-  Extra top-level body fields.
+  Extra top-level body fields, each given once.
 
 - effort:
 

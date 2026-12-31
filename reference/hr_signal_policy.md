@@ -75,8 +75,10 @@ Otherwise the signal is advisory: `gated` is `FALSE`, the action is not
 taken, the item is routed by `on_fail`, and `reason` says which
 condition failed. If the signal does gate, the action is taken for a
 value whose mapped probability is at or above the gate's threshold, and
-a value below it is routed by `on_fail`. No reader calls this yet, so
-nothing in the package gates on a signal.
+a value below it is routed by `on_fail`. So is a value outside 0 to 1
+when the record was made with `method = "none"`, which takes the value
+itself as the probability. No reader calls this yet, so nothing in the
+package gates on a signal.
 
 ## See also
 

@@ -58,12 +58,13 @@ An object of class `hr_scorer`: a list of `name` and `fn`.
 ## Details
 
 `hr_scorer_exact()` compares the output's text with the label, and is
-the default scorer. The text is `output` itself when it is one string,
-or its `answer` or `text` element when it is a list (a
+the default scorer. The text is `output` itself when it is one value, or
+its `answer` or `text` element when it is a list (a
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)
-has `text`). A label may hold several accepted answers; matching any one
-is correct. A number in a label is compared as written in plain digits,
-so the label `100000` accepts `"100000"` (not `"1e+05"`). With
+has `text`). A number, a factor or a logical there is read as text, as
+it is in a label. A label may hold several accepted answers; matching
+any one is correct. A number in a label is compared as written in plain
+digits, so the label `100000` accepts `"100000"` (not `"1e+05"`). With
 `normalise = TRUE` both sides are folded first: lower case, white space
 trimmed and runs of it collapsed to one space. Before comparing, it
 sorts out the outputs that are not answers:
@@ -76,8 +77,8 @@ sorts out the outputs that are not answers:
   [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)
   with `ok = FALSE` is an `"error"`;
 
-- no text at all (`NULL`, `NA`, an empty string, something with no
-  `answer` or `text`) is a `"parse_failure"`;
+- no text at all (`NULL`, `NA`, an empty string, more than one value,
+  something with no `answer` or `text`) is a `"parse_failure"`;
 
 - the text `NOT_IN_DOCUMENT` (in any case) is `"not_in_document"` unless
   the label accepts it.

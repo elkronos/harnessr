@@ -91,14 +91,15 @@ A data frame with one row per sheet row: `item_id`, `reviewer` when
 there are several, the item columns, the decisions and the note, then
 any columns joined from `items`. An item column named like one of the
 sheet's decision or note columns (`answer`, `verdict` and so on, often
-the model's own output) is joined as `model_<name>`, unless the sheet
-already has a column of that name. `answerable` and `correct` are
-logical; `human_decision` and `verdict` are lower case; extraction
-values are text as written. A pairwise result has `preferred` as `"A"`,
-`"B"` or `"tie"` in candidate order and `shown_first`, the candidate
-shown as `text_1`. A calibration result has a `cluster` column (from
-`items`, else `document`), and a `correct` column only when the sheet
-was written with `blind = FALSE`; only then is it ready for
+the model's own output), or named `reviewer`, is joined as
+`model_<name>`, unless the sheet already has a column of that name.
+`answerable` and `correct` are logical; `human_decision` and `verdict`
+are lower case; extraction values are text as written. A pairwise result
+has `preferred` as `"A"`, `"B"` or `"tie"` in candidate order and
+`shown_first`, the candidate shown as `text_1`. A calibration result has
+a `cluster` column (from `items`, else `document`), and a `correct`
+column only when the sheet was written with `blind = FALSE`; only then
+is it ready for
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md).
 Its `score` comes from `items` when they are given, else from the
 sheet's `model_score` (yes and no, or `TRUE` and `FALSE`, read as 1 and
@@ -114,9 +115,10 @@ than `item_id`, `reviewer` and `sheet` (the run and draw behind each
 row, such as `row`, `arm` and `inclusion_prob`) are joined by `item_id`,
 after any joined from `items`. With `rubric`, the `rubric` attribute
 holds it, and with `rubric` or `levels`, the `levels` attribute holds
-the verdicts allowed.
+the verdicts allowed. For an extraction sheet, the `fields` attribute
+names its field columns.
 [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md)
-reads both.
+reads all three.
 
 ## What is checked
 
@@ -189,7 +191,7 @@ qa <- data.frame(document = c("a.pdf", "a.pdf", "b.pdf"),
                               "When did the trial start?"))
 path <- file.path(tempdir(), "qa-read.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpNIPMHb/qa-read.csv', with instructions in '/tmp/RtmpNIPMHb/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/qa-read.csv', with instructions in '/tmp/RtmpLUSKmn/qa-read_instructions.txt'. Read the filled sheet back with gr_read_labels().
 
 # A person fills it in; here the filling is simulated.
 sheet <- read.csv(path, fileEncoding = "UTF-8-BOM")
@@ -207,4 +209,5 @@ gr_read_labels(path, "qa", items = qa)
 #> 1  <NA> <NA>
 #> 2  <NA> <NA>
 #> 3  <NA> <NA>
+unlink(path)
 ```

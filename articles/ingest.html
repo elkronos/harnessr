@@ -208,7 +208,8 @@ footers are dropped</td>
 each table row as one block, its cells joined by a vertical bar;
 footnotes and endnotes after the paragraph that cites them; images
 inside the file are read by OCR when <code>tesseract</code> is
-installed</td>
+installed, and a <code>gr_ocr_unavailable</code> warning counts them
+when it is not</td>
 <td><code>xml2</code></td>
 </tr>
 <tr class="odd">
@@ -749,7 +750,7 @@ your model’s price, which harnessr does not ship (“Prices” in
 <span></span>
 <span><span class="va">inv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_inventory.html">gr_inventory</a></span><span class="op">(</span><span class="va">inbox</span><span class="op">)</span></span>
 <span><span class="va">inv</span></span>
-<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/Rtmpqp0nHN/inbox</span></span>
+<span><span class="co">#&gt; &lt;gr_inventory&gt; /tmp/RtmpjfQZFE/inbox</span></span>
 <span><span class="co">#&gt;   4 file(s), 1.9 KB; 2 readable</span></span>
 <span><span class="co">#&gt;   2 ready, 1 no_extractor, 1 empty</span></span>
 <span><span class="co">#&gt;   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12</span></span>

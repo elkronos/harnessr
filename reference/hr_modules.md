@@ -43,7 +43,12 @@ the module contract it was registered under with
 `NA` for a module registered through its kind's own function. Just
 before them comes `card`, a list column of each module's
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
-`NULL` for a module without one.
+`NULL` for a module without one. A verifier, a context strategy, an
+agent tool, a sandbox and a loop also have `code`, a hash of the code
+registered with
+[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
+and of the values it reads, which differs when other code is registered
+under the same name; it is `NA` for a built-in one.
 
 ## See also
 

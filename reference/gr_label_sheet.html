@@ -93,7 +93,8 @@ with a short instructions file beside it. Read the filled sheet back with
 <span>  blind <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  reviewers <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  fields <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  rubric <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  rubric <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  overwrite <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -132,13 +133,19 @@ least 1, or their ids as a character vector; see "Several reviewers".</p></dd>
 <dt id="arg-fields">fields<a class="anchor" aria-label="anchor" href="#arg-fields"></a></dt>
 <dd><p>For <code>kind = "extraction"</code>, the fields: names, a <code><a href="gr_fields.html">gr_fields()</a></code>
 schema or a <code><a href="gr_protocol.html">gr_protocol()</a></code>. A schema's descriptions and allowed values
-go into the instructions.</p></dd>
+go into the instructions. A field may not be named like one of the
+sheet's own columns, nor start with <code>model_</code>.</p></dd>
 
 
 <dt id="arg-rubric">rubric<a class="anchor" aria-label="anchor" href="#arg-rubric"></a></dt>
 <dd><p>For <code>kind = "judge"</code>: <code>NULL</code> for pass or fail, or an
 <code><a href="hr_rubric.html">hr_rubric()</a></code> whose levels and text the sheet uses; see "Judge sheets
 with a rubric".</p></dd>
+
+
+<dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
+<dd><p><code>TRUE</code> to replace a sheet that a person has filled in; the
+default stops instead. See "The file".</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -307,6 +314,11 @@ agreement between them. A bare total is not enough: at 10% prevalence
 <p>The CSV is UTF-8 with a byte-order mark, as <code><a href="gr_reference.html">gr_reference()</a></code> writes it, so
 a spreadsheet opens accented text correctly; save it back as "CSV UTF-8".
 Leave a decision empty only for an item not yet labelled.</p>
+<p>A sheet a person has begun to fill is never written over by chance: when a
+file about to be written exists and holds text in any column a person
+fills, or is not a sheet that can be read, the call stops with an error of
+class <code>gr_bad_setting</code> that names it, and writes nothing. A sheet nobody has
+filled is replaced. <code>overwrite = TRUE</code> replaces the file whatever it holds.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -332,7 +344,7 @@ Leave a decision empty only for an item not yet labelled.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"qa-labels.csv"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu">gr_label_sheet</span><span class="op">(</span><span class="st">"qa"</span>, <span class="va">qa</span>, path <span class="op">=</span> <span class="va">path</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpNIPMHb/qa-labels.csv', with instructions in '/tmp/RtmpNIPMHb/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/qa-labels.csv', with instructions in '/tmp/RtmpLUSKmn/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"[.]csv$"</span>, <span class="st">"_instructions.txt"</span>, <span class="va">path</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [1] "Labelling instructions: qa sheet"                                             </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [2] ""                                                                             </span>

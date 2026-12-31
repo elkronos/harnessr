@@ -383,7 +383,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261230084455.284_52aa89 revenue, thorough     1      0  0.001318
+#> 1 run_20261231030104.424_5ecd42 revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -469,7 +469,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-30 08:44:58
+#> 1 reference 2026-12-31 03:01:06
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -667,13 +667,14 @@ uid: `runs/<uid>.json` (a run’s fields, actor, settings, counters and
 cost), `steps/<uid>.json` (its steps), `benches/<uid>.json` and
 `objects/<kind>/<uid>.json`, each with `format`
 `"harnessr-store-object"`. A uid is the SHA-256 of the file without
-`uid`, `stored_utc` and `harnessr`. A run header holds `steps_sha256`,
-the hash of its steps file, so a run’s uid covers its steps. A steps
-file’s hash leaves out that field, and a benchmark’s uid leaves out
-`child_uids`, its runs’ uids. Every reader computes it again, so a file
-changed after it was written is refused with an error of class
-`hr_store_corrupt`. A file from a newer harnessr is refused with
-`hr_store_newer`. Every write goes to a temporary file that is then
+`uid`, `stored_utc` and `harnessr`. In these files, and so in what a uid
+covers, every `/` is written as it is, one after a `<` too. A run header
+holds `steps_sha256`, the hash of its steps file, so a run’s uid covers
+its steps. A steps file’s hash leaves out that field, and a benchmark’s
+uid leaves out `child_uids`, its runs’ uids. Every reader computes it
+again, so a file changed after it was written is refused with an error
+of class `hr_store_corrupt`. A file from a newer harnessr is refused
+with `hr_store_newer`. Every write goes to a temporary file that is then
 renamed, so several processes can write to one store at once and a
 reader never sees half a file.
 
@@ -872,8 +873,9 @@ Every portable hash is the SHA-256 of a value written as canonical JSON:
 - Strings are UTF-8, with each CRLF changed to LF. `"` is written `\"`,
   `\` is `\\`, backspace, form feed, line feed, carriage return and tab
   are `\b`, `\f`, `\n`, `\r` and `\t`, and the other control characters
-  below U+0020 are `\u00XX` with lowercase hex. Every other character,
-  `/` and non-ASCII text included, is written as its UTF-8 bytes,
+  below U+0020 are `\u00XX` with lowercase hex. A `/` straight after a
+  `<` is written `\/`, so `</b>` is `<\/b>`. Every other character, any
+  other `/` and non-ASCII text included, is written as its UTF-8 bytes,
   unescaped.
 - `true`, `false` and `null`. A missing value is `null`, unless a format
   says a missing string is written as `""`.
@@ -1145,6 +1147,20 @@ list(text = "café 日本", quote = "say \"hi\" \\ /", ctl = "tab\there\r\nline\
 
 SHA-256:
 `ed70aa8f526b44eb9c6a5777bff14b157341b21c74d42d7e68f58da0a8b85116`
+
+A slash after a `<`, and other slashes:
+
+``` r
+
+list(tag = "<b>x</b>", end = "a / b <br/>")
+```
+
+``` json
+{"end":"a / b <br/>","tag":"<b>x<\/b>"}
+```
+
+SHA-256:
+`3893fe72e141ed58a44d872c4d7bc4e86d55be5d2653a3dab8b168cb1d180e5b`
 
 Key order by bytes:
 

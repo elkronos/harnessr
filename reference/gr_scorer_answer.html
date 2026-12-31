@@ -151,8 +151,10 @@ item, labelled <code>"NOT_IN_DOCUMENT"</code>, the answer is right when
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>An answer that is not right gets the first of these failure kinds that
 applies:</p><dl><dt><code>"parse_failure"</code></dt>
-<dd><p>There is no answer text: the output is not a
-string or has no <code>answer</code> or <code>text</code>, or the text is blank.</p></dd>
+<dd><p>There is no answer text: the output is not one
+value, or is a list with no <code>answer</code> or <code>text</code> of one value, or that
+value is <code>NA</code> or blank. A number, a factor or a logical is read as
+text, as it is in a label.</p></dd>
 
 <dt><code>"budget_stop"</code></dt>
 <dd><p>The answer is <code>partial</code> and notes that a limit

@@ -3,11 +3,13 @@
 `hr_secrets_found()` says which credential variables have their values
 in `text`: the variables command steps hide as credentials (see
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)),
-such as `OPENAI_API_KEY`, with values of 8 characters or more. It
-returns their names, never their values, so a caller can refuse to
-deliver output that carries one. It matches exact text: a value changed
-on the way (base64, URL encoding, split across lines) is not found, so
-it is a last check, not a security boundary.
+such as `OPENAI_API_KEY`, with values of 8 characters or more. One that
+`hr_options(command_env_keep = )` shows to programs is still looked for.
+It returns their names, never their values, so a caller can refuse to
+deliver output that carries one. It looks for the value as it is and as
+JSON text writes it (a quote, a backslash or a line break escaped): one
+changed on the way otherwise (base64, URL encoding, split across lines)
+is not found, so it is a last check, not a security boundary.
 
 ## Usage
 

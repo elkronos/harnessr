@@ -129,6 +129,11 @@ An object of class `hr_effort_check`, a list of
   [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
   the contrasts come from.
 
+- `candidate`:
+
+  The arm under test, also when `registration` has no contrast of it
+  with a comparator and `contrasts` is empty.
+
 ## Details
 
 With a `registration` from

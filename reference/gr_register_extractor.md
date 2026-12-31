@@ -16,7 +16,8 @@ gr_register_extractor(name, extensions, fn, description = "")
 
 - extensions:
 
-  Character vector of file extensions it claims.
+  Character vector of file extensions it claims, in either case, with or
+  without the leading dot.
 
 - fn:
 

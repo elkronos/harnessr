@@ -45,8 +45,6 @@ print(x, ...)
 - client:
 
   The client every run uses, or a function of the task that returns one.
-  In a worker such a function does not see the variables of your
-  workspace: pass values in through a function that makes it.
 
 - config:
 
@@ -147,11 +145,14 @@ over, and what it had spent counts.
 With `workers` above 1 each agent runs in a new R session. This
 session's
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
-the models the swarm uses, with their prices, and the tools and prompt
-sets its configurations name are sent there. Anything else, such as a
-verifier or a sandbox of your own, is set up by `worker_setup`. A worker
-that lacks something a configuration needs stops the swarm before its
-first run.
+a key set with `options(harnessr.api_key =)`, the models the swarm uses,
+with their prices, and the tools and prompt sets its configurations name
+are sent there, and so is what your functions name in your workspace
+(see
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)).
+Anything else, such as a verifier or a sandbox of your own, is set up by
+`worker_setup`. A worker that lacks something a configuration needs, or
+the key its client needs, stops the swarm before its first run.
 
 ## See also
 
@@ -222,6 +223,6 @@ ag_swarm(tasks, client, dir = tempfile("swarm-"), max_usd = 6)
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    comment: no change was made
 #>   submitted    readme: no change was made
-#>   folder: /tmp/RtmpNIPMHb/swarm-1c0b4af2bce8
+#>   folder: /tmp/RtmpLUSKmn/swarm-1aec1b81ab02
 unlink(repo, recursive = TRUE)
 ```

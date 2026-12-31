@@ -66,10 +66,13 @@ the last row.
 
 - `at_utc`:
 
-  POSIXct in UTC. `at` placed with the offset from UTC of the session
-  that recorded it: the offset the trace's requests show, else the
-  `utc_offset` the trace holds. `NA` when neither is known, as for a
-  file saved by harnessr 0.7.0 with no request, and when `at` is `NA`.
+  POSIXct in UTC. The step's own UTC time, its `ended_utc`: when a local
+  step was recorded, and when the request of an error ended, which can
+  be a little before `at`. For a step saved without one, `at` placed
+  with the offset from UTC of the session that recorded it: the offset
+  the trace's requests show, else the `utc_offset` the trace holds. `NA`
+  when neither is known, as for a file saved by harnessr 0.7.0 with no
+  request, and when `at` is `NA`.
 
 - `kind`:
 

@@ -4,9 +4,12 @@ One row per raise an
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
 policy made on a trace: `after` (the stage the triggers fired in),
 `stage` (the stage sent raised), `triggers`, `to` (the raised effort),
-`calls` (the requests the raised stage sent) and `resolved` (whether the
-raised stage fired none of the same triggers). `hr_effort_log()` settles
-a raise in the run's last stage from the trace as it stands now.
+`calls` (the requests the raised stage sent; one that a cap refused is
+not counted) and `resolved` (whether the raised stage fired none of the
+same triggers, `NA` when it sent no request). `hr_effort_log()` settles
+a raise in the run's last stage from the trace as it stands now. A trace
+that others were folded into, as a corpus run's holds the trace of each
+document, lists their raises too.
 
 ## Usage
 

@@ -69,7 +69,8 @@ class `hr_command_result`: `name`, `argv`, `status`, `exit` (the exit
 code, or `NA`), `seconds`, `degradation` (`NA` unless timed out),
 `counts` (for `"testthat"`: `fail`, `warn`, `skip` and `pass`, else
 `NULL`), `failures`, `stdout` and `stderr`, each cut to its last 64 KB,
-`fingerprint` and `stderr_hash` (see "Result").
+`stdout_cut` and `stderr_cut` (whether it was), `fingerprint` and
+`stderr_hash` (see "Result").
 
 ## Details
 
@@ -113,6 +114,9 @@ A program stopped at `timeout` seconds is `"timeout"`, with the
 degradation `"command_timeout"`, and a program that cannot be found is
 `"error"`. No warning from
 [`system2()`](https://rdrr.io/r/base/system2.html) reaches the caller.
+Ctrl+C while the program runs is an interrupt of the call, as it is
+anywhere else in R, and not a result of the program (on Windows it can
+still read as one).
 
 With `held = FALSE` the step returns its input, a list, with the result
 in `$check`, so the next step can read it (a revise step, say). With
@@ -253,25 +257,26 @@ and the program can read the file. `command_temp_home = TRUE` points
 configuration or logins, such as `~/.pgpass`, finds nothing, but it can
 still read the files under your real home by their full path.
 
-An element of `argv` that equals the value of a variable hidden as a
-credential is replaced with `<masked>` in the result's `argv`, and the
-trace hashes it that way, whatever `mask_secrets` says. The program gets
-the value as written. A credential inside a longer argument, such as
+An element of `argv` that equals the value of a credential variable is
+replaced with `<masked>` in the result's `argv`, and the trace hashes it
+that way, whatever `mask_secrets` says. The program gets the value as
+written. A credential inside a longer argument, such as
 `--token=<value>`, is not replaced.
 
 With `hr_options(mask_secrets = TRUE)` the `stdout`, `stderr` and
 `failures` kept in the result have key-shaped strings replaced with
 `<masked>`, and the step records how many it replaced in stdout and
-stderr in the trace as `masked`. The values of the variables hidden as
-credentials are masked as well, and each line of 8 characters or more of
-a value that spans lines, such as a PEM key; a variable hidden only
-because `command_env_keep` does not keep it, such as `HOME`, is not. The
-hashes of the output, and the fingerprint, are taken before masking.
-Masking matches the exact text of a value or a key shape: a key the
-program prints changed, such as base64 encoded, URL encoded or split
-across lines, is not masked. The masked output is what the step passes
-on in `$check`, so a later step that builds a prompt from it sends the
-masked text.
+stderr in the trace as `masked`. The values of the credential variables
+are masked as well, those `command_env_keep` shows to the program
+included, and each line of 8 characters or more of a value that spans
+lines, such as a PEM key; a variable hidden only because
+`command_env_keep` does not keep it, such as `HOME`, is not. The hashes
+of the output, and the fingerprint, are taken before masking. Masking
+matches the exact text of a value or a key shape: a key the program
+prints changed, such as base64 encoded, URL encoded or split across
+lines, is not masked. The masked output is what the step passes on in
+`$check`, so a later step that builds a prompt from it sends the masked
+text.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists the shapes masked. Neither setting confines the program: it still
 runs with your permissions and can read your files. Hiding and masking

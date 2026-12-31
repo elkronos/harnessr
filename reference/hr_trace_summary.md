@@ -59,13 +59,13 @@ provider served from its cache is `tokens_cached_in / tokens_in`; the
 trace's print shows it when it is above 0.
 
 `elapsed_s` is the time from the run's start (`trace$started`) to the
-end of its last step: a request's `ended_utc`, or the `at` time of a
-local step. `at` is local time with no offset, so it is placed using the
+end of its last step, its `ended_utc`. A local step saved by an earlier
+version has only `at`, local time with no offset, placed using the
 offset the trace's requests show (their `at` beside their `ended_utc`),
 or the `utc_offset` the trace recorded when it holds no request. It is
 read from the steps, so a summary taken an hour after the run, or of a
 trace saved with [`saveRDS()`](https://rdrr.io/r/base/readRDS.html) and
-read back in another time zone, gives the same figure. A trace with
+read back in another time zone, gives the same figure. A trace with such
 local steps, no request and no `utc_offset` (one made by harnessr 0.7.0)
 cannot place them: its `elapsed_s` is then `request_s + local_s`. A
 trace with no steps gives 0.
@@ -99,13 +99,13 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough", client = c
 #> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).
 hr_trace_summary(ans$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261230083408.190_ce7f18     1      0     4       607         10      0
+#> 1 run_20261231025418.871_ccd3cf     1      0     4       607         10      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
-#> 1      0.03           0            0                0                0
+#> 1      0.02           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.03        0.0349           0
+#> 1               1         0       0       0.02         0.059           0
 #>   overhead_share
-#> 1         0.9651
+#> 1          0.941
 
 # What the run cost, each request priced at its own model (nothing, for a
 # mock), and what its model calls would cost at another model's prices.

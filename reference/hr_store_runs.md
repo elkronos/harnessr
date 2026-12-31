@@ -114,7 +114,7 @@ record; zero rows with the same columns when there are none.
 - `calls`, `cached`, `tokens_in`, `tokens_out`, `embed_tokens`,
   `errors`, `n_steps`, `masked`:
 
-  integer.
+  integer. A column of tokens with a total past 2,147,483,647 is double.
 
 - `budget_stop`, `mask`, `replayable`:
 

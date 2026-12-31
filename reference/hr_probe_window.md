@@ -41,7 +41,9 @@ print(x, ...)
 - lengths:
 
   Prompt lengths in tokens; by default 8k, 16k, 32k, 64k and 128k, those
-  that fit the model's window with room for the reply.
+  that fit the model's window with room for the reply. Lengths you give
+  that do not fit are left out with a warning of class
+  `hr_probe_lengths_skipped` that names them.
 
 - depths:
 
@@ -77,14 +79,14 @@ provider's count or `NA` when it reported none, and `ok`),
 `estimate_usd`, `spent_usd`, `stopped_at` (the first length that fell
 short, or `NA`), `stop_reason` (`"recall"` when a length fell short,
 `"budget"` when the spending limit refused a request, `"limit"` when
-another limit of the governor did, `"complete"` when every length ran),
-`refused_at` (the length at which a limit refused a request, or `NA`),
-`refused_by` (the limit that refused it, as the governor names it:
-`"cost"` for the spending limit, or `"model"`, `"tokens"`, `"output"`,
-`"calls"`; `NA` when no request was refused), `refusal` (the governor's
-message for that request, or `NA`) and `registered_as` (the id of the
-registry entry the effective window was stored in, or `NA` when it was
-not stored).
+another limit of the governor did, `"complete"` when every length that
+fits the model's window ran), `refused_at` (the length at which a limit
+refused a request, or `NA`), `refused_by` (the limit that refused it, as
+the governor names it: `"cost"` for the spending limit, or `"model"`,
+`"tokens"`, `"output"`, `"calls"`; `NA` when no request was refused),
+`refusal` (the governor's message for that request, or `NA`) and
+`registered_as` (the id of the registry entry the effective window was
+stored in, or `NA` when it was not stored).
 
 ## Details
 

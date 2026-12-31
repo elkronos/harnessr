@@ -113,6 +113,136 @@
 <li>
 <code>hr_experiment(workers = 2)</code> or more keeps <code>hr_options(offline_only = TRUE)</code> on in its worker sessions, whatever <code>worker_setup</code> does. The workers started with it off, so a runner could reach a real model from a session set to refuse that. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> runs its experiments the same way.</li>
 <li>Those workers also start with this session’s spending limits where they are stricter than the defaults: <code>max_cost_usd</code>, <code>max_calls</code>, <code>max_tokens_total</code>, <code>max_output_tokens</code>, <code>allowed_models</code> and <code>allow_unpriced = FALSE</code>. A limit of 1 US dollar was the default 5 in a worker. <code>worker_setup</code> may still set others. A limit raised or removed in this session is not sent.</li>
+<li>Columns of class <code>integer64</code> are read as their values in more places: <code><a href="../reference/hr_scores.html">hr_scores()</a></code>, <code><a href="../reference/hr_signal.html">hr_signal()</a></code>, <code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>, <code><a href="../reference/hr_prop_ci.html">hr_prop_ci()</a></code>, <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>, <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code>, <code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code>, <code><a href="../reference/hr_rubric.html">hr_rubric()</a></code>, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>, <code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>, <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code>, the text baselines and experiment reports. In the document layer: <code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code>, <code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>, <code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code>, <code><a href="../reference/gr_reference.html">gr_reference()</a></code>, <code><a href="../reference/gr_reference_consensus.html">gr_reference_consensus()</a></code>, <code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code>, <code><a href="../reference/gr_search_recall.html">gr_search_recall()</a></code>, <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code>, <code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code>, <code><a href="../reference/gr_claims.html">gr_claims()</a></code>, <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, <code><a href="../reference/gr_qa_reference.html">gr_qa_reference()</a></code>, <code><a href="../reference/gr_resolve.html">gr_resolve()</a></code>, <code><a href="../reference/gr_seg_pk.html">gr_seg_pk()</a></code> and <code><a href="../reference/gr_seg_pk.html">gr_seg_windowdiff()</a></code>. Some gave wrong numbers with no message.</li>
+<li>Two arms or steps whose settings hold different functions made by one function have different hashes, so an experiment no longer mixes them. An arm or step that reads a setting from an environment by name (<code>s$prompt</code>) has a new hash when that setting changes. An arm given as a plain list that holds a function made by another function has the same hash in every session, so its experiment can go on after a restart. Hashes of arms with such settings change once: a folder started with one is refused as changed.</li>
+<li>
+<code>hr_experiment(workers = )</code> sends every run to a worker, also one that goes alone, so <code>worker_setup</code> applies to all. Workers of <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> and <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> get the workspace functions and values that the runner, arms, tasks and <code>worker_setup</code> name, and look for packages in the session’s library paths.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> no longer writes a key or a header value from the runner’s details to <code>experiment.json</code>. Values an earlier version wrote are replaced at the next call.</li>
+<li>A run of <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> whose worker died without saying what it spent has an unknown cost, not 0. It counts as <code>run_usd</code> against <code>max_usd</code>, with a warning.</li>
+<li>The detectable difference in <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> counts only tasks that have a score, and takes unequal cluster sizes into account, as <code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> now does. It is larger for such designs, so fewer experiments are called equivalent. The report says that a changed setting never acted only when it could read the trace of every run of both arms.</li>
+<li>
+<code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code> gains <code>cluster</code>, <code>inclusion_prob</code> and <code>ceiling</code>. It stops before any request when the shared record was made with one of them and you do not give it.</li>
+<li>
+<code><a href="../reference/hr_judge.html">hr_judge()</a></code> gains <code>positive</code>, the grade that counts as positive. Its <code>config_hash</code> can then match any grading configuration, and a schema whose verdict has no <code>enum</code> works.</li>
+<li>
+<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> scores an item with a blank label <code>NA</code>, as <code><a href="../reference/hr_reference.html">hr_reference()</a></code> documents, instead of stopping the benchmark.</li>
+<li>
+<code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code>, <code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code> and the other scorers that read text accept a single number, factor or logical in an output, as they do in a label. A correct numeric answer was a <code>"parse_failure"</code>.</li>
+<li>With <code>hr_options(secret_guard = TRUE)</code>, a judge request that carries a credential fails its own run (outcome <code>"judge_failed"</code>, one warning of class <code>hr_judge_secret_outbound</code>) and no longer ends <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>. <code><a href="../reference/ag_task_set_review.html">ag_task_set_review()</a></code> records it in <code>review_error</code> and keeps the other reviews.</li>
+<li>
+<code>hr_judge_validate(cluster = )</code> gives no interval for a statistic that is the same in every resample of clusters, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> and <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> say so. A judge with no errors showed [1.000, 1.000]. <code><a href="../reference/hr_report.html">hr_report()</a></code> gives pass^k a Korn-Graubard interval, with a note, for an arm with the same value in every cluster.</li>
+<li>
+<code><a href="../reference/hr_reference.html">hr_reference()</a></code> and <code><a href="../reference/hr_reference.html">hr_reference_add()</a></code> match the rows of <code>coders</code> to the items by row name, and refuse row names that are not the item ids.</li>
+<li>The help of <code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code> and the judges vignette say to keep only the reportable rows before calling <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>. With the development rows left in, the estimate was biased.</li>
+<li>
+<code><a href="../reference/hr_scores.html">hr_scores()</a></code> turns a time difference in <code>seconds</code> into seconds, where it took minutes or hours as seconds. A table it returns keeps its scale after <code><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset()</a></code> or a selection of columns, so <code><a href="../reference/hr_scores_agreement.html">hr_scores_agreement()</a></code> no longer falls back to the nominal level.</li>
+<li>
+<code><a href="../reference/hr_scores_judge_labels.html">hr_scores_judge_labels()</a></code> refuses a consensus built from another score column, or from only some of the rows of <code>scores</code>.</li>
+<li>
+<code><a href="../reference/hr_assign_splits.html">hr_assign_splits()</a></code> accepts dates and date-times as item ids and clusters.</li>
+<li>
+<code><a href="../reference/hr_signal.html">hr_signal()</a></code> and <code><a href="../reference/hr_reference.html">hr_reference()</a></code> record a whole number used as an item id, cluster or stratum in plain digits, not as <code>"1e+05"</code>. A reference with such a cluster or stratum gets a new hash. <code><a href="../reference/hr_signal.html">hr_signals()</a></code> reads a saved trace that holds an infinite value.</li>
+<li>
+<code>hr_design_study(base = )</code> keeps a registered profile applied to <code>base</code> in both arms, and stops before the paid request when that profile has changed or is gone. <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> accepts such a base.</li>
+<li>
+<code>hr_gate(arms = )</code> compares the proposed change with the value the arm holds. A value such as <code>1e5</code> or <code>"window"</code> is accepted; a nearly equal number, or a map with the same values under other names, is refused.</li>
+<li>
+<code><a href="../reference/hr_config_diff.html">hr_config_diff()</a></code> and a printed configuration show a map setting as <code>name=value</code>, and write out all digits when two different values would print alike.</li>
+<li>
+<code><a href="../reference/hr_contrast.html">hr_register_contrasts()</a></code> names the power the design MDD was computed at when it refuses a margin, instead of always saying 80%.</li>
+<li>
+<code><a href="../reference/hr_reference.html">hr_reference()</a></code> accepts one cluster, split or inclusion probability for all items when the value carries a name.</li>
+<li>Printing an <code><a href="../reference/hr_report.html">hr_report()</a></code> shows each pair’s own simultaneous interval when arm names hold spaces.</li>
+<li>
+<code><a href="../reference/as_json.html">as_json()</a></code> writes an infinite cost per correct or solved item as the string <code>"Inf"</code> in every table that holds one (<code><a href="../reference/hr_report.html">hr_report()</a></code>, <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> and <code><a href="../reference/gr_compare.html">gr_compare()</a></code>), so it no longer reads as a cost that is not known, which stays <code>null</code>.</li>
+<li>
+<code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> refuses a seed that <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> cannot take before it locks the reference, and the baselines, <code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>, <code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code> and <code><a href="../reference/hr_experiment_pilot.html">hr_experiment_pilot()</a></code> (<code>task_seed</code>) refuse one with class <code>gr_bad_setting</code>.</li>
+<li>
+<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> with <code>base</code> checks <code>search_tasks</code> and every listed setting value before it asks the model, and a margin wider than the sign-off rule allows, or a missing hypothesis, gives a design that is not runnable instead of an error.</li>
+<li>
+<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code> refuses a setting given twice, before it sends the request, a design whose arm gives one twice, and two arms that hold the same settings in another order.</li>
+<li>The warning about runs stopped by a benchmark’s limits says when they are not counted because the judge failed admission.</li>
+<li>Printing some rows of a benchmark says that the cost is of the whole benchmark, and counts the runs from the rows shown.</li>
+<li>Printing some rows of an <code><a href="../reference/hr_scores_consensus.html">hr_scores_consensus()</a></code> table counts the conflicts in those rows and says that the disagreements are of the full table.</li>
+<li>
+<code><a href="../reference/hr_scores_agreement.html">hr_scores_agreement()</a></code> computes interval and ratio agreement for scores on a whole-number scale such as <code>1:5</code>, or a rubric whose levels are numbers.</li>
+<li>
+<code><a href="../reference/hr_scores_read.html">hr_scores_read()</a></code> reads a UTF-8 file with accented letters in a C locale.</li>
+<li>
+<code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> accepts settings that agree to 7 significant digits: the arms whose names would be the same get more digits, and <code><a href="../reference/hr_sweep_check.html">hr_sweep_check()</a></code> shows such values apart.</li>
+<li>
+<code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> gives an arm a time difference with its unit, and the arm’s name, its <code>param.</code> column and its print show it (“5 mins”, not 5). A swept date or time is readable text in that column, a time with its time zone, where it was a bare number, and a column that holds both single numbers and vectors is written to 15 significant digits.</li>
+<li>
+<code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> keeps two rows that differ only in the unit of a time difference or the time zone of a date-time, where it dropped the second as a repeat, and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> no longer warns that such arms have the same configuration.</li>
+<li>
+<code><a href="../reference/hr_arm.html">hr_arm()</a></code> and <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> give arms that differ only in text row names, dimnames, the declared time zone of a <code>POSIXct</code> or another attribute of a setting different hashes. An arm, task or flow step with such a value gets a new hash once. What a data.table or a Matrix object stores when it is only used does not count.</li>
+<li>
+<code><a href="../reference/hr_arm.html">hr_arm()</a></code> accepts a list with dimensions among its <code>params</code>.</li>
+<li>
+<code><a href="../reference/hr_hash.html">hr_hash()</a></code> counts the dimensions of a list.</li>
+<li>
+<code><a href="../reference/hr_hash.html">hr_hash()</a></code> gives a date-time without a time zone of its own, in an arm or a task too, the same hash in every session, so an experiment can go on in another time zone. Hashes of date-times made outside UTC change once. The zone of a <code>POSIXlt</code> is never part of the hash of an arm or a task, since R writes the session’s zone into one made without a zone.</li>
+<li>
+<code><a href="../reference/hr_hash.html">hr_hash()</a></code> and <code><a href="../reference/hr_arm.html">hr_arm()</a></code> tell apart functions whose constants differ past 15 digits, and <code><a href="../reference/hr_hash.html">hr_hash()</a></code> tells <code>f(x)</code> from <code>f("x")</code>. A call, a formula or an expression has one hash whatever its place in a file, <code>options(keep.source)</code> and the locale. Hashes of calls, formulas and such functions change; other functions keep theirs.</li>
+<li>
+<code><a href="../reference/hr_tfidf.html">hr_tfidf()</a></code> and the baselines read a Latin, Greek or Cyrillic word as one term however its accents are stored and in whatever order, and keep the vowel signs of scripts such as Hindi in their word.</li>
+<li>
+<code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code>, <code><a href="../reference/hr_flow_patterns.html">hr_flow_vote()</a></code>, <code><a href="../reference/hr_flow_patterns.html">hr_flow_route()</a></code>, <code>keep_status</code> in <code><a href="../reference/hr_scores.html">hr_scores()</a></code> and the scoring of answers ignore the case of accented and non-Latin letters in a C locale too.</li>
+<li>Seeded results are the same in every locale: the intervals of <code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code>, <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code>, <code><a href="../reference/hr_ht_estimate.html">hr_ht_estimate()</a></code>, <code><a href="../reference/hr_report.html">hr_report()</a></code> and <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>, the row order of an agreement table and of <code><a href="../reference/hr_experiment_bench.html">hr_experiment_bench()</a></code>, and the folds, classes and accuracy of <code><a href="../reference/hr_baseline_classifier.html">hr_baseline_classifier()</a></code>. For a given seed they can change once in locales other than C.</li>
+<li>
+<code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code> notes budget stops and errors in the frozen runs, as it did for the live ones.</li>
+<li>
+<code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> tests a comparator named twice once, so the repeat no longer makes the test stricter.</li>
+<li>An <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code> whose registration has no contrast for the candidate prints the candidate’s name and says that none matched; the result has a new element <code>candidate</code>.</li>
+<li>
+<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> counts a rerun named twice in <code>reruns</code> once.</li>
+<li>
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> leaves every arm that repeats the reference out of the family of comparisons, marks each as a rerun and names the further ones in a note.</li>
+<li>The <code>p_disc</code> column of <code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code> is 0 when no pair of runs differs; the detectable difference is unchanged.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> refuses a registered contrast given again with another <code>confirmatory</code> or <code>cost_test</code>, as it did for another margin.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> writes the finished runs of a batch before it starts new workers in place of one that died, so a failed restart no longer loses them.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> no longer reads a worker’s record before it is fully written, which could record a finished run as failed.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> and <code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> refuse arm names or task ids that differ only in case, which share a run folder on macOS and Windows; an experiment that already has both warns (class <code>hr_experiment_case</code>).</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> reads a cost given as text the same way whether or not the run’s <code>correct</code> is valid, and takes more than one cost as unknown.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> leaves out a value the runner returned without a name and warns (class <code>hr_experiment_unnamed</code>), where it added a column of <code>NA</code>.</li>
+<li>
+<code><a href="../reference/hr_experiment_bench.html">hr_experiment_bench()</a></code> stops when <code>arms</code> names an arm the results do not have.</li>
+<li>
+<code>run_usd</code> of <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>, <code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code> and <code><a href="../reference/hr_experiment_pilot.html">hr_experiment_pilot()</a></code> may be given for each task, as a vector named by task id.</li>
+<li>
+<code><a href="../reference/hr_experiment_metrics.html">hr_experiment_metrics()</a></code> refuses a <code>by</code> column that the table computes itself, such as <code>usd</code> or <code>runs</code>, where it replaced the group’s value.</li>
+<li>
+<code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> passes a judge whose kappa is below the human kappa by exactly the margin, whatever the rounding.</li>
+<li>
+<code><a href="../reference/hr_judge.html">hr_judge()</a></code> refuses a candidate named ‘tie’ in mode “pairwise”, since it could not be told from a tie.</li>
+<li>
+<code><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code> reports a label table with no positive label in <code>note</code> where it stopped with an error; the error from <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> and <code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code> now also has class <code>hr_judge_too_few_labels</code>.</li>
+<li>A two-order judge without swap results is no longer described as asked in one order.</li>
+<li>
+<code><a href="../reference/hr_judge.html">hr_judge()</a></code> puts <code>&gt;</code> before a line of an answer that starts like a section of the judge’s prompt, so an answer cannot pass for the reference or another candidate.</li>
+<li>
+<code><a href="../reference/hr_signal_policy.html">hr_apply_signal()</a></code> no longer acts on a value outside 0 to 1 when the calibration used <code>method = "none"</code>; the value takes the policy’s <code>on_fail</code> route.</li>
+<li>
+<code><a href="../reference/hr_gate.html">hr_gate()</a></code> matches seeds and task ids whether they are held as integers or doubles, so a seed of 100000 no longer makes every run count as not started.</li>
+<li>
+<code><a href="../reference/hr_gate.html">hr_gate()</a></code> holds the spend of every arm of the experiment against the proposal’s <code>max_usd</code>, gives the whole spend as <code>spent_usd_all</code> when there are other arms, and sets <code>budget_checked</code> to <code>FALSE</code> when a run of any arm does not say what it cost.</li>
+<li>
+<code>hr_gate(capped = "wrong")</code> sets <code>coverage_checked</code> to <code>FALSE</code> when a run a cap stopped had no score.</li>
+<li>
+<code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code> refuses <code>strata</code> that give one item two different strata.</li>
+<li>
+<code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code> and <code><a href="../reference/hr_calibration_valid.html">hr_calibration_valid()</a></code> refuse a <code>key</code> that gives a field twice. The first was used before.</li>
+<li>Counts above 2147483647 are held at that number, where they became <code>NA</code> or stopped with an unclear error, in <code><a href="../reference/hr_judge_config.html">hr_judge_config()</a></code> (<code>orders</code>), <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> (<code>n_pos_min</code>, <code>n_neg_min</code>), <code><a href="../reference/hr_mdd.html">hr_mdd()</a></code> and <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> (<code>n_contrasts</code>), <code><a href="../reference/hr_report.html">hr_report()</a></code> and <code><a href="../reference/gr_seg_recall.html">gr_seg_recall()</a></code> (<code>k</code>), <code><a href="../reference/hr_calibrate_signal.html">hr_calibrate_signal()</a></code> (<code>min_errors</code>, <code>isotonic_min_items</code>, <code>min_clusters</code>), <code><a href="../reference/hr_monitor.html">hr_monitor()</a></code>, <code><a href="../reference/hr_tfidf.html">hr_tfidf()</a></code> and <code><a href="../reference/hr_baseline_classifier.html">hr_baseline_classifier()</a></code>. <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> refuses such a number of <code>runs</code>, and <code><a href="../reference/hr_baseline_ranker.html">hr_baseline_ranker()</a></code> names the counts when <code>seed_n</code> is that large.</li>
+<li>Printing a rubric, and the scores and judge records that show its text, writes every character that a terminal may leave out as a visible escape code: invisible characters, line separators, marks that reorder text, variation selectors and blank letters. Emoji that hold U+FE0F or U+200D show those codes too.</li>
+<li>
+<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> records a hash of the <code>extra_body</code> of a client in the runner’s details, and refuses a restart in which it changed, as it does for another model or host.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="screening-and-records-0-9-0-9001">Screening and records<a class="anchor" aria-label="anchor" href="#screening-and-records-0-9-0-9001"></a></h3>
@@ -142,6 +272,71 @@
 <li>
 <code><a href="../reference/gr_protocol_save.html">gr_protocol_read()</a></code> refuses a key it does not know, naming it and the keys it reads. A file with “exclusion” for “exclude” was read without its exclusion criteria and without a word. A file with “includes” or “excludes”, which worked by accident, has to be corrected, and notes under a key of their own removed.</li>
 <li>Sheets for people, from <code><a href="../reference/gr_reference.html">gr_reference()</a></code> and <code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>, put an apostrophe before text a spreadsheet would run as a formula, such as a title that begins with “=”. Reading the sheet takes it off.</li>
+<li>
+<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>, <code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code> and <code><a href="../reference/gr_reference.html">gr_reference()</a></code> stop instead of writing over a sheet that a person has begun to fill in. <code>overwrite = TRUE</code> replaces it.</li>
+<li>
+<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code> refuses an extraction field whose name starts with <code>model_</code>, which <code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> would skip. <code>gr_read_labels(items = )</code> joins an item column called <code>reviewer</code> as <code>model_reviewer</code>, so it is not taken for the person who filled in the sheet.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> finds duplicates and files for titles that carry HTML markup or entities, and treats “&amp;”, “and” and a dropped “&amp;” in a title as the same. <code><a href="../reference/gr_search_recall.html">gr_search_recall()</a></code> finds known papers among such titles.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> gives the same duplicates whatever the order of the exports. A record without a DOI is merged with one that has a DOI only when neither could as well be another work of that title.</li>
+<li>A BibTeX field that uses an <code>@string</code> macro is imported as the macro’s text, not its name. LaTeX formatting such as <code>\emph{...}</code> is taken out of fields, “and others” becomes “et al.”, and text such as <code>@mention{user}</code> inside a field is no longer a record of its own.</li>
+<li>
+<code><a href="../reference/gr_search_recall.html">gr_search_recall()</a></code> gives in <code>$seeds$record_id</code> the matched record’s own id when the records are a subset, and counts a seed and its copy once when the other rows of <code>duplicate_of</code> are blank, as in a table read back from a CSV file.</li>
+<li>
+<code><a href="../reference/gr_claims.html">gr_claims()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> keep the studies of an extraction table whose <code>duplicate_of</code> is blank. With <code>include_unclear = TRUE</code> they admit rows whose extraction was incomplete.</li>
+<li>
+<code><a href="../reference/gr_search.html">gr_search()</a></code> matches named <code>dates</code> to the databases by name, and refuses names that are not the databases’.</li>
+<li>
+<code><a href="../reference/gr_screen.html">gr_screen()</a></code> with <code>concurrent</code> above 1 counts what a failed or waiting segmentation cost against <code>max_total_usd</code>, <code>max_total_calls</code> and the run’s governor. With <code>on_error = "stop"</code> it saves the answers already received for the group before it raises the error.</li>
+<li>A <code>store</code> reads a document again when the tokenizer registered under the same name with <code><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer()</a></code> has changed.</li>
+<li>
+<code><a href="../reference/gr_extract.html">gr_extract()</a></code> reads “Not reported.” and “N/A.” with a full stop as not reported. An author field such as “Not stated.” names no author, so a review no longer cites “(stated., 2019)”.</li>
+<li>
+<code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> counts a cell that says “not stated”, “N/A” or the like as missing, and <code><a href="../reference/gr_claims.html">gr_claims()</a></code> no longer takes one as a moderator that explains a disagreement, unless the schema declares that category. <code><a href="../reference/gr_claims.html">gr_claims()</a></code> keeps the declared categories in <code>$categories</code>.</li>
+<li>
+<code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code> compares factor columns as their text, and a declared value such as “not applicable” as a value and not as a missing one.</li>
+<li>
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> with a <code>store</code> restores the result of a file whose name is not ASCII when the session’s locale differs from the one that wrote it, such as a scheduled run in a C locale, and of a run with two registered models. It read and paid for the document again. A store written with two such models in a locale that sorts their ids differently is read again once.</li>
+<li>
+<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> with a <code>store</code> reads an edited file again when its path is 1000 bytes or longer, and such a file is labelled by its name.</li>
+<li>In <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>’s summary a duplicate that made no request has <code>NA</code> in <code>priced</code>, <code>as_of</code> and <code>certain</code>.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> of an extraction counts a document that contradicted itself once when the corpus holds a copy of it.</li>
+<li>A document stored by <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> with a custom module is read again when the module’s code changed only past the 15th digit of a number.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> reads an export file named twice once, and still matches a document whose path is given twice in <code>files</code>.</li>
+<li>
+<code><a href="../reference/gr_records.html">gr_records()</a></code> finds the file of a record whose link writes the file name with percent escapes, such as <code>My%20Paper.pdf</code>.</li>
+<li>Matching records to files again no longer lists a file that a record keeps among <code>unmatched_files</code>.</li>
+<li>
+<code><a href="../reference/gr_search.html">gr_search()</a></code> keeps the names given to <code>limits</code> and <code>other</code>, as “name: value”.</li>
+<li>BibTeX authors joined by AND in capitals are read as separate authors.</li>
+<li>In a BibTeX record, page dashes and wrapped lines are read as hyphens and spaces, and a tie (“~”) as a space after any character. An address such as <a href="http://x.org/a~b" class="external-link uri">http://x.org/a~b</a> and an approximate number such as ~50 keep theirs.</li>
+<li>
+<code><a href="../reference/gr_search_recall.html">gr_search_recall()</a></code> fills a seed’s blank fields, such as its DOI, from its copies before it looks for the paper.</li>
+<li>Reviewer names such as T, F or 01 stay as written when a reference sheet is read from a CSV file.</li>
+<li>
+<code><a href="../reference/gr_reference.html">gr_reference()</a></code> with several reviewers names the columns the sheet has in its message.</li>
+<li>The <code>decided</code> attribute of <code><a href="../reference/gr_reference_consensus.html">gr_reference_consensus()</a></code> counts only the documents the reviewers disagreed on.</li>
+<li>
+<code><a href="../reference/gr_screen.html">gr_screen()</a></code> recognises a criterion quoted with the full stop after the closing quotation mark.</li>
+<li>
+<code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code> refuses the reviewer id ‘assignment’, whose sheet was overwritten by the assignment file.</li>
+<li>
+<code><a href="../reference/gr_read_label_studio.html">gr_read_label_studio()</a></code> keeps task, annotation and user ids above 2^53 apart; they were rounded, so two tasks could become one.</li>
+<li>
+<code><a href="../reference/gr_labels_scores.html">gr_labels_scores()</a></code> finds the one field of an extraction sheet that was read with <code>items</code>, without <code>decision</code>; <code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> records an extraction sheet’s fields in a <code>fields</code> attribute.</li>
+<li>
+<code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> counts items, not rows, when it says whether there are enough labels to validate a judge, and gives the counts by item when several reviewers labelled the same items.</li>
+<li>
+<code><a href="../reference/gr_protocol.html">gr_protocol()</a></code> keeps an outline section whose description is blank, with the heading as its description.</li>
+<li>
+<code><a href="../reference/gr_protocol_save.html">gr_protocol_read()</a></code> accepts a field written as a plain string, and refuses a field, search or database of the wrong kind with class <code>gr_bad_protocol</code>.</li>
+<li>
+<code><a href="../reference/gr_outline.html">gr_outline()</a></code> tidies its <code>closing</code> heading as it does the model’s, so a closing heading with outer spaces or leading # marks no longer appears twice.</li>
+<li>
+<code><a href="../reference/gr_clean.html">gr_clean()</a></code>, <code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code>, <code><a href="../reference/gr_screen.html">gr_screen()</a></code>, <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, <code><a href="../reference/gr_claims.html">gr_claims()</a></code>, <code><a href="../reference/gr_gaps.html">gr_gaps()</a></code>, <code><a href="../reference/gr_reading_set.html">gr_reading_set()</a></code>, <code>figure_bands</code>, the settings passed to a recipe (as in <code><a href="../reference/answer_document.html">answer_document()</a></code> and <code><a href="../reference/gr_arm.html">gr_arm()</a></code>) and a recipe given as a list refuse an option, level, role, setting or field given twice. The first was used and the second ignored.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="requests-replies-and-cost-0-9-0-9001">Requests, replies and cost<a class="anchor" aria-label="anchor" href="#requests-replies-and-cost-0-9-0-9001"></a></h3>
@@ -155,33 +350,355 @@
 <li><p>Removing the sandbox of <code><a href="../reference/ag_run.html">ag_run()</a></code> no longer changes the rights on files outside it. A link the run had made, or the repository held, to a folder or a file of the user’s left that folder or file open to every account of the machine (mode 777).</p></li>
 <li><p>A parallel batch stopped by Ctrl+C no longer leaves its temporary folder behind when another Ctrl+C, or a worker’s last note, comes while it cleans up.</p></li>
 <li><p>The guides say which version of <code>future</code> parallel requests need: 1.40.0 or later. With an older one, Ctrl+C in a parallel batch can be taken for the failure of one request, and the run goes on.</p></li>
+<li><p>On R 4.5 and later a command, a git call or a sandbox works again in a C locale when a file name or an argument has a letter that is not ASCII. That R refuses such a command.</p></li>
+<li><p>On Windows in a C locale, files whose names are not ASCII are listed, written, unpacked and given to commands under their own names. R garbled or refused such a name there.</p></li>
+<li><p>A link in a knowledge folder that leads to a file of the same folder is read on Windows.</p></li>
+<li><p><code><a href="../reference/gr_search.html">gr_search()</a></code> stores <code>dates</code> without names on R before 4.3 too.</p></li>
+<li><p>Text that is not ASCII is kept in a C locale. Names of files in a coding agent’s tools, protected paths, run records, notes, commits, patches, task sets, experiment results and replies were written with codes such as <code>&lt;c3&gt;</code>, and the check for secrets could miss a credential. Rubrics, the terms of <code><a href="../reference/hr_tfidf.html">hr_tfidf()</a></code> and the hashed ids of <code><a href="../reference/gr_read_label_studio.html">gr_read_label_studio()</a></code> are the same as in a UTF-8 locale, and an experiment whose settings hold such text can go on.</p></li>
+<li><p>A flow, an agent step, a team, a design, a task review, a reading run or a share of a swarm whose dollar limit is at or below the session’s <code>reserve_usd</code> now runs. It stopped with a reserve error. The reserve is held back once, from the run’s own limit, and a run that has spent into it ends on its budget.</p></li>
+<li><p>What an agent step, a team, a designed workflow, a judge or a document stage had sent in a parallel worker is counted even when the worker’s process dies first. For a step with a trace of its own, <code>ctx$add_trace(trace, later = TRUE)</code> tells the run of it before its first request.</p></li>
+<li><p><code>ctx$left()$governor</code> holds what is left of the session’s limits when the run’s trace has no governor. It gave each step the full limits.</p></li>
+<li><p><code>hr_flow(save_dir = )</code> keeps the result of each step that finished when the process of a step beside it dies. It knows an identical item again in another locale or version of R, or read from a file. A step runs again, and a person is asked again, when the <code>input</code> setting or the form of its input changed. With workers, <code>max_usd</code> counts a step that was run again after its share refused it. Flows saved by an earlier development version start again once, with their spending counted.</p></li>
+<li><p>A step can settle a value for the whole run with <code>ctx$once(key, make)</code>, also when the run goes on from <code>save_dir</code>.</p></li>
+<li><p>Ctrl+C stops the run. While a command step or an agent’s command ran, or a team’s merged change was tested, it was taken for the command’s failure. A benchmark, an experiment, a calibration or a swarm recorded a wrong answer and went on to the next paid run.</p></li>
+<li><p>A command that exits with code 124 by itself is reported as failed with that code. Only one that reached its time limit is a timeout.</p></li>
+<li><p>A parallel batch with a client of <code>api = "messages"</code> has its key when it is set with <code>options(harnessr.api_key = )</code>, or in <code>ANTHROPIC_API_KEY</code> after the workers started. <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> sends the option to its workers too, and stops before its first run when the client has no key.</p></li>
+<li><p>An empty <code>api_key</code> given to <code><a href="../reference/hr_client.html">hr_client()</a></code> or <code><a href="../reference/hr_api_key.html">hr_api_key()</a></code> is no longer replaced by the environment’s key. The run stops with a <code>gr_auth_error</code>, unless the client has headers of its own.</p></li>
+<li><p><code>hr_options(secret_guard = TRUE)</code> also checks the JSON schema, its name and the extra body fields of a request, and the error names the part that holds the credential. The automated profiles turn this option on.</p></li>
+<li><p>A credential that <code>command_env_keep</code> shows to programs is still masked by <code>mask_secrets</code>, refused by <code>secret_guard</code> and found by <code><a href="../reference/hr_secrets_found.html">hr_secrets_found()</a></code>.</p></li>
+<li><p>A store made with <code>mask = TRUE</code> masks the name and tags of a run or benchmark too, and refuses a record whose name or tags hold a key-shaped string. <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> continues the snapshot with the same name and tags when a run is put again.</p></li>
+<li><p>A trace no longer stores the user name, password or query of <code>api_base</code> or of a client’s <code>base_url</code>, and <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> hides those of a web address in events and titles. Traces saved earlier are not changed.</p></li>
+<li><p><code><a href="../reference/hr_options.html">hr_options()</a></code>, <code><a href="../reference/hr_config.html">hr_config()</a></code>, <code><a href="../reference/hr_validate.html">hr_validate()</a></code> and <code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code> refuse a setting, or an entry of a map setting, given twice. The first value won without a word, limits included. <code><a href="../reference/hr_validate.html">hr_validate()</a></code> leaves an optional number with a bound and no default as <code>NULL</code>.</p></li>
+<li><p><code>hr_options(offline_only = TRUE)</code> also stops a client’s own <code>embed</code> function, and <code><a href="../reference/hr_embed.html">hr_embed()</a></code> falls back to lexical vectors with a warning.</p></li>
+<li><p><code><a href="../reference/hr_embed.html">hr_embed()</a></code> sends texts to a client’s own <code>embed</code> function in groups of <code>batch_size</code> and keeps the vectors for the session, so the same texts are not paid for again.</p></li>
+<li><p>The check before a read starts counts embedding requests by the embedder the read or its recipe names, and those of a client’s own <code>embed</code> function. A <code>max_calls</code> too small for them refuses the read before anything is sent, and a recipe with <code>embedder = "lexical"</code> is not refused for them.</p></li>
+<li><p>An array in <code>extra_body</code> or in a call’s extra fields, such as <code>tools</code>, is added to the array the request already has. It was dropped without a message.</p></li>
+<li><p>A tool whose schema has <code>properties = list()</code>, or another empty schema, is sent with an empty object in place of an empty array.</p></li>
+<li><p>Under <code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code>, a parallel batch is raised, counted and logged as the same requests made in turn. Such runs may send another effort than before, so their cache and replay keys can change. <code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> and <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> list the raises made on traces folded into a run’s trace.</p></li>
+<li><p>The <code>"state_snapshot"</code> strategy keeps a person’s own message that opens with “State of the work so far:”. After <code><a href="../reference/hr_restart.html">hr_restart()</a></code>, the model is told when every item of the decisions ledger is dropped.</p></li>
+<li><p><code><a href="../reference/hr_context_replay.html">hr_context_replay()</a></code> and <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> leave out the requests that asked for ledger entries, and no longer count stubs, summaries and restart messages beside the turns they stand for.</p></li>
+<li><p>A conversation, a restart or a printed agent step no longer fails on bytes that are not UTF-8.</p></li>
+<li><p><code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> keeps the rules after a fenced code block that contains a <code>#</code> comment, and takes no line of such a block for a rule.</p></li>
+<li><p>In <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>, a conversation shows only its own requests and changes when several share a trace or a label, <code>text = "none"</code> withholds the owner’s name in its label, and a run is ok when a fallback recovered from its only errors.</p></li>
+<li><p><code><a href="../reference/hr_modules.html">hr_modules()</a></code> lists <code>code</code>, a hash of the code you registered and the values it reads, for agent tools, sandboxes, loops, verifiers and context strategies. It is <code>NA</code> for a built-in one.</p></li>
+<li><p><code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> and the hidden files of <code><a href="../reference/ag_task.html">ag_task()</a></code> refuse a path that leaves the repository by backslashes.</p></li>
+<li><p><code>R CMD build</code> leaves out every file that <code>.gitignore</code> names as a secret, such as <code>.env</code> and <code>*.pem</code>.</p></li>
+<li><p><code>hr_tool_loop(continue_cut = TRUE)</code> returns the whole of a continued reply when the model calls a tool before it goes on, including what it wrote beside every call on the way.</p></li>
+<li><p><code><a href="../reference/hr_tool_loop.html">hr_tool_loop()</a></code> returns the text of the model’s last reply when a cap or an error ends the loop, where it returned an empty string.</p></li>
+<li><p>A backend or mock handler that returns a successful <code>gr_result</code> with no text and no tool calls is reported as a failed call (“empty completion”), as one that returns an empty string already was.</p></li>
+<li><p><code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> puts the limits of a JSON schema that an ellmer type cannot carry (<code>minimum</code>, <code>maximum</code>, <code>pattern</code>, <code>minItems</code>, <code>maxItems</code>, an <code>enum</code> of numbers) into the field’s description, where they were dropped.</p></li>
+<li><p><code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> treats the fields of a schema with no <code>required</code> list as optional, where it made every one required.</p></li>
+<li><p><code><a href="../reference/hr_embed.html">hr_embed()</a></code> scales the vectors of a client’s own embed function to length 1, as its help says, so their cross-product is cosine similarity.</p></li>
+<li><p>A Responses API reply with an empty <code>output_text</code> is read from its <code>output</code>, where it was reported as having no text.</p></li>
+<li><p>A chat reply with an empty <code>refusal</code> field keeps its answer, where it was reported as a refusal.</p></li>
+<li><p>A JSON reply in a code fence is read whatever the case of the fence’s label, such as <code>JSON</code>.</p></li>
+<li><p>A tool call whose name or arguments you changed in an assistant message that carries thinking is sent as you changed it, without the thinking, where the original call was sent.</p></li>
+<li><p><code>hr_mock_client(mode = "at_cap")</code> keeps the tool calls and thinking of the handler’s reply.</p></li>
+<li><p><code><a href="../reference/hr_probe_window.html">hr_probe_window()</a></code> warns (class <code>hr_probe_lengths_skipped</code>) and names the lengths you gave that do not fit the model’s window, also those past the largest integer.</p></li>
+<li><p><code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> over an existing file, a sandbox write over a private one, and a test run’s changed or deleted private file that is put back no longer hold the text for a moment in a file other users can read.</p></li>
+<li><p>Saving a trace read back from a masked file keeps its count of masked strings, where the count became 0 or was left out.</p></li>
+<li><p><code>hr_set_tokenizer("tiktoken", fn)</code> works without Python’s tiktoken, and the counts of such a function are recorded as estimated.</p></li>
+<li><p>Counts written with a comma for thousands, as in <code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code>, <code><a href="../reference/gr_condensation_check.html">gr_condensation_check()</a></code> and a printed <code><a href="../reference/hr_probe_window.html">hr_probe_window()</a></code>, no longer give warnings in a session with <code>options(OutDec = ",")</code>.</p></li>
+<li><p><code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> gives the same detail text for a trace and its saved file, with whole numbers in full (100000, not 1e+05), whatever the session’s number options are.</p></li>
+<li><p>The pages of <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>, <code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> and <code><a href="../reference/ag_report.html">ag_report()</a></code> write costs and times with a decimal point whatever <code>options(OutDec)</code> is.</p></li>
+<li><p>The settings recorded by a review stage, a recipe’s trace and an agent run, the text of <code><a href="../reference/gr_methods_text.html">gr_methods_text()</a></code>, and the reasons and notes stored with claims, calibrations, screenings and refused requests are written the same whatever <code>options(OutDec)</code> and <code>options(scipen)</code> are, and settings to 15 significant digits.</p></li>
+<li><p>In a flow that waits for a person, a refusal about an earlier input is removed when the step asks again, so <code><a href="../reference/hr_flow_waiting.html">hr_flow_answer()</a></code> can change the new refusal.</p></li>
+<li><p><code><a href="../reference/hr_set.html">hr_set()</a></code> can change a step’s setting named <code>x</code>.</p></li>
+<li><p><code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> finds the files of a pattern when the repository’s path holds characters such as <code>[</code>.</p></li>
+<li><p><code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> reads the rules under headings such as “Rules:”, “Rules ##”, “<strong>Rules</strong>” and “2. Rules”, and no longer takes a horizontal rule such as <code>* * *</code> for a constraint.</p></li>
+<li><p><code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> refuses a file with a NUL byte, such as one saved as UTF-16, with an error of class <code>hr_bad_instructions</code> that names the file.</p></li>
+<li><p><code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> shortens or leaves out its notice when the pinned pieces leave too little room, so the result stays within the budget whenever the pinned pieces fit.</p></li>
+<li><p>The trace report no longer says another model answered when a “-latest” alias, or an alias the package knows, was answered by the version it names.</p></li>
+<li><p><code><a href="../reference/as_json.html">as_json()</a></code> takes the <code>na</code>, <code>null</code>, <code>auto_unbox</code> and <code>force</code> arguments of <code><a href="https://rdrr.io/pkg/jsonlite/man/fromJSON.html" class="external-link">jsonlite::toJSON()</a></code>, which used to stop with an error.</p></li>
+<li><p>Registering a module again through its kind’s own function, such as <code><a href="../reference/gr_register_reader.html">gr_register_reader()</a></code>, drops the card of the module it replaces, as <code><a href="../reference/hr_register.html">hr_register()</a></code> does.</p></li>
+<li><p>A trace records an option that was set to <code>NULL</code>, such as <code>price_max_age_days</code>, as changed from its default.</p></li>
+<li><p><code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> of an <code><a href="../reference/hr_schema.html">hr_schema()</a></code> shows the default an enum was given instead of always its first choice.</p></li>
+<li><p><code><a href="../reference/hr_watch.html">hr_watch()</a></code> starts its first event on a new line of <code>progress.jsonl</code> when a crash had cut off the last one.</p></li>
+<li><p><code><a href="../reference/hr_watch.html">hr_watch()</a></code> no longer reports <code>ok = FALSE</code> for a run left with <code><a href="https://rdrr.io/r/base/function.html" class="external-link">return()</a></code>: the <code>run_end</code> event then has no <code>ok</code>, and its note says the run was left before its end.</p></li>
+<li><p>When one <code><a href="../reference/hr_watch.html">hr_watch()</a></code> runs inside another, requests made by the inner listener are no longer reported or counted by the outer one.</p></li>
+<li><p><code><a href="../reference/hr_watch.html">hr_watch()</a></code> reports an embeddings request when it is sent as well as when it ends.</p></li>
+<li><p>With <code>mask_secrets</code> on, a key used as a name in a list, as a row name of a data frame or as a factor level, in a slot of an S4 object, or inside a trace or an answer held in an event is masked and counted in saved traces, stores, benchmark files and reports.</p></li>
+<li><p><code><a href="../reference/hr_secrets_found.html">hr_secrets_found()</a></code>, and with it <code><a href="../reference/ag_audit.html">ag_audit()</a></code> and the check at the end of a run, finds a credential’s value inside JSON text, where its quotes and backslashes are escaped; masking and saved flow results look for that form too.</p></li>
+<li><p><code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> places a request with no start time beside its neighbours, where it was placed seconds from zero.</p></li>
+<li><p><code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code> takes requests in the order of their start times, so none reads a cache entry that a later one wrote.</p></li>
+<li><p>A local step of a trace records its time in UTC (<code>ended_utc</code>), and <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> places an error by the time its own request ended, so both, and <code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, are right when the clocks change during a run.</p></li>
+<li><p><code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> holds each step’s cached and written tokens to that step’s own input, so its total is the sum of the <code>usd</code> column of <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> on the trace.</p></li>
+<li><p><code><a href="../reference/hr_context_replay.html">hr_context_replay()</a></code> keeps a first message that opens with “Summary of earlier work:” as part of the history, where it was left out as if the run’s own compaction had written it.</p></li>
+<li><p><code><a href="../reference/hr_truncate_tokens.html">hr_truncate_tokens()</a></code> returns an empty string for text that is only white space, as its help says.</p></li>
+<li><p>Token totals above 2147483647 are kept when a trace is saved and read back, and in <code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code>, benchmark rows, corpus summaries and reports, where they were shown as 2147483647 or as missing.</p></li>
+<li><p><code><a href="../reference/hr_validate.html">hr_validate()</a></code> holds an integer parameter with no bounds at 2147483647 and warns when a larger value is given, where it used the default without a word.</p></li>
+<li><p><code>hr_conversation(condense = "mask")</code> accepts a budget above 2147483647, and <code><a href="../reference/hr_tool_loop.html">hr_tool_loop()</a></code> such limits. Both failed on a missing value. <code><a href="../reference/hr_turn.html">hr_turn()</a></code>, <code><a href="../reference/hr_unmask.html">hr_unmask()</a></code> and the decisions ledger refuse an id that large without a coercion warning, and the ledger names the id it was given.</p></li>
+<li><p><code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code> adds the names in <code>replies</code> to <code>on</code> when <code>on</code> is not given, so a reply trigger with a name of your own raises the next stage; when a given <code>on</code> leaves one out, a warning says so.</p></li>
+<li><p><code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> no longer counts a raised request that a cap refused, and gives <code>resolved</code> as <code>NA</code> when the raised stage sent no request.</p></li>
+<li><p><code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> settles a raise correctly when a trigger’s name holds a comma and a space.</p></li>
+<li><p><code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> takes a named list of paths as several traces also when a name starts with “steps” or “run_id”.</p></li>
+<li><p><code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> raises <code>hr_report_unsupported</code> for a trace file that does not exist, and says which entry it was.</p></li>
+<li><p><code><a href="../reference/hr_command_digest.html">hr_command_digest()</a></code> no longer ends in a “failures:” line with nothing under it.</p></li>
+<li><p><code><a href="../reference/hr_observation_cap.html">hr_observation_cap()</a></code> writes the full copy of an output again when the file it finds was cut short, and so does the coding agent for the copy in its run folder.</p></li>
+<li><p><code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> refuses a path given twice, also when it is written in two ways, where it drafted only the first content. It refuses a path that passes through a linked folder of the repository, where it could copy a file from outside the repository into the patch, a deletion of a file the repository does not have, and a name that a draft in the folder already has.</p></li>
+<li><p><code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> writes patches that <code>git apply</code> takes for a deleted or replaced symbolic link (not on Windows) and for a deleted or replaced binary file.</p></li>
+<li><p><code><a href="../reference/hr_check_module.html">hr_check_module()</a></code> checks every rule it is given, also when two share a name.</p></li>
+<li><p><code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code> refuses two filters on one column, where the second was ignored; give several values as <code>name = c("a", "b")</code>.</p></li>
+<li><p>A name given twice is refused, where the first was used and the rest ignored with no message: a request field in <code><a href="../reference/hr_call.html">hr_call()</a></code> or <code>hr_client(extra_body = )</code>, also inside a nested object; a parameter of <code><a href="../reference/hr_arm.html">hr_arm()</a></code>; a price of <code><a href="../reference/hr_cache_sim.html">hr_cache_sim()</a></code>; a custom setting of <code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code> or <code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code>; a field of <code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>, <code><a href="../reference/hr_effort_event.html">hr_effort_event()</a></code> or <code>hr_options(actor = )</code>; a name in the <code>meta</code> of <code><a href="../reference/hr_trace.html">hr_trace()</a></code>; a setting of <code><a href="../reference/hr_register_kind.html">hr_register_kind()</a></code> or <code><a href="../reference/ag_flow_design.html">ag_flow_design_step()</a></code>; a setting in the <code>change</code> of <code><a href="../reference/hr_propose.html">hr_propose()</a></code>; and an arm in the <code>arms</code> of <code><a href="../reference/hr_gate.html">hr_gate()</a></code>.</p></li>
+<li><p>A name given twice is refused in a message, an output schema, a tool’s parameters, a script client’s turn, the <code>titles</code> and <code>scores</code> of <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code>, the <code>refs</code> of <code><a href="../reference/hr_signal.html">hr_signal()</a></code>, the <code>ctx</code> of <code><a href="../reference/hr_verify.html">hr_verify()</a></code>, the <code>sends</code> of <code><a href="../reference/hr_cost.html">hr_cost()</a></code>, and the evidence of a profile or a parameter.</p></li>
+<li><p>A saved step of <code><a href="../reference/hr_flow.html">hr_flow()</a></code> runs again when the <code>extra_body</code> of the client changed, for example another reasoning effort. The saved reply of the other setting was returned.</p></li>
 </ul></div>
 <div class="section level3">
 <h3 id="reading-checking-and-writing-0-9-0-9001">Reading, checking and writing<a class="anchor" aria-label="anchor" href="#reading-checking-and-writing-0-9-0-9001"></a></h3>
-<ul><li><p>A quotation that starts just after a sign the document writes with a space, as a word or before a currency mark no longer verifies in the wordings the check knows: “0.41 points” is not a quotation of “minus 0.41 points” or of “from - 0.41 points”. A hyphen with a space before a whole number, after a word it does not know (“remained - 12 mm Hg”), can still be missed. Some quotations that verified are now refused: a decimal after a bullet (“- 2.5 mg daily”) or after a word and a dash, and many after a true minus sign (U+2212) used as a bullet or a dash. Include the dash in the quotation, or check these by eye.</p></li>
-<li><p><code><a href="../reference/gr_repair.html">gr_repair()</a></code> and <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> refuse a quotation cut inside a word or a number, or just after its sign. “Enrolled 120” was inserted as the words of a study that enrolled 1204.</p></li>
-<li><p>The sign check excuses a sign only where the sentence says that the figure itself is a fall (“fell by 0.41”, “a reduction of 0.41”, “0.41 points lower”). Words such as “lower back pain”, “less than 5% missing” and “weight loss trials” had switched it off for every figure in the sentence, in extraction, in revisions and in propositions.</p></li>
-<li><p>A soft hyphen (U+00AD) beside a number is read as a hyphen. Some PDF fonts use it for every hyphen and minus, and the default cleaning deleted it: a difference of -0.41 was read as 0.41 and “12-15 years” as 1215 years. Inside a word it is still removed. Requests change only for documents that have one.</p></li>
-<li><p>Merged cells of a table in an HTML page or a Word file keep the cells after them in their columns. They moved left, so a value of one arm was read under the other. A cell merged down is repeated in each row it covers. Requests change only for documents with merged cells.</p></li>
-<li><p>A MathML formula in an HTML page is read with its structure: “1/2”, “10^6”, “sqrt(16)”. Its numbers were run together, so a fraction 1/2 read “12”. Requests change only for pages with such a formula.</p></li>
-<li><p>The parts of one written number no longer verify as values: 200 from “1’200” or from a number grouped by a thin space, 3.2 or 5 from “3.2 x 10^-5”, 2 from “2 1/2 tablets”. The 5.6 of “5.6 x 10^9/L” still does, as the count in that unit. In an English sentence “132,6 mmHg” is 132.6, and not 132 or 6; “arms 1,2 and 3” is still a list.</p></li>
-<li><p>The figure check on a written review reads a decimal comma and a middle dot. “0,61” was not checked at all, and “13,4” was checked as 13.</p></li>
-<li><p>“45.2 billion” is no longer backed by a row, a draft or a quotation that says “45.2 million”, and <code><a href="../reference/gr_repair.html">gr_repair()</a></code> refuses a rewrite that changes a number’s scale or drops its percent sign.</p></li>
-<li><p>A revision pass (<code>coherence =</code>) that turns a claim round is discarded with a <code>gr_revision_reversed</code> warning: a “not” taken out or put in, “higher” for “lower”, or the two sides of a comparison exchanged. One that gives a claim to another study is discarded too. The check compares words, in English, so a reversal said in quite other words can still pass. ## Coding agent</p></li>
-<li><p><strong>An arm in which several agents share a task.</strong> <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> makes an arm for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> that gives each part of a task, as you divide it, to a separate agent. It merges their patches and lets the task’s own tests judge the result. The whole arm is held to one configuration’s caps, so it can be compared with one agent at the same limits. The agents do not talk to each other, and a patch that conflicts is left out and named. Whether this beats one agent has not been measured, and nothing uses it otherwise.</p></li>
-<li><p><strong>A model may divide the task, when you allow it.</strong> Give <code>ag_swarm_planner(max_agents = 4)</code> as the <code>parts</code> of <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>, and a model decides for each task whether to use one agent or several, how many, and what each does. A plan above your limit is refused, and one agent does the task. The planner’s request counts toward the arm’s caps.</p></li>
-<li><p><strong>Several coding agents at once.</strong> <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> runs a list of tasks, up to four at a time, each in its own sandbox from the same commit, under one budget you must give. It returns a table that puts failures and overlaps first. The same call again runs only what did not finish, and <code>retry</code> names what to try again. With a <code>planner</code>, a model divides one task among agents.</p></li>
-<li><p><strong>Do their patches work together?</strong> <code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code> merges the patches of a swarm as git would, runs your test on the result and, with <code>deliver = "branch"</code>, gives you one branch when everything merged and passed. It makes no model call.</p></li>
-<li><p><strong>Notes that later runs can look up.</strong> <code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> has a model draw short notes on your repository from finished runs. You review them, and <code><a href="../reference/ag_notes_folder.html">ag_notes_folder()</a></code> gives those you accepted to a run through <code>knowledge.sources</code>. A note is left out once a file it is about has changed. Accepting without review is off unless you turn it on with <code>ag_notes(accept = "tests_passed")</code>. An experiment refuses notes that may give away its answers. Whether notes help is not measured yet.</p></li>
-<li><p>The record of an experiment’s run that had <code>knowledge.sources</code> gains <code>knowledge_calls</code>, how often the agent looked something up.</p></li>
-<li><p>A file whose name is not ASCII and sorts first no longer stops a coding run, <code><a href="../reference/ag_resume.html">ag_resume()</a></code>, <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>, the <code>view</code> tool, <code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> with a pattern, the document tools or a merge of claims. R refused to sort such names when they carried no encoding mark.</p></li>
-<li><p>A coding run saves each reply, with its cost and its place in the call count, before the reply’s tools or the tests run. A run killed there, in its first step too, resumes with that call counted against its caps. The model is told which tool calls were cut off, and a final reply goes straight to its tests without being asked for again.</p></li>
-<li><p><code><a href="../reference/ag_resume.html">ag_resume()</a></code> finishes a run that was killed after it ended and before its <code>result.json</code> was written. Such a run could be neither resumed nor read. No model is asked to go on, and a branch or a patch delivered before the kill is not delivered again.</p></li>
-<li><p><code><a href="../reference/ag_resume.html">ag_resume()</a></code> says which new files it could not put back: those the patch does not hold, such as a binary file a <code>.gitignore</code> covers. The model is told their names, the trace has an event, and the result and the report list them as <code>ignored_lost</code>. They were dropped without a word before.</p></li>
-<li><p>The tests that decide a coding run no longer see the files the harness leaves out of every patch: <code>.harnessr/</code>, <code>.RData</code>, <code>.Rhistory</code>, an <code>.Rcheck</code> folder and what testthat leaves behind. A run could pass because of one. <code>ignored_files</code> lists those a run made, as its help said.</p></li>
-<li><p>A file the user may not read, such as one a command left with mode 000, no longer makes <code><a href="../reference/ag_run.html">ag_run()</a></code> stop with no result. The run ends <code>"error"</code>, its <code>stop_reason</code> names the file, and the rest of the change and every paid call are kept.</p></li>
-<li><p>Tool arguments and model replies that are not JSON are only parsed. A short one that was a web address was requested, and one that named a file was opened, by the R process itself, outside the sandbox and before the policy saw the call. The same held for a line of an experiment’s record and for the text of a protocol file.</p></li>
-<li><p>A run that leaves a folder it may not read ends in an error that names the folder. git passes over one with a warning, so the run ended “passed” with a patch that lacked it.</p></li>
+<ul><li>A quotation that starts just after a sign the document writes with a space, as a word or before a currency mark no longer verifies in the wordings the check knows: “0.41 points” is not a quotation of “minus 0.41 points” or of “from - 0.41 points”. A hyphen with a space before a whole number, after a word it does not know (“remained - 12 mm Hg”), can still be missed. Some quotations that verified are now refused: a decimal after a bullet (“- 2.5 mg daily”) or after a word and a dash, and many after a true minus sign (U+2212) used as a bullet or a dash. Include the dash in the quotation, or check these by eye.</li>
+<li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> and <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> refuse a quotation cut inside a word or a number, or just after its sign. “Enrolled 120” was inserted as the words of a study that enrolled 1204.</li>
+<li>The sign check excuses a sign only where the sentence says that the figure itself is a fall (“fell by 0.41”, “a reduction of 0.41”, “0.41 points lower”). Words such as “lower back pain”, “less than 5% missing” and “weight loss trials” had switched it off for every figure in the sentence, in extraction, in revisions and in propositions.</li>
+<li>A soft hyphen (U+00AD) beside a number is read as a hyphen. Some PDF fonts use it for every hyphen and minus, and the default cleaning deleted it: a difference of -0.41 was read as 0.41 and “12-15 years” as 1215 years. Inside a word it is still removed. Requests change only for documents that have one.</li>
+<li>Merged cells of a table in an HTML page or a Word file keep the cells after them in their columns. They moved left, so a value of one arm was read under the other. A cell merged down is repeated in each row it covers. Requests change only for documents with merged cells.</li>
+<li>A MathML formula in an HTML page is read with its structure: “1/2”, “10^6”, “sqrt(16)”. Its numbers were run together, so a fraction 1/2 read “12”. Requests change only for pages with such a formula.</li>
+<li>The parts of one written number no longer verify as values: 200 from “1’200” or from a number grouped by a thin space, 3.2 or 5 from “3.2 x 10^-5”, 2 from “2 1/2 tablets”. The 5.6 of “5.6 x 10^9/L” still does, as the count in that unit. In an English sentence “132,6 mmHg” is 132.6, and not 132 or 6; “arms 1,2 and 3” is still a list.</li>
+<li>The figure check on a written review reads a decimal comma and a middle dot. “0,61” was not checked at all, and “13,4” was checked as 13.</li>
+<li>“45.2 billion” is no longer backed by a row, a draft or a quotation that says “45.2 million”, and <code><a href="../reference/gr_repair.html">gr_repair()</a></code> refuses a rewrite that changes a number’s scale or drops its percent sign.</li>
+<li>A revision pass (<code>coherence =</code>) that turns a claim round is discarded with a <code>gr_revision_reversed</code> warning: a “not” taken out or put in, “higher” for “lower”, or the two sides of a comparison exchanged. One that gives a claim to another study is discarded too. The check compares words, in English, so a reversal said in quite other words can still pass.</li>
+<li>Bullets, table rows and paragraphs without a full stop are checked as sentences of their own in a write-up, so a figure given to the wrong study or an uncited item in a list is flagged. List items marked (1), a) or iv) are too.</li>
+<li>A sentence whose full stop stands inside a quote mark or a bracket ends there, so it no longer borrows the citation of the next one. Abbreviations such as “a.m.” and “b.i.d.” no longer cut a cited sentence in two.</li>
+<li>The figure check reads “no more than 120” as an upper bound and “no fewer than 120” as a lower bound. It checks a figure after words such as “this study” or “in the placebo-controlled study”, which it took for a study number.</li>
+<li>Words such as “fewer”, “tendon” and “appearance”, and “May” before a day or a year, no longer count as hedges when a revision or a contradiction is checked.</li>
+<li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> finds and offers a flagged sentence that runs over a line break. A quotation it inserts into an author-year write-up begins “The study reports:” and no longer names an internal study number.</li>
+<li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> and <code><a href="../reference/gr_repair.html">gr_accept_repairs()</a></code> no longer refuse a sound edit because the draft already holds a citation that cannot be verified. They refuse one that writes such a citation once more, or carries it into a section that was not shown the study.</li>
+<li>
+<code><a href="../reference/gr_recheck.html">gr_recheck()</a></code> checks a subheading inside a section against that section’s studies, and no longer reads rendered citation numbers and years as figures. A citation that <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> refused for a batch of studies stays a marker, and the refused studies are in <code>$section_refused</code>.</li>
+<li>
+<code>$uncited$shown</code> and <code>$section_studies</code> of a <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> result no longer list studies whose request was never sent.</li>
+<li>A citation with a number above 2147483647 is reported as unknown and no longer stops the read or the write-up.</li>
+<li>The quote verifier refuses a number cut out of a longer one whose thousands are grouped with apostrophes or no-break spaces. A quotation with the micro sign verifies against a source that has the Greek letter mu, and the reverse.</li>
+<li>The prompts and the audit report call a claim contested only when a study contradicts it. <code><a href="../reference/gr_outline.html">gr_outline()</a></code> keeps the closing section last, with its own brief, when the model proposes a section with the same heading.</li>
+<li>Chunks of Chinese, Japanese and other text written without spaces hold the document’s own text, with no space added between sentences, so a quotation across a sentence end is found. The fixed and recursive segmenters honour <code>overlap_tokens</code> for such text. Its chunks change.</li>
+<li>
+<code><a href="../reference/gr_seg_recall.html">gr_seg_recall()</a></code> is held to what its trace has left as well as to the governor it is given. With <code>client = NULL</code> it ranks with the lexical embedder whatever the session’s option says.</li>
+<li>In a Word equation, a part of a fraction keeps its parentheses in x/((n1 - 1)
+<ul><li>(n2 - 1)), and a number beside a fraction, a superscript or a subscript is kept apart from it: two and a half reads “2 1/2” and not “21/2”. The same holds after a MathML formula on a web page.</li>
+</ul></li>
+<li>Equations, symbols, hyphens and note citations that a tracked change deleted from a Word file are no longer read. <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> warns with class <code>gr_ocr_unavailable</code> when a Word file has images that are not read because tesseract is not installed.</li>
+<li>One invalid byte in a web page declared as UTF-8 no longer garbles every accented letter on the page.</li>
+<li>The <code>captions</code> cleaner keeps a sentence about a table or figure numbered by chapter, such as “Table 3.2 shows …”.</li>
+<li>An agentic read stopped by its tool loop’s own step, cost or token limit has the outcome <code>"refused"</code>, not <code>"not_found"</code>. The reader shows the search result an answer cites as its evidence, and marks the answer partial when the search showed only the opening of that chunk.</li>
+<li>The preview reader names the chunks of a section by their ids after a retrieval step. It no longer marks a not-found answer partial when every section was skimmed, and its reason says what was skipped, failed or did not fit.</li>
+<li>An answer of the preview reader or of an ensemble no longer reports a citation of a chunk that a second read or a member did send as one never sent.</li>
+<li>The refine reader asks for citations in every request with <code>cite = TRUE</code>. With <code>refine_state = "ledger"</code> and <code>premise = TRUE</code> it reports a contradiction of the question, where it was counted as a failed call.</li>
+<li>Furigana and other ruby readings in Word and HTML files are left out of the text and no longer joined to the word they annotate.</li>
+<li>An absolute-position tab in a Word file is read as a space.</li>
+<li>Text that a Word run holds only in its compatibility fallback, such as some emoji and symbols, is read.</li>
+<li>Digits, brackets, punctuation and further signs inserted from the Symbol font in a Word file are read as what they show, not as a space.</li>
+<li>In a Word or MathML equation, a fraction with a superscript or subscript is written in brackets, as in (2/3)^3, and so is a product under a fraction bar: 1 over 2n reads <code>1/(2n)</code> and not <code>1/2n</code>.</li>
+<li>A web page that wrongly declares itself UTF-16 or UTF-32 is read as the single-byte or UTF-8 text it is, not as unrelated characters.</li>
+<li>
+<code><a href="../reference/gr_register_extractor.html">gr_register_extractor()</a></code> accepts extensions with or without the leading dot; one given with its dot was listed and never used.</li>
+<li>An extractor registered again under its own name is now the last registration for its extensions, in <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> and in <code><a href="../reference/gr_inventory.html">gr_inventory()</a></code>.</li>
+<li>
+<code><a href="../reference/gr_ingest.html">gr_ingest()</a></code> encodes the raw spaces in a web address that already holds an encoded character, instead of failing to fetch it.</li>
+<li>
+<code><a href="../reference/gr_inventory.html">gr_inventory()</a></code> gives the bytes of a status row that holds a file of unknown size, instead of <code>NA</code>.</li>
+<li>The <code>urls</code> cleaner leaves the punctuation, closing brackets and Chinese, Japanese or Korean text that follow an address.</li>
+<li>The <code>references</code>, <code>page_numbers</code> and <code>captions</code> cleaners work on text with Windows line ends given to <code><a href="../reference/gr_clean.html">gr_clean()</a></code>.</li>
+<li>The running-head options <code>header_max_chars</code> and <code>header_min_repeats</code> warn and use their default when the value cannot be read as a number, and accept one of any size, <code>Inf</code> included.</li>
+<li>Segmenting a very long document with <code>packing = "balanced"</code> no longer stops with an integer overflow.</li>
+<li>The <code>table_id</code> and <code>table_rows</code> of a chunk count the table rows it opens with as overlap.</li>
+<li>The overlap a chunk opens with keeps its line breaks, so table rows and list items stay on their own lines. <code><a href="../reference/gr_segment.html">gr_segment()</a></code> with overlap no longer stops with an invalid UTF-8 error, or opens a chunk with stray characters, when a paragraph ends in a no-break or ideographic space.</li>
+<li>Under <code>context_source = "llm"</code>, sibling headings below a skipped heading level are no longer sent as nested under each other.</li>
+<li>A second <code><a href="../reference/gr_step.html">gr_step_retrieve()</a></code> keeps the first one’s note that no chunk reached <code>min_score</code> or that embeddings fell back to word matching.</li>
+<li>Printing a <code><a href="../reference/gr_step.html">gr_step()</a></code> shows the settings of an ingest or segment step, and a read step’s reader, when they differ from the defaults.</li>
+<li>The rerank reader counts a relevance score outside 0 to 10 as no score, instead of ranking chunks on the wrong scale.</li>
+<li>The rerank, preview and hierarchical readers no longer report failed requests when they are given no chunks, and preview no longer sends a request.</li>
+<li>
+<code><a href="../reference/gr_reader_signature.html">gr_reader_signature()</a></code> names the default members, <code>retrieve</code> and <code>map_reduce</code>, for an ensemble that sets none.</li>
+<li>The <code>hierarchical</code> reader no longer lists a chunk whose summary failed in <code>chunks_used</code>.</li>
+<li>
+<code>map_reduce</code> reports a citation of a chunk that a limit kept from being sent in <code>notes$cited_unknown</code>.</li>
+<li>With <code>reread_on = "not_found"</code>, a <code>preview</code> answer is no longer partial for sections the plan skipped once the re-read has sent them all and found nothing; a re-read that was cut off or left chunks out makes it partial and says why.</li>
+<li>An ensemble that only one member answered keeps that member’s <code>$premise_verdict</code>, with its quote and whether it was found, and its <code>notes$structured</code>.</li>
+<li>Printing an answer says “text placed in no chunk” for evidence with no chunk, instead of “chunk NA”, and keeps the page and section of the other chunks.</li>
+<li>
+<code><a href="../reference/as_json.html">as_json()</a></code> of an answer writes the notes that hold a list (<code>chunks_read</code>, <code>chunks_cut</code>, <code>findings_cited</code>, <code>clean_members</code>, <code>answered_by</code>, <code>unskipped</code>, <code>sign_mismatch</code>, <code>model_picks</code>, <code>agreement</code> and <code>criteria_status</code>) as arrays at every length, and the <code>answered</code> count of <code>map_reduce</code> as a number.</li>
+<li>The quote and entailment verifiers return “error” for a missing source, where they read it as the text “NA”.</li>
+<li>The quote verifier refuses a quote cut out of a contraction such as “can’t” or out of a letter with a combining accent.</li>
+<li>
+<code>quote_status</code> is “verbatim” for a word-for-word quotation from Chinese, Japanese or Thai text whose clause goes on beside it; a quotation that drops a negation written right beside it is still “unverified”.</li>
+<li>A quotation with an escaped emoji or another character written as two JSON escapes is compared as that character.</li>
+<li>
+<code>gr_verify_evidence(entailment = TRUE)</code> has its entailment column for an answer with no evidence too.</li>
+<li>
+<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, <code><a href="../reference/gr_recheck.html">gr_recheck()</a></code> and <code><a href="../reference/gr_repair.html">gr_repair()</a></code> count a study as a verified record when a quote for any extracted field verified, authors, year and title included, also when other values were dropped by <code>require_quote = TRUE</code> or could not be read. The write-up keeps these studies’ numbers in <code>$verified_records</code>.</li>
+<li>
+<code><a href="../reference/gr_gaps.html">gr_gaps()</a></code>, <code><a href="../reference/gr_outline.html">gr_outline()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> accept a claims object whose table has only <code>claim_id</code>, <code>claim</code> and <code>kind</code>: the study counts come from its support table, and the moderator and scope are <code>NA</code>.</li>
+<li>
+<code><a href="../reference/gr_validate_stage.html">gr_validate_claims()</a></code> refuses a support row with no claim or no study, so <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> stops before any request and not after its paid calls.</li>
+<li>
+<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code> refuses <code>prominence</code> shares under names other than <code>top</code> and <code>middle</code>, which it used to read by position.</li>
+<li>
+<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, <code><a href="../reference/gr_claims.html">gr_claims()</a></code> and <code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> stop with an error when <code>bib</code> names a role that does not exist.</li>
+<li>
+<code><a href="../reference/gr_outline.html">gr_outline()</a></code> with a <code>max_sections</code> above 2147483647 tells the model a number of sections, where it sent “Use at most NA sections.”</li>
+<li>A year or citation of “NR”, “not reported” or the like counts as missing, so it is no longer printed in a citation or the reference list; “n.d.” and “in press” are still used as years.</li>
+<li>
+<code><a href="../reference/gr_recheck.html">gr_recheck()</a></code> goes back to markers, with a warning, for a saved author-year write-up whose table does not give every study a citation key.</li>
+<li>A valid citation beside an unknown one is now rendered, and only the unknown marker is left as written.</li>
+<li>
+<code><a href="../reference/gr_recheck.html">gr_recheck()</a></code> no longer reports a citation it has rendered as left as a marker.</li>
+<li>Sentences that say studies contradict, conflict, disagreed or differed are no longer flagged as hiding a contradiction.</li>
+<li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> now offers a flagged sentence that starts with a less-than sign, such as “&lt;5% of people dropped out”, for repair.</li>
+<li>
+<code><a href="../reference/gr_repair.html">gr_repair()</a></code> refuses to insert a quotation of more than one sentence, which used to add a flagged sentence.</li>
+<li>A revision that writes “all-cause mortality” is no longer refused as a universal claim.</li>
+<li>
+<code><a href="../reference/gr_flow.html">gr_flow()</a></code> and the audit report count moderators cleared because they do not separate the studies.</li>
+<li>
+<code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code> counts citations to rows that do not exist right after the flow table, before the results.</li>
+<li>
+<code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> no longer lists a stated gap as an unreplicated finding too.</li>
+<li>
+<code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> matches declared categories to the table whatever the case and the space around them.</li>
+<li>The reason a moderator was cleared gives its values in full, to 15 digits.</li>
+<li>The settings recorded for a write-up now include <code>style</code>, <code>references</code> and the bibliographic columns, and those for claims include the bibliographic columns.</li>
+<li>The audit report gives one prompt id for each revision pass that ran, made from the prompt that pass sent.</li>
+<li>
+<code>gr_compare(on_error = "continue")</code> records a first recipe whose own ingestion settings fail and runs the others.</li>
+<li>The scorer of <code><a href="../reference/gr_condensation_check.html">gr_condensation_check()</a></code> no longer reads a chunk citation such as “[chunk 248]” as a value.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="coding-agent-0-9-0-9001">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent-0-9-0-9001"></a></h3>
+<ul><li>
+<strong>An arm in which several agents share a task.</strong> <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> makes an arm for <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> that gives each part of a task, as you divide it, to a separate agent. It merges their patches and lets the task’s own tests judge the result. The whole arm is held to one configuration’s caps, so it can be compared with one agent at the same limits. The agents do not talk to each other, and a patch that conflicts is left out and named. Whether this beats one agent has not been measured, and nothing uses it otherwise.</li>
+<li>
+<strong>A model may divide the task, when you allow it.</strong> Give <code>ag_swarm_planner(max_agents = 4)</code> as the <code>parts</code> of <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>, and a model decides for each task whether to use one agent or several, how many, and what each does. A plan above your limit is refused, and one agent does the task. The planner’s request counts toward the arm’s caps.</li>
+<li>
+<strong>Several coding agents at once.</strong> <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> runs a list of tasks, up to four at a time, each in its own sandbox from the same commit, under one budget you must give. It returns a table that puts failures and overlaps first. The same call again runs only what did not finish, and <code>retry</code> names what to try again. With a <code>planner</code>, a model divides one task among agents.</li>
+<li>
+<strong>Do their patches work together?</strong> <code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code> merges the patches of a swarm as git would, runs your test on the result and, with <code>deliver = "branch"</code>, gives you one branch when everything merged and passed. It makes no model call.</li>
+<li>
+<strong>Notes that later runs can look up.</strong> <code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> has a model draw short notes on your repository from finished runs. You review them, and <code><a href="../reference/ag_notes_folder.html">ag_notes_folder()</a></code> gives those you accepted to a run through <code>knowledge.sources</code>. A note is left out once a file it is about has changed. Accepting without review is off unless you turn it on with <code>ag_notes(accept = "tests_passed")</code>. An experiment refuses notes that may give away its answers. Whether notes help is not measured yet.</li>
+<li>The record of an experiment’s run that had <code>knowledge.sources</code> gains <code>knowledge_calls</code>, how often the agent looked something up.</li>
+<li>A file whose name is not ASCII and sorts first no longer stops a coding run, <code><a href="../reference/ag_resume.html">ag_resume()</a></code>, <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>, the <code>view</code> tool, <code><a href="../reference/hr_instructions.html">hr_instructions()</a></code> with a pattern, the document tools or a merge of claims. R refused to sort such names when they carried no encoding mark.</li>
+<li>A coding run saves each reply, with its cost and its place in the call count, before the reply’s tools or the tests run. A run killed there, in its first step too, resumes with that call counted against its caps. The model is told which tool calls were cut off, and a final reply goes straight to its tests without being asked for again.</li>
+<li>
+<code><a href="../reference/ag_resume.html">ag_resume()</a></code> finishes a run that was killed after it ended and before its <code>result.json</code> was written. Such a run could be neither resumed nor read. No model is asked to go on, and a branch or a patch delivered before the kill is not delivered again.</li>
+<li>
+<code><a href="../reference/ag_resume.html">ag_resume()</a></code> says which new files it could not put back: those the patch does not hold, such as a binary file a <code>.gitignore</code> covers. The model is told their names, the trace has an event, and the result and the report list them as <code>ignored_lost</code>. They were dropped without a word before.</li>
+<li>The tests that decide a coding run no longer see the files the harness leaves out of every patch: <code>.harnessr/</code>, <code>.RData</code>, <code>.Rhistory</code>, an <code>.Rcheck</code> folder and what testthat leaves behind. A run could pass because of one. <code>ignored_files</code> lists those a run made, as its help said.</li>
+<li>A file the user may not read, such as one a command left with mode 000, no longer makes <code><a href="../reference/ag_run.html">ag_run()</a></code> stop with no result. The run ends <code>"error"</code>, its <code>stop_reason</code> names the file, and the rest of the change and every paid call are kept.</li>
+<li>Tool arguments and model replies that are not JSON are only parsed. A short one that was a web address was requested, and one that named a file was opened, by the R process itself, outside the sandbox and before the policy saw the call. The same held for a line of an experiment’s record and for the text of a protocol file.</li>
+<li>A run that leaves a folder it may not read ends in an error that names the folder. git passes over one with a warning, so the run ended “passed” with a patch that lacked it.</li>
+<li>All runs of a task in an <code><a href="../reference/hr_experiment.html">hr_experiment()</a></code> with an agent runner, in <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> and in <code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code> start from one commit, so a branch that moves no longer gives arms different code. It is kept in <code>start-commits.json</code>, and notes in <code>knowledge.sources</code> are checked against it. The coding steps and teams of one flow or benchmarked chain start from one commit too.</li>
+<li>A saved coding step runs again, a swarm folder is refused as changed, and an experiment arm counts as another when a tool, loop, sandbox, verifier or context strategy its configuration names was registered again with other code or values, or when a prompt set of your own has other texts. A folder started earlier with such a setting is refused once. <code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses a run whose prompt set changed, with class <code>ag_config_mismatch</code>.</li>
+<li>
+<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> hashes a <code>parts</code> function made by another function by its code and the values it reads, so an interrupted experiment can go on.</li>
+<li>What a test run changes, deletes or replaces in the workspace is put back, so it is no longer in a coding agent’s patch and no longer ends the run in an error. A protected file that cannot be put back is named in the verdict, and that test result does not count. With <code>verifier.baseline = TRUE</code> this holds for the tests run before the model starts.</li>
+<li>A test run that replaces a hidden test file, or one the model added, with a folder or a link is reported as having changed its tests. A test file the model adds under the name of a hidden test is not reported as tampering, and stays out of the patch.</li>
+<li>The protected-path rule sees a write by a command that <code>env -C</code>, <code>sudo -D</code>, <code>git -C</code>, <code>git --work-tree</code> or <code>parallel --wd</code> runs in a protected folder. Putting a protected path back also removes a new ignored folder that is a git repository of its own.</li>
+<li>
+<code><a href="../reference/ag_policy_check.html">ag_policy_check()</a></code> hears every rule: one that allows a call no longer keeps a later rule from denying it or asking about it.</li>
+<li>
+<code><a href="../reference/ag_resume.html">ag_resume()</a></code> refuses a run that another process is still working on, with an error of class <code>ag_run_busy</code>. Of two processes that resume one killed run at the same moment, only one gets it.</li>
+<li>A run that was resumed and then killed no longer gives its result from before the resume. <code><a href="../reference/ag_result.html">ag_result()</a></code> and <code><a href="../reference/ag_report.html">ag_report()</a></code> stop, <code><a href="../reference/ag_audit.html">ag_audit()</a></code> lists it as unfinished and <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> gives no status.</li>
+<li>A provider failure after an earlier refused request ends a run as an error and not as a budget stop, so <code>loop.auto_resume</code> can act on it.</li>
+<li>A final reply that was cut off and continued is kept whole in <code>final_text</code>. Its questions and assumptions are found under more headings, such as “Questions (2):” and “Open questions:”, and on the heading’s own line. A restart brief lists the questions a run stopped with.</li>
+<li>A run with a dollar cap is refused, unless <code>allow_uncapped = TRUE</code>, when the model that writes its summaries or the reviewer of <code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code> has no registered price.</li>
+<li>
+<code><a href="../reference/ag_step.html">ag_step()</a></code>, <code><a href="../reference/ag_team.html">ag_team()</a></code> and designed flows check the model a coding agent will ask, <code>model.actor</code> included, against the allowed models and for a price. The agent keeps to the time, the reply size and the models the flow’s trace allows. A run that ends in an error is a failed step (<code>ag_step_failed</code>), so a saved flow tries it again.</li>
+<li>A lead of an <code><a href="../reference/ag_team.html">ag_team()</a></code> may number its job lines, and may give one job to several agents on one line. An agent that reaches a limit of its own is reported as failed, and no longer ends the team as if its money had run out.</li>
+<li>
+<code><a href="../reference/ag_flow_design.html">ag_flow_design()</a></code> refuses a design whose jobs hold characters that do not show, or whose result steps would all be skipped together, before anything is spent on it.</li>
+<li>A refused <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> call no longer changes the tasks that <code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code> uses. Every planner request that was cut off counts toward <code>max_usd</code>. An interrupted swarm also asks agents that had resumed by themselves to stop.</li>
+<li>A swarm planner sees the whole repository’s files when a task names a folder in it, and not the names of files the hidden tests replace. It may name a part “prompt”.</li>
+<li>Notes proposed from a run whose task names a folder inside a repository are kept. <code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> works when <code>max_usd</code> is below the session’s <code>reserve_usd</code>.</li>
+<li>
+<code><a href="../reference/ag_task_set_review.html">ag_task_set_review()</a></code> checks a task set when it is given a folder inside the repository, and reports a new operator, or a new function that the hidden tests pass by name. It, <code><a href="../reference/ag_task_set_verify.html">ag_task_set_verify()</a></code> and the checks on patches work when the temporary folder is inside a git repository.</li>
+<li>
+<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code> no longer takes a context summary, an approval review or a ledger proposal for the agent’s reply.</li>
+<li>
+<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> uses a map setting of the grid, such as <code>controller.rules</code>, in place of the base’s map, where it joined the two. It proposes a map whose entries moved to other names, and shows maps as <code>name=value</code> and an empty value as <code>(none)</code>.</li>
+<li>A function made a tool with <code><a href="../reference/ag_tool.html">ag_tool()</a></code> gets a JSON object as a named list, with its types. A tool whose schema gives an argument a list of types, such as string or null, no longer ends the run.</li>
+<li>
+<code>search_docs</code> and <code>read_document</code> show the accented letters of Latin-1 and Windows-1252 files. Each was a question mark.</li>
+<li>A passed patch is applied to a checkout whose line ends come from <code>core.autocrlf</code> or <code>core.eol</code> in the user’s own git settings.</li>
+<li>Agent steps, workflow designs, swarm planners and edits arms whose clients differ only in <code>extra_body</code> are no longer taken for the same configuration; saved work made with such a client runs again once.</li>
+<li>
+<code><a href="../reference/ag_step.html">ag_step()</a></code> returns <code>passed = NA</code>, not <code>FALSE</code>, for a coding agent whose task has no test.</li>
+<li>
+<code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> holds each run at the dollar cap of its own configuration, so a cheap task starts when its own cap fits <code>max_usd</code>.</li>
+<li>A patch that moves a file whose name is not ASCII, or that git writes quoted, is now checked against the protected files and listed in the overlaps of a swarm.</li>
+<li>The merged test of <code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code> and of a team of coding agents may take as long as the longest <code>tools.timeout_s</code> of its parts, and has the network only when every part had it.</li>
+<li>The cached, cache-write and reasoning tokens, <code>refusals</code> and <code>governor_refusals</code> in the records of <code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code> and <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> cover every run of the arm and the requests of the editor and the planner.</li>
+<li>
+<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code> counts the steps and tokens of a part named ‘merged’ in its totals.</li>
+<li>
+<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code> no longer stops when the configuration already has a knowledge file named <code>task-notes.md</code>.</li>
+<li>A crash while <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> saves its plan no longer leaves a swarm that cannot be continued, and a <code>swarm.rds</code> that cannot be read is named in the error.</li>
+<li>The cost of a swarm includes its interrupted attempts when a crash cut off a line of their record, and is unknown rather than too low when the record cannot be read.</li>
+<li>An agent in a team no longer loses the end of its last message when its input is shortened, and the note on a shortened task states its real length.</li>
+<li>An empty JSON array reaches a function offered with <code><a href="../reference/ag_tool.html">ag_tool()</a></code> as an empty vector of its item type, not as a list.</li>
+<li>
+<code><a href="../reference/ag_tool.html">ag_tool()</a></code> offers an argument whose default is <code>T</code> or <code>F</code> as a boolean.</li>
+<li>A list returned by an <code><a href="../reference/ag_tool.html">ag_tool()</a></code> function is read by its whole names, so <code>list(text_width = , n = )</code> goes back to the model as it prints.</li>
+<li>The default version of an <code><a href="../reference/ag_tool.html">ag_tool()</a></code> is the same in every locale when its code holds text that is not ASCII, so its runs can be resumed in another one, and it changes when only a digit past the 15th of a number does. The version of such tools changes once.</li>
+<li>The edit tool refuses an <code>old_text</code> that occurs at overlapping places in a file.</li>
+<li>Tidying after a test run removes every empty folder the run made, nested ones too and also when it left no file in them, and leaves folders that were there before.</li>
+<li>The search tool numbers lines as the view tool does in a file that holds a lone carriage return.</li>
+<li>Command output just under 64 KB is no longer reported as cut, and keeps its first line in the bash tool and in <code><a href="../reference/hr_command_digest.html">hr_command_digest()</a></code>; a command result says in <code>stdout_cut</code> and <code>stderr_cut</code> whether it was cut.</li>
+<li>With <code>tools.view_unchanged</code>, repeating a view that failed gives the error again and not a note that the file has not changed.</li>
+<li>The person’s global git attributes no longer change a patch from <code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code> or the diff of a sandbox. A passed run’s patch still fits a checkout whose line ends come from those attributes or the machine’s own.</li>
+<li>A link inside a folder of <code>knowledge.sources</code> that leads outside that folder is no longer followed: the files behind it are left out, and the knowledge tools name the link.</li>
+<li>
+<code><a href="../reference/ag_policy_check.html">ag_policy_check()</a></code> denies a tool call that gives an argument more than once, by the new rule <code>repeated_argument</code>, and the agent’s tools and <code><a href="../reference/hr_tool_loop.html">hr_tool_loop()</a></code> answer such a call with an error.</li>
+<li>
+<code><a href="../reference/ag_tool.html">ag_tool()</a></code>, <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code>, <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>, <code><a href="../reference/ag_task_set.html">ag_task_set()</a></code> and <code><a href="../reference/ag_run_file.html">ag_run_file()</a></code> refuse an argument, configuration or field given twice.</li>
+<li>
+<code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code> no longer refuses a list because a given name is the same as the id of an unnamed command.</li>
+<li>
+<code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code> refuses commands that name <code>.Renviron</code>, <code>.npmrc</code>, <code>.pypirc</code>, <code>.pgpass</code>, <code>.docker</code>, <code>.config/gh</code> and other credential files, also on a list made before.</li>
+<li>
+<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code> takes a path that starts with two backslashes as a Windows network path and not as one relative to the run file.</li>
+<li>
+<code><a href="../reference/ag_task_set.html">ag_task_set()</a></code> accepts text marked as Latin-1 and keeps it as UTF-8.</li>
+<li>A run whose tests passed but that <code>safety.ignored_files = "fail"</code> failed has the new failure kind “ignored_files” instead of “tests_failed”.</li>
+<li>A resumed run whose cap was already used up has the same <code>failure_kind</code> and <code>cap_hit</code> as any other run that cap stopped, such as <code>cap:max_calls</code>.</li>
+<li>The printed <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> result counts runs with no readable result in its status line, as “no result”.</li>
+<li>The <code>repeat_views</code> count of <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> treats <code>R/a.R</code> and <code>./R/a.R</code> as one file and no longer starts again after an edit that failed or a command a rule refused. It leaves out a view whose own request is not on the trace, and one with an edit or create in between whose request is not there.</li>
+<li>
+<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code> no longer reports two tool calls as repeats, or as failing twice with the same arguments, when the requests that made them are not on the trace.</li>
+<li>
+<code><a href="../reference/ag_notes.html">ag_notes_add()</a></code>, <code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> and the check of a designed flow refuse more characters that do not show, such as the combining grapheme joiner and the Hangul fillers.</li>
+<li>
+<code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code> accepts a <code>max_agents</code>, and <code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code> a <code>pairing_tasks</code>, above 2147483647. <code><a href="../reference/ag_task_set_review.html">ag_task_set_review()</a></code> names the limit of a reply that was cut when <code>max_output</code> is that large, where it said “NA tokens”.</li>
+<li>
+<code>run-tests.sh</code> writes the log of its install step to a new file of its own in <code>TMPDIR</code> (or <code>/tmp</code>), removes it after a successful install, and keeps it and names it when the install fails.</li>
+<li>
+<code><a href="../reference/ag_resume.html">ag_resume()</a></code> goes on from the latest state of a run whose checkpoint could not be written or replaced, as when another program holds the file open. The save is tried again, the run then ends as an error, and the state stays in the run folder as <code>.checkpoint.rds</code>. This holds for a first checkpoint and for a run killed just before the save ended. The caps count everything the run used; a later resume counted too little.</li>
+<li>A run that fails before its first step, while its sandbox, instructions or baseline are made ready, leaves a <code>report.html</code>. <code><a href="../reference/ag_resume.html">ag_resume()</a></code> and <code><a href="../reference/ag_replay.html">ag_replay()</a></code> refuse such a run with class <code>ag_not_resumable</code> and say that a new run is needed.</li>
+<li>An agent that starts from a patch and finishes without adding to it is asked once more, as one that starts from the commit is. When a cap leaves no room for that request, the work goes on to its tests and the run does not end as out of budget.</li>
+<li>
+<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code> leaves no folder behind when making the sandbox fails or is interrupted, and <code><a href="../reference/ag_sandbox_size.html">ag_sandbox_size()</a></code> removes its workspace after an error or an interrupt.</li>
+<li>
+<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code> works from a commit that has no files, and a repository with a very long path no longer makes every sandbox warn about pax extended headers.</li>
+<li>The container sandbox starts a command after any number of files changed. With well over a thousand the command could not start.</li>
+<li>The command rules of <code><a href="../reference/ag_policy.html">ag_policy()</a></code> judge what <code>sed</code>, <code>git</code>, <code>sort</code>, <code>rg</code> and <code>make</code> are told to run: the <code>e</code> command of <code>sed</code>, a git alias that starts with <code>!</code>, <code>git bisect run</code>, <code>git rebase -x</code>, <code>git difftool -x</code>, <code>sort --compress-program</code>, <code>rg --pre</code> and <code>make SHELL=</code>, also behind short options that stand together, as in <code>git rebase -ix</code>. A <code>sed</code> command that runs the text it has made is denied in an automated run. A usual shell given to <code>make</code>, with its options, is allowed. The rule on protected files does not read these commands.</li>
+<li>The policy judges the command behind <code>xvfb-run</code>, <code>strace</code>, <code>ltrace</code>, <code>fakeroot</code>, <code>setarch</code>, <code>unshare</code>, <code>numactl</code>, <code>prlimit</code>, <code>systemd-run</code>, <code>pkexec</code>, <code>runuser</code> and <code>su -c</code>.</li>
+<li>The rule on protected files denies a <code>find</code> that deletes or changes such a file it looks for by name, path or regular expression, as in <code>find . -name DESCRIPTION -delete</code>, and a <code>git checkout</code> or <code>git restore</code> of another commit over a folder that holds one. A <code>find</code> that leaves the protected files out, or only copies them elsewhere, is allowed.</li>
+<li>The rule on protected files sees the destination of <code>cp</code>, <code>ln</code>, <code>install</code>, <code>rsync</code> and <code>scp</code> when an option with a value stands behind it, and every form of <code>sed -i</code>, <code>perl -i</code> and <code>ruby -i</code>. It no longer denies <code>touch -r</code>, <code>chmod --reference</code> or <code>chown --reference</code> for a protected file that is only read.</li>
+<li>
+<code>ag_policy(protected = )</code> matches a path given with a leading <code>./</code>, a doubled slash or backslashes, and refuses <code>./</code> alone.</li>
+<li>The network rule covers <code>git submodule add</code> and <code>update</code>, <code>git ls-remote</code>, <code>docker pull</code>, <code>go install</code> of a version, the fetching commands of the common package managers, such as <code>npm ci</code>, <code>yarn add</code>, <code>uv sync</code> and <code>apt-get update</code>, also through <code>python -m</code>, and runners that download, such as <code>npx</code> and <code>uvx</code>.</li>
+<li>The irreversible rule reads braces, so <code>rm -rf</code> on <code>/{etc,usr}</code> is denied. It judges <code>find -exec rm</code>, and <code>find</code> piped to <code>xargs rm</code>, by the folder the search starts from, as it does <code>find -delete</code>.</li>
+<li>The questions and assumptions of a run’s result include the items after a wrapped line or a blank line in the model’s list. A list that says there are none is read as empty when that item wraps, and a numbered heading after the list is not taken for a question.</li>
+<li>
+<code>ag_notes(max_notes = )</code> applies a lower limit at once: the oldest notes the rule accepted are deleted, and a message says when a person’s notes are above it. <code><a href="../reference/ag_notes_propose.html">ag_notes_propose()</a></code> reports a note that <code>max_notes</code> took off again as removed, not as accepted.</li>
+<li>A damaged <code>settings.json</code> in a notes folder, or <code>.notes.json</code> in a folder given to runs, gives an error that names the file.</li>
+<li>Two notes that differ only in letter case are two notes. New notes get other ids than earlier versions gave, and notes kept or removed under the old ids are still known.</li>
+<li>
+<code>ag_report(mask = FALSE)</code> no longer stops when the patch holds bytes that are not UTF-8.</li>
+<li>
+<code><a href="../reference/ag_restart_brief_from_trace.html">ag_restart_brief_from_trace()</a></code> and the evidence given to an editor of the harness no longer take a reviewer’s request for the agent’s, which lost the last test result. A brief cuts a very long first or last line of a test result instead of dropping it, and restated constraints of several lines are read back whole.</li>
+<li>
+<code><a href="../reference/ag_task_set_review.html">ag_task_set_review()</a></code> says which limit held a review back, instead of always naming the spending cap. With <code>apply = "state"</code> it takes the <code>unstated_names</code> tag off a task once its names are stated in the prompt.</li>
 </ul></div>
 </div>
     <div class="section level2">

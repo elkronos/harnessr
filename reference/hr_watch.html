@@ -148,7 +148,9 @@ words about it.</p></dd>
 <dd><p>The run and document, when known.</p></dd>
 
 <dt><code>ok</code></dt>
-<dd><p>Whether it worked, for an <code>"end"</code> and <code>"run_end"</code>.</p></dd>
+<dd><p>Whether it worked, for an <code>"end"</code> and <code>"run_end"</code>. A
+<code>"run_end"</code> has none when <code>expr</code> was left before its end and no error
+or interrupt was seen, as with <code><a href="https://rdrr.io/r/base/function.html" class="external-link">return()</a></code>; its <code>note</code> says so.</p></dd>
 
 <dt><code>usd</code>, <code>usd_total</code>, <code>calls</code></dt>
 <dd><p>What this request cost, what the watched

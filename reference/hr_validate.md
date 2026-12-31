@@ -21,7 +21,8 @@ hr_validate(schema, values = list(), loosen = TRUE)
 - values:
 
   A named list of settings. A name the schema does not have is an error
-  of class `hr_unknown_param`.
+  of class `hr_unknown_param`, and one given twice an error of class
+  `gr_bad_setting`.
 
 - loosen:
 

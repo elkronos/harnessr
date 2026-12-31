@@ -129,11 +129,13 @@ segmentation. Unnamed entries are named by their method and size, as
 
 <dt id="arg-client">client<a class="anchor" aria-label="anchor" href="#arg-client"></a></dt>
 <dd><p>The client that embeds, or <code>NULL</code> for the lexical embedder
-(and for segmenters that call no model).</p></dd>
+(and for segmenters that call no model). With <code>NULL</code> the <code>embedder</code> of
+<code><a href="hr_options.html">hr_options()</a></code> is not used; name one in <code>read</code> to rank with it.</p></dd>
 
 
 <dt id="arg-read">read<a class="anchor" aria-label="anchor" href="#arg-read"></a></dt>
-<dd><p>Named list of <code><a href="gr_read_spec.html">gr_read_spec()</a></code> settings for the ranking.</p></dd>
+<dd><p>Named list of <code><a href="gr_read_spec.html">gr_read_spec()</a></code> settings for the ranking, for
+example <code>list(embedder = "lexical")</code>.</p></dd>
 
 
 <dt id="arg-split">split<a class="anchor" aria-label="anchor" href="#arg-split"></a></dt>
@@ -142,8 +144,10 @@ segmentation. Unnamed entries are named by their method and size, as
 
 <dt id="arg-governor">governor<a class="anchor" aria-label="anchor" href="#arg-governor"></a></dt>
 <dd><p>The limits for the whole comparison, from <code><a href="hr_governor.html">hr_governor()</a></code>,
-for example <code>hr_governor(max_calls = 2000)</code>. <code>NULL</code> takes those of
-<code>trace</code> less what it has spent, or else those of <code><a href="hr_options.html">hr_options()</a></code>.</p></dd>
+for example <code>hr_governor(max_calls = 2000)</code>. When <code>trace</code> has limits of
+its own, the comparison is held to what they have left as well, whichever
+is lower. <code>NULL</code> takes those of <code>trace</code> alone, or else those of
+<code><a href="hr_options.html">hr_options()</a></code>.</p></dd>
 
 
 <dt id="arg-trace">trace<a class="anchor" aria-label="anchor" href="#arg-trace"></a></dt>
@@ -157,8 +161,8 @@ and cost into, or <code>NULL</code>.</p></dd>
 <code>k</code>, <code>hits</code>, <code>questions</code>, <code>recall</code>, <code>no_chunk</code> (questions whose answer
 is in no chunk), <code>chunks</code> (mean chunks per document), <code>documents</code> and
 <code>fallback</code> (questions ranked on the lexical fallback because an
-embedding request failed or was refused; always 0 with <code>client = NULL</code>,
-where the lexical embedder is the one asked for).
+embedding request failed or was refused; 0 with <code>client = NULL</code>, where
+the lexical embedder is the one asked for, unless <code>read</code> names another).
 Attribute <code>ranks</code> holds one row per segmenter and question with the
 rank of the first chunk holding the answer (<code>NA</code> when none does) and
 <code>fallback</code>, whether that ranking was made on the lexical fallback (<code>NA</code>

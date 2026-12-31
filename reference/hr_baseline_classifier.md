@@ -32,7 +32,9 @@ print(x, ...)
 - labels:
 
   The label of each item: a factor, character, logical or numeric vector
-  with at least two distinct values and no `NA`.
+  with at least two distinct values and no `NA`. The classes keep a
+  factor's level order; other labels are ordered as text in C-locale
+  order, so the folds are the same in every locale.
 
 - folds:
 

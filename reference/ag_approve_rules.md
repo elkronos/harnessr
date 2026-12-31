@@ -20,9 +20,10 @@ ag_approve_rules(commands, reviewer = NULL, reviewer_model = NULL)
 - commands:
 
   The command lines to approve: a character vector, or a named one whose
-  names are the rules' ids. An approved command runs with what the run
-  has put in the workspace, so approve only what is safe on files the
-  model wrote.
+  names are the rules' ids. A command with no name gets the id
+  `command_<n>`, its position or the next number free. An approved
+  command runs with what the run has put in the workspace, so approve
+  only what is safe on files the model wrote.
 
 - reviewer:
 

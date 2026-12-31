@@ -137,7 +137,8 @@ for arms that call no model.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
-<dd><p>The seed of the arms' private random stream.</p></dd>
+<dd><p>The seed of the arms' private random stream, one number in the
+range <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> takes: at most <code>.Machine$integer.max</code> either side of 0.</p></dd>
 
 
 <dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
@@ -225,7 +226,8 @@ a run that made no request.</p></dd>
 <dt><code>param.&lt;name&gt;</code></dt>
 <dd><p>One column per setting the arms record: the
 settings of an arm built by <code><a href="gr_arm.html">gr_arm()</a></code> (<code>param.recipe</code>,
-<code>param.top_k</code> and so on) or by <code><a href="hr_sweep.html">hr_sweep()</a></code>, <code>NA</code> for an arm that
+<code>param.top_k</code> and so on) or by <code><a href="hr_sweep.html">hr_sweep()</a></code>, a date or a time as
+text, <code>NA</code> for an arm that
 does not record that setting. A setting whose values are not all
 single values is written as text. A benchmark of arms made by
 <code><a href="hr_arm.html">hr_arm()</a></code> alone has none.</p></dd>

@@ -176,10 +176,10 @@ network tool through <code><a href="https://rdrr.io/r/base/system.html" class="e
 (<code>{curl,example.org}</code>), a shell with no script of its own,
 which runs whatever it is fed (<code>... | sh</code>, a bare
 <code>sh</code>), a shell or <code>find</code> whose option may come
-from a variable or from braces (<code>sh $x 'cmd'</code>), an awk
-program that builds the command it runs, a command substitution with no
-close, or one nested in <code>sh -c</code> or <code>eval</code> more
-than three deep</td>
+from braces or from a variable the same line sets
+(<code>x=-c; sh $x 'cmd'</code>), an awk program that builds the command
+it runs, a command substitution with no close, or one nested in
+<code>sh -c</code> or <code>eval</code> more than three deep</td>
 </tr>
 <tr class="even">
 <td><code>protected_write</code></td>

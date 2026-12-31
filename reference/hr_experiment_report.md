@@ -214,11 +214,16 @@ An object of class `hr_experiment_report`, a list with
 - `comparisons`:
 
   One row per arm other than the reference: `arm`, `reference`, `rerun`
-  (whether it is the rerun arm), `estimate`, `lower`, `upper`, `p_disc`,
-  `mdd`, `margin`, `margin_below_mdd`, `label`, `usd_per_solved` of the
-  arm and of the reference, and `lower_family`, `upper_family` (the
-  interval the label is read from), `family` (the number of comparisons
-  it allows for) and `diff_var` (the variance the MDD rests on).
+  (whether it is a rerun of the reference), `estimate`, `lower`,
+  `upper`, `p_disc`, `mdd`, `margin`, `margin_below_mdd`, `label`,
+  `usd_per_solved` of the arm and `reference_usd_per_solved` (`Inf` when
+  the arm cost something and solved nothing, `NA` when its cost is not
+  known;
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  writes these as the string `"Inf"` and as `null`), and `lower_family`,
+  `upper_family` (the interval the label is read from), `family` (the
+  number of comparisons it allows for) and `diff_var` (the variance the
+  MDD rests on).
 
 - `rerun`:
 
@@ -293,21 +298,23 @@ gives the share of task and seed pairs whose outcome flipped between the
 two, and a difference no larger than the rerun's is read as noise. An
 experiment without a rerun arm warns (class `hr_no_rerun`), and a rerun
 arm whose hash differs from the reference's warns (class
-`hr_rerun_differs`).
+`hr_rerun_differs`). Every other arm with the reference's hash is a
+rerun too: it is outside the family, and a note names it.
 
 The design MDD comes from
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-with the tasks as items, their clusters, one-sided alpha
-`(1 - conf) / 2`, power 0.8 and Holm over the comparisons other than the
-rerun (one comparison with `adjust = "none"`). The variance it is given
-(as `p_disc`) is that of the quantity the interval is on: with
-`mdd_from = "tasks"` (the default) the mean square of each task's
-difference in solved share over its seeds, in the column `diff_var` (at
-least one differing pair's worth). With one seed that is the share of
-tasks on which the arms differ; with several seeds and run-to-run noise
-it is smaller, as the seeds average the noise out. The column `p_disc`
-stays the share of task and seed pairs on which the two arms' outcomes
-differ. `mdd_from = "runs"` gives that share to
+with the scored tasks as items, their clusters and how much those differ
+in size (`cv`), one-sided alpha `(1 - conf) / 2`, power 0.8 and Holm
+over the comparisons other than the rerun (one comparison with
+`adjust = "none"`). The variance it is given (as `p_disc`) is that of
+the quantity the interval is on: with `mdd_from = "tasks"` (the default)
+the mean square of each task's difference in solved share over its
+seeds, in the column `diff_var` (at least one differing pair's worth).
+With one seed that is the share of tasks on which the arms differ; with
+several seeds and run-to-run noise it is smaller, as the seeds average
+the noise out. The column `p_disc` stays the share of task and seed
+pairs on which the two arms' outcomes differ. `mdd_from = "runs"` gives
+that share to
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
 instead, as before: the MDD of a design with one seed per task, too
 large for this one by up to the square root of the seeds. Clustered

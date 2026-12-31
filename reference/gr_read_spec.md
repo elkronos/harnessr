@@ -194,8 +194,13 @@ gr_read_spec(
   when its evidence has to be consolidated to fit and no `[chunk N]`
   label survives the consolidation, citations are not asked for either
   (`notes$cite_dropped = TRUE`); when some survive, a citation is
-  checked against those. `agentic` always asks for citations, whatever
-  `cite` says: its evidence is the chunks the answer cites.
+  checked against those. `refine` with `refine_state = "ledger"` asks
+  for a chunk id on each finding, and its last request asks for
+  citations only when a finding has one (`notes$cite_dropped = TRUE`
+  when none has). `agentic` always asks for citations, whatever `cite`
+  says: its evidence is the chunks the answer cites. For a chunk that
+  only a search result showed, that is the opening it showed, and the
+  answer is marked partial when the chunk goes on after it.
 
 - skim_model, summary_model:
 
@@ -330,11 +335,12 @@ gr_read_spec(
 
 - max_merge_levels:
 
-  The most merge levels `map_reduce`, `skim` and the other readers that
-  merge findings run before they give up and return the findings
-  unmerged and cut, with the answer partial. \[1, 12\], default 6, the
-  cap the code had before it was a setting. Separate from `max_levels`,
-  which only `hierarchical` reads. Untested.
+  The merge levels after which `map_reduce`, `skim` and the other
+  readers that merge findings may run one more, and then give up and
+  return the findings unmerged and cut, with the answer partial. So up
+  to `max_merge_levels + 1` levels make requests. \[1, 12\], default 6,
+  the cap the code had before it was a setting. Separate from
+  `max_levels`, which only `hierarchical` reads. Untested.
 
 - restate_tokens:
 
@@ -380,7 +386,9 @@ gr_read_spec(
   fitted whole to one request in document order. The re-read's answer
   replaces the not-found when it finds one; `notes$reread` and a
   `preview.reread` trace step say what was sent and whether it found an
-  answer. It costs at most one request. Untested.
+  answer. When it was sent all of those sections and found nothing
+  either, the skipped ones no longer make the answer partial. It costs
+  at most one request. Untested.
 
 - low_score:
 
@@ -597,11 +605,13 @@ itself report the premise false. `notes$premise_chunks` lists the chunks
 that reported it, whatever the merge decided. `ensemble` does the same
 with its members (`notes$premise_members`). `refine` carries the verdict
 in its draft, so a later excerpt can add to the correction or overturn
-it. `iterative`'s step reports it in a `false_premise` field of its
-reply, which is in the schema only when the premise is checked, and
-stops there. A merge or adjudication that failed returns the findings
-joined, which is no verdict: `$premise` is `NA`, and the notes still
-name the chunks or members that reported it.
+it. With `refine_state = "ledger"` a contradiction is a finding of the
+ledger, and the last request, `refine.answer`, gives the verdict.
+`iterative`'s step reports it in a `false_premise` field of its reply,
+which is in the schema only when the premise is checked, and stops
+there. A merge or adjudication that failed returns the findings joined,
+which is no verdict: `$premise` is `NA`, and the notes still name the
+chunks or members that reported it.
 
 The answer records the check: `$premise` is `NA` when nothing
 contradicted the question, and the correction when something did.

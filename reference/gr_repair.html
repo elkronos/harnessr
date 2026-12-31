@@ -207,7 +207,8 @@ for a sentence that cites a verified record.</p></dd>
 <dd><p>Insert, after a flagged sentence, a quotation from
 a study's verified evidence, word for word, with its citation. Refused
 unless the quote is found in that study's verified values and starts
-and ends on whole words and whole numbers, with their signs.</p></dd>
+and ends on whole words and whole numbers, with their signs. One
+sentence at a time: a longer quotation is refused.</p></dd>
 
 <dt><code>copy</code>, <code>move</code></dt>
 <dd><p>Copy or move one exact sentence to after another.</p></dd>
@@ -270,8 +271,8 @@ after revising the text.</p>
 <span class="r-in"><span><span class="va">syn</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_synthesise.html">gr_synthesise</a></span><span class="op">(</span><span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span>, question <span class="op">=</span> <span class="st">"Does it work?"</span>,</span></span>
 <span class="r-in"><span>                     outline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Included studies"</span> <span class="op">=</span> <span class="st">"How many, of what design"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                     client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1c0ba503cd0.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1c0ba503cd0.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1aec6c96f374.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1aec6c96f374.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>

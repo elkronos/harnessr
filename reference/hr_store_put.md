@@ -186,7 +186,7 @@ benchmark: delete `benches/<uid>.json` and both files of every run whose
 ## Masking and replay
 
 In a store created with `mask = TRUE`, each string of a run and a
-benchmark is masked as
+benchmark, its `name` and `tags` included, is masked as
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 masks a trace, and `masked` records how many parts were replaced. A step
 keeps the `replay_key` it recorded from the prompt as it was sent, so a
@@ -197,8 +197,8 @@ prompt, the run is stored with `replayable = FALSE` and
 refuses it with an error of class `hr_store_unreplayable`. A record (a
 rubric, a judge validation, a registration and the other objects) is
 written unchanged: masking would change what its hash covers. In a
-masked store, a record that holds a key-shaped string is refused with
-`hr_store_unmaskable`.
+masked store, a record that holds a key-shaped string, in its `name` or
+`tags` too, is refused with `hr_store_unmaskable`.
 
 ## The writer guard
 

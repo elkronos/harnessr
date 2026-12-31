@@ -47,7 +47,8 @@ hr_design_study(
 - settings:
 
   A named list of the settings the arms may differ in, with their
-  allowed values: the model picks from these and nothing else.
+  allowed values, each setting once: the model picks from these and
+  nothing else.
 
 - p_disc:
 
@@ -99,15 +100,19 @@ hr_design_study(
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
   both arms start from, or `NULL` (the default). With one, every name in
   `settings` must be a setting of
-  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
-  and a runnable design carries `spec`, ready to run.
+  [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+  every value listed one it accepts, and a runnable design carries
+  `spec`, ready to run.
 
 - search_tasks, signoff_rule:
 
   Passed to
   [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
   for `spec`. A rule's `min_conf` and `min_clusters` also set the least
-  size of the study.
+  size of the study. With a rule, `search_tasks` may not be empty and
+  `settings` may list only what a profile may hold (see
+  [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)).
+  Both are checked before the model is asked.
 
 ## Value
 
@@ -136,7 +141,9 @@ and folder:
 The design is `runnable` only when the tasks it needs are available, its
 cost fits `max_usd` and its two arms have names that differ, as
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
-needs. A model's margin outside (0, 1) is replaced by `margin`.
+needs. With `base` it must also state a hypothesis, and with a
+`signoff_rule` its margin may not be wider than the rule's `max_margin`.
+A model's margin outside (0, 1) is replaced by `margin`.
 
 ## How the study is sized
 

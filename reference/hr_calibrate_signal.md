@@ -41,15 +41,15 @@ hr_calibrate_signal(
 
 - key:
 
-  A named list with the fields the record is valid for: `served_model`
-  (the model the provider said answered, not the one asked for),
-  `version` (the model version or snapshot), `task`, `format`,
-  `prompt_hash` (of the prompt or template), `effort`, `module` (the
-  reader or stage) and `contract_version`. Each is one string; `NA` is
-  allowed except for `served_model`. A missing `contract_version` is
-  filled with the signal contract version, `"0.1"`. That version stays
-  at 0.1 when the module contract moves, so a record you saved earlier
-  stays valid.
+  A named list with the fields the record is valid for, each once:
+  `served_model` (the model the provider said answered, not the one
+  asked for), `version` (the model version or snapshot), `task`,
+  `format`, `prompt_hash` (of the prompt or template), `effort`,
+  `module` (the reader or stage) and `contract_version`. Each is one
+  string; `NA` is allowed except for `served_model`. A missing
+  `contract_version` is filled with the signal contract version,
+  `"0.1"`. That version stays at 0.1 when the module contract moves, so
+  a record you saved earlier stays valid.
 
 - method:
 

@@ -148,7 +148,8 @@ by path, as <code>"check.timeout"</code>. The result it records is a list of cla
 <code>NA</code>), <code>seconds</code>, <code>degradation</code> (<code>NA</code> unless timed out), <code>counts</code> (for
 <code>"testthat"</code>: <code>fail</code>, <code>warn</code>, <code>skip</code> and <code>pass</code>, else <code>NULL</code>),
 <code>failures</code>, <code>stdout</code> and <code>stderr</code>, each cut to its last 64 KB,
-<code>fingerprint</code> and <code>stderr_hash</code> (see "Result").</p>
+<code>stdout_cut</code> and <code>stderr_cut</code> (whether it was), <code>fingerprint</code> and
+<code>stderr_hash</code> (see "Result").</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -185,7 +186,9 @@ With <code>expect_pass</code>, <code>"passed"</code> also needs <code>PASS</code
 
 </dl><p>A program stopped at <code>timeout</code> seconds is <code>"timeout"</code>, with the
 degradation <code>"command_timeout"</code>, and a program that cannot be found is
-<code>"error"</code>. No warning from <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code> reaches the caller.</p>
+<code>"error"</code>. No warning from <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code> reaches the caller. Ctrl+C while the
+program runs is an interrupt of the call, as it is anywhere else in R, and
+not a result of the program (on Windows it can still read as one).</p>
 <p>With <code>held = FALSE</code> the step returns its input, a list, with the result
 in <code>$check</code>, so the next step can read it (a revise step, say). With
 <code>held = TRUE</code> the next step must not see it: the step returns its input
@@ -310,16 +313,16 @@ and the program can read the file. <code>command_temp_home = TRUE</code> points 
 at an empty folder, so a program that looks in <code>~</code> for configuration or
 logins, such as <code>~/.pgpass</code>, finds nothing, but it can still read the files
 under your real home by their full path.</p>
-<p>An element of <code>argv</code> that equals the value of a variable hidden as a
-credential is replaced with <code>&lt;masked&gt;</code> in the result's <code>argv</code>, and the
+<p>An element of <code>argv</code> that equals the value of a credential variable is
+replaced with <code>&lt;masked&gt;</code> in the result's <code>argv</code>, and the
 trace hashes it that way, whatever <code>mask_secrets</code> says. The program gets
 the value as written. A credential inside a longer argument, such as
 <code>--token=&lt;value&gt;</code>, is not replaced.</p>
 <p>With <code>hr_options(mask_secrets = TRUE)</code> the <code>stdout</code>, <code>stderr</code> and
 <code>failures</code> kept in the result have key-shaped strings replaced with
 <code>&lt;masked&gt;</code>, and the step records how many it replaced in stdout and stderr
-in the trace as <code>masked</code>. The values of the variables hidden as
-credentials are masked as well, and each line of 8 characters or more of
+in the trace as <code>masked</code>. The values of the credential variables are masked
+as well, those <code>command_env_keep</code> shows to the program included, and each line of 8 characters or more of
 a value that spans lines, such as a PEM key; a variable hidden only because
 <code>command_env_keep</code> does not keep it, such as <code>HOME</code>, is not. The hashes of
 the output, and the fingerprint, are taken before masking. Masking matches

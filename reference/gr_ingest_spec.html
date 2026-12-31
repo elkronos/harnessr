@@ -154,12 +154,14 @@ warns and uses 0.4. Untested: set when the cleaner was written.</p></dd>
 <dt><code>header_max_chars</code> (80)</dt>
 <dd><p>For the <code>headers_footers</code> cleaner (in
 the <code>scan</code> preset): the longest line, in characters, that can be
-taken for a running head or foot. Untested.</p></dd>
+taken for a running head or foot. A value that cannot be read warns
+and uses 80. Untested.</p></dd>
 
 <dt><code>header_min_repeats</code> (3)</dt>
 <dd><p>For <code>headers_footers</code>: how many times a
 line must recur to be taken for one. Values below 3 are read as 3,
-and a text of fewer than 8 lines is left alone. Untested.</p></dd>
+one that cannot be read warns and uses 3, and a text of fewer than 8
+lines is left alone. Untested.</p></dd>
 
 
 </dl><p>The built-in extractors also use this list.</p><dl><dt><code>scripts</code> (<code>"mark"</code>)</dt>

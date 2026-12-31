@@ -267,7 +267,9 @@ arm2), <code>lower</code>, <code>upper</code>, <code>method</code> (<code>"clust
 <dd><p>Per arm: <code>flip_rate</code>, <code>tara</code>, <code>run_sd</code>.</p></dd>
 
 <dt><code>pass_k</code></dt>
-<dd><p>Per arm and k: <code>pass_k</code> with <code>lower</code> and <code>upper</code>.</p></dd>
+<dd><p>Per arm and k: <code>pass_k</code> with <code>lower</code> and <code>upper</code>. Where
+every cluster gives the same value, the bounds are Korn and Graubard's,
+and a note names the arms and k.</p></dd>
 
 <dt><code>cost</code></dt>
 <dd><p>Per arm: <code>usd_per_item</code>, <code>usd_per_correct</code>,
@@ -279,7 +281,9 @@ registry entry is a fact, not a guess), from the columns of the same
 names in an <code><a href="hr_benchmark.html">hr_benchmark()</a></code> result, <code>NA</code> for a table without them.
 When some cluster resamples have nothing correct, their cost per
 correct item has no limit: they count as above any cost, so the upper
-bound can be <code>Inf</code>, and a note says so.</p></dd>
+bound can be <code>Inf</code>, and a note says so. <code><a href="as_json.html">as_json()</a></code> writes an infinite
+cost per correct item, or bound of one, as the string <code>"Inf"</code>, and one
+that was not computed as <code>null</code>.</p></dd>
 
 <dt><code>frontier</code></dt>
 <dd><p>Per arm: <code>usd_per_item</code>, <code>accuracy</code>, <code>on_frontier</code>,
@@ -446,7 +450,10 @@ without replacement from an item's runs are all correct, estimated without
 bias as the mean over items of choose(c_i, k) / choose(R, k), with c_i the
 item's correct runs out of R. Values of <code>k</code> above the number of runs are
 left out. An item must be scored on every run or on none, so R is the
-same for every item.</p>
+same for every item. Its interval is the BCa cluster bootstrap one. Where
+every cluster gives the same value (always 0 or 1, say) every resample is
+the same and that interval has no width, so the interval is Korn and
+Graubard's, one-sided from 0 or 1 at those bounds, as for accuracy.</p>
 <p><strong>Cost</strong>: dollars and tokens (in plus out) per item,
 the mean over runs and then items, and per correct item, the total over
 runs divided by the correct runs. An arm whose dollars rest on estimated

@@ -121,13 +121,13 @@ request says. The share of input tokens the provider served from its
 cache is <code>tokens_cached_in / tokens_in</code>; the trace's print shows it when
 it is above 0.</p>
 <p><code>elapsed_s</code> is the time from the run's start (<code>trace$started</code>) to the end
-of its last step: a request's <code>ended_utc</code>, or the <code>at</code> time of a local
-step. <code>at</code> is local time with no offset, so it is placed using the offset
+of its last step, its <code>ended_utc</code>. A local step saved by an earlier
+version has only <code>at</code>, local time with no offset, placed using the offset
 the trace's requests show (their <code>at</code> beside their <code>ended_utc</code>), or the
 <code>utc_offset</code> the trace recorded when it holds no request. It is read from
 the steps, so a summary taken an hour after the run, or of a trace saved
 with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time zone, gives the same
-figure. A trace with local steps, no request and no <code>utc_offset</code> (one
+figure. A trace with such local steps, no request and no <code>utc_offset</code> (one
 made by harnessr 0.7.0) cannot place them: its <code>elapsed_s</code> is then
 <code>request_s + local_s</code>. A trace with no steps gives 0.</p>
 <p>The last six columns split that time. <code>request_s</code> is the seconds the
@@ -155,13 +155,13 @@ The three shares are each part over the three together, so they add to
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).</span>
 <span class="r-in"><span><span class="fu">hr_trace_summary</span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                          run_id calls cached steps tokens_in tokens_out errors</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261230083408.190_ce7f18     1      0     4       607         10      0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 run_20261231025418.871_ccd3cf     1      0     4       607         10      0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.03           0            0                0                0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1      0.02           0            0                0                0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   usage_estimated request_s local_s overhead_s request_share local_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.03        0.0349           0</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1               1         0       0       0.02         0.059           0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   overhead_share</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1         0.9651</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1          0.941</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># What the run cost, each request priced at its own model (nothing, for a</span></span></span>
 <span class="r-in"><span><span class="co"># mock), and what its model calls would cost at another model's prices.</span></span></span>

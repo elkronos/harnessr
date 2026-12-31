@@ -502,7 +502,7 @@ script runs out of steps before the answer:</p>
 <span>                 <span class="fu"><a href="../reference/gr_read_spec.html">gr_read_spec</a></span><span class="op">(</span><span class="st">"agentic"</span>, max_tool_steps <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>outcome <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">outcome</span>, partial <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">partial</span>, reason <span class="op">=</span> <span class="va">short</span><span class="op">$</span><span class="va">notes</span><span class="op">$</span><span class="va">reason</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                                outcome                                partial </span></span>
-<span><span class="co">#&gt;                            "not_found"                                 "TRUE" </span></span>
+<span><span class="co">#&gt;                              "refused"                                 "TRUE" </span></span>
 <span><span class="co">#&gt;                                 reason </span></span>
 <span><span class="co">#&gt; "the tool loop reached its step limit"</span></span></code></pre></div>
 <p>How well <code>agentic</code> reads depends on the model: one that
@@ -1985,10 +1985,11 @@ requests differ.</p>
 <p><strong>What it controls.</strong> If the findings of
 <code>map_reduce</code>, <code>skim</code> and the other merging readers
 do not fit one merge request, the reader merges them in levels.
-<code>max_merge_levels</code> caps the levels. Past the cap, the reader
-returns its findings unmerged and cut, and marks the answer partial.
-<code>fan_in</code> and <code>max_levels</code> play the same parts for
-<code>hierarchical</code>’s summaries.</p>
+<code>max_merge_levels</code> caps the levels. The level after the cap
+is the last that makes requests; if it does not finish the merge, the
+reader returns its findings unmerged and cut, and marks the answer
+partial. <code>fan_in</code> and <code>max_levels</code> play the same
+parts for <code>hierarchical</code>’s summaries.</p>
 <p><strong>Signs it needs changing.</strong> A partial answer whose
 notes say a merge fell back to joining the answers, on a very long
 document, points to a higher cap (or to larger chunks, which make fewer

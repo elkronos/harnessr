@@ -136,8 +136,9 @@ scored the item), <code>consensus_from</code> (<code>"one rater"</code>, <code>"
 <code>"majority"</code>, <code>"adjudicated"</code> or <code>"none"</code>) and <code>conflict</code> (<code>TRUE</code> where
 the raters disagreed and the rule left <code>value</code> <code>NA</code>). Attributes: <code>rule</code>,
 <code>conflicts</code> (the number of rows with <code>conflict = TRUE</code>), <code>disagreements</code>
-(the number of items whose raters gave more than one value), and the
-<code>scale</code>, <code>rubric_sha256</code> and <code>source_sha256</code> of <code>scores</code>.</p>
+(the number of items whose raters gave more than one value), <code>n_items</code>
+(the number of items both counts are of), the <code>scale</code>, <code>rubric_sha256</code> and <code>source_sha256</code> of <code>scores</code>, and
+<code>scores_sha256</code>, a hash of the items, raters, values and scale read.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -212,7 +212,9 @@ cluster are not independent, and intervals that treat them as
 independent are too narrow. With <code>cluster</code> the record gains
 <code>clustered</code>: kappa, sensitivity and specificity with percentile
 intervals from a bootstrap that resamples whole clusters (<code>B</code>
-resamples, <code>seed</code>), and the number of clusters. The other fields, and
+resamples, <code>seed</code>), and the number of clusters. A statistic that is the
+same in every resample, such as the sensitivity of a judge with no
+misses, has <code>NA</code> bounds: the bootstrap gives no interval there. The other fields, and
 <code>hash</code>, which covers the fields from <code>config_hash</code> to <code>validated_at</code>,
 are as without it. <code><a href="hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes <code>clustered</code> to
 the file, so a record made with <code>cluster</code> has a different
@@ -425,7 +427,7 @@ statistical inference. <em>Journal of the American Statistical Association</em>,
 <span class="r-in"><span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_validate</span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judge</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">v</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 46bdccb4f368</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 edfb2e671033</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 882720647ca0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.850 [0.750, 0.950]</span>

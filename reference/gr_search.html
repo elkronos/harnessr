@@ -108,13 +108,14 @@ the query string run against it. The query matters most; a review reporting
 
 <dt id="arg-dates">dates<a class="anchor" aria-label="anchor" href="#arg-dates"></a></dt>
 <dd><p>When each search was run, as <code>YYYY-MM-DD</code>. One value, or one per
-database. A database returns different records over time, so a review
+database: in order, or named by database, in any order. A database returns different records over time, so a review
 reports the date.</p></dd>
 
 
 <dt id="arg-limits">limits<a class="anchor" aria-label="anchor" href="#arg-limits"></a></dt>
 <dd><p>Limits applied: language, publication years, study design
-filters. Free text; a review states them whatever they were.</p></dd>
+filters. Free text; a review states them whatever they were. A named
+value is kept as <code>"name: value"</code>.</p></dd>
 
 
 <dt id="arg-registration">registration<a class="anchor" aria-label="anchor" href="#arg-registration"></a></dt>
@@ -124,7 +125,8 @@ filters. Free text; a review states them whatever they were.</p></dd>
 
 <dt id="arg-other">other<a class="anchor" aria-label="anchor" href="#arg-other"></a></dt>
 <dd><p>Any further sources: reference lists checked, experts contacted,
-registers, preprint servers, hand-searched journals.</p></dd>
+registers, preprint servers, hand-searched journals. Names are kept as
+in <code>limits</code>.</p></dd>
 
 
 <dt id="arg-notes">notes<a class="anchor" aria-label="anchor" href="#arg-notes"></a></dt>

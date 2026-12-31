@@ -93,8 +93,9 @@ hr_tool_loop(
 - continue_cut:
 
   Whether to ask once for the rest of a reply that was cut off at the
-  output cap, and return the two joined. `FALSE` by default: the loop
-  stops with `"cut_off"`.
+  output cap, and return the two joined. When the model calls tools
+  before it is done, what it writes beside each call is part of the
+  joined text. `FALSE` by default: the loop stops with `"cut_off"`.
 
 ## Value
 
@@ -102,7 +103,9 @@ A list of class `hr_tool_loop`:
 
 - `text`:
 
-  The model's last reply, `""` when it gave none.
+  The model's last reply, `""` when it gave none. When `stop` names a
+  cap or an error, that is what the model wrote beside its last tool
+  call, not an answer.
 
 - `stop`:
 

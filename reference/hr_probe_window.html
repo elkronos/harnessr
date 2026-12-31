@@ -124,7 +124,9 @@ that falls short, so a model that degrades early costs little.</p>
 
 <dt id="arg-lengths">lengths<a class="anchor" aria-label="anchor" href="#arg-lengths"></a></dt>
 <dd><p>Prompt lengths in tokens; by default 8k, 16k, 32k, 64k and
-128k, those that fit the model's window with room for the reply.</p></dd>
+128k, those that fit the model's window with room for the reply. Lengths
+you give that do not fit are left out with a warning of class
+<code>hr_probe_lengths_skipped</code> that names them.</p></dd>
 
 
 <dt id="arg-depths">depths<a class="anchor" aria-label="anchor" href="#arg-depths"></a></dt>
@@ -162,7 +164,7 @@ refused), <code>prompt_tokens</code>, the count of the text sent,
 <code>spent_usd</code>, <code>stopped_at</code> (the first length that fell short, or
 <code>NA</code>), <code>stop_reason</code> (<code>"recall"</code> when a length fell short, <code>"budget"</code>
 when the spending limit refused a request, <code>"limit"</code> when another
-limit of the governor did, <code>"complete"</code> when every length ran),
+limit of the governor did, <code>"complete"</code> when every length that fits the model's window ran),
 <code>refused_at</code> (the length at which a limit refused a request, or <code>NA</code>),
 <code>refused_by</code> (the limit that refused it, as the governor names it:
 <code>"cost"</code> for the spending limit, or <code>"model"</code>, <code>"tokens"</code>, <code>"output"</code>,

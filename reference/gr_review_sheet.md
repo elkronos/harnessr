@@ -20,7 +20,8 @@ gr_review_sheet(
   rubric = NULL,
   reviewers = 1,
   blind = TRUE,
-  seed = NULL
+  seed = NULL,
+  overwrite = FALSE
 )
 ```
 
@@ -53,7 +54,8 @@ gr_review_sheet(
 - reviewers:
 
   How many people grade, a whole number of at least 1, or their ids as a
-  character vector; see "Reviewers and the shared rows".
+  character vector; see "Reviewers and the shared rows". The id
+  `assignment` is refused, since the assignment file has that name.
 
 - blind:
 
@@ -63,6 +65,11 @@ gr_review_sheet(
 
   `NULL` for the queue's `draw_seed`, or a whole number; see "The order
   and the seed".
+
+- overwrite:
+
+  `TRUE` to replace a sheet that a person has filled in; the default
+  stops instead. See "Writing a sheet again".
 
 ## Value
 
@@ -156,6 +163,15 @@ own random numbers. Writing the same queue with the same seed gives the
 same files; another seed gives another order and other ids. Your random
 state is left as it was.
 
+## Writing a sheet again
+
+A sheet a person has begun to fill is never written over by chance: when
+a file about to be written exists and holds text in any column a person
+fills, or is not a sheet that can be read, the call stops with an error
+of class `gr_bad_setting` that names it, and writes nothing. A sheet
+nobody has filled is replaced. `overwrite = TRUE` replaces the file
+whatever it holds.
+
 ## Errors
 
 A `queue` that is not an
@@ -199,7 +215,7 @@ outputs$reference <- unlist(ref$labels)[match(outputs$item, ref$ids)]
 r <- hr_rubric("Does the response name the reference's city?")
 path <- file.path(tempdir(), "capitals.csv")
 sheet <- gr_review_sheet(queue, outputs, path, rubric = r, reviewers = c("r01", "r02"))
-#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpNIPMHb/capitals_r01.csv', '/tmp/RtmpNIPMHb/capitals_r02.csv', with instructions in '/tmp/RtmpNIPMHb/capitals_instructions.txt' and the assignment in '/tmp/RtmpNIPMHb/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
+#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpLUSKmn/capitals_r01.csv', '/tmp/RtmpLUSKmn/capitals_r02.csv', with instructions in '/tmp/RtmpLUSKmn/capitals_instructions.txt' and the assignment in '/tmp/RtmpLUSKmn/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
 names(sheet)
 #> [1] "item_id"       "reviewer"      "question"      "candidate"    
 #> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      
@@ -209,11 +225,11 @@ basename(attr(sheet, "paths"))
 #> [3] "capitals_instructions.txt" "capitals_assignment.csv"  
 head(attr(sheet, "assignment")[, c("item_id", "reviewer", "arm", "double_labelled")])
 #>          item_id reviewer arm double_labelled
-#> 1 rvf054cc13edd5      r01 ask            TRUE
-#> 2 rv5ecbf13044cf      r01 ask           FALSE
-#> 3 rv7c6d1e2fb88d      r01 ask           FALSE
-#> 4 rv34df5e1e5747      r01 ask            TRUE
-#> 5 rv46926f9336ce      r01 ask           FALSE
-#> 6 rvf045f8c18131      r02 ask           FALSE
+#> 1 rv5e4474a882ff      r01 ask            TRUE
+#> 2 rv6f798f8d78b4      r01 ask           FALSE
+#> 3 rv6f8127ce2c47      r01 ask           FALSE
+#> 4 rv08e7f889dd16      r01 ask            TRUE
+#> 5 rvdc376e611180      r01 ask           FALSE
+#> 6 rvb58ef06b6f90      r02 ask           FALSE
 unlink(attr(sheet, "paths"))
 ```

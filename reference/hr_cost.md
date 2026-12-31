@@ -45,7 +45,8 @@ hr_cost(
 
 - embed_max:
 
-  Requests to the embeddings endpoint.
+  Requests to the embeddings endpoint, or calls of the client's own
+  embed function.
 
 - sends:
 

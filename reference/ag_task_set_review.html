@@ -189,14 +189,16 @@ and solution were available to compare, <code>unstated</code>, the names the int
 unstated, joined with <code>"; "</code>, <code>model_findings</code>, the model's items as
 <code>kind: detail</code> joined with <code>"; "</code>, <code>""</code> when the review found nothing,
 and <code>NA</code> when there was no review; <code>review_error</code>, <code>NA</code> or why a review
-is missing, such as a failed call; <code>tags</code>, the tags given; <code>tests_cut</code>,
+is missing, such as a failed call or a request the secret guard
+(<code>hr_options(secret_guard = TRUE)</code>) held back; <code>tags</code>, the tags given; <code>tests_cut</code>,
 <code>TRUE</code> when the model read only part of the hidden tests, <code>FALSE</code> when
 it read them all and <code>NA</code> when no review was read; and <code>tests_chars</code>
 and <code>tests_chars_sent</code>, the characters of hidden tests the task has and
 the model was sent, <code>NA</code> when nothing was sent), <code>set</code>, the set with
 <code>apply</code> applied, <code>spent_usd</code> (<code>NA</code> when the model has no registered
 price, so the cost is not known) and <code>stopped</code>, <code>TRUE</code> when the cap
-stopped the review early. <code>decided_by</code> names what judged the prompts: the rule
+or another limit stopped the review early (<code>review_error</code> says which).
+<code>decided_by</code> names what judged the prompts: the rule
 <code>ag_task_interface</code>, and the model when one was asked.</p>
     </div>
     <div class="section level2">
@@ -206,7 +208,9 @@ stopped the review early. <code>decided_by</code> names what judged the prompts:
 <code>"exact_wording"</code> or <code>"unstated_behaviour"</code>. With <code>apply = "state"</code>, the
 names the interface check found are written into the prompt instead (a
 sentence before the closing one), and the tag stays only for names the
-model found and the check did not. A model's findings never change a
+model found and the check did not. A tag the task already had, such as one
+from <code><a href="ag_mine_tasks.html">ag_mine_tasks()</a></code>, is taken off when its names are written in, or when
+neither the check nor the model finds an unstated name. A model's findings never change a
 prompt: they are not checked against the code, so a person reads them.
 <code><a href="hr_findings.html">hr_findings()</a></code> reports tagged tasks apart.</p>
 <p>A task without <code>source$solution</code> (a toy task) is not checked.</p>
@@ -275,7 +279,7 @@ the model never saw was not checked. <code><a href="https://rdrr.io/r/base/print
 <span class="r-in"><span><span class="co"># The tests call g(), a name the task never states.</span></span></span>
 <span class="r-in"><span><span class="fu">ag_task_set_review</span><span class="op">(</span><span class="va">set</span>, <span class="va">repo</span><span class="op">)</span><span class="op">$</span><span class="va">review</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"unstated"</span><span class="op">)</span><span class="op">]</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            id unstated</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1 c391cd1a08f      g()</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 ca2f614b1f9      g()</span>
 <span class="r-in"><span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu">ag_task_set_review</span><span class="op">(</span><span class="va">set</span>, <span class="va">repo</span>, apply <span class="op">=</span> <span class="st">"state"</span><span class="op">)</span><span class="op">$</span><span class="va">set</span></span></span>
 </code></pre></div>
     </div>

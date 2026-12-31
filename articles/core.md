@@ -649,13 +649,13 @@ a <- hr_call(cl, "What was revenue in 2024?", model = "priced-mock",
 b <- hr_call(cl, "Check the draft against the report.", model = "priced-mock",
              trace = tr, label = "check")
 tr
-#> <gr_trace run_20261230083921.343_c66938>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
+#> <gr_trace run_20261231025727.087_499dc6>  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)
 #>   steps: check x1, draft x1 
 #>   cost: $0.0003 across priced-mock, prices as of 2026-12
-#>   time: 0.01 s (requests 30%, local 0%, overhead 70%)
+#>   time: 0.00 s (requests 53%, local 0%, overhead 47%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = core guide 
-#>   started: 2026-12-30T08:39:21.343Z
+#>   started: 2026-12-31T02:57:27.087Z
 ```
 
 The trace is an environment, so every call that is passed it records
@@ -737,7 +737,7 @@ The summary also says how long the run took and where the time went:
 hr_trace_summary(tr)[, c("elapsed_s", "request_s", "local_s", "overhead_s",
                          "request_share", "overhead_share")]
 #>   elapsed_s request_s local_s overhead_s request_share overhead_share
-#> 1      0.01         0       0          0        0.3034         0.6966
+#> 1         0         0       0          0        0.5327         0.4673
 ```
 
 `elapsed_s` runs from the trace’s start to the end of its last step,
@@ -1404,12 +1404,12 @@ error body can echo the key that was sent.
 `<masked>` in the output a command step keeps, in the file
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 writes and in a printed trace, and counts what it replaced. In a command
-step’s output it also masks the values of the variables hidden as
-credentials; a variable hidden only because `command_env_keep` does not
-keep it, such as `HOME`, is not masked. The trace in your session, the
-cache and every key keep the text as it was. A later step that reads the
-command’s `$check` gets the masked output, so a prompt built from it
-changes with the setting:
+step’s output it also masks the values of the credential variables,
+those `command_env_keep` shows to the program included; a variable
+hidden only because `command_env_keep` does not keep it, such as `HOME`,
+is not masked. The trace in your session, the cache and every key keep
+the text as it was. A later step that reads the command’s `$check` gets
+the masked output, so a prompt built from it changes with the setting:
 
 ``` r
 
@@ -1423,9 +1423,9 @@ Sys.unsetenv(c("DEMO_SERVICE_TOKEN", "DEMO_REGION"))
 ```
 
 Two copies are masked whatever the setting. An element of `argv` that
-equals the value of a variable hidden as a credential shows as
-`<masked>` in the result’s `argv`, and the trace hashes it that way; the
-program still gets the value.
+equals the value of a credential variable shows as `<masked>` in the
+result’s `argv`, and the trace hashes it that way; the program still
+gets the value.
 [`hr_command_digest()`](https://elkronos.github.io/harnessr/reference/hr_command_digest.md)
 masks those values and the key shapes before it cuts anything, so the
 text a revise step sends through it carries neither, with masking off:
@@ -1927,7 +1927,7 @@ Sys.setenv(DEMO_SERVICE_TOKEN = "tok-123456789")
 prev <- hr_options(secret_guard = TRUE)
 tryCatch(hr_call(cl, "The token is tok-123456789."),
          hr_secret_outbound = function(e) conditionMessage(e))
-#> [1] "The request carries the value of DEMO_SERVICE_TOKEN, so it was not sent. Remove the secret from the prompt or tool output, or turn off hr_options(secret_guard)."
+#> [1] "The request carries the value of DEMO_SERVICE_TOKEN, so it was not sent. It is in the messages. Remove the secret from there, or turn off hr_options(secret_guard)."
 hr_options(prev)
 Sys.unsetenv("DEMO_SERVICE_TOKEN")
 ```

@@ -314,9 +314,12 @@ label depends on it.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>hr_experiment_report</code>, a list with</p><dl><dt><code>comparisons</code></dt>
 <dd><p>One row per arm other than the reference: <code>arm</code>,
-<code>reference</code>, <code>rerun</code> (whether it is the rerun arm), <code>estimate</code>,
+<code>reference</code>, <code>rerun</code> (whether it is a rerun of the reference), <code>estimate</code>,
 <code>lower</code>, <code>upper</code>, <code>p_disc</code>, <code>mdd</code>, <code>margin</code>, <code>margin_below_mdd</code>,
-<code>label</code>, <code>usd_per_solved</code> of the arm and of the reference, and
+<code>label</code>, <code>usd_per_solved</code> of the arm and <code>reference_usd_per_solved</code>
+(<code>Inf</code> when the arm cost something and solved nothing, <code>NA</code> when its
+cost is not known; <code><a href="as_json.html">as_json()</a></code> writes these as the string <code>"Inf"</code>
+and as <code>null</code>), and
 <code>lower_family</code>, <code>upper_family</code> (the interval the label is read
 from), <code>family</code> (the number of comparisons it allows for) and
 <code>diff_var</code> (the variance the MDD rests on).</p></dd>
@@ -383,9 +386,10 @@ gives the share of task and seed pairs whose outcome flipped between the
 two, and a difference no larger than the rerun's is read as noise. An
 experiment without a rerun arm warns (class <code>hr_no_rerun</code>), and a rerun
 arm whose hash differs from the reference's warns (class
-<code>hr_rerun_differs</code>).</p>
-<p>The design MDD comes from <code><a href="hr_mdd.html">hr_mdd()</a></code> with the tasks as items, their
-clusters, one-sided alpha <code>(1 - conf) / 2</code>, power 0.8 and Holm over the
+<code>hr_rerun_differs</code>). Every other arm with the reference's hash is a rerun
+too: it is outside the family, and a note names it.</p>
+<p>The design MDD comes from <code><a href="hr_mdd.html">hr_mdd()</a></code> with the scored tasks as items, their
+clusters and how much those differ in size (<code>cv</code>), one-sided alpha <code>(1 - conf) / 2</code>, power 0.8 and Holm over the
 comparisons other than the rerun (one comparison with <code>adjust = "none"</code>).
 The variance it is given (as <code>p_disc</code>) is that of the quantity the
 interval is on: with <code>mdd_from = "tasks"</code> (the default) the mean square

@@ -75,7 +75,15 @@ does for a coding agent, can keep to the run's limits with two more.
 `calls` and `tokens`, each `Inf` when it has no limit.
 `ctx$add_trace(trace)` adds the requests of a trace of its own to the
 run's. `ctx$left()$governor` is a governor with what is left, for a
-trace of your own.
+trace of your own. Call `ctx$add_trace(trace, later = TRUE)` before its
+first request as well: with several `workers`, what the step had sent is
+then counted even when its process dies before it adds the trace.
+
+`ctx$once(key, make)` settles a value for the whole run: the first step
+to ask for `key` gets what the function `make()` returns, and every
+later one gets that value, in a run that goes on from `save_dir` too.
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
+keeps the commit its coding agents start from there.
 
 ## Branches
 
@@ -112,18 +120,19 @@ left to share out, steps run one at a time.
 Steps that run together each get an equal share of what the run has
 left, so together they cannot pass a limit. One that its share stops
 part way is an error, though the run may have more. When a step fails,
-those beside it finish and are saved. A step cannot change a variable in
-your session from its own process.
+those beside it finish and are saved. When a process dies, those that
+had finished are saved. A step cannot change a variable in your session
+from its own process.
 
 ## Going on after a stop
 
 With `save_dir`, what each step returned is saved there as it finishes.
 Run the flow on the same item again, after an error, an interrupt or a
 crash, and it goes on from there. A saved step runs again when its code,
-its settings, what it was given, or the address or model of the client
-changed. A change to anything else you put in `ctx` is not noticed. A
-step that did not finish, a held one and one with `save = FALSE` always
-run again. For a fresh run, give another folder.
+its settings, what it was given, or the address, model or `extra_body`
+of the client changed. A change to anything else you put in `ctx` is not
+noticed. A step that did not finish, a held one and one with
+`save = FALSE` always run again. For a fresh run, give another folder.
 
 `max_usd` then holds all the attempts at one item together, in a
 benchmark those of each arm by themselves. An agent that was cut off

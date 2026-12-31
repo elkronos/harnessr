@@ -23,9 +23,9 @@ fresh start of the run could begin from. Its sections, in order:
 - Last visible test result:
 
   The last test output the model was shown, from a `run_tests` call or
-  the gate, cut to its head and tail past 1,500 tokens. Hidden test
-  output is never read; with none visible the section says "No test
-  output is available."
+  the gate, cut to its head and tail past 1,500 tokens, where a line too
+  long for its part is cut too. Hidden test output is never read; with
+  none visible the section says "No test output is available."
 
 - What was tried:
 

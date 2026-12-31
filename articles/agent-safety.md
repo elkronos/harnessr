@@ -48,7 +48,7 @@ only when some rule asks and none denies. Each check gives `"allow"`,
 | `protected_path` | `edit` or `create` on a protected path |
 | `irreversible` | `git push`, `git remote`, `git config --global`, `sudo`, `mkfs`, `dd`, `shutdown` and the like, and `rm` on the root, the home folder, a system folder or a folder above the workspace |
 | `network` | `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code given to `Rscript -e` that installs packages or calls a network tool through [`system()`](https://rdrr.io/r/base/system.html) |
-| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from a variable or from braces (`sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
+| `opaque` | a command the rules cannot read: one whose name is left to the shell (`$CMD`) or built from braces (`{curl,example.org}`), a shell with no script of its own, which runs whatever it is fed (`... | sh`, a bare `sh`), a shell or `find` whose option may come from braces or from a variable the same line sets (`x=-c; sh $x 'cmd'`), an awk program that builds the command it runs, a command substitution with no close, or one nested in `sh -c` or `eval` more than three deep |
 | `protected_write` | a shell command that writes to a protected path |
 | `allowlist` | with an allowlist only: a command not on it, or an interpreter given inline code or code on its input |
 

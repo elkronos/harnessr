@@ -157,9 +157,15 @@ is left as it was.
 
 To pass the sample's probabilities to
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
-give one value per row of the benchmark, `NA` off the sample:
-`pi <- rep(NA, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the human
-labels set on the same rows.
+fill one value per row of the benchmark, `NA` off the sample:
+`pi <- rep(NA_real_, nrow(x)); pi[s$row] <- s$inclusion_prob`, with the
+human labels set on the same rows. Then keep the reportable rows only,
+in every vector you pass (the judge's scores, the human labels, the
+probabilities and any clusters): `keep <- x$reportable; pi <- pi[keep]`.
+Rows of the `dev` split are not in the population, so left in they would
+count as unlabelled items the sample could never draw, and bias the
+estimate. Fill before you subset, since `s$row` counts the rows of all
+of `x`.
 
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)'s
 plain sensitivity and specificity hold for an equal-probability sample:

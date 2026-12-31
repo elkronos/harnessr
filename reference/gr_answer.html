@@ -112,7 +112,8 @@ schema field, and <code>notes$structured</code> keeps what it said.</p></dd>
 <dt><code>premise_verdict</code></dt>
 <dd><p>Present only under <code>premise = TRUE</code> with
 <code>premise_verdict = "structured"</code> in <code><a href="gr_read_spec.html">gr_read_spec()</a></code>, for readers whose
-answering request is structured: a list with <code>premise_status</code>
+answering request is structured, and for an ensemble only one such
+member of which answered: a list with <code>premise_status</code>
 (<code>"holds"</code> or <code>"contradicted"</code>), <code>quote</code> (the passage the model gave
 for a contradiction, or <code>NA</code>) and <code>quote_verified</code> (whether the quote
 was found in the excerpts sent, by the check <code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code>

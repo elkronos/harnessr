@@ -53,10 +53,12 @@ These verifiers are built in:
   space. Letter case, typographic quote marks and dashes, no-break
   spaces and one sentence mark added at the end of the quote do not
   count as differences. The quote must stand as whole words and whole
-  numbers: `"2.1 million"` is not found in `"12.1 million"`. Give
-  `ctx = list(match = "exact")` for the plain test, which takes the
-  quote as a run of characters, case and all. An empty quote is an
-  `"error"`.
+  numbers: `"2.1 million"` is not found in `"12.1 million"`, nor
+  `"200'000"` in `"1'200'000"`, or the same grouped with no-break
+  spaces, nor `"can"` in `"can't"`. A source that is missing (`NA`) is
+  an `"error"`. Give `ctx = list(match = "exact")` for the plain test,
+  which takes the quote as a run of characters, case and all. An empty
+  quote is an `"error"`.
 
 - `"entailment"`:
 

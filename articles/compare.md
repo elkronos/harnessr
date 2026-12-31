@@ -913,7 +913,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 74a2e32a727d
+#>   origin: session, record_sha256 a4dc719164a6
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -922,7 +922,7 @@ v_pair
 #>   clustered (12 clusters, whole clusters resampled):
 #>     kappa:       0.814 [0.727, 0.897]
 #>     sensitivity: 0.767 [0.666, 0.867]
-#>     specificity: 1.000 [1.000, 1.000]
+#>     specificity: 1.000, no interval (the bootstrap gave no interval)
 #>   swap inconsistency: 0.322 [0.258, 0.394], 58 of 180
 ```
 

@@ -112,8 +112,8 @@ has them <code>authors</code> and <code>venue</code>. A logical <code>used_to_bu
 the seeds used to write the search. An empty seed set is refused. A row
 whose <code>duplicate_of</code> names another seed's <code>record_id</code> (two exports of one
 paper, as <code><a href="gr_records.html">gr_records()</a></code> marks them) is a copy of that seed: the paper is
-counted once, as used to build the search when any copy is, and the copy
-is listed in <code>$copies</code>.</p></dd>
+counted once, as used to build the search when any copy is, a field blank
+in the seed is taken from its copy, and the copy is listed in <code>$copies</code>.</p></dd>
 
 
 <dt id="arg-tier">tier<a class="anchor" aria-label="anchor" href="#arg-tier"></a></dt>
@@ -150,7 +150,8 @@ tier: <code>found</code>, <code>n</code> (seeds counted), <code>estimate</code>,
 <dt><code>seeds</code></dt>
 <dd><p>One row per distinct seed: <code>seed</code> (its row in <code>known</code>), <code>label</code>,
 <code>tier</code>, <code>used_to_build</code>, <code>found</code> (<code>NA</code> for a seed left out),
-<code>record_id</code> (the record it matched) and <code>reason</code>.</p></dd>
+<code>record_id</code> (the record it matched, by its <code>record_id</code> in <code>records</code>,
+or by its row when <code>records</code> has no such column) and <code>reason</code>.</p></dd>
 
 <dt><code>missed</code></dt>
 <dd><p>The seeds counted and not found, with <code>reason</code>.</p></dd>

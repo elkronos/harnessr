@@ -16,7 +16,8 @@ gr_label_sheet(
   blind = TRUE,
   reviewers = 1,
   fields = NULL,
-  rubric = NULL
+  rubric = NULL,
+  overwrite = FALSE
 )
 ```
 
@@ -58,7 +59,9 @@ gr_label_sheet(
   [`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md)
   schema or a
   [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md).
-  A schema's descriptions and allowed values go into the instructions.
+  A schema's descriptions and allowed values go into the instructions. A
+  field may not be named like one of the sheet's own columns, nor start
+  with `model_`.
 
 - rubric:
 
@@ -66,6 +69,11 @@ gr_label_sheet(
   [`hr_rubric()`](https://elkronos.github.io/harnessr/reference/hr_rubric.md)
   whose levels and text the sheet uses; see "Judge sheets with a
   rubric".
+
+- overwrite:
+
+  `TRUE` to replace a sheet that a person has filled in; the default
+  stops instead. See "The file".
 
 ## Value
 
@@ -253,6 +261,13 @@ writes it, so a spreadsheet opens accented text correctly; save it back
 as "CSV UTF-8". Leave a decision empty only for an item not yet
 labelled.
 
+A sheet a person has begun to fill is never written over by chance: when
+a file about to be written exists and holds text in any column a person
+fills, or is not a sheet that can be read, the call stops with an error
+of class `gr_bad_setting` that names it, and writes nothing. A sheet
+nobody has filled is replaced. `overwrite = TRUE` replaces the file
+whatever it holds.
+
 ## See also
 
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md),
@@ -280,7 +295,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpNIPMHb/qa-labels.csv', with instructions in '/tmp/RtmpNIPMHb/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/qa-labels.csv', with instructions in '/tmp/RtmpLUSKmn/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             

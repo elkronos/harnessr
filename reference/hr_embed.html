@@ -106,11 +106,14 @@
 
 
 <dt id="arg-batch-size">batch_size<a class="anchor" aria-label="anchor" href="#arg-batch-size"></a></dt>
-<dd><p>Texts per request.</p></dd>
+<dd><p>Texts per request, or per call of a client's own embed
+function. An <code><a href="hr_mock_client.html">hr_mock_client()</a></code>'s function gets every text in one call.</p></dd>
 
 
 <dt id="arg-cache">cache<a class="anchor" aria-label="anchor" href="#arg-cache"></a></dt>
-<dd><p>Use the session embedding cache.</p></dd>
+<dd><p>Use the session embedding cache. The vectors of a client's own
+embed function are kept for that client object, while it has the function
+it was made with; a mock's are not kept.</p></dd>
 
 
 <dt id="arg-trace">trace<a class="anchor" aria-label="anchor" href="#arg-trace"></a></dt>
@@ -170,7 +173,9 @@ the client's own embed function.</p></dd>
     <p>A numeric matrix, one row per input, carrying an <code>"embedding_source"</code>
 attribute naming the embedder that produced it (<code>"api"</code> or <code>"lexical"</code> for
 the built-ins). Always check it before treating the rows as semantic.
-Rows from the API and lexical paths are L2-normalised.
+Rows from the API, from a client's own embed function and from the lexical
+path are L2-normalised; those of a registered embedder, or of a function
+given as <code>embedder</code>, are as it returned them.
 With <code>fallback = "none"</code> and a failed request the result is a 0 x 0 matrix.</p>
     </div>
     <div class="section level2">

@@ -33,7 +33,7 @@ hr_trace_event(trace, type, ...)
 
 - ...:
 
-  The event's fields, by name.
+  The event's fields, by name, each given once.
 
 ## Value
 

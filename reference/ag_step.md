@@ -39,7 +39,8 @@ ag_step(
 
 - model:
 
-  The agent's model, or `NULL` for the client's own.
+  The agent's model, or `NULL` for the `model.actor` of `config`, or
+  else the client's own.
 
 - config:
 
@@ -87,7 +88,9 @@ ag_step(
 
 - version:
 
-  The step's version, one string.
+  The step's version, one string. The code of the tools that `config`
+  names in `tools.extra`, and the texts of a prompt set of your own, as
+  registered when the step is made, are part of the step's identity.
 
 ## Value
 
@@ -99,10 +102,13 @@ It returns an object of class `ag_step_result`, a list of `name`, `text`
 and
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
 name it), `passed` (whether a coding agent's tests passed; `NA` for
-others), `patch` and `run_dir` (for a coding agent), `spent_usd`, and
-`offline` (whether all of a coding agent's patch came from offline
-clients). A request that failed or was refused is an error of class
-`ag_step_failed`, and so is a run a person stopped.
+others, and for a task with no test), `patch` and `run_dir` (for a
+coding agent), `spent_usd`, and `offline` (whether all of a coding
+agent's patch came from offline clients). A request that failed or was
+refused is an error of class `ag_step_failed`, and so is a coding
+agent's run that ended in an error or that a person asked to stop.
+Ctrl+C in a coding agent's run stays an interrupt: it ends the flow, and
+a benchmark or an experiment that runs it.
 
 ## Kinds of agent
 
@@ -133,7 +139,12 @@ patch, a string as it is, and anything else as JSON. Text over
 `max_input_chars` is cut, and the cut is named.
 
 A coding agent starts from its task's commit and reads an earlier
-agent's patch. With `start = "patch"` it starts with that patch applied,
+agent's patch. The commit is what the task's `ref` named when a step of
+the run first needed it, so a branch that moves meanwhile changes
+nothing. To go on from a newer commit, have `task` return a task with
+that commit as its `ref`.
+
+With `start = "patch"` an agent starts with the earlier patch applied,
 and its own patch then holds both. That needs exactly one patch among
 what it was given, or none, and one that changes a protected file is
 refused. It is never given a task's hidden tests, and `passed` says
@@ -142,8 +153,9 @@ nothing about them.
 ## Limits
 
 `max_usd` holds each time the step runs, and so do the caps of `config`.
-In a flow a coding agent also gets no more than the flow has left, and
-what it used is counted there. A flow with an agent needs `max_usd` of
+In a flow a coding agent also gets no more than the flow has left, its
+time among it, and what it used is counted there. It may ask only the
+models the flow's trace allows. A flow with an agent needs `max_usd` of
 its own. In a chain, the step's own limits and those of the benchmark
 hold it.
 

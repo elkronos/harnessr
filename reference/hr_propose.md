@@ -41,7 +41,7 @@ hr_propose(
 - change:
 
   What the change is: a named list of the settings the new arm changes,
-  or a string describing it.
+  each given once, or a string describing it.
 
 - hypothesis:
 
@@ -54,9 +54,10 @@ hr_propose(
 
 - max_usd:
 
-  The most the gate's experiment may spend, in US dollars. Size it to
-  the one study you plan: spending in the same folder adds up, so a
-  tight budget also stops a study from being extended until it passes.
+  The most the gate's experiment may spend, in US dollars, all its arms
+  counted. Size it to the one study you plan: spending in the same
+  folder adds up, so a tight budget also stops a study from being
+  extended until it passes.
 
 - signoff_rule:
 
@@ -186,5 +187,5 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 #> <hr_proposal> shorter-prompt: short vs reference, margin 0.05, and cheaper
 #>   A shorter system prompt costs less and passes as often.
-#>   registered 2026-12-30T08:33:43.325Z, at most 20 US dollars, 2 search task(s) held out
+#>   registered 2026-12-31T02:54:02.852Z, at most 20 US dollars, 2 search task(s) held out
 ```

@@ -99,14 +99,15 @@ An object of class `gr_extract_agreement`:
 ## Not reported
 
 A cell that is empty, `NA`, or says "not reported", "not stated", "N/A"
-or the like is read as the document not reporting the field. In a
-nominal field that is one more category, so one side filling a field the
-other found unreported is a disagreement like any other. An ordinal,
-interval or ratio field cannot place "not reported" on its scale, so it
-gets two rows: `part = "reported"`, the nominal agreement on whether the
-field is reported at all, and `part = "value"`, the agreement on the
-value among the documents where both tables report it. A nominal field
-has the single row `part = "value"`.
+or the like is read as the document not reporting the field, unless the
+schema declares that wording as one of the field's values. In a nominal
+field that is one more category, so one side filling a field the other
+found unreported is a disagreement like any other. An ordinal, interval
+or ratio field cannot place "not reported" on its scale, so it gets two
+rows: `part = "reported"`, the nominal agreement on whether the field is
+reported at all, and `part = "value"`, the agreement on the value among
+the documents where both tables report it. A nominal field has the
+single row `part = "value"`.
 
 A cell is unknown, and left out of that field, when the value is there
 but cannot be read as the field's type ("120 (60 per arm)" in an integer

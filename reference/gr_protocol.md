@@ -50,7 +50,8 @@ gr_protocol(
 - outline:
 
   The write-up, as a named character vector: names are section headings,
-  values say what that section has to cover.
+  values say what that section has to cover. A heading with a blank
+  value is its own description, as an unnamed heading is.
 
 - recipe:
 

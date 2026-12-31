@@ -90,15 +90,17 @@ solution were available to compare, `unstated`, the names the interface
 check found unstated, joined with `"; "`, `model_findings`, the model's
 items as `kind: detail` joined with `"; "`, `""` when the review found
 nothing, and `NA` when there was no review; `review_error`, `NA` or why
-a review is missing, such as a failed call; `tags`, the tags given;
+a review is missing, such as a failed call or a request the secret guard
+(`hr_options(secret_guard = TRUE)`) held back; `tags`, the tags given;
 `tests_cut`, `TRUE` when the model read only part of the hidden tests,
 `FALSE` when it read them all and `NA` when no review was read; and
 `tests_chars` and `tests_chars_sent`, the characters of hidden tests the
 task has and the model was sent, `NA` when nothing was sent), `set`, the
 set with `apply` applied, `spent_usd` (`NA` when the model has no
 registered price, so the cost is not known) and `stopped`, `TRUE` when
-the cap stopped the review early. `decided_by` names what judged the
-prompts: the rule `ag_task_interface`, and the model when one was asked.
+the cap or another limit stopped the review early (`review_error` says
+which). `decided_by` names what judged the prompts: the rule
+`ag_task_interface`, and the model when one was asked.
 
 ## Details
 
@@ -107,7 +109,11 @@ With `apply = "tag"`, a task with an unstated name is tagged
 `"exact_wording"` or `"unstated_behaviour"`. With `apply = "state"`, the
 names the interface check found are written into the prompt instead (a
 sentence before the closing one), and the tag stays only for names the
-model found and the check did not. A model's findings never change a
+model found and the check did not. A tag the task already had, such as
+one from
+[`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
+is taken off when its names are written in, or when neither the check
+nor the model finds an unstated name. A model's findings never change a
 prompt: they are not checked against the code, so a person reads them.
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
 reports tagged tasks apart.
@@ -182,6 +188,6 @@ set <- ag_mine_tasks(repo, "mine")
 # The tests call g(), a name the task never states.
 ag_task_set_review(set, repo)$review[, c("id", "unstated")]
 #>            id unstated
-#> 1 c391cd1a08f      g()
+#> 1 ca2f614b1f9      g()
 fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ```

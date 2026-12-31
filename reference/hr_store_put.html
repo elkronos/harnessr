@@ -236,8 +236,8 @@ benchmark: delete <code>benches/&lt;uid&gt;.json</code> and both files of every 
 
 
 <p>In a store created with <code>mask = TRUE</code>, each string of a run and a
-benchmark is masked as <code><a href="hr_trace_save.html">hr_trace_save()</a></code> masks a trace, and <code>masked</code>
-records how many parts were replaced. A step keeps the <code>replay_key</code> it
+benchmark, its <code>name</code> and <code>tags</code> included, is masked as <code><a href="hr_trace_save.html">hr_trace_save()</a></code>
+masks a trace, and <code>masked</code> records how many parts were replaced. A step keeps the <code>replay_key</code> it
 recorded from the prompt as it was sent, so a masked run replays. A step
 recorded before replay keys existed (readgpt 0.6.0) is looked up by its
 prompt at replay; when masking changed such a prompt, the run is stored
@@ -245,7 +245,8 @@ with <code>replayable = FALSE</code> and <code><a href="hr_replay_client.html">h
 error of class <code>hr_store_unreplayable</code>. A record (a rubric, a judge
 validation, a registration and the other objects) is written unchanged:
 masking would change what its hash covers. In a masked store, a record
-that holds a key-shaped string is refused with <code>hr_store_unmaskable</code>.</p>
+that holds a key-shaped string, in its <code>name</code> or <code>tags</code> too, is refused
+with <code>hr_store_unmaskable</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="the-writer-guard">The writer guard<a class="anchor" aria-label="anchor" href="#the-writer-guard"></a></h2>

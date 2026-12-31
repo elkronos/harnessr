@@ -72,12 +72,15 @@ gr_records(
   record without a DOI is merged with one that has a DOI, and a title
   with fewer than 12 Latin letters or digits is merged at all, only when
   the venues do not disagree and the surname (not a given name) or the
-  venue confirms it. The kept row takes any field it lacks (the DOI, the
-  journal) from the rows merged into it. `"none"` keeps everything.
-  Records with one DOI whose titles and first authors are both plainly
-  different, as in a conference supplement exported under a single DOI,
-  are kept apart, and records merged on a DOI although their titles
-  differ are named, each with a warning of class `gr_shared_doi`.
+  venue confirms it. The records that fit best are merged first, and one
+  that fits two different works equally well is merged with neither,
+  whatever the order of the records. The kept row takes any field it
+  lacks (the DOI, the journal) from the rows merged into it. `"none"`
+  keeps everything. Records with one DOI whose titles and first authors
+  are both plainly different, as in a conference supplement exported
+  under a single DOI, are kept apart, and records merged on a DOI
+  although their titles differ are named, each with a warning of class
+  `gr_shared_doi`.
 
 ## Value
 
@@ -182,7 +185,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1c0b5fca708.ris 1
+#>   file1aec3db27821.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

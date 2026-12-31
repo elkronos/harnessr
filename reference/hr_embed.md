@@ -33,11 +33,15 @@ hr_embed(
 
 - batch_size:
 
-  Texts per request.
+  Texts per request, or per call of a client's own embed function. An
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)'s
+  function gets every text in one call.
 
 - cache:
 
-  Use the session embedding cache.
+  Use the session embedding cache. The vectors of a client's own embed
+  function are kept for that client object, while it has the function it
+  was made with; a mock's are not kept.
 
 - trace:
 
@@ -109,7 +113,9 @@ hr_embed(
 A numeric matrix, one row per input, carrying an `"embedding_source"`
 attribute naming the embedder that produced it (`"api"` or `"lexical"`
 for the built-ins). Always check it before treating the rows as
-semantic. Rows from the API and lexical paths are L2-normalised. With
+semantic. Rows from the API, from a client's own embed function and from
+the lexical path are L2-normalised; those of a registered embedder, or
+of a function given as `embedder`, are as it returned them. With
 `fallback = "none"` and a failed request the result is a 0 x 0 matrix.
 
 ## See also

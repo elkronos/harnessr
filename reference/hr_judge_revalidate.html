@@ -3,13 +3,25 @@
 hr_judge_validation_read(), and runs your judge on the shared items
 through your client. Then it validates the verdicts against the shared
 human labels with hr_judge_validate(), using the record's B, seed,
-n_pos_min, n_neg_min, conf and task. The result is a new record
+n_pos_min, n_neg_min, conf and task. What the record says of
+clusters, weights and a human ceiling was worked out from data it does not
+hold, so give cluster, inclusion_prob or ceiling for a record made
+with one. Leaving one out is refused (gr_bad_setting) before any request
+is sent: without the clusters or the weights the new record would have only
+the narrower plain intervals, and hr_judge_admit() could accept on those
+a judge it refused. The result is a new record
 made in your session (origin = &quot;session&quot;), which hr_scorer_judge()
 accepts like any record of your own."><meta property="og:description" content="Takes a validation record someone shared, usually read with
 hr_judge_validation_read(), and runs your judge on the shared items
 through your client. Then it validates the verdicts against the shared
 human labels with hr_judge_validate(), using the record's B, seed,
-n_pos_min, n_neg_min, conf and task. The result is a new record
+n_pos_min, n_neg_min, conf and task. What the record says of
+clusters, weights and a human ceiling was worked out from data it does not
+hold, so give cluster, inclusion_prob or ceiling for a record made
+with one. Leaving one out is refused (gr_bad_setting) before any request
+is sent: without the clusters or the weights the new record would have only
+the narrower plain intervals, and hr_judge_admit() could accept on those
+a judge it refused. The result is a new record
 made in your session (origin = &quot;session&quot;), which hr_scorer_judge()
 accepts like any record of your own."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -88,7 +100,13 @@ accepts like any record of your own."></head><body>
 <code><a href="hr_judge_validation_save.html">hr_judge_validation_read()</a></code>, and runs your judge on the shared items
 through your client. Then it validates the verdicts against the shared
 human labels with <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>, using the record's <code>B</code>, <code>seed</code>,
-<code>n_pos_min</code>, <code>n_neg_min</code>, <code>conf</code> and <code>task</code>. The result is a new record
+<code>n_pos_min</code>, <code>n_neg_min</code>, <code>conf</code> and <code>task</code>. What the record says of
+clusters, weights and a human ceiling was worked out from data it does not
+hold, so give <code>cluster</code>, <code>inclusion_prob</code> or <code>ceiling</code> for a record made
+with one. Leaving one out is refused (<code>gr_bad_setting</code>) before any request
+is sent: without the clusters or the weights the new record would have only
+the narrower plain intervals, and <code><a href="hr_judge_admit.html">hr_judge_admit()</a></code> could accept on those
+a judge it refused. The result is a new record
 made in your session (<code>origin = "session"</code>), which <code><a href="hr_scorer_judge.html">hr_scorer_judge()</a></code>
 accepts like any record of your own.</p>
     </div>
@@ -102,7 +120,10 @@ accepts like any record of your own.</p>
 <span>  <span class="va">human</span>,</span>
 <span>  <span class="va">client</span>,</span>
 <span>  governor <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  draw_index <span class="op">=</span> <span class="fl">0L</span></span>
+<span>  draw_index <span class="op">=</span> <span class="fl">0L</span>,</span>
+<span>  cluster <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  inclusion_prob <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ceiling <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -143,6 +164,16 @@ item.</p></dd>
 <dt id="arg-draw-index">draw_index<a class="anchor" aria-label="anchor" href="#arg-draw-index"></a></dt>
 <dd><p>Draw index passed to every judge request (see
 <code><a href="hr_call.html">hr_call()</a></code>).</p></dd>
+
+
+<dt id="arg-cluster-inclusion-prob">cluster, inclusion_prob<a class="anchor" aria-label="anchor" href="#arg-cluster-inclusion-prob"></a></dt>
+<dd><p>The cluster and the inclusion probability of
+each row of <code>items</code>, as in <code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>, or <code>NULL</code>.</p></dd>
+
+
+<dt id="arg-ceiling">ceiling<a class="anchor" aria-label="anchor" href="#arg-ceiling"></a></dt>
+<dd><p>An <code><a href="hr_scores.html">hr_scores()</a></code> table of the double-labelled items, as in
+<code><a href="hr_judge_validate.html">hr_judge_validate()</a></code>, or <code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -238,7 +269,7 @@ class.</p>
 <span class="r-in"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu">hr_judge_revalidate</span><span class="op">(</span><span class="fu"><a href="hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span>, <span class="va">cfg</span>, <span class="va">items</span>, <span class="va">human</span>, <span class="va">grader</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">mine</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;hr_judge_validation&gt; config 76e45eaf9cc6 (grade, mock-model)</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 aeb2ca313d0c</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   origin: session, record_sha256 11f171f4bcee</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   task: not given, labels_sha256 74c15f7ba61d</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   kappa:       0.967 [0.917, 1.000]</span>

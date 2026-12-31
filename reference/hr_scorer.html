@@ -171,8 +171,9 @@ benchmark.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p><code>hr_scorer_exact()</code> compares the output's text with the label, and is the
-default scorer. The text is <code>output</code> itself when it is one string, or its
-<code>answer</code> or <code>text</code> element when it is a list (a <a href="gr_result.html">gr_result</a> has <code>text</code>).
+default scorer. The text is <code>output</code> itself when it is one value, or its
+<code>answer</code> or <code>text</code> element when it is a list (a <a href="gr_result.html">gr_result</a> has <code>text</code>). A
+number, a factor or a logical there is read as text, as it is in a label.
 A label may hold several accepted answers; matching any one is correct.
 A number in a label is compared as written in plain digits, so the label
 <code>100000</code> accepts <code>"100000"</code> (not <code>"1e+05"</code>). With <code>normalise = TRUE</code> both sides are folded first: lower case, white
@@ -180,8 +181,8 @@ space trimmed and runs of it collapsed to one space. Before comparing, it
 sorts out the outputs that are not answers:</p><ul><li><p>an output with a <code>failure_kind</code> element from the list above is wrong for
 that reason, so an arm can report a refusal or a parse failure itself;</p></li>
 <li><p>a <a href="gr_result.html">gr_result</a> with <code>ok = FALSE</code> is an <code>"error"</code>;</p></li>
-<li><p>no text at all (<code>NULL</code>, <code>NA</code>, an empty string, something with no
-<code>answer</code> or <code>text</code>) is a <code>"parse_failure"</code>;</p></li>
+<li><p>no text at all (<code>NULL</code>, <code>NA</code>, an empty string, more than one value,
+something with no <code>answer</code> or <code>text</code>) is a <code>"parse_failure"</code>;</p></li>
 <li><p>the text <code>NOT_IN_DOCUMENT</code> (in any case) is <code>"not_in_document"</code> unless
 the label accepts it.</p></li>
 </ul></div>

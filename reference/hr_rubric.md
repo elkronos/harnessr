@@ -135,9 +135,15 @@ normalised:
 
 A person writes a rubric's prompt text, and someone other than you wrote
 a shared rubric. Printing a rubric shows its criterion, anchors and
-examples in full, with control characters and the marks that reorder
-text written as visible escape codes, so a terminal cannot hide any of
-it. Print a rubric you were sent and read all three before you use it.
+examples in full, with control characters, the marks that reorder text
+and the characters that Unicode lets a program leave out of what it
+shows (such as a zero-width space, a variation selector or a tag
+character) written as visible escape codes, so a terminal cannot hide
+any of it. Some of these are ordinary in Persian, Mongolian and Indic
+scripts and in emoji (U+FE0F, U+200D), and are shown as codes there too.
+A space of any kind is printed as it is, so a no-break space looks like
+a plain one. Print a rubric you were sent and read all three before you
+use it.
 [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
 takes a rubric for a grade-mode judge and shows the text the judge
 reads.

@@ -36,8 +36,8 @@ gr_search_recall(records, known, tier = NULL, held_out = NULL, conf = 0.95)
   another seed's `record_id` (two exports of one paper, as
   [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
   marks them) is a copy of that seed: the paper is counted once, as used
-  to build the search when any copy is, and the copy is listed in
-  `$copies`.
+  to build the search when any copy is, a field blank in the seed is
+  taken from its copy, and the copy is listed in `$copies`.
 
 - tier:
 
@@ -77,7 +77,8 @@ An object of class `gr_search_recall`:
 
   One row per distinct seed: `seed` (its row in `known`), `label`,
   `tier`, `used_to_build`, `found` (`NA` for a seed left out),
-  `record_id` (the record it matched) and `reason`.
+  `record_id` (the record it matched, by its `record_id` in `records`,
+  or by its row when `records` has no such column) and `reason`.
 
 - `missed`:
 

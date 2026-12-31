@@ -46,7 +46,9 @@ print(x, ...)
 - max_notes:
 
   The most accepted notes to keep, or `NULL` for what the folder has,
-  100 at first.
+  100 at first. A lower number takes effect at once: the oldest notes
+  the rule accepted are deleted until the rest fit. Notes a person
+  accepted stay, and a message says that they are above the limit.
 
 - notes:
 

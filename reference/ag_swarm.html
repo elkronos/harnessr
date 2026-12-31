@@ -118,8 +118,7 @@ and from one commit. With a <code>planner</code>, one <code><a href="ag_task.htm
 
 <dt id="arg-client">client<a class="anchor" aria-label="anchor" href="#arg-client"></a></dt>
 <dd><p>The client every run uses, or a function of the task that
-returns one. In a worker such a function does not see the variables of
-your workspace: pass values in through a function that makes it.</p></dd>
+returns one.</p></dd>
 
 
 <dt id="arg-config">config<a class="anchor" aria-label="anchor" href="#arg-config"></a></dt>
@@ -217,11 +216,13 @@ over, and what it had spent counts.</p>
 
 
 <p>With <code>workers</code> above 1 each agent runs in a new R session. This session's
-<code><a href="hr_options.html">hr_options()</a></code>, the models the swarm uses, with their prices, and the
-tools and prompt sets its configurations name are sent there. Anything
+<code><a href="hr_options.html">hr_options()</a></code>, a key set with <code>options(harnessr.api_key =)</code>, the models
+the swarm uses, with their prices, and the tools and prompt sets its
+configurations name are sent there, and so is what your functions name in
+your workspace (see <code><a href="hr_experiment.html">hr_experiment()</a></code>). Anything
 else, such as a verifier or a sandbox of your own, is set up by
-<code>worker_setup</code>. A worker that lacks something a configuration needs stops
-the swarm before its first run.</p>
+<code>worker_setup</code>. A worker that lacks something a configuration needs, or the
+key its client needs, stops the swarm before its first run.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -288,7 +289,7 @@ the swarm before its first run.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> &lt;ag_swarm&gt; 2 of 2 task(s) finished, 0 US dollars spent</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   submitted    comment: no change was made</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   submitted    readme: no change was made</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpNIPMHb/swarm-1c0b4af2bce8</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   folder: /tmp/RtmpLUSKmn/swarm-1aec1b81ab02</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink</a></span><span class="op">(</span><span class="va">repo</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

@@ -175,7 +175,8 @@ The rules by type:
 - `named_map`:
 
   A character vector, or a list whose elements all have non-empty names
-  (an empty list is one), or `NULL` when the default is `NULL`.
+  (an empty list is one), or `NULL` when the default is `NULL`. A name
+  given twice is an error.
 
 A `resolve` function replaces the type's rule for a parameter that needs
 its own, such as an effort map checked against declared call stems.

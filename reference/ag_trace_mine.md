@@ -60,7 +60,9 @@ A list:
 
   A data frame of successful tool calls that repeat an earlier one with
   the same name and arguments: `step`, `name`, `first_step`, and
-  `visible`, whether no compaction had cut the earlier result by then.
+  `visible`, whether no compaction had cut the earlier result by then. A
+  call whose request is not on the trace is no repeat, since its
+  arguments are not known.
 
 - `largest_turn`:
 

@@ -316,7 +316,9 @@ longest: the limits of the trace's
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
 `max_total_calls` and, when the model has a price, `max_total_usd`. Near
 a limit it goes back to one document at a time and stops where it would
-have stopped. Two things differ. A request to stop
+have stopped. Under `on_error = "stop"`, the answers of the group that
+failed are recorded and saved before the error is raised, and nothing
+more is sent. Two things differ. A request to stop
 ([`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md))
 takes effect after the group in flight, and an interrupted group's
 requests are counted but its replies are lost. So are those of a group
@@ -420,12 +422,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1c0b65f8982d.txt
-#> Extracting 'file1c0b65f8982d.txt' with the 'txt' extractor.
+#> [1/1] file1aec69f788e6.txt
+#> Extracting 'file1aec69f788e6.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
 #>               document decision                           reason
-#> 1 file1c0b65f8982d.txt  include Reports a randomised comparison.
+#> 1 file1aec69f788e6.txt  include Reports a randomised comparison.
 ```

@@ -9,7 +9,8 @@ and the end of its last message, as many as `breakpoints` names, when
 the prefix up to it holds at least `min_prefix` tokens. A later request
 reads the longest of its own prefixes that an earlier request wrote and
 that was written or read within `ttl_s` seconds; a read keeps the entry
-alive. Caches are kept apart by model.
+alive. Caches are kept apart by model. Requests are taken in the order
+of their start times, whatever the order of the rows.
 
 ## Usage
 
@@ -80,7 +81,9 @@ request answered by
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 or a replay is simulated as if it had been sent, so a mock or replayed
 run can be priced. To price only what was sent, drop those rows first:
-`requests[!requests$cached, ]`.
+`requests[!requests$cached, ]`. A request with no start time is placed
+one second after the row before it, or at the next known time when that
+is sooner.
 
 The tokens are counted with
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),

@@ -99,7 +99,10 @@ state, why it stopped, its failure kind (see "Failure kinds" in
     <p>An object of class <code>ag_result</code>, as <code><a href="ag_run.html">ag_run()</a></code> returns, without
 the live trace: <code>trace</code> is <code>NULL</code>, so read <code>trace.json</code> in the folder
 with <code><a href="hr_trace_read.html">hr_trace_read()</a></code>. A field that was <code>NA</code> in the run's result, such
-as the <code>failure_kind</code> of a run that passed, is <code>NULL</code> here.</p>
+as the <code>failure_kind</code> of a run that passed, is <code>NULL</code> here. A run with no
+result yet is an error of class <code>gr_bad_setting</code>; so is one that was
+resumed and is going on or was killed, whose <code>result.json</code> is from before
+the resume.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

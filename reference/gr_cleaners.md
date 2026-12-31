@@ -64,6 +64,10 @@ to three lines that follow directly and start with a lower-case letter,
 until one ends a sentence. `cleaner_opts$caption_wrapped = "keep"` drops
 the first line alone, as before.
 
+`urls` takes an address out and leaves the sentence it stands in: a
+closing bracket the address did not open, the punctuation after it, and
+Chinese, Japanese or Korean text that follows with no space.
+
 `references` cuts at a References, Bibliography or Works cited heading
 on its own line, indented or not, since PDF and plain text indent
 headings. In Markdown a line indented four or more spaces is code, not a

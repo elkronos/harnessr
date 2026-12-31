@@ -33,9 +33,9 @@ One string of at most `max_chars` characters, its lines joined with
 ## Details
 
 The digest masks secrets whatever `hr_options(mask_secrets =)` says: the
-values of the variables a command step hides as credentials, of 8
-characters or more, each line of 8 characters or more of a value that
-spans lines, and the key shapes
+values of the credential variables, of 8 characters or more and whether
+or not `command_env_keep` shows them to a program, each line of 8
+characters or more of a value that spans lines, and the key shapes
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists are replaced with `<masked>` before anything is cut, so a cut
 never leaves part of a secret behind. If a step kept only the last 64 KB

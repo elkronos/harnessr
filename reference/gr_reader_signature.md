@@ -20,8 +20,8 @@ gr_reader_signature(reader)
 ## Value
 
 A single string `"select|calls|state"`, e.g. `"topk|1|none"`. For
-`ensemble` the member list is appended in braces
-(`"ensemble|sum+1|none{map_reduce+retrieve}"`), so
+`ensemble` the member list, the default one when the spec names none, is
+appended in braces (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
 treats two ensembles with different members as different experiments.
 

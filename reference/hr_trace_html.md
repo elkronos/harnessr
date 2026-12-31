@@ -159,7 +159,7 @@ missing value or a list inside the list, raises an error of class
 cannot read; that error also has the class `gr_replay_unreadable`, as
 from
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
-itself.
+itself, and `gr_file_not_found` when there is no such file.
 
 ## Conversation
 

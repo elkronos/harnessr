@@ -26,7 +26,9 @@ returns, without the live trace: `trace` is `NULL`, so read `trace.json`
 in the folder with
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md).
 A field that was `NA` in the run's result, such as the `failure_kind` of
-a run that passed, is `NULL` here.
+a run that passed, is `NULL` here. A run with no result yet is an error
+of class `gr_bad_setting`; so is one that was resumed and is going on or
+was killed, whose `result.json` is from before the resume.
 
 ## See also
 

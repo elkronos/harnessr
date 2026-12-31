@@ -82,7 +82,7 @@ any command as a character vector.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpYLQd0f/toy-5d7aca9fbb0 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpEpOoX8/toy-63ae13c3f726 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -151,7 +151,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpYLQd0f/run-5d7a7a836fb0
+#>   folder: /tmp/RtmpEpOoX8/run-63ae47b5b425
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -373,6 +373,7 @@ nothing the run did not record.
 | `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
 | `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
 | `verifier` | The tests passed, and the verifier that `verifier.kind` names turned the change down. |
+| `ignored_files` | The tests passed with a new file that a `.gitignore` keeps out of the patch, and `safety.ignored_files` is `"fail"`. |
 | `denied` | Too many tool calls were denied by the policy. |
 | `stopped` | The `STOP` file, or an interrupt, stopped the run. |
 | `model_error` | A model call failed. |
@@ -407,7 +408,7 @@ d <- ag_diagnose(run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 11% on tools (0% on test runs the model asked for) and 89% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
 #>   status steps tool_calls tool_errors tests_unrun
 #> 1 passed     3          2           0           0
@@ -1014,7 +1015,7 @@ s
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    add: R/f.R
 #>   submitted    double: R/g.R
-#>   folder: /tmp/RtmpYLQd0f/swarm-5d7a29719150
+#>   folder: /tmp/RtmpEpOoX8/swarm-63aeaabec50
 ```
 
 With a real model, give the client itself, `model`,
@@ -1032,8 +1033,8 @@ check <- "source('R/f.R'); source('R/g.R'); stopifnot(f(1) == 2, g(2) == 4)"
 ag_swarm_combine(s, test = c(file.path(R.home("bin"), "Rscript"), "-e", check),
                  test_parse = "exit", deliver = "branch")
 #> <ag_swarm_combined> passed: 2 patch(es) merged (add, double)
-#>   branch: harnessr/combined-20261230-083452-5d7a5062536b
-#>   folder: /tmp/RtmpYLQd0f/swarm-5d7a29719150/combined/try-1
+#>   branch: harnessr/combined-20261231-025448-63ae5372a196
+#>   folder: /tmp/RtmpEpOoX8/swarm-63aeaabec50/combined/try-1
 ```
 
 `deliver = "branch"` makes a branch only when every task finished, every
@@ -1085,7 +1086,7 @@ run <- ag_run(ag_task(notes_repo, "Say what area() returns."), hr_mock_client("T
 writer <- hr_mock_client('{"notes": [{"text": "area() takes metres.", "files": ["area.R"]}]}')
 ag_notes_propose(notes, run, writer, max_usd = 1)
 #>                                 run         id                 text outcome
-#> 1 task-20261230-083453-5d7a63b2e1d5 6bf389eecc area() takes metres. waiting
+#> 1 task-20261231-025449-63ae270eaf54 b708e04b37 area() takes metres. waiting
 ag_notes_accept(notes, ag_notes_review(notes)$id, by = "me")
 ag_notes_add(notes, "Widths come first in every function.", "area.R", by = "me")
 ```

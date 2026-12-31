@@ -105,7 +105,8 @@ a person to review and apply with <code>git apply</code>, or not.</p>
 
 <dl><dt id="arg-files">files<a class="anchor" aria-label="anchor" href="#arg-files"></a></dt>
 <dd><p>A named list: each name a path relative to <code>repo</code>, each value
-the file's proposed content as one string, or <code>NULL</code> to delete it.</p></dd>
+the file's proposed content as one string, or <code>NULL</code> to delete it, which
+must then be a file of the repository. A path may be given once, and may not pass through a link to a folder.</p></dd>
 
 
 <dt id="arg-repo">repo<a class="anchor" aria-label="anchor" href="#arg-repo"></a></dt>
@@ -117,7 +118,9 @@ the file's proposed content as one string, or <code>NULL</code> to delete it.</p
 
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
-<dd><p>The draft's name: letters, digits, <code>-</code> and <code>_</code>.</p></dd>
+<dd><p>The draft's name: letters, digits, <code>-</code> and <code>_</code>. A name that a
+draft in <code>dir</code> already has is refused: choose another, or delete the old
+draft's two files.</p></dd>
 
 
 <dt id="arg-why">why<a class="anchor" aria-label="anchor" href="#arg-why"></a></dt>

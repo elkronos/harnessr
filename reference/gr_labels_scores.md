@@ -120,7 +120,7 @@ items <- data.frame(item_id = c("s1", "s2", "s3"),
 path <- file.path(tempdir(), "graded.csv")
 gr_label_sheet("judge", items, path = path, rubric = r,
                reviewers = c("r01", "r02"))
-#> Wrote 3 item(s) to '/tmp/RtmpNIPMHb/graded_r01.csv', '/tmp/RtmpNIPMHb/graded_r02.csv', with instructions in '/tmp/RtmpNIPMHb/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/graded_r01.csv', '/tmp/RtmpLUSKmn/graded_r02.csv', with instructions in '/tmp/RtmpLUSKmn/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
 
 # Two people fill in their sheets; here the filling is simulated.
 files <- file.path(tempdir(), c("graded_r01.csv", "graded_r02.csv"))
@@ -133,7 +133,7 @@ fill(files[1], c("kept", "blurred", "lost"))
 fill(files[2], c("kept", "kept", ""))
 
 labels <- gr_read_labels(files, "judge", rubric = r)
-#> Read 6 row(s): 5 labelled, 1 not yet labelled. 'kept' 3, 'blurred' 1, 'lost' 1. 3 in a pass level, 2 not. Validating a judge needs at least 50 of each.
+#> Read 6 row(s): 5 labelled, 1 not yet labelled. 'kept' 3, 'blurred' 1, 'lost' 1. 3 in a pass level, 2 not. By item: 2 with a pass level, 2 with another level. Validating a judge needs at least 50 of each.
 scores <- gr_labels_scores(labels)
 scores
 #> <hr_scores> 5 scores from 2 raters on 3 items

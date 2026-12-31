@@ -2,7 +2,7 @@
 
 Writes the trace as JSON, in the form
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
-produces, plus two top-level fields
+produces, plus three top-level fields
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
 leaves out. `utc_offset` is the recording session's offset from UTC in
 seconds, which places a local step's `at` time when the file is read
@@ -13,7 +13,9 @@ back in another time zone (see
 policy sent a request on the trace, is the policy's state at the end of
 the run, from which
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
-lists the raises of a trace read back. The file holds everything
+lists the raises of a trace read back. `effort_folded`, written only
+when there are any, holds the raises of the traces folded into this one.
+The file holds everything
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 needs, so save a trace to take a run out of the session that recorded
 it.
@@ -53,17 +55,19 @@ and the link stays.
 
 With `hr_options(mask_secrets = TRUE)` key-shaped strings in the file
 (an API key echoed in an error, a token in a prompt) are replaced with
-`<masked>`, and a top-level field `masked` says how many. The trace in
-your session is left as it was, and each step's `replay_key` was taken
-from the prompt as it was sent, so a replay of the file still finds its
-replies.
+`<masked>`, those that are the name of a list element, a row name or a
+factor level included, and a top-level field `masked` says how many. The
+trace in your session is left as it was, and each step's `replay_key`
+was taken from the prompt as it was sent, so a replay of the file still
+finds its replies.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists the shapes masked.
 
 A trace read back with
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 can be saved again, to mask a copy for example. The copy keeps the run's
-`run_id`.
+`run_id`, and its `masked` counts the strings masked in the file it was
+read from as well.
 
 ## See also
 

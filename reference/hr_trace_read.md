@@ -100,9 +100,10 @@ The state of an
 policy, which
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 writes as `effort_state` when a policy sent a request on the trace, is
-read back too, so
+read back too, and so are the raises of traces folded into it
+(`effort_folded`), so
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
-lists the raises of the run. A file without it, from a run with no
+lists the raises of the run. A file without them, from a run with no
 policy or from an older harnessr, gives an empty log.
 
 ## Fields only a trace read back has
@@ -141,9 +142,9 @@ policy or from an older harnessr, gives an empty log.
 - `tz`:
 
   How local step times are placed: `"saved"` when the file holds
-  `utc_offset`, `"inferred"` when the offset is read from the timed
-  requests, and `"unknown"` when neither is there. Then local steps
-  cannot be placed in time, and `elapsed_s` in
+  `utc_offset`, `"inferred"` when the offset is read from the steps that
+  hold their time in UTC, and `"unknown"` when neither is there. Then
+  local steps cannot be placed in time, and `elapsed_s` in
   [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
   is the measured parts, which can differ from what the live trace
   showed.
@@ -169,7 +170,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1c0b10c9f120.json"
+#> [1] "file1aec26b154bc.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

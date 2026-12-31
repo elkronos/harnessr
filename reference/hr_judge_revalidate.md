@@ -6,8 +6,15 @@ and runs your judge on the shared items through your client. Then it
 validates the verdicts against the shared human labels with
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 using the record's `B`, `seed`, `n_pos_min`, `n_neg_min`, `conf` and
-`task`. The result is a new record made in your session
-(`origin = "session"`), which
+`task`. What the record says of clusters, weights and a human ceiling
+was worked out from data it does not hold, so give `cluster`,
+`inclusion_prob` or `ceiling` for a record made with one. Leaving one
+out is refused (`gr_bad_setting`) before any request is sent: without
+the clusters or the weights the new record would have only the narrower
+plain intervals, and
+[`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+could accept on those a judge it refused. The result is a new record
+made in your session (`origin = "session"`), which
 [`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
 accepts like any record of your own.
 
@@ -21,7 +28,10 @@ hr_judge_revalidate(
   human,
   client,
   governor = NULL,
-  draw_index = 0L
+  draw_index = 0L,
+  cluster = NULL,
+  inclusion_prob = NULL,
+  ceiling = NULL
 )
 ```
 
@@ -63,6 +73,21 @@ hr_judge_revalidate(
 
   Draw index passed to every judge request (see
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)).
+
+- cluster, inclusion_prob:
+
+  The cluster and the inclusion probability of each row of `items`, as
+  in
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+  or `NULL`.
+
+- ceiling:
+
+  An
+  [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+  table of the double-labelled items, as in
+  [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
+  or `NULL`.
 
 ## Value
 
@@ -168,7 +193,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 aeb2ca313d0c
+#>   origin: session, record_sha256 11f171f4bcee
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

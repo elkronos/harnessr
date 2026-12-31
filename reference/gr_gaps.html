@@ -113,7 +113,8 @@ counting.</p>
 <dd><p>The <code><a href="gr_extract.html">gr_extract()</a></code> result the claims came from. Only its
 <code>$fields</code> is used, and only to learn which categories were <em>declared</em>;
 without it a category nobody studied is indistinguishable from one nobody
-thought of.</p></dd>
+thought of. A cell counts as a declared category whatever its case and
+the space around it.</p></dd>
 
 
 <dt id="arg-max-cells">max_cells<a class="anchor" aria-label="anchor" href="#arg-max-cells"></a></dt>
@@ -123,7 +124,9 @@ of two fields' sizes.</p></dd>
 
 <dt id="arg-min-reported">min_reported<a class="anchor" aria-label="anchor" href="#arg-min-reported"></a></dt>
 <dd><p>A field missing for more than this fraction of studies is
-reported as not reported.</p></dd>
+reported as not reported. A cell that says so in words ("not stated",
+"N/A") counts as missing, unless the schema declares that category: the one
+in <code>extraction</code>, or the one the claims were drawn with.</p></dd>
 
 
 <dt id="arg-bib">bib<a class="anchor" aria-label="anchor" href="#arg-bib"></a></dt>

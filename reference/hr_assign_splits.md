@@ -106,7 +106,11 @@ of the SHA-256 digest of `"harnessr-split"`, the seed and the cluster id
 (as UTF-8, joined by a separator), divided by 16^13. A number that is a
 whole number is written out in full before it is hashed, so a document
 id of 100000 gets the same split whether it is stored as a double or as
-an integer (`as.character(100000)` would give `"1e+05"`).
+an integer (`as.character(100000)` would give `"1e+05"`). A date or
+date-time is hashed as the text
+[`as.character()`](https://rdrr.io/r/base/character.html) gives. For a
+date-time that text follows the time zone, so give it as text when the
+assignment has to be the same on another machine.
 
 - `method = "stable"` (the default) cuts \[0, 1) into consecutive
   intervals whose widths are `props`, in the order `props` is given, and

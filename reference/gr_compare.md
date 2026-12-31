@@ -47,8 +47,9 @@ gr_compare(
 
 - on_error:
 
-  `"continue"` keeps going and records the failure; `"stop"` aborts the
-  whole comparison.
+  `"continue"` keeps going and records the failure, also that of a
+  recipe whose own ingestion settings fail; `"stop"` aborts the whole
+  comparison. A source no recipe can read aborts it either way.
 
 - correct:
 
@@ -113,6 +114,8 @@ is a data frame with one row per recipe and these columns:
   by the number of right answers, which is `usd` for a right answer,
   `Inf` for a wrong one that cost something and `NA` for a wrong one
   that cost nothing or one whose correctness is not known.
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+  writes `Inf` as the string `"Inf"` and `NA` as `null`.
 
 - `priced`, `as_of`, `certain`:
 
@@ -204,13 +207,13 @@ cmp$summary[, c("recipe", "segmenter", "chunks", "reader", "signature", "chunks_
 # One trace covers all three, so this is the cost of the whole comparison.
 hr_trace_summary(cmp$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261230083232.156_514042     5      0    16      2122         65      0
+#> 1 run_20261231025318.661_c2e5d3     5      0    16      2122         65      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
-#> 1      0.15           0            0                0                0
+#> 1      0.09           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.15        0.0329           0
+#> 1               1         0       0       0.08        0.0564           0
 #>   overhead_share
-#> 1         0.9671
+#> 1         0.9436
 
 # What each recipe cost, and what a right answer cost. The mock is free, so
 # register a price for it under another name to see the columns filled.

@@ -92,7 +92,8 @@
 <dd><p>A tool call: a list with <code>name</code> and <code>arguments</code> (JSON text,
 or the arguments already parsed, as a named list). Text that is not a
 JSON object is judged as a call with no arguments: no tool runs it,
-each answers that its arguments are bad.</p></dd>
+each answers that its arguments are bad. A call that gives an argument
+more than once is denied, by rule <code>repeated_argument</code>.</p></dd>
 
 
 <dt id="arg-ctx">ctx<a class="anchor" aria-label="anchor" href="#arg-ctx"></a></dt>

@@ -35,10 +35,10 @@ An object of class `hr_schema`: a list of `hr_param`, named by
 parameter.
 
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) gives one
-row per parameter: `name`, `type`, `default` (as text; an enum's is its
-first choice), `range` (the bounds or choices, `f()` for a bound set by
-another parameter), `tier`, `status` and `source` (from its `evidence`,
-`NA` when not declared) and `help`.
+row per parameter: `name`, `type`, `default` (as text; an enum with none
+has its first choice), `range` (the bounds or choices, `f()` for a bound
+set by another parameter), `tier`, `status` and `source` (from its
+`evidence`, `NA` when not declared) and `help`.
 
 ## See also
 

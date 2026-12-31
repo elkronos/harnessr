@@ -114,8 +114,8 @@ with <code>"\n"</code>.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The digest masks secrets whatever <code>hr_options(mask_secrets =)</code> says: the
-values of the variables a command step hides as credentials, of 8
-characters or more, each line of 8 characters or more of a value that
+values of the credential variables, of 8 characters or more and whether or
+not <code>command_env_keep</code> shows them to a program, each line of 8 characters or more of a value that
 spans lines, and the key shapes <code><a href="hr_options.html">hr_options()</a></code> lists are replaced with
 <code>&lt;masked&gt;</code> before anything is cut, so a cut never leaves part of a secret
 behind. If a step kept only the last 64 KB of a stream, the

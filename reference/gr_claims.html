@@ -133,7 +133,8 @@ for fewer, larger batches.</p></dd>
 
 
 <dt id="arg-include-unclear">include_unclear<a class="anchor" aria-label="anchor" href="#arg-include-unclear"></a></dt>
-<dd><p>Keep rows with nothing extracted. Off by default, the
+<dd><p>Keep rows with nothing extracted, and rows whose
+extraction was incomplete (status <code>"incomplete"</code>). Off by default, the
 same as <code><a href="gr_synthesise.html">gr_synthesise()</a></code>.</p></dd>
 
 
@@ -246,6 +247,11 @@ document. Empty for a bare table, which carries no quotes.</p></dd>
 <dt><code>declared</code></dt>
 <dd><p>The <code>moderators</code> named in advance that the model
 was shown.</p></dd>
+
+<dt><code>categories</code></dt>
+<dd><p>The categories the extraction's schema declares, a
+list by field. <code><a href="gr_gaps.html">gr_gaps()</a></code> reads a cell that holds one, such as
+<code>"not applicable"</code>, as a value. Empty for a bare table.</p></dd>
 
 <dt><code>unverified</code></dt>
 <dd><p>The unverified values, listed apart: <code>study</code>,

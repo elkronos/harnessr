@@ -171,14 +171,18 @@ drops it for a model that takes none.</p></dd>
 
 <dt id="arg-continue-cut">continue_cut<a class="anchor" aria-label="anchor" href="#arg-continue-cut"></a></dt>
 <dd><p>Whether to ask once for the rest of a reply that was
-cut off at the output cap, and return the two joined. <code>FALSE</code> by
-default: the loop stops with <code>"cut_off"</code>.</p></dd>
+cut off at the output cap, and return the two joined. When the
+model calls tools before it is done, what it writes beside each call is
+part of the joined text. <code>FALSE</code> by default: the loop stops with
+<code>"cut_off"</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list of class <code>hr_tool_loop</code>:</p><dl><dt><code>text</code></dt>
-<dd><p>The model's last reply, <code>""</code> when it gave none.</p></dd>
+<dd><p>The model's last reply, <code>""</code> when it gave none. When
+<code>stop</code> names a cap or an error, that is what the model wrote beside
+its last tool call, not an answer.</p></dd>
 
 <dt><code>stop</code></dt>
 <dd><p>Why the loop ended: <code>"answered"</code>, <code>"cut_off"</code> (the

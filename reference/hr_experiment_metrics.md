@@ -25,7 +25,9 @@ hr_experiment_metrics(x, by = "arm", unknown_usd = c("leave_out", "zero"))
 
 - by:
 
-  The columns to group by; `"arm"` by default.
+  The columns to group by; `"arm"` by default. A column whose values one
+  of the computed columns below would replace, such as `usd` or `runs`,
+  is refused.
 
 - unknown_usd:
 

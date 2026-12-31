@@ -26,7 +26,8 @@ hr_judge(
   trace = NULL,
   governor = NULL,
   draw_index = 0L,
-  effort = NULL
+  effort = NULL,
+  positive = NULL
 )
 
 # S3 method for class 'hr_judgement'
@@ -37,10 +38,13 @@ print(x, ...)
 
 - candidates:
 
-  The candidates, a character vector (or a list of single strings).
-  Names, when every candidate has a distinct one, identify them in
-  `value`; otherwise their positions do. `"select"` takes 2 to 26,
-  `"pairwise"` exactly 2 and `"grade"` exactly 1.
+  The candidates, a character vector (or a list of single strings). A
+  line of one that starts like a section of the judge's prompt, such as
+  `Reference answer:`, is sent with `> ` before it, so an answer cannot
+  pass for the reference or another candidate. Names, when every
+  candidate has a distinct one, identify them in `value`; otherwise
+  their positions do. `"select"` takes 2 to 26, `"pairwise"` exactly 2,
+  neither named `"tie"`, and `"grade"` exactly 1.
 
 - client:
 
@@ -73,7 +77,8 @@ print(x, ...)
 
 - schema:
 
-  `NULL`, or a reply schema with a string `verdict` property.
+  `NULL`, or a reply schema with a string `verdict` property. For
+  `"grade"` a `verdict` with no `enum` needs `positive`.
 
 - trace:
 
@@ -99,6 +104,14 @@ print(x, ...)
   Reasoning effort for the judge's requests, as in
   [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md);
   `NULL` (the default) sends none. One given is part of `config_hash`.
+
+- positive:
+
+  For `"grade"`, the grade that counts as positive, as in
+  [`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md):
+  the first allowed grade by default. It is part of `config_hash` and
+  changes no request or verdict. Needed when the `verdict` of `schema`
+  has no `enum`.
 
 - x:
 

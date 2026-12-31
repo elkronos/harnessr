@@ -140,7 +140,7 @@ does not list them.
 
 A module registered here records two more fields: `version`, the version
 you give, and `contract`, the version of the module contract the package
-implements, 0.3 in this release. Every listing shows them as its last
+implements, 0.4 in this release. Every listing shows them as its last
 two columns. A module registered through a kind's own function has `NA`
 in both, and its conformance check stays advisory.
 

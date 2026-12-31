@@ -36,14 +36,16 @@ An object of class `ag_diagnosis`, a list with:
   `put_backs`, `test_runs`, `tests_unrun`, `compactions`,
   `cache_rewrites`, `tokens_rewritten` and `repeat_views` (views of the
   same lines of a file no call had changed since; a shell command may
-  change any file, so one resets the count), `gate_runs` (test runs the
-  harness made itself and recorded: the baseline, each round of the test
-  gate and the hidden tests; these decide the result and are in neither
-  `test_runs` nor `tool_calls`), `gate_s` (their seconds; `NA` when the
-  trace did not time them, and then that time is in none of the columns
-  above) and `trace_read` (`FALSE` when `trace.json` is missing or a
-  trace file could not be read; the counts read from the trace are then
-  missing or short, and `findings` says so).
+  change any file, so one resets the count, as does an edit whose
+  request is not on the trace; a view whose request is not there is not
+  counted), `gate_runs` (test runs the harness made itself and recorded:
+  the baseline, each round of the test gate and the hidden tests; these
+  decide the result and are in neither `test_runs` nor `tool_calls`),
+  `gate_s` (their seconds; `NA` when the trace did not time them, and
+  then that time is in none of the columns above) and `trace_read`
+  (`FALSE` when `trace.json` is missing or a trace file could not be
+  read; the counts read from the trace are then missing or short, and
+  `findings` says so).
 
 - `issues`:
 
@@ -197,7 +199,7 @@ d <- ag_diagnose(res$run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #>      task status steps tool_calls tool_errors
 #> 1 add-one passed     3          2           0

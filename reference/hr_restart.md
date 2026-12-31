@@ -86,6 +86,8 @@ and left out. In a conversation that keeps a ledger, the request after a
 restart does not repeat the ledger before the new turn; once the ledger
 changes, each request carries it there again, as it then stands, while
 the restart message keeps the ledger of its time until the next restart.
+When the ledger has been emptied, each request says there that the
+restart message's items no longer hold.
 
 ## See also
 

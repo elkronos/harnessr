@@ -123,13 +123,19 @@ task, or an <code><a href="ag_swarm_planner.html">ag_swarm_planner()</a></code>.
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>ag_swarm_arm</code>, for the <code>arms</code> of
-<code><a href="hr_experiment.html">hr_experiment()</a></code>. Its hash covers <code>config</code> and <code>parts</code>. A function is
-hashed as its code, without the values it captured, and a planner as its
-model and limits.</p>
+<code><a href="hr_experiment.html">hr_experiment()</a></code>. Its hash covers <code>config</code> and <code>parts</code>. A planner is
+hashed as its model, its limits and the <code>extra_body</code> of its client. A
+function that another function made is hashed as its code and the values that code reads (see <code><a href="hr_arm.html">hr_arm()</a></code>), so
+two made with different values are two arms, and one made again in
+another session is the same arm. Of an environment among those values
+nothing is hashed, and of a function inside a list only its code. A
+function written at top level, or in a package, is hashed as its code
+alone.</p>
 <p>The record of its runs has the fields of <code><a href="ag_experiment_runner.html">ag_experiment_runner()</a></code> for
 the merged patch, with these totals over everything the arm did:
-<code>spent_usd</code>, <code>steps</code>, <code>calls</code>, <code>seconds</code>, <code>denials</code> and the token
-counts. It adds <code>swarm_parts</code> (how many parts), <code>swarm_started</code>,
+<code>spent_usd</code>, <code>steps</code>, <code>calls</code>, <code>seconds</code>, <code>denials</code>, <code>compactions</code>,
+<code>refusals</code>, <code>governor_refusals</code> and the token counts. It adds
+<code>swarm_parts</code> (how many parts), <code>swarm_started</code>,
 <code>swarm_finished</code> (how many ended <code>"passed"</code> or <code>"submitted"</code>),
 <code>swarm_merged</code> (how many patches went in), <code>swarm_left_out</code> (the parts
 that conflicted, joined with <code>;</code>), <code>swarm_longest_s</code>, <code>swarm_note</code>,

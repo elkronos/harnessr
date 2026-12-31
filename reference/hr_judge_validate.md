@@ -147,8 +147,11 @@ print(x, ...)
   too narrow. With `cluster` the record gains `clustered`: kappa,
   sensitivity and specificity with percentile intervals from a bootstrap
   that resamples whole clusters (`B` resamples, `seed`), and the number
-  of clusters. The other fields, and `hash`, which covers the fields
-  from `config_hash` to `validated_at`, are as without it.
+  of clusters. A statistic that is the same in every resample, such as
+  the sensitivity of a judge with no misses, has `NA` bounds: the
+  bootstrap gives no interval there. The other fields, and `hash`, which
+  covers the fields from `config_hash` to `validated_at`, are as without
+  it.
   [`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
   writes `clustered` to the file, so a record made with `cluster` has a
   different `record_sha256` from one made without it.
@@ -389,7 +392,7 @@ judge[c(5, 70)] <- NA   # two items unresolved
 v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200)
 v
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 46bdccb4f368
+#>   origin: session, record_sha256 edfb2e671033
 #>   task: not given, labels_sha256 882720647ca0
 #>   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped
 #>   kappa:       0.850 [0.750, 0.950]

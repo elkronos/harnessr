@@ -54,7 +54,8 @@ gr_segment_spec(
   both chunks. Honoured by every segmenter except `page` (a page is the
   unit) and `proposition` (propositions are already self-contained). It
   is cut at sentences, then words; text written without spaces (Chinese,
-  Japanese, Thai) is cut by characters. A chunk's page, section and
+  Japanese, Thai) is cut by characters. Its line breaks are kept, so
+  table rows and list items stay apart. A chunk's page, section and
   block count the overlap it opens with, so one that carries a sentence
   from the page before reports `NA` rather than the page it goes on to.
 
@@ -159,7 +160,8 @@ gr_segment_spec(
   a 60-row table that needs three chunks gives three, each starting with
   the header. A table that fits is one chunk. Under either, the chunks
   of a document with a table carry `table_id` and `table_rows` (as
-  `"2-21"`) saying which table and rows they hold. Untested.
+  `"2-21"`) saying which table and rows they hold, those they open with
+  as overlap included. Untested.
 
 - proposition_check:
 

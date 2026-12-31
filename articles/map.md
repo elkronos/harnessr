@@ -166,7 +166,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#a-first-call)
 | `schema_name` | `"result"` | Name for the schema. |
 | `trace` | `NULL` | Optional gr_trace to record this call into. |
 | `label` | `"call"` | Short label for the trace entry. |
-| `...` |  | Extra top-level body fields. |
+| `...` |  | Extra top-level body fields, each given once. |
 | `effort` | `NULL` | Reasoning effort for this call, or NULL (the default) to send none. One string, or a character vector named by label prefix, resolved against label as gr_read_spec() describes. |
 | `draw_index` | `0L` | Which draw of a sampled request this is: 0 (the default) for an ordinary call, or 1, 2, ... for repeated draws of the same request. |
 | `closing` | `FALSE` | TRUE for a run's closing request, such as the final answer after rounds of reading, which may spend the calls and dollars a governor holds back with reserve_calls and reserve_usd (see hr_governor()). |
@@ -199,7 +199,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#clients)
 | `max_retries` | `NULL` | Retry policy for transient failures. |
 | `retry_pause_base` | `NULL` | Retry policy for transient failures. |
 | `timeout` | `NULL` | Per-request timeout in seconds. |
-| `extra_body` | [`list()`](https://rdrr.io/r/base/list.html) | Named list merged into every request body. |
+| `extra_body` | [`list()`](https://rdrr.io/r/base/list.html) | Named list merged into every request body: an object is merged field by field, the entries of an array (such as tools) are added after those the request already has, and any other value replaces the one there. |
 | `headers` | `NULL` | Named character vector of extra HTTP headers, for endpoints that do not authenticate with a bearer token. Defaults to the api_headers option. |
 | `prompt_cache` | `c("5m", "1h", "none")` | For api = "messages": how long the provider keeps the prompt cache, "5m" (default), "1h", or "none" to mark nothing. Ignored by the other APIs, whose providers cache without being asked. |
 | `cache_marks` | `c("both", "prefix")` | For api = "messages": "both" (default) asks the cache to hold the tools and system prompt and the conversation so far; "prefix" the tools and system prompt alone, for requests whose conversation does not come back. |
@@ -280,7 +280,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#tools)
 | `label` | `"tool_loop"` | The label of the requests; each is \<label\>.\<step\>. |
 | `effort` | `NULL` | Reasoning effort for every request of the loop, or NULL (the default) to send none; the same values as effort in hr_call(), including a map named by label prefix, which matches \<label\>.\<step\>. |
 | `temperature` | `NULL` | The sampling temperature of every request of the loop, or NULL (the default) for the session's, as in hr_call(), which also drops it for a model that takes none. |
-| `continue_cut` | `FALSE` | Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined. FALSE by default: the loop stops with "cut_off". |
+| `continue_cut` | `FALSE` | Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined. |
 
 Arguments {.table .map-args}
 
@@ -595,7 +595,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#trace)
 | Argument | Default | What it is |
 |----|----|----|
 | `run_id` | `NULL` | Optional identifier; generated when omitted. |
-| `meta` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of run-level metadata. |
+| `meta` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of run-level metadata, each name given once. |
 | `system` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
 | `owner` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
 | `run_by` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
@@ -611,14 +611,15 @@ Arguments {.table .map-args}
 
 Save a trace to a file
 
-Writes the trace as JSON, in the form as_json() produces, plus two
+Writes the trace as JSON, in the form as_json() produces, plus three
 top-level fields as_json() leaves out. utc_offset is the recording
 session's offset from UTC in seconds, which places a local step's at
 time when the file is read back in another time zone (see
 hr_trace_read()). effort_state, written only when an
 hr_effort_escalate() policy sent a request on the trace, is the policy's
 state at the end of the run, from which hr_effort_log() lists the raises
-of a trace read back.
+of a trace read back. effort_folded, written only when there are any,
+holds the raises of the traces folded into this one.
 
 [Help
 page](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
@@ -908,7 +909,7 @@ what](https://elkronos.github.io/harnessr/articles/configuration.html#building-a
 | Argument | Default | What it is |
 |----|----|----|
 | `profile` | `c("laptop", "automated", "scale")` | "laptop", "automated" or "scale". |
-| `...` |  | Settings by name, such as budget.max_usd = 1. |
+| `...` |  | Settings by name, such as budget.max_usd = 1. A setting given twice is an error, here and in overlay. |
 | `overlay` | `NULL` | A named list of settings for a model, applied before .... It may change a cap but not switch one off: a cap set to Inf or "off" in it is an error of class hr_cap_off_refused. |
 | `caps` | `NULL` | Several budget caps at once: a named list of usd, steps, minutes, calls and tokens (each a number, or Inf or "off" to switch that cap off), or "off" to switch them all off. |
 
@@ -969,7 +970,7 @@ configurations](https://elkronos.github.io/harnessr/articles/evaluate.html#runni
 | `scorer` | [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md) | An hr_scorer(); hr_scorer_exact() by default. |
 | `split` | `"test"` | The split or splits of the reference to run on. |
 | `governor` | `NULL` | An hr_governor() the whole benchmark is held to, or NULL to take the limits from hr_options(). |
-| `seed` | `1` | The seed of the arms' private random stream. |
+| `seed` | `1` | The seed of the arms' private random stream, one number in the range set.seed() takes: at most .Machine\$integer.max either side of 0. |
 
 Arguments {.table .map-args}
 
@@ -1024,13 +1025,13 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 
 | Argument | Default | What it is |
 |----|----|----|
-| `arms` |  | A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash()), an hr_arm() (by its own hash) or any other value (hashed with its content). |
+| `arms` |  | A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash(), and with the code of any tool its tools.extra names and the texts of a prompt set of your own), an hr_arm() (by its own hash) or any other value (hashed with its content). |
 | `tasks` |  | A list of tasks, each passed to runner as it is. |
 | `runner` |  | A function (arm, task, seed, run_dir) that does one run and returns a list with at least correct. |
 | `dir` |  | The experiment's folder, created when missing. |
 | `seeds` | `1:5` | The seeds: whole numbers, one run of each arm on each task per seed. A seed is passed to the runner and recorded, and it labels a repeat; it does not make a model's reply the same twice. |
 | `max_usd` | `NULL` | The budget for the whole experiment in US dollars, or NULL for none. |
-| `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. It may change on a restart, for the runs made from then on: earlier runs of unknown cost keep the figure they were made under; see above. |
+| `run_usd` | `NULL` | The most one run may cost in US dollars, or NULL. |
 | `workers` | `1L` | Runs at a time, 1 to 4. |
 | `worker_setup` | `NULL` | A function with no arguments run once on each worker before its first run, or NULL. Used only when workers is above 1. It cannot turn off offline_only when this session has it on. |
 | `reruns` | `NULL` | Names of arms meant to repeat an earlier arm with the same hash, to measure rerun noise, or NULL. |
@@ -1067,11 +1068,12 @@ review](https://elkronos.github.io/harnessr/articles/judges.html#judges)
 | `model` | `NULL` | The judge's model; the client's model when NULL. |
 | `orders` | `2` | Presentation orders. See hr_judge_config(). |
 | `rubric` |  | The judge's question in words, or an hr_rubric() for mode "grade" (see hr_judge_config()). |
-| `schema` | `NULL` | NULL, or a reply schema with a string verdict property. |
+| `schema` | `NULL` | NULL, or a reply schema with a string verdict property. For "grade" a verdict with no enum needs positive. |
 | `trace` | `NULL` | Optional gr_trace of the run the judge is part of. Its draw index, draw scope and governor apply to the judge's requests, which are folded into it. |
 | `governor` | `NULL` | Optional hr_governor() for the judge's requests. With trace, the judge is held to this and to the trace's governor. |
 | `draw_index` | `0L` | Draw index passed to every request (see hr_call()). 0, the default, takes the draw index of trace, if any. |
 | `effort` | `NULL` | Reasoning effort for the judge's requests, as in hr_call(); NULL (the default) sends none. One given is part of config_hash. |
+| `positive` | `NULL` | For "grade", the grade that counts as positive, as in hr_judge_config(): the first allowed grade by default. It is part of config_hash and changes no request or verdict. |
 
 Arguments {.table .map-args}
 
@@ -1387,10 +1389,10 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#from-a-search-
 | Argument | Default | What it is |
 |----|----|----|
 | `databases` |  | Named character vector or list: name of each source, value the query string run against it. The query matters most; a review reporting "we searched PubMed" without it cannot be repeated. |
-| `dates` | `NULL` | When each search was run, as YYYY-MM-DD. One value, or one per database. A database returns different records over time, so a review reports the date. |
-| `limits` | `NULL` | Limits applied: language, publication years, study design filters. Free text; a review states them whatever they were. |
+| `dates` | `NULL` | When each search was run, as YYYY-MM-DD. One value, or one per database: in order, or named by database, in any order. A database returns different records over time, so a review reports the date. |
+| `limits` | `NULL` | Limits applied: language, publication years, study design filters. Free text; a review states them whatever they were. A named value is kept as "name: value". |
 | `registration` | `NA_character_` | Registration identifier (a PROSPERO number, say), or NA and say so. PRISMA item 24 asks either way. |
-| `other` | `NULL` | Any further sources: reference lists checked, experts contacted, registers, preprint servers, hand-searched journals. |
+| `other` | `NULL` | Any further sources: reference lists checked, experts contacted, registers, preprint servers, hand-searched journals. Names are kept as in limits. |
 | `notes` | `NULL` | Anything else the methods section has to say. |
 
 Arguments {.table .map-args}
@@ -1505,7 +1507,7 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 | `model` | `NULL` | Overrides for the writing calls. |
 | `max_section_tokens` | `1200L` | Overrides for the writing calls. |
 | `temperature` | `NULL` | Overrides for the writing calls. |
-| `include_unclear` | `FALSE` | Write from rows whose extraction was incomplete. Off by default: a row with nothing in it adds nothing to the write-up, and the count of skipped rows is reported either way. |
+| `include_unclear` | `FALSE` | Write also from rows with nothing extracted, and from rows whose extraction was incomplete (status "incomplete": some of the requests failed, and the values are from the rest of the document). |
 | `cite_style` | `c("auto", "marker", "author-year", "numeric")` | How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2); "marker" leaves \[study 1\] as written. |
 | `bib` | `NULL` | Which columns carry bibliographic identity, as a named list of citation, authors, year, title, venue, doi. |
 | `style` | `NULL` | A register instruction appended to the writing prompts, such as "formal academic; hedge claims; past tense for findings". |
@@ -1615,7 +1617,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#a-run)
 | `sandbox` | `NULL` | The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client. |
 | `approve` | `NULL` | A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. It returns TRUE to approve. |
 | `keep_sandbox` | `FALSE` | Whether to keep the sandbox's folder after the run. |
-| `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold. |
+| `allow_uncapped` | `FALSE` | Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold: the run's own, the one that writes its summaries (model.summarizer) or the reviewer's of approve_rules. |
 | `...` |  | Passed to the sandbox, such as image for "container". |
 | `approve_rules` | `NULL` | NULL (the default), or the exact commands you approve in advance, from ag_approve_rules(). |
 | `deliver` | `c("patch", "branch")` | How a passed run hands its change over. "patch" (the default) leaves it in the run folder. "branch" also makes a new local branch, harnessr/\<run id\>, with one commit on the commit the run started from, by the committer harnessr. |
@@ -1694,7 +1696,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#swarm)
 | Argument | Default | What it is |
 |----|----|----|
 | `tasks` |  | A list of ag_task()s with different ids, in one repository and from one commit. With a planner, one ag_task(). |
-| `client` |  | The client every run uses, or a function of the task that returns one. In a worker such a function does not see the variables of your workspace: pass values in through a function that makes it. |
+| `client` |  | The client every run uses, or a function of the task that returns one. |
 | `config` | `hr_config("automated")` | The hr_config() of every run, or a list of them by task id. Each needs a dollar cap, and safety.apply_patch off. |
 | `dir` |  | The swarm's folder. |
 | `max_usd` |  | The most the whole swarm may cost, in US dollars. At least the largest dollar cap of one run, and more than that with a planner. |
@@ -1728,7 +1730,7 @@ patch](https://elkronos.github.io/harnessr/articles/agent.html#notes)
 | `dir` |  | The folder of the notes. |
 | `repo` | `NULL` | The repository they are about. Needed the first time. Give it again when the repository has moved. |
 | `accept` | `NULL` | Who accepts a proposed note: "person", or "tests_passed" for the rule above. NULL keeps what the folder has, "person" at first. |
-| `max_notes` | `NULL` | The most accepted notes to keep, or NULL for what the folder has, 100 at first. |
+| `max_notes` | `NULL` | The most accepted notes to keep, or NULL for what the folder has, 100 at first. A lower number takes effect at once: the oldest notes the rule accepted are deleted until the rest fit. |
 
 Arguments {.table .map-args}
 
@@ -1749,7 +1751,7 @@ caps](https://elkronos.github.io/harnessr/articles/agent-safety.html#policy)
 
 | Argument | Default | What it is |
 |----|----|----|
-| `protected` | `ag_protected_default()` | Paths a run may not change. A path ending in / covers everything under it. |
+| `protected` | `ag_protected_default()` | Paths a run may not change. A path ending in / covers everything under it. A leading ./ counts for nothing, and a backslash is read as a slash. |
 | `network` | `FALSE` | Whether a network command asks a person (TRUE) instead of being denied (FALSE). |
 | `max_denials` | `5L` | Denials after which the run stops: a whole number of 1 or more. |
 | `automated` | `TRUE` | Whether no person is there to ask. |

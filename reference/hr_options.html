@@ -323,7 +323,9 @@ with <code>^</code> and ended with <code>$</code>, so <code>"PATH"</code> keeps 
 case, except on Windows, where variable names ignore case. A kept
 variable that a name pattern, <code>command_hide_env</code> or
 <code>command_hide_url_credentials</code> would hide is shown, so naming
-<code>STRIPE_SECRET_KEY</code> here lets a program read it. A provider variable,
+<code>STRIPE_SECRET_KEY</code> here lets a program read it. It is a credential
+still: <code>mask_secrets</code> masks its value and <code>secret_guard</code> refuses a
+request that carries it. A provider variable,
 such as <code>OPENAI_API_KEY</code>, and a variable that holds one of the
 <code>api_headers</code> values or the <code>harnessr.api_key</code> key stay hidden unless
 an entry is the name itself: <code>".*"</code> does not show them, and
@@ -360,8 +362,8 @@ masked are OpenAI and Anthropic keys (<code>sk-...</code>), GitHub tokens
 (<code>ghp_...</code>, <code>github_pat_...</code>), AWS access key ids (<code>AKIA...</code>), Google
 API keys (<code>AIza...</code>), Slack tokens (<code>xox...</code>), Hugging Face tokens
 (<code>hf_...</code>), JSON web tokens and the token after <code>Bearer </code>. In a
-command step's output the values of the variables hidden as
-credentials are masked too; a variable hidden only because
+command step's output the values of the credential variables are
+masked too, those <code>command_env_keep</code> shows to the program included; a variable hidden only because
 <code>command_env_keep</code> does not keep it, such as <code>HOME</code>, is not. In a
 saved or printed trace only the shapes are masked. The trace
 records how many were masked: <code>masked</code> in a command step's note and at
@@ -377,10 +379,13 @@ a choice.</p></dd>
 
 <dt><code>secret_guard</code> (FALSE)</dt>
 <dd><p>Whether <code><a href="hr_call.html">hr_call()</a></code> refuses, with an
-error of class <code>hr_secret_outbound</code>, a request whose messages or tools
-carry the value of a credential variable: a variable
+error of class <code>hr_secret_outbound</code>, a request whose messages, tools,
+JSON schema or extra body fields (the call's and the client's
+<code>extra_body</code>) carry the value of a credential variable: a variable
 <code><a href="hr_step_command.html">hr_step_command()</a></code> hides as a credential, such as <code>OPENAI_API_KEY</code>,
-with a value of 8 characters or more. The error names the variable,
+with a value of 8 characters or more, also when <code>command_env_keep</code>
+shows it to programs. The client's key and headers are not checked.
+The error names the variable and the part of the request,
 never the value. Nothing is sent and nothing is spent. The automated
 run profiles turn it on (see <code><a href="hr_config_options.html">hr_config_options()</a></code>). Like masking, it
 matches exact text and is not a security boundary. Untested: a
@@ -413,7 +418,7 @@ is not in the registry.</p></dd>
 fields every <code><a href="hr_trace.html">hr_trace()</a></code> records: <code>system</code>, <code>owner</code>, <code>run_by</code>,
 <code>purpose</code> and <code>approved_by</code>, each one string. A field named here is
 recorded on each new trace unless <code><a href="hr_trace.html">hr_trace()</a></code> is given its own; one
-named nowhere is <code>NA</code>. Other names are refused with an error of class
+named nowhere is <code>NA</code>. Other names, and a name given twice, are refused with an error of class
 <code>gr_bad_option</code>.</p></dd>
 
 <dt><code>auto_max_tokens</code> (50000)</dt>
@@ -517,7 +522,8 @@ more (one or more for <code>max_output_tokens</code>), with an error of class
 <code>gr_bad_option</code>, since ignoring a limit it cannot compare would leave the
 run's spending unbounded. <code>NULL</code> and <code>Inf</code> both mean "no limit".
 <code>allowed_models</code> must be <code>NULL</code> or a character
-vector of ids, and <code>allow_unpriced</code> <code>TRUE</code> or <code>FALSE</code>. The reserves,
+vector of ids, and <code>allow_unpriced</code> <code>TRUE</code> or <code>FALSE</code>. An option given
+twice in one call is refused with the same class. The reserves,
 <code>reserve_calls</code> and <code>reserve_usd</code>, must be a single finite number of 0 or
 more, and are refused otherwise with the same class; <code>reserve_calls</code> is
 rounded down. A reserve larger than its limit, as the two stand once every

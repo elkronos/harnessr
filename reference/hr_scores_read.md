@@ -7,8 +7,9 @@ with the arguments in `...`. The file must be UTF-8 text, with or
 without a byte order mark, and with LF or CRLF line ends. Every column
 is read as text, so ids such as `007` keep their zeros, and an empty
 cell is a blank. A row whose cells are all empty or hold only spaces is
-skipped, and so is a line of spaces. The file is read with
-`utils::read.csv(fileEncoding = "UTF-8-BOM", colClasses = "character")`.
+skipped, and so is a line of spaces. The cells are read by
+[`utils::read.csv()`](https://rdrr.io/r/utils/read.table.html) as UTF-8
+in every locale, a C locale among them.
 
 ## Usage
 
@@ -93,7 +94,7 @@ s
 #> <hr_scores> 3 scores from 2 raters on 2 items
 #>   scale: numeric
 #>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
-#>   source: "file1c0b336bdf4.csv", source_sha256 0d9832cf074d
+#>   source: "file1aec29b771c4.csv", source_sha256 0d9832cf074d
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>       q1       r1     4 submitted        <NA> 2026-12-01 10:00:00      NA   2
 #>       q1       r2     5 submitted        <NA> 2026-12-01 10:02:00      NA   3

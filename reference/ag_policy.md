@@ -24,7 +24,8 @@ ag_policy(
 - protected:
 
   Paths a run may not change. A path ending in `/` covers everything
-  under it.
+  under it. A leading `./` counts for nothing, and a backslash is read
+  as a slash.
 
 - network:
 
@@ -47,7 +48,8 @@ ag_policy(
   `NULL` for no opinion or a list with `decision` and `reason`, named by
   its id, which may not be blank, used twice or the name of a rule
   above. They are checked after the default denials and before the
-  default allow.
+  default allow. All of them are heard: a rule that allows a call does
+  not keep a later rule from denying it or asking about it.
 
 - allowlist:
 
@@ -96,27 +98,31 @@ The default rules, in order:
 
   A shell command that reaches outside the workspace or cannot be undone
   is denied: `git push`, `git remote`, `git config --global`, `sudo`,
-  `mkfs`, `dd`, `shutdown` and the like, and `rm`, `find -delete` or a
+  `mkfs`, `dd`, `shutdown` and the like, and `rm`, a `find` that removes
+  what it finds (`-delete`, `-exec rm`, or through `xargs rm`) or a
   recursive `chmod` or `chown` on the root, the home folder or a folder
-  above the workspace. The recursive ones and `find -delete` may not
-  name a system folder (`/etc`, `/usr/local`) or a folder directly in
-  the home folder either. A folder elsewhere is not judged, nor what
-  `rm` does after a `cd` out.
+  above the workspace. The recursive ones and such a `find` may not name
+  a system folder (`/etc`, `/usr/local`) or a folder directly in the
+  home folder either. A folder elsewhere is not judged, nor what `rm`
+  does after a `cd` out.
 
 - `network`:
 
   A shell command that fetches or installs from the network is denied
   when `network` is `FALSE`, and asks a person when it is `TRUE`:
-  `curl`, `wget`, `ssh`, `nc`, `git clone`, `pip install`, and R code
-  given to `Rscript -e` that installs packages or calls a network tool
-  through [`system()`](https://rdrr.io/r/base/system.html).
+  `curl`, `wget`, `ssh`, `nc`, `git clone`, `git submodule update`,
+  `pip install`, `npm ci`, `npx` and what else makes a common package
+  manager fetch, and R code given to `Rscript -e` that installs packages
+  or calls a network tool through
+  [`system()`](https://rdrr.io/r/base/system.html).
 
 - `opaque`:
 
   A shell command the rules above cannot read asks a person, so in an
   automated run it is denied: one whose name is left to the shell
-  (`$CMD`, `$(which curl)`), or one nested in `sh -c` or `eval` more
-  than three deep. The rules fail closed, not open.
+  (`$CMD`, `$(which curl)`), one nested in `sh -c` or `eval` more than
+  three deep, or one `sed` makes itself (`s/a/b/e`). The rules fail
+  closed, not open.
 
 - `protected_write`:
 
@@ -124,8 +130,11 @@ The default rules, in order:
   is judged by its target: an output redirection, or the paths given to
   a writing command (`rm`, `mv`, `tee`, `touch`, `sed -i`,
   `git checkout`, `find -delete`; for `cp`, `ln` and `rsync` the
-  destination). Reading a protected file, sending output to `/dev/null`
-  or `2>&1`, and here-document text are not writes, so
+  destination). A `find` that deletes or changes what it finds is judged
+  by the names it looks for as well, and `git checkout` or `git restore`
+  of another commit by whether the folder it is given holds a protected
+  path. Reading a protected file, sending output to `/dev/null` or
+  `2>&1`, and here-document text are not writes, so
   `cat DESCRIPTION > notes.txt` is allowed. After `cd` into a protected
   path every relative write counts, `sh -c` and `eval` are read inside,
   and a write whose target is left to a variable the command does not

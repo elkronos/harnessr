@@ -547,6 +547,7 @@ rpt
 #>  large  0    1.000                
 #> 
 #> Variance on the probability scale: within-item runs 0.094, between items 0.003, within share 0.972.
+#> Note: pass^k of large (k = 1, 3, 5) is 0, 1 or the same in every cluster, where the bootstrap interval has no width; its interval is Korn and Graubard's, one-sided from 0 or 1 at those bounds. 
 #> Note: More than 5% of the cost of small, large rests on estimated token counts; read its cost as approximate. 
 #> Note: Run-to-run variance is 97% of the total, above 10%: use runs = 10. 
 #> Note: Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough. 
@@ -909,10 +910,10 @@ plan <- hr_reference(ids, labels = rep("yes", n), cluster = docs, split = "test"
 design <- hr_mdd(n, n_clusters = 50, icc = 0.1, p_disc = 0.15)
 reg <- hr_register_contrasts(plan, hr_contrast("small", "large", margin = 0.10), design)
 reg
-#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-30T08:40:00.940Z
+#> <hr_contrast_registration> 1 contrast(s), 1 confirmatory; registered 2026-12-31T02:57:50.712Z
 #>  contrast       label        margin mdd cost_test
 #>  small vs large confirmatory 10.0   7.8 yes      
-#>   Margins and MDD in points; reference d453122a93af; hash 9781d06bd9d3
+#>   Margins and MDD in points; reference d453122a93af; hash 449f37487163
 ```
 
 Here the stand-in model finds each item easier or harder by document and

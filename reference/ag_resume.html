@@ -14,9 +14,14 @@ event). A run that ended
 &quot;stopped&quot; or &quot;error&quot;, or that was killed while running, can resume;
 one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: stop_reason &quot;task_invalid&quot; (the
-baseline found the hidden tests already pass) or &quot;secret_in_output&quot;.
+baseline found the hidden tests already pass) or &quot;secret_in_output&quot;. A run
+that failed before its first step (error_kind &quot;sandbox&quot;, &quot;prepare&quot;,
+&quot;instructions&quot; or &quot;baseline&quot;, with no steps) asked no model and has
+nothing to go on with: start a new one.
 Those are refused with an error of class ag_not_resumable. The
-configuration must be the one the run started with: its hash is checked."><meta property="og:description" content="ag_resume() starts a run again from its last checkpoint: a new sandbox
+configuration must be the one the run started with: its hash is checked,
+and so are the texts of its prompt set and the tools of tools.extra
+(class ag_config_mismatch)."><meta property="og:description" content="ag_resume() starts a run again from its last checkpoint: a new sandbox
 at the commit the run started from (the base_commit of run.json, not
 where the task's ref points now) with the checkpoint's patch applied,
 the model's notes (scratch.file) and the tool output kept under
@@ -31,9 +36,14 @@ event). A run that ended
 &quot;stopped&quot; or &quot;error&quot;, or that was killed while running, can resume;
 one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: stop_reason &quot;task_invalid&quot; (the
-baseline found the hidden tests already pass) or &quot;secret_in_output&quot;.
+baseline found the hidden tests already pass) or &quot;secret_in_output&quot;. A run
+that failed before its first step (error_kind &quot;sandbox&quot;, &quot;prepare&quot;,
+&quot;instructions&quot; or &quot;baseline&quot;, with no steps) asked no model and has
+nothing to go on with: start a new one.
 Those are refused with an error of class ag_not_resumable. The
-configuration must be the one the run started with: its hash is checked."></head><body>
+configuration must be the one the run started with: its hash is checked,
+and so are the texts of its prompt set and the tools of tools.extra
+(class ag_config_mismatch)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -121,9 +131,14 @@ event). A run that ended
 <code>"stopped"</code> or <code>"error"</code>, or that was killed while running, can resume;
 one that ended in another state and has its result is done, and so is one whose error is the
 harness's own verdict on the run: <code>stop_reason</code> <code>"task_invalid"</code> (the
-baseline found the hidden tests already pass) or <code>"secret_in_output"</code>.
+baseline found the hidden tests already pass) or <code>"secret_in_output"</code>. A run
+that failed before its first step (<code>error_kind</code> <code>"sandbox"</code>, <code>"prepare"</code>,
+<code>"instructions"</code> or <code>"baseline"</code>, with no steps) asked no model and has
+nothing to go on with: start a new one.
 Those are refused with an error of class <code>ag_not_resumable</code>. The
-configuration must be the one the run started with: its hash is checked.</p>
+configuration must be the one the run started with: its hash is checked,
+and so are the texts of its prompt set and the tools of <code>tools.extra</code>
+(class <code>ag_config_mismatch</code>).</p>
     </div>
 
     <div class="section level2">
@@ -191,10 +206,22 @@ every resume.</p></dd>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Each reply is saved with its cost before its tools or the tests run, so a
+    <p>A run that is still going cannot be resumed, nor can one that another
+process is resuming: two would each spend what is left of its caps. While a
+process works on a run, the run folder holds a folder <code>.running</code>, which
+names it. A resume finds out whether that process is alive and is refused
+with an error of class <code>ag_run_busy</code> if it is, or if that cannot be told,
+as when it ran on another machine. If you know that it is dead, delete
+<code>.running</code> and resume.</p>
+<p>Each reply is saved with its cost before its tools or the tests run, so a
 run killed there keeps the reply it paid for, and its caps count it. A
 request the run was waiting on when it was killed is not counted: there
-was no reply to say what it cost, and the provider may charge for it.</p>
+was no reply to say what it cost, and the provider may charge for it.
+When <code>checkpoint.rds</code> could not be written or replaced (another program held
+it open, say), the run ends <code>"error"</code>, the newest state is in
+<code>.checkpoint.rds</code> in the same folder, and the resume starts from there.
+Where only an older one can be read, the caps still count what
+<code>result.json</code> and <code>spent_usd.txt</code> say was used.</p>
 <p>A run killed after it ended and before its result was written (while a
 verifier of <code>verifier.extra</code> gave its opinion, say) is finished from its
 checkpoint: the actor is asked nothing, the tests do not run again, and the

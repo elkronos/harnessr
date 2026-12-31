@@ -87,9 +87,10 @@ hr_context_replay(
   request recorded with no label, or an empty one, is matched as the
   empty string. With `NULL`, the agent loop's own requests (labels
   starting `"agent.step."`) when the trace has any, otherwise every
-  request except the summary ones: those labelled `"context.summary"`
-  and those whose label ends `".summarise"`. A request that is history
-  under such a label is replayed only when `labels` names it.
+  request except the summary and ledger ones: those labelled
+  `"context.summary"` and those whose label ends `".summarise"` or
+  `".ledger_propose"`. A request that is history under such a label is
+  replayed only when `labels` names it.
 
 - ...:
 
@@ -140,18 +141,23 @@ Only the run's own requests are history. A trace also holds the requests
 a run made on the side: a strategy that writes summaries records each
 request for one under the label `"context.summary"`, a conversation from
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
-records its summariser's under `"<label>.summarise"`, and such a prompt
-(an instruction and the transcript being folded) was never part of what
-the agent saw. `labels` chooses the requests the history is rebuilt
-from; by default those are the agent loop's (`"agent.step.<n>"`) when
-the trace has any, and otherwise every request but the summary ones. The
+records its summariser's under `"<label>.summarise"` and those of
+[`hr_ledger_propose()`](https://elkronos.github.io/harnessr/reference/hr_ledger_propose.md)
+under `"<label>.ledger_propose"`, and such a prompt (an instruction and
+the transcript being folded) was never part of what the agent saw.
+`labels` chooses the requests the history is rebuilt from; by default
+those are the agent loop's (`"agent.step.<n>"`) when the trace has any,
+and otherwise every request but the summary and ledger ones. The
 requests left out are counted in the result's `skipped`. A trace whose
 requests are all left out is refused.
 
 The run's own compaction is undone first: a stubbed tool result is
 restored from the earlier prompt that held it, and the restatements,
-summaries and snapshots a strategy wrote are left out. A message the
-run's own strategy dropped before any request sent it cannot be
+summaries and snapshots a strategy wrote are left out. So are the stubs,
+summaries, restart messages and ledger blocks a conversation wrote into
+the requests after its first. A summary in the first request replayed is
+kept, since nothing recorded says it is not the run's task. A message
+the run's own strategy dropped before any request sent it cannot be
 restored, so a trace from a run that compacted is rebuilt from what its
 prompts held.
 

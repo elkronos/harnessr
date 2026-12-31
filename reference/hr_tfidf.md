@@ -36,8 +36,12 @@ attached as the named vector `attr(, "idf")`.
 ## Details
 
 - Tokens are runs of letters and digits after lower-casing (`"COVID-19"`
-  gives `"covid"` and `"19"`). There is no stemming and no stop word
-  list.
+  gives `"covid"` and `"19"`), with the accents and vowel signs of a
+  letter kept in its word. A Latin, Greek or Cyrillic letter with
+  accents gives the same term whether the text stores it as one
+  character or as several, in any order that Unicode counts as the same.
+  Other scripts are read as they are stored. There is no stemming and no
+  stop word list.
 
 - A term is kept when it appears in at least `min_df` texts. If more
   than `max_features` terms pass, the most frequent across all texts are

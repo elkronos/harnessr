@@ -33,7 +33,8 @@ gr_gaps(
   [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
   result the claims came from. Only its `$fields` is used, and only to
   learn which categories were *declared*; without it a category nobody
-  studied is indistinguishable from one nobody thought of.
+  studied is indistinguishable from one nobody thought of. A cell counts
+  as a declared category whatever its case and the space around it.
 
 - max_cells:
 
@@ -43,7 +44,9 @@ gr_gaps(
 - min_reported:
 
   A field missing for more than this fraction of studies is reported as
-  not reported.
+  not reported. A cell that says so in words ("not stated", "N/A")
+  counts as missing, unless the schema declares that category: the one
+  in `extraction`, or the one the claims were drawn with.
 
 - bib:
 

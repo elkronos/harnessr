@@ -109,7 +109,11 @@ weights are attached as the named vector <code>attr(, "idf")</code>.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
 
 <ul><li><p>Tokens are runs of letters and digits after lower-casing (<code>"COVID-19"</code>
-gives <code>"covid"</code> and <code>"19"</code>). There is no stemming and no stop word list.</p></li>
+gives <code>"covid"</code> and <code>"19"</code>), with the accents and vowel signs of a letter
+kept in its word. A Latin, Greek or Cyrillic letter with accents gives the
+same term whether the text stores it as one character or as several, in
+any order that Unicode counts as the same. Other scripts are read as they
+are stored. There is no stemming and no stop word list.</p></li>
 <li><p>A term is kept when it appears in at least <code>min_df</code> texts. If more than
 <code>max_features</code> terms pass, the most frequent across all texts are kept.</p></li>
 <li><p>The weight of term j in text i is tf(i, j) * idf(j), where tf is the raw

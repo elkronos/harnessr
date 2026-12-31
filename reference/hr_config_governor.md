@@ -8,7 +8,9 @@ The five budget caps of a run configuration as an
 (the per-reply token ceiling, the allowed models, the reserves) come
 from
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-as they would for any governor.
+as they would for any governor. When a run is given only a part of its
+caps, such as a part of a swarm or what an arm has left, it holds back
+no more than that part can cover.
 
 ## Usage
 

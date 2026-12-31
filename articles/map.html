@@ -276,7 +276,7 @@ each guide covers.</p>
 <tr>
 <td><code>...</code></td>
 <td></td>
-<td>Extra top-level body fields.</td>
+<td>Extra top-level body fields, each given once.</td>
 </tr>
 <tr>
 <td><code>effort</code></td>
@@ -355,7 +355,7 @@ each guide covers.</p>
 <tr>
 <td><code>extra_body</code></td>
 <td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td>Named list merged into every request body.</td>
+<td>Named list merged into every request body: an object is merged field by field, the entries of an array (such as tools) are added after those the request already has, and any other value replaces the one there.</td>
 </tr>
 <tr>
 <td><code>headers</code></td>
@@ -500,7 +500,7 @@ each guide covers.</p>
 <tr>
 <td><code>continue_cut</code></td>
 <td><code>FALSE</code></td>
-<td>Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined. FALSE by default: the loop stops with "cut_off".</td>
+<td>Whether to ask once for the rest of a reply that was cut off at the output cap, and return the two joined.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_governor" aria-label="hr_governor()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -1021,7 +1021,7 @@ each guide covers.</p>
 <tr>
 <td><code>meta</code></td>
 <td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td>Named list of run-level metadata.</td>
+<td>Named list of run-level metadata, each name given once.</td>
 </tr>
 <tr>
 <td><code>system</code></td>
@@ -1057,7 +1057,7 @@ each guide covers.</p>
 </table></article><article class="map-panel" id="fn-hr_trace_save" aria-label="hr_trace_save()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_trace_save()</code></h3>
 <p class="map-title">Save a trace to a file</p>
-<p>Writes the trace as JSON, in the form as_json() produces, plus two top-level fields as_json() leaves out. utc_offset is the recording session's offset from UTC in seconds, which places a local step's at time when the file is read back in another time zone (see hr_trace_read()). effort_state, written only when an hr_effort_escalate() policy sent a request on the trace, is the policy's state at the end of the run, from which hr_effort_log() lists the raises of a trace read back.</p>
+<p>Writes the trace as JSON, in the form as_json() produces, plus three top-level fields as_json() leaves out. utc_offset is the recording session's offset from UTC in seconds, which places a local step's at time when the file is read back in another time zone (see hr_trace_read()). effort_state, written only when an hr_effort_escalate() policy sent a request on the trace, is the policy's state at the end of the run, from which hr_effort_log() lists the raises of a trace read back. effort_folded, written only when there are any, holds the raises of the traces folded into this one.</p>
 <p class="map-links"><a href="../reference/hr_trace_save.html">Help page</a> <a href="sharing.html#trace-files">“Trace files” in Saving and sharing runs</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -1461,7 +1461,7 @@ each guide covers.</p>
 <tr>
 <td><code>...</code></td>
 <td></td>
-<td>Settings by name, such as budget.max_usd = 1.</td>
+<td>Settings by name, such as budget.max_usd = 1. A setting given twice is an error, here and in overlay.</td>
 </tr>
 <tr>
 <td><code>overlay</code></td>
@@ -1579,7 +1579,7 @@ each guide covers.</p>
 <tr>
 <td><code>seed</code></td>
 <td><code>1</code></td>
-<td>The seed of the arms' private random stream.</td>
+<td>The seed of the arms' private random stream, one number in the range set.seed() takes: at most .Machine$integer.max either side of 0.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_report" aria-label="hr_report()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -1677,7 +1677,7 @@ each guide covers.</p>
 <tr>
 <td><code>arms</code></td>
 <td></td>
-<td>A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash()), an hr_arm() (by its own hash) or any other value (hashed with its content).</td>
+<td>A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash(), and with the code of any tool its tools.extra names and the texts of a prompt set of your own), an hr_arm() (by its own hash) or any other value (hashed with its content).</td>
 </tr>
 <tr>
 <td><code>tasks</code></td>
@@ -1707,7 +1707,7 @@ each guide covers.</p>
 <tr>
 <td><code>run_usd</code></td>
 <td><code>NULL</code></td>
-<td>The most one run may cost in US dollars, or NULL. It may change on a restart, for the runs made from then on: earlier runs of unknown cost keep the figure they were made under; see above.</td>
+<td>The most one run may cost in US dollars, or NULL.</td>
 </tr>
 <tr>
 <td><code>workers</code></td>
@@ -1801,7 +1801,7 @@ each guide covers.</p>
 <tr>
 <td><code>schema</code></td>
 <td><code>NULL</code></td>
-<td>NULL, or a reply schema with a string verdict property.</td>
+<td>NULL, or a reply schema with a string verdict property. For "grade" a verdict with no enum needs positive.</td>
 </tr>
 <tr>
 <td><code>trace</code></td>
@@ -1822,6 +1822,11 @@ each guide covers.</p>
 <td><code>effort</code></td>
 <td><code>NULL</code></td>
 <td>Reasoning effort for the judge's requests, as in hr_call(); NULL (the default) sends none. One given is part of config_hash.</td>
+</tr>
+<tr>
+<td><code>positive</code></td>
+<td><code>NULL</code></td>
+<td>For "grade", the grade that counts as positive, as in hr_judge_config(): the first allowed grade by default. It is part of config_hash and changes no request or verdict.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-hr_gate" aria-label="hr_gate()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -2297,12 +2302,12 @@ each guide covers.</p>
 <tr>
 <td><code>dates</code></td>
 <td><code>NULL</code></td>
-<td>When each search was run, as YYYY-MM-DD. One value, or one per database. A database returns different records over time, so a review reports the date.</td>
+<td>When each search was run, as YYYY-MM-DD. One value, or one per database: in order, or named by database, in any order. A database returns different records over time, so a review reports the date.</td>
 </tr>
 <tr>
 <td><code>limits</code></td>
 <td><code>NULL</code></td>
-<td>Limits applied: language, publication years, study design filters. Free text; a review states them whatever they were.</td>
+<td>Limits applied: language, publication years, study design filters. Free text; a review states them whatever they were. A named value is kept as "name: value".</td>
 </tr>
 <tr>
 <td><code>registration</code></td>
@@ -2312,7 +2317,7 @@ each guide covers.</p>
 <tr>
 <td><code>other</code></td>
 <td><code>NULL</code></td>
-<td>Any further sources: reference lists checked, experts contacted, registers, preprint servers, hand-searched journals.</td>
+<td>Any further sources: reference lists checked, experts contacted, registers, preprint servers, hand-searched journals. Names are kept as in limits.</td>
 </tr>
 <tr>
 <td><code>notes</code></td>
@@ -2624,7 +2629,7 @@ each guide covers.</p>
 <tr>
 <td><code>include_unclear</code></td>
 <td><code>FALSE</code></td>
-<td>Write from rows whose extraction was incomplete. Off by default: a row with nothing in it adds nothing to the write-up, and the count of skipped rows is reported either way.</td>
+<td>Write also from rows with nothing extracted, and from rows whose extraction was incomplete (status "incomplete": some of the requests failed, and the values are from the rest of the document).</td>
 </tr>
 <tr>
 <td><code>cite_style</code></td>
@@ -2916,7 +2921,7 @@ each guide covers.</p>
 <tr>
 <td><code>allow_uncapped</code></td>
 <td><code>FALSE</code></td>
-<td>Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold.</td>
+<td>Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold: the run's own, the one that writes its summaries (model.summarizer) or the reviewer's of approve_rules.</td>
 </tr>
 <tr>
 <td><code>...</code></td>
@@ -3038,7 +3043,7 @@ each guide covers.</p>
 <tr>
 <td><code>client</code></td>
 <td></td>
-<td>The client every run uses, or a function of the task that returns one. In a worker such a function does not see the variables of your workspace: pass values in through a function that makes it.</td>
+<td>The client every run uses, or a function of the task that returns one.</td>
 </tr>
 <tr>
 <td><code>config</code></td>
@@ -3132,7 +3137,7 @@ each guide covers.</p>
 <tr>
 <td><code>max_notes</code></td>
 <td><code>NULL</code></td>
-<td>The most accepted notes to keep, or NULL for what the folder has, 100 at first.</td>
+<td>The most accepted notes to keep, or NULL for what the folder has, 100 at first. A lower number takes effect at once: the oldest notes the rule accepted are deleted until the rest fit.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_policy" aria-label="ag_policy()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -3151,7 +3156,7 @@ each guide covers.</p>
 <tr>
 <td><code>protected</code></td>
 <td><code>ag_protected_default()</code></td>
-<td>Paths a run may not change. A path ending in / covers everything under it.</td>
+<td>Paths a run may not change. A path ending in / covers everything under it. A leading ./ counts for nothing, and a backslash is read as a slash.</td>
 </tr>
 <tr>
 <td><code>network</code></td>

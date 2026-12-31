@@ -100,7 +100,10 @@ A run the judge left unresolved is wrong with outcome
 rising on the items the judge could not settle. Outputs that report
 their own failure, or have no text, are sorted as
 [`hr_scorer_exact()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
-sorts them, with no judge call.
+sorts them, with no judge call. With `hr_options(secret_guard = TRUE)`,
+a judge request that carries a credential is not sent: its run is
+`"judge_failed"` as well, and the scorer warns once (class
+`hr_judge_secret_outbound`), naming the variable and never its value.
 
 The judge's requests are recorded in the scorer's own trace (`$trace`),
 held to `governor`, and never in the runs' traces, so a benchmark's cost
@@ -248,7 +251,7 @@ hr_judge_validation_save(v, path)
 shared <- hr_judge_validation_read(path)
 try(hr_scorer_judge(cfg, shared, grader))
 #> Error in hr_scorer_judge(cfg, shared, grader) : 
-#>   This validation record was read from a file (record_sha256 ac0270ea63d2). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
+#>   This validation record was read from a file (record_sha256 3f46e835f057). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
 trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 trusted$trace$meta$validation$trusted
 #> [1] TRUE

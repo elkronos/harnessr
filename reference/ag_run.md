@@ -83,12 +83,13 @@ ag_run(
 
   Whether a run with a real model may run with its dollar cap switched
   off (`budget.max_usd = Inf`), or on a model with no registered price,
-  whose cost the dollar cap cannot hold. `FALSE`, the default, refuses
-  such a run with an error of class `ag_unsafe`. Only a person passing
-  `TRUE` here allows it: no profile, overlay or setting can. The run
-  records it in run.json (`uncapped`, and `usd_cap_unenforced` for a
-  model with no price), and the report and decision log list the cap as
-  switched off.
+  whose cost the dollar cap cannot hold: the run's own, the one that
+  writes its summaries (`model.summarizer`) or the reviewer's of
+  `approve_rules`. `FALSE`, the default, refuses such a run with an
+  error of class `ag_unsafe`. Only a person passing `TRUE` here allows
+  it: no profile, overlay or setting can. The run records it in run.json
+  (`uncapped`, and `usd_cap_unenforced` for a model with no price), and
+  the report and decision log list the cap as switched off.
 
 - ...:
 
@@ -206,7 +207,7 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 
 - `final_text`:
 
-  The model's last reply.
+  The model's last reply, whole when it was cut off and continued.
 
 - `run_dir`:
 
@@ -363,6 +364,11 @@ run that passed or was submitted, and otherwise one of:
   The tests passed, and the verifier that `verifier.kind` names turned
   the change down.
 
+- `"ignored_files"`:
+
+  The tests passed with a new file that a `.gitignore` keeps out of the
+  patch, and `safety.ignored_files` is `"fail"`.
+
 - `"denied"`:
 
   Too many tool calls were denied by the policy.
@@ -494,7 +500,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpNIPMHb/run-1c0bb120af9
+#>   folder: /tmp/RtmpLUSKmn/run-1aec3241a68d
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

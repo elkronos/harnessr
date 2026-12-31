@@ -164,8 +164,9 @@ trace recorded; <code>"."</code> replays every request that has a label, since a
 request recorded with no label, or an empty one, is matched as the
 empty string. With <code>NULL</code>, the agent loop's own requests (labels
 starting <code>"agent.step."</code>) when the trace has any, otherwise every
-request except the summary ones: those labelled <code>"context.summary"</code>
-and those whose label ends <code>".summarise"</code>. A request that is history
+request except the summary and ledger ones: those labelled
+<code>"context.summary"</code> and those whose label ends <code>".summarise"</code> or
+<code>".ledger_propose"</code>. A request that is history
 under such a label is replayed only when <code>labels</code> names it.</p></dd>
 
 
@@ -212,16 +213,20 @@ the replayed requests.</p>
     <p>Only the run's own requests are history. A trace also holds the requests
 a run made on the side: a strategy that writes summaries records each
 request for one under the label <code>"context.summary"</code>, a conversation from
-<code><a href="hr_conversation.html">hr_conversation()</a></code> records its summariser's under <code>"&lt;label&gt;.summarise"</code>,
-and such a prompt (an instruction and the transcript being folded) was
-never part of what the agent saw. <code>labels</code> chooses the requests the
-history is rebuilt from; by default those are the agent loop's
+<code><a href="hr_conversation.html">hr_conversation()</a></code> records its summariser's under <code>"&lt;label&gt;.summarise"</code>
+and those of <code><a href="hr_ledger_propose.html">hr_ledger_propose()</a></code> under <code>"&lt;label&gt;.ledger_propose"</code>, and
+such a prompt (an instruction and the transcript being folded) was never
+part of what the agent saw. <code>labels</code> chooses the requests the history is
+rebuilt from; by default those are the agent loop's
 (<code>"agent.step.&lt;n&gt;"</code>) when the trace has any, and otherwise every request
-but the summary ones. The requests left out are counted in the result's
+but the summary and ledger ones. The requests left out are counted in the result's
 <code>skipped</code>. A trace whose requests are all left out is refused.</p>
 <p>The run's own compaction is undone first: a stubbed tool result is
 restored from the earlier prompt that held it, and the restatements,
-summaries and snapshots a strategy wrote are left out. A message the
+summaries and snapshots a strategy wrote are left out. So are the stubs,
+summaries, restart messages and ledger blocks a conversation wrote into the
+requests after its first. A summary in the first request replayed is kept,
+since nothing recorded says it is not the run's task. A message the
 run's own strategy dropped before any request sent it cannot be restored,
 so a trace from a run that compacted is rebuilt from what its prompts
 held.</p>

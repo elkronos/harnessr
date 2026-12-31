@@ -65,11 +65,11 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough",
 ans
 #> <gr_answer> reader=map_reduce
 #>   Q: What was revenue?
-#>   11 model call(s), 2444 in / 143 out tokens, 0 error(s), $0.0060 across priced-mock, prices as of 2026-12
+#>   11 model call(s), 2466 in / 143 out tokens, 0 error(s), $0.0061 across priced-mock, prices as of 2026-12
 #>   ---
 #> Revenue was 45.2 million dollars. 
 #>   ---
-#>   Evidence: chunk 1, chunk 2, chunk 3 ("Operations"), chunk 4, chunk 5, chunk 6, and 4 more
+#>   Evidence: chunk 1, chunk 2, chunk 3, chunk 4, chunk 5, chunk 6, and 4 more
 ```
 
 Check `ans$partial` first. `TRUE` means something degraded, and
@@ -89,22 +89,22 @@ per request with its stage, tokens, cost, time, prompt and reply:
 
 hr_trace_summary(ans$trace)[, c("calls", "cached", "tokens_in", "tokens_out", "errors")]
 #>   calls cached tokens_in tokens_out errors
-#> 1    11      0      2444        143      0
+#> 1    11      0      2466        143      0
 hr_trace_cost(ans$trace)[, c("model", "calls", "paid_calls", "usd", "priced", "as_of")]
 #>         model calls paid_calls      usd priced   as_of
-#> 1 priced-mock    11         11 0.006032   TRUE 2026-12
+#> 1 priced-mock    11         11 0.006076   TRUE 2026-12
 as.data.frame(ans$trace)[, c("step", "stage", "tokens_in", "tokens_out", "usd")]
 #>    step      stage tokens_in tokens_out      usd
 #> 1     4 map.answer       204         13 0.000512
-#> 2     5 map.answer       210         13 0.000524
-#> 3     6 map.answer       227         13 0.000558
-#> 4     7 map.answer       179         13 0.000462
+#> 2     5 map.answer       212         13 0.000528
+#> 3     6 map.answer       211         13 0.000526
+#> 4     7 map.answer       211         13 0.000526
 #> 5     8 map.answer       221         13 0.000546
-#> 6     9 map.answer       221         13 0.000546
+#> 6     9 map.answer       222         13 0.000548
 #> 7    10 map.answer       228         13 0.000560
 #> 8    11 map.answer       226         13 0.000556
-#> 9    12 map.answer       205         13 0.000514
-#> 10   13 map.answer       227         13 0.000558
+#> 9    12 map.answer       206         13 0.000516
+#> 10   13 map.answer       229         13 0.000562
 #> 11   14     reduce       296         13 0.000696
 ```
 
@@ -182,7 +182,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-30T08:44:22.000Z"
+#>  $ started_utc: chr "2026-12-31T03:00:42.054Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -269,10 +269,10 @@ out the values of `api_headers`, since they can hold credentials.
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261230084422.584_57711b>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261231030042.393_b4f60a>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-30T08:44:22.584Z
+#>   started: 2026-12-31T03:00:42.393Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```

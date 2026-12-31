@@ -84,13 +84,14 @@ gr_ingest_spec(
 
   :   For the `headers_footers` cleaner (in the `scan` preset): the
       longest line, in characters, that can be taken for a running head
-      or foot. Untested.
+      or foot. A value that cannot be read warns and uses 80. Untested.
 
   `header_min_repeats` (3)
 
   :   For `headers_footers`: how many times a line must recur to be
-      taken for one. Values below 3 are read as 3, and a text of fewer
-      than 8 lines is left alone. Untested.
+      taken for one. Values below 3 are read as 3, one that cannot be
+      read warns and uses 3, and a text of fewer than 8 lines is left
+      alone. Untested.
 
   The built-in extractors also use this list.
 

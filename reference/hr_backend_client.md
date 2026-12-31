@@ -107,9 +107,11 @@ is this function with an `ellmer` chat object plugged in.
 A handler that raises is caught and reported as a failed
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md),
 the same as an HTTP error, so one bad chunk does not abort a run. A
-handler that returns `""` is treated as an empty completion, which this
-package reports as `ok = FALSE` rather than passing `""` downstream as
-evidence.
+handler that returns `""`, or a successful
+[gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)
+with no text and no tool calls, is treated as an empty completion, which
+this package reports as `ok = FALSE` rather than passing `""` downstream
+as evidence.
 
 ## See also
 

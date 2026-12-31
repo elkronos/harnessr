@@ -132,7 +132,8 @@ the arguments of <code><a href="hr_experiment.html">hr_experiment()</a></code>, 
 
 <dt id="arg-settings">settings<a class="anchor" aria-label="anchor" href="#arg-settings"></a></dt>
 <dd><p>A named list of the settings the arms may differ in, with
-their allowed values: the model picks from these and nothing else.</p></dd>
+their allowed values, each setting once: the model picks from these and
+nothing else.</p></dd>
 
 
 <dt id="arg-p-disc">p_disc<a class="anchor" aria-label="anchor" href="#arg-p-disc"></a></dt>
@@ -181,12 +182,16 @@ own rule, or <code>"formula"</code> for the closed form of <code><a href="hr_mdd
 <dt id="arg-base">base<a class="anchor" aria-label="anchor" href="#arg-base"></a></dt>
 <dd><p>An <code><a href="hr_config.html">hr_config()</a></code> both arms start from, or <code>NULL</code> (the
 default). With one, every name in <code>settings</code> must be a setting of
-<code><a href="hr_config.html">hr_config()</a></code> and a runnable design carries <code>spec</code>, ready to run.</p></dd>
+<code><a href="hr_config.html">hr_config()</a></code>, every value listed one it accepts, and a runnable design
+carries <code>spec</code>, ready to run.</p></dd>
 
 
 <dt id="arg-search-tasks-signoff-rule">search_tasks, signoff_rule<a class="anchor" aria-label="anchor" href="#arg-search-tasks-signoff-rule"></a></dt>
 <dd><p>Passed to <code><a href="hr_propose.html">hr_propose()</a></code> for <code>spec</code>. A
-rule's <code>min_conf</code> and <code>min_clusters</code> also set the least size of the study.</p></dd>
+rule's <code>min_conf</code> and <code>min_clusters</code> also set the least size of the study.
+With a rule, <code>search_tasks</code> may not be empty and <code>settings</code> may list only
+what a profile may hold (see <code><a href="hr_register_profile.html">hr_register_profile()</a></code>). Both are checked
+before the model is asked.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -212,8 +217,9 @@ your tasks, runner and folder:
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The design is <code>runnable</code> only when the tasks it needs are available, its
 cost fits <code>max_usd</code> and its two arms have names that differ, as
-<code><a href="hr_experiment.html">hr_experiment()</a></code> needs. A model's margin outside (0, 1) is replaced by
-<code>margin</code>.</p>
+<code><a href="hr_experiment.html">hr_experiment()</a></code> needs. With <code>base</code> it must also state a hypothesis, and
+with a <code>signoff_rule</code> its margin may not be wider than the rule's
+<code>max_margin</code>. A model's margin outside (0, 1) is replaced by <code>margin</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="how-the-study-is-sized">How the study is sized<a class="anchor" aria-label="anchor" href="#how-the-study-is-sized"></a></h2>
