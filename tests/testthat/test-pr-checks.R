@@ -367,7 +367,7 @@ test_that("a branch that changes every rule test has them all run", {
   bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, function(x) try(FUN(x), silent = TRUE))
   withr::local_envvar(HARNESSR_R_NEWEST = "", HARNESSR_R_OLDEST = "", HARNESSR_TRIAL = "")
   bp$cran_files <- function() "tests/testthat/test-cran.R"
-  bp$run_one <- function(path, condition, bare, libs) {
+  bp$run_one <- function(path, condition, ...) {
     jobs <<- c(jobs, paste(condition, path))
     list(bad = FALSE, out = "ok")
   }
@@ -380,9 +380,25 @@ test_that("a branch that changes every rule test has them all run", {
   }
   four <- function(files) as.vector(outer(bp$conditions, files, paste))
   expect_setequal(run(bp$rule_tests), four(bp$rule_tests))
-  expect_setequal(run(c(others, bp$rule_tests[-1L])),
-                  c(four(c(others, bp$rule_tests[-1L])), paste("plain", bp$rule_tests[1L])))
-  expect_setequal(run(character(0)), paste("plain", bp$rule_tests))
+  expect_setequal(run(c(others, bp$rule_tests[-1L])), four(c(others, bp$rule_tests[-1L])))
+  expect_null(run(character(0)))
+  # A change to the package can break a test nobody touched: each other file runs once.
+  # The rule tests are not among them, as check_own_tests() has run those first.
+  untouched <- "tests/testthat/test-untouched.R"
+  changed <- function(code) {
+    jobs <<- NULL
+    bp$git <- function(...) {
+      if ("ls-files" %in% c(...)) return(c(others, untouched, bp$rule_tests))
+      if ("R" %in% c(...)) code else if ("diff" %in% c(...)) others
+    }
+    capture.output(bp$check_changed_tests("main", "HEAD"))
+    jobs
+  }
+  expect_setequal(changed("R/x.R"), c(four(others), paste("plain", untouched)))
+  expect_setequal(changed(character(0)), four(others))
+  jobs <- NULL
+  capture.output(bp$check_own_tests())
+  expect_true(all(paste("plain", bp$rule_tests) %in% jobs))
   # A file CRAN runs is run as CRAN does as well, and all with the newest R named.
   mine <- "tests/testthat/test-cran.R"
   expect_true(paste("cran", mine) %in% run(mine))
@@ -410,7 +426,7 @@ test_that("a branch that changes every rule test has them all run", {
   expect_true(paste("plain", mine) %in% run(mine))
   bp$on_trial <- real
   # A run that ends without a result has failed, and is named.
-  bp$run_one <- function(path, condition, bare, libs) {
+  bp$run_one <- function(path, condition, ...) {
     if (condition == "oldest") return("broken")
     list(bad = FALSE, out = "ok")
   }

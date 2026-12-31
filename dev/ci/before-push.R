@@ -596,16 +596,23 @@ passed_key <- function(path, condition, tree) {
 }
 
 # The tests of these scripts, before anything that depends on them.
+# The tests of these checks, and those of the repository's rules, which read the
+# whole package: any change can break one. They take seconds, so they come first.
 check_own_tests <- function() {
-  got <- run_one("tests/testthat/test-pr-checks.R", "plain")
-  cat(got$out, sep = "\n")
-  got$bad
+  got <- lapply(c("tests/testthat/test-pr-checks.R", rule_tests), run_one, "plain")
+  for (g in got) cat(g$out, sep = "\n")
+  any(vapply(got, function(g) g$bad, NA))
 }
+
+test_files <- function() grep("/test-[^/]*[.]R$", git("ls-files", "tests/testthat"), value = TRUE)
 
 check_changed_tests <- function(base, head) {
   files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
   files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
-  rest <- setdiff(rule_tests, files)
+  # A change to the package can break a test nobody touched, so the other files
+  # run too, once each. The rule tests have run by now.
+  code <- git("diff", "--name-only", paste0(base, "...", head), "--", "R", "inst", "DESCRIPTION", "NAMESPACE")
+  rest <- if (length(code)) setdiff(test_files(), c(files, rule_tests)) else character(0)
   # Every file runs on the newest R in the odd folder. A run on this R in that
   # folder would show no more. `bare` stays: that R has packages GitHub has not.
   own <- if (nzchar(Sys.getenv(other_r[["newest"]]))) setdiff(conditions, "awkward") else conditions
@@ -624,7 +631,7 @@ check_changed_tests <- function(base, head) {
   }
   # What the trial on GitHub runs is not run here. check_trial() stops the push
   # until it has succeeded there.
-  ran <- on_trial(files)
+  ran <- on_trial(c(files, rest))
   twice <- jobs$path %in% ran & jobs$condition %in% trial_covers |
     jobs$condition == "plain" & jobs$path %in% Filter(function(path) !needs_more(path), setdiff(ran, rule_tests))
   if (any(twice)) cat(sum(twice), "test runs are left to the trial on GitHub.\n")

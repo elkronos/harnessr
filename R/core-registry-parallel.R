@@ -665,7 +665,7 @@ worker_item <- function(fn, ctx, state) {
           part <- paste0(file, ".part")
           saveRDS(sent, part, compress = FALSE)
           file.rename(part, file)
-        } else unlink(file)
+        } else unlink(file, expand = FALSE)
       }), error = function(e) NULL)
       sub$in_flight <- keep
       sub$open_traces <- open_traces
