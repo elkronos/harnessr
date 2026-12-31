@@ -146,6 +146,16 @@ hash_same <- function(a, b) {
   identical(a, b) || (is_nonblank(a) && is_nonblank(b) && (b %in% hash_earlier(a) || a %in% hash_earlier(b)))
 }
 
+#' Give back to hash_earlier() what a saved object carries of it: `was` is what
+#' .hash_state$was had for `h` when the object was made. A session that only
+#' reads the object back has not hashed the value itself.
+#' @noRd
+hash_recall <- function(h, was) {
+  if (is_nonblank(h) && is.character(was) && length(was) == 2L && !anyNA(was) &&
+      is.null(.hash_state$was[[h]])) assign(h, was, envir = .hash_state$was)
+  invisible(h)
+}
+
 #' The hash `h`, or the one an earlier version gave the same value when only
 #' that one is in use, as `used()` says of each.
 #' @noRd

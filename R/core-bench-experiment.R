@@ -1378,7 +1378,7 @@ exp_arm_hash <- function(arm) {
     hash <- hr_config_hash(arm)
     return(if (is.null(code)) hash else hr_hash(list(config = hash, code = code)))
   }
-  if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm[["hash"]])
+  if (inherits(arm, "hr_arm") && is_nonblank(arm[["hash"]])) return(arm_hash_carried(arm))
   hr_hash(exp_arm_value(arm))
 }
 
@@ -1747,7 +1747,9 @@ exp_task_hash <- function(task) {
 #' tasks are checked from this call on. A hash an earlier version made for the
 #' same arm or task is accepted, and stays. A new arm that repeats one with such
 #' a hash is recorded under it too, so that the two still read as one
-#' configuration.
+#' configuration. When the arm it repeats is not in this call, nothing says that
+#' it does: the hashes an earlier version gave it go in `arm_hashes_before`, for
+#' a report that is told which arm is the rerun.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          setup = NULL, changed = "error", contrasts = NULL, done) {
@@ -1793,9 +1795,12 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   mf <- list(created = old[["created"]] %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
              arms = arms, tasks = as.list(task_ids), task_hashes = task_hashes,
              seeds = as.list(as.integer(seeds)))
+  before <- lapply(arm_hash[setdiff(names(arm_hash), names(old[["arms"]]))], function(h) as.list(hash_earlier(h)))
+  before <- c(old[["arm_hashes_before"]], Filter(length, before))
+  if (length(before)) mf$arm_hashes_before <- before
   # A task may carry the hash an earlier version gave the same work.
   same <- vapply(names(tasks), function(t) {
-    task_hashes[[t]] %in% c(task_hash[[t]], attr(tasks[[t]], "hr_hash_was", exact = TRUE))
+    task_hashes[[t]] %in% attr(tasks[[t]], "hr_hash_was", exact = TRUE) || hash_same(task_hash[[t]], task_hashes[[t]])
   }, NA)
   fields <- exp_fields_given(tasks, done, same, old[["task_fields"]])
   if (length(fields)) mf$task_fields <- fields

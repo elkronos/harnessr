@@ -11,7 +11,8 @@
 # `hr_known`, a function that builds the arm again with some settings changed
 # and the names it accepts. gr_arm() and hr_chain() set all but the text; an arm made
 # by hr_arm() alone has none, and its configuration is its fields other than
-# its name.
+# its name. `hr_hash_was` is hr_arm()'s own: what an earlier version made of
+# the arm's hash, when that differs.
 
 #' Build one arm per row of a grid of settings
 #'

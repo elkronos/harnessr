@@ -292,7 +292,7 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
     gr_warn(paste0("The experiment has no rerun arm: without the reference run again, a ",
                    "difference cannot be told from rerun noise."), class = "hr_no_rerun")
     notes <- c(notes, "No rerun arm: differences are not set beside rerun noise.")
-  } else if (!identical(unname(hashes[[rerun]]), unname(hashes[[reference]]))) {
+  } else if (!exp_same_arm(hashes, attr(x, "manifest"), rerun, reference)) {
     gr_warn(sprintf(paste0("The rerun arm '%s' has another configuration than '%s' ",
                            "(its hash differs), so it does not measure rerun noise."),
                     rerun, reference), class = "hr_rerun_differs")
@@ -542,6 +542,15 @@ hr_experiment_report <- function(x, reference, rerun = NULL, margin = 0.10, icc 
                  report = rpt, notes = unique(c(notes, rpt$notes)), matched = matched,
                  outcomes = outcomes, groups = groups, acted = did),
             class = "hr_experiment_report")
+}
+
+#' Whether two arms of an experiment have one configuration: by the hashes the
+#' runs are recorded under, or by the one an earlier version gave them both,
+#' when it made one of the two and the manifest has it for the other.
+#' @noRd
+exp_same_arm <- function(hashes, manifest, a, b) {
+  known <- function(arm) c(hashes[[arm]], unlist(manifest[["arm_hashes_before"]][[arm]]))
+  hashes[[a]] %in% known(b) || hashes[[b]] %in% known(a)
 }
 
 #' @rdname hr_experiment_report

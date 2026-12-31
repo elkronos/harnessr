@@ -606,9 +606,13 @@ hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
              class = "gr_bad_setting")
   }
   cfg <- record$config
+  # Made from the configuration again where that gives the hash on record: the
+  # labels may carry the one an earlier version gave it.
+  config_hash <- judge_config_hash(cfg)
+  if (!hash_same(config_hash, record$config_hash)) config_hash <- record$config_hash
   parts <- list(mode = cfg$mode, orders = as.integer(cfg$orders), positive = cfg$positive,
                 pass_levels = cfg[["pass_levels", exact = TRUE]], levels = NULL,
-                hash = record$config_hash)
+                hash = config_hash)
   boot <- !is.null(record$B) && !is.null(record$seed)
   computed <- tryCatch(
     validation_stats(parts, labels, positive = NULL, B = if (boot) record$B else 0L,

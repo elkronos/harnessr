@@ -173,8 +173,13 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
   arm <- list(name = name, run = run, params = params, derived_from = derived_from,
               version = version)
   arm$hash <- hr_hash(arm_parts(arm, values = TRUE))
-  structure(arm, class = "hr_arm", shape = arm_shape(arm))
+  structure(arm, class = "hr_arm", shape = arm_shape(arm), hr_hash_was = .hash_state$was[[arm$hash]])
 }
+
+#' The hash an arm carries, with the ones an earlier version gave it known to
+#' hash_same(), also when the arm was read back from a file.
+#' @noRd
+arm_hash_carried <- function(arm) hash_recall(arm[["hash"]], attr(arm, "hr_hash_was", exact = TRUE))
 
 #' What an arm's hash is computed from: its fields, with `run` replaced by
 #' its code and where that code runs.
@@ -933,7 +938,8 @@ fingerprint_value <- function(x, locale_order = FALSE, follow = FALSE, visited =
 fp_attributes <- function(x) {
   a <- attributes(x)
   if (is.null(a)) return(NULL)
-  own <- c("names", "class", "dim", "hash_was", "srcref", "srcfile", "wholeSrcref", if (is.factor(x)) "levels",
+  own <- c("names", "class", "dim", "hash_was", "hr_hash_was", "srcref", "srcfile", "wholeSrcref",
+           if (is.factor(x)) "levels",
            if (is.numeric(a[["row.names"]])) "row.names", fp_used_attributes(x))
   a <- a[!names(a) %in% own]
   if (inherits(x, "POSIXt")) {
@@ -1016,6 +1022,7 @@ check_arms <- function(arms) {
   # An arm whose hash no longer matches was changed with `$<-` after it was
   # built, and its recorded hash would describe code that did not run.
   for (a in arms) {
+    arm_hash_carried(a)
     if (!hash_same(arm_shape(a), attr(a, "shape", exact = TRUE))) {
       gr_abort(sprintf("Arm '%s' was changed after hr_arm() built it; build it again.", a$name),
                class = "hr_bad_arm")

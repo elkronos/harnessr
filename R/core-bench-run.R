@@ -411,6 +411,12 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   warn_budget_stops(out, stop_limit, governor, from_options)
   warn_judge_family(traces, scorer$judge_model)
   names(traces) <- out$ledger_id
+  # What an earlier version made of the same reference and arms, for a check in
+  # another session against what that version saved. NULL when it is the same.
+  arms_was <- Filter(length, lapply(arms, function(a) hash_earlier(a$hash)))
+  now <- reference_hash(reference)
+  before <- c(list(reference = setdiff(c(now, hash_earlier(now)), reference$hash)),
+              if (length(arms_was)) list(arms = arms_was))
   structure(out, class = c("hr_bench", "data.frame"),
             arms = data.frame(
               arm = names(arms),
@@ -419,9 +425,25 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
               derived_from = vapply(arms, function(a) as_chr1(a$derived_from, NA_character_),
                                     character(1)),
               stringsAsFactors = FALSE, row.names = NULL),
-            reference_hash = reference$hash, runs = runs, split = split, seed = seed,
+            reference_hash = reference$hash, hashes_before = if (length(unlist(before))) before,
+            runs = runs, split = split, seed = seed,
             scorer = scorer$name, scorer_provenance = provenance, trace = parent,
             traces = traces)
+}
+
+#' Whether a benchmark scored the reference with the hash `h`, or ran the arm
+#' `arm` with it: by the hash on record, or by the ones an earlier version gave
+#' the same content, which the benchmark carries.
+#' @noRd
+bench_has_hash <- function(bench, h, arm = NULL) {
+  before <- attr(bench, "hashes_before", exact = TRUE)
+  if (is.null(arm)) {
+    own <- c(attr(bench, "reference_hash", exact = TRUE), before[["reference"]])
+  } else {
+    tab <- attr(bench, "arms", exact = TRUE)
+    own <- c(tab$hash[match(arm, tab$arm)], before[["arms"]][[arm]])
+  }
+  any(vapply(own, hash_same, NA, h))
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before

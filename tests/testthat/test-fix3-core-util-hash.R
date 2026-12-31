@@ -443,3 +443,112 @@ test_that("a judge validation and gr_hash() have one hash of a 64-bit integer wi
   # The key a session with 'bit64' loaded always made.
   expect_identical(gr(x), digest::digest("=<list:1>\u0001/seed=integer64:300", algo = "xxhash64"))
 })
+
+test_that("a benchmark is reported in a new session against contrasts an earlier version registered", {
+  design <- hr_mdd(12, n_clusters = 12, icc = 0.2, p_disc = 0.2)
+  register <- function(ref) hr_register_contrasts(ref, hr_contrast("a", "b", margin = 0.9), design)
+  score <- function(ref) {
+    arms <- list(hr_arm("a", function(item, ctx) "yes"), hr_arm("b", function(item, ctx) "no"))
+    suppressWarnings(hr_benchmark(arms, ref, runs = 1L, client = hr_mock_client()))
+  }
+  report <- function(bench, reg) suppressWarnings(hr_report(bench, registration = reg, B = 200))
+  deep <- 1
+  for (i in 1:40) deep <- list(deep)
+  values <- list(package_version("1.0"), as_int64("1234567890123456789"), deep)
+  for (i in seq_along(values)) {
+    make <- function(id = i, v = values[[i]]) {
+      hr_reference(I(stats::setNames(lapply(1:12, function(k) list(q = paste("report", id, k), v = v)),
+                                     paste0("q", 1:12))),
+                   labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test")
+    }
+    form <- if (i == 2L) 2L else 1L
+    old_ref <- from_file(hashed_earlier(make(), form))
+    old_reg <- from_file(hashed_earlier(register(make()), form))
+    new_reg <- from_file(register(make()))
+    expect_false(identical(old_reg$reference_hash, new_reg$reference_hash))
+    bench <- from_file(score(make()))
+    expect_s3_class(report(bench, old_reg), "hr_bench_report")
+    # And the saved reference scored, with contrasts registered on the one built again.
+    bench_old <- from_file(score(old_ref))
+    expect_identical(attr(bench_old, "reference_hash"), old_ref$hash)
+    expect_s3_class(report(bench_old, new_reg), "hr_bench_report")
+    other <- from_file(hashed_earlier(register(make(paste(i, "other"))), form))
+    expect_error(report(bench, other), class = "hr_registration_mismatch")
+    # What says so is in the benchmark's file too, and not in a store that keeps no content.
+    f <- tempfile(fileext = ".json")
+    hr_bench_save(bench, f)
+    forget_hashes()
+    expect_s3_class(report(hr_bench_read(f), old_reg), "hr_bench_report")
+    unlink(f, expand = FALSE)
+    expect_null(attr(harnessr:::store_none_bench(bench), "hashes_before"))
+  }
+  plain <- score(hr_reference(I(stats::setNames(as.list(paste("plain", 1:12)), paste0("q", 1:12))),
+                              labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test"))
+  expect_null(attr(plain, "hashes_before"))
+})
+
+test_that("an arm read back in a new session is the one an earlier version ran", {
+  work <- eval(quote(function(item, ctx) ctx$call("Is it?")$text), globalenv())
+  client <- function() hr_mock_client(function(messages, params) "yes")
+  plain <- function() hr_arm("a", work, params = list(v = package_version("1.0")))
+  chain <- function() hr_chain(up = hr_step("up", work, params = list(v = package_version("1.0"))), name = "a")
+  ref <- hr_reference(I(stats::setNames(lapply(1:12, function(k) list(q = k, v = package_version("1.0"))),
+                                        paste0("q", 1:12))),
+                      labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test")
+  drift <- function(frozen, arm) {
+    suppressWarnings(hr_drift_check(frozen, arm, runs = 2, reference = ref, scorer = hr_scorer_exact(),
+                                    client = client(), B = 100))
+  }
+  bench <- function(arm) suppressWarnings(hr_benchmark(arm, ref, runs = 5L, scorer = hr_scorer_exact(),
+                                                       client = client()))
+  run <- function(arm, task, seed, run_dir) list(score = 1, spent_usd = 0)
+  for (make in list(plain, chain)) {
+    old_arm <- hashed_earlier(make())
+    old_bench <- hashed_earlier(bench(old_arm))
+    dir <- tempfile("exp-")
+    hashed_earlier(hr_experiment(list(a = old_arm), list(t = list(id = "t")), run, dir, seeds = 1L))
+    new_bench <- bench(make())
+    arm <- from_file(make())
+    expect_false(identical(arm$hash, old_arm$hash))
+    expect_s3_class(drift(old_bench, arm), "hr_drift_check")
+    forget_hashes()
+    expect_s3_class(drift(new_bench, old_arm), "hr_drift_check")
+    forget_hashes()
+    x <- hr_experiment(list(a = arm), list(t = list(id = "t")), run, dir, seeds = 1L, changed = "allow")
+    expect_identical(unique(x$arm_hash), old_arm$hash)
+    unlink(dir, recursive = TRUE, expand = FALSE)
+    changed <- hr_arm("a", work, params = list(v = "1.0"))
+    forget_hashes()
+    expect_error(drift(old_bench, changed), class = "hr_drift_mismatch")
+  }
+})
+
+test_that("a rerun arm added without the arm it repeats is read as its rerun in another session", {
+  run <- function(arm, task, seed, run_dir) list(score = as.numeric(seed %% 2L), spent_usd = 0)
+  tasks <- stats::setNames(lapply(1:4, function(i) list(id = i)), paste0("t", 1:4))
+  m <- list(k = package_version("1.0"))
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  hashed_earlier(hr_experiment(list(m = m), tasks, run, dir, seeds = 1:2))
+  hr_experiment(list(again = m), tasks, run, dir, seeds = 1:2, changed = "allow")
+  hr_experiment(list(other = list(k = "1.0")), tasks, run, dir, seeds = 1:2, changed = "allow")
+  forget_hashes()
+  x <- hr_experiment_read(dir)
+  expect_no_warning(hr_experiment_report(x, "m", rerun = "again"), class = "hr_rerun_differs")
+  expect_warning(hr_experiment_report(x, "m", rerun = "other"), class = "hr_rerun_differs")
+})
+
+test_that("a validation is checked in a new session against labels with the hash an earlier version made", {
+  make <- function() {
+    hr_judge_config("mock-model", "Is it right?", mode = "grade", schema = list(
+      type = "object", properties = list(verdict = list(type = "string", enum = list("yes", "no"))),
+      version = package_version("1.0")))
+  }
+  labels <- data.frame(judge = rep(c("yes", "no"), 60), human = rep(c("yes", "no"), 60))
+  v <- from_file(hr_judge_validate(make(), labels, B = 100))
+  labels$config_hash <- hashed_earlier(make())$hash
+  forget_hashes()
+  expect_s3_class(hr_judge_validation_check(v, labels), "hr_judge_validation_check")
+  labels$config_hash <- hr_hash("another")
+  expect_error(hr_judge_validation_check(v, labels), class = "hr_judge_config_mismatch")
+})
