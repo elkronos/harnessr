@@ -186,7 +186,8 @@ With <code>expect_pass</code>, <code>"passed"</code> also needs <code>PASS</code
 
 </dl><p>A program stopped at <code>timeout</code> seconds is <code>"timeout"</code>, with the
 degradation <code>"command_timeout"</code>, and a program that cannot be found is
-<code>"error"</code>. No warning from <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code> reaches the caller. Ctrl+C while the
+<code>"error"</code>, as is a command too long for the system to start (128 KB on
+Linux, 32 KB on Windows); <code>stderr</code> then says so. No warning from <code><a href="https://rdrr.io/r/base/system2.html" class="external-link">system2()</a></code> reaches the caller. Ctrl+C while the
 program runs is an interrupt of the call, as it is anywhere else in R, and
 not a result of the program (on Windows it can still read as one).</p>
 <p>With <code>held = FALSE</code> the step returns its input, a list, with the result

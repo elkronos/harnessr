@@ -46,19 +46,30 @@ print(x, ...)
   (by its own `hash`) or any other value (hashed with its content).
   Names that differ only in case are refused, for arms and for tasks,
   since macOS and Windows would give them one run folder; an experiment
-  that already has both warns instead (class `hr_experiment_case`).
+  that already has both warns instead (class `hr_experiment_case`). An
+  arm or a task that is a plain list may name each of its fields once:
+  `c(base, list(effort = "high"))` holds `effort` twice when `base` has
+  it, and only the first would be read. Use
+  [`utils::modifyList()`](https://rdrr.io/r/utils/modifyList.html). In a
+  folder that already has an experiment it warns instead (class
+  `hr_experiment_repeats`).
 
 - tasks:
 
   A list of tasks, each passed to `runner` as it is. Their ids are the
   list's names or each task's `id`; a task's `cluster`, when it has one,
-  groups related tasks for the report, and defaults to its id; its
-  `tags`, a character vector, label it for
+  groups related tasks for the report, and defaults to its id. It is one
+  string, or a number or factor, which is recorded as text; its `tags`,
+  a character vector, label it for
   [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
   which reports tagged tasks apart. A tag with a `;` in it is refused,
   since the results join a task's tags with one; in a folder that
   already has an experiment it warns instead (class
-  `hr_experiment_tags`).
+  `hr_experiment_tags`). Its `family`, `size` and `split`, one value
+  each, are recorded too. An earlier version left out any of these
+  fields that was not text; when such a folder is resumed,
+  `experiment.json` keeps the value and the earlier runs of the task are
+  read with it.
 
 - runner:
 
@@ -255,13 +266,16 @@ in its own empty folder `run_dir` and returns a list. `correct` (`TRUE`,
 `tokens_out`, `tokens_cached`, `tokens_reasoning`, `rounds`, `denials`,
 `patch_lines`, `compactions`, `refusals` and `cap_hit` are kept, and so
 is any other single value whose name is not one of the fields each line
-holds. `seconds` is one of those: it is the time the call of `runner`
-took by the clock, whatever the runner returns under that name. Return a
-time of your own under another name, such as `model_seconds`. A runner
-that raises an error records the run as `status = "error"`,
-`correct = FALSE`, with the message. Each line also holds the arm, its
-hash, the task, its cluster, the seed, the run folder and the times, and
-the task's tags when it has any.
+holds. A time difference is kept in seconds, and a value of a class of
+your own without its class. A field given twice with different values
+records the run as an error, at the largest `spent_usd` given. `seconds`
+is one of those: it is the time the call of `runner` took by the clock,
+whatever the runner returns under that name. Return a time of your own
+under another name, such as `model_seconds`. A runner that raises an
+error records the run as `status = "error"`, `correct = FALSE`, with the
+message. Each line also holds the arm, its hash, the task, its cluster,
+the seed, the run folder and the times, and the task's tags when it has
+any.
 
 **A run that ended in an error is finished.** Like a run a cap stopped,
 it is written to `results.jsonl` and kept, and calling the experiment

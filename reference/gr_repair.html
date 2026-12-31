@@ -198,7 +198,11 @@ requests recorded on the original synthesis trace.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The edits are operations on whole sentences, which cannot corrupt the
+    <p>A sentence wholly in bold or italics that opens or stands inside a paragraph
+and cites nothing may be a heading or a claim. <code>$sentences</code> shows it as
+<code>"bold or italic text, cites no study"</code>. It is not counted as flagged and
+not repaired, so read it yourself.</p>
+<p>The edits are operations on whole sentences, which cannot corrupt the
 text they move:</p><dl><dt><code>delete</code></dt>
 <dd><p>Remove a flagged sentence, with a stated reason. Refused
 for a sentence that cites a verified record.</p></dd>
@@ -271,8 +275,8 @@ after revising the text.</p>
 <span class="r-in"><span><span class="va">syn</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_synthesise.html">gr_synthesise</a></span><span class="op">(</span><span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span>, question <span class="op">=</span> <span class="st">"Does it work?"</span>,</span></span>
 <span class="r-in"><span>                     outline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Included studies"</span> <span class="op">=</span> <span class="st">"How many, of what design"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                     client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1aec6c96f374.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1aec6c96f374.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b144bbcdb43.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b144bbcdb43.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>

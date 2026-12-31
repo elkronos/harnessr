@@ -99,7 +99,9 @@ raises is handed back to the model as the call's result, not raised.</p>
 
 <dt id="arg-fn">fn<a class="anchor" aria-label="anchor" href="#arg-fn"></a></dt>
 <dd><p>A function of one argument, the call's arguments as a named
-list, that returns a string.</p></dd>
+list, that returns a string. A whole number that R's numbers cannot hold
+exactly, such as an id of 17 digits or more, comes as text with every
+digit the model wrote, and so does an array with one in it.</p></dd>
 
 
 <dt id="arg-read-only">read_only<a class="anchor" aria-label="anchor" href="#arg-read-only"></a></dt>

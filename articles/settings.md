@@ -36,7 +36,7 @@ table(settings$stage, settings$tier)[stages, ]
 #>   read               47     8
 #>   screen             31    11
 #>   extract             8     3
-#>   synthesise         27     5
+#>   synthesise         28     5
 ```
 
 ## Reading the tables
@@ -538,6 +538,7 @@ and
 | `include_unclear` | [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md) | `FALSE` | advanced |  | Keep rows with nothing extracted, and rows whose extraction was incomplete (status “incomplete”). |
 | `effort` | [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md) | `NULL` | advanced |  | Reasoning effort, or NULL (the default) to send none: one string, or a character vector named by stage, as effort in gr_read_spec(). |
 | [`unverified`](https://elkronos.github.io/harnessr/articles/review.html#set-synthesis) | [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md) | `exclude` | advanced | untested | What the claims prompt does with an extracted value whose quote did not verify, or that came with no quote (see gr_extract(), “Verifying it”). |
+| `state_direction` | [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md) | `FALSE` | advanced | untested | TRUE to have the model state each claim’s direction of effect when claims from several batches are reconciled, and to keep findings that differ in it apart. |
 | `model` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Passed to the model call. |
 | `temperature` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `NULL` | advanced |  | Passed to the model call. |
 | `max_sections` | [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | `6` | basic |  | Upper bound on sections, before the closing one: one number, at least 1. |
@@ -647,7 +648,7 @@ hr_config()
 #>   budget.max_usd                 3                      guess
 #>   budget.max_wall_clock_s        1800                   guess
 #>   budget.max_calls               120                    guess
-#>   budget.max_tokens              2e+06                  guess
+#>   budget.max_tokens              2000000                guess
 #>   transport.max_retries          NULL                   guess
 #>   transport.timeout_s            NULL                   guess
 #>   transport.cache_ttl            client                 guess

@@ -265,7 +265,7 @@ hr_decisions(res$trace)[, c("point", "choice", "actor")]
 #> 15                 setup                    budget.max_usd = 3 harness
 #> 16                 setup        budget.max_wall_clock_s = 1800 harness
 #> 17                 setup                budget.max_calls = 120 harness
-#> 18                 setup             budget.max_tokens = 2e+06 harness
+#> 18                 setup           budget.max_tokens = 2000000 harness
 #> 19                 setup     oversight.self_confidence = FALSE harness
 #> 20 guard: protected_diff                              reverted harness
 #> 21      guard: test_gate                                passed harness

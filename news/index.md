@@ -378,6 +378,18 @@
   hash whatever its place in a file, `options(keep.source)` and the
   locale. Hashes of calls, formulas and such functions change; other
   functions keep theirs.
+- [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)
+  tells apart two package versions, two lists that differ more than 32
+  levels down and two large `integer64` ids, so
+  [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
+  and
+  [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  refuse an arm or a reference that changed only there. Hashes of such
+  values change. A benchmark an earlier version saved is still accepted,
+  though its hash cannot show such a change. One is refused, so that a 0
+  changed to `NA` is seen: a hash made without ‘bit64’ of a value whose
+  only `integer64` numbers are `NA`, or `NA` and 0. Make such a
+  reference or benchmark again.
 - [`hr_tfidf()`](https://elkronos.github.io/harnessr/reference/hr_tfidf.md)
   and the baselines read a Latin, Greek or Cyrillic word as one term
   however its accents are stored and in whatever order, and keep the
@@ -526,6 +538,91 @@
   records a hash of the `extra_body` of a client in the runner’s
   details, and refuses a restart in which it changed, as it does for
   another model or host.
+- A task’s `cluster`, `family`, `size`, `split` and `tags` in
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+  and a question’s `cluster`, `kind` and `where` in
+  [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
+  may be numbers or factors and are recorded as text. They were left out
+  without a word, so related tasks counted as independent and a report
+  could call a difference detected when it was not. A study that an
+  earlier version started goes on with the corrected values, so its
+  report may change.
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  refuses a task’s `cluster` with several values, and a task or a
+  plain-list arm that gives a field twice, as
+  `c(base, list(effort = "high"))` does when `base` has `effort`. In a
+  folder that has started it warns instead. A runner’s result that gives
+  a field twice with different values is recorded as an error, and a
+  scorer’s result that does so for `correct`, `failure_kind` or
+  `outcome` stops the benchmark. The first value was used without a
+  message.
+- A runner of
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  may return a time difference, recorded in seconds, or a value of
+  another class. A run whose result cannot be written is recorded as an
+  error with its cost, and the experiment goes on. Both stopped it and
+  lost the paid run.
+- [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  refuses an arm name or task id over 255 characters before any run, and
+  [`ag_calibrate()`](https://elkronos.github.io/harnessr/reference/ag_calibrate.md)
+  shortens the name of an arm that sets many settings, which could be
+  too long for a folder.
+- Functions that take data read 64-bit integers (class `integer64`) as
+  their values whether or not ‘bit64’ is loaded, and so are the results
+  of a runner, a scorer, an arm or a function of yours. A `sens_min` of
+  1 in
+  [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
+  was read as almost 0. Most benchmarks and experiments saved with such
+  integers are still accepted. Not yet recognised as the same are
+  contrasts registered on a reference with them, flows with them in a
+  step’s settings, and an experiment whose arms are plain lists with
+  them: finish that work with the version that began it.
+- [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)
+  gives a 64-bit integer one hash whether or not ‘bit64’ is loaded.
+  References, experiments, proposals, gates, sign-offs, judge
+  validations and flows saved by an earlier version are still accepted
+  where the hash of the same content has changed.
+- A value left in the workspace with the name of a local variable no
+  longer changes the hash of an arm, a step or a chain. A leftover
+  function of that name still can, and so can a value when the code uses
+  [`eval()`](https://rdrr.io/r/base/eval.html),
+  [`with()`](https://rdrr.io/r/base/with.html),
+  [`do.call()`](https://rdrr.io/r/base/do.call.html) or another function
+  that may look past its own variables (see
+  [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)).
+- [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
+  gives settings that differ only in a time zone, a type, an attribute
+  or the values of a closure names and `param.<name>` values of their
+  own, where it stopped with an error. The column of a date-time has its
+  offset and time zone, and one that mixes numbers and text writes
+  100000 as the arm’s name does.
+- [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+  counts arms with as many correct runs in a resample as tied, so the
+  frontier share and the ranks no longer turn on the last digit of a
+  sum.
+- `hr_experiment_report(compare_at = )` gives an arm whose runs cost
+  nothing, or nearly nothing, all of its recorded runs, not one.
+- [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+  gains `cost_test`. A design made with `base` says when its registered
+  comparison also needs the new arm to cost less, and
+  `cost_test = FALSE` leaves that out.
+- [`hr_judge_revalidate()`](https://elkronos.github.io/harnessr/reference/hr_judge_revalidate.md)
+  refuses blank responses and references before it sends a request, and
+  names the rows.
+- [`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+  gives an enum parameter set to `NULL` its default, not its first
+  choice.
+- A round number such as 100000 is read as its digits, not as 1e+05, in
+  flow votes and routes, baseline labels, signals and calibration keys.
+  A calibration saved with the old form is still accepted.
+- The printed forms of
+  [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+  and
+  [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+  and the messages about a design, show large counts with every digit.
+  The sentences kept by a gate, a monitor, an admission, an experiment’s
+  findings and report, a study design and a refused retry are the same
+  whatever the `OutDec`, `scipen` and `digits` options say.
 
 ### Screening and records
 
@@ -769,6 +866,24 @@
   [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md))
   and a recipe given as a list refuse an option, level, role, setting or
   field given twice. The first was used and the second ignored.
+- [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md)
+  takes a record’s year from the next field that has one when the first
+  holds text such as “in press”. It reads a DOI given as a web address
+  without the query or fragment after it, so the record matches a copy
+  with the plain DOI, and keeps the `#` that ends an older DOI.
+- [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
+  and
+  [`gr_review_sheet()`](https://elkronos.github.io/harnessr/reference/gr_review_sheet.md)
+  with `blind = FALSE` stop when two columns would share a name on the
+  sheet, such as `score` and `model_score`. One was left out without a
+  message.
+- [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
+  writes its rule in a `consensus_rule` column, so
+  [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+  no longer reports a sheet saved to a file and read back as “consensus
+  by hand” when the reviewers agreed.
+- [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+  matches a document id such as 100000 that R prints as 1e+05.
 
 ### Requests, replies and cost
 
@@ -966,7 +1081,21 @@
 
 - An array in `extra_body` or in a call’s extra fields, such as `tools`,
   is added to the array the request already has. It was dropped without
-  a message.
+  a message. This holds however the array is written: a vector of two or
+  more values or in [`I()`](https://rdrr.io/r/base/AsIs.html), or a
+  matrix or data frame, whose rows are added. One bare value replaces.
+
+- A matrix of `integer64` in those fields is sent row by row, not as one
+  flat array, and long `integer64` values keep every digit in Messages
+  requests too.
+
+- A long `integer64` value in a JSON schema, given to
+  [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+  [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+  or
+  [`ag_tool()`](https://elkronos.github.io/harnessr/reference/ag_tool.md),
+  is sent as a number with every digit, in a vector such as `enum` too.
+  A reply is held to such an `enum` value digit for digit.
 
 - A tool whose schema has `properties = list()`, or another empty
   schema, is sent with an empty object in place of an empty array.
@@ -1322,6 +1451,41 @@
   another reasoning effort. The saved reply of the other setting was
   returned.
 
+- A whole number above 2^53, such as a long post id, keeps every digit
+  in a model’s tool call, in
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  and other schema replies, in
+  [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
+  in saved traces and in the HTML report. It reaches your tool function
+  as text. It came out as a neighbouring number, and the
+  “state_snapshot” context strategy could take two tool calls for one.
+
+- `gr_field(type = "enum")` accepts 64-bit integers as its values.
+
+- Replaying a context strategy over a trace counts a message whose words
+  were already said before a compaction as the new message it is.
+
+- The workers of a parallel batch and of `hr_flow(workers = )` know the
+  verifiers, context strategies, profiles, model cards, store kinds and
+  coding-agent modules registered in the session. A layer can send its
+  own with the `workers` field of
+  [`hr_register_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_kind.md).
+  The workers of
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  still need them registered in `worker_setup`.
+
+- With `save_dir`, a flow keeps a value from `ctx$once()` for the step
+  that made it, and makes it again once that step’s settings, code or
+  input changed, so an arm of a benchmark no longer gets another arm’s
+  value. A saved step that read such a value is used only in a run where
+  the value is the same. `ctx$once(key, make, shared = TRUE)` keeps one
+  value for the whole folder.
+
+- `ctx$once()` refuses a key that holds an environment, an S4 object or
+  an external pointer, since another one of that class would have got
+  its answer. A step whose key has the value of a credential in it is
+  not saved, with a warning of class `hr_flow_unsaved`.
+
 ### Reading, checking and writing
 
 - A quotation that starts just after a sign the document writes with a
@@ -1626,6 +1790,72 @@
 - The scorer of
   [`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
   no longer reads a chunk citation such as “\[chunk 248\]” as a value.
+- [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
+  gains `state_direction`: with `TRUE`, the model states each claim’s
+  direction of effect when claims from several batches are merged, and
+  findings that differ in it are kept apart in any wording. It is off by
+  default, and its accuracy has not been measured.
+- `gr_synthesise(cite_style = "numeric")` gives numeric citations for a
+  table with no bibliographic column too, with a reference list of the
+  documents. It fell back to `[study N]` markers.
+- A reference whose title ends in a question or exclamation mark is
+  printed without a full stop after it.
+- A species name such as “E. coli” or an abbreviation such as “etc.”
+  within a sentence no longer cuts the sentence in
+  [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+  [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+  and
+  [`gr_repair()`](https://elkronos.github.io/harnessr/reference/gr_repair.md).
+  A sentence that ends inside bold or italic marks is one of its own, so
+  an uncited claim no longer takes the citation of the next. One that
+  may be a heading has the flag “bold or italic text, cites no study”
+  and is not repaired.
+- A quotation with an elision verifies when the words left out hold an
+  initial, a species name such as “S. aureus” or a titled name within
+  one sentence.
+- The figures check takes a number after the word “study” for a citation
+  only where the table has that study, so an invented count there is
+  reported. It reads numbers grouped with an apostrophe (“3’500”) or in
+  the Indian style (“1,20,000”) whole, and both numbers of “45-50%” as
+  percentages.
+- A letter that scales an amount of money, as in `$1.2 B`, `1.2 M USD`
+  or `2.5 tn`, is read as its scale by
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
+  the quotation checks and the figures check.
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  stored such an answer as a verified 1.2. It is now missing and
+  counted, as “1.2 billion” is, and a value of 1200000000 is verified by
+  `$1.2 B`. A T, K or M that may be a unit, as in “3 T”, stays one
+  unless the text or the field’s description shows an amount of money,
+  so name the currency in the description. Counts such as “1.4T tokens”
+  and some ranges are still read as the bare number.
+- A minus sign, a bound such as “\<” or a currency mark is read with its
+  number across a no-break or thin space, as typeset PDFs write it.
+- With `refine_state = "ledger"`, a DROP line drops every finding it
+  lists, as in `DROP 1, 2, and 3` or `DROP 1; 3`, and a part it could
+  not read is counted as an ignored edit.
+- `gr_route_calibrate(apply = TRUE)` can be run again with the same
+  `dir`: the options it sets itself no longer count as a changed setup.
+- The saved record of an answer read on a shared trace has the limit,
+  the refusals and the cost of that answer’s own run only.
+- The recursive segmenter with `overlap_tokens` no longer puts spaces
+  inside words, numbers and addresses, so quotations copied from the
+  document are found in its chunks. The structural one keeps a heading
+  too long for `max_tokens` whole once and shortens it where it repeats.
+- The `agentic` reader’s evidence for a chunk it saw only in part ends
+  where the text it was shown ends. For a chunk a model rewrote while
+  segmenting, that evidence is an “extracted” row checked against the
+  document.
+- A document without headings is planned by ranges such as `chunks 1-4`,
+  and no longer listed as one section called `[no section]`.
+- The cleaning log of
+  [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md)
+  and
+  [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+  has an entry for each run of a step that is listed twice.
+- [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md)
+  and the agentic reader’s `read_chunk` tool refuse a number past the
+  integer range by name.
 
 ### Coding agent
 
@@ -2053,6 +2283,32 @@
   says which limit held a review back, instead of always naming the
   spending cap. With `apply = "state"` it takes the `unstated_names` tag
   off a task once its names are stated in the prompt.
+- A run puts back any number of protected files a command changed. A few
+  thousand of them ended the run in an error and left them changed. The
+  message to the model names the first 50.
+- The `protected_write` rule of
+  [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+  also reads the commands that git, sed, make, sort and rg are told to
+  run, such as `git bisect run rm tests/a.R`. The help says which forms
+  the shell rules do not read.
+- A command too long for the system to start is reported as an error
+  that says so, by
+  [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+  and by the bash tool. It read as exit code 127 with no reason.
+- [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md)
+  skips a folder whose result.json is not of a run, where it stopped
+  with an error.
+- [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+  records in run.json the approval list it was given.
+- Amounts of money, and the values of a configuration in its print,
+  [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md),
+  refusals and reports, are shown in plain digits, such as 0.00004 and
+  100000 and not 4e-05 and 1e+05.
+- Printing some rows of an
+  [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+  says that the cost is of the whole swarm.
+- A Markdown heading underlined with `=` or `-` in an instruction file
+  is read as a heading.
 
 ## harnessr 0.9.0
 

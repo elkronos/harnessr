@@ -154,7 +154,9 @@ populated only for PDF sources; <code>score</code> only for <code>retrieve</code
 <code>rerank</code> (0-10, model-judged). Model-written evidence (<code>skim</code>) gets
 three more columns: <code>source_text</code>, the chunk the span
 claims to quote, plus <code>verified</code> and <code>match</code> from checking one against
-the other; see <code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code>. Readers whose evidence is verbatim
+the other; see <code><a href="gr_verify_evidence.html">gr_verify_evidence()</a></code>. So does the evidence of <code>agentic</code>
+for a chunk a model rewrote while segmenting, when only part of the
+chunk was shown. Readers whose evidence is verbatim
 chunk text do not carry them, because the span and its source are the
 same string. <code>kind</code> says what that row holds (<code>"verbatim"</code>,
 <code>"extracted"</code> or <code>"answer"</code>) per row, because an <code>ensemble</code> mixes them.</p></dd>

@@ -202,10 +202,13 @@ substitutions are read inside, and so is a command that another is given
 to run: by find -exec, awk, the e command of sed, a git alias
 that starts with !, git bisect run, git difftool -x, git grep -O,
 git rebase -x, git submodule foreach, sort --compress-program,
-rg --pre and make SHELL=. What a script file or a makefile runs is
-not seen, nor a program that another variable given to make names. A
-usual shell given to make (/bin/bash -o pipefail, $SHELL,
-$(which bash)) is not judged; one from another folder (./bash) is.
+rg --pre and make SHELL=. Only these forms are read. What a script
+file, a sed script held in a variable or a makefile runs is not seen,
+nor a program named in another way: by git filter-branch, a pager or
+credential setting of git, a variable such as GIT_EDITOR or PAGER,
+or another variable or --eval given to make. A usual shell given to
+make (/bin/bash -o pipefail, $SHELL, $(which bash)) is not judged;
+one from another folder (./bash) is.
 <dt><code>protected_write</code></dt>
 <dd><p>A shell command that writes to a protected
 path is denied. Each write is judged by its target: an output
@@ -221,14 +224,17 @@ a protected path every relative write counts, <code>sh -c</code> and <code>eval<
 read inside, and a write whose target is left to a variable the
 command does not set is denied when a protected name appears
 anywhere in it. Writes made from code (an R or Python script), and
-by other programs that write (<code>tar -x</code>, <code>sort -o</code>), are not seen here;
-the loop puts those back after the call (see <code><a href="ag_run.html">ag_run()</a></code>).</p></dd>
+by other programs that write (<code>tar -x</code>, <code>sort -o</code>, the <code>w</code> command of
+<code>sed</code>), are not seen here; the loop puts those back after the call (see
+<code><a href="ag_run.html">ag_run()</a></code>).</p></dd>
 
 <dt><code>allowlist</code></dt>
 <dd><p>Only when the policy has an allowlist: a shell
 command not on it, or an interpreter given inline code, asks a
 person, so an automated run denies it, unless it is one of the exact
-commands of <code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>.</p></dd>
+commands of <code><a href="ag_approve_rules.html">ag_approve_rules()</a></code>. It limits which programs start, not
+what they do: <code>git</code>, <code>make</code>, <code>R</code> and <code>Rscript</code> can run any code from a
+file, so an allowlist does not take the place of a sandbox.</p></dd>
 
 
 </dl><p>Then every other call is allowed.</p>

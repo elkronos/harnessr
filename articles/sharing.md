@@ -383,7 +383,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261231030104.424_5ecd42 revenue, thorough     1      0  0.001318
+#> 1 run_20261231063943.889_16fe18 revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -469,7 +469,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-31 03:01:06
+#> 1 reference 2026-12-31 06:39:47
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -978,7 +978,9 @@ the trace text cut short:
 
 The file itself is written as canonical JSON on one line; the line
 breaks here are for reading, and the other attributes (`arms`,
-`reference_hash`, `split`, `scorer`) are left out.
+`reference_hash`, `split`, `scorer`) are left out. A benchmark whose
+reference or arms had another hash in an earlier version also has the
+attribute `hashes_before`, with those hashes.
 
 ### The judge validation file
 

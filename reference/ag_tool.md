@@ -28,7 +28,8 @@ ag_tool(name, fn, description, args = NULL, version = NULL, example = NULL)
 
 - fn:
 
-  The function.
+  The function. A whole number above 2^53, which R's numbers may round,
+  reaches it as text with every digit the model wrote.
 
 - description:
 

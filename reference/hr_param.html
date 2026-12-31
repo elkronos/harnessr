@@ -234,7 +234,8 @@ but <code>TRUE</code> is read as <code>FALSE</code>.</p></dd>
 <dt><code>enum</code></dt>
 <dd><p>One of <code>choices</code>, matched as <code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code> matches, so an
 unambiguous abbreviation is accepted and the whole <code>choices</code> vector
-means the first choice. Anything else is an error naming the choices.</p></dd>
+means the first choice. <code>NULL</code> means the default, or the first choice
+when there is none. Anything else is an error naming the choices.</p></dd>
 
 <dt><code>string</code>, <code>file</code>, <code>module_ref</code></dt>
 <dd><p>A single non-blank string, or

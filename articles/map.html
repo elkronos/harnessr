@@ -1021,7 +1021,7 @@ each guide covers.</p>
 <tr>
 <td><code>meta</code></td>
 <td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td>Named list of run-level metadata, each name given once.</td>
+<td>Named list of run-level metadata, each name given once. A whole number no double holds (a long 64-bit id) keeps every digit when the trace is saved, and a trace read back has it as text.</td>
 </tr>
 <tr>
 <td><code>system</code></td>
@@ -1682,7 +1682,7 @@ each guide covers.</p>
 <tr>
 <td><code>tasks</code></td>
 <td></td>
-<td>A list of tasks, each passed to runner as it is.</td>
+<td>A list of tasks, each passed to runner as it is. Their ids are the list's names or each task's id; a task's cluster, when it has one, groups related tasks for the report, and defaults to its id.</td>
 </tr>
 <tr>
 <td><code>runner</code></td>
@@ -2634,7 +2634,7 @@ each guide covers.</p>
 <tr>
 <td><code>cite_style</code></td>
 <td><code>c("auto", "marker", "author-year", "numeric")</code></td>
-<td>How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2); "marker" leaves [study 1] as written.</td>
+<td>How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2), the numbers of the studies, and needs no bibliographic column: without one the reference list gives each number's document. "marker" leaves [study 1] as written.</td>
 </tr>
 <tr>
 <td><code>bib</code></td>
@@ -3278,7 +3278,7 @@ each guide covers.</p>
 <tr>
 <td><code>fn</code></td>
 <td></td>
-<td>The function.</td>
+<td>The function. A whole number above 2^53, which R's numbers may round, reaches it as text with every digit the model wrote.</td>
 </tr>
 <tr>
 <td><code>description</code></td>

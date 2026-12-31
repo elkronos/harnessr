@@ -106,6 +106,9 @@ only: an R serialisation in a store file is refused with
 `hr_store_corrupt` and `hr_file_rds`. A uid the store does not hold is
 an error of class `hr_store_missing`.
 
+A whole number no double holds, such as a long 64-bit id in a run's
+`meta`, is stored and read back as text with every digit.
+
 ## See also
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),

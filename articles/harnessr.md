@@ -796,7 +796,7 @@ settings <- gr_settings_table()
 table(factor(settings$stage, unique(settings$stage)))
 #> 
 #>       ingest      segment         read       screen      extract   synthesise 
-#>           22           20           55           42           11           32 
+#>           22           20           55           42           11           33 
 #>     evaluate conversation      options 
 #>           35           25           47
 ```
@@ -808,7 +808,7 @@ table(factor(settings$stage, unique(settings$stage)))
 | read | 55 | [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md), or by name; [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) for a folder | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
 | screen | 42 | the arguments of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | extract | 11 | the arguments of [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md) | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
-| synthesise | 32 | the arguments of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
+| synthesise | 33 | the arguments of [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) and the functions beside it | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
 | evaluate | 35 | the arguments of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md), [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md) and [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md) | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md), [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md) |
 | conversation | 25 | the arguments of [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md), [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) and [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md) |
 | options | 47 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
@@ -851,7 +851,7 @@ The spending limits are the exception: they are safety rules and stay
 on.
 
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
-lists all 289 with their defaults and where each default came from, and
+lists all 290 with their defaults and where each default came from, and
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 returns them in R. The settings page links each setting that has a
 walkthrough to it; the walkthroughs are in ten guides, most of them near
@@ -967,7 +967,7 @@ run
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp1T67Vm/run-af9eb5aa490
+#>   folder: /tmp/RtmpSJHCHl/run-aff460ec024b
 cat(run$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644

@@ -109,15 +109,17 @@ look up. The rows are in an order drawn from `seed`. The reviewer grades
 before seeing any verdict a model gave.
 
 With `blind = FALSE` the sheet also shows `arm`, `item` and `run`, and
-the other columns of `outputs` as `model_<name>`. Some columns stay off
-the sheet even then: the judge's `verdict`, `judge`, `score`, `correct`
-and `outcome`, the `row` and `ledger_id`, the draw's columns, and the
-design columns `cluster`, `split`, `strata`, `weight`, `frame_n`,
-`screened_n` and `sampled_from`. Use it to read through a triage queue,
-where knowing the arm helps you find a fault. Labels from such a sheet
-are not blind, so `blind = FALSE` is refused for an estimate sample
-(`purpose = "estimate"`): those labels exist to validate a judge or
-correct an estimate.
+the other columns of `outputs` as `model_<name>`; two that would get one
+name are refused, as in
+[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md).
+Some columns stay off the sheet even then: the judge's `verdict`,
+`judge`, `score`, `correct` and `outcome`, the `row` and `ledger_id`,
+the draw's columns, and the design columns `cluster`, `split`, `strata`,
+`weight`, `frame_n`, `screened_n` and `sampled_from`. Use it to read
+through a triage queue, where knowing the arm helps you find a fault.
+Labels from such a sheet are not blind, so `blind = FALSE` is refused
+for an estimate sample (`purpose = "estimate"`): those labels exist to
+validate a judge or correct an estimate.
 
 ## Reviewers and the shared rows
 
@@ -215,7 +217,7 @@ outputs$reference <- unlist(ref$labels)[match(outputs$item, ref$ids)]
 r <- hr_rubric("Does the response name the reference's city?")
 path <- file.path(tempdir(), "capitals.csv")
 sheet <- gr_review_sheet(queue, outputs, path, rubric = r, reviewers = c("r01", "r02"))
-#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpLUSKmn/capitals_r01.csv', '/tmp/RtmpLUSKmn/capitals_r02.csv', with instructions in '/tmp/RtmpLUSKmn/capitals_instructions.txt' and the assignment in '/tmp/RtmpLUSKmn/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
+#> Wrote 8 row(s) for 2 reviewer(s) to '/tmp/RtmpMdGEmE/capitals_r01.csv', '/tmp/RtmpMdGEmE/capitals_r02.csv', with instructions in '/tmp/RtmpMdGEmE/capitals_instructions.txt' and the assignment in '/tmp/RtmpMdGEmE/capitals_assignment.csv'. Keep the assignment from the reviewers, and read the filled sheets back with gr_read_labels(assignment = ).
 names(sheet)
 #> [1] "item_id"       "reviewer"      "question"      "candidate"    
 #> [5] "reference"     "rubric_id"     "rubric_sha256" "verdict"      
@@ -225,11 +227,11 @@ basename(attr(sheet, "paths"))
 #> [3] "capitals_instructions.txt" "capitals_assignment.csv"  
 head(attr(sheet, "assignment")[, c("item_id", "reviewer", "arm", "double_labelled")])
 #>          item_id reviewer arm double_labelled
-#> 1 rv5e4474a882ff      r01 ask            TRUE
-#> 2 rv6f798f8d78b4      r01 ask           FALSE
-#> 3 rv6f8127ce2c47      r01 ask           FALSE
-#> 4 rv08e7f889dd16      r01 ask            TRUE
-#> 5 rvdc376e611180      r01 ask           FALSE
-#> 6 rvb58ef06b6f90      r02 ask           FALSE
+#> 1 rvabaeae6f16e9      r01 ask            TRUE
+#> 2 rv93dad2acb9eb      r01 ask           FALSE
+#> 3 rv537234d3dac7      r01 ask           FALSE
+#> 4 rv0d59e5c7a300      r01 ask            TRUE
+#> 5 rv021ca64fefb7      r01 ask           FALSE
+#> 6 rvf0e044ab0bff      r02 ask           FALSE
 unlink(attr(sheet, "paths"))
 ```

@@ -199,7 +199,7 @@ d <- ag_diagnose(res$run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 12% on tools (0% on test runs the model asked for) and 88% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #>      task status steps tool_calls tool_errors
 #> 1 add-one passed     3          2           0

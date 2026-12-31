@@ -30,7 +30,8 @@ hr_design_study(
   size_by = c("gate", "formula"),
   base = NULL,
   search_tasks = character(0),
-  signoff_rule = NULL
+  signoff_rule = NULL,
+  cost_test = TRUE
 )
 ```
 
@@ -114,6 +115,15 @@ hr_design_study(
   [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)).
   Both are checked before the model is asked.
 
+- cost_test:
+
+  Whether the comparison registered in `spec` also needs the new arm to
+  cost less per run than the reference, as in
+  [`hr_contrast()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md).
+  `TRUE` is the default; the design's `note` then says so. Give `FALSE`
+  when the goal is accuracy alone: a registered comparison cannot be
+  changed once there are results. Only used with `base`.
+
 ## Value
 
 An object of class `hr_study_design`: a list with `hypothesis`, `new`
@@ -124,8 +134,8 @@ closed form, rounded up), `n_floor` (the tasks the gate needs for the
 margin when no task differs), `power` (the gate's exact power at
 `n_tasks` under the model above, `NA` when the design is too large to
 enumerate), `power_target`, `expected_discordant` and `note`. With
-`base` it also has `spec`, `NULL` when the design is not runnable: a
-list with `proposal` (the registered
+`base` it also has `cost_test`, and `spec`, `NULL` when the design is
+not runnable: a list with `proposal` (the registered
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md)
 proposal, which records `n_tasks` and `seeds` as its planned size: run
 that many and gate them once, since a sign-off rule refuses any other
@@ -148,10 +158,13 @@ A model's margin outside (0, 1) is replaced by `margin`.
 ## How the study is sized
 
 With `size_by = "gate"`, the default, the number of tasks is the fewest
-at which
+at which the accuracy test of
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
-with its defaults passes equal arms with probability `power`. The search
-starts at the larger of two bounds: the closed form of
+with its defaults passes equal arms with probability `power`. When the
+comparison also needs the new arm to cost less (`cost_test`), that is a
+second condition, which `power` does not cover: arms of equal accuracy
+and equal cost fail it. The search starts at the larger of two bounds:
+the closed form of
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 and the tasks the gate needs for the margin when no task differs (36 for
 a margin of 0.10 and 72 for 0.05), since the gate never gives an

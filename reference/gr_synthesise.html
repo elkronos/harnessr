@@ -158,8 +158,10 @@ setting, since it numbers the studies by the rows kept.</p></dd>
 <dd><p>How citations appear in the finished prose. <code>"auto"</code> (the
 default) names the studies when the table can name all of them and uses
 markers when it cannot. <code>"author-year"</code> asks for names and warns if they
-cannot be produced; <code>"numeric"</code> gives <code>(1, 2)</code>; <code>"marker"</code> leaves
-<code>[study 1]</code> as written.</p>
+cannot be produced; <code>"numeric"</code> gives <code>(1, 2)</code>, the numbers of the
+studies, and needs no bibliographic column: without one the reference
+list gives each number's document. <code>"marker"</code> leaves <code>[study 1]</code> as
+written.</p>
 <p>The model always writes <code>[study N]</code>, whatever this is set to, and the
 rendering happens afterwards from the table. A marker can be checked
 exactly against the rows that exist. An author-year string would have to
@@ -485,7 +487,9 @@ the records it rests on: <code>section</code>, <code>sentence</code>, <code>stud
 studies it cites, comma-joined, or NA), <code>verified</code> (those of them
 that are verified records: studies with at least one value whose
 quote verified), <code>linked</code> (<code>TRUE</code> when it cites at least one verified
-record; <code>NA</code> when the table cannot say) and <code>flag</code>: <code>"cites no study"</code>, <code>"cites no verified record"</code>, or NA. When the extraction
+record; <code>NA</code> when the table cannot say) and <code>flag</code>: <code>"cites no study"</code>, <code>"cites no verified record"</code>, <code>"bold or italic text, cites no study"</code> (a sentence wholly in bold or italics with more of its
+paragraph after it, which may be a heading or a claim; it is not
+counted as a defect), or NA. When the extraction
 carried its evidence, also <code>document_ids</code>, <code>chunk_ids</code> and <code>pages</code>:
 where the verified records it cites hold their verified values,
 chunks and pages written <code>study:chunk</code> and <code>study:page</code>. A flag
@@ -665,7 +669,8 @@ of the same sentence ("120 of 1,020 (11.8%)"), or from a ratio in it read
 as a change from 1 ("HR 0.78, a 22% lower hazard"). It counts as a
 difference in points between two figures of one field of a cited row, or
 between two percentages of one cited row. A year a cited row carries in
-any column counts, and so does the number of studies the sentence cites,
+any column counts, and so does the number in the name of a study ("Study
+329") when a cited row carries it in any column, and the number of studies the sentence cites,
 its section was shown or the review was written from, or how many of those
 rows share a field's value ("10 were randomised trials"). After "about",
 "more than", "fewer than" and their like, a figure counts within a tenth
@@ -677,7 +682,10 @@ whole number below ten that is not a percentage or scaled (a review writes
 "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
 level (<code>95% CI</code>), a significance threshold (<code>p &lt; .001</code>, "p value below
 0.05") and a significance level ("at the 5% level"). Numbers written in
-words are not checked.</p>
+words are not checked. A number straight after "study" is a citation only
+where the table has a study of that number: "in the heart failure study 45
+people died" is not checked in a review of 60 studies, since 45 is one of
+them. The more studies a review has, the more such figures go unread.</p>
 <p>A figure found nowhere is reported in <code>$figures</code> and counted in
 <code>$sections$n_unbacked</code>, and the run warns (<code>gr_synth_unbacked_figures</code>)
 about the text as published. It is arithmetic the sentence does not show,
@@ -710,8 +718,8 @@ check and render an edited <code>text_marked</code> again</p></div>
 <span class="r-in"><span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".txt"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"We ran a randomised trial. We enrolled 120 people."</span>, <span class="va">f</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">f</span>, <span class="va">fields</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1aec3e86aeea.txt</span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1aec3e86aeea.txt' with the 'txt' extractor.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> [1/1] file1b14310ef65b.txt</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> Extracting 'file1b14310ef65b.txt' with the 'txt' extractor.</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Segmenting with 'structural' (cap 900 tokens, overlap 90).</span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).</span>

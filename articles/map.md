@@ -595,7 +595,7 @@ results](https://elkronos.github.io/harnessr/articles/core.html#trace)
 | Argument | Default | What it is |
 |----|----|----|
 | `run_id` | `NULL` | Optional identifier; generated when omitted. |
-| `meta` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of run-level metadata, each name given once. |
+| `meta` | [`list()`](https://rdrr.io/r/base/list.html) | Named list of run-level metadata, each name given once. A whole number no double holds (a long 64-bit id) keeps every digit when the trace is saved, and a trace read back has it as text. |
 | `system` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
 | `owner` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
 | `run_by` | `NULL` | Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string. |
@@ -1026,7 +1026,7 @@ proposals](https://elkronos.github.io/harnessr/articles/experiments.html#run)
 | Argument | Default | What it is |
 |----|----|----|
 | `arms` |  | A named list of arm configurations, each passed to runner as it is: an hr_config() (hashed with hr_config_hash(), and with the code of any tool its tools.extra names and the texts of a prompt set of your own), an hr_arm() (by its own hash) or any other value (hashed with its content). |
-| `tasks` |  | A list of tasks, each passed to runner as it is. |
+| `tasks` |  | A list of tasks, each passed to runner as it is. Their ids are the list's names or each task's id; a task's cluster, when it has one, groups related tasks for the report, and defaults to its id. |
 | `runner` |  | A function (arm, task, seed, run_dir) that does one run and returns a list with at least correct. |
 | `dir` |  | The experiment's folder, created when missing. |
 | `seeds` | `1:5` | The seeds: whole numbers, one run of each arm on each task per seed. A seed is passed to the runner and recorded, and it labels a repeat; it does not make a model's reply the same twice. |
@@ -1508,7 +1508,7 @@ reviews](https://elkronos.github.io/harnessr/articles/review.html#the-review-pro
 | `max_section_tokens` | `1200L` | Overrides for the writing calls. |
 | `temperature` | `NULL` | Overrides for the writing calls. |
 | `include_unclear` | `FALSE` | Write also from rows with nothing extracted, and from rows whose extraction was incomplete (status "incomplete": some of the requests failed, and the values are from the rest of the document). |
-| `cite_style` | `c("auto", "marker", "author-year", "numeric")` | How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2); "marker" leaves \[study 1\] as written. |
+| `cite_style` | `c("auto", "marker", "author-year", "numeric")` | How citations appear in the finished prose. "auto" (the default) names the studies when the table can name all of them and uses markers when it cannot. "author-year" asks for names and warns if they cannot be produced; "numeric" gives (1, 2), the numbers of the studies, and needs no bibliographic column: without one the reference list gives each number's document. "marker" leaves \[study 1\] as written. |
 | `bib` | `NULL` | Which columns carry bibliographic identity, as a named list of citation, authors, year, title, venue, doi. |
 | `style` | `NULL` | A register instruction appended to the writing prompts, such as "formal academic; hedge claims; past tense for findings". |
 | `coherence` | `FALSE` | Revision passes over the finished draft: TRUE for all three, FALSE for none, or any of "structure" (reorder and merge), "cut" (remove repetition) and "register" (polish sentences) by name. |
@@ -1826,7 +1826,7 @@ harnessr](https://elkronos.github.io/harnessr/articles/extending.html#tool)
 | Argument | Default | What it is |
 |----|----|----|
 | `name` |  | The tool's name, as in hr_tool(). |
-| `fn` |  | The function. |
+| `fn` |  | The function. A whole number above 2^53, which R's numbers may round, reaches it as text with every digit the model wrote. |
 | `description` |  | What the tool does, for the model. |
 | `args` | `NULL` | Optional, by argument name: a type ("string", "number", "integer", "boolean", or "array" of strings), or a full JSON schema as a list. A schema may carry a description of the argument. |
 | `version` | `NULL` | The tool's version; a hash of fn's code by default. |

@@ -142,10 +142,13 @@ environment variable: the run stops with a <code>gr_auth_error</code>, unless
 <dd><p>Named list merged into every request body: an object is
 merged field by field, the entries of an array (such as <code>tools</code>) are
 added after those the request already has, and any other value replaces
-the one there. A field given twice is refused. A reasoning
-effort set here (<code>list(reasoning = list(effort = "low"))</code>) is the client's
-default; the <code>effort</code> setting of <code><a href="gr_read_spec.html">gr_read_spec()</a></code> replaces it for the
-calls it covers. Extra fields cannot replace or remove the selected
+the one there. An array is a list without names, a vector of any length
+but one, a vector in <code><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I()</a></code>, or the rows of a matrix or a data frame, so
+<code>stop = c("X", "Y")</code> is added to and <code>stop = "X"</code> replaces. A field given
+twice is refused. A reasoning effort set here
+(<code>list(reasoning = list(effort = "low"))</code>) is the client's default; the
+<code>effort</code> setting of <code><a href="gr_read_spec.html">gr_read_spec()</a></code> replaces it for the calls it covers.
+Extra fields cannot replace or remove the selected
 model. Use the client's <code>model</code> argument or pass <code>model</code> to <code><a href="hr_call.html">hr_call()</a></code>.
 If you override the output limit, the final request must contain one
 positive whole number in the field for that API. Chat accepts either

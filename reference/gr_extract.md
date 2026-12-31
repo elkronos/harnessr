@@ -239,21 +239,22 @@ numbers the sentence states, the sentence must not start or end inside a
 word, and a one-word fragment supports only a value it spells. A number
 counts when the sentence writes it in one of these forms: "1,204", "1
 204", "0,45", a middle-dot decimal point (U+00B7, as the Lancet prints
-"0.84"), "3.2 x 10^-5", "1.2 million" or "\$1.2 bn", "half a million",
-"54%" or "Fifty-four percent" for 0.54, "a quarter", "one in five", "two
-and a half", and English number words ("Twenty-four", "three"). One
-figure with a dot and three digits after it, such as "1.204", can be
-read both ways: it supports 1.204 and, as many European papers write
-thousands, 1204. Look at the quote where a value could be a thousand
-times too large. A word that is not a numeral counts only where it
-counts something: "no deaths" and "none" state zero, "no difference"
-does not, and "the first visit" states no 1. A quotation in Spanish,
-Portuguese, French, Italian, German or Dutch is read with that
-language's number words instead ("veinticuatro", "vierundzwanzig", "1,2
-millions"). A quotation in a script whose number words are not read
-(Cyrillic, Greek, Arabic and the like) that states no number that can be
-read is only checked for being in the chunk. A quotation made of several
-passages (separate lines, bullets,
+"0.84"), "3.2 x 10^-5", "1.2 million" or "\$1.2 bn", "\$1.2 B" (a letter
+after a space counts as a scale beside a currency, or in a field that
+asks for money), "half a million", "54%" or "Fifty-four percent" for
+0.54, "a quarter", "one in five", "two and a half", and English number
+words ("Twenty-four", "three"). One figure with a dot and three digits
+after it, such as "1.204", can be read both ways: it supports 1.204 and,
+as many European papers write thousands, 1204. Look at the quote where a
+value could be a thousand times too large. A word that is not a numeral
+counts only where it counts something: "no deaths" and "none" state
+zero, "no difference" does not, and "the first visit" states no 1. A
+quotation in Spanish, Portuguese, French, Italian, German or Dutch is
+read with that language's number words instead ("veinticuatro",
+"vierundzwanzig", "1,2 millions"). A quotation in a script whose number
+words are not read (Cyrillic, Greek, Arabic and the like) that states no
+number that can be read is only checked for being in the chunk. A
+quotation made of several passages (separate lines, bullets,
 "[...](https://rdrr.io/r/base/dots.html)") is checked passage by
 passage, and what an elision leaves out, or what lies between two
 passages that follow each other within one sentence, may not be a
@@ -272,7 +273,11 @@ establish that the number counts what the field describes: "The dose was
 240 mg daily." verifies `n = 240` as readily as "240 patients were
 randomised." does, and so does a quotation that joins such a sentence to
 another with "[...](https://rdrr.io/r/base/dots.html)". If that matters,
-read the `quote` as well as `verified`.
+read the `quote` as well as `verified`. Nor does it know the scale a
+field is meant in: 1.2 is verified by "\$1.2 B" as well as 1.2e9 is,
+since the field may ask for billions. Say which in the field's
+description, with the currency (see
+[`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md)).
 
 `n_unverified` counts the cells in that row whose value could not be
 tied to a verbatim span, either because no quote was given, or because
@@ -341,14 +346,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1aec3bd7739f.txt
-#> Extracting 'file1aec3bd7739f.txt' with the 'txt' extractor.
+#> [1/1] file1b1446b50462.txt
+#> Extracting 'file1b1446b50462.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
 #>               document                      design   n n_unverified status
-#> 1 file1aec3bd7739f.txt randomised controlled trial 120            0     ok
+#> 1 file1b1446b50462.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

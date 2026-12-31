@@ -165,6 +165,6 @@ writeLines("test_that('g doubles', expect_equal(g(2), 4))",
 git("add", "-A")
 git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
 ag_mine_tasks(repo, "mine")
-#> <ag_task_set> mine, version a95383265a00, 1 task(s)
-#>   cc743df3ee0              Add g(), which doubles its argument Make this change in the 
+#> <ag_task_set> mine, version 8f083efacb51, 1 task(s)
+#>   c9679ab27ff              Add g(), which doubles its argument Make this change in the 
 ```

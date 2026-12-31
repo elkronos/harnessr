@@ -137,7 +137,8 @@ print(x, ...)
   `"tokens"` add `matched`: the arms at equal spend, for a method that
   costs more than the one it is compared with. On each task both arms
   get the same budget; an arm makes as many of its recorded runs as fit
-  at their mean cost on that task, at least one, stops at the first it
+  at their mean cost on that task, at least one, and all of them when
+  they cost nothing and the budget is above 0; it stops at the first it
   accepts and is scored on that one. As the mean decides, a try can cost
   more than the budget on one task and less on another; `matched` has
   the mean `budget`, `spent` and `reference_spent`, and a note counts

@@ -22,7 +22,8 @@ gr_claims(
   bib = NULL,
   effort = NULL,
   unverified = c("exclude", "include"),
-  moderators = NULL
+  moderators = NULL,
+  state_direction = FALSE
 )
 ```
 
@@ -125,6 +126,14 @@ gr_claims(
   other moderator the model names is "exploratory", and so is any split
   of one study against one. See "Moderators" below. Naming a column
   changes nothing that is sent.
+
+- state_direction:
+
+  `TRUE` to have the model state each claim's direction of effect when
+  claims from several batches are reconciled, and to keep findings that
+  differ in it apart. `FALSE` (the default) reads the direction from
+  common English wordings only, and sends what was sent before the
+  setting existed. See "Corpora too large for one prompt".
 
 ## Value
 
@@ -259,14 +268,34 @@ Two findings are kept apart when one states no effect and the other one,
 or when both speak to the same axis and differ. "Improves depressive
 symptoms" and "reduces depressive symptoms" stay together, since a fall
 can be a benefit; for the same reason "improves Y" and "reduces Y" are
-not told apart. The words are English and the lists short, and a
-population outside the list is not recognised, so a merge they do not
-catch is still possible. The merged claim takes the wording of the
-member most studies support, then the one fewest contradict, then the
-first in a fixed order, not the longest, so the result does not depend
-on the order of the table. Its `note` names every other wording it
-absorbed so that it can be seen, and a group mixing claims of different
-`kind` is warned about.
+not told apart. The words are English and the lists short: they read
+common wordings only. "Gave no additional benefit" or "was the same with
+or without it" is not read as no effect, and a population outside the
+list is not recognised, so a merge they do not catch is still possible,
+and opposite findings can end up under one wording. Look for
+`merged with` in `note` to see what was merged. The merged claim takes
+the wording of the member most studies support, then the one fewest
+contradict, then the first in a fixed order, not the longest, so the
+result does not depend on the order of the table. Its `note` names every
+other wording it absorbed so that it can be seen, and a group mixing
+claims of different `kind` is warned about.
+
+With `state_direction = TRUE` the reconcile reply also states how each
+claim's effect points: a benefit, a harm, a rise, a fall, none, mixed or
+unclear. Two findings with different readings are kept apart, whatever
+their wording, and two with the same reading are not parted by the words
+they use. A benefit or a harm beside a rise or a fall can be one
+finding, so there the words decide, as above. A finding whose reading is
+unclear, missing or given twice with two answers is merged only with one
+worded the same. Claims of other kinds have no direction, and are merged
+as before. The reading is the model's own: nothing checks it, and how
+often it is right has not been measured. It adds no request, only a
+longer reply to the one that reconciles the batches, so with a single
+batch the setting does nothing. The check for contradicted citations
+(`$contradictions` of
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md))
+reads the write-up's sentences by the word lists alone, with or without
+it.
 
 A batch is limited by the reply as well as by the context window,
 because the reply names every study it uses: with the default

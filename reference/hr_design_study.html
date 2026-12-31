@@ -114,7 +114,8 @@ the arguments of <code><a href="hr_experiment.html">hr_experiment()</a></code>, 
 <span>  size_by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gate"</span>, <span class="st">"formula"</span><span class="op">)</span>,</span>
 <span>  base <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  search_tasks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span>,</span>
-<span>  signoff_rule <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  signoff_rule <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  cost_test <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -193,6 +194,14 @@ With a rule, <code>search_tasks</code> may not be empty and <code>settings</code
 what a profile may hold (see <code><a href="hr_register_profile.html">hr_register_profile()</a></code>). Both are checked
 before the model is asked.</p></dd>
 
+
+<dt id="arg-cost-test">cost_test<a class="anchor" aria-label="anchor" href="#arg-cost-test"></a></dt>
+<dd><p>Whether the comparison registered in <code>spec</code> also needs the
+new arm to cost less per run than the reference, as in <code><a href="hr_contrast.html">hr_contrast()</a></code>.
+<code>TRUE</code> is the default; the design's <code>note</code> then says so. Give <code>FALSE</code>
+when the goal is accuracy alone: a registered comparison cannot be
+changed once there are results. Only used with <code>base</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -204,8 +213,9 @@ closed form, rounded up), <code>n_floor</code> (the tasks the gate needs for the
 margin when no task differs), <code>power</code> (the gate's exact power at
 <code>n_tasks</code> under the model above, <code>NA</code> when the design is too large to
 enumerate), <code>power_target</code>, <code>expected_discordant</code> and <code>note</code>. With
-<code>base</code> it also has <code>spec</code>, <code>NULL</code> when the design is not runnable: a list
-with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal, which records
+<code>base</code> it also has <code>cost_test</code>, and <code>spec</code>, <code>NULL</code> when the design is not
+runnable: a list with <code>proposal</code> (the registered <code><a href="hr_propose.html">hr_propose()</a></code> proposal,
+which records
 <code>n_tasks</code> and <code>seeds</code> as its planned size: run that many and gate them
 once, since a sign-off rule refuses any other number), <code>experiment</code>
 (the <code>arms</code>, <code>seeds</code>, <code>max_usd</code>, <code>run_usd</code> and <code>contrasts</code> of
@@ -226,8 +236,11 @@ with a <code>signoff_rule</code> its margin may not be wider than the rule's
 
 
 <p>With <code>size_by = "gate"</code>, the default, the number of tasks is the fewest
-at which <code><a href="hr_gate.html">hr_gate()</a></code> with its defaults passes equal arms with probability
-<code>power</code>. The search starts at the larger of two bounds: the closed form
+at which the accuracy test of <code><a href="hr_gate.html">hr_gate()</a></code> with its defaults passes equal
+arms with probability <code>power</code>. When the comparison also needs the new arm to
+cost less (<code>cost_test</code>), that is a second condition, which <code>power</code> does not
+cover: arms of equal accuracy and equal cost fail it.
+The search starts at the larger of two bounds: the closed form
 of <code><a href="hr_mdd.html">hr_n_needed()</a></code>, and the tasks the gate needs for the margin when no
 task differs (36 for a margin of 0.10 and 72 for 0.05), since the gate
 never gives an interval narrower than that. From there the power is

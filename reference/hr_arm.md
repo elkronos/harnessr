@@ -62,27 +62,36 @@ whether it reads it itself, through a helper, or from inside a function
 that built the arm, and the same arm has the same hash in every session
 and after [`saveRDS()`](https://rdrr.io/r/base/readRDS.html). A function
 from a package is hashed by its code and the package's name, and what it
-reads inside the package is not followed. Every name in the code is
-looked up this way, except the arguments of the function itself. In a
-call such as `score(x)` a function is looked up as well, as R does: one
-of yours named `score` counts even when the code also has a number of
-that name. A value left in the workspace with the name of a local
-variable is counted too, so it can give the same arm another hash:
-remove it, or give the variable another name. A value the code assigns
-with `<<-` (a call counter, a log, a cache) is its state, not a setting,
-and is not hashed, whichever of the functions the arm reaches assigns
-it, so using a helper before the arm is built does not change the hash.
-Of an environment `s` that the code finds by name, the parts it reads as
-`s$prompt` or `s[["prompt"]]` are hashed, except those the arm's code
-also assigns, which are state too. A part that only other code changes,
-such as your runner, counts as a setting: give the environment a class
-to leave it out. Nothing in an environment is seen when the code uses it
-any other way (hands it whole to a function, or makes the name of a part
-as it runs), when it has a class, or when it sits in `params`, in a list
-or in another environment (`s$sub$prompt`). A value the code reaches
-some other way (with [`get()`](https://rdrr.io/r/base/get.html), from a
-file, from an option) is not seen either: change `version` when such a
-value changes.
+reads inside the package is not followed. A name is looked up this way
+where the code may read it from outside: not an argument, and not a
+variable the code has given a value by then, so a value left in the
+workspace with the name of a local variable is no part of the hash. Code
+that uses [`rm()`](https://rdrr.io/r/base/rm.html),
+[`eval()`](https://rdrr.io/r/base/eval.html),
+[`with()`](https://rdrr.io/r/base/with.html),
+[`do.call()`](https://rdrr.io/r/base/do.call.html) or
+[`globalenv()`](https://rdrr.io/r/base/environment.html) and the like
+may look past its own variables, so there every name counts. A function
+of yours counts whatever the code gave its name, since R passes over
+what is no function when it looks for one: `score` in `score(x)` or
+`sapply(x, score)` may be yours even when the code has a number of that
+name. So a function left in the workspace with the name of a local
+variable can give the same arm another hash: remove it, or give the
+variable another name. A value the code assigns with `<<-` (a call
+counter, a log, a cache) is its state, not a setting, and is not hashed,
+whichever of the functions the arm reaches assigns it, so using a helper
+before the arm is built does not change the hash. Of an environment `s`
+that the code finds by name, the parts it reads as `s$prompt` or
+`s[["prompt"]]` are hashed, except those the arm's code also assigns,
+which are state too. A part that only other code changes, such as your
+runner, counts as a setting: give the environment a class to leave it
+out. Nothing in an environment is seen when the code uses it any other
+way (hands it whole to a function, or makes the name of a part as it
+runs), when it has a class, or when it sits in `params`, in a list or in
+another environment (`s$sub$prompt`). A value the code reaches some
+other way (with [`get()`](https://rdrr.io/r/base/get.html), from a file,
+from an option) is not seen either: change `version` when such a value
+changes.
 
 ## Details
 

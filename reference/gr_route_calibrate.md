@@ -141,7 +141,9 @@ gr_route_calibrate(
   `"error"` (the default) refuses with class `hr_experiment_changed`,
   `"warning"` goes on with a warning of class
   `hr_experiment_setup_changed`, `"allow"` goes on. New runs then stand
-  beside old ones under the same routes.
+  beside old ones under the same routes. The options a calibration sets
+  or proposes (`auto_routes`, `auto_threshold`, `auto_max_tokens`) may
+  differ: its runs do not use them.
 
 ## Value
 

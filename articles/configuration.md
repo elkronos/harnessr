@@ -393,7 +393,7 @@ hr_decisions(res$trace)[, c("point", "choice", "actor", "reason")]
 #> 15            setup                       budget.max_usd = 3 harness
 #> 16            setup           budget.max_wall_clock_s = 1800 harness
 #> 17            setup                   budget.max_calls = 120 harness
-#> 18            setup                budget.max_tokens = 2e+06 harness
+#> 18            setup              budget.max_tokens = 2000000 harness
 #> 19            setup        oversight.self_confidence = FALSE harness
 #> 20        parameter context.trigger_fraction from 0.7 to 0.8   model
 #> 21 guard: test_gate                                   passed harness
@@ -676,7 +676,7 @@ hr_config()
 #>   budget.max_usd                 3                      guess
 #>   budget.max_wall_clock_s        1800                   guess
 #>   budget.max_calls               120                    guess
-#>   budget.max_tokens              2e+06                  guess
+#>   budget.max_tokens              2000000                guess
 #>   transport.max_retries          NULL                   guess
 #>   transport.timeout_s            NULL                   guess
 #>   transport.cache_ttl            client                 guess

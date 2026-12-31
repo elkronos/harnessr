@@ -145,6 +145,8 @@ no overlap, the chunks joined end to end are the document text exactly.</p></dd>
 
 <dt id="arg-prefix-section">prefix_section<a class="anchor" aria-label="anchor" href="#arg-prefix-section"></a></dt>
 <dd><p>For <code>method = "structural"</code>: prepend the heading.
+A heading that leaves too little of <code>max_tokens</code> for the text is shortened
+where it is repeated, and kept whole in a chunk of its own.
 When the extractor supplies no sections, headings are found inline: a
 markdown <code>#</code> line, or a short line that is numbered and starts with a
 capital of any script (or a letter of a script without case), or is in

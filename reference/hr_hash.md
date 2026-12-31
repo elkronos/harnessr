@@ -47,16 +47,26 @@ it only to recompute a key that was stored before the change.
 
 Attributes other than names, dimensions and factor levels are not
 hashed, and a classed value such as a date goes in as
-[`as.character()`](https://rdrr.io/r/base/character.html) prints it. A
-date-time goes in as its instant, in UTC, whatever its time zone or the
-session's. Numbers are written the same whatever `options(OutDec)` and
-`options(scipen)` are, and text with no declared encoding whose bytes
-are valid UTF-8 is read as UTF-8. The code of a function goes in as
-[`deparse()`](https://rdrr.io/r/base/deparse.html) writes it, with its
-numbers in full, which depends on the locale when the code holds text
-that is not ASCII. A call, a formula or an expression goes in as its
-code too, the same in every locale and whether or not
-`options(keep.source)` is on.
+[`as.character()`](https://rdrr.io/r/base/character.html) prints it. An
+environment, an S4 object or an external pointer goes in by its class
+only, so two of one class hash alike: what one holds may change as it is
+used, and a stored hash must not. Put what matters of it in a list. A
+list is read at any depth. A 64-bit integer (class `integer64`) goes in
+with every digit, whether or not 'bit64' is loaded and whatever `exact`
+is. A date-time goes in as its instant, in UTC, whatever its time zone
+or the session's. Numbers are written the same whatever
+`options(OutDec)` and `options(scipen)` are, and text with no declared
+encoding whose bytes are valid UTF-8 is read as UTF-8. The code of a
+function goes in as [`deparse()`](https://rdrr.io/r/base/deparse.html)
+writes it, with its numbers in full, which depends on the locale when
+the code holds text that is not ASCII. A call, a formula or an
+expression goes in as its code too, the same in every locale and whether
+or not `options(keep.source)` is on.
+
+The functions that take data turn 64-bit integers into ordinary numbers,
+or into text when a number could not hold every digit. A value of that
+class that an arm's function finds in its own surroundings is left as it
+is, so convert it there.
 
 ## See also
 

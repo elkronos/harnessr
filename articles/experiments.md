@@ -75,7 +75,7 @@ arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
 dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/Rtmpmy6ZNW/exp-7f7c66156457
+#> <hr_experiment> 180 run(s) in /tmp/RtmpKsRKjT/exp-7fce33820f58
 #>   reference             60 run(s), 30 of 60 scored solved (50%), 1.2 US dollars
 #>   reference_rerun       60 run(s), 37 of 60 scored solved (62%), 1.2 US dollars
 #>   cheaper               60 run(s), 33 of 60 scored solved (55%), 0.6 US dollars
@@ -698,7 +698,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/Rtmpmy6ZNW/cal-7f7c38c042b
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpKsRKjT/cal-7fce216acf5
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -821,7 +821,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-31T02:59:06.230Z, at most 5 US dollars, 12 search task(s) held out
+#>   registered 2026-12-31T06:36:33.020Z, at most 5 US dollars, 12 search task(s) held out
 ```
 
 ### The gate
@@ -1084,11 +1084,16 @@ gate’s own rule, from the margin and your measured `p_disc` (such as the
 rerun’s flip rate): it starts at the larger of the closed form of
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
 and the tasks the gate needs when no task differs, and adds tasks until
-the gate passes equal arms with probability `power` (0.8).
-`size_by = "formula"` keeps the closed form alone. It prices the study
-at `run_usd` a run, and checks it against the held-out tasks you have
-and the budget you fixed. The model chooses what to test, never the size
-or the budget. It runs nothing.
+the gate’s accuracy test passes equal arms with probability `power`
+(0.8). `size_by = "formula"` keeps the closed form alone. It prices the
+study at `run_usd` a run, and checks it against the held-out tasks you
+have and the budget you fixed. The model chooses what to test, never the
+size or the budget. It runs nothing.
+
+By default the registered comparison also needs the new arm to cost less
+than the reference, which `power` does not cover. Give
+`cost_test = FALSE` when the goal is accuracy alone: the comparison
+cannot be changed once there are results.
 
 ``` r
 

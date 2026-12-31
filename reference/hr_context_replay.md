@@ -159,7 +159,10 @@ the requests after its first. A summary in the first request replayed is
 kept, since nothing recorded says it is not the run's task. A message
 the run's own strategy dropped before any request sent it cannot be
 restored, so a trace from a run that compacted is rebuilt from what its
-prompts held.
+prompts held. A message with the words of an earlier one is told from it
+by its place after what the prompt kept of the one before. When what a
+compaction kept and what the run then added read exactly alike, nothing
+in the prompt tells them apart, and one of them may be missed.
 
 Nothing here calls a model. A strategy whose card says it makes extra
 calls (one that writes summaries) is refused unless `client` is a mock

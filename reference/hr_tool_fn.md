@@ -23,7 +23,9 @@ hr_tool_fn(tool, fn, read_only = TRUE)
 - fn:
 
   A function of one argument, the call's arguments as a named list, that
-  returns a string.
+  returns a string. A whole number that R's numbers cannot hold exactly,
+  such as an id of 17 digits or more, comes as text with every digit the
+  model wrote, and so does an array with one in it.
 
 - read_only:
 

@@ -112,7 +112,8 @@ running on any platform; on Windows, any process it started can.
 
 A program stopped at `timeout` seconds is `"timeout"`, with the
 degradation `"command_timeout"`, and a program that cannot be found is
-`"error"`. No warning from
+`"error"`, as is a command too long for the system to start (128 KB on
+Linux, 32 KB on Windows); `stderr` then says so. No warning from
 [`system2()`](https://rdrr.io/r/base/system2.html) reaches the caller.
 Ctrl+C while the program runs is an interrupt of the call, as it is
 anywhere else in R, and not a result of the program (on Windows it can

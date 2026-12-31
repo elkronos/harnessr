@@ -111,11 +111,12 @@ settings, as <code>"needle:top_k=2,max_tokens=200"</code>; one string to use in
 place of the base arm's name; or one string per row. A number is
 written to 7 significant digits, or more where two arms would else
 have the same name. Where the names are still the same, a <code>POSIXct</code>
-date-time gets its zone's abbreviation. Two date-times with one clock
-time in two zones that share an abbreviation (<code>CST</code> is used in China,
-in Taiwan and in Chicago) are two arms with one name, which is
-an error: give one string per row for them. Their <code>param.&lt;name&gt;</code>
-column still reads the same for both, so compare them by arm.</p></dd>
+date-time gets its offset and the time zone it was declared in, as in
+<code>2026-01-01 12:00:00 +0800 Asia/Shanghai</code>, or the abbreviation of the
+session's zone when none was declared. Values that differ in something
+their text does not show (two functions, <code>1L</code> and <code>1</code>, 1 mg and 1 g) get
+the first six characters of the value's hash, as in <code>&lt;function&gt; #af2649</code>,
+in the name and in the <code>param.&lt;name&gt;</code> column.</p></dd>
 
 </dl></div>
     <div class="section level2">

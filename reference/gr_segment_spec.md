@@ -74,7 +74,9 @@ gr_segment_spec(
 
 - prefix_section:
 
-  For `method = "structural"`: prepend the heading. When the extractor
+  For `method = "structural"`: prepend the heading. A heading that
+  leaves too little of `max_tokens` for the text is shortened where it
+  is repeated, and kept whole in a chunk of its own. When the extractor
   supplies no sections, headings are found inline: a markdown `#` line,
   or a short line that is numbered and starts with a capital of any
   script (or a letter of a script without case), or is in capitals.

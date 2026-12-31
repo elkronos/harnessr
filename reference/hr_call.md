@@ -99,7 +99,12 @@ hr_call(
 
 - ...:
 
-  Extra top-level body fields, each given once.
+  Extra top-level body fields, each given once. They are merged into the
+  request as the client's `extra_body` is (see
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)):
+  the entries of an array are added after those there, whether you write
+  it as `list("X")`, `c("X", "Y")` or `I("X")`, and one bare value
+  replaces.
 
 - effort:
 

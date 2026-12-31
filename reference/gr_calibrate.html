@@ -253,7 +253,9 @@ recall or M), <code>rule</code>, <code>recall_target</code>, <code>conf</code>, 
 <dt><code>reviewers</code></dt>
 <dd><p>Only for a sheet with several reviewers:
 <code>reviewers</code> (their labels), <code>n_reviewers</code>, <code>rule</code> (how the consensus
-was formed), <code>conflicts</code> (documents they disagreed on), <code>consensus</code>
+was formed: a rule of <code><a href="gr_reference_consensus.html">gr_reference_consensus()</a></code>; <code>"agreement"</code> for a
+sheet saved before it held its rule, in which no two reviewers
+differed; or <code>NA</code>, by hand), <code>conflicts</code> (documents they disagreed on), <code>consensus</code>
 (how each document's consensus was reached, counted), <code>weighted</code>,
 <code>sensitivity</code> (one row per reviewer and statistic: <code>estimate</code>,
 <code>lower</code>, <code>upper</code>, <code>n</code>, <code>method</code>), <code>agreement</code> (one row per pair of

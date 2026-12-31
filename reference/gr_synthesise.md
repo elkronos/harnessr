@@ -86,8 +86,10 @@ gr_synthesise(
   How citations appear in the finished prose. `"auto"` (the default)
   names the studies when the table can name all of them and uses markers
   when it cannot. `"author-year"` asks for names and warns if they
-  cannot be produced; `"numeric"` gives `(1, 2)`; `"marker"` leaves
-  `[study 1]` as written.
+  cannot be produced; `"numeric"` gives `(1, 2)`, the numbers of the
+  studies, and needs no bibliographic column: without one the reference
+  list gives each number's document. `"marker"` leaves `[study 1]` as
+  written.
 
   The model always writes `[study N]`, whatever this is set to, and the
   rendering happens afterwards from the table. A marker can be checked
@@ -450,13 +452,16 @@ An object of class `gr_synthesis`:
   records: studies with at least one value whose quote verified),
   `linked` (`TRUE` when it cites at least one verified record; `NA` when
   the table cannot say) and `flag`: `"cites no study"`,
-  `"cites no verified record"`, or NA. When the extraction carried its
-  evidence, also `document_ids`, `chunk_ids` and `pages`: where the
-  verified records it cites hold their verified values, chunks and pages
-  written `study:chunk` and `study:page`. A flag marks nothing partial;
-  it says where to look. Every field of the extraction counts, the
-  bibliographic ones too. With a bare table, which has no evidence, a
-  study is a verified record when `n_filled` is above `n_unverified`.
+  `"cites no verified record"`, `"bold or italic text, cites no study"`
+  (a sentence wholly in bold or italics with more of its paragraph after
+  it, which may be a heading or a claim; it is not counted as a defect),
+  or NA. When the extraction carried its evidence, also `document_ids`,
+  `chunk_ids` and `pages`: where the verified records it cites hold
+  their verified values, chunks and pages written `study:chunk` and
+  `study:page`. A flag marks nothing partial; it says where to look.
+  Every field of the extraction counts, the bibliographic ones too. With
+  a bare table, which has no evidence, a study is a verified record when
+  `n_filled` is above `n_unverified`.
 
 - `uncited`:
 
@@ -661,12 +666,14 @@ figures of the same sentence ("120 of 1,020 (11.8%)"), or from a ratio
 in it read as a change from 1 ("HR 0.78, a 22% lower hazard"). It counts
 as a difference in points between two figures of one field of a cited
 row, or between two percentages of one cited row. A year a cited row
-carries in any column counts, and so does the number of studies the
-sentence cites, its section was shown or the review was written from, or
-how many of those rows share a field's value ("10 were randomised
-trials"). After "about", "more than", "fewer than" and their like, a
-figure counts within a tenth (about) or a quarter (a bound) of a value
-it could have come from; `figure_bands` changes these shares.
+carries in any column counts, and so does the number in the name of a
+study ("Study 329") when a cited row carries it in any column, and the
+number of studies the sentence cites, its section was shown or the
+review was written from, or how many of those rows share a field's value
+("10 were randomised trials"). After "about", "more than", "fewer than"
+and their like, a figure counts within a tenth (about) or a quarter (a
+bound) of a value it could have come from; `figure_bands` changes these
+shares.
 
 The check does not read these as figures: a citation's ids, written bare
 as well ("studies 12 to 15"), a whole number below ten that is not a
@@ -675,7 +682,10 @@ number joined to a name ("COVID-19", "IL-6"), an ordinal, a decade
 ("1990s", "in their 60s"), an interval's level (`95% CI`), a
 significance threshold (`p < .001`, "p value below 0.05") and a
 significance level ("at the 5% level"). Numbers written in words are not
-checked.
+checked. A number straight after "study" is a citation only where the
+table has a study of that number: "in the heart failure study 45 people
+died" is not checked in a review of 60 studies, since 45 is one of them.
+The more studies a review has, the more such figures go unread.
 
 A figure found nowhere is reported in `$figures` and counted in
 `$sections$n_unbacked`, and the run warns (`gr_synth_unbacked_figures`)
@@ -712,8 +722,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1aec3e86aeea.txt
-#> Extracting 'file1aec3e86aeea.txt' with the 'txt' extractor.
+#> [1/1] file1b14310ef65b.txt
+#> Extracting 'file1b14310ef65b.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

@@ -142,11 +142,13 @@ With `blind = TRUE` only the columns listed above for the kind are
 copied from `items`; nothing else is, so no model output, score, verdict
 or sampling detail reaches the sheet by accident. With `blind = FALSE`
 the other columns are copied too, each named `model_<name>` unless it
-already starts with `model_`. Columns about how items were sampled or
-assigned (`cluster`, `split`, `stratum`, `strata`, `inclusion_prob`,
-`weight`, `frame_n`, `screened_n`, `sampled_from`) are never written,
-except on a screening sheet. There a blind sheet carries the frame as
-the opaque key a blind
+already starts with `model_`. Two that would get one name, such as
+`score` and `model_score`, stop with an error of class `gr_bad_setting`
+that names them, unless they hold the same values. Columns about how
+items were sampled or assigned (`cluster`, `split`, `stratum`, `strata`,
+`inclusion_prob`, `weight`, `frame_n`, `screened_n`, `sampled_from`) are
+never written, except on a screening sheet. There a blind sheet carries
+the frame as the opaque key a blind
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
 sheet carries, made from plain frame names when `items` has them (a
 stacked frame also needs `stratum`, `inclusion_prob`, `frame_n` and
@@ -295,7 +297,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpLUSKmn/qa-labels.csv', with instructions in '/tmp/RtmpLUSKmn/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpMdGEmE/qa-labels.csv', with instructions in '/tmp/RtmpMdGEmE/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             

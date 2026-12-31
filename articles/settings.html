@@ -129,7 +129,7 @@ and how to test a change.</p>
 <span><span class="co">#&gt;   read               47     8</span></span>
 <span><span class="co">#&gt;   screen             31    11</span></span>
 <span><span class="co">#&gt;   extract             8     3</span></span>
-<span><span class="co">#&gt;   synthesise         27     5</span></span></code></pre></div>
+<span><span class="co">#&gt;   synthesise         28     5</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="reading-the-tables">Reading the tables<a class="anchor" aria-label="anchor" href="#reading-the-tables"></a>
 </h2>
@@ -2754,6 +2754,16 @@ whose quote did not verify, or that came with no quote (see
 gr_extract(), “Verifying it”).</td>
 </tr>
 <tr class="odd">
+<td align="left"><code>state_direction</code></td>
+<td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+<td align="left">TRUE to have the model state each claim’s direction of
+effect when claims from several batches are reconciled, and to keep
+findings that differ in it apart.</td>
+</tr>
+<tr class="even">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2761,7 +2771,7 @@ gr_extract(), “Verifying it”).</td>
 <td align="left"></td>
 <td align="left">Passed to the model call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2769,7 +2779,7 @@ gr_extract(), “Verifying it”).</td>
 <td align="left"></td>
 <td align="left">Passed to the model call.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_sections</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>6</code></td>
@@ -2778,7 +2788,7 @@ gr_extract(), “Verifying it”).</td>
 <td align="left">Upper bound on sections, before the closing one: one
 number, at least 1.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>closing</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>What is missing</code></td>
@@ -2788,7 +2798,7 @@ number, at least 1.</td>
 claims and anything unplaced, with outer spaces and leading # marks
 taken off as for the other headings.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_outline_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2796,7 +2806,7 @@ taken off as for the other headings.</td>
 <td align="left"></td>
 <td align="left">The reply limit for the outline call.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>effort</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2806,7 +2816,7 @@ taken off as for the other headings.</td>
 one string, or a character vector named by stage, as effort in
 gr_read_spec().</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>alternatives</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>1</code></td>
@@ -2814,7 +2824,7 @@ gr_read_spec().</td>
 <td align="left"></td>
 <td align="left">How many outlines to ask for, from 1 to 10.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-automatic"><code>choice</code></a></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>first</code></td>
@@ -2823,7 +2833,7 @@ gr_read_spec().</td>
 <td align="left">Which outline comes back when there are
 alternatives.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>max_cells</code></td>
 <td align="left"><code><a href="../reference/gr_gaps.html">gr_gaps()</a></code></td>
 <td align="left"><code>40</code></td>
@@ -2832,7 +2842,7 @@ alternatives.</td>
 <td align="left">Cap on reported empty combinations, which grow as the
 product of two fields’ sizes.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>min_reported</code></td>
 <td align="left"><code><a href="../reference/gr_gaps.html">gr_gaps()</a></code></td>
 <td align="left"><code>0.5</code></td>
@@ -2841,7 +2851,7 @@ product of two fields’ sizes.</td>
 <td align="left">A field missing for more than this fraction of studies
 is reported as not reported.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2849,7 +2859,7 @@ is reported as not reported.</td>
 <td align="left"></td>
 <td align="left">Overrides for the writing calls.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>max_section_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>1200</code></td>
@@ -2857,7 +2867,7 @@ is reported as not reported.</td>
 <td align="left"></td>
 <td align="left">Overrides for the writing calls.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2865,7 +2875,7 @@ is reported as not reported.</td>
 <td align="left"></td>
 <td align="left">Overrides for the writing calls.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>include_unclear</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -2875,7 +2885,7 @@ is reported as not reported.</td>
 rows whose extraction was incomplete (status “incomplete”: some of the
 requests failed, and the values are from the rest of the document).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>cite_style</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>auto</code></td>
@@ -2883,7 +2893,7 @@ requests failed, and the values are from the rest of the document).</td>
 <td align="left"></td>
 <td align="left">How citations appear in the finished prose.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>style</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2892,7 +2902,7 @@ requests failed, and the values are from the rest of the document).</td>
 <td align="left">A register instruction appended to the writing prompts,
 such as “formal academic; hedge claims; past tense for findings”.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="review.html#set-synthesis"><code>coherence</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>FALSE</code></td>
@@ -2902,7 +2912,7 @@ such as “formal academic; hedge claims; past tense for findings”.</td>
 three, FALSE for none, or any of “structure” (reorder and merge), “cut”
 (remove repetition) and “register” (polish sentences) by name.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><code>references</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>TRUE</code></td>
@@ -2911,7 +2921,7 @@ three, FALSE for none, or any of “structure” (reorder and merge), “cut”
 <td align="left">Append a ## References section built from the studies
 the finished text cites.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>effort</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2921,7 +2931,7 @@ the finished text cites.</td>
 one string, or a character vector named by stage, as effort in
 gr_read_spec().</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>coherence_rounds</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>1</code></td>
@@ -2931,7 +2941,7 @@ gr_read_spec().</td>
 revises the text the round before it kept, and the pass stops at the
 first round that is discarded or changes nothing.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="review.html#set-synthesis"><code>figure_bands</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>c(about = 0.1, over = 0.25, under = 0.25)</code></td>
@@ -2943,7 +2953,7 @@ about (the share either way that “about 1,200” covers), over (the share
 above that “more than 1,000” covers) and under (the share below that
 “fewer than 1,000” covers).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>prominence</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>c(top = 1/3, middle = 1/3)</code></td>
@@ -2952,7 +2962,7 @@ above that “more than 1,000” covers) and under (the share below that
 <td align="left">How much of the writing prompt’s sentence budget each
 claim of a section gets, by rank: c(top = , middle = ).</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><code>study_weights</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2965,7 +2975,7 @@ see prominence): NULL (the default) for the package’s weight, 0.5 + 0.5
 (the mean of the known ones when n is missing) and filled the share of a
 row’s filled cells whose quotations verified (0.5 when unknown).</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>revision_check</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>lexicon</code></td>
@@ -2974,7 +2984,7 @@ row’s filled cells whose quotations verified (0.5 when unknown).</td>
 <td align="left">What checks a kept revision pass beyond the citation,
 figure and length checks.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left"><a href="review.html#set-synthesis-context"><code>context_policy</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
@@ -2984,7 +2994,7 @@ figure and length checks.</td>
 named list of its arguments) for what the write-up cuts when its text
 does not fit: the gaps, and batch drafts too long for a merge.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left"><a href="review.html#set-synthesis-context"><code>context_order</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>relevance</code></td>
@@ -3078,7 +3088,7 @@ under “guesses, to calibrate”.</p>
 <span><span class="co">#&gt;   budget.max_usd                 3                      guess</span></span>
 <span><span class="co">#&gt;   budget.max_wall_clock_s        1800                   guess</span></span>
 <span><span class="co">#&gt;   budget.max_calls               120                    guess</span></span>
-<span><span class="co">#&gt;   budget.max_tokens              2e+06                  guess</span></span>
+<span><span class="co">#&gt;   budget.max_tokens              2000000                guess</span></span>
 <span><span class="co">#&gt;   transport.max_retries          NULL                   guess</span></span>
 <span><span class="co">#&gt;   transport.timeout_s            NULL                   guess</span></span>
 <span><span class="co">#&gt;   transport.cache_ttl            client                 guess</span></span>

@@ -31,7 +31,8 @@ The sheet in wide form, one row per document, with `human_decision`
 holding the consensus and `consensus_from` how each row's was reached
 (`"unanimous"`, `"one reviewer"`, `"majority"`, `"tie kept"`,
 `"any include"`, `"adjudicated"` or `"no decision"`). The rule is kept
-in the attribute `consensus_rule`, and the number of documents the
+in the column `consensus_rule`, so a sheet saved to a file still says
+it, and in the attribute of that name, and the number of documents the
 reviewers disagreed on in `conflicts`. `decided` counts who settled the
 disagreements: a person (the adjudicator) or the rule.
 

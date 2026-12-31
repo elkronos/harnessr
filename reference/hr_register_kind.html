@@ -105,7 +105,10 @@ kinds. Registering a kind again replaces what was kept for it.</p>
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>Anything else to keep with the kind, such as <code>registry</code>, the
-name of the registry its modules are kept in.</p></dd>
+name of the registry its modules are kept in. <code>workers</code>, a list of two
+functions, says what a parallel worker needs to have the same modules:
+<code>snapshot()</code> returns it in the process that sends the work, and
+<code>restore(values)</code> puts it in place in the worker.</p></dd>
 
 
 <dt id="arg-get-set-check">get, set, check<a class="anchor" aria-label="anchor" href="#arg-get-set-check"></a></dt>

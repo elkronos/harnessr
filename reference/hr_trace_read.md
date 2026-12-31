@@ -106,6 +106,9 @@ read back too, and so are the raises of traces folded into it
 lists the raises of the run. A file without them, from a run with no
 policy or from an older harnessr, gives an empty log.
 
+A whole number no double holds, such as a long 64-bit id in the run's
+`meta`, is read as text with every digit.
+
 ## Fields only a trace read back has
 
 - `source`:
@@ -170,7 +173,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1aec26b154bc.json"
+#> [1] "file1b142e4485a6.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

@@ -140,8 +140,8 @@ The default rules, in order:
   and a write whose target is left to a variable the command does not
   set is denied when a protected name appears anywhere in it. Writes
   made from code (an R or Python script), and by other programs that
-  write (`tar -x`, `sort -o`), are not seen here; the loop puts those
-  back after the call (see
+  write (`tar -x`, `sort -o`, the `w` command of `sed`), are not seen
+  here; the loop puts those back after the call (see
   [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)).
 
 - `allowlist`:
@@ -150,6 +150,9 @@ The default rules, in order:
   an interpreter given inline code, asks a person, so an automated run
   denies it, unless it is one of the exact commands of
   [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md).
+  It limits which programs start, not what they do: `git`, `make`, `R`
+  and `Rscript` can run any code from a file, so an allowlist does not
+  take the place of a sandbox.
 
 Then every other call is allowed.
 

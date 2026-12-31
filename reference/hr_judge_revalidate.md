@@ -51,7 +51,9 @@ hr_judge_revalidate(
 
   A data frame with one row per item and the character columns
   `response` (what the judge grades) and `reference` (the reference
-  answer).
+  answer). A row where either is missing or blank is refused
+  (`gr_bad_setting`) before any request is sent: the judge never sees
+  such an item, so it says nothing about the judge.
 
 - human:
 
@@ -193,7 +195,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 11f171f4bcee
+#>   origin: session, record_sha256 686161f5de49
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

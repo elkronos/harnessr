@@ -229,7 +229,7 @@ correlated at 0.1:
 
 hr_mdd(32, n_clusters = 8, icc = 0.1, p_disc = 0.15)
 #> <hr_mdd> 25.5 points at 80% power, one-sided alpha 0.025
-#>   32 items in 8 clusters (m = 4, 4 after cv 0), ICC_D 0.1: DE 1.3, n_eff 24.6
+#>   32 items in 8 clusters (m = 4, 4 after cv 0), ICC_D 0.1: DE 1.3, n_eff 24.62
 #>   p_disc 0.15
 #>   Note: about 4.8 discordant items are expected, fewer than 5, so the normal closed form is not reliable here; check the power by simulation.
 hr_n_needed(0.05, m = 4, icc = 0.1, p_disc = 0.15)
@@ -913,7 +913,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 a4dc719164a6
+#>   origin: session, record_sha256 6470758bcaad
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]

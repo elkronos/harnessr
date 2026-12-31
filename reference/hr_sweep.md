@@ -42,11 +42,12 @@ hr_sweep(base, grid, name = NULL)
   base arm's name; or one string per row. A number is written to 7
   significant digits, or more where two arms would else have the same
   name. Where the names are still the same, a `POSIXct` date-time gets
-  its zone's abbreviation. Two date-times with one clock time in two
-  zones that share an abbreviation (`CST` is used in China, in Taiwan
-  and in Chicago) are two arms with one name, which is an error: give
-  one string per row for them. Their `param.<name>` column still reads
-  the same for both, so compare them by arm.
+  its offset and the time zone it was declared in, as in
+  `2026-01-01 12:00:00 +0800 Asia/Shanghai`, or the abbreviation of the
+  session's zone when none was declared. Values that differ in something
+  their text does not show (two functions, `1L` and `1`, 1 mg and 1 g)
+  get the first six characters of the value's hash, as in
+  `<function> #af2649`, in the name and in the `param.<name>` column.
 
 ## Value
 

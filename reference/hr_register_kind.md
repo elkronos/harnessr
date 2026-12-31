@@ -25,7 +25,10 @@ hr_register_kind(name, ..., get = NULL, set = NULL, check = NULL)
 - ...:
 
   Anything else to keep with the kind, such as `registry`, the name of
-  the registry its modules are kept in.
+  the registry its modules are kept in. `workers`, a list of two
+  functions, says what a parallel worker needs to have the same modules:
+  `snapshot()` returns it in the process that sends the work, and
+  `restore(values)` puts it in place in the worker.
 
 - get, set, check:
 

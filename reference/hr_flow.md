@@ -81,9 +81,18 @@ then counted even when its process dies before it adds the trace.
 
 `ctx$once(key, make)` settles a value for the whole run: the first step
 to ask for `key` gets what the function `make()` returns, and every
-later one gets that value, in a run that goes on from `save_dir` too.
+later one gets that value. A run that goes on from `save_dir` gets it
+too, as long as the step that made it is as it was. Once the settings,
+the code or the input of that step changed, as in another arm of a
+benchmark, the value is made again, and a saved step that had read the
+old one runs again. For a value that depends on none of them,
+`ctx$once(key, make, shared = TRUE)` keeps one for every run of the item
+in that folder.
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
-keeps the commit its coding agents start from there.
+keeps the commit its coding agents start from that way. A `key` that
+holds an environment, an S4 object or an external pointer is refused,
+since its content is no part of a hash (see
+[`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)).
 
 ## Branches
 
@@ -129,10 +138,11 @@ from its own process.
 With `save_dir`, what each step returned is saved there as it finishes.
 Run the flow on the same item again, after an error, an interrupt or a
 crash, and it goes on from there. A saved step runs again when its code,
-its settings, what it was given, or the address, model or `extra_body`
-of the client changed. A change to anything else you put in `ctx` is not
-noticed. A step that did not finish, a held one and one with
-`save = FALSE` always run again. For a fresh run, give another folder.
+its settings, what it was given, what it got from `ctx$once()`, or the
+address, model or `extra_body` of the client changed. A change to
+anything else you put in `ctx` is not noticed. A step that did not
+finish, a held one and one with `save = FALSE` always run again. For a
+fresh run, give another folder.
 
 `max_usd` then holds all the attempts at one item together, in a
 benchmark those of each arm by themselves. An agent that was cut off

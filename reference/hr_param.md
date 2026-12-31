@@ -162,7 +162,8 @@ The rules by type:
   One of `choices`, matched as
   [`match.arg()`](https://rdrr.io/r/base/match.arg.html) matches, so an
   unambiguous abbreviation is accepted and the whole `choices` vector
-  means the first choice. Anything else is an error naming the choices.
+  means the first choice. `NULL` means the default, or the first choice
+  when there is none. Anything else is an error naming the choices.
 
 - `string`, `file`, `module_ref`:
 

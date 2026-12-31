@@ -98,7 +98,7 @@ whole double, so that column is a double whenever one such value is
 present. A value that carries more than one number, such as "120 (60 per
 arm)", is recorded as missing rather than run together, and so is one
 that reads more than one way: a scale word or suffix ("3 million",
-"12k"), a comma that is neither between groups of three digits nor after
+"12k", "$1.2 B"), a comma that is neither between groups of three digits nor after
 a lone zero ("1,5"; "1,204" and "0,85" are read), a superscript or a
 fraction character after the number, a dash between a word and the number
 with a space on each side ("change - 45"), a fraction in an
@@ -107,7 +107,14 @@ a plain yes or no ("unclear").
 <code><a href="gr_extract.html">gr_extract()</a></code> counts such a value in <code>n_unverified</code> rather than reporting
 the field as not reported. Digits of other scripts (Arabic-Indic,
 Persian, full-width) and a typeset minus sign are read as they are meant,
-and so is a sign before a currency mark ("-$3,400").</p></dd>
+and so is a sign before a currency mark ("-$3,400").</p>
+<p>A <code>T</code>, <code>K</code>, <code>m</code> or <code>M</code> after a number is a unit ("3 T" is 3) unless the
+answer, its quotation or the document shows that it scales money, and a
+<code>B</code> always scales. The text cannot always tell: "3 T" from "It was SAR 3
+T in 2023" is kept as 3, since SAR is also a term of imaging. So for an amount of
+money, name the currency or the kind of amount in <code>description</code>
+("Annual budget, in US dollars"). Every such letter is then a scale, and
+an answer such as "3 T" is missing rather than 3.</p></dd>
 
 
 <dt id="arg-values">values<a class="anchor" aria-label="anchor" href="#arg-values"></a></dt>
