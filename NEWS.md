@@ -934,6 +934,10 @@
 * A request or a read refused by a limit names what set it: `max_usd` or
   `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, or a governor on the
   trace. It always named `hr_options()`, which then changed nothing.
+* An error in the code of a step of `hr_flow()` names the flow and the step. It read
+  "Error in job$fn(job$x, ctx)".
+* `print()` of a flow shows its wiring: each step in order, what it follows, its
+  condition, its loop and the limits. For a chain it lists the steps.
 
 ## Reading, checking and writing
 

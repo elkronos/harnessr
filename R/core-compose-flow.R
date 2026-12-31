@@ -95,12 +95,27 @@ node_line <- function(name, node) {
          })
 }
 
+#' A flow in words, for print(): each step in the order the wiring allows, what
+#' it follows and what decides whether it runs, then the limits.
+#' @noRd
+flow_lines <- function(flow, name) {
+  nodes <- flow_wire(flow$nodes)
+  order <- flow_plan(nodes, sprintf("Flow '%s'", name))$order
+  c("  steps:", vapply(order, function(n) paste0("    ", node_line(n, nodes[[n]])), ""),
+    if (!is.null(flow$max_usd)) sprintf("  at most %s US dollars a run", limit_text(flow$max_usd)),
+    if (!identical(as.integer(flow$workers), 1L)) sprintf("  up to %d steps at the same time", as.integer(flow$workers)),
+    if (!is.null(flow$save_dir)) sprintf("  saved in %s", flow$save_dir))
+}
+
 #' Run steps as a graph, with branches and loops, as one arm
 #'
 #' `hr_flow()` turns steps into an [hr_arm()], as [hr_chain()] does, and lets
 #' them branch, join and loop. Wire a step with [hr_node()]; one given as it
 #' is follows the step before it, so a flow of plain steps runs as a chain
 #' does.
+#'
+#' Print a flow to see its wiring: each step in order, what it follows, whether a
+#' condition or a person decides if it runs, and where it goes back to.
 #'
 #' @section What a step gets:
 #' A step that follows one other gets what that step returned. A step that
@@ -855,7 +870,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       given$answer <- answer$print
     }
     passes[[n]] <<- passes[[n]] + 1L
-    list(name = n, fn = node$fn, x = x, params = node$params, results = lapply(out[shown], `[[`, 1L),
+    list(name = n, flow = name, fn = node$fn, x = x, params = node$params, results = lapply(out[shown], `[[`, 1L),
          given = given)
   }
   finish <- function(job, value, was = "ran") {
@@ -966,7 +981,22 @@ flow_do <- function(job, ctx) {
       flow_note(job$ledger, "end", (trace$spent_usd %||% 0) - start)
     })
   }
-  job$fn(job$x, ctx)
+  # Said of the error a step's own code raised, whose call would else be the
+  # one below. What stops a run (a limit, a wait for a person) names itself.
+  withCallingHandlers(job$fn(job$x, ctx), error = function(e) {
+    if (!inherits(e, "gr_error") && is_nonblank(e[["message"]])) stop(flow_step_error(e, job))
+  })
+}
+
+#' The error `e` of a step with the flow and the step in its message, and the
+#' classes and fields it had. The call that ran the step says nothing to a
+#' person, so an error that names it is given none.
+#' @noRd
+flow_step_error <- function(e, job) {
+  e[["message"]] <- sprintf("Flow '%s', step '%s': %s", job$flow %||% "?", job$name, e[["message"]])
+  ours <- list(quote(job$fn(job$x, ctx)), quote(fn(input, skill_ctx(if (is.list(ctx)) ctx else list(), skill))))
+  if (any(vapply(ours, identical, NA, e[["call"]]))) e["call"] <- list(NULL)
+  e
 }
 
 #' Run steps at the same time, each in a process of its own and with an equal

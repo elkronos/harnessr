@@ -316,3 +316,40 @@ test_that("a step's own trace is held to what the session has left when no gover
   expect_identical(tr$calls, 2L)
   expect_null(tr$governor)
 })
+
+test_that("an error of a step's own code names the flow and the step, and stays what it was", {
+  flow <- function(f, ...) hr_flow(hr_step("first", function(input, ctx) input), hr_step("second", f, ...), name = "mine")
+  failed <- function(f, ...) tryCatch(flow(f, ...)$run("x", list()), error = identity)
+  e <- failed(function(input, ctx) stop("no luck"))
+  expect_identical(conditionMessage(e), "Flow 'mine', step 'second': no luck")
+  expect_null(conditionCall(e))
+  expect_s3_class(e, "simpleError")
+  # The call within the step is kept.
+  e <- failed(function(input, ctx) log("a"))
+  expect_match(conditionMessage(e), "^Flow 'mine', step 'second': ")
+  expect_identical(conditionCall(e), quote(log("a")))
+  e <- failed(function(input, ctx) stop(errorCondition("no luck", class = "own", data = 3)))
+  expect_s3_class(e, "own")
+  expect_identical(e$data, 3)
+  # The package's own errors say what they are about.
+  e <- failed(function(input, ctx) hr_governor(max_calls = -1))
+  expect_s3_class(e, "gr_error")
+  expect_no_match(conditionMessage(e), "step 'second'", fixed = TRUE)
+  # One the step deals with is not raised.
+  expect_identical(flow(function(input, ctx) tryCatch(stop("x"), error = conditionMessage))$run("i", list()), "x")
+})
+
+test_that("print() shows how a flow is wired and the steps of a chain", {
+  one <- function(n) hr_step(n, function(input, ctx) input)
+  fl <- hr_flow(one("draft"), one("check"),
+                fix = hr_node(one("fix"), back_to = "draft", when = function(x) FALSE, max_times = 2),
+                both = hr_node(one("both"), after = c("draft", "check"), wait_for = "person"),
+                name = "wired", max_usd = 3, save_dir = "kept", workers = 2)
+  out <- utils::capture.output(print(fl))
+  want <- c("    draft: takes the item", "    check: after draft",
+            "    fix: after check, when its condition holds, back to draft at most 2 time(s), then stop",
+            "    both: after draft, check, once a person says so", "  at most 3 US dollars a run",
+            "  up to 2 steps at the same time", "  saved in kept")
+  expect_identical(out[match(want, out)], want)
+  expect_output(print(hr_chain(one("a"), one("b"), name = "c")), "steps: a, then b", fixed = TRUE)
+})
