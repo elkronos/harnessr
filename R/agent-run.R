@@ -288,7 +288,9 @@ ag_offline_client <- function(client) {
 #' failures back for repair, and stops at the first cap reached. Your
 #' repository is only read; the change comes back as a patch. Changes you have
 #' not committed are not in the sandbox: when the task's `ref` is `"HEAD"` and
-#' tracked files have some, a message names them.
+#' tracked files have some, a message names them. A file with a git `filter`
+#' attribute, as Git LFS sets, is named only when its change is staged or it
+#' is gone.
 #'
 #' The policy reads each command before it runs. After every allowed call,
 #' and once more before the tests that decide the run, the workspace is
@@ -733,21 +735,60 @@ ag_say_uncommitted <- function(repo, ref) {
   invisible(NULL)
 }
 
-#' The tracked files that differ from the last commit. The repository is only
-#' read: no lock is taken, and no hook, file monitor or filter of its settings
-#' is run.
+#' The tracked files that differ from the last commit, as `git status` has it:
+#' the user's settings for line ends are given to git, so a file that only has
+#' other line ends in the checkout is not named. The repository is only read: no
+#' lock is taken, and no hook, file monitor or filter of its settings is run.
+#' Without its filter, a file with a `filter` attribute (Git LFS sets one)
+#' cannot be compared with the commit. It is named only when that is known
+#' without its contents: a staged change, or a file that is gone.
 #' @noRd
 ag_uncommitted <- function(repo) {
   null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
+  top <- ag_git(c("-C", repo, "rev-parse", "--show-toplevel"))
+  pre <- c("-C", top, ag_line_ends(top), "--no-optional-locks", "-c", "core.fsmonitor=false",
+           "-c", paste0("core.hooksPath=", null_device))
+  # `git diff` writes the index when it finds a file that was only touched, and
+  # `git status` without its optional lock does not.
+  got <- ag_with_env(c(HARNESSR_GIT_EMPTY = "", HARNESSR_GIT_FALSE = "false"),
+                     ag_git_z(c(pre, ag_filters_off(top), "status", "--porcelain", "-z", "--no-renames",
+                                "--untracked-files=no", "--ignore-submodules=all"),
+                              machine_attributes = TRUE))
+  if (!length(got)) return(character(0))
+  # Two letters, of the index and of the checkout, a space and the name.
+  files <- substring(got, 4L)
+  known <- substr(got, 1L, 1L) != " " | substr(got, 2L, 2L) == "D"
+  files[known | !ag_have_filter(pre, files)]
+}
+
+#' Options for git that empty every filter the settings of the checkout `top`
+#' name. `-c` ends a setting's name at the first equals sign, so a filter with
+#' one in its name is given with `--config-env`, which ends it at the last. A
+#' git older than 2.31 refuses that option, and then runs nothing.
+#' @noRd
+ag_filters_off <- function(top) {
   # git ends with an error when no setting matches.
-  set <- tryCatch(ag_git(c("-C", repo, "config", "--name-only", "--get-regexp",
-                           "^filter[.].*[.](clean|process|required)$")),
-                  error = function(e) character(0))
-  off <- paste0(set, ifelse(grepl("[.]required$", set), "=false", "="))[seq_along(set)]
-  ag_git_z(c("-C", repo, "--no-optional-locks", "-c", "core.fsmonitor=false",
-             "-c", paste0("core.hooksPath=", null_device), as.vector(rbind(rep("-c", length(off)), off)),
-             "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "--ignore-submodules",
-             "HEAD", "--"))
+  set <- tryCatch(ag_git_z(c("-C", top, "config", "-z", "--name-only", "--get-regexp",
+                             "^filter[.].*[.](clean|smudge|process|required)$")),
+                  ag_sandbox_error = function(e) character(0))
+  unlist(lapply(unique(set), function(key) {
+    no <- grepl("[.]required$", key)
+    if (!grepl("=", key, fixed = TRUE)) return(c("-c", paste0(key, "=", if (no) "false")))
+    paste0("--config-env=", key, "=", if (no) "HARNESSR_GIT_FALSE" else "HARNESSR_GIT_EMPTY")
+  }))
+}
+
+#' Which of `files`, named from the top of the checkout, have a `filter`
+#' attribute. `pre` are the options for git that say which checkout.
+#' @noRd
+ag_have_filter <- function(pre, files) {
+  size <- nchar(shQuote(ag_native_names(files)), "bytes") + 1
+  value <- lapply(split(files, ag_size_groups(size, 24000)), function(part) {
+    # Three parts for each file: its name, "filter" and the value.
+    got <- ag_git_z(c(pre, "check-attr", "-z", "filter", "--", part), machine_attributes = TRUE)
+    got[3L * seq_along(part)]
+  })
+  !unlist(value, use.names = FALSE) %in% c("unspecified", "unset")
 }
 
 #' Give the trace of a run to the agent step that asked for it, if one did. Runs
