@@ -15,7 +15,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 A model that screens a folder or fills a table gives you a decision for each document. It does not tell you how
 often the decision is wrong. To find that out, a person does part of the work again without seeing the model's
-answer, and you compare the two. This guide has the parts for that:
+answer, and you compare the two. harnessr has the parts for that:
 
 - a sheet for the screening, how large it must be, and what it lets you say about recall;
 - a rule for stopping a ranked screening before the end;
@@ -104,17 +104,23 @@ person" line is the rate of `"unclear"` decisions, with its interval, and
 
 `gr_calibrate()` reports no accuracy, and kappa only beside other statistics.
 At a realistic inclusion rate, a screener that excluded everything scores
-about 95% accurate and finds nothing. `cal$agreement$kept` measures agreement
-on the decision sensitivity uses, kept (include or unclear) against excluded,
-and `cal$agreement$strict` gives strict include against the rest. Each table
-gives Cohen's kappa, which is agreement beyond what chance would give. Beside
-it are PABAK and Gwet's AC1, two versions of kappa that move less when one
-decision is rare. All three have intervals. The prevalence index says how
-uneven the two decisions are, and the bias index how much more often one rater
-includes than the other. The table also gives sensitivity and specificity, and
-the share of the screener's kept records (PPV) and excluded records (NPV) the
-person agrees with. `?hr_agreement` gives the formulas. With a few eligible
-records in a hundred, kappa moves with prevalence as much as with agreement:
+about 95% accurate and finds nothing.
+
+`cal$agreement$kept` measures agreement on the decision sensitivity uses, kept
+(include or unclear) against excluded, and `cal$agreement$strict` gives strict
+include against the rest. Each table holds:
+
+- Cohen's kappa, which is agreement beyond what chance would give;
+- PABAK and Gwet's AC1, two versions of kappa that move less when one decision is
+  rare. All three have intervals;
+- the prevalence index, which says how uneven the two decisions are, and the bias
+  index, which says how much more often one rater includes than the other;
+- sensitivity and specificity;
+- the share of the screener's kept records (PPV) and excluded records (NPV) the
+  person agrees with.
+
+`?hr_agreement` gives the formulas. With a few eligible records in a hundred, kappa
+moves with prevalence as much as with agreement:
 
 ```{r}
 cal$agreement$kept$stats

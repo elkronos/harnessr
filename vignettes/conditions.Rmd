@@ -74,6 +74,7 @@ The usual one is `gr_auth_error`: harnessr found no API key.
 | `hr_bad_content` | a message has a part with no text, such as an image |
 | `hr_secret_outbound` | under `secret_guard`, a request carries the value of a credential variable; the message names the variable and nothing is sent ([guards](core.html#set-guards)) |
 | `hr_offline_only` | under `offline_only`, a request would reach a model ([refusing every request](runs.html#refusing-every-request-to-a-model)) |
+| `hr_preview_unsupported` | `hr_preview_call()`, `hr_preview_config()` or `ag_run_preview()` cannot preview what you gave it, such as a prompt that is one string where `hr_preview_call()` needs a list of messages |
 | `gr_embed_error` | an embedding request failed where no fallback was allowed |
 | `hr_dim_mismatch` | two vectors of different lengths are compared, such as a word-overlap vector and one from an API |
 

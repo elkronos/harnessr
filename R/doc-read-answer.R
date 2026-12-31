@@ -70,7 +70,7 @@
 #'   an error.
 #' @return A [gr_answer].
 #' @seealso [gr_register_reader()], [gr_answer], [gr_read()], [new_chunks()],
-#'   `vignette("extending")`, section "Reading: readers"
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples

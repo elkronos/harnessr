@@ -22,11 +22,7 @@ spreadsheet, a label sheet or Label Studio make that work checkable. An
 admission then tests the judge against bounds you registered before anyone
 graded.
 
-The benchmark the judge scores comes from `vignette("evaluate")`, which covers
-references, arms, the report and its intervals. `vignette("compare")` runs a
-judge against labels as one of its worked comparisons, and
-`vignette("sharing")` gives the formats of the rubric, validation and
-registration files.
+The judge scores a benchmark. If you have not built one yet, read `vignette("evaluate")` first.
 
 ## Setting up
 

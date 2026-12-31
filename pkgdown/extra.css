@@ -13,10 +13,34 @@
     #fff;
 }
 
-/* Long code in a table cell wraps, so that no column is cut off. */
+/* Code in a table cell wraps, and no hyphen is added to it. On a narrow screen a name
+   stays whole, and a table too wide for the page scrolls sideways in its own box. */
 td code {
   white-space: normal;
   overflow-wrap: anywhere;
+  hyphens: none;
+}
+@media (max-width: 767.98px) {
+  td code {
+    overflow-wrap: break-word;
+  }
+}
+
+/* The settings tables are read by name: at any width the name and the function stay whole.
+   A long default, or a long word of a description, may wrap. */
+.settings-table td code {
+  overflow-wrap: break-word;
+}
+.settings-table td:nth-child(3) code,
+.settings-table td:nth-child(4),
+.settings-table td:nth-child(4) code {
+  overflow-wrap: anywhere;
+}
+.settings-table td:nth-child(3) {
+  min-width: 9rem;
+}
+.settings-table td:nth-child(4) {
+  min-width: 15rem;
 }
 
 /* On a narrow screen a diagram keeps a size that can be read, and scrolls sideways. */
@@ -31,7 +55,9 @@ td code {
   }
 }
 
-/* The word FAIL in the output of a test run comes with a yellow too light to read. */
-pre span[style*="FFAF00"] {
+/* FAIL in the output of a test run, and "Error" and "!" in the output of an error, come in
+   yellows too light to read. */
+pre span[style*="FFAF00"],
+pre span[style*="BBBB00"] {
   color: #8a5a00 !important;
 }

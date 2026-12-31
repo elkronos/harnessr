@@ -16,8 +16,6 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 Some steps in harnessr stop and wait for a person: a command to approve, a
 document the screener could not decide on, a signature on a tested change. Each
 of them has an automatic option, and each option is off until you switch it on.
-This guide lists them in one place, says what each may decide, and gives a way to
-choose.
 
 ```{r message = FALSE}
 library(harnessr)

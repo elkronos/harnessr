@@ -8,10 +8,10 @@
 * No argument, option or run setting of 0.9.0 has another default value. Many faults are
   fixed, so some results differ from 0.9.0's. The entries below say which.
 * When you upgrade: finish a running experiment first, since `hr_experiment()` refuses to
-  go on under another version of harnessr unless you pass `changed = "allow"`. Give a client
-  the address your provider answers at, since it no longer follows a redirect to another
-  host. Register a price for the model that writes a coding run's summaries, if it is
-  another one than the run's own.
+  go on under another version of harnessr unless you pass `changed = "warning"` or
+  `changed = "allow"`. Give a client the address your provider answers at, since it no
+  longer follows a redirect to another host. Register a price for the model that writes a
+  coding run's summaries, if it is another one than the run's own.
 * Coming from an older version? `vignette("migrate")` says what to change in your code.
 
 ## Guides, workflows and teams
@@ -418,8 +418,9 @@
   `hr_flow()` beside `gr_arm()`.
 * `hr_experiment()` refuses arm names or task ids it cannot name folders by with a
   line of names to use instead. The arms of `hr_sweep()` have such names.
-* A printed `hr_experiment()` says how many runs of an arm ended in an error and
-  why the first did. An arm whose every run failed read as "0 of 2 solved".
+* A printed `hr_experiment()` says how many runs of an arm ended in an error and,
+  when the column `error` holds the message, why the first did. An arm whose every run
+  failed read as "0 of 2 solved".
 * The help of `hr_ppi()` and `hr_judge_ppi()` says that a bound of a rate near 0 or
   1 can lie outside that range, and why it is returned as computed.
 

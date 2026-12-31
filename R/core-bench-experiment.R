@@ -866,7 +866,7 @@ exp_cluster_stop <- function(cl) {
 #'   A folder with no results, or one that does not exist, gives a result with
 #'   no rows and no error, so check `nrow()` when you expected runs.
 #' @seealso [hr_experiment()],
-#'   `vignette("experiments")`, section "The rules the driver keeps"
+#'   `vignette("experiments")`, section "The results as a table"
 #' @family harness
 #' @export
 #' @examples
@@ -1037,7 +1037,7 @@ print.hr_experiment <- function(x, ...) {
 #' @return A data frame with the columns above, `split = "test"` and
 #'   `reportable = TRUE`, and the attribute `notes`.
 #' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()],
-#'   `vignette("experiments")`, section "The rules the driver keeps"
+#'   `vignette("experiments")`, section "The results as a table"
 #' @family harness
 #' @export
 #' @examples

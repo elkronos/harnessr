@@ -80,7 +80,7 @@ a$notes$strategy
 }
 \seealso{
 \code{\link[=gr_register_reader]{gr_register_reader()}}, \link{gr_answer}, \code{\link[=gr_read]{gr_read()}}, \code{\link[=new_chunks]{new_chunks()}},
-\code{vignette("extending")}, section "Reading: readers"
+\code{vignette("extending")}, section "Write your own reader"
 
 Other reading functions: 
 \code{\link{gr_answer}},

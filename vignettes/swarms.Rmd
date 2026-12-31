@@ -24,7 +24,7 @@ library(harnessr)
 old <- hr_options(verbose = FALSE)
 ```
 
-## One agent, a swarm or a team {#choose}
+## When to use several agents: a swarm or a team {#choose}
 
 Start with one agent. Divide the work when it holds pieces that are each complete
 without the others and touch different functions. Give one agent any work on the
@@ -327,8 +327,9 @@ ag_diagnose(file.path(attr(s, "dir"), "runs"))
 ```
 
 To follow a swarm while it works, wrap the call:
-`hr_watch(ag_swarm(...), dir = "watch")`, with a folder outside the swarm's. This
-shows each request only with `workers = 1`. With more, look at the `trace.json`
+`hr_watch(ag_swarm(...), dir = "watch")`, with a folder outside the swarm's. With
+`workers = 1` this shows each request as it is made. With more, it shows the requests
+and tool calls of a batch when the batch has ended. Until then, look at the `trace.json`
 that each agent keeps in its folder under `runs`.
 
 ## What goes wrong {#problems}
@@ -443,9 +444,10 @@ hr_experiment_report(ex, "one", rerun = "one_rerun")
 A client function for `ag_experiment_runner()` takes `(arm, seed)`. That differs from
 `ag_swarm()`, whose client function takes the task.
 
-The print shows only the share of tasks each arm solved. When every run scores 0, look
-at `table(as.data.frame(ex)$status)` first: runs that ended `"error"` say something about
-the setup, such as a missing image, and nothing about the arms.
+Print `ex` before you read the scores. It says how many runs of each arm ended in an
+error. Such runs say something about the setup, such as a missing image, and nothing
+about the arms. The columns `stop_reason` and `error` of `as.data.frame(ex)` say why, and
+`table(as.data.frame(ex)$status)` counts every status.
 
 Three rules keep the comparison fair:
 

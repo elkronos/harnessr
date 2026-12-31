@@ -62,7 +62,7 @@ the guide section that explains it.
 ## Get started
 
 **Get started with harnessr**, `vignette("harnessr")`. Start here. It gives
-the four ideas behind the package, then installing it and practising offline with
+installing the package, then the four ideas behind it and practising offline with
 `hr_mock_client()`. After the core in brief and a two-step chain of your own comes a
 first question about a document with `answer_document()`, checked from start to
 finish: what the answer rests on, what it cost and which recipe to choose. Then it

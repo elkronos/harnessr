@@ -66,7 +66,7 @@ hr_experiment_bench(ex)[, c("item", "arm", "run", "correct", "failure_kind")]
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
-\code{vignette("experiments")}, section "The rules the driver keeps"
+\code{vignette("experiments")}, section "The results as a table"
 
 Other harness: 
 \code{\link{gr_arm}()},

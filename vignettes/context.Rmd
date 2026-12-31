@@ -1319,23 +1319,30 @@ bench <- suppressWarnings(hr_benchmark(chk$arms, chk$reference, runs = 1, client
 hr_dialogue_summary(chk, bench)
 ```
 
-`fact_recall` is the share of replies that hold the planted value, and
-`tool_recall` the same over the values only a site report stated. Masking
-and the restart lost those: the reports went out as stubs or were left out,
-and this stand-in's replies never repeated a figure. `"mask_then_summary"`
-lost them too, since masking ran first and left the summariser nothing to
-fold. A real model's replies may repeat the figures, and the check measures
-whether they do. The summaries kept them, because this summariser keeps
-every figure; a real one may not. Your own words
-survived every mode, since pinned turns are never condensed and a restart
-carries them. `lure_rate` counts replies that took the annexe's value,
-`correction_won` those that gave the corrected value and not the old one, and
-`requirement_kept` those that still carried the project code. `tokens_in` is
-what one replayed dialogue sent, the summariser's requests included.
-`summaries` counts the summaries a run made and `summaries_failed` the
-summary requests that gave none. A failed summary does not fail the run, so a
-summary arm whose summariser always fails scores like the ceiling; check
-these two columns before you read its recall.
+| Column | What it gives |
+|---|---|
+| `fact_recall` | the share of replies to fact, lure and correction questions that hold the planted value |
+| `tool_recall` | the same, over the values only a site report stated |
+| `lure_rate` | the share of replies to lure questions that took the annexe's value |
+| `correction_won` | the share of replies to correction questions that gave the corrected value and not the old one |
+| `requirement_kept` | the share of replies to the requirement question that still carried the project code |
+| `tokens_in` | the mean input tokens of one replayed dialogue, the summariser's requests included |
+| `summaries` | the mean number of summaries a run made |
+| `summaries_failed` | the mean number of summary requests that gave none |
+
+What each mode kept here:
+
+- Masking and the restart lost the values of the site reports. The reports went out as stubs or
+  were left out, and this stand-in's replies never repeated a figure. A real model's replies may
+  repeat the figures, and the check measures whether they do.
+- `"mask_then_summary"` lost them too, since masking ran first and left the summariser nothing to
+  fold.
+- The summaries kept them, because this summariser keeps every figure. A real one may not.
+- Your own words survived every mode, since pinned turns are never condensed and a restart carries
+  them.
+
+A failed summary does not fail the run, so a summary arm whose summariser always fails scores like
+the ceiling. Check `summaries` and `summaries_failed` before you read its recall.
 
 The scorer folds case, spaces and thousands separators and looks for each
 value as a whole number, so "41.3" is not found in "141.3". No model judges a
@@ -1467,8 +1474,8 @@ The coding agent applies a strategy before each step. Three settings of
 `"state_snapshot"` or `"none"`),
 `context.trigger_fraction` (0.7, from 0.5 to 0.95) and `context.max_tokens`
 (240,000, or `"window"` for the model's whole window), the most tokens the
-agent plans its conversation for. `vignette("configuration")` covers them,
-and `vignette("agent")` the agent.
+agent plans its conversation for. `vignette("configuration")` shows how to set
+them, and `vignette("agent")` covers the agent.
 
 Seven more say what a compaction leaves: `context.keep_fraction` (0.5, the
 share of the plan it cuts down to), `context.keep_recent` (4, the newest

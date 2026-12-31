@@ -29,25 +29,10 @@ and an arm wraps any function of an item and a context, so you can compare promp
 your own as well as ways to read a document.
 
 If you have not compared two versions yet, start with `vignette("first-harness")`. For a first job
-of your own, read to the end of [What you may claim](#claims) and leave the rest for when you need it. The order is:
-
-1. a first comparison, two prompts by two models;
-2. how many items you need;
-3. the parts: the labelled set, the arms, the scorer, the benchmark and its report;
-4. what you may claim from a report, and the errors your arms share;
-5. keeping a benchmark, a baseline without a model, a check for drift, and experiments over tasks and seeds.
-
-The two sections on checks that run a program are only for arms whose output a program can check, such as code
-with tests. The section after them covers the signals a reader records about its own work. An appendix has the
-statistics underneath.
+of your own, read to the end of [What you may claim](#claims) and leave the rest for when you need it.
 
 Many examples after the first use the document layer's recipes, because the example report and a few questions
 about it make a short labelled set.
-
-Three other guides carry on from here. `vignette("judges")` covers scoring with a model judge and the human review
-behind it. `vignette("sharing")` covers the benchmark file and the run store. `vignette("compare")` puts these
-functions to work on readers, segmenters, settings, screening and judges. To measure a screener against people,
-see `vignette("review-check")`.
 
 ## Setting up
 
@@ -955,20 +940,22 @@ covers the verifiers, and "Registering any kind with hr_register()" in
 The settings of a command step in the sections below are `untested`. These defaults are
 provisional; see "Where defaults come from" in `vignette("settings")`.
 
-The step runs the program with your own privileges, through `system2()`. Each
-element of `argv` is one argument, never split on spaces. There is no default
-command, and the step never takes a command from a model's reply. The program
-inherits your environment variables except the ones that look like
-credentials: names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`,
-`_PAT`, `_SECRET_ACCESS_KEY`, `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or
-`_CREDENTIALS`, the common provider variables, and any
-variable whose value is one of your `api_headers` values or the key you set
-with `options(harnessr.api_key =)`. They are unset for the call and put back
-after it. "Credentials and the program" in `vignette("core")` gives the rules
-and what they miss. Hiding and masking are not a security boundary, and a check
-that loads model code in the process that reports its result is advisory
-against a deliberate forger; "A check the code under test can forge" below
-shows why. A command step sends no request, so it adds no cost.
+The step runs the program with your own privileges, through `system2()`. It sends no request, so it adds no cost.
+
+- **The command.** Each element of `argv` is one argument, never split on spaces. There is no default
+  command, and the step never takes a command from a model's reply.
+- **The environment.** The program inherits your environment variables except the ones that look like
+  credentials. Those are unset for the call and put back after it:
+    - names ending in `_API_KEY`, `_TOKEN`, `_SECRET`, `_PASSWORD`, `_PAT`, `_SECRET_ACCESS_KEY`,
+      `_SECRET_KEY`, `_PASSWD`, `_CREDENTIAL` or `_CREDENTIALS`;
+    - the common provider variables;
+    - any variable whose value is one of your `api_headers` values or the key you set with
+      `options(harnessr.api_key =)`.
+
+  "Credentials and the program" in `vignette("core")` gives the rules and what they miss.
+- **What it does not protect.** Hiding and masking are not a security boundary. A check that loads model code
+  in the process that reports its result is advisory against a deliberate forger;
+  "A check the code under test can forge" below shows why.
 
 The examples below run the R that builds this guide, so they work offline. The
 draft step writes a small R file for each item in place of a model's draft, and
@@ -1290,23 +1277,26 @@ read <- gr_read(ch, "What was revenue?", reader, "iterative")
 hr_signals(read)[, c("signal", "value", "score", "refs")]
 ```
 
-A signal is advisory. Nothing in the package acts on one, and a signal may
-gate an action only after you measure it against items whose right answer is
-known. `hr_calibrate_signal()` takes that measure on a graded set, which must
-include unanswerable items. A signal measured only on answerable questions has
-never been tested on the case where "I can answer" is most often wrong.
+Before a signal decides anything, measure it against items whose right answer is known.
+`hr_calibrate_signal()` takes that measure on a graded set, which must include unanswerable items. A signal
+measured only on answerable questions has never been tested on the case where "I can answer" is most often
+wrong.
 
 `hr_calibrate_signal()` fits a map from the signal to a probability on half of
 each cluster's items and measures it on the other half. It reports four
-figures: the Brier score (the squared error of the probabilities, lower is
-better), type-2 AUROC (how well the signal separates right answers from wrong
-ones, where 0.5 is chance and 1 is perfect), the area under the risk-coverage
-curve (the error left as you answer more items, lower is better) and a
-debiased calibration error (how far the probabilities are from the observed
-shares, lower is better). Each has a cluster bootstrap interval. The record is
-keyed by the served model, its version, the task, format, prompt hash, effort,
-module and contract version. The graded set here is simulated, 1200 items in
-120 documents:
+figures, each with a cluster bootstrap interval:
+
+- **Brier score**: the squared error of the probabilities. Lower is better.
+- **Type-2 AUROC**: how well the signal separates right answers from wrong
+  ones. 0.5 is chance and 1 is perfect.
+- **Area under the risk-coverage curve**: the error left as you answer more
+  items. Lower is better.
+- **Debiased calibration error**: how far the probabilities are from the
+  observed shares. Lower is better.
+
+The record is keyed by the served model, its version, the task, format,
+prompt hash, effort, module and contract version. The graded set here is
+simulated, 1200 items in 120 documents:
 
 ```{r}
 set.seed(2)

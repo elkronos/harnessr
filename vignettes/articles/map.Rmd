@@ -366,7 +366,9 @@ goal_panel <- function(goal) {
     if (length(note)) sprintf("<p class=\"build-tried\">%s</p>", note),
     "<h4 data-toc-skip>Run it without a model</h4>",
     paste0("<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> ",
-           "with <code>hr_client()</code>: ", link(if (goal == "agent") guide_link("agent", "Running with a real model")
+           "with <code>hr_client()</code>",
+           if (goal == "agent") " and put the model's id in place of <code>\"mock-model\"</code>",
+           ": ", link(if (goal == "agent") guide_link("agent", "Running with a real model")
                 else guide_link("harnessr", "Connecting to a model")), ".</p>"),
     code_block(esc(piece(paste0("run-", goal))), paste("Run:", goal_name(goal))),
     result,

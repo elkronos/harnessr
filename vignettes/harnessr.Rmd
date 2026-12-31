@@ -19,7 +19,15 @@ find out which version works best for your work. Use the ready-made functions,
 exchange a part, or join parts your own way.
 
 A *harness* is the code around the model: what you send, what you do with the
-reply, when you ask again and when you stop. The parts come in three layers:
+reply, when you ask again and when you stop. This guide is for people who write R.
+You need no experience with language models.
+
+harnessr includes no model and no prices: you connect a provider or a local model
+and set the prices you pay. It does not claim that one design works better than
+another. You test that on your own examples. It cannot stop a model from making
+things up; it helps you check.
+
+The parts come in three layers:
 
 - The core (the `hr_` functions) sends each request, checks it against your
   spending limits before it goes, can cache the reply, records it in a trace
@@ -35,49 +43,10 @@ reply, when you ask again and when you stop. The parts come in three layers:
 The document and agent layers are built on the core and use only its exported
 functions, so you can join their parts with your own. This guide uses the ready-made
 functions: one call, one question about a document, a check of the answer and
-its cost. Then `vignette("first-harness")` builds a harness of your own. You need no
-experience with language models.
+its cost. Then `vignette("first-harness")` builds a harness of your own.
 
 The examples that run use a stand-in model offline, so they need no account and
-cost nothing. For your own work you connect a provider or a local model and set the
-prices you pay: harnessr includes no model and no prices.
-
-harnessr does not claim that one design works better than another. You test that on
-your own examples. It cannot stop a model from making things up; it helps you check.
-
-## A few ideas first
-
-**The model runs somewhere else.** A large language model (an *LLM*) such as
-GPT is a program run by a *provider*: OpenAI, Google, or a model on your own
-computer. harnessr sends it text over the internet and reads the reply.
-Commercial providers charge for each request.
-
-**Text is measured in tokens.** Models read text as *tokens*, which are pieces
-of words. In English a token is roughly four characters,
-so a page of text is several hundred tokens. Providers charge per token, both
-for the text you send and, at a higher rate, for the text the model writes back.
-
-```{r message = FALSE}
-library(harnessr)
-```
-
-```{r}
-hr_count_tokens("Revenue rose to 45.2 million dollars in fiscal 2024.")
-```
-
-harnessr estimates token counts itself, without asking the provider, so it can
-work out what a request will cost before sending it.
-
-**A model can only take in so much at once.** The most text a model accepts in a
-single request is its *context window*. A long report may not fit, and even when
-it does, models tend to overlook details in the middle of a long prompt.
-harnessr cuts documents into smaller pieces, called *chunks*, and puts the
-question to them in the order a reading strategy sets.
-
-**Models can make things up.** A model may state something the document never
-says, and it can do so fluently. harnessr cannot prevent that. It records which
-text each answer rests on, checks quotations against the document, and tells you
-when anything went wrong. "Checking the answer" below shows where to look.
+cost nothing.
 
 ## Installing
 
@@ -121,6 +90,40 @@ you use:
 If you ask for something that needs a package you do not have, harnessr says
 which one. It stops, unless it can carry on without it. For example, it runs
 requests one at a time when the parallel packages are missing.
+
+## A few ideas first
+
+**The model runs somewhere else.** A large language model (an *LLM*) such as
+GPT is a program run by a *provider*: OpenAI, Google, or a model on your own
+computer. harnessr sends it text over the internet and reads the reply.
+Commercial providers charge for each request.
+
+**Text is measured in tokens.** Models read text as *tokens*, which are pieces
+of words. In English a token is roughly four characters,
+so a page of text is several hundred tokens. Providers charge per token, both
+for the text you send and, at a higher rate, for the text the model writes back.
+
+```{r message = FALSE}
+library(harnessr)
+```
+
+```{r}
+hr_count_tokens("Revenue rose to 45.2 million dollars in fiscal 2024.")
+```
+
+harnessr estimates token counts itself, without asking the provider, so it can
+work out what a request will cost before sending it.
+
+**A model can only take in so much at once.** The most text a model accepts in a
+single request is its *context window*. A long report may not fit, and even when
+it does, models tend to overlook details in the middle of a long prompt.
+harnessr cuts documents into smaller pieces, called *chunks*, and puts the
+question to them in the order a reading strategy sets.
+
+**Models can make things up.** A model may state something the document never
+says, and it can do so fluently. harnessr cannot prevent that. It records which
+text each answer rests on, checks quotations against the document, and tells you
+when anything went wrong. "Checking the answer" below shows where to look.
 
 ## Practising without a key
 
@@ -303,6 +306,10 @@ own$calls
 
 The reply held a figure, so the check sent nothing and the run made one request. A step
 of your own should also stop when a request fails; the first guide below shows how.
+
+### How do I build my own harness?
+
+Start with the first guide. The others follow from it:
 
 - `vignette("first-harness")` builds such a chain from the start, compares it with the
   plain call and changes one part.

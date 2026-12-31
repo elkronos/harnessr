@@ -17,9 +17,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 A workflow is a set of steps and the rules for which one runs next. A step is an
 R function: it can ask a model, check a reply, look something up or send a
 message. In harnessr you build a workflow with `hr_flow()`, and the help pages call
-it a flow. This guide builds one from two steps, then adds a check, a loop, a limit
-and a person's approval. After that come agents, and workflows that a model designs.
-You need no key: a stand-in plays the model.
+it a flow. Start with two steps, and add a check, a loop, a limit or a person's
+approval where the work needs one. Agents can be steps too, and a model can design a
+workflow for you. The examples need no key: a stand-in plays the model.
 
 If you have built nothing with harnessr yet, start with
 `vignette("first-harness")`, which builds one small chain, changes it and tests it.
@@ -693,7 +693,7 @@ correct.
 ## What goes wrong {#problems}
 
 The first column has the class of the error, where there is one. An error in the code
-of your own step comes through as R gives it, without the step's name.
+of your own step names the workflow and the step, then gives R's message.
 `hr_trace_events(trace)$detail` shows which steps had finished before it.
 
 | You see | The cause | What to do |

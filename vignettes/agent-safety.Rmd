@@ -64,11 +64,13 @@ Then every other call is allowed. The protected paths are `tests/`,
 and `.Renviron`, plus any a task adds with `protected` in `ag_task()`, compared
 without regard to case. R reads the last two when it starts, so a changed one
 could fake a test result. A run cannot pass by changing its tests or the files
-that say how it is graded. Under `"laptop"`, `safety.new_tests = TRUE` lets
-the model create new files named `tests/testthat/test-*.R`. Existing tests
-stay protected, and the model's files run in the visible test rounds only:
-they are taken out before hidden tests run and are left out of the patch. The
-setting is tighten-only, so `"automated"` and `"scale"` refuse it.
+that say how it is graded.
+
+Under `"laptop"`, `safety.new_tests = TRUE` lets the model create new files
+named `tests/testthat/test-*.R`. Existing tests stay protected, and the model's
+files run in the visible test rounds only: they are taken out before hidden
+tests run and are left out of the patch. The setting is tighten-only, so
+`"automated"` and `"scale"` refuse it.
 
 ```{r}
 pol <- ag_policy()
@@ -235,16 +237,20 @@ command that gets past them inside the workspace.
 ## Sandboxes {#sandboxes}
 
 `ag_sandbox()` makes a fresh tree of the repository at a commit with
-`git archive`, never a copy of your working folder, so untracked files are
-not copied. `git archive` leaves out files that `.gitattributes` marks
-`export-ignore` and fills in those marked `export-subst`; a warning names
-them. Every file tool refuses a path that leaves it, by `..`, an
-absolute path or a link. Each command has a time limit,
-`tools.timeout_s` (300 seconds by default). git leaves a new file that
-`.gitignore` covers out of a diff, so the run puts such text files in the
-patch itself (`safety.ignored_files = "include"`, the default, up to 20
-files and 256 KB together) and lists the ones left out as `ignored_files`;
-`"fail"` ends a run that passed with such a file as `"failed"`.
+`git archive`, never a copy of your working folder, so untracked files
+are not copied. `git archive` leaves out files that `.gitattributes`
+marks `export-ignore` and fills in those marked `export-subst`; a warning
+names them.
+
+Every file tool refuses a path that leaves it, by `..`, an absolute path
+or a link. Each command has a time limit, `tools.timeout_s` (300 seconds
+by default).
+
+git leaves a new file that `.gitignore` covers out of a diff, so the run
+puts such text files in the patch itself
+(`safety.ignored_files = "include"`, the default, up to 20 files and 256
+KB together) and lists the ones left out as `ignored_files`; `"fail"` ends
+a run that passed with such a file as `"failed"`.
 
 | | `"copy"` | `"seatbelt"` (macOS) | `"container"` |
 |---|---|---|---|

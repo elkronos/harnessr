@@ -290,7 +290,8 @@ to work with your own files and keep your decisions between sessions.
   does what its pages say. They say nothing about how well a real model does.
 - Many default settings are starting values that nobody has compared with the
   alternatives yet. The [settings reference](https://elkronos.github.io/harnessr/articles/settings.html)
-  marks where each documented default came from.
+  marks where a default came from when that is declared. A blank status means nothing is
+  declared.
 - No study of harnessr shows that several agents, or a designed workflow, do better than
   one agent or one call. Compare them on your own examples.
 
@@ -326,7 +327,7 @@ below give every guide. For a picture of the main functions, see the
 
 ### Get started
 
-- [Get started](https://elkronos.github.io/harnessr/articles/harnessr.html) (`harnessr`): installing, a first call, a first chain and a first question about a document.
+- [Get started](https://elkronos.github.io/harnessr/articles/harnessr.html) (`harnessr`): installing, the ideas, a first call, a first chain and a first question about a document.
 - [All articles](https://elkronos.github.io/harnessr/articles/articles.html) (`articles`): one paragraph for each guide, with the functions it shows.
 - [Map of harnessr](https://elkronos.github.io/harnessr/articles/map.html) (`map`): on the website only: five things you can build, and the main functions of each layer.
 
@@ -373,7 +374,7 @@ below give every guide. For a picture of the main functions, see the
 
 ### Appendices
 
-- [Settings reference](https://elkronos.github.io/harnessr/articles/settings.html) (`settings`): every setting with its default and where that default came from.
+- [Settings reference](https://elkronos.github.io/harnessr/articles/settings.html) (`settings`): every setting with its default and, where declared, where that default came from.
 - [Errors and warnings by class](https://elkronos.github.io/harnessr/articles/conditions.html) (`conditions`): common error and warning classes, and how to catch one.
 - [Upgrading from older versions](https://elkronos.github.io/harnessr/articles/migrate.html) (`migrate`): old names and changed behaviour, and what to change in your code.
 

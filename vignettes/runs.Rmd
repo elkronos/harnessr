@@ -652,7 +652,8 @@ records as `replay_key`. The key covers:
 - the prompt messages;
 - the model the call asked for, and its effort;
 - its temperature, once the session default is filled in;
-- the output cap asked for, its JSON schema and the tools it offered.
+- the output cap asked for, its JSON schema and the tools it offered;
+- any extra body fields the call passed in `...`, such as `seed`.
 
 A prompt with no recorded reply raises `gr_replay_miss`: the replay has
 diverged from the recording, and a made-up reply would pass for the original.

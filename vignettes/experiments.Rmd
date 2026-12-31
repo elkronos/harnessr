@@ -23,21 +23,17 @@ One run says little about a setting: a model can pass a task on one try
 and fail it on the next. To learn whether a change helps, you run arms on
 the same tasks and seeds, compare each with a reference and with a rerun
 of the reference, and read the difference against how far results move
-with no change at all. harnessr gives you the experiment driver, the
-report, the task sets the coding agent is measured on, and a path from a
-finding to a change that a person signs: propose it, test it on held-out
-tasks, sign it off.
+with no change at all. When a finding suggests a change, you propose it, test
+it on held-out tasks and sign it off.
 
 You can test anything this way: a prompt, a chain, a workflow or a coding agent. Use
 `hr_benchmark()` (`vignette("evaluate")`) when each item has an answer to compare
 with. Use an experiment when a run works in a folder, when a study has to go on after
-a stop, or when a gate is to decide on its result. The parts:
+a stop, or when a gate is to decide on its result.
 
-- For every kind of arm: "Before you spend", "Running an experiment", "Reading an
-  experiment" and "From runs to a change", with its gate and signature.
-- For the coding agent only: "Coding-agent runs as experiment runs", "An arm that
-  edits its harness for each task", "A swarm as an arm", "Task sets", "Calibration",
-  and "Draft patches". Leave them out if you do not use the agent.
+If you do not use the coding agent, skip the part from
+[Coding-agent runs as experiment runs](#agent-runner) to the end of
+[Calibration](#calibrate), and [Draft patches](#draft-patches).
 
 Every example here runs offline, with runner functions, scripted clients
 and folders under `tempdir()`. Code that needs a real model is shown and
@@ -241,9 +237,9 @@ comparison "detected: better", "detected: worse", "equivalent within margin",
 "not detected" or "descriptive only" (fewer than `min_runs` seeds). The rerun
 arm measures noise: the report gives the share of task and seed pairs whose
 outcome flipped between the reference and its rerun, and reads a difference no
-larger than that as noise. If you leave `rerun` out, an arm with the same hash
-as the reference is read as the rerun, and a warning names it. An experiment
-with no such arm warns too (both `hr_no_rerun`).
+larger than the rerun's own difference from the reference as noise. If you leave
+`rerun` out, an arm with the same hash as the reference is read as the rerun,
+and a warning names it. An experiment with no such arm warns too (both `hr_no_rerun`).
 
 With two or more arms besides the rerun, the "detected" and "equivalent"
 labels are read from a family interval that allows for every one of those arms
@@ -546,22 +542,25 @@ model, under one budget:
    again as its rerun, through `hr_experiment()`, so an interrupted
    calibration resumes; `tasks_changed` is passed on to it.
 3. **Proposals.** One per setting, resting only on arms that change that
-   setting away from the base value. A setting is proposed as
-   "detected: better" when an arm that changes it alone was
-   "detected: better" and its estimate is larger than the size of the
-   rerun's difference from the reference. The label allows for every arm
-   of the grid (`adjust`, passed to `hr_experiment_report()`), so a larger
-   grid does not propose more often by chance. An arm detected better
-   whose estimate is no larger than the rerun's difference is noise by the
-   report's own reading: the base value is kept, with the label "detected:
-   better, but no larger than the rerun's difference: keep". When only an
-   arm that changes several settings at
-   once was better, each is proposed as "detected: better together with
-   ... (not separable)", with `separable = FALSE`, unless the same arm
-   without that setting's change was better too. Otherwise the base value
-   is kept, and the label says why, including "not varied from the base"
-   and "not compared (no runs)". The proposals go to `proposals.json` in
-   its folder. Nothing is applied: no default and no configuration changes.
+   setting away from the base value. They go to `proposals.json` in the
+   calibration's folder. Nothing is applied: no default and no configuration changes.
+
+An arm counts as better when the report labels it "detected: better" and its
+gain is larger than the difference between the two identical arms, the
+reference and its rerun. When the gain is no larger than that, the base value
+stays. The label of a proposal says what was found:
+
+| Label | When | The setting |
+|---|---|---|
+| "detected: better" | an arm that changes this setting alone was better | changes |
+| "detected: better together with ... (not separable)" | only an arm that changes several settings at once was better | changes, with `separable = FALSE` |
+| "better only in arms that are also better without this change: keep" | no arm changes this setting alone, and each better arm that changes it is better without this change too | stays |
+| "detected: better, but no larger than the rerun's difference: keep" | the report labels an arm better, and its gain is no larger than the rerun's difference | stays |
+| any other, such as "not varied from the base: keep" or "not compared (no runs): keep" | none of the above | stays |
+
+The report's labels allow for every arm of the grid (`adjust`, passed to
+`hr_experiment_report()`), so a larger grid does not propose more often by
+chance.
 
 The numbers of a proposal are those of one arm, and `lower` and `upper`
 are the family interval. `selected_from` counts the compared arms that
@@ -896,20 +895,30 @@ m$proposals$hypothesis[1]
 
 ### Designing a study
 
-`hr_design_study()` asks a model for one hypothesis and two arms, chosen
-only from the settings and values you list. The code then sizes the study
-by the gate's own rule, from the margin and your measured `p_disc` (such
-as the rerun's flip rate): it starts at the larger of the closed form of
-`hr_n_needed()` and the tasks the gate needs when no task differs, and
-adds tasks until the gate's accuracy test passes equal arms with
-probability `power` (0.8). `size_by = "formula"` keeps the closed form alone. It prices the
-study at `run_usd` a run, and checks it against the held-out tasks you
-have and the budget you fixed. The model chooses what to test and the margin,
-never the size or the budget. A wide margin gives a small study with a weak
-claim, so read the margin before you run a design. Your `margin` argument is
-used only when the model's is not between 0 and 1. With a `signoff_rule`, a
+`hr_design_study()` asks a model for one hypothesis and two arms. The code
+then works out how many tasks the study needs and what it costs. It runs
+no part of the study.
+
+The model chooses what to test, only from the settings and values you list,
+and the margin. It never chooses the size or the budget. Your `margin`
+argument is used only when the model's is not between 0 and 1. A wide margin
+gives a small study with a weak claim, so read the margin before you run a
+design.
+
+The code sizes the study by the gate's own rule, from the margin and your
+measured `p_disc` (such as the rerun's flip rate):
+
+1. It starts at the larger of two numbers: the closed form of
+   `hr_n_needed()`, and the tasks the gate needs when no task differs.
+2. It adds tasks until the gate's accuracy test passes equal arms with
+   probability `power` (0.8).
+
+`size_by = "formula"` keeps the closed form alone.
+
+The code then prices the study at `run_usd` a run, and checks it against the
+held-out tasks you have and the budget you fixed. With a `signoff_rule`, a
 design whose margin is wider than the rule's `max_margin` is not marked
-runnable. `hr_design_study()` runs nothing.
+runnable.
 
 By default the registered comparison also needs the new arm to cost less
 than the reference, which `power` does not cover. Give `cost_test = FALSE`

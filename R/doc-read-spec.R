@@ -68,7 +68,7 @@
 #'
 #' @seealso [new_answer()] to build the return value, [gr_readers()],
 #'   [gr_reader_signature()], [gr_read()], [gr_answer], [hr_budget()],
-#'   `vignette("extending")`, section "Reading: readers"
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples
@@ -178,7 +178,7 @@ with_calls <- function(df, reg) {
 #'   two ensembles with different members as different experiments.
 #' @seealso [gr_readers()] for every signature at once, [gr_compare()],
 #'   [gr_register_reader()],
-#'   `vignette("extending")`, section "Reading: readers"
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples

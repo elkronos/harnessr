@@ -35,7 +35,7 @@ gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "refine")))
 \seealso{
 \code{\link[=gr_readers]{gr_readers()}} for every signature at once, \code{\link[=gr_compare]{gr_compare()}},
 \code{\link[=gr_register_reader]{gr_register_reader()}},
-\code{vignette("extending")}, section "Reading: readers"
+\code{vignette("extending")}, section "Write your own reader"
 
 Other reading functions: 
 \code{\link{gr_answer}},

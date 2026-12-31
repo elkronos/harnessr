@@ -14,11 +14,10 @@ has_git <- nzchar(Sys.which("git"))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_git)
 ```
 
-A run leaves a trace: every request, and every event between the requests.
-This guide reads one back. Each function here takes a trace;
-`hr_trace_read()` turns a saved trace file into one ("Later and
-elsewhere"), and `ag_diagnose()` takes a folder of runs. None of them calls a model, so you can ask the
-questions below long after the run, on a machine with no API key.
+A run leaves a trace: every request, and every event between the requests. You can question
+it long after the run, on a machine with no API key, because none of the functions below calls
+a model. `hr_trace_read()` turns a saved trace file back into a trace ("Later and elsewhere"),
+and `ag_diagnose()` takes a folder of runs.
 
 | Question | Function | Section |
 |---|---|---|
@@ -33,11 +32,10 @@ questions below long after the run, on a machine with no API key.
 | What would another context strategy have sent? | `hr_context_replay()`, `hr_context_compare()` | Another context strategy, offline |
 | Why did it fail? | `res$failure_kind`, `ag_trace_mine()`, `ag_diagnose()` | Why did it fail? |
 
-The guide starts with a short read of a document. A coding-agent run follows, because one
-such run records most types of event: its setup, tool calls, policy decisions, a
-compaction, checkpoints, the test gate and its repair rounds. The functions that start with
-`hr_` belong to the core and read any trace, whichever code wrote it. Those that start with
-`ag_` are for coding-agent runs.
+Most examples read a coding-agent run, because one such run records most types of event: its
+setup, tool calls, policy decisions, a compaction, checkpoints, the test gate and its repair
+rounds. The functions that start with `hr_` belong to the core and read any trace, whichever
+code wrote it. Those that start with `ag_` are for coding-agent runs.
 
 ## Setting up
 

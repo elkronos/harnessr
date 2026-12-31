@@ -95,7 +95,8 @@ with `gr_compare()`.
 
 - A step for a chain or a workflow: the example above, and
   [Registering a step](#registering-a-step) when you want to share it.
-- A document module: "Getting text in: extractors and cleaners" to
+- A reader: [Write your own reader](#reading-readers).
+- Another document module: "Getting text in: extractors and cleaners" to
   [Using what you registered](#use), which has a table of the functions that take each
   kind.
 - A check of what you wrote: [Checking a module against the contract](#check).
@@ -225,9 +226,9 @@ spends:
 
 `vignette("segment")` covers the built-in segmenters.
 
-## Reading: readers
+## Write your own reader {#reading-readers}
 
-A reader is a function of `(chunks, question, client, spec, trace)` that
+A custom reader is a function of `(chunks, question, client, spec, trace)` that
 returns a `gr_answer`, built with `new_answer()`. This one answers from the
 longest chunk only. To stay short it does not budget its prompt, which your own
 reader should do (the last rule below):

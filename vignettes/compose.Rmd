@@ -22,10 +22,9 @@ segment the document, rank the chunks, read the best. A chain can add what a
 recipe lacks, such as a check after the answer or a step that rewrites the
 question.
 
-This guide is about steps and chains: building them, changing and comparing their
-settings, and giving a step a skill. For branches, loops, a person's approval or
-agents as steps, read `vignette("workflows")` after it. If you have not built a chain
-yet, `vignette("first-harness")` takes a shorter way in.
+For branches, loops, a person's approval or agents as steps, read
+`vignette("workflows")` after this guide. If you have not built a chain yet,
+`vignette("first-harness")` takes a shorter way in.
 
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
@@ -521,14 +520,15 @@ shows how to wire a chain arm beside a first-draft arm. A fair test also needs
 an arm that spends the extra request on a fresh draft.
 
 For a testthat file, give the check `parse = "testthat"`. It reads the last
-`[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a run with
-a failed test is `"failed"` whatever its exit code. Run the file with a
-reporter that prints that line, such as the default, `"progress"` or
-`"check"`. A run that prints no such line, as under `"summary"`, reads as
-`"error"`. Pass `stop_on_failure = TRUE` to `testthat::test_file()` as well if
-you want the exit code to agree with the result. The result also lists each
-failed test in `failures`, and `expect_pass` makes `"passed"` need an exact
-count of passing expectations ("The exact count a run must pass" in
+`[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a run with a
+failed test is `"failed"` whatever its exit code. Run the file with a reporter
+that prints that line, such as the default, `"progress"` or `"check"`. A run
+that prints no such line, as under `"summary"`, reads as `"error"`.
+
+Pass `stop_on_failure = TRUE` to `testthat::test_file()` as well if you want
+the exit code to agree with the result. The result also lists each failed test
+in `failures`, and `expect_pass` makes `"passed"` need an exact count of
+passing expectations ("The exact count a run must pass" in
 `vignette("evaluate")`).
 
 A command step hides credential variables, such as `OPENAI_API_KEY`, from

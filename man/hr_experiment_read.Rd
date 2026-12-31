@@ -37,7 +37,7 @@ as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}},
-\code{vignette("experiments")}, section "The rules the driver keeps"
+\code{vignette("experiments")}, section "The results as a table"
 
 Other harness: 
 \code{\link{gr_arm}()},

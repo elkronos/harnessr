@@ -13,20 +13,22 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-`answer_document()` asks one question of one document. You may have a folder of documents instead, or a literature
-review: a folder, the search that found it, and a write-up that someone else must be able to check. This guide gives
-you the parts for both, in the order you use them:
+`answer_document()` asks one question of one document. For a folder, `gr_read_many()` asks the same question of
+every document, and you can work out beforehand what that will cost.
 
-1. Ask one question of every document with `gr_read_many()`, and work out beforehand what a large folder will cost.
-2. Start a review from a database search with `gr_search()` and `gr_records()`.
-3. Run the review: `gr_protocol()`, `gr_screen()`, a sample checked by a person, `gr_extract()`, another sample
-   checked by a person, `gr_synthesise()` and `gr_audit_report()`. "The whole path, once" shows it in one piece, and
-   the sections after it take the stages one by one.
-4. Write from claims instead of from rows with `gr_claims()`, `gr_outline()` and `gr_gaps()`.
-5. Count and report the whole run with `gr_flow()` and `gr_audit_report()`.
+A literature review also has the search that found the folder and a write-up that someone else must be able to check.
+Its stages, in order:
 
-Each stage is a function of its own, so you can leave one out, put your own in its place or change its settings.
-The appendix goes through the settings of each stage and shows how to test a change.
+1. Import the search: `gr_search()` and `gr_records()`.
+2. Fix the question and the criteria: `gr_protocol()`.
+3. Screen the documents: `gr_screen()`. A person checks a sample.
+4. Extract the values: `gr_extract()`. A person checks a sample.
+5. Write it up: `gr_synthesise()`, from the rows of the table or from claims (`gr_claims()`, `gr_outline()` and
+   `gr_gaps()`).
+6. Count and report the run: `gr_flow()` and `gr_audit_report()`.
+
+[The whole path, once](#whole-path) shows a review in one piece. Each stage is a function of its own, so you can leave
+one out, put your own in its place or change its settings ([Appendix](#choosing-the-settings)).
 `vignette("review-check")` covers the two checks against people in full.
 
 For one question asked of a folder, read up to [From a search to a review](#from-a-search-to-a-review).
@@ -165,7 +167,8 @@ example report stands for the paper, and 200 papers are kept:
 
 ```{r}
 paper <- gr_example()
-size <- gr_chunk_stats(gr_segment(gr_ingest(paper), gr_recipes("research")$segment))
+recipe <- gr_recipes("research")
+size <- gr_chunk_stats(gr_segment(gr_ingest(paper, recipe$ingest), recipe$segment))
 size[, c("n", "total_tokens")]
 
 papers <- 200
@@ -855,9 +858,21 @@ fixed
 ```
 
 `mode = "suggest"` checks the edits the same way and returns them as tracked
-changes in `$changes`, leaving the write-up as it was. The defaults,
-`mode = "verbatim"` and `max_rounds = 2`, are provisional; see "Where defaults
-come from" in `vignette("settings")`.
+changes in `$changes`, leaving the write-up as it was. Read them, then pass the
+rows you accept to `gr_accept_repairs()`. It applies them without a new request:
+
+```{r}
+proposed <- gr_repair(draft, fixer, mode = "suggest")
+proposed$changes[, c("op", "status", "before")]
+accepted <- gr_accept_repairs(proposed, draft, rows = 1)
+identical(accepted$text, fixed$synthesis$text)
+```
+
+If the draft or its evidence changed after the suggestions were made, or the rows you
+chose conflict, it stops with an error and applies nothing.
+
+The defaults, `mode = "verbatim"` and `max_rounds = 2`, are provisional; see
+"Where defaults come from" in `vignette("settings")`.
 
 ### Citations a reader can use
 
@@ -1149,11 +1164,13 @@ If claims come from several batches, the reconcile pass keeps two findings
 apart when their words point different ways (an effect against none, a benefit
 against a harm, a rise against a fall) or when they name different populations
 from a short list. A merged claim takes the wording most studies support, so
-the claims do not depend on the order of the table. The check reads English
-words and not meaning: "improves mood" and "reduces mood" are not told apart,
-since a fall can be good or bad, and a population outside the list is not
-recognised, so a merge it should have refused can still happen. The `note` of
-each merged claim names the wordings it absorbed, for a person to read.
+the claims do not depend on the order of the table.
+
+The check reads English words and not meaning: "improves mood" and "reduces
+mood" are not told apart, since a fall can be good or bad, and a population
+outside the list is not recognised, so a merge it should have refused can
+still happen. The `note` of each merged claim names the wordings it absorbed,
+for a person to read.
 
 Each section now argues its own claims and is shown only the studies those
 claims rest on, ordered so a twelve-person pilot no longer gets the same space
@@ -1187,17 +1204,25 @@ reached, so no source leaves the count without a row saying why:
 gr_flow(screened, table)[, c("stage", "n")]
 ```
 
-The records screened split into rows that sum to "screened": include, exclude,
-unclear, could not be read (no screening call was made, because the file could
-not be read or a spending limit came first) and screening call failed (a call
-was made and its reply failed or was not the form asked for). When `stop_rule
-= "act"` stopped the screening, a "not screened" row counts the records it
-left. "resolved by a person" counts the decisions a person made with
-`gr_resolve()`; "resolved by a rule" and "resolved by a model" appear when
-`unclear = "redraw"` or `"second_model"` settled some records; "kept for full
-text" is `$forward`, and "deferred to full text" is the unclear part of it,
-`$deferred`. Pass `records =` to start the counts at identification, and
-`claims =` to add the claim-level counts.
+The records screened split into rows that sum to "screened":
+
+- include, exclude and unclear;
+- could not be read: no screening call was made, because the file could not be read or
+  a spending limit came first;
+- screening call failed: a call was made, and its reply failed or was not the form
+  asked for;
+- not screened: the records left when `stop_rule = "act"` stopped the screening.
+
+Other rows say who settled a record and what went on:
+
+- "resolved by a person" counts the decisions a person made with `gr_resolve()`;
+- "resolved by a rule" and "resolved by a model" appear when `unclear = "redraw"` or
+  `"second_model"` settled some records;
+- "kept for full text" is `$forward`, and "deferred to full text" is the unclear part
+  of it, `$deferred`.
+
+Pass `records =` to start the counts at identification, and `claims =` to add the
+claim-level counts.
 
 `gr_audit_report()` writes the whole chain to one self-contained HTML file, for
 the reviewer or co-author who asks "how do you know?". It holds:
@@ -1240,16 +1265,21 @@ grep("UTC</td>", readLines(page), value = TRUE)
 
 The report puts the failures near the top and counts them there: unverified
 quotes, documents that could not be read, screening calls that failed or came
-back in the wrong form, and citations pointing at rows that do not exist. It
-also states the limits of the checks. A quoted sentence that occurs in the
-document is not evidence that it supports the value taken from it. Each check
-looks at one thing: a quote is in the chunk it was credited to, a number is one
-its quote states, a citation names a row the section was given, and a figure
-in the write-up is in what the writer was shown for that sentence. None of
-them confirms that a value or a sentence is right. The `"entailment"`
-verifier asks a model whether a passage supports a claim and backs its
-verdict with a verbatim quote (`?hr_verify`). Use it as advice, beside these
-checks, never in place of a person.
+back in the wrong form, and citations pointing at rows that do not exist.
+
+It also states the limits of the checks. Each check looks at one thing:
+
+- a quote is in the chunk it was credited to;
+- a number is one its quote states;
+- a citation names a row the section was given;
+- a figure in the write-up is in what the writer was shown for that sentence.
+
+None of them confirms that a value or a sentence is right. A quoted sentence that
+occurs in the document is not evidence that it supports the value taken from it.
+
+The `"entailment"` verifier asks a model whether a passage supports a claim and
+backs its verdict with a verbatim quote (`?hr_verify`). Use it as advice, beside
+these checks, never in place of a person.
 
 ## Next
 
@@ -1384,19 +1414,24 @@ and no exclusion criterion is `"met"` (for example, when the excerpt does not
 report a criterion) is recorded as `"unclear"`, for a person to decide.
 
 `samples` sends each screening request that many times, as separate draws, and
-`sample_rule` combines them. `"include_if_any"` includes a document any draw
-included and excludes one only when every draw excluded it, so a study one draw
-would keep is not lost to the others. `"majority"` takes the decision more
-than half of all the draws sent gave; a draw that was not read counts toward
-the total and toward no decision, and a tie, a three-way split or too few
-draws read goes to a person as `"unclear"`. `"k_of_n"` includes a document when at least `sample_k` draws
-included it and, like `"include_if_any"`, excludes one only when every draw
-excluded it; the rest go to a person as `"unclear"`. At `sample_k = 1` it
-decides as `"include_if_any"` does. The table then records each draw's
-decision (`sample_decisions`) and the share that included (`include_share`),
-and the result's `sampling` field names the rule. `gr_reference()` and
-`gr_calibrate()` read the combined `decision`, so recall is measured on what
-the rule kept.
+`sample_rule` combines them:
+
+| `sample_rule` | Includes | Excludes | Everything else |
+|---|---|---|---|
+| `"include_if_any"` | when any draw included | when every draw excluded | `"unclear"` |
+| `"k_of_n"` | when at least `sample_k` draws included | when every draw excluded | `"unclear"` |
+| `"majority"` | when more than half of all the draws sent included | when more than half of them excluded | `"unclear"` |
+
+A person decides what is `"unclear"`. Under `"include_if_any"`, a study one draw
+would keep is not lost to the others. `"k_of_n"` with `sample_k = 1` decides the same way.
+Under `"majority"`, a draw that was not read counts toward the total and toward no
+decision, so a tie, a three-way split or too few draws read ends as `"unclear"`.
+When no draw could be read, the rule decides nothing and the record keeps the first draw's failure.
+
+The table then records each draw's decision (`sample_decisions`) and the share that
+included (`include_share`), and the result's `sampling` field names the rule.
+`gr_reference()` and `gr_calibrate()` read the combined `decision`, so recall is
+measured on what the rule kept.
 
 **Signs it needs changing.** Exclusions whose reasons say the excerpt does
 not mention something ("the age of participants is not given") are

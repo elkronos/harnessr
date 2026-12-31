@@ -21,11 +21,10 @@ reader sets most of a run's cost and much of its answer's quality: the same
 chunks read two ways can take one request or dozens, and can find a fact or
 miss it.
 
-Below, every reader runs on one document, and a table matches readers to
-questions. You can name another reader in any recipe, change its settings, or register
-one of your own (`vignette("extending")`). `gr_extract()` and `gr_screen()` are the
-exception: they always use the readers `extract` and `screen`, and what you can change
-there is how the document is cut and what the protocol asks for.
+You can name another reader in any recipe, change its settings, or register one of your own
+(`vignette("extending")`). `gr_extract()` and `gr_screen()` are the exception: they always
+use the readers `extract` and `screen`, and what you can change there is how the document is
+cut and what the protocol asks for.
 
 For a first job, read up to [Choosing and placing chunks](#choosing-and-placing-chunks): the
 readers, how to choose one, and the recipes. The rest is for when a reader misses something
@@ -251,11 +250,12 @@ which to skip. Then it reads accordingly. It reads every section the plan does
 not mention, so a plan's silence cannot lose part of the document.
 `ans$notes$plan` records the plan, so you can see that "sections 3 and 5 were
 not read". If no usable plan comes back, `preview` reads everything and marks
-the answer partial. A skimmed section gives one row of evidence per passage the
-model copied out, under the chunk that holds it. A passage no single chunk
-holds (a paraphrase, or one that runs across two chunks) is shown under its
-section's chunks, and `ans$notes$skim_unlocated` counts those when there are
-any.
+the answer partial.
+
+A skimmed section gives one row of evidence per passage the model copied out,
+under the chunk that holds it. A passage no single chunk holds (a paraphrase,
+or one that runs across two chunks) is shown under its section's chunks, and
+`ans$notes$skim_unlocated` counts those when there are any.
 
 **Use it for** long documents with clear sections, when most of them are
 irrelevant to the question.
@@ -284,14 +284,17 @@ from what it read, citing `[chunk N]`, or with `NOT_IN_DOCUMENT`.
 Each request is one step of a tool loop, and `max_tool_steps` (8) caps the
 steps, searches, reads and answer together. The run's own limits still hold
 (its trace's, or the session's from `hr_options()` when the trace has none),
-and the reader adds a backstop of 5 US dollars and 2 million tokens. A loop
-that reaches its step cap before an answer returns `NOT_IN_DOCUMENT`, marked
-partial. A reply made before any tool call ran is marked partial too, whether
-it answers or says `NOT_IN_DOCUMENT`, with `notes$reason` "the model answered
-without reading the document"; so is an answer after searches that matched
-nothing. A tool call that fails, such as a chunk id that does not exist,
-returns the error to the model, which can try again; `notes$failed_tool_calls`
-counts them.
+and the reader adds a backstop of 5 US dollars and 2 million tokens.
+
+A loop that reaches its step cap before an answer returns `NOT_IN_DOCUMENT`,
+marked partial. A reply made before any tool call ran is marked partial too,
+whether it answers or says `NOT_IN_DOCUMENT`, with `notes$reason` "the model
+answered without reading the document"; so is an answer after searches that
+matched nothing.
+
+A tool call that fails, such as a chunk id that does not exist, returns the
+error to the model, which can try again; `notes$failed_tool_calls` counts
+them.
 
 One tool result holds 8,000 characters. A section longer than that is shown up
 to the last chunk that fits, and the result ends with a line naming the chunks
@@ -334,12 +337,18 @@ How well `agentic` reads depends on the model: one that searches badly, or
 answers without reading, does worse than a reader that sends every chunk.
 `agentic` runs only when you name it, as the reader or as what `"auto"` uses
 for a long document (`auto_above`, or `hr_options(auto_routes = )`). No
-built-in recipe uses it. The spec's `effort` and `temperature` reach each of
-its requests, which match the label `agentic`. It always asks for `[chunk N]`
-citations, whatever `cite` says, and `verify = TRUE` checks its evidence as
-for any reader; `premise = TRUE` has no effect on it, and the spec warns. The
-tool loop is `hr_tool_loop()`, which any layer can use with tools of its own;
-it takes an `effort` and a `temperature` too, and refuses a tool that is not
+built-in recipe uses it.
+
+How it treats the settings of the spec:
+
+- `effort` and `temperature` reach each of its requests, which match the label
+  `agentic`.
+- `cite` has no effect: it always asks for `[chunk N]` citations.
+- `verify = TRUE` checks its evidence as for any reader.
+- `premise = TRUE` has no effect, and the spec warns.
+
+The tool loop is `hr_tool_loop()`, which any layer can use with tools of its own.
+It takes an `effort` and a `temperature` too, and refuses a tool that is not
 read-only. `vignette("agent")` covers the coding agent, which reads a
 repository with tools in the same way.
 
@@ -426,16 +435,19 @@ falls back to `auto_max_tokens`, and the trace note says so. The default is
 
 `gr_route_calibrate()` measures the cut-off instead of assuming it. It runs
 `stuff`, `retrieve` and `map_reduce` over a reading set (`gr_reading_set()`,
-see "The same comparison as an experiment" in `vignette("compare")`), groups
-the documents by length, and proposes the longest length at which `stuff` is,
+see "The same comparison as an experiment" in `vignette("compare")`) and groups
+the documents by length. It proposes the longest length at which `stuff` is,
 in every bucket up to it, within `tolerance` (0.05) of the best reader that
-reads in pieces. By default it changes nothing. The proposal carries an
-`hr_options()` call that sets the cut-off for every model in the session.
-`apply = TRUE` instead sets the cut-off for the model it measured, and what
-reads a longer document, in `hr_options("auto_routes")` (see "Routing by
-recipe or by model" below). The runs are paid requests, capped by `max_usd` (5
-US dollars) for the whole calibration and `run_usd` (0.5) for each run. Here
-it runs offline on a two-question set over the example report:
+reads in pieces.
+
+By default it changes nothing. The proposal carries an `hr_options()` call that
+sets the cut-off for every model in the session. `apply = TRUE` instead sets the
+cut-off for the model it measured, and what reads a longer document, in
+`hr_options("auto_routes")` (see "Routing by recipe or by model" below).
+
+The runs are paid requests, capped by `max_usd` (5 US dollars) for the whole
+calibration and `run_usd` (0.5) for each run. Here it runs offline on a
+two-question set over the example report:
 
 ```{r}
 example_set <- gr_reading_set(list(
@@ -459,13 +471,16 @@ gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_d
 
 One document can only propose its own length. A useful set holds documents across the
 buckets (`buckets` defaults to 0, 4,000, 16,000 and 64,000 tokens), with at least 10
-scored runs in each cell: a cell with fewer warns with class `gr_route_small_sample`. A
-bucket that no document falls in was not measured, and when longer buckets were, the
-proposal does not step across it: the cut-off is the last bucket measured below the gap (0
-when the empty bucket is the shortest), `proposal$gap_at` names the empty bucket, and a
+scored runs in each cell: a cell with fewer warns with class `gr_route_small_sample`.
+
+A bucket that no document falls in was not measured. When longer buckets were, the
+proposal does not step across the gap: the cut-off is the last bucket measured below it, or 0
+when the empty bucket is the shortest. `proposal$gap_at` names the empty bucket, and a
 warning of class `gr_route_bucket_gap` says so. Empty buckets past the longest document
-are not a gap. Run with the same `dir`, a calibration stopped part way resumes. These
-defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
+are not a gap.
+
+Run with the same `dir`, a calibration stopped part way resumes. These defaults are
+provisional; see "Where defaults come from" in `vignette("settings")`.
 
 ### Routing by recipe or by model {#set-auto}
 

@@ -25,22 +25,14 @@ one the same way. Build one arm per
 configuration, run all the arms on the same labelled questions several times,
 and read the report with its intervals.
 
-The comparisons here are of document-layer choices; `vignette("evaluate")`
-has the same method for any arm, and `vignette("experiments")` for
-coding-agent runs.
+If you want to compare two settings on your own documents now, go to
+[On your own documents](#on-your-own-documents): it starts with a short version for one
+person. The same steps apply to any arm, a chain of your own included
+(`vignette("compose")`). If references, arms and reports are new to you, read
+`vignette("evaluate")` first.
 
-`vignette("evaluate")` explains the parts: references and splits, arms,
-scorers, benchmarks and reports. `vignette("judges")` covers judges and the
-human review behind them. This guide uses them for five
-comparisons: readers, segmenters and chunk sizes, one setting swept over its
-values, screening settings, and a judge against people's labels. Each runs
-offline on a stand-in model and ends in a report, with what that report shows
-and what it leaves open. The `top_k` comparison then runs again as an
-experiment over a versioned reading set, which a long paid run can resume.
-
-If you want to compare two settings on your own documents now, go to "On your own
-documents" near the end: it starts with a short version for one person. The same
-steps apply to any arm, a chain of your own included (`vignette("compose")`).
+Each comparison here runs offline on a stand-in model and ends in a report,
+with what that report shows and what it leaves open.
 
 ## Setting up
 
@@ -886,6 +878,8 @@ attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
   and the statistics underneath.
 - `vignette("judges")`: validating a judge, rubrics, human scores and
   admitting a judge.
+- `vignette("experiments")`: experiments for any arm and for coding-agent
+  runs, and how to resume a long one.
 - `vignette("segment")`: the segmenters and their settings.
 - `vignette("readers")`: the readers and recipes the arms are built from.
 - `vignette("runs")`: the governor every benchmark here is held to.

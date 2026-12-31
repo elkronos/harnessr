@@ -135,11 +135,14 @@ The page starts with the run's id, start time, models, the version that
 recorded it and the counts of masked strings, then the summary, the cost by
 model, any refusals, budget stop and errors, one closed disclosure per request
 and the events table `hr_trace_events()` gives ("Events of a run" in
-`vignette("core")`). Each type of typed event the run recorded with
-`hr_trace_event()`, such as tool calls, compactions and caps reached, gets a
-section of its own. A reply from a model other than the one asked for adds a
-section that names both; a dated snapshot of the same model, such as
-`gpt-4o-2024-08-06`, counts as the same.
+`vignette("core")`).
+
+Each type of typed event the run recorded with `hr_trace_event()`, such as
+tool calls, compactions and caps reached, gets a section of its own. A reply
+from a model other than the one asked for adds a section that names both; a
+dated snapshot of the same model, such as `gpt-4o-2024-08-06`, counts as the
+same.
+
 The file holds no JavaScript, images or remote resources. Key-shaped strings
 are masked in every report, whatever `mask_secrets` in `hr_options()` says.
 
@@ -370,27 +373,31 @@ Keep the two directories apart and give the step that scores the paths of
 both. A rubric that carries judge validation records is split: put it in a
 runs store and the rubric is written without them, with a warning; put it in a
 heldout store and each record is written there, linked to the rubric by
-`rubric_sha256`. A validation record, a judge registration, an admission or a
-contrast registration read back has `origin = "file"` and the `record_sha256`
-it was put with. A judge registration read back goes to `hr_judge_validate()`
-and `hr_judge_admit()` as `registration`. A validation record read back is
-checked by `hr_judge_valid()` by its `record_sha256`, and `hr_scorer_judge()`
-refuses it unless you pass `trust = TRUE` or run the judge again with
+`rubric_sha256`.
+
+A validation record, a judge registration, an admission or a contrast
+registration read back has `origin = "file"` and the `record_sha256` it was
+put with. A judge registration read back goes to `hr_judge_validate()` and
+`hr_judge_admit()` as `registration`. A validation record read back is checked
+by `hr_judge_valid()` by its `record_sha256`, and `hr_scorer_judge()` refuses
+it unless you pass `trust = TRUE` or run the judge again with
 `hr_judge_revalidate()`, as for a record shared as a file.
 
 ### Document objects
 
-Two objects of the document layer go into a store the same way: a
-`gr_read_many()` result and a label sheet. Others, such as a `gr_screen()`
-result, are refused with `hr_store_unknown_kind`. A `gr_read_many()` result
-belongs on the runs side, and the store keeps its summary rows, one per
-document. Each row carries the document's name, the answer text (and the
-premise, when the recipe checks premises), the status, counts and cost, so a
-store you share holds the model's answers. The answer objects with their
-sources, the traces and the document text stay out, and the corpus store the
-run wrote keeps its own files and keys. A label sheet from `gr_label_sheet()`
-or `gr_read_labels()` belongs on the heldout side and is kept whole, with its
-attributes. `hr_store_get()` gives back the summary rows or the sheet:
+Two objects of the document layer go into a store the same way. Others, such as a
+`gr_screen()` result, are refused with `hr_store_unknown_kind`.
+
+- A `gr_read_many()` result belongs on the runs side. The store keeps its summary
+  rows, one per document, each with the document's name, the answer text (and the
+  premise, when the recipe checks premises), the status, counts and cost. A store you
+  share therefore holds the model's answers. The answer objects with their sources,
+  the traces and the document text stay out, and the corpus store the run wrote keeps
+  its own files and keys.
+- A label sheet from `gr_label_sheet()` or `gr_read_labels()` belongs on the heldout
+  side and is kept whole, with its attributes.
+
+`hr_store_get()` gives back the summary rows or the sheet:
 
 ```{r}
 sheet <- gr_label_sheet("qa", data.frame(question = "What was revenue?",
@@ -477,14 +484,17 @@ tryCatch(hr_bench_outputs(hr_store_bench(counts_only, quiz_uid)),
 The readers give the counts, tokens, costs and times a full store gives, and
 `hr_report()` works on a benchmark rebuilt from it. A run from it cannot be
 replayed: `hr_replay_client()` refuses it, and so does `hr_bench_outputs()`.
-Item, cluster and arm names, run ids, and the `name` and `tags` you pass to
-`hr_store_put()` are written as you give them, so keep personal data out of
-them. An arm's version, the scorer's name and row names you set are dropped.
 The store refuses records (rubrics, registrations, reports and every heldout
-record), since each holds text, ids or a hash of its content. It keeps the
-numbers exactly, so the store is not anonymous: a token count can still tell
-someone who knows the prompts which run is which. `content = "hashed"` is
-reserved for a later version and refused with `hr_store_not_yet`.
+record), since each holds text, ids or a hash of its content.
+
+The store is not anonymous. Item, cluster and arm names, run ids, and the `name` and
+`tags` you pass to `hr_store_put()` are written as you give them, so keep personal
+data out of them. An arm's version, the scorer's name and row names you set are
+dropped. The numbers are kept exactly, and a token count can still tell someone who
+knows the prompts which run is which.
+
+`content = "hashed"` is reserved for a later version and refused with
+`hr_store_not_yet`.
 
 ### The writer guard {#what-the-writer-guard-does}
 
@@ -505,18 +515,26 @@ scoring step as a user who can read both.
 
 `store.json` holds the store's side, content mode and mask setting in the
 envelope "Files harnessr writes" below describes, with `format`
-`"harnessr-store"`. Each object is one canonical JSON file named by its uid:
-`runs/<uid>.json` (a run's fields, actor, settings, counters and cost),
-`steps/<uid>.json` (its steps), `benches/<uid>.json` and
-`objects/<kind>/<uid>.json`, each with `format` `"harnessr-store-object"`. A
-uid is the SHA-256 of the file without `uid`, `stored_utc` and `harnessr`. In
-these files, and so in what a uid covers, every `/` is written as it is, one
-after a `<` too. A
-run header holds `steps_sha256`, the hash of its steps file, so a run's uid
-covers its steps. A steps file's hash leaves out that field, and a
-benchmark's uid leaves out `child_uids`, its runs' uids. Every reader
-computes it again, so a file changed after it was written is refused with
-an error of class `hr_store_corrupt`. A file from a newer harnessr is
+`"harnessr-store"`. Each object is one canonical JSON file named by its uid,
+with `format` `"harnessr-store-object"`:
+
+| File | What it holds |
+|---|---|
+| `runs/<uid>.json` | a run's fields, actor, settings, counters and cost |
+| `steps/<uid>.json` | the steps of a run |
+| `benches/<uid>.json` | a benchmark |
+| `objects/<kind>/<uid>.json` | a record or another object |
+
+A uid is the SHA-256 of the file without `uid`, `stored_utc` and `harnessr`:
+
+- In these files, and so in what a uid covers, every `/` is written as it is, one
+  after a `<` too.
+- A run header holds `steps_sha256`, the hash of its steps file, so a run's uid
+  covers its steps. The hash of the steps file leaves out that field.
+- A benchmark's uid leaves out `child_uids`, its runs' uids.
+
+Every reader computes the uid again, so a file changed after it was written is
+refused with an error of class `hr_store_corrupt`. A file from a newer harnessr is
 refused with `hr_store_newer`. Every write goes to a temporary file that is
 then renamed, so several processes can write to one store at once and a
 reader never sees half a file.
@@ -548,17 +566,16 @@ DBI::dbGetQuery(con, "
   FROM scores WHERE reportable = 1 GROUP BY arm")
 ```
 
-`runs`, `steps`, `scores` and `objects` have the columns of the matching
-readers. A corpus summary or a label sheet, and any kind a package adds with
-`hr_register_store_kind()`, is an `objects` row whose `json` holds its rows;
-`hr_store_get()` on the `hr_store_db()` returns it as the directory does.
-Importing or reading a package's kind needs that kind registered. `runs`
-holds every snapshot, as `hr_store_runs(all = TRUE)` returns them: a trace you put again after
-more calls has a row for each put, and
-`steps` repeats the earlier steps under the later uid. A `SUM()` over all of
-`runs` counts that run once per put. The query above keeps the latest
-snapshot of each run, as `hr_store_runs()` does, and a month's spend needs
-the same filter:
+`runs`, `steps`, `scores` and `objects` have the columns of the matching readers. A corpus
+summary or a label sheet, and any kind a package adds with `hr_register_store_kind()`, is an
+`objects` row whose `json` holds its rows; `hr_store_get()` on the `hr_store_db()` returns it
+as the directory does. Importing or reading a package's kind needs that kind registered.
+
+`runs` holds every snapshot, as `hr_store_runs(all = TRUE)` returns them: a trace you put
+again after more calls has a row for each put, and `steps` repeats the earlier steps under the
+later uid. A `SUM()` over all of `runs` counts that run once per put. The query above keeps
+the latest snapshot of each run, as `hr_store_runs()` does, and a month's spend needs the same
+filter:
 
 ```sql
 SELECT SUM(calls) AS calls, SUM(spent_usd) AS spent_usd
@@ -661,19 +678,22 @@ PostgreSQL test runs only when the environment variable
 
 ## Files harnessr writes {#files}
 
-A trace saved with `hr_trace_save()` and a cache entry keep their older
-formats. The files you save to share, added after 0.7.0, have two things in
-common instead: one way of writing JSON, and one envelope around the content.
-The working files of a run are plain JSON without the envelope: `run.json` of
-a coding run, `experiment.json` of an experiment and the `progress.jsonl` of
-`hr_watch()`. With the rules and test vectors below, a program in another
-language can write the same bytes and check a file's SHA-256. The rubric file
-(`"harnessr-rubric"`) was the first of these formats, and "Rubrics" in
-`vignette("judges")` describes it with a test vector of its own. The benchmark
-file (`"harnessr-bench"`), the judge validation file
-(`"harnessr-judge-validation"`) and the judge registration file
-(`"harnessr-judge-registration"`) are described below, and the store's files
-in "The store's files" above.
+The files you save to share, added after 0.7.0, have two things in common: one way
+of writing JSON, and one envelope around the content. With the rules and test vectors
+below, a program in another language can write the same bytes and check a file's
+SHA-256.
+
+| File | `format` | Described in |
+|---|---|---|
+| rubric, the first of these formats | `"harnessr-rubric"` | "Rubrics" in `vignette("judges")`, with a test vector of its own |
+| benchmark | `"harnessr-bench"` | below |
+| judge validation | `"harnessr-judge-validation"` | below |
+| judge registration | `"harnessr-judge-registration"` | below |
+| the files of a store | `"harnessr-store"`, `"harnessr-store-object"` | "The store's files" above |
+
+A trace saved with `hr_trace_save()` and a cache entry keep their older formats. The
+working files of a run are plain JSON without the envelope: `run.json` of a coding
+run, `experiment.json` of an experiment and the `progress.jsonl` of `hr_watch()`.
 
 ### Canonical JSON
 

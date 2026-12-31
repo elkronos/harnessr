@@ -21,9 +21,8 @@ it is done, and sends failures back for repair. A run ends in one of eight
 states, with the change as a patch and a folder that records what happened.
 Your repository is only read.
 
-The diagram shows one turn of the loop and where a run can end. Each part
-has a section below. `vignette("agent-internals")` follows one run through
-every stage and explains why each works as it does.
+The diagram shows one turn of the loop and where a run can end. To see why each
+stage works as it does, read `vignette("agent-internals")`.
 
 ```{r agent-loop, echo = FALSE, purl = FALSE, eval = TRUE, out.width = "100%", fig.alt = "ag_run() repeats seven steps until the run reaches one of its eight terminal states. 1, the STOP file and the caps: a STOP file ends the run as stopped, and hr_governor_tick() checks every cap, ending it as budget. 2, context: hr_context_apply() compacts the history past the trigger share of the context budget and restates the constraints; close to a cap the model is told once to wrap up. 3, request: hr_call() sends the messages and the tools; a failed model call ends the run as error, a cap the request meets as budget. 4, the reply asks for tool calls: ag_policy_check() allows or denies each, allowed calls run, the built-in tools in the sandbox, changes to protected paths are put back, and the loop returns to step 1; repeated or bad calls end the run as guard, too many denials as denied. 5, the reply asks for none: the model is done; a task with no tests ends as submitted, as does a model told to ask questions that asked; otherwise the gate runs. 6, the gate: the tests the model may see run, and while repair rounds remain a failure goes back to the model; with no hidden tests they decide passed or failed. 7, hidden tests, when the task has them, run once, their output never reaches the model, and they decide passed or failed. A test run out of memory ends the run as error. The run returns an ag_result."}
 knitr::include_graphics("../man/figures/agent-loop.svg")
@@ -239,12 +238,12 @@ configuration, the decisions, the context at the end, any assumptions or
 questions the model listed, the final message and the patch. Below that
 comes the trace: cost, every request, and the typed events (run setup,
 tool calls, policy decisions, guards, checkpoints and repair rounds).
+
 The page masks key-shaped strings, such as an API key the model read and
 repeated, and says how many it masked; `patch.diff` and `result.json` in
-the folder are not masked. `ag_report()` builds the page again, at
-another path if you give one.
-"A report of a run" in `vignette("sharing")` covers the trace part and its
-options.
+the folder are not masked. `ag_report()` builds the page again, at another
+path if you give one. "A report of a run" in `vignette("sharing")` covers
+the trace part and its options.
 
 `hr_decisions()` lists each choice on the trace with its reason and who
 made it. Every run starts with one row for each of its main settings (the
@@ -326,18 +325,24 @@ the sandboxes, how credentials are kept out, and auditing runs.
 
 ## The test gate and repair rounds
 
-The tests run once the model finishes. If they fail, the failures go back
-to the model and the loop goes on, up to `repair.rounds` (3) more times. If
-the rounds run out, the run ends `"failed"` and the best attempt is put
-back: the one with the most passed expectations, then the fewest failed,
-the later one on a tie (`repair.keep_best`, on by default; off leaves the
-last attempt; `repair.best_by = "fails"` restores the earlier rule, the
-fewest failed alone and the earliest on a tie). On a task with hidden
-tests the attempts are ranked by the task's own visible tests, and the best
-one is what the hidden tests judge. Keeping the best attempt
-is recorded as a decision, so `hr_decisions()` and the report show it. In
-the run below both attempts fail the same test, so the last one is the
-best, nothing is put back, and the decisions hold only the two test runs.
+The tests run once the model finishes. If they fail, the failures go back to the
+model and the loop goes on, up to `repair.rounds` (3) more times. If the rounds run
+out, the run ends `"failed"` and the best attempt is put back. The best attempt has
+the most passed expectations, then the fewest failed. On a tie the later one wins.
+
+Three settings change this:
+
+- `repair.rounds` is the number of rounds after the first test run.
+- `repair.keep_best = FALSE` leaves the last attempt in place. The default is `TRUE`.
+- `repair.best_by = "fails"` restores the earlier rule: the fewest failed alone, and
+  the earliest on a tie. The default is `"passed"`.
+
+On a task with hidden tests, the task's own visible tests rank the attempts, and the
+hidden tests judge the best one. Keeping the best attempt is recorded as a decision,
+so `hr_decisions()` and the report show it.
+
+In the run below both attempts fail the same test. The last one is the best, nothing
+is put back, and the decisions hold only the two test runs.
 
 ```{r}
 stubborn <- hr_script_client(list(
@@ -440,11 +445,12 @@ Two more settings bear on hidden tests, and both are off by default.
 `verifier.baseline = TRUE` runs the deciding tests once on the untouched copy
 before the model starts; hidden tests that already pass mark the task invalid,
 and the run ends `"error"` with the failure kind `task_invalid`.
+
 `safety.new_tests = TRUE` lets the model add test files of its own. Only
 `"laptop"` takes it: `"automated"` and `"scale"` refuse it. The files are not in
 the patch, and with hidden tests they never decide the result. Without hidden
-tests they run in the visible rounds, which decide the run, so a wrong
-test the model wrote can fail a right change ("The policy" in
+tests they run in the visible rounds, which decide the run, so a wrong test the
+model wrote can fail a right change ("The policy" in
 `vignette("agent-safety")`).
 
 ### A verifier of your own {#own-verifier}
@@ -619,16 +625,18 @@ m$surprises
 ```
 
 The first run was short and clean: no tool result repeated an earlier one, and
-there are no surprises. In a longer one, `m$failure_streaks` lists two or
-more failed tool calls in a row. It counts `run_tests` calls and excludes
-tests from the repair loop. `m$surprises` has three kinds: `regression`, a visible
-repair round that passed fewer tests than an earlier one;
-`repeat_failure`, the same call failing twice in a row; and
-`claimed_success`, a final reply that claims success when the last visible
-test result did not pass. Only test results the model was shown are read,
-never hidden ones. `m$recall_need` counts the tool results a compaction
-cut whose file paths or identifiers came up again later. It is an upper
-bound: a name mentioned again is not proof that the cut text was needed.
+there are no surprises. A longer run can fill these:
+
+- `m$failure_streaks` lists two or more failed tool calls in a row. It counts
+  `run_tests` calls and excludes tests from the repair loop.
+- `m$surprises` has three kinds. `regression` is a visible repair round that passed
+  fewer tests than an earlier one. `repeat_failure` is the same call failing twice in
+  a row. `claimed_success` is a final reply that claims success when the last visible
+  test result did not pass. Only test results the model was shown are read, never
+  hidden ones.
+- `m$recall_need` counts the tool results a compaction cut whose file paths or
+  identifiers came up again later. It is an upper bound: a name mentioned again is
+  not proof that the cut text was needed.
 
 `ag_restart_brief_from_trace()` writes what a fresh start would need to
 know as Markdown: the task, its constraints, the files changed so far, the

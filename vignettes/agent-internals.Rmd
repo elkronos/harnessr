@@ -40,15 +40,14 @@ settings_table <- function(what) {
 }
 ```
 
-This guide follows one run from start to end and says what happens at each
-point, why, and which settings change it. Read it when you want to know what
-the agent did between your call and its patch, or before you change a setting.
-To run the agent for the first time, start with `vignette("agent")`.
-
 The model decides what to do next. The harness does everything else: it holds
 the copy of your code, judges each request, runs the tools and the tests,
 counts the spend and keeps the record. The model never runs anything itself. It
 can only ask.
+
+Read on when you want to know what the agent did between your call and its
+patch, or before you change a setting. To run the agent for the first time,
+start with `vignette("agent")`.
 
 You can replace the parts. The run looks up its loop, sandbox, context strategy,
 verifiers and tools by name in a registry, so you can add one of your own without
