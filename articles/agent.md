@@ -101,7 +101,7 @@ name it in `safety.sandbox_image`.
 
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
 task
-#> <ag_task> add-one at /tmp/RtmpPkcB02/toy-155828dc3efc (HEAD)
+#> <ag_task> add-one at /tmp/RtmpsLFCfy/toy-1570428160e34 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```
@@ -173,7 +173,7 @@ res
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpPkcB02/run-155827b8f05c7
+#>   folder: /tmp/RtmpsLFCfy/run-15704639b124c
 cat(res$patch)
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -1197,7 +1197,7 @@ run <- ag_run(ag_task(notes_repo, "Say what area() returns."), hr_mock_client("T
 writer <- hr_mock_client('{"notes": [{"text": "area() takes metres.", "files": ["area.R"]}]}')
 ag_notes_propose(notes, run, writer, max_usd = 1)
 #>                                  run         id                 text outcome
-#> 1 task-20261231-162833-1558241b8e782 b708e04b37 area() takes metres. waiting
+#> 1 task-20261231-210552-1570470d6b1a3 b708e04b37 area() takes metres. waiting
 ag_notes_accept(notes, ag_notes_review(notes)$id, by = "me")
 ag_notes_add(notes, "Widths come first in every function.", "area.R", by = "me")
 ```

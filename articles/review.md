@@ -1712,8 +1712,8 @@ its own:
 page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
                         extraction = table, open = FALSE)
 grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-31 16:38:16 UTC</td><td>0.9.0.9001</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-31 16:38:17 UTC</td><td>0.9.0.9001</td></tr>"
+#> [1] "<tr><td>screening</td><td>2026-12-31 21:13:41 UTC</td><td>0.9.0.9001</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-31 21:13:42 UTC</td><td>0.9.0.9001</td></tr>"
 ```
 
 The report puts the failures near the top and counts them there:

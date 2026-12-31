@@ -174,5 +174,5 @@ attr(kept, "verification")[, c("before", "after", "kept")]
 #>   before  after kept
 #> 1 failed passed TRUE
 basename(ag_task_set_write(kept, tempfile("tasks-")))
-#> [1] "mine-48b3eb101e1c.json"
+#> [1] "mine-b6dd93f05e3b.json"
 ```

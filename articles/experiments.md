@@ -176,7 +176,7 @@ dir <- tempfile("exp-")
 ex <- hr_experiment(arms, tasks, any_arm_runner(sorter), dir, seeds = 1:5,
                     reruns = "reference_rerun")
 ex
-#> <hr_experiment> 180 run(s) in /tmp/RtmpgEgJJA/exp-1773a71e03672
+#> <hr_experiment> 180 run(s) in /tmp/RtmpEd26m0/exp-179085bebbe8c
 #>   reference             60 run(s), 44 of 60 scored solved (73%), 0.0125 US dollars
 #>   reference_rerun       60 run(s), 40 of 60 scored solved (67%), 0.0125 US dollars
 #>   cheaper               60 run(s), 36 of 60 scored solved (60%), 0.0056 US dollars
@@ -743,7 +743,7 @@ cal <- ag_calibrate(client_for, "mock-model", agent_tasks,
 #> comparison will be descriptive only, so this calibration can estimate but
 #> cannot propose a change. Give 3 seeds or more, or lower `min_runs`.
 cal
-#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpgEgJJA/cal-1773a7fe4b7ca
+#> <ag_calibration> 3 arm(s), 0 US dollars spent, in /tmp/RtmpEd26m0/cal-1790875e93a88
 #>   repair.rounds                3 -> keep  (too few seeds to tell: keep)
 #>   Nothing was changed; see proposals.json.
 ```
@@ -870,7 +870,7 @@ p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
 p
 #> <hr_proposal> cheaper: cheaper vs reference, margin 0.15, and cheaper
 #>   Summaries cost less a run and pass within 15 points.
-#>   registered 2026-12-31T16:35:29.959Z, at most 5 US dollars, found on 12 search task(s), which its test may not use
+#>   registered 2026-12-31T21:11:30.568Z, at most 5 US dollars, found on 12 search task(s), which its test may not use
 ```
 
 ### The gate
@@ -1084,8 +1084,8 @@ g_rule
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: the proposal has a sign-off rule and records no planned number of tasks, so nothing shows whether this study was gated before at another size
 hr_signoff(g_rule, rule = rule_15)
-#> <hr_signoff> summary, signed by the rule no-worse-by-15 at 2026-12-31T16:35:30.500Z
-#>   gate 1c27c36c3cfd
+#> <hr_signoff> summary, signed by the rule no-worse-by-15 at 2026-12-31T21:11:30.966Z
+#>   gate 99da4709d3c5
 ```
 
 A rule can sign only a change to a setting of

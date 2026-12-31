@@ -183,6 +183,10 @@
 </tr><tr><td>A test nobody touched</td>
 <td>a rule test read <code><a href="https://rdrr.io/r/base/unlink.html" class="external-link">unlink()</a></code> calls that a change to other lines of the same function had made look unsafe</td>
 <td>the script runs the tests of the rules before the rest; GitHub runs every other file</td>
+</tr><tr><td>A saved record nobody updated</td>
+<td>the description of a reader and of a segmenter was reworded, and <code>test-registry-snapshot.R</code> compares each with <code>listings.rds</code>
+</td>
+<td>the script runs the tests that compare the package with a record, on every push</td>
 </tr><tr><td>Main moved on after the branch was made</td>
 <td>a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels</td>
 <td>the script and the hook fetch main and refuse a branch without its newest commit; after every merge, <code>sh dev/ci/open-prs.sh &lt;owner/repo&gt;</code> lists each open pull request in conflict or behind</td>

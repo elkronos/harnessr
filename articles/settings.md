@@ -887,7 +887,7 @@ knitr::kable(gr_segmenters()[, c("name", "cost", "needs_client", "description")]
 | fixed | free | FALSE | Uniform token windows, ignoring structure. The control condition. |
 | page | free | FALSE | One chunk per page. For forms, invoices and scanned records. |
 | paragraph | free | FALSE | Greedy packing of the author’s paragraphs up to the cap. |
-| proposition | llm | TRUE | Rewrite into standalone factual statements. Expensive; best for dense factual recall. |
+| proposition | llm | TRUE | Rewrite into standalone factual statements. Expensive; made for dense factual text. |
 | recursive | free | FALSE | Cascade through separators, using the strongest one that fits. |
 | semantic | embedding | TRUE | Cut where consecutive embeddings diverge most. One embedding pass. |
 | sentence | free | FALSE | Sentence-boundary packing; tighter, more chunks, cleaner edges. |
@@ -915,7 +915,7 @@ knitr::kable(gr_readers()[, c("name", "signature", "cost_calls", "description")]
 | preview | planned\|1+s+1\|none | 1 + skimmed sections + 1 | Plan from an outline first, then read only what the plan says to. Sections it skips are named. |
 | refine | all\|N\|forward | N | Sequential draft-and-revise down the document. Order matters; not parallelisable. |
 | rerank | topk\|m+1\|none | m + 1 | BM25 prefilter, then the model scores candidates, then answer from the winners. |
-| retrieve | topk\|1\|none | 1 + embeddings | Embed, rank by cosine similarity, answer from the top k. Cost independent of length. |
+| retrieve | topk\|1\|none | 1 + embeddings | Embed, rank by cosine similarity, answer from the top k. One answer request, whose size does not grow with the document; every chunk is embedded. |
 | screen | head\|1\|none | 1 | Decide whether one document meets a review’s criteria, from its opening. Needs `include`/`exclude`. |
 | skim | all\|N+1\|none | N + 1 | Extract verbatim evidence per chunk, then answer once from the evidence. |
 | stuff | all\|1\|none | 1 | Whole document in one prompt. The baseline; errors or truncates if it does not fit. |

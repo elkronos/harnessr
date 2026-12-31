@@ -89,9 +89,11 @@ Other harness:
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
@@ -141,7 +143,7 @@ dir <- tempfile("exp-")
 invisible(hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner, dir, seeds = 1:2))
 runs <- hr_experiment_read(dir)
 runs
-#> <hr_experiment> 4 run(s) in /tmp/RtmpDgDZ3q/exp-1b263f768e91
+#> <hr_experiment> 4 run(s) in /tmp/RtmpSbJd00/exp-1b033e10cff0
 #>   a                      4 run(s), 2 of 4 scored solved (50%), 0.04 US dollars
 as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
 #>   arm task seed correct spent_usd

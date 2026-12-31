@@ -28,7 +28,7 @@ shows a swarm beats one agent.
 | one change | [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) | one agent only | the caps of its configuration |
 | several separate changes | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | no | `max_usd`, and each run’s own caps |
 | to compare one agent with several | [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md) in [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md) | no | one configuration’s caps, shared by all parts |
-| steps in an order you fix, such as write then review | [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md) in [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md) | each reads what earlier steps returned | `max_usd` of the flow |
+| steps in an order you fix, such as write then review | [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md) in [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md) | each reads what the step before it returned | `max_usd` of the flow |
 | agents that answer each other | [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md) | yes, in rounds | `max_usd` of the team |
 
 This guide is about swarms.
@@ -39,13 +39,8 @@ teams, with a small example of each.
 
 ## A first swarm, offline
 
-You divide the work, and each agent gets one part:
-
-``` text
-    fee      ---> agent ---> patch ---+
-    shipping ---> agent ---> patch ---+---> merge ---> test
-    negative ---> agent ---> patch ---+
-```
+You divide the work, and each agent gets one part. Their patches are
+merged at the end, and one test runs on the result.
 
 This repository has two functions. The three tasks are a fee, a shipping
 rate and a check on negative prices:
@@ -115,7 +110,7 @@ s
 #>   passed       fee: R/price.R (also changed by negative)
 #>   passed       shipping: R/ship.R
 #>   passed       negative: R/price.R (also changed by fee)
-#>   folder: /tmp/RtmpO0YaqZ/swarm-1c6a910b6c62f
+#>   folder: /tmp/RtmpJY75LE/swarm-1c821282aca3c
 ```
 
 Each agent passed the test of its own task. Two of them changed
@@ -142,12 +137,6 @@ A model can divide the work instead. Give one task and an
 [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md)
 with the most agents you allow:
 
-``` text
-                        +---> fee      ---+
-    task ---> planner --+                 +---> merge ---> test
-                        +---> shipping ---+
-```
-
 ``` r
 
 planner <- ag_swarm_planner(max_agents = 2, client = hr_mock_client(
@@ -163,7 +152,7 @@ p
 #>   planner: divided the task
 #>   submitted    fee: R/price.R
 #>   submitted    shipping: R/ship.R
-#>   folder: /tmp/RtmpO0YaqZ/planned-1c6a975434b3f
+#>   folder: /tmp/RtmpJY75LE/planned-1c8211f26dd43
 ```
 
 The planner makes one request. It reads the task and the names of the
@@ -177,10 +166,23 @@ the whole task judges them together:
 
 ``` r
 
-ag_swarm_combine(p)
+whole <- ag_swarm_combine(p)
+whole
 #> <ag_swarm_combined> passed: 2 patch(es) merged (fee, shipping)
-#>   folder: /tmp/RtmpO0YaqZ/planned-1c6a975434b3f/combined/try-1
+#>   folder: /tmp/RtmpJY75LE/planned-1c8211f26dd43/combined/try-1
+hr_graph(p, combined = whole)
 ```
+
+Swarm
+
+- planner to fee
+- planner to shipping
+- fee to merge and test
+- shipping to merge and test
+
+Play it to see the parts go out and the patches come together. The box
+of a part holds what its agent was asked, what it changed and what it
+cost.
 
 A plan with more agents than you allow, or one that cannot be read, is
 refused. One agent then does the whole task, and the printed swarm says
@@ -204,12 +206,7 @@ For a client of its own for each task, give a function of the task, as
 ### Settings for each task
 
 Give `config` a list of configurations, named by task id. Here the
-second task may take more steps and cost more:
-
-``` text
-    fee      ---> agent, at most 10 steps
-    shipping ---> agent, at most 30 steps
-```
+second task may take more steps, 30 instead of 10, and cost more:
 
 ``` r
 
@@ -220,7 +217,7 @@ e
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   passed       fee: R/price.R
 #>   passed       shipping: R/ship.R
-#>   folder: /tmp/RtmpO0YaqZ/each-1c6a9590c971
+#>   folder: /tmp/RtmpJY75LE/each-1c82181afa8a
 ```
 
 For another model, set `model.actor` in that task’s configuration and
@@ -262,8 +259,15 @@ first_try <- ag_swarm_combine(s, test = check(paste(fee_ok, ship_ok)), test_pars
 first_try
 #> <ag_swarm_combined> passed: 2 patch(es) merged (fee, shipping)
 #>   left out negative: it conflicts in R/price.R
-#>   folder: /tmp/RtmpO0YaqZ/swarm-1c6a910b6c62f/combined/try-1
+#>   folder: /tmp/RtmpJY75LE/swarm-1c821282aca3c/combined/try-1
+hr_graph(s, combined = first_try)
 ```
+
+Swarm
+
+- fee to merge and test
+- shipping to merge and test
+- negative to merge and test (left out)
 
 `passed` is the verdict of the test on what was merged. Read `left_out`
 before you call the work done, and write a test that covers all the
@@ -279,7 +283,7 @@ the work, name the tasks:
 two <- ag_swarm_combine(s, tasks = c("fee", "shipping"), test = check(paste(fee_ok, ship_ok)),
                         test_parse = "exit", deliver = "branch")
 two$delivered$branch
-#> [1] "harnessr/combined-20261231-163929-1c6a925a873c9"
+#> [1] "harnessr/combined-20261231-211437-1c82151dc313a"
 ```
 
 You still merge the branch into yours. The task that was left out can
@@ -301,16 +305,12 @@ last$status
 A step of a workflow can run a swarm, combine it and hand the patch on.
 Here an agent reviews it:
 
-``` text
-    [ fee, shipping ---> merge ---> test ] ---> reviewer
-```
-
 ``` r
 
 swarm_step <- hr_step("swarm", function(input, ctx) {
   s <- ag_swarm(input, stand_in, config, dir = tempfile("step-"), max_usd = 2, workers = 1)
   merged <- ag_swarm_combine(s, test = check(paste(fee_ok, ship_ok)), test_parse = "exit")
-  list(passed = merged$passed, left_out = merged$left_out, patch = merged$patch)
+  list(passed = identical(merged$status, "passed"), left_out = merged$left_out, patch = merged$patch)
 })
 reviewer <- ag_step("reviewer", "Review the patch.", client = hr_mock_client(
   function(messages, params) {
@@ -319,11 +319,17 @@ reviewer <- ag_step("reviewer", "Review the patch.", client = hr_mock_client(
       "The patch has both changes."
     } else "A change is missing."
   }))
-hr_flow(swarm = swarm_step, reviewer = reviewer, name = "swarm-then-review", max_usd = 1)$run(
-  tasks[1:2], list(trace = hr_trace()))
+reviewed <- hr_flow(swarm = swarm_step, reviewer = reviewer, name = "swarm-then-review", max_usd = 1)
+log <- hr_flow_log()
+reviewed$run(tasks[1:2], list(trace = hr_trace(), flow_log = log))
 #> <ag_step_result> reviewer: answered, 0 US dollars
 #> The patch has both changes.
+hr_graph(reviewed, run = log)
 ```
+
+swarm-then-review
+
+- swarm to reviewer
 
 The `max_usd` of the workflow does not count what the swarm spends, so
 the swarm’s own limit adds to it: 3 US dollars at most here.
@@ -395,7 +401,7 @@ its tasks again.
 | `failed` | the task’s test still failed after the repair rounds | read the run’s report, then add `retry = "failed"` or write a clearer task |
 | `budget` | the run reached a cap of its own | a higher cap is another configuration, so give a new `dir` |
 | `submitted`, `no change was made` | the agent did nothing | read the run’s report and write a clearer task |
-| `left out`, a conflict | two agents changed the same lines | run that task again from the merged branch, as above; next time give both to one agent |
+| `left out`, a conflict | two agents changed the same lines, or lines next to each other | run that task again from the merged branch, as above; next time give both to one agent |
 | all merged, then `failed` | right alone, wrong together | combine fewer tasks to find which, then give one agent the repair |
 | an error of class `ag_swarm_changed` | the tasks or settings differ from those the folder began with | give the first ones, or a new `dir` |
 
@@ -444,13 +450,14 @@ prices. A verifier or a sandbox you registered yourself goes in
 Choose
 [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md)
 when agents need each other’s answers: a lead that gives out jobs, or
-reviewers who weigh each other’s points. Their messages arrive at the
-end of a round.
+reviewers who weigh each other’s points. Peers read each other’s
+messages in the next round. A lead’s jobs reach the others in the same
+round, and their answers come back at its end.
 
 |  | Swarm | Team |
 |----|----|----|
 | You call | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) | [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md), a step you run in [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md) |
-| Who works | coding agents | coding agents, or agents that only write text |
+| Who works | coding agents | coding agents, agents that look things up with read-only tools, or agents that only write text |
 | The work | a task for each agent | one task for the whole team |
 | Patches are merged | once, when you ask | after each round that changed one |
 | A conflict or a failed test | is reported to you | goes back to the agents as a message |

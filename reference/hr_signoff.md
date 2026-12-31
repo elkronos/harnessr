@@ -117,9 +117,11 @@ Other harness:
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
@@ -169,8 +171,8 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-31T16:27:18.662Z
-#>   gate 3b9406768aa6
+#> <hr_signoff> short, signed by A. Person at 2026-12-31T21:04:51.216Z
+#>   gate 9a1e0253adf4
 #>   note: the gate could not check that every run was made after the proposal was registered
 #>   note: no held-out check was made: the proposal lists no search tasks
 ```

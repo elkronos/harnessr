@@ -99,8 +99,8 @@
 
 
 
-
-<div class="row">
+<link href="workflows_files/hr-graph-0.9.0.9001/graph.css" rel="stylesheet">
+<script src="workflows_files/hr-graph-0.9.0.9001/graph.js"></script><div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Building workflows</h1>
@@ -126,7 +126,7 @@ changes it and tests it.</p>
 <div class="section level2">
 <h2 id="choose">Which one do you need?<a class="anchor" aria-label="anchor" href="#choose"></a>
 </h2>
-<p>Take the first row that fits. The rows further down cost more
+<p>Take the first row that fits. The rows further down usually cost more
 requests and leave you more to check.</p>
 <table class="table">
 <colgroup>
@@ -279,13 +279,49 @@ are the last steps, the workflow returns what the one that ran
 returned.</p>
 </div>
 <div class="section level2">
+<h2 id="see">See it and replay it<a class="anchor" aria-label="anchor" href="#see"></a>
+</h2>
+<p><code><a href="../reference/hr_graph.html">hr_graph()</a></code> draws a workflow. Put a log in
+<code>ctx</code> as <code>flow_log</code>, and the drawing replays that
+run:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">log</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_log.html">hr_flow_log</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">answered</span> <span class="op">&lt;-</span> <span class="va">checked</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Where is order 118?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">cl</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, flow_log <span class="op">=</span> <span class="va">log</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">checked</span>, run <span class="op">=</span> <span class="va">log</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>checked</p>
+<ul>
+<li>draft to check</li>
+<li>check to revise (if !x$passed)</li>
+<li>revise to check (at most 2 times)</li>
+<li>check to send</li>
+</ul>
+<script type="application/json">{"title":"checked","nodes":[{"id":"draft","kind":"step","job":null,"notes":null},{"id":"check","kind":"step","job":null,"notes":null},{"id":"revise","kind":"step","job":null,"notes":"Runs only when `!x$passed`.\nGoes back to check at most 2 times. Then the flow stops with an error."},{"id":"send","kind":"step","job":null,"notes":null}],"links":[{"from":"draft","to":"check","label":null,"type":"then"},{"from":"check","to":"revise","label":"if !x$passed","type":"if"},{"from":"revise","to":"check","label":"at most 2 times","type":"back"},{"from":"check","to":"send","label":null,"type":"then"}],"run":[{"moment":1,"label":"draft is given the item","from":null,"to":"draft","text":"Where is order 118?"},{"moment":2,"label":"draft returned","from":"draft","to":null,"text":"question: Where is order 118?\ntext: It ships on Monday."},{"moment":3,"label":"To check","from":"draft","to":"check","text":"question: Where is order 118?\ntext: It ships on Monday."},{"moment":4,"label":"check returned","from":"check","to":null,"text":"question: Where is order 118?\ntext: It ships on Monday.\npassed: FALSE"},{"moment":5,"label":"To revise","from":"check","to":"revise","text":"question: Where is order 118?\ntext: It ships on Monday.\npassed: FALSE"},{"moment":6,"label":"revise returned","from":"revise","to":null,"text":"question: Where is order 118?\ntext: Order 118 ships on Monday.\npassed: FALSE"},{"moment":7,"label":"To check","from":"revise","to":"check","text":"question: Where is order 118?\ntext: Order 118 ships on Monday.\npassed: FALSE"},{"moment":8,"label":"check returned","from":"check","to":null,"text":"question: Where is order 118?\ntext: Order 118 ships on Monday.\npassed: TRUE"},{"moment":9,"label":"revise was skipped","from":"revise","to":null,"text":"Its condition did not hold, or no step it follows ran."},{"moment":10,"label":"To send","from":"check","to":"send","text":"question: Where is order 118?\ntext: Order 118 ships on Monday.\npassed: TRUE"},{"moment":11,"label":"send returned","from":"send","to":null,"text":"Sent: Order 118 ships on Monday."}],"edit":null}</script>
+</div>
+<p>Play the run, or go through it with “Next”. Select a box to read what
+that step was given and what it returned. In your own R session the
+graph opens in the viewer or the browser, and drawing it asks no model.
+<code>hr_graph(checked)</code> draws the wiring alone, so you can look
+at a workflow before you spend anything.</p>
+<ul>
+<li>
+<strong>To keep or send it</strong>, give
+<code>path = "checked.html"</code>. The file needs nothing else. It
+holds what the steps were given and returned, so read it before you
+share it.</li>
+<li>
+<strong>To read the run as a table</strong>, use
+<code>as.data.frame(log)</code>.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="limits">Limit it<a class="anchor" aria-label="anchor" href="#limits"></a>
 </h2>
-<p>A loop needs two limits, and <code><a href="../reference/hr_flow.html">hr_flow()</a></code> refuses one
-without them. <code>max_times</code> is how often it may go back.
-<code>max_usd</code> is the most one run may spend, in US dollars. This
-stand-in does not learn, so the loop reaches <code>max_times</code>:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<p>A loop needs two limits, and harnessr refuses one without them.
+<code>max_times</code> is how often it may go back. <code>max_usd</code>
+is the most one run may spend, in US dollars. This stand-in does not
+learn, so the loop reaches <code>max_times</code>:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stubborn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">"It ships on Monday."</span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="va">checked</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Where is order 118?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">stubborn</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error : Flow 'checked' went back from 'revise' to 'check' 2 time(s), its limit, and was not done.</span></span></code></pre></div>
@@ -302,7 +338,7 @@ see a request that a step sends in some other way.</p>
 <p>You may want to read each reply before it leaves. Derive a new
 workflow from <code>checked</code>: name the step to change and give a
 folder.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">folder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"replies-"</span><span class="op">)</span></span>
 <span><span class="va">approved</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">checked</span>, send <span class="op">=</span> <span class="fu"><a href="../reference/hr_node.html">hr_node</a></span><span class="op">(</span><span class="va">send</span>, wait_for <span class="op">=</span> <span class="st">"person"</span><span class="op">)</span>,</span>
 <span>                    name <span class="op">=</span> <span class="st">"approved"</span>, save_dir <span class="op">=</span> <span class="va">folder</span><span class="op">)</span></span>
@@ -310,7 +346,7 @@ folder.</p>
 <span><span class="co">#&gt; Error : Flow 'approved' waits for a person at step 'send'. See hr_flow_waiting(), answer with hr_flow_answer(), then run the flow on the same item again.</span></span></code></pre></div>
 <p>The run has ended, and no process waits. The question is in the
 folder. Read it today or next week, then answer:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">waiting</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_waiting.html">hr_flow_waiting</a></span><span class="op">(</span><span class="va">folder</span><span class="op">)</span></span>
 <span><span class="va">waiting</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"flow"</span>, <span class="st">"step"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;       flow step</span></span>
@@ -333,7 +369,7 @@ answer, so keep it from agents.</p>
 returned. Run it again on the same item, and it takes up the work where
 it stopped. Here the approved reply meets a mail server that is down,
 and then one that works:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="va">approved</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Where is order 118?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">cl</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, online <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error : Flow 'approved', step 'send': the mail server does not answer</span></span>
 <span><span class="va">trace</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -352,8 +388,10 @@ settings, its input or the client’s model changed. A change in a file or
 a web page that the step reads is not noticed. Give such a step
 <code>hr_node(save = FALSE)</code>, and it runs each time.</li>
 <li>
-<strong>A finished item stays finished.</strong> Running it once
-more returns the saved result and sends no second message.</li>
+<strong>A finished item stays finished.</strong> While nothing
+changed, running it once more returns the saved result and sends no
+second message. After a change to a step or to the model of the client,
+the steps it touches run again, and one that sends does send again.</li>
 <li><strong><code>max_usd</code> covers all attempts at one item
 together.</strong></li>
 <li>
@@ -367,7 +405,7 @@ folder as private as that.</li>
 <p>Steps that do not need each other can run at the same time.
 <code>after = character(0)</code> starts a step from the item. A step
 that follows several gets a named list:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lookup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span></span>
 <span>  order <span class="op">=</span> <span class="fu"><a href="../reference/hr_node.html">hr_node</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"order"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="st">"It left on Friday."</span><span class="op">)</span>,</span>
 <span>                  after <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="fl">0</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -415,12 +453,12 @@ workflow still has some.</p>
 </tbody>
 </table>
 <p>The result is a workflow like the ones above: you can change its
-steps, save it and limit it. In <code><a href="../reference/hr_flow_patterns.html">hr_flow_revise()</a></code>,
-<code>revise</code> gets only what <code>check</code> returned, so have
+steps, save it and limit it. In <code><a href="../reference/hr_flow_patterns.html">hr_flow_revise()</a></code>, the input
+of <code>revise</code> is only what <code>check</code> returned, so have
 <code>check</code> pass the draft on, as ours does. In a vote, give the
 voters different jobs or models: one model asked the same thing may
 repeat its own mistake. Here three agents vote:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">voters</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"lawyer"</span>, <span class="va">messages</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span><span class="op">)</span> <span class="st">"No"</span> <span class="kw">else</span> <span class="st">"Yes"</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
@@ -449,7 +487,7 @@ nothing else of the workflow, except that a coding agent also has its
 task. An agent that must know more needs a step that hands it over. In
 this workflow <code>both</code> puts the sentence and the review
 together, so that <code>rewrite</code> sees the two:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">team_cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">job</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"Review"</span>, <span class="va">job</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
@@ -473,7 +511,8 @@ together, so that <code>rewrite</code> sees the two:</p>
 <span><span class="va">reviewed</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Revenue for the annual report"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">team_cl</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "Revenue rose to 45.2 million in 2024."</span></span></code></pre></div>
 <p><code>ctx$results</code> holds the latest output of the steps before
-this one and of those in its loop. There are three kinds of agent:</p>
+this one, and of the step that goes back over it. There are three kinds
+of agent:</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -518,7 +557,7 @@ sandboxes.</p>
 <p>This workflow has a coding agent change a repository, reads its patch
 and waits for you before it keeps the patch. First a repository with one
 function, and a task:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"toy-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span><span class="op">)</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"f &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span>, <span class="st">"a.R"</span><span class="op">)</span><span class="op">)</span></span>
@@ -533,7 +572,7 @@ function, and a task:</p>
 <p><code>review</code> takes the patch from
 <code>ctx$results$fix$patch</code>. <code>take</code> runs only after
 you have said yes:</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">patches</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"patches-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">patches</span><span class="op">)</span></span>
 <span><span class="va">fix_and_take</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span></span>
@@ -549,7 +588,7 @@ you have said yes:</p>
 <span>  name <span class="op">=</span> <span class="st">"fix-and-take"</span>, max_usd <span class="op">=</span> <span class="fl">2</span>, save_dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">patches</span>, <span class="st">"saved"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>The task is the input of <code>run()</code>. A script plays the model
 here, with one edit and a closing line:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"R/a.R"</span>, old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 1"</span><span class="op">)</span></span>
 <span><span class="va">coder</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_script_client.html">hr_script_client</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reply <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>id <span class="op">=</span> <span class="st">"c1"</span>, name <span class="op">=</span> <span class="st">"edit"</span>,</span>
@@ -559,7 +598,7 @@ here, with one edit and a closing line:</p>
 <span><span class="co">#&gt; Error : Flow 'fix-and-take' waits for a person at step 'take'. See hr_flow_waiting(), answer with hr_flow_answer(), then run the flow on the same item again.</span></span></code></pre></div>
 <p>Read the patch, answer, and run the same task again. The agent does
 not work twice:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_flow_waiting.html">hr_flow_waiting</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">patches</span>, <span class="st">"saved"</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">input</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -574,14 +613,18 @@ not work twice:</p>
 <p>Your repository has not changed. Give the path of
 <code>accepted.diff</code> to <code>git apply</code> there to make the
 change. A real model also needs a price and the container sandbox
-(“Running with a real model” in <code><a href="../articles/agent.html">vignette("agent")</a></code>).</p>
+(“Running with a real model” in <code><a href="../articles/agent.html">vignette("agent")</a></code>). The
+tests then run in the container, where the path of Rscript on your
+machine may not exist: write <code>"Rscript"</code> in <code>test</code>
+and build the task again.</p>
 </div>
 </div>
 <div class="section level2">
 <h2 id="arrange">Ways to arrange agents<a class="anchor" aria-label="anchor" href="#arrange"></a>
 </h2>
-<p>Take the plainest arrangement that does your work. “Does it pay?”
-below shows how to compare it with one agent.</p>
+<p>The graphs of runs below can be played and explored: see “See it and
+replay it” above. Take the plainest arrangement that does your work.
+“Does it pay?” below shows how to compare it with one agent.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -662,14 +705,7 @@ below shows how to compare it with one agent.</p>
 round, each agent with something new to read works once.
 <code>shape</code> says who may write to whom. With
 <code>"subagents"</code>, a lead gives jobs and the others answer
-it:</p>
-<div role="img" aria-label="A lead sends jobs to two agents, revenue and costs. Both answer the lead.">
-<pre class="text"><code>           lead
-          ^    ^
-    jobs  |    |  answers
-          v    v
-    revenue    costs</code></pre>
-</div>
+it.</p>
 <p>In the examples each agent has a stand-in of its own as
 <code>client</code>. <code>reply()</code> makes one that changes its
 answer once it has read a certain text. For real work leave
@@ -694,35 +730,38 @@ answer once it has read a certain text. For real work leave
 <span><span class="co">#&gt; &lt;ag_step_result&gt; team: done, 0 US dollars</span></span>
 <span><span class="co">#&gt; The profit was 5 million.</span></span>
 <span><span class="co">#&gt;   subagents, 2 round(s), 4 message(s); worked: lead 2, revenue 1, costs 1</span></span>
-<span><span class="va">got</span><span class="op">$</span><span class="va">messages</span></span>
-<span><span class="co">#&gt;   round    from      to                       text</span></span>
-<span><span class="co">#&gt; 1     1    lead revenue Find the revenue for 2024.</span></span>
-<span><span class="co">#&gt; 2     1    lead   costs   Find the costs for 2024.</span></span>
-<span><span class="co">#&gt; 3     1 revenue    lead         It was 45 million.</span></span>
-<span><span class="co">#&gt; 4     1   costs    lead      They were 40 million.</span></span></code></pre></div>
-<p>A team is a step, so it needs a workflow around it.
-<code>got$status</code> says why the team stopped, and
-<code>got$log</code> who worked when and what it cost. For coding agents
-in a team, see “How a team differs” in
-<code><a href="../articles/swarms.html">vignette("swarms")</a></code>.</p>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">research</span>, run <span class="op">=</span> <span class="va">got</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>team</p>
+<ul>
+<li>lead to revenue</li>
+<li>lead to costs</li>
+<li>revenue to lead</li>
+<li>costs to lead</li>
+</ul>
+<script type="application/json">{"title":"team","nodes":[{"id":"lead","kind":"agent","job":"Plan the work and answer.","notes":null},{"id":"revenue","kind":"agent","job":"Look up revenue.","notes":null},{"id":"costs","kind":"agent","job":"Look up costs.","notes":null}],"links":[{"from":"lead","to":"revenue","label":null,"type":"then"},{"from":"lead","to":"costs","label":null,"type":"then"},{"from":"revenue","to":"lead","label":null,"type":"then"},{"from":"costs","to":"lead","label":null,"type":"then"}],"run":[{"moment":1,"label":"Round 1: lead","from":"lead","to":null,"text":null},{"moment":2,"label":"Round 1: messages","from":"lead","to":"revenue","text":"Find the revenue for 2024."},{"moment":2,"label":"Round 1: messages","from":"lead","to":"costs","text":"Find the costs for 2024."},{"moment":3,"label":"Round 1: revenue, costs","from":"revenue","to":null,"text":null},{"moment":3,"label":"Round 1: revenue, costs","from":"costs","to":null,"text":null},{"moment":4,"label":"Round 1: messages","from":"revenue","to":"lead","text":"It was 45 million."},{"moment":4,"label":"Round 1: messages","from":"costs","to":"lead","text":"They were 40 million."},{"moment":5,"label":"Round 2: lead","from":"lead","to":null,"text":"The profit was 5 million."},{"moment":6,"label":"The team stopped: done","from":null,"to":null,"text":"The profit was 5 million."}],"edit":null}</script>
+</div>
+<p>A team is a step, so run it in a workflow, as here.
+<code>got$status</code> says why the team stopped,
+<code>got$messages</code> what was sent, and <code>got$log</code> who
+worked when and what it cost. For coding agents in a team, see “How a
+team differs” in <code><a href="../articles/swarms.html">vignette("swarms")</a></code>.</p>
 </div>
 <div class="section level3">
 <h3 id="peers">Peers<a class="anchor" aria-label="anchor" href="#peers"></a>
 </h3>
 <p>Everyone works in the first round, and everyone writes to
 everyone:</p>
-<div role="img" aria-label="Two agents, tester and user, send messages to each other.">
-<pre class="text"><code>    tester &lt;---&gt; user</code></pre>
-</div>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">review</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_team.html">ag_team</a></span><span class="op">(</span></span>
 <span>  tester <span class="op">=</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"tester"</span>, <span class="st">"Say what could fail."</span>,</span>
 <span>                   client <span class="op">=</span> <span class="fu">reply</span><span class="op">(</span><span class="st">"The year is missing."</span>, <span class="st">"Name the year first.\nDONE"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  user <span class="op">=</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"user"</span>, <span class="st">"Say what is hard to read."</span>,</span>
 <span>                 client <span class="op">=</span> <span class="fu">reply</span><span class="op">(</span><span class="st">"Whose profit?"</span>, <span class="st">"Name the company, then the year.\nDONE"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  shape <span class="op">=</span> <span class="st">"peers"</span>, rounds <span class="op">=</span> <span class="fl">2</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>review <span class="op">=</span> <span class="va">review</span>, name <span class="op">=</span> <span class="st">"peers"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
+<span><span class="va">got</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>review <span class="op">=</span> <span class="va">review</span>, name <span class="op">=</span> <span class="st">"peers"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
 <span>  <span class="st">"The profit was 5 million."</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">got</span></span>
 <span><span class="co">#&gt; &lt;ag_step_result&gt; review: done, 0 US dollars</span></span>
 <span><span class="co">#&gt; ## tester</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -731,7 +770,16 @@ everyone:</p>
 <span><span class="co">#&gt; ## user</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Name the company, then the year.</span></span>
-<span><span class="co">#&gt;   peers, 2 round(s), 4 message(s); worked: tester 2, user 2</span></span></code></pre></div>
+<span><span class="co">#&gt;   peers, 2 round(s), 4 message(s); worked: tester 2, user 2</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">review</span>, run <span class="op">=</span> <span class="va">got</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>team</p>
+<ul>
+<li>tester to user</li>
+<li>user to tester</li>
+</ul>
+<script type="application/json">{"title":"team","nodes":[{"id":"tester","kind":"agent","job":"Say what could fail.","notes":null},{"id":"user","kind":"agent","job":"Say what is hard to read.","notes":null}],"links":[{"from":"tester","to":"user","label":null,"type":"then"},{"from":"user","to":"tester","label":null,"type":"then"}],"run":[{"moment":1,"label":"Round 1: tester, user","from":"tester","to":null,"text":null},{"moment":1,"label":"Round 1: tester, user","from":"user","to":null,"text":null},{"moment":2,"label":"Round 1: messages","from":"tester","to":"user","text":"The year is missing."},{"moment":2,"label":"Round 1: messages","from":"user","to":"tester","text":"Whose profit?"},{"moment":3,"label":"Round 2: tester, user","from":"tester","to":null,"text":null},{"moment":3,"label":"Round 2: tester, user","from":"user","to":null,"text":null},{"moment":4,"label":"Round 2: messages","from":"tester","to":"user","text":"Name the year first."},{"moment":4,"label":"Round 2: messages","from":"user","to":"tester","text":"Name the company, then the year."},{"moment":5,"label":"The team stopped: done","from":null,"to":null,"text":"## tester\n\nName the year first.\n\n## user\n\nName the company, then the year."}],"edit":null}</script>
+</div>
 <p>A team without a lead returns the last reply of each agent. To get
 one answer, add a step after the team that joins them.</p>
 </div>
@@ -740,10 +788,7 @@ one answer, add a step after the team that joins them.</p>
 </h3>
 <p><code>links</code> says who writes to whom. Here the tester can send
 work back to the builder:</p>
-<div role="img" aria-label="The designer writes to the builder. Builder and tester write to each other.">
-<pre class="text"><code>    designer ---&gt; builder &lt;---&gt; tester</code></pre>
-</div>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">links</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>from <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"designer"</span>, <span class="st">"builder"</span>, <span class="st">"tester"</span><span class="op">)</span>,</span>
 <span>                    to <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"builder"</span>, <span class="st">"tester"</span>, <span class="st">"builder"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">network</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_team.html">ag_team</a></span><span class="op">(</span></span>
@@ -755,14 +800,18 @@ work back to the builder:</p>
 <span>  shape <span class="op">=</span> <span class="st">"network"</span>, links <span class="op">=</span> <span class="va">links</span>, rounds <span class="op">=</span> <span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">got</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>team <span class="op">=</span> <span class="va">network</span>, name <span class="op">=</span> <span class="st">"network"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
 <span>  <span class="st">"Add up the sales."</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">got</span><span class="op">$</span><span class="va">messages</span></span>
-<span><span class="co">#&gt;   round     from      to                         text</span></span>
-<span><span class="co">#&gt; 1     1 designer builder           One total a month.</span></span>
-<span><span class="co">#&gt; 2     2  builder  tester                       sum(x)</span></span>
-<span><span class="co">#&gt; 3     3   tester builder It fails on a missing value.</span></span>
-<span><span class="co">#&gt; 4     4  builder  tester         sum(x, na.rm = TRUE)</span></span>
 <span><span class="va">got</span><span class="op">$</span><span class="va">replies</span><span class="op">$</span><span class="va">builder</span><span class="op">$</span><span class="va">text</span></span>
-<span><span class="co">#&gt; [1] "sum(x, na.rm = TRUE)"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "sum(x, na.rm = TRUE)"</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">network</span>, run <span class="op">=</span> <span class="va">got</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>team</p>
+<ul>
+<li>designer to builder</li>
+<li>builder to tester</li>
+<li>tester to builder</li>
+</ul>
+<script type="application/json">{"title":"team","nodes":[{"id":"designer","kind":"agent","job":"Design it.","notes":null},{"id":"builder","kind":"agent","job":"Write the formula.","notes":null},{"id":"tester","kind":"agent","job":"Look for faults.","notes":null}],"links":[{"from":"designer","to":"builder","label":null,"type":"then"},{"from":"builder","to":"tester","label":null,"type":"then"},{"from":"tester","to":"builder","label":null,"type":"then"}],"run":[{"moment":1,"label":"Round 1: designer","from":"designer","to":null,"text":null},{"moment":2,"label":"Round 1: messages","from":"designer","to":"builder","text":"One total a month."},{"moment":3,"label":"Round 2: builder","from":"builder","to":null,"text":null},{"moment":4,"label":"Round 2: messages","from":"builder","to":"tester","text":"sum(x)"},{"moment":5,"label":"Round 3: tester","from":"tester","to":null,"text":null},{"moment":6,"label":"Round 3: messages","from":"tester","to":"builder","text":"It fails on a missing value."},{"moment":7,"label":"Round 4: builder","from":"builder","to":null,"text":null},{"moment":8,"label":"Round 4: messages","from":"builder","to":"tester","text":"sum(x, na.rm = TRUE)"},{"moment":9,"label":"Round 5: tester","from":"tester","to":null,"text":"Had nothing new to say."},{"moment":10,"label":"The team stopped: settled","from":null,"to":null,"text":"## designer\n\nOne total a month.\n\n## builder\n\nsum(x, na.rm = TRUE)\n\n## tester\n\nIt fails on a missing value."}],"edit":null}</script>
+</div>
 <p>The designer starts, since no link leads to it. An agent cannot
 choose among its links: what it writes goes to all of them.</p>
 </div>
@@ -771,16 +820,7 @@ choose among its links: what it writes goes to all of them.</p>
 </h3>
 <p>A manager between a lead and the workers is a network too, with links
 both ways:</p>
-<div role="img" aria-label="Lead and manager write to each other, as do the manager and two workers.">
-<pre class="text"><code>          lead
-            ^
-            v
-         manager
-         ^     ^
-         v     v
-      text     table</code></pre>
-</div>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">links</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>from <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"lead"</span>, <span class="st">"manager"</span>, <span class="st">"manager"</span>, <span class="st">"manager"</span>, <span class="st">"text"</span>, <span class="st">"table"</span><span class="op">)</span>,</span>
 <span>                    to <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"manager"</span>, <span class="st">"text"</span>, <span class="st">"table"</span>, <span class="st">"lead"</span>, <span class="st">"manager"</span>, <span class="st">"manager"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">layers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_team.html">ag_team</a></span><span class="op">(</span></span>
@@ -795,33 +835,59 @@ both ways:</p>
 <span>  shape <span class="op">=</span> <span class="st">"network"</span>, links <span class="op">=</span> <span class="va">links</span>, rounds <span class="op">=</span> <span class="fl">5</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">got</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>team <span class="op">=</span> <span class="va">layers</span>, name <span class="op">=</span> <span class="st">"layers"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
 <span>  <span class="st">"Write the report on profit."</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">got</span><span class="op">$</span><span class="va">messages</span></span>
-<span><span class="co">#&gt;    round    from      to                                              text</span></span>
-<span><span class="co">#&gt; 1      1    lead manager                            A summary and a table.</span></span>
-<span><span class="co">#&gt; 2      2 manager    text Text: write the summary. Table: list the figures.</span></span>
-<span><span class="co">#&gt; 3      2 manager   table Text: write the summary. Table: list the figures.</span></span>
-<span><span class="co">#&gt; 4      2 manager    lead Text: write the summary. Table: list the figures.</span></span>
-<span><span class="co">#&gt; 5      3    text manager                              Profit rose in 2024.</span></span>
-<span><span class="co">#&gt; 6      3   table manager                                 2023: 4. 2024: 5.</span></span>
-<span><span class="co">#&gt; 7      4 manager    text                       Lead: both parts are ready.</span></span>
-<span><span class="co">#&gt; 8      4 manager   table                       Lead: both parts are ready.</span></span>
-<span><span class="co">#&gt; 9      4 manager    lead                       Lead: both parts are ready.</span></span>
-<span><span class="co">#&gt; 10     5    lead manager                              The report is ready.</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">layers</span>, run <span class="op">=</span> <span class="va">got</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>team</p>
+<ul>
+<li>lead to manager</li>
+<li>manager to text</li>
+<li>manager to table</li>
+<li>manager to lead</li>
+<li>text to manager</li>
+<li>table to manager</li>
+</ul>
+<script type="application/json">{"title":"team","nodes":[{"id":"lead","kind":"agent","job":"Say what the report needs.","notes":null},{"id":"manager","kind":"agent","job":"Divide the work, then say when it is ready.","notes":null},{"id":"text","kind":"agent","job":"Write.","notes":null},{"id":"table","kind":"agent","job":"Make tables.","notes":null}],"links":[{"from":"lead","to":"manager","label":null,"type":"then"},{"from":"manager","to":"text","label":null,"type":"then"},{"from":"manager","to":"table","label":null,"type":"then"},{"from":"manager","to":"lead","label":null,"type":"then"},{"from":"text","to":"manager","label":null,"type":"then"},{"from":"table","to":"manager","label":null,"type":"then"}],"run":[{"moment":1,"label":"Round 1: lead","from":"lead","to":null,"text":null},{"moment":2,"label":"Round 1: messages","from":"lead","to":"manager","text":"A summary and a table."},{"moment":3,"label":"Round 2: manager","from":"manager","to":null,"text":null},{"moment":4,"label":"Round 2: messages","from":"manager","to":"text","text":"Text: write the summary. Table: list the figures."},{"moment":4,"label":"Round 2: messages","from":"manager","to":"table","text":"Text: write the summary. Table: list the figures."},{"moment":4,"label":"Round 2: messages","from":"manager","to":"lead","text":"Text: write the summary. Table: list the figures."},{"moment":5,"label":"Round 3: lead, text, table","from":"lead","to":null,"text":"Had nothing new to say."},{"moment":5,"label":"Round 3: lead, text, table","from":"text","to":null,"text":null},{"moment":5,"label":"Round 3: lead, text, table","from":"table","to":null,"text":null},{"moment":6,"label":"Round 3: messages","from":"text","to":"manager","text":"Profit rose in 2024."},{"moment":6,"label":"Round 3: messages","from":"table","to":"manager","text":"2023: 4. 2024: 5."},{"moment":7,"label":"Round 4: manager","from":"manager","to":null,"text":null},{"moment":8,"label":"Round 4: messages","from":"manager","to":"text","text":"Lead: both parts are ready."},{"moment":8,"label":"Round 4: messages","from":"manager","to":"table","text":"Lead: both parts are ready."},{"moment":8,"label":"Round 4: messages","from":"manager","to":"lead","text":"Lead: both parts are ready."},{"moment":9,"label":"Round 5: lead, text, table","from":"lead","to":null,"text":null},{"moment":9,"label":"Round 5: lead, text, table","from":"text","to":null,"text":"Had nothing new to say."},{"moment":9,"label":"Round 5: lead, text, table","from":"table","to":null,"text":"Had nothing new to say."},{"moment":10,"label":"Round 5: messages","from":"lead","to":"manager","text":"The report is ready."},{"moment":11,"label":"The team stopped: rounds","from":null,"to":null,"text":"## lead\n\nThe report is ready.\n\n## manager\n\nLead: both parts are ready.\n\n## text\n\nProfit rose in 2024.\n\n## table\n\n2023: 4. 2024: 5."}],"edit":null}</script>
+</div>
 <p>Name first the agent that is to start: in a circle of links such as
 this one, the first in the call does. The manager’s words reach the lead
-and both workers, so have it say whom each part is for.</p>
+and both workers, so have it say whom each part is for. A network has no
+lead of its own, whatever its agents are called: it returns the last
+reply of each. Here <code>got$replies$lead$text</code> is the answer of
+<code>lead</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="draw">Draw a team of your own<a class="anchor" aria-label="anchor" href="#draw"></a>
+</h3>
+<p>With <code>edit = TRUE</code> you can change a team in the drawing.
+Add an agent, link it, give it a job, and copy the code below the graph
+into your script:</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">layers</span>, edit <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>team</p>
+<ul>
+<li>lead to manager</li>
+<li>manager to text</li>
+<li>manager to table</li>
+<li>manager to lead</li>
+<li>text to manager</li>
+<li>table to manager</li>
+</ul>
+<script type="application/json">{"title":"team","nodes":[{"id":"lead","kind":"agent","job":"Say what the report needs.","notes":null},{"id":"manager","kind":"agent","job":"Divide the work, then say when it is ready.","notes":null},{"id":"text","kind":"agent","job":"Write.","notes":null},{"id":"table","kind":"agent","job":"Make tables.","notes":null}],"links":[{"from":"lead","to":"manager","label":null,"type":"then"},{"from":"manager","to":"text","label":null,"type":"then"},{"from":"manager","to":"table","label":null,"type":"then"},{"from":"manager","to":"lead","label":null,"type":"then"},{"from":"text","to":"manager","label":null,"type":"then"},{"from":"table","to":"manager","label":null,"type":"then"}],"run":null,"edit":{"node":"  {name} = ag_step({id}, {job}),","whole":"# Each agent writes along its links, which is the shape \"network\".\nlinks \u003c- data.frame(\n  from = c({from}),\n  to = c({to}))\nteam \u003c- ag_team(\n{nodes}\n  shape = \"network\", links = links, rounds = 5, max_usd = 1)","taken":["harness","shape","links","rounds","max_usd","task","run_dir","name","version"]}}</script>
+</div>
+<p>The code has the names, the jobs and the links, and always makes a
+team of the shape <code>"network"</code>. Add what else your agents
+need, such as a model or tools.</p>
 </div>
 <div class="section level3">
 <h3 id="several-teams">Several teams in one workflow<a class="anchor" aria-label="anchor" href="#several-teams"></a>
 </h3>
 <p>A team can follow another. It is given what the first one
 answered:</p>
-<div role="img" aria-label="The research team answers a question, and the review team reviews the answer.">
-<pre class="text"><code>    question ---&gt; [ research ] ---&gt; [ review ] ---&gt; result</code></pre>
-</div>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>research <span class="op">=</span> <span class="va">research</span>, review <span class="op">=</span> <span class="va">review</span>, name <span class="op">=</span> <span class="st">"two-teams"</span>, max_usd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
-<span>  <span class="st">"What was the profit in 2024?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">teams</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>research <span class="op">=</span> <span class="va">research</span>, review <span class="op">=</span> <span class="va">review</span>, name <span class="op">=</span> <span class="st">"two-teams"</span>, max_usd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">log</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_log.html">hr_flow_log</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">teams</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"What was the profit in 2024?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, flow_log <span class="op">=</span> <span class="va">log</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;ag_step_result&gt; review: done, 0 US dollars</span></span>
 <span><span class="co">#&gt; ## tester</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -830,7 +896,15 @@ answered:</p>
 <span><span class="co">#&gt; ## user</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Name the company, then the year.</span></span>
-<span><span class="co">#&gt;   peers, 2 round(s), 4 message(s); worked: tester 2, user 2</span></span></code></pre></div>
+<span><span class="co">#&gt;   peers, 2 round(s), 4 message(s); worked: tester 2, user 2</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">teams</span>, run <span class="op">=</span> <span class="va">log</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>two-teams</p>
+<ul>
+<li>research to review</li>
+</ul>
+<script type="application/json">{"title":"two-teams","nodes":[{"id":"research","kind":"agent","job":null,"notes":null},{"id":"review","kind":"agent","job":null,"notes":null}],"links":[{"from":"research","to":"review","label":null,"type":"then"}],"run":[{"moment":1,"label":"research is given the item","from":null,"to":"research","text":"What was the profit in 2024?"},{"moment":2,"label":"research returned","from":"research","to":null,"text":"The profit was 5 million."},{"moment":3,"label":"To review","from":"research","to":"review","text":"The profit was 5 million."},{"moment":4,"label":"review returned","from":"review","to":null,"text":"## tester\n\nName the year first.\n\n## user\n\nName the company, then the year."}],"edit":null}</script>
+</div>
 <p>Each team keeps its own <code>max_usd</code>, and that of the
 workflow covers both.</p>
 </div>
@@ -840,45 +914,58 @@ workflow covers both.</p>
 <p>A step can run a workflow you have already. This one runs
 <code>checked</code>, from “Add a check and a loop”, once for each
 question in a list:</p>
-<div role="img" aria-label="Steps split and answer. For each question, answer runs draft, check and send.">
-<pre class="text"><code>    split ---&gt; answer
-                 |
-                 +---&gt; draft ---&gt; check ---&gt; send     (for each question)</code></pre>
-</div>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">split</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"split"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">input</span>, <span class="st">"\n"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">answer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"answer"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">input</span>, <span class="kw">function</span><span class="op">(</span><span class="va">question</span><span class="op">)</span> <span class="va">checked</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="va">question</span>, <span class="va">ctx</span><span class="op">)</span>, <span class="st">""</span>, USE.NAMES <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">split</span>, <span class="va">answer</span>, name <span class="op">=</span> <span class="st">"each-question"</span>, max_usd <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
-<span>  <span class="st">"Where is order 118?\nWhen does order 118 ship?"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">cl</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Sent: Order 118 ships on Monday." "Sent: Order 118 ships on Monday."</span></span></code></pre></div>
+<span><span class="va">each</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">split</span>, <span class="va">answer</span>, name <span class="op">=</span> <span class="st">"each-question"</span>, max_usd <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span></span>
+<span><span class="va">log</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_log.html">hr_flow_log</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">each</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Where is order 118?\nWhen does order 118 ship?"</span>,</span>
+<span>         <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">cl</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, flow_log <span class="op">=</span> <span class="va">log</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "Sent: Order 118 ships on Monday." "Sent: Order 118 ships on Monday."</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">each</span>, run <span class="op">=</span> <span class="va">log</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>each-question</p>
+<ul>
+<li>split to answer</li>
+</ul>
+<script type="application/json">{"title":"each-question","nodes":[{"id":"split","kind":"step","job":null,"notes":null},{"id":"answer","kind":"step","job":null,"notes":null}],"links":[{"from":"split","to":"answer","label":null,"type":"then"}],"run":[{"moment":1,"label":"split is given the item","from":null,"to":"split","text":"Where is order 118?\nWhen does order 118 ship?"},{"moment":2,"label":"split returned","from":"split","to":null,"text":"Where is order 118?\nWhen does order 118 ship?"},{"moment":3,"label":"To answer","from":"split","to":"answer","text":"Where is order 118?\nWhen does order 118 ship?"},{"moment":4,"label":"answer returned","from":"answer","to":null,"text":"Sent: Order 118 ships on Monday.\nSent: Order 118 ships on Monday."}],"edit":null}</script>
+</div>
 <p>Give the inner workflow <code>ctx</code>, as here. Its requests then
 count toward the <code>max_usd</code> of the outer one as well as its
-own.</p>
+own. The log holds its runs too, and
+<code>hr_graph(checked, run = log)</code> replays the last one.</p>
 </div>
 <div class="section level3">
 <h3 id="model-each">A model for each agent<a class="anchor" aria-label="anchor" href="#model-each"></a>
 </h3>
 <p><code>model</code> in <code><a href="../reference/ag_step.html">ag_step()</a></code> sets the model of one
 agent, in a workflow or in a team:</p>
-<div role="img" aria-label="A writer with a small model hands its text to an editor with a large model.">
-<pre class="text"><code>    writer (small-model) ---&gt; editor (large-model)</code></pre>
-</div>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Made-up names and prices, in US dollars per million tokens.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"small-model"</span>, context_window <span class="op">=</span> <span class="fl">1e5</span>, max_output <span class="op">=</span> <span class="fl">4000</span>,</span>
 <span>                  input_usd <span class="op">=</span> <span class="fl">1</span>, output_usd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"large-model"</span>, context_window <span class="op">=</span> <span class="fl">1e5</span>, max_output <span class="op">=</span> <span class="fl">4000</span>,</span>
 <span>                  input_usd <span class="op">=</span> <span class="fl">5</span>, output_usd <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">names_model</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Written by"</span>, <span class="va">params</span><span class="op">$</span><span class="va">model</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span></span>
+<span><span class="va">two_models</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span></span>
 <span>  writer <span class="op">=</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"writer"</span>, <span class="st">"Write a draft."</span>, model <span class="op">=</span> <span class="st">"small-model"</span><span class="op">)</span>,</span>
 <span>  editor <span class="op">=</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"editor"</span>, <span class="st">"Improve the draft."</span>, model <span class="op">=</span> <span class="st">"large-model"</span><span class="op">)</span>,</span>
 <span>  both <span class="op">=</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"both"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ctx</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">writer</span><span class="op">$</span><span class="va">text</span>, <span class="va">input</span><span class="op">$</span><span class="va">text</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  name <span class="op">=</span> <span class="st">"two-models"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
-<span>  <span class="st">"Profit in 2024"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">names_model</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Written by small-model" "Written by large-model"</span></span></code></pre></div>
+<span>  name <span class="op">=</span> <span class="st">"two-models"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">log</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_log.html">hr_flow_log</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">two_models</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Profit in 2024"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">names_model</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, flow_log <span class="op">=</span> <span class="va">log</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "Written by small-model" "Written by large-model"</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">two_models</span>, run <span class="op">=</span> <span class="va">log</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>two-models</p>
+<ul>
+<li>writer to editor</li>
+<li>editor to both</li>
+</ul>
+<script type="application/json">{"title":"two-models","nodes":[{"id":"writer","kind":"agent","job":"Write a draft.","notes":"Model: small-model."},{"id":"editor","kind":"agent","job":"Improve the draft.","notes":"Model: large-model."},{"id":"both","kind":"step","job":null,"notes":null}],"links":[{"from":"writer","to":"editor","label":null,"type":"then"},{"from":"editor","to":"both","label":null,"type":"then"}],"run":[{"moment":1,"label":"writer is given the item","from":null,"to":"writer","text":"Profit in 2024"},{"moment":2,"label":"writer returned","from":"writer","to":null,"text":"Written by small-model"},{"moment":3,"label":"To editor","from":"writer","to":"editor","text":"Written by small-model"},{"moment":4,"label":"editor returned","from":"editor","to":null,"text":"Written by large-model"},{"moment":5,"label":"To both","from":"editor","to":"both","text":"Written by large-model"},{"moment":6,"label":"both returned","from":"both","to":null,"text":"Written by small-model\nWritten by large-model"}],"edit":null}</script>
+</div>
 <p>When the models are at different providers, give each agent its own
 <code>client</code> too.</p>
 </div>
@@ -896,7 +983,7 @@ harnessr has no tool for it. A lead gives jobs only to the agents you
 named. A model can choose the agents before the work begins, from parts
 and limits you give: see the next section.</li>
 </ul>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/ag_team.html">ag_team</a></span><span class="op">(</span>inner <span class="op">=</span> <span class="va">review</span>, extra <span class="op">=</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"extra"</span>, <span class="st">"Look."</span><span class="op">)</span>, shape <span class="op">=</span> <span class="st">"peers"</span>, max_usd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error in ag_team_agents(list(...)) : </span></span>
 <span><span class="co">#&gt;   Agent 'inner' of the team must come from ag_step().</span></span></code></pre></div>
@@ -909,7 +996,7 @@ and limits you give: see the next section.</li>
 You give the task and the parts. It answers with a plan as data, and
 <code><a href="../reference/ag_flow_design.html">ag_flow_design()</a></code> turns the plan into a workflow. Nothing in
 it runs until you run it.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">designer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">job</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"You design a workflow"</span>, <span class="va">job</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
@@ -994,7 +1081,7 @@ and functions you add in <code>conditions</code>.</p>
 all its agent needs, and is each step worth its cost? To change it, edit
 the list <code>x$design</code> and give it back. No model is asked this
 time. Here you have the answer checked:</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">plan</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">$</span><span class="va">design</span></span>
 <span><span class="va">plan</span><span class="op">$</span><span class="va">steps</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">check_part</span> <span class="op">&lt;-</span> <span class="st">"reader"</span></span>
 <span><span class="va">plan</span><span class="op">$</span><span class="va">steps</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">check_job</span> <span class="op">&lt;-</span> <span class="st">"Say only APPROVED when the line gives a figure, or what is missing."</span></span>
@@ -1020,7 +1107,7 @@ one call, without a look in between, set
 <code>approve = FALSE</code>.</p>
 <p>A designed workflow saves nothing by itself. To let it go on after a
 stop, derive one with a folder, as in “Go on after a stop”:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">designs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"designs-"</span><span class="op">)</span></span>
 <span><span class="va">kept</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">edited</span><span class="op">$</span><span class="va">flow</span>, save_dir <span class="op">=</span> <span class="va">designs</span>, name <span class="op">=</span> <span class="st">"designed"</span><span class="op">)</span></span>
 <span><span class="va">kept</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="va">edited</span><span class="op">$</span><span class="va">task</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">designer</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span>
@@ -1043,7 +1130,7 @@ part or a condition you did not give, has steps that wait for each
 other, or could end with no result. It does not cut the plan down. The
 task then goes to <code>fallback</code>, or without one to the first
 agent in <code>parts</code>, and the print says why:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">refused</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_flow_design.html">ag_flow_design</a></span><span class="op">(</span><span class="va">x</span><span class="op">$</span><span class="va">task</span>, <span class="va">parts</span>, max_agents <span class="op">=</span> <span class="fl">1</span>, max_usd <span class="op">=</span> <span class="fl">1</span>, client <span class="op">=</span> <span class="va">designer</span><span class="op">)</span></span>
 <span><span class="va">refused</span></span>
 <span><span class="co">#&gt; &lt;ag_flow_design&gt; no design was used, for 0 US dollars: it uses 2 agents, above the 1 allowed</span></span>
@@ -1119,10 +1206,11 @@ is missing</td>
 </tr>
 <tr class="even">
 <td>the money ran out</td>
-<td>
-<code>max_usd</code> was reached</td>
-<td>raise it and run again; with <code>save_dir</code>, finished steps
-are not paid for twice</td>
+<td>a limit in US dollars was reached: of the workflow, a team, an agent
+or the session (a team returns the status <code>"budget"</code> in place
+of an error)</td>
+<td>raise the limit the message names and run again; with
+<code>save_dir</code>, finished steps are not paid for twice</td>
 </tr>
 <tr class="odd">
 <td>an old result comes back</td>
@@ -1153,7 +1241,7 @@ before you rely on it. No study of harnessr shows yet that several
 agents, or a designed workflow, do better than one. A workflow is an arm
 like any other: give both to <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> with questions
 whose right answer you know and the same <code>max_usd</code>.</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">one</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">two</span>, name <span class="op">=</span> <span class="st">"one-draft"</span>, max_usd <span class="op">=</span> <span class="fl">0.10</span><span class="op">)</span></span>
 <span><span class="va">loop</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span><span class="va">checked</span>, name <span class="op">=</span> <span class="st">"with-check"</span><span class="op">)</span></span>
 <span><span class="va">questions</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>a <span class="op">=</span> <span class="st">"Where is order 118?"</span>, b <span class="op">=</span> <span class="st">"When does order 118 ship?"</span><span class="op">)</span></span>
@@ -1199,8 +1287,10 @@ are an <code><a href="../reference/hr_config.html">hr_config()</a></code>, an <c
 <code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>. Write a short runner of your own instead,
 as “A runner for any arm” in <code><a href="../articles/experiments.html">vignette("experiments")</a></code> shows.
 Give it <code>task</code> as the input of the workflow, leave out the
-step that waits, and return <code>correct = isTRUE(out$passed)</code>,
-where <code>out</code> is what the workflow returned.</p>
+step that waits and the folder, as in
+<code>hr_flow(fix_and_take, take = NULL, save_dir = NULL, name = "fix")</code>,
+and return <code>correct = isTRUE(out$passed)</code>, where
+<code>out</code> is what the workflow returned.</p>
 </div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>

@@ -186,9 +186,11 @@ Other harness:
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
@@ -244,11 +246,11 @@ reg <- hr_register_contrasts(ref, list(
   hr_contrast("short", "long", margin = 0.10),
   hr_contrast("skim", "long", margin = 0.05, confirmatory = FALSE)), design)
 reg
-#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-31T16:25:55.591Z
+#> <hr_contrast_registration> 2 contrast(s), 1 confirmatory; registered 2026-12-31T21:03:43.336Z
 #>  contrast      label        margin mdd cost_test
 #>  short vs long confirmatory 10.0   8.2 yes      
 #>  skim vs long  exploratory  5.0    8.2 yes      
-#>   Margins and MDD in points; reference db69600f91ae; hash 12e8f962d0e1
+#>   Margins and MDD in points; reference db69600f91ae; hash a2ad3495b151
 try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 #> Error in hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05),  : 
 #>   The margin of skim vs long (5.0 points) is below the design MDD of 8.2 points (80% power, one-sided alpha 0.025 after Holm over 1 contrast(s)), so the design cannot support a non-inferiority claim at it. Widen the margin, enlarge the design, or register the contrast with confirmatory = FALSE as exploratory.

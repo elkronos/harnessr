@@ -6,7 +6,8 @@ layer](#functions).
 ## What you can build
 
 The steps, choices and settings here are the ones the installed package
-has. Nothing here says which choice works better, only how to test it.
+has. This page has not measured which choice works better; it shows how
+to test it.
 
 - [Ask a question of a document](#build-document)
 - [One call with a check](#build-check)
@@ -87,8 +88,8 @@ has. Nothing here says which choice works better, only how to test it.
     - `"paragraph"` (in the code) Greedy packing of the author's
       paragraphs up to the cap.
     - `"proposition"` Rewrite into standalone factual statements.
-      Expensive; best for dense factual recall. With the stand-in below
-      it gave a warning of class `gr_segment_fallback`.
+      Expensive; made for dense factual text. With the stand-in below it
+      gave a warning of class `gr_segment_fallback`.
     - `"recursive"` Cascade through separators, using the strongest one
       that fits.
     - `"semantic"` Cut where consecutive embeddings diverge most. One
@@ -172,7 +173,8 @@ has. Nothing here says which choice works better, only how to test it.
       answer from the winners. With the stand-in below it gave a warning
       of class `gr_rerank_degraded` and an answer marked partial.
     - `"retrieve"` Embed, rank by cosine similarity, answer from the
-      top k. Cost independent of length.
+      top k. One answer request, whose size does not grow with the
+      document; every chunk is embedded.
     - `"skim"` Extract verbatim evidence per chunk, then answer once
       from the evidence. With the stand-in below it gave an answer
       marked partial.
@@ -941,7 +943,8 @@ The result in this build, from the code as first shown:
 ``` downlit
 run_agent <- function(client) {
   # This script makes `repo`, a small git repository with a test that fails.
-  # Put the path of your own repository there.
+  # Put the path of your own repository there. For a package, load it first:
+  # test = c("Rscript", "-e", "testthat::test_local('.')").
   source(system.file("examples", "scripted-run.R", package = "harnessr"),
          local = TRUE)
   task <- ag_task(repo, "Make f() add one to its argument.",
@@ -1271,7 +1274,7 @@ what each guide covers.
 - [`hr_judge()`](#fn-hr_judge)
 - [`hr_gate()`](#fn-hr_gate)
 
-[See all 212 `hr_` functions, by what they
+[See all 214 `hr_` functions, by what they
 do](https://elkronos.github.io/harnessr/reference/index.html#core)
 
 ## Documents

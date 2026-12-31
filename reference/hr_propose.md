@@ -136,9 +136,11 @@ Other harness:
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
@@ -189,5 +191,5 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 #> <hr_proposal> shorter-prompt: short vs reference, margin 0.05, and cheaper
 #>   A shorter system prompt costs less and passes as often.
-#>   registered 2026-12-31T16:26:55.425Z, at most 20 US dollars, found on 2 search task(s), which its test may not use
+#>   registered 2026-12-31T21:04:32.000Z, at most 20 US dollars, found on 2 search task(s), which its test may not use
 ```

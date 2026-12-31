@@ -179,7 +179,7 @@ name it in <code>safety.sandbox_image</code>.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span>, id <span class="op">=</span> <span class="st">"add-one"</span><span class="op">)</span></span>
 <span><span class="va">task</span></span>
-<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpPkcB02/toy-155828dc3efc (HEAD)</span></span>
+<span><span class="co">#&gt; &lt;ag_task&gt; add-one at /tmp/RtmpsLFCfy/toy-1570428160e34 (HEAD)</span></span>
 <span><span class="co">#&gt;   test: testthat</span></span>
 <span><span class="co">#&gt;   prompt: Make f() add one to its argument.</span></span></code></pre></div>
 </div>
@@ -237,7 +237,7 @@ gives no permission to run.</p>
 <span><span class="co">#&gt;   3 steps, 3 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: passed</span></span>
 <span><span class="co">#&gt;   patch: 7 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpPkcB02/run-155827b8f05c7</span></span>
+<span><span class="co">#&gt;   folder: /tmp/RtmpsLFCfy/run-15704639b124c</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="co">#&gt; diff --git a/R/a.R b/R/a.R</span></span>
 <span><span class="co">#&gt; index a2a3ff6..93a350e 100644</span></span>
@@ -1318,7 +1318,7 @@ are true:</p>
 <span><span class="va">writer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">'{"notes": [{"text": "area() takes metres.", "files": ["area.R"]}]}'</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ag_notes_propose.html">ag_notes_propose</a></span><span class="op">(</span><span class="va">notes</span>, <span class="va">run</span>, <span class="va">writer</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                                  run         id                 text outcome</span></span>
-<span><span class="co">#&gt; 1 task-20261231-162833-1558241b8e782 b708e04b37 area() takes metres. waiting</span></span>
+<span><span class="co">#&gt; 1 task-20261231-210552-1570470d6b1a3 b708e04b37 area() takes metres. waiting</span></span>
 <span><span class="fu"><a href="../reference/ag_notes.html">ag_notes_accept</a></span><span class="op">(</span><span class="va">notes</span>, <span class="fu"><a href="../reference/ag_notes.html">ag_notes_review</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span><span class="op">$</span><span class="va">id</span>, by <span class="op">=</span> <span class="st">"me"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ag_notes.html">ag_notes_add</a></span><span class="op">(</span><span class="va">notes</span>, <span class="st">"Widths come first in every function."</span>, <span class="st">"area.R"</span>, by <span class="op">=</span> <span class="st">"me"</span><span class="op">)</span></span></code></pre></div>
 <p>Then give them to a run:</p>

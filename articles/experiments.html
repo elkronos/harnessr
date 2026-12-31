@@ -265,7 +265,7 @@ suits a real model:</p>
 <span><span class="va">ex</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_experiment.html">hr_experiment</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">tasks</span>, <span class="fu">any_arm_runner</span><span class="op">(</span><span class="va">sorter</span><span class="op">)</span>, <span class="va">dir</span>, seeds <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>,</span>
 <span>                    reruns <span class="op">=</span> <span class="st">"reference_rerun"</span><span class="op">)</span></span>
 <span><span class="va">ex</span></span>
-<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpgEgJJA/exp-1773a71e03672</span></span>
+<span><span class="co">#&gt; &lt;hr_experiment&gt; 180 run(s) in /tmp/RtmpEd26m0/exp-179085bebbe8c</span></span>
 <span><span class="co">#&gt;   reference             60 run(s), 44 of 60 scored solved (73%), 0.0125 US dollars</span></span>
 <span><span class="co">#&gt;   reference_rerun       60 run(s), 40 of 60 scored solved (67%), 0.0125 US dollars</span></span>
 <span><span class="co">#&gt;   cheaper               60 run(s), 36 of 60 scored solved (60%), 0.0056 US dollars</span></span></code></pre></div>
@@ -828,7 +828,7 @@ so the runs fit <code>max_usd</code>:</p>
 <span><span class="co">#&gt; comparison will be descriptive only, so this calibration can estimate but</span></span>
 <span><span class="co">#&gt; cannot propose a change. Give 3 seeds or more, or lower `min_runs`.</span></span>
 <span><span class="va">cal</span></span>
-<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpgEgJJA/cal-1773a7fe4b7ca</span></span>
+<span><span class="co">#&gt; &lt;ag_calibration&gt; 3 arm(s), 0 US dollars spent, in /tmp/RtmpEd26m0/cal-1790875e93a88</span></span>
 <span><span class="co">#&gt;   repair.rounds                3 -&gt; keep  (too few seeds to tell: keep)</span></span>
 <span><span class="co">#&gt;   Nothing was changed; see proposals.json.</span></span></code></pre></div>
 <p>Two seeds are fewer than <code>min_runs</code>, so the calibration
@@ -938,7 +938,7 @@ random:</p>
 <span><span class="va">p</span></span>
 <span><span class="co">#&gt; &lt;hr_proposal&gt; cheaper: cheaper vs reference, margin 0.15, and cheaper</span></span>
 <span><span class="co">#&gt;   Summaries cost less a run and pass within 15 points.</span></span>
-<span><span class="co">#&gt;   registered 2026-12-31T16:35:29.959Z, at most 5 US dollars, found on 12 search task(s), which its test may not use</span></span></code></pre></div>
+<span><span class="co">#&gt;   registered 2026-12-31T21:11:30.568Z, at most 5 US dollars, found on 12 search task(s), which its test may not use</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gate">The gate<a class="anchor" aria-label="anchor" href="#gate"></a>
@@ -1127,8 +1127,8 @@ first, then the proposal that names it, and only then the runs:</p>
 <span><span class="co">#&gt;   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval</span></span>
 <span><span class="co">#&gt;   note: the proposal has a sign-off rule and records no planned number of tasks, so nothing shows whether this study was gated before at another size</span></span>
 <span><span class="fu"><a href="../reference/hr_signoff.html">hr_signoff</a></span><span class="op">(</span><span class="va">g_rule</span>, rule <span class="op">=</span> <span class="va">rule_15</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_signoff&gt; summary, signed by the rule no-worse-by-15 at 2026-12-31T16:35:30.500Z</span></span>
-<span><span class="co">#&gt;   gate 1c27c36c3cfd</span></span></code></pre></div>
+<span><span class="co">#&gt; &lt;hr_signoff&gt; summary, signed by the rule no-worse-by-15 at 2026-12-31T21:11:30.966Z</span></span>
+<span><span class="co">#&gt;   gate 99da4709d3c5</span></span></code></pre></div>
 <p>A rule can sign only a change to a setting of
 <code><a href="../reference/hr_config.html">hr_config()</a></code> that a profile may hold. A prompt or a chain of
 your own is not such a setting, and

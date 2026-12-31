@@ -15,8 +15,8 @@ which builds one small chain, changes it and tests it.
 
 ## Which one do you need?
 
-Take the first row that fits. The rows further down cost more requests
-and leave you more to check.
+Take the first row that fits. The rows further down usually cost more
+requests and leave you more to check.
 
 | Your work | Use | More in |
 |----|----|----|
@@ -131,13 +131,43 @@ For a branch without a loop, give two steps the same `after` and
 opposite `when` functions. When they are the last steps, the workflow
 returns what the one that ran returned.
 
+## See it and replay it
+
+[`hr_graph()`](https://elkronos.github.io/harnessr/reference/hr_graph.md)
+draws a workflow. Put a log in `ctx` as `flow_log`, and the drawing
+replays that run:
+
+``` r
+
+log <- hr_flow_log()
+answered <- checked$run("Where is order 118?", list(client = cl, trace = hr_trace(), flow_log = log))
+hr_graph(checked, run = log)
+```
+
+checked
+
+- draft to check
+- check to revise (if !x\$passed)
+- revise to check (at most 2 times)
+- check to send
+
+Play the run, or go through it with “Next”. Select a box to read what
+that step was given and what it returned. In your own R session the
+graph opens in the viewer or the browser, and drawing it asks no model.
+`hr_graph(checked)` draws the wiring alone, so you can look at a
+workflow before you spend anything.
+
+- **To keep or send it**, give `path = "checked.html"`. The file needs
+  nothing else. It holds what the steps were given and returned, so read
+  it before you share it.
+- **To read the run as a table**, use `as.data.frame(log)`.
+
 ## Limit it
 
-A loop needs two limits, and
-[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
-refuses one without them. `max_times` is how often it may go back.
-`max_usd` is the most one run may spend, in US dollars. This stand-in
-does not learn, so the loop reaches `max_times`:
+A loop needs two limits, and harnessr refuses one without them.
+`max_times` is how often it may go back. `max_usd` is the most one run
+may spend, in US dollars. This stand-in does not learn, so the loop
+reaches `max_times`:
 
 ``` r
 
@@ -218,8 +248,10 @@ each time.
   the client’s model changed. A change in a file or a web page that the
   step reads is not noticed. Give such a step `hr_node(save = FALSE)`,
   and it runs each time.
-- **A finished item stays finished.** Running it once more returns the
-  saved result and sends no second message.
+- **A finished item stays finished.** While nothing changed, running it
+  once more returns the saved result and sends no second message. After
+  a change to a step or to the model of the client, the steps it touches
+  run again, and one that sends does send again.
 - **`max_usd` covers all attempts at one item together.**
 - **The files hold what the steps returned.** Keep the folder as private
   as that.
@@ -266,10 +298,10 @@ Four functions do the wiring for you. You give the steps:
 The result is a workflow like the ones above: you can change its steps,
 save it and limit it. In
 [`hr_flow_revise()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
-`revise` gets only what `check` returned, so have `check` pass the draft
-on, as ours does. In a vote, give the voters different jobs or models:
-one model asked the same thing may repeat its own mistake. Here three
-agents vote:
+the input of `revise` is only what `check` returned, so have `check`
+pass the draft on, as ours does. In a vote, give the voters different
+jobs or models: one model asked the same thing may repeat its own
+mistake. Here three agents vote:
 
 ``` r
 
@@ -328,8 +360,8 @@ reviewed$run("Revenue for the annual report", list(client = team_cl, trace = hr_
 #> [1] "Revenue rose to 45.2 million in 2024."
 ```
 
-`ctx$results` holds the latest output of the steps before this one and
-of those in its loop. There are three kinds of agent:
+`ctx$results` holds the latest output of the steps before this one, and
+of the step that goes back over it. There are three kinds of agent:
 
 | You give [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md) | The agent |
 |----|----|
@@ -424,11 +456,15 @@ Your repository has not changed. Give the path of `accepted.diff` to
 `git apply` there to make the change. A real model also needs a price
 and the container sandbox (“Running with a real model” in
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+The tests then run in the container, where the path of Rscript on your
+machine may not exist: write `"Rscript"` in `test` and build the task
+again.
 
 ## Ways to arrange agents
 
-Take the plainest arrangement that does your work. “Does it pay?” below
-shows how to compare it with one agent.
+The graphs of runs below can be played and explored: see “See it and
+replay it” above. Take the plainest arrangement that does your work.
+“Does it pay?” below shows how to compare it with one agent.
 
 | You want | Arrangement | Example |
 |----|----|----|
@@ -450,15 +486,7 @@ In a workflow you decide what each agent is given. In a team, from
 [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 agents send each other messages, in rounds. In a round, each agent with
 something new to read works once. `shape` says who may write to whom.
-With `"subagents"`, a lead gives jobs and the others answer it:
-
-``` text
-           lead
-          ^    ^
-    jobs  |    |  answers
-          v    v
-    revenue    costs
-```
+With `"subagents"`, a lead gives jobs and the others answer it.
 
 In the examples each agent has a stand-in of its own as `client`.
 `reply()` makes one that changes its answer once it has read a certain
@@ -485,26 +513,25 @@ got
 #> <ag_step_result> team: done, 0 US dollars
 #> The profit was 5 million.
 #>   subagents, 2 round(s), 4 message(s); worked: lead 2, revenue 1, costs 1
-got$messages
-#>   round    from      to                       text
-#> 1     1    lead revenue Find the revenue for 2024.
-#> 2     1    lead   costs   Find the costs for 2024.
-#> 3     1 revenue    lead         It was 45 million.
-#> 4     1   costs    lead      They were 40 million.
+hr_graph(research, run = got)
 ```
 
-A team is a step, so it needs a workflow around it. `got$status` says
-why the team stopped, and `got$log` who worked when and what it cost.
-For coding agents in a team, see “How a team differs” in
+team
+
+- lead to revenue
+- lead to costs
+- revenue to lead
+- costs to lead
+
+A team is a step, so run it in a workflow, as here. `got$status` says
+why the team stopped, `got$messages` what was sent, and `got$log` who
+worked when and what it cost. For coding agents in a team, see “How a
+team differs” in
 [`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md).
 
 ### Peers
 
 Everyone works in the first round, and everyone writes to everyone:
-
-``` text
-    tester <---> user
-```
 
 ``` r
 
@@ -514,8 +541,9 @@ review <- ag_team(
   user = ag_step("user", "Say what is hard to read.",
                  client = reply("Whose profit?", "Name the company, then the year.\nDONE")),
   shape = "peers", rounds = 2, max_usd = 1)
-hr_flow(review = review, name = "peers", max_usd = 1)$run(
+got <- hr_flow(review = review, name = "peers", max_usd = 1)$run(
   "The profit was 5 million.", list(trace = hr_trace()))
+got
 #> <ag_step_result> review: done, 0 US dollars
 #> ## tester
 #> 
@@ -525,7 +553,13 @@ hr_flow(review = review, name = "peers", max_usd = 1)$run(
 #> 
 #> Name the company, then the year.
 #>   peers, 2 round(s), 4 message(s); worked: tester 2, user 2
+hr_graph(review, run = got)
 ```
+
+team
+
+- tester to user
+- user to tester
 
 A team without a lead returns the last reply of each agent. To get one
 answer, add a step after the team that joins them.
@@ -534,10 +568,6 @@ answer, add a step after the team that joins them.
 
 `links` says who writes to whom. Here the tester can send work back to
 the builder:
-
-``` text
-    designer ---> builder <---> tester
-```
 
 ``` r
 
@@ -552,15 +582,16 @@ network <- ag_team(
   shape = "network", links = links, rounds = 5, max_usd = 1)
 got <- hr_flow(team = network, name = "network", max_usd = 1)$run(
   "Add up the sales.", list(trace = hr_trace()))
-got$messages
-#>   round     from      to                         text
-#> 1     1 designer builder           One total a month.
-#> 2     2  builder  tester                       sum(x)
-#> 3     3   tester builder It fails on a missing value.
-#> 4     4  builder  tester         sum(x, na.rm = TRUE)
 got$replies$builder$text
 #> [1] "sum(x, na.rm = TRUE)"
+hr_graph(network, run = got)
 ```
+
+team
+
+- designer to builder
+- builder to tester
+- tester to builder
 
 The designer starts, since no link leads to it. An agent cannot choose
 among its links: what it writes goes to all of them.
@@ -569,16 +600,6 @@ among its links: what it writes goes to all of them.
 
 A manager between a lead and the workers is a network too, with links
 both ways:
-
-``` text
-          lead
-            ^
-            v
-         manager
-         ^     ^
-         v     v
-      text     table
-```
 
 ``` r
 
@@ -596,36 +617,57 @@ layers <- ag_team(
   shape = "network", links = links, rounds = 5, max_usd = 1)
 got <- hr_flow(team = layers, name = "layers", max_usd = 1)$run(
   "Write the report on profit.", list(trace = hr_trace()))
-got$messages
-#>    round    from      to                                              text
-#> 1      1    lead manager                            A summary and a table.
-#> 2      2 manager    text Text: write the summary. Table: list the figures.
-#> 3      2 manager   table Text: write the summary. Table: list the figures.
-#> 4      2 manager    lead Text: write the summary. Table: list the figures.
-#> 5      3    text manager                              Profit rose in 2024.
-#> 6      3   table manager                                 2023: 4. 2024: 5.
-#> 7      4 manager    text                       Lead: both parts are ready.
-#> 8      4 manager   table                       Lead: both parts are ready.
-#> 9      4 manager    lead                       Lead: both parts are ready.
-#> 10     5    lead manager                              The report is ready.
+hr_graph(layers, run = got)
 ```
+
+team
+
+- lead to manager
+- manager to text
+- manager to table
+- manager to lead
+- text to manager
+- table to manager
 
 Name first the agent that is to start: in a circle of links such as this
 one, the first in the call does. The manager’s words reach the lead and
-both workers, so have it say whom each part is for.
+both workers, so have it say whom each part is for. A network has no
+lead of its own, whatever its agents are called: it returns the last
+reply of each. Here `got$replies$lead$text` is the answer of `lead`.
+
+### Draw a team of your own
+
+With `edit = TRUE` you can change a team in the drawing. Add an agent,
+link it, give it a job, and copy the code below the graph into your
+script:
+
+``` r
+
+hr_graph(layers, edit = TRUE)
+```
+
+team
+
+- lead to manager
+- manager to text
+- manager to table
+- manager to lead
+- text to manager
+- table to manager
+
+The code has the names, the jobs and the links, and always makes a team
+of the shape `"network"`. Add what else your agents need, such as a
+model or tools.
 
 ### Several teams in one workflow
 
 A team can follow another. It is given what the first one answered:
 
-``` text
-    question ---> [ research ] ---> [ review ] ---> result
-```
-
 ``` r
 
-hr_flow(research = research, review = review, name = "two-teams", max_usd = 2)$run(
-  "What was the profit in 2024?", list(trace = hr_trace()))
+teams <- hr_flow(research = research, review = review, name = "two-teams", max_usd = 2)
+log <- hr_flow_log()
+teams$run("What was the profit in 2024?", list(trace = hr_trace(), flow_log = log))
 #> <ag_step_result> review: done, 0 US dollars
 #> ## tester
 #> 
@@ -635,7 +677,12 @@ hr_flow(research = research, review = review, name = "two-teams", max_usd = 2)$r
 #> 
 #> Name the company, then the year.
 #>   peers, 2 round(s), 4 message(s); worked: tester 2, user 2
+hr_graph(teams, run = log)
 ```
+
+two-teams
+
+- research to review
 
 Each team keeps its own `max_usd`, and that of the workflow covers both.
 
@@ -644,35 +691,33 @@ Each team keeps its own `max_usd`, and that of the workflow covers both.
 A step can run a workflow you have already. This one runs `checked`,
 from “Add a check and a loop”, once for each question in a list:
 
-``` text
-    split ---> answer
-                 |
-                 +---> draft ---> check ---> send     (for each question)
-```
-
 ``` r
 
 split <- hr_step("split", function(input, ctx) strsplit(input, "\n")[[1]])
 answer <- hr_step("answer", function(input, ctx) {
   vapply(input, function(question) checked$run(question, ctx), "", USE.NAMES = FALSE)
 })
-hr_flow(split, answer, name = "each-question", max_usd = 0.50)$run(
-  "Where is order 118?\nWhen does order 118 ship?", list(client = cl, trace = hr_trace()))
+each <- hr_flow(split, answer, name = "each-question", max_usd = 0.50)
+log <- hr_flow_log()
+each$run("Where is order 118?\nWhen does order 118 ship?",
+         list(client = cl, trace = hr_trace(), flow_log = log))
 #> [1] "Sent: Order 118 ships on Monday." "Sent: Order 118 ships on Monday."
+hr_graph(each, run = log)
 ```
 
+each-question
+
+- split to answer
+
 Give the inner workflow `ctx`, as here. Its requests then count toward
-the `max_usd` of the outer one as well as its own.
+the `max_usd` of the outer one as well as its own. The log holds its
+runs too, and `hr_graph(checked, run = log)` replays the last one.
 
 ### A model for each agent
 
 `model` in
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
 sets the model of one agent, in a workflow or in a team:
-
-``` text
-    writer (small-model) ---> editor (large-model)
-```
 
 ``` r
 
@@ -682,14 +727,21 @@ hr_register_model("small-model", context_window = 1e5, max_output = 4000,
 hr_register_model("large-model", context_window = 1e5, max_output = 4000,
                   input_usd = 5, output_usd = 20)
 names_model <- hr_mock_client(function(messages, params) paste("Written by", params$model))
-hr_flow(
+two_models <- hr_flow(
   writer = ag_step("writer", "Write a draft.", model = "small-model"),
   editor = ag_step("editor", "Improve the draft.", model = "large-model"),
   both = hr_step("both", function(input, ctx) c(ctx$results$writer$text, input$text)),
-  name = "two-models", max_usd = 1)$run(
-  "Profit in 2024", list(client = names_model, trace = hr_trace()))
+  name = "two-models", max_usd = 1)
+log <- hr_flow_log()
+two_models$run("Profit in 2024", list(client = names_model, trace = hr_trace(), flow_log = log))
 #> [1] "Written by small-model" "Written by large-model"
+hr_graph(two_models, run = log)
 ```
+
+two-models
+
+- writer to editor
+- editor to both
 
 When the models are at different providers, give each agent its own
 `client` too.
@@ -859,7 +911,7 @@ finished before it.
 | `hr_flow_refused` | a person said no | change the draft, or answer again |
 | `hr_flow_busy` | another R process works on the same item in the same folder | wait for it |
 | `ag_step_failed` | an agent’s request failed or did not fit its limit | fix the cause the message gives and run it again |
-| the money ran out | `max_usd` was reached | raise it and run again; with `save_dir`, finished steps are not paid for twice |
+| the money ran out | a limit in US dollars was reached: of the workflow, a team, an agent or the session (a team returns the status `"budget"` in place of an error) | raise the limit the message names and run again; with `save_dir`, finished steps are not paid for twice |
 | an old result comes back | the step is saved, and what it reads has changed | `save = FALSE` for that step |
 | a message is sent twice | R died after the step sent it and before the result was saved, or its input changed | have the step look for the message before it sends |
 | an agent ignores something | it was not given it | add the step that knows it to `after`, or join the two as `both` does |
@@ -925,8 +977,10 @@ or an
 Write a short runner of your own instead, as “A runner for any arm” in
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
 shows. Give it `task` as the input of the workflow, leave out the step
-that waits, and return `correct = isTRUE(out$passed)`, where `out` is
-what the workflow returned.
+that waits and the folder, as in
+`hr_flow(fix_and_take, take = NULL, save_dir = NULL, name = "fix")`, and
+return `correct = isTRUE(out$passed)`, where `out` is what the workflow
+returned.
 
 ## Next
 

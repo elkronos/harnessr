@@ -369,8 +369,10 @@ Other harness:
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
@@ -427,7 +429,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-31T16:26:24.265Z
-#>   gate fa05bcd5cdad
+#> <hr_signoff> short, signed by A. Person at 2026-12-31T21:04:05.941Z
+#>   gate c7c3e2537971
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

@@ -3953,7 +3953,7 @@ cap.</td>
 <td align="left">llm</td>
 <td align="left">TRUE</td>
 <td align="left">Rewrite into standalone factual statements. Expensive;
-best for dense factual recall.</td>
+made for dense factual text.</td>
 </tr>
 <tr class="even">
 <td align="left">recursive</td>
@@ -3998,9 +3998,9 @@ it makes, and how information passes between them.
 <table class="table">
 <colgroup>
 <col width="5%">
-<col width="14%">
-<col width="19%">
-<col width="60%">
+<col width="13%">
+<col width="18%">
+<col width="62%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">name</th>
@@ -4078,7 +4078,8 @@ answer from the winners.</td>
 <td align="left">topk|1|none</td>
 <td align="left">1 + embeddings</td>
 <td align="left">Embed, rank by cosine similarity, answer from the top
-k. Cost independent of length.</td>
+k. One answer request, whose size does not grow with the document; every
+chunk is embedded.</td>
 </tr>
 <tr class="odd">
 <td align="left">screen</td>

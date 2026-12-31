@@ -116,8 +116,8 @@ main functions of each layer</a>.</p>
 <h2 id="build">What you can build<a class="anchor" aria-label="anchor" href="#build"></a>
 </h2>
 <p>The steps, choices and settings here are the ones the installed
-package has. Nothing here says which choice works better, only how to
-test it.</p>
+package has. This page has not measured which choice works better; it
+shows how to test it.</p>
 <nav aria-label="What you can build"><ul class="build-goals">
 <li><a class="build-goal" href="#build-document">Ask a question of a document</a></li>
 <li><a class="build-goal" href="#build-check">One call with a check</a></li>
@@ -250,7 +250,7 @@ test it.</p>
 <code>"paragraph"</code> (in the code) <span class="build-what">Greedy packing of the author's paragraphs up to the cap.</span>
 </li>
 <li data-build-value="proposition">
-<code>"proposition"</code> <span class="build-what">Rewrite into standalone factual statements. Expensive; best for dense factual recall.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_segment_fallback</code>.</span>
+<code>"proposition"</code> <span class="build-what">Rewrite into standalone factual statements. Expensive; made for dense factual text.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_segment_fallback</code>.</span>
 </li>
 <li data-build-value="recursive">
 <code>"recursive"</code> <span class="build-what">Cascade through separators, using the strongest one that fits.</span>
@@ -431,7 +431,7 @@ test it.</p>
 <code>"rerank"</code> <span class="build-what">BM25 prefilter, then the model scores candidates, then answer from the winners.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_rerank_degraded</code> and an answer marked partial.</span>
 </li>
 <li data-build-value="retrieve">
-<code>"retrieve"</code> <span class="build-what">Embed, rank by cosine similarity, answer from the top k. Cost independent of length.</span>
+<code>"retrieve"</code> <span class="build-what">Embed, rank by cosine similarity, answer from the top k. One answer request, whose size does not grow with the document; every chunk is embedded.</span>
 </li>
 <li data-build-value="skim">
 <code>"skim"</code> <span class="build-what">Extract verbatim evidence per chunk, then answer once from the evidence.</span> <span class="build-note">With the stand-in below it gave an answer marked partial.</span>
@@ -1788,7 +1788,8 @@ Settings that are guesses, to calibrate:
 <h4 data-toc-skip>The code</h4>
 <div class="build-code"><pre class="downlit" tabindex="0" aria-label="Code: Run a coding agent on a task"><code>run_agent &lt;- function(client) {
   # This script makes `repo`, a small git repository with a test that fails.
-  # Put the path of your own repository there.
+  # Put the path of your own repository there. For a package, load it first:
+  # test = c("Rscript", "-e", "testthat::test_local('.')").
   source(system.file("examples", "scripted-run.R", package = "harnessr"),
          local = TRUE)
   task &lt;- ag_task(repo, "Make f() add one to its argument.",
@@ -2180,7 +2181,7 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-hr_experiment"><code>hr_experiment()</code></a></li>
 <li><a class="map-box" href="#fn-hr_judge"><code>hr_judge()</code></a></li>
 <li><a class="map-box" href="#fn-hr_gate"><code>hr_gate()</code></a></li>
-</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 212 <code>hr_</code> functions, by what they do</a></p>
+</ul></section><p class="map-all"><a href="../reference/index.html#core">See all 214 <code>hr_</code> functions, by what they do</a></p>
 </section><section class="map-layer"><h2>Documents</h2>
 <section class="map-group"><h3 data-toc-skip>Ask a question</h3>
 <ul>
@@ -6019,17 +6020,23 @@ each guide covers.</p>
   function go(hash) {
     var y = window.scrollY;
     location.hash = hash;
-    window.scrollTo(window.scrollX, y);
+    window.scrollTo({ left: window.scrollX, top: y, behavior: "instant" });
     mark();
+  }
+  // No element has the id "closed", so the panel shuts and nothing scrolls.
+  function close() {
+    var box = document.querySelector('.map-box[aria-current="true"]');
+    go("#closed");
+    if (box) box.focus({ preventScroll: true });
   }
   boxes.forEach(function (b) {
     b.addEventListener("click", function (e) { e.preventDefault(); go(b.getAttribute("href")); });
   });
   document.querySelectorAll(".map-close").forEach(function (c) {
-    c.addEventListener("click", function (e) { e.preventDefault(); go("#map"); });
+    c.addEventListener("click", function (e) { e.preventDefault(); close(); });
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && /^#fn-/.test(location.hash)) go("#map");
+    if (e.key === "Escape" && /^#fn-/.test(location.hash)) close();
   });
   window.addEventListener("hashchange", mark);
   mark();
@@ -6042,16 +6049,32 @@ each guide covers.</p>
   function goalOf(hash) {
     return Array.prototype.filter.call(goals, function (g) { return g.getAttribute("href") === hash; })[0];
   }
-  var open = null;
+  var open = null, from = null;
+  goals.forEach(function (g) {
+    g.addEventListener("click", function () { if (!open) from = window.scrollY; });
+  });
+  // Back to where the reader was when the first panel opened. A page opened at
+  // a panel has no such place, so there the goal itself comes into view.
+  function close() {
+    var goal = open;
+    location.hash = "#closed";
+    show();
+    goal.focus({ preventScroll: true });
+    if (from === null) goal.scrollIntoView({ block: "center", behavior: "instant" });
+    else window.scrollTo({ left: window.scrollX, top: from, behavior: "instant" });
+    from = null;
+  }
+  document.querySelectorAll(".build-close").forEach(function (c) {
+    c.addEventListener("click", function (e) { e.preventDefault(); close(); });
+  });
   function show(event) {
-    var goal = goalOf(location.hash), before = open;
+    var goal = goalOf(location.hash);
     goals.forEach(function (g) {
       if (g === goal) g.setAttribute("aria-current", "true"); else g.removeAttribute("aria-current");
     });
     open = goal || null;
     if (!event) return;
     if (goal) document.querySelector(location.hash + " h3").focus();
-    else if (before && location.hash === "#build") before.focus();
   }
 
   // The choices in the address: ?document.read=refine#build-document
@@ -6123,7 +6146,7 @@ each guide covers.</p>
   });
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && open) location.hash = "#build";
+    if (e.key === "Escape" && open) close();
   });
   window.addEventListener("beforeprint", function () {
     document.querySelectorAll(".build-panel details").forEach(function (d) { d.open = true; });

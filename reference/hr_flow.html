@@ -155,8 +155,8 @@ condition or a person decides if it runs, and where it goes back to.</p>
 <p>A step that follows one other gets what that step returned. A step that
 follows several gets a named list of what those that ran returned. A step
 that follows none gets the item. <code>ctx</code> is as in a chain, with
-<code>ctx$results</code> added, the latest output of the steps it comes after and of
-the loops they are in, by name, and <code>ctx$item</code>, the item the flow was given.</p>
+<code>ctx$results</code> added, the latest output of the steps it comes after, of the
+step that goes back over it and of loops that ended before it, by name, and <code>ctx$item</code>, the item the flow was given.</p>
 <p>A step that makes requests outside <code>ctx</code>, as <code><a href="ag_step.html">ag_step()</a></code> does for a coding
 agent, can keep to the run's limits with two more. <code>ctx$left()</code> returns what
 the run may still use, a list of <code>usd</code>, <code>calls</code> and <code>tokens</code>, each <code>Inf</code> when
@@ -268,7 +268,9 @@ output of the one that ran, or a named list when more than one ran. When
 none ran, the run is an error of class <code>hr_flow_no_result</code>.</p>
 <p>Each pass of a step is noted in <code>ctx$trace</code> under the label <code>flow_step</code>, with
 the step's name, which pass it was and whether it ran, was skipped or was
-already saved.</p>
+already saved. To keep what each step was given and returned as well, put an
+<code><a href="hr_flow_log.html">hr_flow_log()</a></code> in the context as <code>flow_log</code>. <code><a href="hr_graph.html">hr_graph()</a></code> draws the flow and
+replays such a run.</p>
     </div>
     <div class="section level2">
     <h2 id="deriving-a-flow">Deriving a flow<a class="anchor" aria-label="anchor" href="#deriving-a-flow"></a></h2>
@@ -333,9 +335,11 @@ another names cannot be dropped.</p>
 <code><a href="hr_experiment_read.html">hr_experiment_read()</a></code>,
 <code><a href="hr_experiment_report.html">hr_experiment_report()</a></code>,
 <code><a href="hr_findings.html">hr_findings()</a></code>,
+<code><a href="hr_flow_log.html">hr_flow_log()</a></code>,
 <code><a href="hr_flow_patterns.html">hr_flow_patterns</a></code>,
 <code><a href="hr_flow_waiting.html">hr_flow_waiting()</a></code>,
 <code><a href="hr_gate.html">hr_gate()</a></code>,
+<code><a href="hr_graph.html">hr_graph.ag_team()</a></code>,
 <code><a href="hr_instructions.html">hr_instructions()</a></code>,
 <code><a href="hr_mdd.html">hr_mdd()</a></code>,
 <code><a href="hr_module_card.html">hr_module_card()</a></code>,

@@ -68,6 +68,18 @@
   the links you give. Git merges the patches of its coding agents and
   the harness tests the result. A team is a step, so it can go in a flow
   and be compared with one agent.
+- [`hr_graph()`](https://elkronos.github.io/harnessr/reference/hr_graph.md)
+  draws a workflow, a team or a swarm on a page you can explore, and
+  replays a run on it: select a box to read about it and what it was
+  given and said. `edit = TRUE` lets you change a team in the drawing
+  and copy the code for it.
+  [`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
+  in the context of a run as `flow_log`, keeps what each step was given
+  and returned.
+  [`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)
+  and
+  [`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md)
+  have such graphs in place of drawings in text.
 - [`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
   lets a model put a workflow together from parts you give: which parts,
   in what order, with which branches, loops and teams, and what each

@@ -70,9 +70,9 @@ back to.
 A step that follows one other gets what that step returned. A step that
 follows several gets a named list of what those that ran returned. A
 step that follows none gets the item. `ctx` is as in a chain, with
-`ctx$results` added, the latest output of the steps it comes after and
-of the loops they are in, by name, and `ctx$item`, the item the flow was
-given.
+`ctx$results` added, the latest output of the steps it comes after, of
+the step that goes back over it and of loops that ended before it, by
+name, and `ctx$item`, the item the flow was given.
 
 A step that makes requests outside `ctx`, as
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
@@ -200,7 +200,12 @@ an error of class `hr_flow_no_result`.
 
 Each pass of a step is noted in `ctx$trace` under the label `flow_step`,
 with the step's name, which pass it was and whether it ran, was skipped
-or was already saved.
+or was already saved. To keep what each step was given and returned as
+well, put an
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md)
+in the context as `flow_log`.
+[`hr_graph()`](https://elkronos.github.io/harnessr/reference/hr_graph.md)
+draws the flow and replays such a run.
 
 ## Deriving a flow
 
@@ -274,9 +279,11 @@ Other harness:
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md),
 [`hr_flow_patterns`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md),
 [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`hr_graph.ag_team()`](https://elkronos.github.io/harnessr/reference/hr_graph.md),
 [`hr_instructions()`](https://elkronos.github.io/harnessr/reference/hr_instructions.md),
 [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),

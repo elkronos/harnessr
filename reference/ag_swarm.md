@@ -234,6 +234,6 @@ ag_swarm(tasks, client, dir = tempfile("swarm-"), max_usd = 6)
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    comment: no change was made
 #>   submitted    readme: no change was made
-#>   folder: /tmp/RtmpDgDZ3q/swarm-1b2625f3c394
+#>   folder: /tmp/RtmpSbJd00/swarm-1b0315f77f40
 unlink(repo, recursive = TRUE)
 ```

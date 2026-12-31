@@ -99,8 +99,8 @@
 
 
 
-
-<div class="row">
+<link href="swarms_files/hr-graph-0.9.0.9001/graph.css" rel="stylesheet">
+<script src="swarms_files/hr-graph-0.9.0.9001/graph.js"></script><div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Swarms and teams of agents</h1>
@@ -169,7 +169,7 @@ shows a swarm beats one agent.</p>
 <td>
 <code><a href="../reference/ag_step.html">ag_step()</a></code> in <code><a href="../reference/hr_flow.html">hr_flow()</a></code>
 </td>
-<td>each reads what earlier steps returned</td>
+<td>each reads what the step before it returned</td>
 <td>
 <code>max_usd</code> of the flow</td>
 </tr>
@@ -190,15 +190,11 @@ teams, with a small example of each.</p>
 <div class="section level2">
 <h2 id="first-swarm">A first swarm, offline<a class="anchor" aria-label="anchor" href="#first-swarm"></a>
 </h2>
-<p>You divide the work, and each agent gets one part:</p>
-<div role="img" aria-label="Three tasks, each with its own agent and patch. One merge, then one test.">
-<pre class="text"><code>    fee      ---&gt; agent ---&gt; patch ---+
-    shipping ---&gt; agent ---&gt; patch ---+---&gt; merge ---&gt; test
-    negative ---&gt; agent ---&gt; patch ---+</code></pre>
-</div>
+<p>You divide the work, and each agent gets one part. Their patches are
+merged at the end, and one test runs on the result.</p>
 <p>This repository has two functions. The three tasks are a fee, a
 shipping rate and a check on negative prices:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">repo</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"shop-"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span><span class="op">)</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"price &lt;- function(x) x + 0"</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"R"</span>, <span class="st">"price.R"</span><span class="op">)</span><span class="op">)</span></span>
@@ -227,7 +223,7 @@ shipping rate and a check on negative prices:</p>
 <span>  <span class="fu">job</span><span class="op">(</span><span class="st">"negative"</span>, <span class="st">"Make price() refuse a negative price."</span>, <span class="va">negative_ok</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <p>A stand-in plays the model, so you need no key and spend nothing. It
 makes one edit for each task, written out here:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">edits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  fee <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"R/price.R"</span>, old_text <span class="op">=</span> <span class="st">"x + 0"</span>, new_text <span class="op">=</span> <span class="st">"x + 1"</span><span class="op">)</span>,</span>
 <span>  shipping <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>path <span class="op">=</span> <span class="st">"R/ship.R"</span>, old_text <span class="op">=</span> <span class="st">"kg * 1"</span>, new_text <span class="op">=</span> <span class="st">"kg * 2"</span><span class="op">)</span>,</span>
@@ -244,7 +240,7 @@ makes one edit for each task, written out here:</p>
 <span><span class="op">}</span></span></code></pre></div>
 <p>Give <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code> the tasks, the client, a new folder and
 the most the whole swarm may cost:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">config</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, budget.max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm.html">ag_swarm</a></span><span class="op">(</span><span class="va">tasks</span>, <span class="va">stand_in</span>, <span class="va">config</span>, dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"swarm-"</span><span class="op">)</span>, max_usd <span class="op">=</span> <span class="fl">3</span>, workers <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">s</span></span>
@@ -252,7 +248,7 @@ the most the whole swarm may cost:</p>
 <span><span class="co">#&gt;   passed       fee: R/price.R (also changed by negative)</span></span>
 <span><span class="co">#&gt;   passed       shipping: R/ship.R</span></span>
 <span><span class="co">#&gt;   passed       negative: R/price.R (also changed by fee)</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpO0YaqZ/swarm-1c6a910b6c62f</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpJY75LE/swarm-1c821282aca3c</span></span></code></pre></div>
 <p>Each agent passed the test of its own task. Two of them changed
 <code>R/price.R</code>, so the three patches may not fit together.
 “Putting the patches together” tests that.</p>
@@ -278,12 +274,7 @@ tasks are close. The agents are not told of each other.</li>
 </h3>
 <p>A model can divide the work instead. Give one task and an
 <code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code> with the most agents you allow:</p>
-<div role="img" aria-label="A planner divides one task between two agents. One merge, then one test.">
-<pre class="text"><code>                        +---&gt; fee      ---+
-    task ---&gt; planner --+                 +---&gt; merge ---&gt; test
-                        +---&gt; shipping ---+</code></pre>
-</div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">planner</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_planner.html">ag_swarm_planner</a></span><span class="op">(</span>max_agents <span class="op">=</span> <span class="fl">2</span>, client <span class="op">=</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span></span>
 <span>  <span class="st">'{"why": "Two files, and neither needs the other.", "parts": [</span></span>
 <span><span class="st">    {"name": "fee", "prompt": "Make price() add a fee of 1."},</span></span>
@@ -297,7 +288,7 @@ tasks are close. The agents are not told of each other.</li>
 <span><span class="co">#&gt;   planner: divided the task</span></span>
 <span><span class="co">#&gt;   submitted    fee: R/price.R</span></span>
 <span><span class="co">#&gt;   submitted    shipping: R/ship.R</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpO0YaqZ/planned-1c6a975434b3f</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpJY75LE/planned-1c8211f26dd43</span></span></code></pre></div>
 <p>The planner makes one request. It reads the task and the names of the
 files, not what is in them, then chooses one agent or several and says
 what each does. Each agent is told its own part, what the others do and
@@ -305,10 +296,25 @@ the whole task.</p>
 <p>You keep the limits. The planner cannot give a part a test, a tool, a
 setting or a budget, so each part above ended <code>"submitted"</code>.
 The test of the whole task judges them together:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">whole</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span>
+<span><span class="va">whole</span></span>
 <span><span class="co">#&gt; &lt;ag_swarm_combined&gt; passed: 2 patch(es) merged (fee, shipping)</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpO0YaqZ/planned-1c6a975434b3f/combined/try-1</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpJY75LE/planned-1c8211f26dd43/combined/try-1</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">p</span>, combined <span class="op">=</span> <span class="va">whole</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>Swarm</p>
+<ul>
+<li>planner to fee</li>
+<li>planner to shipping</li>
+<li>fee to merge and test</li>
+<li>shipping to merge and test</li>
+</ul>
+<script type="application/json">{"title":"Swarm","nodes":[{"id":"planner","kind":"agent","job":"Divides the task.","notes":null},{"id":"fee","kind":"agent","job":"Several agents share the task below. You do one part of it, and only that part. The others do theirs from the same code, and you will not see their changes.\n\n# Your part\nMake price() add a fee of 1.\n\n# What the others do\n- Make ship() charge 2 per kg.\n\n# The whole task\nAdd a fee of 1 to price() and make ship() charge 2 per kg.","notes":"Ended as submitted. Changed R/price.R.\nSpent 0 US dollars."},{"id":"shipping","kind":"agent","job":"Several agents share the task below. You do one part of it, and only that part. The others do theirs from the same code, and you will not see their changes.\n\n# Your part\nMake ship() charge 2 per kg.\n\n# What the others do\n- Make price() add a fee of 1.\n\n# The whole task\nAdd a fee of 1 to price() and make ship() charge 2 per kg.","notes":"Ended as submitted. Changed R/ship.R.\nSpent 0 US dollars."},{"id":"merge and test","kind":"step","job":"Merges the patches and runs one test. Asks no model.","notes":"Ended as passed."}],"links":[{"from":"planner","to":"fee","label":null,"type":"then"},{"from":"planner","to":"shipping","label":null,"type":"then"},{"from":"fee","to":"merge and test","label":null,"type":"then"},{"from":"shipping","to":"merge and test","label":null,"type":"then"}],"run":[{"moment":1,"label":"Each agent is given its part","from":"planner","to":"fee","text":"Several agents share the task below. You do one part of it, and only that part. The others do theirs from the same code, and you will not see their changes.\n\n# Your part\nMake price() add a fee of 1.\n\n# What the others do\n- Make ship() charge 2 per kg.\n\n# The whole task\nAdd a fee of 1 to price() and make ship() charge 2 per kg."},{"moment":1,"label":"Each agent is given its part","from":"planner","to":"shipping","text":"Several agents share the task below. You do one part of it, and only that part. The others do theirs from the same code, and you will not see their changes.\n\n# Your part\nMake ship() charge 2 per kg.\n\n# What the others do\n- Make price() add a fee of 1.\n\n# The whole task\nAdd a fee of 1 to price() and make ship() charge 2 per kg."},{"moment":2,"label":"Each agent ends","from":"fee","to":null,"text":"Ended as submitted. Changed R/price.R."},{"moment":2,"label":"Each agent ends","from":"shipping","to":null,"text":"Ended as submitted. Changed R/ship.R."},{"moment":3,"label":"The patches go in","from":"fee","to":"merge and test","text":"R/price.R"},{"moment":3,"label":"The patches go in","from":"shipping","to":"merge and test","text":"R/ship.R"},{"moment":4,"label":"One test of them all","from":"merge and test","to":null,"text":"Ended as passed."}],"edit":null}</script>
+</div>
+<p>Play it to see the parts go out and the patches come together. The
+box of a part holds what its agent was asked, what it changed and what
+it cost.</p>
 <p>A plan with more agents than you allow, or one that cannot be read,
 is refused. One agent then does the whole task, and the printed swarm
 says why.</p>
@@ -354,12 +360,9 @@ as <code>stand_in</code> is.</p>
 <h3 id="config-each">Settings for each task<a class="anchor" aria-label="anchor" href="#config-each"></a>
 </h3>
 <p>Give <code>config</code> a list of configurations, named by task id.
-Here the second task may take more steps and cost more:</p>
-<div role="img" aria-label="The agent for fee may take 10 steps, the agent for shipping 30.">
-<pre class="text"><code>    fee      ---&gt; agent, at most 10 steps
-    shipping ---&gt; agent, at most 30 steps</code></pre>
-</div>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+Here the second task may take more steps, 30 instead of 10, and cost
+more:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">each</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>fee <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, budget.max_usd <span class="op">=</span> <span class="fl">1</span>, budget.max_steps <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>,</span>
 <span>             shipping <span class="op">=</span> <span class="fu"><a href="../reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span>, budget.max_usd <span class="op">=</span> <span class="fl">2</span>, budget.max_steps <span class="op">=</span> <span class="fl">30</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">e</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm.html">ag_swarm</a></span><span class="op">(</span><span class="va">tasks</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, <span class="va">stand_in</span>, <span class="va">each</span>, dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"each-"</span><span class="op">)</span>, max_usd <span class="op">=</span> <span class="fl">3</span>, workers <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -367,7 +370,7 @@ Here the second task may take more steps and cost more:</p>
 <span><span class="co">#&gt; &lt;ag_swarm&gt; 2 of 2 task(s) finished, 0 US dollars spent</span></span>
 <span><span class="co">#&gt;   passed       fee: R/price.R</span></span>
 <span><span class="co">#&gt;   passed       shipping: R/ship.R</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpO0YaqZ/each-1c6a9590c971</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpJY75LE/each-1c82181afa8a</span></span></code></pre></div>
 <p>For another model, set <code>model.actor</code> in that task’s
 configuration and leave <code>model</code> out of
 <code><a href="../reference/ag_swarm.html">ag_swarm()</a></code>, since <code>model</code> holds for all.</p>
@@ -406,13 +409,23 @@ well.</p>
 commit, runs one test on the result and asks no model. A patch that
 conflicts with those before it is left out whole. Nothing is edited to
 fit.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">first_try</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">s</span>, test <span class="op">=</span> <span class="fu">check</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">fee_ok</span>, <span class="va">ship_ok</span><span class="op">)</span><span class="op">)</span>, test_parse <span class="op">=</span> <span class="st">"exit"</span>,</span>
 <span>                              deliver <span class="op">=</span> <span class="st">"branch"</span><span class="op">)</span></span>
 <span><span class="va">first_try</span></span>
 <span><span class="co">#&gt; &lt;ag_swarm_combined&gt; passed: 2 patch(es) merged (fee, shipping)</span></span>
 <span><span class="co">#&gt;   left out negative: it conflicts in R/price.R</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpO0YaqZ/swarm-1c6a910b6c62f/combined/try-1</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpJY75LE/swarm-1c821282aca3c/combined/try-1</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">s</span>, combined <span class="op">=</span> <span class="va">first_try</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>Swarm</p>
+<ul>
+<li>fee to merge and test</li>
+<li>shipping to merge and test</li>
+<li>negative to merge and test (left out)</li>
+</ul>
+<script type="application/json">{"title":"Swarm","nodes":[{"id":"fee","kind":"agent","job":"Make price() add a fee of 1.","notes":"Ended as passed. Changed R/price.R.\nSpent 0 US dollars."},{"id":"shipping","kind":"agent","job":"Make ship() charge 2 per kg.","notes":"Ended as passed. Changed R/ship.R.\nSpent 0 US dollars."},{"id":"negative","kind":"agent","job":"Make price() refuse a negative price.","notes":"Ended as passed. Changed R/price.R.\nSpent 0 US dollars."},{"id":"merge and test","kind":"step","job":"Merges the patches and runs one test. Asks no model.","notes":"Ended as passed."}],"links":[{"from":"fee","to":"merge and test","label":null,"type":"then"},{"from":"shipping","to":"merge and test","label":null,"type":"then"},{"from":"negative","to":"merge and test","label":"left out","type":"if"}],"run":[{"moment":1,"label":"Each agent is given its part","from":null,"to":"fee","text":"Make price() add a fee of 1."},{"moment":1,"label":"Each agent is given its part","from":null,"to":"shipping","text":"Make ship() charge 2 per kg."},{"moment":1,"label":"Each agent is given its part","from":null,"to":"negative","text":"Make price() refuse a negative price."},{"moment":2,"label":"Each agent ends","from":"fee","to":null,"text":"Ended as passed. Changed R/price.R."},{"moment":2,"label":"Each agent ends","from":"shipping","to":null,"text":"Ended as passed. Changed R/ship.R."},{"moment":2,"label":"Each agent ends","from":"negative","to":null,"text":"Ended as passed. Changed R/price.R."},{"moment":3,"label":"The patches go in","from":"fee","to":"merge and test","text":"R/price.R"},{"moment":3,"label":"The patches go in","from":"shipping","to":"merge and test","text":"R/ship.R"},{"moment":4,"label":"One test of them all","from":"merge and test","to":null,"text":"Ended as passed.\nLeft out negative: it conflicts in R/price.R"}],"edit":null}</script>
+</div>
 <p><code>passed</code> is the verdict of the test on what was merged.
 Read <code>left_out</code> before you call the work done, and write a
 test that covers all the tasks. The test above skips negative prices, so
@@ -420,14 +433,14 @@ it could not tell that they were missing.</p>
 <p><code>deliver = "branch"</code> makes a branch only when every task
 finished, every patch merged and the test passed. Here it made none. To
 accept a part of the work, name the tasks:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">s</span>, tasks <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fee"</span>, <span class="st">"shipping"</span><span class="op">)</span>, test <span class="op">=</span> <span class="fu">check</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">fee_ok</span>, <span class="va">ship_ok</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                        test_parse <span class="op">=</span> <span class="st">"exit"</span>, deliver <span class="op">=</span> <span class="st">"branch"</span><span class="op">)</span></span>
 <span><span class="va">two</span><span class="op">$</span><span class="va">delivered</span><span class="op">$</span><span class="va">branch</span></span>
-<span><span class="co">#&gt; [1] "harnessr/combined-20261231-163929-1c6a925a873c9"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "harnessr/combined-20261231-211437-1c82151dc313a"</span></span></code></pre></div>
 <p>You still merge the branch into yours. The task that was left out can
 now start from it, with a test for all three:</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">again</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="va">repo</span>, <span class="st">"Make price() refuse a negative price."</span>, id <span class="op">=</span> <span class="st">"negative"</span>,</span>
 <span>                 ref <span class="op">=</span> <span class="va">two</span><span class="op">$</span><span class="va">delivered</span><span class="op">$</span><span class="va">branch</span>, test <span class="op">=</span> <span class="fu">check</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">fee_ok</span>, <span class="va">ship_ok</span>, <span class="va">negative_ok</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                 test_parse <span class="op">=</span> <span class="st">"exit"</span><span class="op">)</span></span>
@@ -440,14 +453,11 @@ now start from it, with a test for all three:</p>
 </h3>
 <p>A step of a workflow can run a swarm, combine it and hand the patch
 on. Here an agent reviews it:</p>
-<div role="img" aria-label="Step one runs a swarm of two tasks, merges and tests. Step two is a reviewer.">
-<pre class="text"><code>    [ fee, shipping ---&gt; merge ---&gt; test ] ---&gt; reviewer</code></pre>
-</div>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">swarm_step</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"swarm"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm.html">ag_swarm</a></span><span class="op">(</span><span class="va">input</span>, <span class="va">stand_in</span>, <span class="va">config</span>, dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"step-"</span><span class="op">)</span>, max_usd <span class="op">=</span> <span class="fl">2</span>, workers <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="va">merged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_swarm_combine.html">ag_swarm_combine</a></span><span class="op">(</span><span class="va">s</span>, test <span class="op">=</span> <span class="fu">check</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">fee_ok</span>, <span class="va">ship_ok</span><span class="op">)</span><span class="op">)</span>, test_parse <span class="op">=</span> <span class="st">"exit"</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>passed <span class="op">=</span> <span class="va">merged</span><span class="op">$</span><span class="va">passed</span>, left_out <span class="op">=</span> <span class="va">merged</span><span class="op">$</span><span class="va">left_out</span>, patch <span class="op">=</span> <span class="va">merged</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>passed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">merged</span><span class="op">$</span><span class="va">status</span>, <span class="st">"passed"</span><span class="op">)</span>, left_out <span class="op">=</span> <span class="va">merged</span><span class="op">$</span><span class="va">left_out</span>, patch <span class="op">=</span> <span class="va">merged</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span><span class="va">reviewer</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_step.html">ag_step</a></span><span class="op">(</span><span class="st">"reviewer"</span>, <span class="st">"Review the patch."</span>, client <span class="op">=</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span></span>
 <span>  <span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
@@ -456,10 +466,19 @@ on. Here an agent reviews it:</p>
 <span>      <span class="st">"The patch has both changes."</span></span>
 <span>    <span class="op">}</span> <span class="kw">else</span> <span class="st">"A change is missing."</span></span>
 <span>  <span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>swarm <span class="op">=</span> <span class="va">swarm_step</span>, reviewer <span class="op">=</span> <span class="va">reviewer</span>, name <span class="op">=</span> <span class="st">"swarm-then-review"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span></span>
-<span>  <span class="va">tasks</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">reviewed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow.html">hr_flow</a></span><span class="op">(</span>swarm <span class="op">=</span> <span class="va">swarm_step</span>, reviewer <span class="op">=</span> <span class="va">reviewer</span>, name <span class="op">=</span> <span class="st">"swarm-then-review"</span>, max_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">log</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_flow_log.html">hr_flow_log</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">reviewed</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="va">tasks</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span>, flow_log <span class="op">=</span> <span class="va">log</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;ag_step_result&gt; reviewer: answered, 0 US dollars</span></span>
-<span><span class="co">#&gt; The patch has both changes.</span></span></code></pre></div>
+<span><span class="co">#&gt; The patch has both changes.</span></span>
+<span><span class="fu"><a href="../reference/hr_graph.html">hr_graph</a></span><span class="op">(</span><span class="va">reviewed</span>, run <span class="op">=</span> <span class="va">log</span><span class="op">)</span></span></code></pre></div>
+<div class="hr-graph">
+<p>swarm-then-review</p>
+<ul>
+<li>swarm to reviewer</li>
+</ul>
+<script type="application/json">{"title":"swarm-then-review","nodes":[{"id":"swarm","kind":"step","job":null,"notes":null},{"id":"reviewer","kind":"agent","job":"Review the patch.","notes":null}],"links":[{"from":"swarm","to":"reviewer","label":null,"type":"then"}],"run":[{"moment":1,"label":"swarm is given the item","from":null,"to":"swarm","text":"\u003cag_task>\n\u003cag_task>"},{"moment":2,"label":"swarm returned","from":"swarm","to":null,"text":"passed: TRUE\nleft_out: an empty list\npatch: diff --git a/R/price.R b/R/price.R\nindex f36ef7f..1b501c3 100644\n--- a/R/price.R\n+++ b/R/price.R\n@@ -1 +1 @@\n-price \u003c- function(x) x + 0\n+price \u003c- function(x) x + 1\ndiff --git a/R/ship.R b/R/ship.R\nindex dae7b74..088df61 100644\n--- a/R/ship.R\n+++ b/R/ship.R\n@@ -1 +1 @@\n-ship \u003c- function(kg) kg * 1\n+ship \u003c- function(kg) kg * 2\n"},{"moment":3,"label":"To reviewer","from":"swarm","to":"reviewer","text":"passed: TRUE\nleft_out: an empty list\npatch: diff --git a/R/price.R b/R/price.R\nindex f36ef7f..1b501c3 100644\n--- a/R/price.R\n+++ b/R/price.R\n@@ -1 +1 @@\n-price \u003c- function(x) x + 0\n+price \u003c- function(x) x + 1\ndiff --git a/R/ship.R b/R/ship.R\nindex dae7b74..088df61 100644\n--- a/R/ship.R\n+++ b/R/ship.R\n@@ -1 +1 @@\n-ship \u003c- function(kg) kg * 1\n+ship \u003c- function(kg) kg * 2\n"},{"moment":4,"label":"reviewer returned","from":"reviewer","to":null,"text":"The patch has both changes."}],"edit":null}</script>
+</div>
 <p>The <code>max_usd</code> of the workflow does not count what the
 swarm spends, so the swarm’s own limit adds to it: 3 US dollars at most
 here. <code><a href="../articles/workflows.html">vignette("workflows")</a></code> explains steps.</p>
@@ -470,7 +489,7 @@ here. <code><a href="../articles/workflows.html">vignette("workflows")</a></code
 </h2>
 <p>The swarm is a data frame with a row for each task. Printed, it puts
 first what failed or did not start.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"task"</span>, <span class="st">"status"</span>, <span class="st">"changed"</span>, <span class="st">"overlaps"</span>, <span class="st">"tries"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;       task status changed overlaps tries spent_usd</span></span>
 <span><span class="co">#&gt; 1      fee passed    TRUE negative     1         0</span></span>
@@ -532,7 +551,7 @@ in R, or <code>report.html</code> there in a browser. The merged result
 has a folder and a report too: <code>first_try$run_dir</code>. For all
 the runs together, give <code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code> the folder
 <code>runs</code> inside the swarm’s folder:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">s</span>, <span class="st">"dir"</span><span class="op">)</span>, <span class="st">"runs"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;ag_diagnosis&gt; 3 run(s), 0 issue(s)</span></span>
 <span><span class="co">#&gt;   status: passed 3</span></span>
@@ -607,7 +626,7 @@ write a clearer task</td>
 <tr class="odd">
 <td>
 <code>left out</code>, a conflict</td>
-<td>two agents changed the same lines</td>
+<td>two agents changed the same lines, or lines next to each other</td>
 <td>run that task again from the merged branch, as above; next time give
 both to one agent</td>
 </tr>
@@ -641,7 +660,7 @@ sessions of their own.</p>
 machine may not exist. Change <code>check()</code> to name
 <code>"Rscript"</code>, then build the tasks again. The two changes to
 <code>price()</code> conflicted above, so here one agent makes both:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Not run: it costs money.</span></span>
 <span><span class="va">check</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">code</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">load</span> <span class="op">&lt;-</span> <span class="st">"source('R/price.R'); source('R/ship.R');"</span></span>
@@ -668,7 +687,9 @@ prices. A verifier or a sandbox you registered yourself goes in
 </h2>
 <p>Choose <code><a href="../reference/ag_team.html">ag_team()</a></code> when agents need each other’s answers:
 a lead that gives out jobs, or reviewers who weigh each other’s points.
-Their messages arrive at the end of a round.</p>
+Peers read each other’s messages in the next round. A lead’s jobs reach
+the others in the same round, and their answers come back at its
+end.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -692,7 +713,8 @@ Their messages arrive at the end of a round.</p>
 <tr class="even">
 <td>Who works</td>
 <td>coding agents</td>
-<td>coding agents, or agents that only write text</td>
+<td>coding agents, agents that look things up with read-only tools, or
+agents that only write text</td>
 </tr>
 <tr class="odd">
 <td>The work</td>
@@ -733,7 +755,7 @@ margins.</p>
 test of its own. Here you divide in two a task with the id
 <code>fix-and-document</code>, in another repository of yours that has a
 script <code>check-f.R</code>:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_reference_config.html">ag_reference_config</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">parts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`fix-and-document` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  fix <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>prompt <span class="op">=</span> <span class="st">"Fix f() for negative input."</span>, test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Rscript"</span>, <span class="st">"check-f.R"</span><span class="op">)</span>,</span>
@@ -748,7 +770,7 @@ experiment stops before its first run. <code>parts</code> can also be a
 function that takes the task and returns its parts, or a planner. To see
 whether a model divides tasks well, compare three arms: one agent, your
 own parts, and the planner’s.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Not run. swarm_tasks: your own list of ag_task()s, each with its id in `parts`.</span></span>
 <span><span class="co"># client: as under "With a real model". A function given here takes (arm, seed).</span></span>
 <span><span class="va">runner</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ag_experiment_runner.html">ag_experiment_runner</a></span><span class="op">(</span><span class="va">client</span>, model <span class="op">=</span> <span class="st">"claude-sonnet-5-5"</span>, sandbox <span class="op">=</span> <span class="st">"container"</span><span class="op">)</span></span>

@@ -68,7 +68,7 @@ gr_segmenters()
 #> 3                                                                Uniform token windows, ignoring structure. The control condition.
 #> 4                                                                     One chunk per page. For forms, invoices and scanned records.
 #> 5                                                                         Greedy packing of the author's paragraphs up to the cap.
-#> 6                                            Rewrite into standalone factual statements. Expensive; best for dense factual recall.
+#> 6                                              Rewrite into standalone factual statements. Expensive; made for dense factual text.
 #> 7                                                                   Cascade through separators, using the strongest one that fits.
 #> 8                                                               Cut where consecutive embeddings diverge most. One embedding pass.
 #> 9                                                                  Sentence-boundary packing; tighter, more chunks, cleaner edges.

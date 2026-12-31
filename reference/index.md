@@ -326,6 +326,13 @@ and
 - [`hr_flow_waiting()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md)
   [`hr_flow_answer()`](https://elkronos.github.io/harnessr/reference/hr_flow_waiting.md)
   : Steps of flows that wait for a person
+- [`hr_flow_log()`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md)
+  [`as.data.frame(`*`<hr_flow_log>`*`)`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md)
+  [`print(`*`<hr_flow_log>`*`)`](https://elkronos.github.io/harnessr/reference/hr_flow_log.md)
+  : Keep what each step of a workflow was given and returned
+- [`hr_graph()`](https://elkronos.github.io/harnessr/reference/hr_graph.md)
+  [`print(`*`<hr_graph>`*`)`](https://elkronos.github.io/harnessr/reference/hr_graph.md)
+  : Draw a workflow, a team or a swarm, and replay a run
 - [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
   : Wire a step into a flow
 - [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md)
