@@ -396,4 +396,20 @@ test_that("a full count is printed as one, and a sample with its interval", {
   expect_identical(line, "  recall 96.0%  (exact: every screened record was judged)")
   part <- capture.output(print(suppressWarnings(gr_calibrate(scr, ref[-500, ]))))
   expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
+  # A stacked sheet judged whole is a full count too, whatever its method says.
+  st <- judge_all_frame(scr, gr_reference(scr, n = Inf, of = "stacked", seed = 1, blind = FALSE))
+  cal <- gr_calibrate(scr, st)
+  expect_identical(cal$recall$method, "hypergeometric")
+  out <- capture.output(print(cal))
+  expect_identical(grep("^  recall [0-9]", out, value = TRUE), line)
+  expect_false(any(grepl("a sample of the exclusions", out, fixed = TRUE)))
+  # With three reviewers who split on one excluded record, the worst case is exact too.
+  few <- rbind(cbind(st, reviewer = "a"), cbind(st, reviewer = "b"), cbind(st, reviewer = "c"))
+  few$human_decision[few$document == "d500.pdf" & few$reviewer == "b"] <- "include"
+  few <- gr_reference_consensus(few, "majority")
+  out <- capture.output(print(gr_calibrate(scr, few, of = "stacked")))
+  expect_length(grep("^ +recall [0-9.]+%  [(]exact: ", out), 2L)
+  # One exclusion left out is a sample again.
+  part <- capture.output(print(suppressWarnings(gr_calibrate(scr, st[st$document != "d500.pdf", ]))))
+  expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
 })

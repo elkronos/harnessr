@@ -3224,6 +3224,7 @@
 "byte_order_mark","doc","function"
 "byte_starts","doc","function"
 "calibration_frame_size","doc","function"
+"calibration_is_full_count","doc","function"
 "calibration_reports_recall","doc","function"
 "calibration_undecided_text","doc","function"
 "calibration_unread_text","doc","function"
