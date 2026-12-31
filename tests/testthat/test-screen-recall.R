@@ -409,6 +409,13 @@ test_that("a full count is printed as one, and a sample with its interval", {
   few <- gr_reference_consensus(few, "majority")
   out <- capture.output(print(gr_calibrate(scr, few, of = "stacked")))
   expect_length(grep("^ +recall [0-9.]+%  [(]exact: ", out), 2L)
+  # The audit report says the same, in recall and in the worst case.
+  html <- function(...) paste(harnessr:::audit_calibration_recall(gr_calibrate(scr, ...)), collapse = "\n")
+  expect_match(html(ref), "<b>Recall:</b> 96.0% (exact: every screened record was judged).", fixed = TRUE)
+  whole <- html(few, of = "stacked")
+  expect_length(gregexpr("% (exact: every screened record was judged)", whole, fixed = TRUE)[[1]], 2L)
+  expect_false(grepl("lower bound", whole, fixed = TRUE))
+  expect_match(suppressWarnings(html(st[st$document != "d500.pdf", ])), "one-sided lower bound", fixed = TRUE)
   # One exclusion left out is a sample again.
   part <- capture.output(print(suppressWarnings(gr_calibrate(scr, st[st$document != "d500.pdf", ]))))
   expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
