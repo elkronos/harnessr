@@ -263,7 +263,7 @@ test_that("64-bit integers a user's function returns are read as their values", 
   # A tokenizer: a limit on tokens counts what it says.
   local_registries()
   old <- hr_options()
-  on.exit(hr_options(old))
+  on.exit(hr_options(old), add = TRUE)
   sent <- 0L
   cl <- hr_backend_client(function(m, p) {
     sent <<- sent + 1L
