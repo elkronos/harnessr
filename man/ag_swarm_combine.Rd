@@ -29,8 +29,8 @@ hidden tests of the task that was divided.}
 
 \item{test_parse}{As in \code{\link[=ag_task]{ag_task()}}.}
 
-\item{deliver}{\code{"branch"} also makes a branch in your repository; see
-above.}
+\item{deliver}{\code{"branch"} also makes a branch in your repository when the
+test passed and nothing is missing; see Details.}
 
 \item{sandbox}{The sandbox kind, or \code{NULL} for the one the runs used. What
 a real model wrote runs only in a sandbox that isolates it, such as
@@ -44,8 +44,10 @@ a real model wrote runs only in a sandbox that isolates it, such as
 An object of class \code{ag_swarm_combined}, which is an
 \code{\link[=ag_result]{ag_result()}} with two more fields: \code{merged}, the tasks whose patches
 went in, and \code{left_out}, why each of the others did not, by task. Its
-\code{status} is \code{"passed"} or \code{"failed"}, its \code{patch} holds everything that
-merged, and its run folder is under \code{combined} in the swarm's folder.
+\code{status} is \code{"passed"} or \code{"failed"}, the verdict of the test on what was
+merged. It can be \code{"passed"} with a task missing, so read \code{left_out} too.
+Its \code{patch} holds everything that merged, and its run folder is under
+\code{combined} in the swarm's folder.
 }
 \description{
 Merges the patches of a swarm's tasks in a sandbox, runs a test on the
@@ -72,7 +74,7 @@ ag_swarm_combine(s, test = "testthat", deliver = "branch")
 }
 }
 \seealso{
-\code{\link[=ag_swarm]{ag_swarm()}}
+\code{\link[=ag_swarm]{ag_swarm()}}, \code{vignette("swarms")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

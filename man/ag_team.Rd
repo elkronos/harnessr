@@ -124,7 +124,8 @@ got
 got$messages
 }
 \seealso{
-\code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_swarm]{ag_swarm()}} for agents that do not talk
+\code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_swarm]{ag_swarm()}} for agents that do not talk;
+\code{vignette("workflows")} and \code{vignette("swarms")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

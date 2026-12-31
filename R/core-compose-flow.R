@@ -236,7 +236,7 @@ node_line <- function(name, node) {
 #'   class `hr_bad_flow`.
 #' @seealso [hr_node()], [hr_flow_patterns] for ready-made flows,
 #'   [hr_flow_waiting()], [hr_chain()], [hr_step()], [hr_set()], [hr_sweep()],
-#'   `vignette("compose")`
+#'   `vignette("workflows")`
 #' @family harness
 #' @export
 #' @examples

@@ -536,9 +536,10 @@ prompt, so `"edges"` puts the best chunk first and the second-best last;
 naturally when chunks are consecutive; the default `"relevance"` puts the best
 first. `context_order` moves the chosen chunks and leaves the choice alone.
 
-**`restate`** (every reader but `extract` and `screen`) repeats the question
-before the excerpts as well as after them, because a question asked once, after
-several thousand tokens of text, is a long way from the start of the prompt.
+**`restate`** (every reader but `agentic`, `extract` and `screen`) repeats the
+question before the excerpts as well as after them, because a question asked
+once, after several thousand tokens of text, is a long way from the start of the
+prompt.
 `"auto"` does this when the text is long, `"always"` and `"never"` override.
 
 `mmr`, `context_order` and `restate` help on some documents and models and not
@@ -900,7 +901,7 @@ causes from the most common to the least:
 | `ans$notes$cited_unknown` is set | that value against `ans$chunks_used` | the answer cited a chunk that was never sent to it |
 | figures, dates or percentages are missing | `doc$stats$clean_log` | a cleaning step removed them. `remove_numbers` is off by default; the `legacy` preset turns it on (`vignette("ingest")`) |
 | a scanned PDF comes back nearly empty | `doc$stats$chars` and `doc$stats$unread_pages`, and any `gr_ocr_unavailable` warning | OCR did not run or is not installed. Force it with `gr_ingest_spec(ocr = "always")`, and check `tesseract` and `magick` are present |
-| every chunk is the whole document | `nrow(doc$blocks)` | the file has no blank lines between paragraphs, so there is nothing to split on. Use `method = "sentence"` or `"fixed"` |
+| the whole document is one chunk | `doc$stats$tokens` against the segmentation's `max_tokens` | the document fits under the cap, so `paragraph`, `sentence` and `fixed` all give one chunk. Lower `max_tokens` |
 | the run costs far more than expected | `gr_readers()$cost_calls` | the reader makes one request per chunk and `max_tokens` is small. Run `gr_chunk_stats()` first; it is free |
 | answers change between identical runs | the `temperature` setting, unset by default | set `temperature = 0`. Reasoning models ignore it (`hr_model_info(m)$supports_temperature`) |
 | `NOT_IN_DOCUMENT` for a question that assumes something the document contradicts | `ans$premise`, with `premise = TRUE` | without the check a reader can only answer or say the excerpts are silent; see "Questions that assume something false" above |
@@ -1554,7 +1555,8 @@ on your own reference with a real client, as in `vignette("compare")`:
 looks_up <- gr_arm("thorough", list(method = "structural", max_tokens = 400,
                                     reader = "agentic"))
 bench <- hr_benchmark(hr_sweep(looks_up, list(max_tool_steps = c(4, 8, 16))), my_reference,
-                      runs = 5, client = hr_client(), scorer = gr_scorer_answer())
+                      runs = 5, client = hr_client(), split = "dev",
+                      scorer = gr_scorer_answer())
 aggregate(cbind(usd, correct) ~ param.max_tool_steps, bench, mean)
 ```
 

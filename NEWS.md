@@ -1,5 +1,8 @@
 # harnessr 0.9.0.9001
 
+* The guides are corrected against the code. `vignette("workflows")` is a new guide
+  to building a workflow, and `vignette("swarms")` one to running several agents at
+  once. `vignette("compose")` is about steps and chains again.
 * `hr_flow()` runs steps as a graph and returns an arm, as `hr_chain()` does.
   `hr_node()` says which steps a step follows, when it runs, and whether it goes
   back to an earlier step. A loop needs `max_times`, and a flow with one needs

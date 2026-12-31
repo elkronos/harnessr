@@ -82,7 +82,8 @@
 #'   so is a coding agent's run that ended in an error or that a person asked to
 #'   stop. Ctrl+C in a coding agent's run stays an interrupt: it ends the flow,
 #'   and a benchmark or an experiment that runs it.
-#' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()]
+#' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()],
+#'   `vignette("workflows")`
 #' @family agent
 #' @export
 #' @examples

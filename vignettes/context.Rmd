@@ -1354,8 +1354,10 @@ To fold the model's replies too in the comparison, add
 ledger_propose = TRUE`.
 
 The stand-in numbers prove only that the arms run. Run the check against
-your own model, with your key, at five runs or more. The package
-ships a script for it, outside the package's runtime:
+your own model, with your key, at five runs or more. The source repository has a
+script for it, which the installed package leaves out. Clone
+<https://github.com/elkronos/harnessr>, install the package from the clone, and
+run this in its top folder:
 
 ```
 Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
@@ -1476,12 +1478,14 @@ The coding agent applies a strategy before each step. Three settings of
 agent plans its conversation for. `vignette("configuration")` covers them,
 and `vignette("agent")` the agent.
 
-Five more say what a compaction leaves: `context.keep_fraction` (0.5, the
+Seven more say what a compaction leaves: `context.keep_fraction` (0.5, the
 share of the plan it cuts down to), `context.keep_recent` (4, the newest
 messages it never cuts), `context.keep_steps` (0; the newest whole steps it
 never cuts, a reply with its tool results), `context.summary_max_tokens`
-(unset, the client's own cap) and `context.summary_effort`
-(`"provider_default"`, which sends none).
+(unset, the client's own cap), `context.summary_effort`
+(`"provider_default"`, which sends none), `context.restate_constraints` (`TRUE`:
+the agent repeats the hard constraints after a compaction) and
+`context.restate_task` (`TRUE`: it repeats the original task with them).
 
 To see what another strategy would have sent on a run you already recorded,
 without calling a model, see "Another context strategy, offline" in
@@ -1607,8 +1611,10 @@ example above.
 sending (`"refetchable"`). A pinned turn is never masked or summarised, a
 verbatim turn is reworded only by a summariser you allow with `summary_tags`,
 and a refetchable turn is the first to go. The tags change
-what is sent only when `condense` is not `"none"` (see [Masking](#set-masking)
-and [Summaries](#set-summary)).
+what is sent when `condense` is not `"none"` (see [Masking](#set-masking)
+and [Summaries](#set-summary)), and at a [restart](#restart) whatever `condense`
+is: of the turns it replaces, a restart carries only those you wrote and
+pinned.
 
 **Signs they need changing.** A turn of yours that pastes a long document or
 a tool's output, which you could send again, is better tagged

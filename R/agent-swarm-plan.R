@@ -45,7 +45,7 @@
 #' @param ... Ignored.
 #' @return An object of class `ag_swarm_planner`, for
 #'   [ag_swarm()] or [ag_swarm_arm()].
-#' @seealso [ag_swarm()], [ag_swarm_arm()]
+#' @seealso [ag_swarm()], [ag_swarm_arm()], `vignette("swarms")`
 #' @family agent
 #' @export
 #' @examples

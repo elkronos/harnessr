@@ -1,0 +1,475 @@
+---
+title: "Building workflows"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Building workflows}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+A workflow is a set of steps and the rules for which one runs next. A step is an
+R function: it can ask a model, check a reply, look something up or send a
+message. In harnessr you build a workflow with `hr_flow()`, and the help pages call
+it a flow. This guide builds one from two steps, then adds a check, a loop, a limit
+and a person's approval. After that come agents, and workflows that a model designs.
+You need no key: a stand-in plays the model.
+
+## Which one do you need? {#choose}
+
+Take the first row that fits. The rows further down cost more requests and leave you
+more to check.
+
+| Your work | Use | More in |
+|---|---|---|
+| one question, one reply | `hr_call()` | `vignette("core")` |
+| the same steps in the same order each time | `hr_chain()` | `vignette("compose")` |
+| steps that depend on a result, repeat, wait for a person or must go on after a stop | `hr_flow()` | this guide |
+| agents that need each other's answers | `ag_team()` | "Agents that work together" below |
+| several separate changes to one repository | `ag_swarm()` | `vignette("swarms")` |
+| steps you cannot name before you see the task | `ag_flow_design()` | "Let a model design it" below |
+
+You can start with a chain and turn it into a workflow later: `hr_flow()` accepts
+the same steps, and accepts a chain as its first argument.
+
+## A first workflow: two steps {#first}
+
+The job is to answer a customer. One step drafts the reply and one sends it.
+
+```{r message = FALSE}
+library(harnessr)
+old <- hr_options(verbose = FALSE)
+
+# The stand-in forgets the order number until it is asked to correct the reply.
+cl <- hr_mock_client(function(messages, params) {
+  text <- messages[[length(messages)]]$content
+  if (grepl("Correct", text)) "Order 118 ships on Monday." else "It ships on Monday."
+})
+
+ask <- function(prompt, ctx) {
+  reply <- hr_call(ctx$client, prompt, trace = ctx$trace)
+  if (!reply$ok) stop(reply$error)
+  reply$text
+}
+draft <- hr_step("draft", function(input, ctx) {
+  list(question = input, text = ask(paste("Answer this customer:", input), ctx))
+})
+send <- hr_step("send", function(input, ctx) {
+  if (isFALSE(ctx$online)) stop("the mail server does not answer")
+  paste("Sent:", input$text)
+})
+
+two <- hr_flow(draft, send, name = "two-steps")
+two$run("Where is order 118?", list(client = cl, trace = hr_trace()))
+```
+
+A step is a function of `(input, ctx)`. `input` is what the step before it
+returned, and the first step gets what you gave `run()`. `ctx` is the list you gave
+`run()`, with a few things added by the workflow. Two habits in this code matter
+later:
+
+- `ask()` sends each request with `trace = ctx$trace`. The trace records it, and
+  the workflow's spending limit counts it.
+- `ask()` stops when the request failed. Otherwise the next step would send an
+  empty reply.
+
+For a real model, put a client from `hr_client()` in place of `cl`. "Clients" in
+`vignette("core")` shows how.
+
+## Add a check and a loop {#branches-and-loops}
+
+The reply above does not name the order. Add a step that checks for the number and
+one that corrects the reply. `hr_node()` says where a step stands:
+
+```{r}
+number <- function(text) regmatches(text, regexpr("[0-9]+", text))
+check <- hr_step("check", function(input, ctx) {
+  input$passed <- grepl(number(input$question), input$text, fixed = TRUE)
+  input
+})
+revise <- hr_step("revise", function(input, ctx) {
+  input$text <- ask(paste("Correct this reply. Name the order:", input$text), ctx)
+  input
+})
+
+checked <- hr_flow(draft, check,
+                   revise = hr_node(revise, back_to = "check",
+                                    when = function(x) !x$passed, max_times = 2),
+                   send, name = "checked", max_usd = 0.10)
+trace <- hr_trace()
+checked$run("Where is order 118?", list(client = cl, trace = trace))
+hr_trace_events(trace)$detail
+```
+
+The last lines show each step in the order it ran. `check` ran twice, and the
+second time `revise` was skipped because the reply had passed.
+
+- `when` is a function of the step's input. When it returns `FALSE`, the workflow
+  skips the step, and any step that follows only skipped ones.
+- `back_to` sends what the step returned to an earlier step. The steps after the
+  loop wait until it is over.
+- `after`, not needed here, names the steps a step follows. A step without it
+  follows the one before it in the list, passing over a step that goes back.
+
+For a branch without a loop, give two steps the same `after` and opposite `when`
+functions. When they are the last steps, the workflow returns what the one that ran
+returned.
+
+## Limit it {#limits}
+
+A loop needs two limits, and `hr_flow()` refuses one without them. `max_times` is
+how often it may go back. `max_usd` is the most one run may spend, in US dollars.
+This stand-in does not learn, so the loop reaches `max_times`:
+
+```{r}
+stubborn <- hr_mock_client("It ships on Monday.")
+try(checked$run("Where is order 118?", list(client = stubborn, trace = hr_trace())))
+```
+
+Nothing was sent. If a reply that failed its check is still of use to you, set
+`at_limit = "go_on"` in `hr_node()`: the workflow then goes on to `send` with the
+last version.
+
+`max_usd` holds the requests made through `ctx`, as `ask()` makes them. The
+workflow cannot see a request that a step sends in some other way.
+
+## Ask a person first {#approval}
+
+You may want to read each reply before it leaves. Derive a new workflow from
+`checked`: name the step to change and give a folder.
+
+```{r}
+folder <- tempfile("replies-")
+approved <- hr_flow(checked, send = hr_node(send, wait_for = "person"),
+                    name = "approved", save_dir = folder)
+try(approved$run("Where is order 118?", list(client = cl, trace = hr_trace())))
+```
+
+The run has ended, and no process waits. The question is in the folder. Read it
+today or next week, then answer:
+
+```{r}
+waiting <- hr_flow_waiting(folder)
+waiting[, c("flow", "step")]
+reply <- waiting$input[[1]]
+reply$text
+reply$text <- "Dear Ada, order 118 ships on Monday."
+hr_flow_answer(folder, "send", value = reply)
+```
+
+`value` replaces what the step would have been given. Leave it out to approve the
+reply as it is. `approve = FALSE` ends the run. An answer holds only for what you
+were shown: for another draft, the workflow asks again. Whoever can write to the
+folder can answer, so keep it from agents.
+
+## Go on after a stop {#going-on}
+
+With `save_dir`, the workflow saves what each step returned. Run it again on the
+same item, and it takes up the work where it stopped. Here the approved reply meets
+a mail server that is down, and then one that works:
+
+```{r}
+try(approved$run("Where is order 118?", list(client = cl, trace = hr_trace(), online = FALSE)))
+trace <- hr_trace()
+approved$run("Where is order 118?", list(client = cl, trace = trace))
+trace$calls
+```
+
+The last run made no request: the draft, the correction and your answer were saved.
+The same holds after a crash or an interrupt. In your own work use a fixed folder
+such as `"runs/replies"`, since `tempfile()` names a new one each time.
+
+- **A saved step runs again** when its code, its settings, its input or the
+  client's model changed. A change in a file or a web page that the step reads is not
+  noticed. Give such a step `hr_node(save = FALSE)`, and it runs each time.
+- **A finished item stays finished.** Running it once more returns the saved result
+  and sends no second message.
+- **`max_usd` covers all attempts at one item together.**
+- **The files hold what the steps returned.** Keep the folder as private as that.
+
+## Run steps at once {#at-once}
+
+Steps that do not need each other can run at the same time. `after = character(0)`
+starts a step from the item. A step that follows several gets a named list:
+
+```{r}
+lookup <- hr_flow(
+  order = hr_node(hr_step("order", function(input, ctx) "It left on Friday."),
+                  after = character(0)),
+  policy = hr_node(hr_step("policy", function(input, ctx) "Delivery takes 3 days."),
+                   after = character(0)),
+  answer = hr_node(hr_step("answer", function(input, ctx) paste(input$order, input$policy)),
+                   after = c("order", "policy")),
+  name = "lookup", max_usd = 0.10)
+lookup$run("Where is order 118?", list())
+```
+
+As written, the steps run one after another. Add `workers = 2` to `hr_flow()` to run
+`order` and `policy` together, each in an R process of its own. This needs the
+future and future.apply packages; without them the steps run in turn. Steps that run
+together each get an equal share of the money left, so one of them can run out while
+the workflow still has some.
+
+## Start from a ready-made shape {#ready-made}
+
+Four functions do the wiring for you. You give the steps:
+
+| Function | Shape |
+|---|---|
+| `hr_flow_revise()` | draft, check, revise until it is good enough |
+| `hr_flow_route()` | one step chooses which step does the work |
+| `hr_flow_split()` | parts of a job, then a merge |
+| `hr_flow_vote()` | several answers, the most frequent wins |
+
+The result is a workflow like the ones above: you can change its steps, save it and
+limit it. In `hr_flow_revise()`, `revise` gets only what `check` returned, so have
+`check` pass the draft on, as ours does. In a vote, give the voters different jobs or
+models: one model asked the same thing may repeat its own mistake. Here three agents
+vote:
+
+```{r}
+voters <- hr_mock_client(function(messages, params) {
+  if (grepl("lawyer", messages[[1]]$content)) "No" else "Yes"
+})
+vote <- hr_flow_vote(list(engineer = ag_step("engineer", "Answer as an engineer."),
+                          tester = ag_step("tester", "Answer as a tester."),
+                          lawyer = ag_step("lawyer", "Answer as a lawyer.")),
+                     name = "vote", max_usd = 1)
+vote$run("Can we ship it?", list(client = voters, trace = hr_trace()))
+```
+
+## Use agents as steps {#agents}
+
+`ag_step()` makes a step from a name and a job in words. It sends the request, so
+you write no `ask()`. The agent gets what the steps it follows returned, as text
+marked as data. It sees nothing else of the workflow, except that a coding agent also
+has its task. An agent that must know more needs a step that hands it over. In this
+workflow `both` puts the sentence and the review together, so that `rewrite` sees the
+two:
+
+```{r}
+team_cl <- hr_mock_client(function(messages, params) {
+  job <- messages[[1]]$content
+  if (grepl("Review", job)) {
+    return(if (grepl("2024", messages[[2]]$content)) "APPROVED" else "Name the year.")
+  }
+  if (grepl("Correct", job)) "Revenue rose to 45.2 million in 2024." else "Revenue rose."
+})
+reviewed <- hr_flow(
+  writer = ag_step("writer", "Write one sentence about revenue."),
+  reviewer = ag_step("reviewer", "Review the sentence. Say only APPROVED, or what is wrong."),
+  both = hr_step("both", function(input, ctx) {
+    latest <- ctx$results[["rewrite"]]
+    if (is.null(latest)) latest <- ctx$results[["writer"]]
+    list(sentence = latest$text, review = input$text)
+  }),
+  rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
+                    back_to = "reviewer", max_times = 2,
+                    when = function(x) x$review != "APPROVED"),
+  final = hr_step("final", function(input, ctx) input$sentence),
+  name = "write-and-review", max_usd = 1)
+reviewed$run("Revenue for the annual report", list(client = team_cl, trace = hr_trace()))
+```
+
+`ctx$results` holds the latest output of the steps before this one and of those in
+its loop. There are three kinds of agent:
+
+| You give `ag_step()` | The agent |
+|---|---|
+| a name and a job | answers once |
+| `tools`, read-only | looks things up, then answers |
+| `config`, an `hr_config()` | is a coding agent, with a sandbox of its own for an `ag_task()` |
+
+Each can have its own `model`, `client` and `max_usd`. A workflow with an agent needs
+`max_usd` too, which covers all of them, and each model needs a registered price
+(`hr_register_model()`).
+
+A coding agent starts from its task's commit and reads an earlier agent's patch.
+With `start = "patch"` it starts with that patch applied. `vignette("agent")`
+explains tasks, tests and sandboxes.
+
+### Agents that work together {#teams}
+
+In a workflow you decide what each agent is given. In a team, from `ag_team()`,
+agents send each other messages, in rounds. `shape` says who may write to whom:
+
+| Shape | Who sends to whom | Try it for |
+|---|---|---|
+| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
+| `"peers"` | everyone to everyone | reviewing, weighing options |
+| `"network"` | only along the `links` you give | a known order, such as design, build, test |
+
+```{r}
+lead_cl <- hr_mock_client(function(messages, params) {
+  if (grepl("Plan", messages[[1]]$content)) {
+    if (grepl("45.2", messages[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
+    return("TO: reader\nFind the revenue for 2024.")
+  }
+  "It was 45.2 million."
+})
+team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
+                reader = ag_step("reader", "Look things up."),
+                shape = "subagents", rounds = 3, max_usd = 1)
+got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
+  "What was the revenue in 2024?", list(client = lead_cl, trace = hr_trace()))
+got
+got$messages
+```
+
+A team is a step, so a workflow can hold one or several. `got$status` says why the
+team stopped, and `got$log` who worked when and what it cost. For coding agents in a
+team, see "How a team differs" in `vignette("swarms")`.
+
+## Let a model design it {#design}
+
+When you cannot name the steps in advance, a model can choose them. You give the
+task and the parts. It answers with a plan as data, and `ag_flow_design()` turns the
+plan into a workflow. Nothing in it runs until you run it.
+
+```{r}
+designer <- hr_mock_client(function(messages, params) {
+  job <- messages[[1]]$content
+  if (!grepl("You design a workflow", job)) {
+    return(if (grepl("APPROVED", job)) "APPROVED" else "45.2 million")
+  }
+  '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
+    {"name": "look", "part": "reader", "job": "Find the revenue for 2024."},
+    {"name": "answer", "part": "writer", "job": "Answer in one line.", "after": ["look"]}]}'
+})
+parts <- list(reader = ag_step("reader", "Look things up."),
+              writer = ag_step("writer", "Write clearly."))
+x <- ag_flow_design("What was the revenue in 2024?", parts, max_agents = 3, max_usd = 1,
+                    client = designer)
+x
+```
+
+### The parts and limits you give {#design-limits}
+
+A part is an agent or a step of your own. An agent is described to the model by its
+job. Describe any other step in `about`. The model may use a part more than once and
+add to an agent's job. It cannot change a part's tools, model or limits.
+
+| Argument | What it limits | Default |
+|---|---|---|
+| `max_usd` | the design request and the workflow together | none: you must give it |
+| `max_agents` | agents, with those in teams and those that check | 4 |
+| `max_steps` | steps | 10 |
+| `max_times` | how often a step may be done again | 3 |
+| `shapes` | the kinds of team it may make | no teams |
+| `max_rounds` | rounds of a team | 3 |
+
+For a branch or a loop the model can name only conditions that you know: `passed` and
+`approved`, their opposites, and functions you add in `conditions`.
+
+### Read it, edit it, then run it {#design-edit}
+
+Read the printed plan as you would a colleague's: does each job say all its agent
+needs, and is each step worth its cost? To change it, edit the list `x$design` and
+give it back. No model is asked this time. Here you have the answer checked:
+
+```{r}
+plan <- x$design
+plan$steps[[2]]$check_part <- "reader"
+plan$steps[[2]]$check_job <- "Say only APPROVED when the line gives a figure, or what is missing."
+plan$steps[[2]]$until <- "approved"
+plan$steps[[2]]$max_times <- 1
+edited <- ag_flow_design(x$task, parts, max_agents = 3, max_usd = 1, design = plan)
+edited
+edited$flow$run(edited$task, list(client = designer, trace = hr_trace()))
+```
+
+`save_to = "plan.json"` writes the plan to a file, and `design = "plan.json"` reads
+it back. To design and run in one call, without a look in between, set
+`approve = FALSE`.
+
+### What is refused {#design-refused}
+
+harnessr refuses a plan whole when it goes above a limit, names a part or a
+condition you did not give, has steps that wait for each other, or could end with no
+result. It does not cut the plan down. The task then goes to `fallback`, or without
+one to the first agent in `parts`, and the print says why:
+
+```{r}
+refused <- ag_flow_design(x$task, parts, max_agents = 1, max_usd = 1, client = designer)
+refused
+refused$used
+```
+
+`refused$flow` still runs, so look at `used` first. A plan that you give in
+`design` gets no fallback: it is an error of class `ag_bad_design`, for you to
+correct.
+
+## What goes wrong {#problems}
+
+The first column has the class of the error, where there is one. An error in the code
+of your own step comes through as R gives it, without the step's name.
+`hr_trace_events(trace)$detail` shows which steps had finished before it.
+
+| You see | The cause | What to do |
+|---|---|---|
+| `hr_bad_flow` when you build it | the wiring cannot run, such as a name that is not a step, or a limit is missing | correct what the message names |
+| `hr_flow_limit` | the loop reached `max_times` | read what the check wants; make the job clearer, raise `max_times` or use `at_limit = "go_on"` |
+| `hr_flow_no_result` | each last step was skipped | add a step for the other case |
+| `hr_flow_waits` | a step waits for a person | `hr_flow_waiting()`, then `hr_flow_answer()` |
+| `hr_flow_refused` | a person said no | change the draft, or answer again |
+| `hr_flow_busy` | another R process works on the same item in the same folder | wait for it |
+| `ag_step_failed` | an agent's request failed or did not fit its limit | fix the cause the message gives and run it again |
+| the money ran out | `max_usd` was reached | raise it and run again; with `save_dir`, finished steps are not paid for twice |
+| an old result comes back | the step is saved, and what it reads has changed | `save = FALSE` for that step |
+| a message is sent twice | R died after the step sent it and before the result was saved, or its input changed | have the step look for the message before it sends |
+| an agent ignores something | it was not given it | add the step that knows it to `after`, or join the two as `both` does |
+
+## Does it pay? {#measure}
+
+A workflow makes more requests than one call, so compare the two before you rely on
+it. No study of harnessr shows yet that several agents, or a designed workflow, do
+better than one. A workflow is an arm like any other: give both to `hr_benchmark()`
+with questions whose right answer you know and the same `max_usd`.
+
+```{r}
+one <- hr_flow(two, name = "one-draft", max_usd = 0.10)
+loop <- hr_flow(checked, name = "with-check")
+questions <- c(a = "Where is order 118?", b = "When does order 118 ship?")
+ref <- hr_reference(questions, labels = c("118", "118"), cluster = names(questions),
+                    split = "test")
+names_order <- hr_scorer(function(item, output, label) {
+  ok <- grepl(label, output, fixed = TRUE)
+  list(correct = ok, outcome = if (ok) "named" else "not named", failure_kind = NA)
+}, name = "names_order")
+bench <- hr_benchmark(list(one, loop), ref, runs = 5, client = cl, scorer = names_order)
+aggregate(cbind(correct, tokens_out) ~ arm, bench, mean)
+```
+
+The stand-in was written to fail first, so these numbers show only how to do it. For
+a fair test of your own:
+
+- **Leave out the person and the folder.** A step that waits ends each run, and with a
+  folder that already holds results a workflow looks cheaper than it is.
+- **Score with something the workflow does not see.** If `check` and the scorer look
+  for the same thing, as here, the loop can hardly lose.
+  An agent returns a list, so a scorer reads `output$text`.
+- **Add an arm that spends the extra money in a simpler way**, such as a second draft
+  or a better model.
+- **Try it without one step at a time.** `hr_flow(checked, revise = NULL, name = "no-loop")`
+  drops the loop. Leave out each step that does not raise the score.
+
+To compare designs, put `ag_flow_design_step()` in a chain: it designs a workflow for
+each item. `vignette("evaluate")` explains how many questions you need and how to
+read the report, and `vignette("experiments")` compares coding agents.
+
+```{r include = FALSE}
+unlink(folder, recursive = TRUE)
+hr_options(old)
+```
+
+## Next
+
+- `vignette("compose")`: settings, sweeps, skills and steps that run a program. They
+  work in a workflow as in a chain.
+- `vignette("swarms")`: several coding agents on one repository.
+- `vignette("automate")`: which decisions to leave to a rule or a model.
+- `?hr_flow` and `?hr_node`: every argument, loops within loops, and what is saved.
+- `?ag_step`, `?ag_team` and `?ag_flow_design`: agents, teams and designs in full.

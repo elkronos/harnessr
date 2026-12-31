@@ -528,12 +528,13 @@ The statuses:
 | `empty` | nothing to read |
 | `unreadable` | it could not be opened; `note` says why |
 
-It shows three things you would not otherwise see in a corpus run:
+It shows three things before the run. A corpus run shows them only as warnings
+or failed rows, or not at all:
 
 | what it shows | why it matters |
 |---|---|
-| files no extractor claims | they were dropped without appearing anywhere, so a folder of `.doc` files read as an empty corpus |
-| PDFs with no text layer | they extract to nothing, then answer `NOT_IN_DOCUMENT`, which looks the same as a document that does not say |
+| files no extractor claims | a corpus run skips them with a warning (`gr_sources_skipped`) and gives them no row; a folder of only `.doc` files is an error |
+| PDFs with no text layer | without OCR they hold too little text to read, so each gets a row with `status = "failed"` and no answer |
 | files in subfolders | they are listed with their `folder`, so a subfolder you forgot is visible; `recursive = FALSE` scans one level only |
 
 `folder` is a column, so `split(inv$files, inv$files$folder)` gives you the

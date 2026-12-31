@@ -162,7 +162,7 @@ x
 x$flow$run(x$task, list(client = cl, trace = hr_trace()))
 }
 \seealso{
-\code{\link[=ag_team]{ag_team()}}, \code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{vignette("compose")}
+\code{\link[=ag_team]{ag_team()}}, \code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{vignette("workflows")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

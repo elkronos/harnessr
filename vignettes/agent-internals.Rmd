@@ -267,11 +267,16 @@ for the same old output at each step and in the end no longer fit.
 knitr::include_graphics("../man/figures/agent-context.svg")
 ```
 
-Nothing is cut until the conversation passes the trigger. Then the oldest tool
-results become stubs until it is back at the keep share. Cutting well below the
-trigger means the next cut is many steps away. That matters for cost: a
-provider's prompt cache reuses the unchanged start of a request, and every cut
-changes it.
+Nothing is cut until the conversation passes the trigger, about 168,000 tokens at
+the defaults for a model with a large window. A run whose prompt grows by less
+than about 7,000 tokens a step reaches `budget.max_tokens` before that, so raise
+that cap before you compare `context.` settings on long runs. A model with a
+smaller window has a lower trigger.
+
+Past the trigger, the oldest tool results become stubs until the conversation is
+back at the keep share. Cutting well below the trigger means the next cut is
+many steps away. That matters for cost: a provider's prompt cache reuses the
+unchanged start of a request, and every cut changes it.
 
 Our toy run is far too short for this, so here is the same function on a made-up
 conversation with a small budget:
@@ -352,8 +357,11 @@ settings_table(c(
 
 ## Stage 4: finish {#finish}
 
-Every run ends here, also one that a cap stopped or that failed. Each leaves the
-same folder.
+A run ends here also when a cap stopped it or it failed, and leaves the same
+folder, with two exceptions. A run that fails before its first step, such as one
+whose sandbox could not be made, does not reach this stage: its folder has no
+`patch.diff`, `trace.json` or `checkpoint.rds`. A run whose output carried a
+credential's value has no `report.html`, and its `patch.diff` is empty.
 
 ```{r agent-finish, echo = FALSE, purl = FALSE, eval = TRUE, out.width = "100%", fig.alt = alt("agent-finish")}
 knitr::include_graphics("../man/figures/agent-finish.svg")

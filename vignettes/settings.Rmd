@@ -15,7 +15,8 @@ This page lists every setting in harnessr: the core's first, then the
 document layer's, stage by stage, then the coding agent's run settings, and
 last the building blocks the document settings choose between. harnessr
 builds the tables from `gr_settings_table()`, `hr_config()` and the
-registries at knit time, so they match the installed code.
+registries at knit time, so they match the installed code. The short table in
+"Settings to try first" is written by hand.
 
 A core or document setting has a row with a description. A run setting of
 the coding agent is listed with its name, default and evidence label, and
@@ -40,19 +41,57 @@ table(settings$stage, settings$tier)[stages, ]
 Each row is one setting, and these columns describe it:
 
 - `where`: the function that takes the setting.
-- `default`: the value used when you give none. A string appears without
-  quotes, a set of choices shows its first choice, and anything else appears
-  as R code.
+- `default`: the value used when you give none. A default of `NULL` means the
+  function picks the value, and that is not always "off": for `max_total_usd` it
+  is a limit of 25 US dollars for the whole run, and `Inf` switches the limit
+  off. A string appears without quotes, a set of choices shows its first choice,
+  and anything else appears as R code.
 - `tier`: `basic` for the few settings most runs change, `advanced` for the
   rest.
-- `status`: where the default came from. `measured` means a measurement backs
-  it, `cited` means a published source gives it, and `untested` means no
-  measurement or published source backs it. A blank means nothing is declared, as
+- `status`: where the default came from. `measured` means someone measured how
+  the default does on labelled data, `cited` means a published source gives it,
+  and `untested` means no measurement or published source backs it. A blank means nothing is declared, as
   for switches, limits and most function arguments.
 
 `gr_settings_table()` also returns the `source` behind each status. For the
 full help, see `?gr_read_spec`, `?gr_segment_spec`, `?gr_ingest_spec` and
 `?hr_options`.
+
+## Settings to try first
+
+Most runs change a few settings, and `gr_settings_table()` marks those `basic`.
+The table below lists the basic settings to try first, with their defaults and
+when to change each:
+
+| stage | setting (default) | change it when |
+|---|---|---|
+| ingest | `clean` (`"standard"`) | the text carries captions, a reference list or running heads you do not want read (`"academic"`, `"scan"`), or a cleaner removed something you need |
+| ingest | `ocr` (`"auto"`) | scanned pages that carry a printed header or stamp of 40 or more characters come back holding only that text (`"always"`), or pages of figures in a born-digital file are read by OCR for nothing (`"never"`) |
+| ingest | `min_chars` (20) | short documents are refused that should be read, or near-empty extractions get through |
+| segment | `method` (`"paragraph"`) | the document has headings to cut at (`"structural"`), pages that stand alone (`"page"`), or no paragraph breaks (`"sentence"`) |
+| segment | `max_tokens` (1200) | a reader that sends every chunk makes too many requests (raise it), or one that picks a few sends too much text around the answer (lower it) |
+| segment | `overlap_tokens` (0) | answers fall across the cut between two chunks |
+| read | `reader` (`"map_reduce"`) | the question is one fact in a long document (`"retrieve"`), or needs exact quotations (`"skim"`); see "Choosing a recipe" in `vignette("harnessr")` |
+| read | `model` (the client's) | a cheaper model answers as well on your documents, or a stronger one is needed |
+| read | `top_k` (6) | the chunk with the answer is not among those sent (raise it), or the prompt carries many unrelated chunks (lower it) |
+| read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
+| read | `verify` (`FALSE`) | you will act on quotations without reading the source |
+| read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of `gr_read_many()` | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
+| screen | `screen_tokens` of `gr_screen()` (all that fits) | the deciding sentence lies past the cap |
+| screen | `recall_target` and `conf` (0.95 each), `n` and `of` of `gr_reference()` | your protocol promises a different recall, or the sample is too small to show it |
+| extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
+| extract | `require_quote` (`FALSE`) | the protocol says no quote, no datum |
+| synthesise | `coherence` (`FALSE`) | the sections read as separate pieces, with terms that drift and studies introduced twice |
+| synthesise | `cite_style` (`"auto"`) | the review needs numbered citations or plain markers |
+| evaluate | `runs` (5) of `hr_benchmark()` | the report's notes ask for 10 |
+| evaluate | `governor` of `hr_benchmark()` (the options' limits) | always, for a benchmark: size it for arms x items x runs x requests per run |
+| options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
+| options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
+
+Most of these defaults are provisional: a measurement study now under way will
+inform them, and any change will be announced in NEWS. See "Where defaults come
+from" below. The spending limits are the exception: they are safety rules and
+stay on.
 
 ## Where defaults come from {#where-defaults-come-from}
 
@@ -60,9 +99,10 @@ Every default on this page is the value the installed code uses. Two sets
 of labels say how firm each one is.
 
 The `status` column of the core and document tables has three values:
-`measured` (a comparison of the options backs the default), `cited` (a
-published source or a design rule gives it) and `untested` (a starting
-value nobody has compared with the alternatives yet).
+`measured` (the default was measured on labelled data; the `source` column of
+`gr_settings_table()` says what was measured and whether the value was tuned),
+`cited` (a published source or a design rule gives it) and `untested` (a
+starting value nobody has compared with the alternatives yet).
 
 The run settings of the coding agent print with one of four evidence
 labels:

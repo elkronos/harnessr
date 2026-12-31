@@ -693,7 +693,9 @@ judge's model in `judge_model` (the configuration's by default).
 `hr_benchmark()` marks each run whose requests went to that same model in
 `self_judged`. It refuses no run, and the report says so. Here the grade judge
 runs on `mock-model`, the model the arm reads with. Its validation record is
-simulated, as in `vignette("judges")`:
+simulated, as in `vignette("judges")`. The benchmark's governor does not reach
+the judge, so give the judge its own: two orders for each of 320 runs are 640
+requests, more than the default limit of 400.
 
 ```{r}
 cfg_grade <- hr_judge_config("mock-model", "Does the response give the reference's answer?",
@@ -709,7 +711,8 @@ grader <- hr_mock_client(function(messages, params) {
   sprintf('{"verdict": "%s", "reason": "Compared."}', if (ok) "pass" else "fail")
 })
 judged <- hr_benchmark(readers[3], qa, runs = 10, client = reader,
-                       scorer = hr_scorer_judge(cfg_grade, v_grade, grader),
+                       scorer = hr_scorer_judge(cfg_grade, v_grade, grader,
+                         governor = hr_governor(max_calls = 2 * 32 * 10, max_cost_usd = 1)),
                        governor = hr_governor(max_calls = 32 * 10, max_cost_usd = 1))
 table(judged$self_judged, useNA = "ifany")
 cat(hr_report(judged, B = 200)$notes, sep = "\n")

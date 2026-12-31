@@ -169,9 +169,9 @@ counts as the largest the folder was ever given. A run that returns no
 
 \strong{Workers.} With \code{workers} above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
-is sent only when all of it fits the budget at \code{run_usd} each; otherwise
-the runs go one at a time. Without \code{run_usd}, a budgeted experiment runs
-one at a time. A run that goes alone goes to a worker too. On a laptop use
+holds as many runs, up to \code{workers}, as fit the budget at \code{run_usd} each.
+When not even one fits, the experiment stops. Without \code{run_usd}, a budgeted
+experiment runs one at a time. A run that goes alone goes to a worker too. On a laptop use
 2; more than 4 is refused.
 
 The workers are new R sessions (a socket cluster), not forks of this

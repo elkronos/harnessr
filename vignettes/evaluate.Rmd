@@ -1029,8 +1029,11 @@ forger:
   that score it. They do not stop a draft from forging the result.
 
 The fix is to run the draft where it cannot reach the report: a separate
-process or machine that writes the result where the draft cannot. harnessr
-does not isolate processes, so that part is yours to build.
+process or machine that writes the result where the draft cannot. A command step
+does not isolate the program it runs, so that part is yours to build. The
+sandboxes in `vignette("agent-safety")` are for coding-agent runs. The container
+sandbox keeps a run away from your machine, and none of them separates a test
+from the code it loads.
 
 ## Baselines without a model
 

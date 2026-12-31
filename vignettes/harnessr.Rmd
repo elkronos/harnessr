@@ -76,9 +76,10 @@ remotes::install_github("elkronos/harnessr", build_vignettes = TRUE)
 ```
 
 The package and its repository were called readgpt up to version 0.6.0.
-Caches and recordings made under that name still answer. The v1 functions and
-the `readgpt.*` options are removed; `NEWS.md` lists each one with its
-replacement.
+Caches and recordings that readgpt 0.6.0 made still answer. harnessr does not
+read a cache from 0.5.1 or earlier, so it sends those calls again ("What still
+loads" in `vignette("migrate")`). The v1 functions and the `readgpt.*` options
+are removed; `NEWS.md` lists each one with its replacement.
 
 `build_vignettes = TRUE` also installs these guides, so `vignette()` can open
 them. Building them needs `knitr`, `rmarkdown` and Pandoc. Pandoc comes with
@@ -126,7 +127,10 @@ hr_api_key()
 ```
 
 You can give the key in three places. An argument to `hr_client()` wins over
-the `harnessr.api_key` option, which wins over `OPENAI_API_KEY`:
+the `harnessr.api_key` option, which wins over `OPENAI_API_KEY`. A client with
+`api = "messages"` reads `ANTHROPIC_API_KEY` instead of `OPENAI_API_KEY`. Both
+kinds of client read the option, so if you use both providers, keep each key in
+its own variable:
 
 ```{r eval = FALSE}
 Sys.setenv(OPENAI_API_KEY = "sk-...")    # for the session
@@ -343,7 +347,8 @@ goes wrong.
 ### More of the core
 
 The core also composes calls into steps and chains that run as one unit
-(`vignette("compose")`), and measures configurations against labelled answers,
+(`vignette("compose")`), builds workflows with loops and a person's approval
+(`vignette("workflows")`), and measures configurations against labelled answers,
 with intervals (`vignette("evaluate")` and `vignette("compare")`).
 
 ## The document layer
@@ -625,47 +630,10 @@ table(factor(settings$stage, unique(settings$stage)))
 | conversation | 25 | the arguments of `hr_conversation()`, `hr_say()` and `hr_add_turn()` | `vignette("context")` |
 | options | 47 | `hr_options()`, for the whole session | `vignette("core")`, `vignette("models")`, `vignette("context")`, `vignette("effort")`, `vignette("runs")` |
 
-Most runs change a few of them, and `gr_settings_table()` marks those `basic`.
-The table below lists the basic settings to try first, with their defaults and
-when to change each:
-
-| stage | setting (default) | change it when |
-|---|---|---|
-| ingest | `clean` (`"standard"`) | the text carries captions, a reference list or running heads you do not want read (`"academic"`, `"scan"`), or a cleaner removed something you need |
-| ingest | `ocr` (`"auto"`) | scanned pages that carry a printed header or stamp of 40 or more characters come back holding only that text (`"always"`), or pages of figures in a born-digital file are read by OCR for nothing (`"never"`) |
-| ingest | `min_chars` (20) | short documents are refused that should be read, or near-empty extractions get through |
-| segment | `method` (`"paragraph"`) | the document has headings to cut at (`"structural"`), pages that stand alone (`"page"`), or no paragraph breaks (`"sentence"`) |
-| segment | `max_tokens` (1200) | a reader that sends every chunk makes too many requests (raise it), or one that picks a few sends too much text around the answer (lower it) |
-| segment | `overlap_tokens` (0) | answers fall across the cut between two chunks |
-| read | `reader` (`"map_reduce"`) | the question is one fact in a long document (`"retrieve"`), or needs exact quotations (`"skim"`); see "Choosing a recipe" above |
-| read | `model` (the client's) | a cheaper model answers as well on your documents, or a stronger one is needed |
-| read | `top_k` (6) | the chunk with the answer is not among those sent (raise it), or the prompt carries many unrelated chunks (lower it) |
-| read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
-| read | `verify` (`FALSE`) | you will act on quotations without reading the source |
-| read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of `gr_read_many()` | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
-| screen | `screen_tokens` of `gr_screen()` (all that fits) | the deciding sentence lies past the cap |
-| screen | `recall_target` and `conf` (0.95 each), `n` and `of` of `gr_reference()` | your protocol promises a different recall, or the sample is too small to show it |
-| extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
-| extract | `require_quote` (`FALSE`) | the protocol says no quote, no datum |
-| synthesise | `coherence` (`FALSE`) | the sections read as separate pieces, with terms that drift and studies introduced twice |
-| synthesise | `cite_style` (`"auto"`) | the review needs numbered citations or plain markers |
-| evaluate | `runs` (5) of `hr_benchmark()` | the report's notes ask for 10 |
-| evaluate | `governor` of `hr_benchmark()` (the options' limits) | always, for a benchmark: size it for arms x items x runs x requests per run |
-| options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
-| options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
-
-Most of these defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See "Where defaults come
-from" in `vignette("settings")`. The spending limits are the exception: they
-are safety rules and stay on.
-
-`vignette("settings")` lists all 290 with their defaults and where each
-default came from, and `gr_settings_table()` returns them in R. The settings
-page links each setting that has a walkthrough to it; the walkthroughs are in
-ten guides, most of them near the end. Each walkthrough says what the setting
-trades off, the signs that point to changing it and how to test a change. To
-compare the values of a setting, `hr_sweep()` builds one arm per value, as
-`vignette("compare")` shows.
+`vignette("settings")` lists all 290 with their defaults, and "Settings to try
+first" there says which to change first and when. `gr_settings_table()` returns
+them in R. To compare the values of a setting, `hr_sweep()` builds one arm per
+value, as `vignette("compare")` shows.
 
 ## More than one document
 
@@ -811,6 +779,8 @@ Pick the row that matches what you want to do:
 | ask a question of one document | this guide (Get started) | `vignette("readers")` |
 | review a folder of documents | `vignette("review")` | `vignette("ingest")` |
 | run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
+| have several agents work at once | `vignette("swarms")` | `vignette("agent")`, `vignette("experiments")` |
+| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
@@ -827,10 +797,16 @@ one shows. `browseVignettes("harnessr")` lists all the guides, and
 
 **API key**: a password identifying your account to a provider.
 
+**Arm**: one configuration in a comparison.
+
 **Cap**: a limit on money, steps, time, calls or tokens that ends a run when
 it is reached.
 
+**Chain**: steps that run in order as one arm. `hr_chain()` makes one.
+
 **Chunk**: a piece of a document small enough to send to the model.
+
+**Configuration**: the settings of one coding-agent run, from `hr_config()`.
 
 **Context window**: the most text a model accepts in one request.
 
@@ -841,6 +817,8 @@ chunks similar to a question.
 call, a policy decision or a refused request. `hr_trace_events()` lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
+
+**Flow**, or workflow: steps with branches and loops. `hr_flow()` makes one.
 
 **Governor**: the object that holds a run's limits and checks each request
 against them before it is sent. `hr_governor()` makes one.
@@ -858,6 +836,9 @@ says which.
 **Patch**: the change a coding-agent run returns, as a diff against the commit
 it started from.
 
+**Planner**: a model that decides whether to divide a task among the agents of a
+swarm, and how.
+
 **Prompt**: the text sent to a model in one request.
 
 **Provider**: the company or program that runs the model.
@@ -873,8 +854,18 @@ it started from.
 
 **Segmenter**: a method of cutting text into chunks.
 
+**Step**: one part of a run, such as a model call or a check.
+
+**Swarm**: several coding agents at once, each on work of its own, under one
+budget. They do not talk to each other.
+
+**Team**: agents that send each other messages, in rounds.
+
 **Terminal state**: how a coding-agent run ended, one of eight, such as
 `"passed"` or `"budget"`.
+
+**Test gate**: the tests a coding-agent run must pass before it ends as
+`"passed"`.
 
 **Token**: the unit models read and providers charge by, roughly four characters
 of English.
