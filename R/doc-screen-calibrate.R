@@ -1529,8 +1529,12 @@ print_calibration_recall <- function(x) {
   pct <- function(v) if (is.na(v)) "--" else sprintf("%.1f%%", 100 * v)
   r <- x[["recall", exact = TRUE]]
   if (is.list(r) && !is.na(r$estimate)) {
-    cat(sprintf("  recall %s  [%s, %s]; %.0f%% one-sided lower bound %s\n",
-                pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound)))
+    if (identical(r$method, "census")) {
+      cat(sprintf("  recall %s  (exact: every screened record was judged)\n", pct(r$estimate)))
+    } else {
+      cat(sprintf("  recall %s  [%s, %s]; %.0f%% one-sided lower bound %s\n",
+                  pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound)))
+    }
   }
   l <- x[["lost", exact = TRUE]]
   if (is.list(l) && !is.na(l$bound)) {
@@ -1552,8 +1556,12 @@ print_calibration_recall <- function(x) {
     cat(sprintf("  worst case, %s (%d conflict(s), %d changed):\n", w$rule,
                 as.integer(w$conflicts), as.integer(w$changed)))
     if (is.list(wr) && !is.na(wr$estimate)) {
-      cat(sprintf("    recall %s  [%s, %s]; one-sided lower bound %s\n", pct(wr$estimate),
-                  pct(wr$lower), pct(wr$upper), pct(wr$bound)))
+      if (identical(wr$method, "census")) {
+        cat(sprintf("    recall %s  (exact: every screened record was judged)\n", pct(wr$estimate)))
+      } else {
+        cat(sprintf("    recall %s  [%s, %s]; one-sided lower bound %s\n", pct(wr$estimate),
+                    pct(wr$lower), pct(wr$upper), pct(wr$bound)))
+      }
     }
     if (is.list(wl) && !is.na(wl$bound)) {
       cat(sprintf("    eligible records excluded: about %.0f; upper bound %.0f\n",

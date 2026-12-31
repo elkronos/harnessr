@@ -561,6 +561,10 @@
   `gr_calibrate()` no longer reports a sheet saved to a file and read back as
   "consensus by hand" when the reviewers agreed.
 * `gr_resolve()` matches a document id such as 100000 that R prints as 1e+05.
+* `print()` of `gr_calibrate()` says that recall is exact when every screened
+  record was judged, instead of an interval with equal ends.
+* `gr_read_many()`, `gr_screen()` and `gr_extract()` say how many readable files
+  in subfolders they leave out when `recursive` is `FALSE`.
 
 ## Requests, replies and cost
 
@@ -1213,6 +1217,8 @@
   where to set the limit.
 * A `max_tokens` below the overlap of the recipe is what the warning names, not
   an `overlap_tokens` you did not set.
+* The `gr_duplicate_recipe` warning of `gr_compare()` gives the reason that was
+  checked: identical read settings.
 
 ## Coding agent
 

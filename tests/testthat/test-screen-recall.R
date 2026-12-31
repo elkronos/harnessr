@@ -387,3 +387,13 @@ test_that("a screening table and a reference with 64-bit integer columns are rea
   }
   expect_equal(panel(as_int64), panel(as.integer))
 })
+
+test_that("a full count is printed as one, and a sample with its interval", {
+  scr <- all_frame_run(kept = 24)
+  ref <- judge_all_frame(scr, gr_reference(scr, n = Inf, of = "all", seed = 1, blind = FALSE))
+  out <- capture.output(print(gr_calibrate(scr, ref)))
+  line <- grep("^  recall [0-9]", out, value = TRUE)
+  expect_identical(line, "  recall 96.0%  (exact: every screened record was judged)")
+  part <- capture.output(print(suppressWarnings(gr_calibrate(scr, ref[-500, ]))))
+  expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
+})

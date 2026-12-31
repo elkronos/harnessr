@@ -766,3 +766,18 @@ test_that("a duplicate that made no request has no price columns of the first co
   expect_identical(is.na(s$certain), c(FALSE, TRUE))
   expect_identical(s$cost_usd[2], 0)
 })
+
+test_that("readable files left out of a folder's subfolders are counted in a message", {
+  local_registries()
+  d <- local_corpus()
+  look <- function(...) harnessr:::corpus_sources(d, ...)
+  old <- hr_options(verbose = TRUE)
+  on.exit(hr_options(old))
+  no_warn <- function(x) suppressWarnings(x, classes = "gr_sources_skipped")
+  expect_no_message(no_warn(look()))
+  dir.create(file.path(d, "sub"))
+  writeLines("Revenue was 9.9 million dollars.", file.path(d, "sub", "deep.txt"))
+  expect_message(no_warn(look()), "1 readable file(s) in subdirectories", fixed = TRUE)
+  expect_no_message(no_warn(look(recursive = TRUE)))
+  expect_no_message(look(quiet = TRUE))
+})
