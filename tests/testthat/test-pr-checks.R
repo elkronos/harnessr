@@ -567,7 +567,16 @@ test_that("nothing is pushed without a run on the newest R", {
 
 test_that("the quick checks find what failed only after a long run before", {
   bp <- before_push()
-  root <- normalizePath(test_path("..", ".."), winslash = "/")
+  # A folder of its own: this file is run several times at once, and a file with one
+  # name in the package was taken away by another run.
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "tests", "testthat"), recursive = TRUE)
+  dir.create(file.path(root, "R"))
+  # What the scan reads to know which packages GitHub leaves out.
+  for (f in c("DESCRIPTION", ".github/actions/check-r-package/action.yaml")) {
+    dir.create(dirname(file.path(root, f)), showWarnings = FALSE, recursive = TRUE)
+    file.copy(test_path("..", "..", f), file.path(root, f))
+  }
   found <- function(...) {
     f <- file.path(root, "tests", "testthat", "zz-quick-check.R")
     withr::defer(unlink(f, expand = FALSE))
