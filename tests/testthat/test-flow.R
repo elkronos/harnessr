@@ -331,6 +331,15 @@ test_that("an error of a step's own code names the flow and the step, and stays 
   e <- failed(function(input, ctx) stop(errorCondition("no luck", class = "own", data = 3)))
   expect_s3_class(e, "own")
   expect_identical(e$data, 3)
+  # An empty message, and an error of a step's condition.
+  e <- failed(function(input, ctx) stop(""))
+  expect_identical(conditionMessage(e), "Flow 'mine', step 'second' failed with an empty message.")
+  expect_null(conditionCall(e))
+  one <- hr_step("one", function(input, ctx) input)
+  fl <- hr_flow(one, two = hr_node(one, when = function(x) stop("cond bad")), name = "mine")
+  e <- tryCatch(fl$run("x", list()), error = identity)
+  expect_identical(conditionMessage(e), "Flow 'mine', `when` of step 'two': cond bad")
+  expect_null(conditionCall(e))
   # The package's own errors say what they are about.
   e <- failed(function(input, ctx) hr_governor(max_calls = -1))
   expect_s3_class(e, "gr_error")

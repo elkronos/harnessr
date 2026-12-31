@@ -986,17 +986,20 @@ flow_do <- function(job, ctx) {
   # Said of the error a step's own code raised, whose call would else be the
   # one below. What stops a run (a limit, a wait for a person) names itself.
   withCallingHandlers(job$fn(job$x, ctx), error = function(e) {
-    if (!inherits(e, "gr_error") && is_nonblank(e[["message"]])) stop(flow_step_error(e, job))
+    where <- sprintf("Flow '%s', step '%s'", job$flow %||% "?", job$name)
+    if (!inherits(e, "gr_error")) stop(flow_step_error(e, where))
   })
 }
 
-#' The error `e` of a step with the flow and the step in its message, and the
-#' classes and fields it had. The call that ran the step says nothing to a
+#' The error `e` of a person's code in a flow, with `where` in its message, and
+#' the classes and fields it had. The call that ran the code says nothing to a
 #' person, so an error that names it is given none.
 #' @noRd
-flow_step_error <- function(e, job) {
-  e[["message"]] <- sprintf("Flow '%s', step '%s': %s", job$flow %||% "?", job$name, e[["message"]])
-  ours <- list(quote(job$fn(job$x, ctx)), quote(fn(input, skill_ctx(if (is.list(ctx)) ctx else list(), skill))))
+flow_step_error <- function(e, where) {
+  said <- as_chr1(e[["message"]], "")
+  e[["message"]] <- if (nzchar(said)) paste0(where, ": ", said) else paste(where, "failed with an empty message.")
+  ours <- list(quote(job$fn(job$x, ctx)), quote(fn(input, skill_ctx(if (is.list(ctx)) ctx else list(), skill))),
+               quote(when(x)))
   if (any(vapply(ours, identical, NA, e[["call"]]))) e["call"] <- list(NULL)
   e
 }
@@ -1052,7 +1055,9 @@ flow_worker <- function(base) {
 #' What a step's `when` says about its input, held to TRUE or FALSE.
 #' @noRd
 flow_when <- function(when, x, n, name) {
-  yes <- when(x)
+  yes <- withCallingHandlers(when(x), error = function(e) {
+    if (!inherits(e, "gr_error")) stop(flow_step_error(e, sprintf("Flow '%s', `when` of step '%s'", name, n)))
+  })
   if (!is.logical(yes) || length(yes) != 1L || is.na(yes)) {
     gr_abort(sprintf("Flow '%s': `when` of step '%s' must return TRUE or FALSE.", name, n),
              class = "hr_bad_flow")

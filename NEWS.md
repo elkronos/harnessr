@@ -934,10 +934,11 @@
 * `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
   error came only when a user of the module left the parameter out.
 * A request or a read refused by a limit names what set it: `max_usd` or
-  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, or a governor on the
-  trace. It always named `hr_options()`, which then changed nothing.
-* An error in the code of a step of `hr_flow()` names the flow and the step. It read
-  "Error in job$fn(job$x, ctx)".
+  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step,
+  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design()` or
+  `hr_probe_window()`, a cap of `hr_config()`, or a governor on the trace. It always named `hr_options()`, which then changed nothing.
+* An error in the code of a step of `hr_flow()`, or in its `when`, names the flow and
+  the step. It read "Error in job$fn(job$x, ctx)".
 * `print()` of a flow shows its wiring: each step in order, what it follows, its
   condition, its loop and the limits. For a chain it lists the steps.
 * `hr_trace_read()` no longer warns about "strings not representable in native
