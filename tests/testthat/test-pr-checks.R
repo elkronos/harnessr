@@ -502,7 +502,7 @@ test_that("a test GitHub leaves out is found, and the last push is what is compa
   writeLines("expect_true(TRUE)", f[3])
   expect_identical(withr::with_dir(root, bp$only_here(f)), f[1])
   sha <- strrep("a1", 20)
-  bp$git <- function(...) if ("--abbrev-ref" %in% c(...)) "topic" else if ("origin/topic" %in% c(...)) sha
+  bp$git <- function(...) if ("--abbrev-ref" %in% c(...)) "topic" else if ("refs/remotes/origin/topic" %in% c(...)) sha else stop("another question")
   expect_identical(bp$last_push("main"), sha)
   bp$git <- function(...) if ("--abbrev-ref" %in% c(...)) "topic" else character(0)
   expect_identical(bp$last_push("main"), "main")
