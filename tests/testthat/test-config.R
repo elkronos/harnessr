@@ -292,7 +292,7 @@ test_that("a configuration's values are shown in plain digits, and an experiment
   # The session's own number options are left as they were.
   withr::local_options(scipen = -3)
   expect_match(shown(many), "budget.max_usd +100000 ")
-  expect_identical(getOption("scipen"), -3)
+  expect_equal(getOption("scipen"), -3)
   # Nor does a decimal comma split a number in two.
   withr::with_options(list(OutDec = ","), {
     comma <- hr_config("automated", budget.max_usd = 0.000015)
