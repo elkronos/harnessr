@@ -496,11 +496,14 @@ test_that("a benchmark refuses an arm and a reference that only an earlier versi
     x
   }
   pairs <- list(version = list(package_version("1.0"), package_version("2.0")), deep = list(deep(1), deep(2)),
-                id = list(as_int64("1234567890123456789"), as_int64("1234567890123456788")))
+                id = list(as_int64("1234567890123456789"), as_int64("1234567890123456788")),
+                # The bits of the one read as the other: an earlier hash of it is the other's own.
+                missing = list(as_int64("0"), as_int64(NA)), filled = list(as_int64(NA), as_int64("0")),
+                bits = list(as_int64("1"), as_int64("4607182418800017408")))
   for (what in names(pairs)) {
     arm <- function(i, name = "a") hr_arm(name, work, params = list(v = pairs[[what]][[i]]))
     ref <- function(i) {
-      hr_reference(I(stats::setNames(lapply(1:12, function(k) list(q = paste("pair", k), v = pairs[[what]][[i]])),
+      hr_reference(I(stats::setNames(lapply(1:12, function(k) list(q = paste("pair", what, k), v = pairs[[what]][[i]])),
                                      paste0("q", 1:12))),
                    labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test")
     }
@@ -516,11 +519,13 @@ test_that("a benchmark refuses an arm and a reference that only an earlier versi
     report <- function(bench, reg) suppressWarnings(hr_report(bench, registration = reg, B = 200))
     # The two have a hash each, and an earlier version gave them one.
     expect_false(identical(arm(1)$hash, arm(2)$hash), info = what)
-    expect_true(any(harnessr:::hash_earlier(arm(1)$hash) %in% harnessr:::hash_earlier(arm(2)$hash)), info = what)
+    shared <- what %in% c("version", "deep", "id")
+    expect_identical(any(harnessr:::hash_earlier(arm(1)$hash) %in% harnessr:::hash_earlier(arm(2)$hash)), shared,
+                     info = what)
     regs <- list(register(1), register(2))
-    old_ref <- hashed_earlier(ref(1), form = if (what == "id") 2L else 1L)
+    old_ref <- if (shared) hashed_earlier(ref(1), form = if (what == "id") 2L else 1L)
     # The reference made now, and one an earlier version saved.
-    for (scored in list(ref(1), old_ref)) {
+    for (scored in c(list(ref(1)), if (shared) list(old_ref))) {
       frozen <- bench(scored)
       for (b in list(frozen, from_file(frozen))) {
         expect_s3_class(drift(b, arm(1), ref(1)), "hr_drift_check")
@@ -531,6 +536,39 @@ test_that("a benchmark refuses an arm and a reference that only an earlier versi
       }
     }
   }
+})
+
+test_that("an earlier hash of a value is never the hash another value has now", {
+  # A list whose class gives its elements in capitals.
+  registerS3method("[[", "hr_test_capitals", function(x, i) toupper(unclass(x)[[i]]), envir = globalenv())
+  capitals <- function(x) structure(list(x), class = "hr_test_capitals")
+  pairs <- list(list(as_int64("0"), as_int64(NA)), list(as_int64("1"), as_int64("4607182418800017408")),
+                # An id whose bits are those of a missing number.
+                list(as_int64(NA), as_int64("9218868437227407266")),
+                list(as_int64(c("0", "0")), as_int64(c(NA, "0"))), list(capitals("A"), capitals("a")))
+  run <- function(arm, task, seed, run_dir) list(score = 1, spent_usd = 0)
+  for (p in c(pairs, lapply(pairs, rev))) {
+    h <- vapply(p, function(v) hr_hash(list(v = v)), "")
+    expect_false(h[1] == h[2])
+    expect_false(harnessr:::hash_same(h[1], h[2]))
+    for (part in c("arm", "task")) {
+      dir <- tempfile("exp-")
+      go <- function(v) {
+        hr_experiment(list(m = list(k = if (part == "arm") v else 1)),
+                      list(t = list(id = "t", n = if (part == "task") v else 1)), run, dir, seeds = 1L)
+      }
+      go(p[[1]])
+      expect_identical(nrow(go(p[[1]])), 1L)
+      expect_error(go(p[[2]]), class = "hr_experiment_changed", info = part)
+      unlink(dir, recursive = TRUE, expand = FALSE)
+    }
+  }
+  # Beside a value that only an earlier version wrote as it did, a missing one is still known.
+  mixed <- list(ids = as_int64(c(NA, "5")), v = package_version("1.0"))
+  now <- hr_hash(mixed)
+  for (form in 1:2) expect_true(harnessr:::hash_same(now, hashed_earlier(hr_hash(mixed), form)))
+  now <- hr_hash(mixed["ids"])
+  expect_true(harnessr:::hash_same(now, hashed_earlier(hr_hash(mixed["ids"]), 2L)))
 })
 
 test_that("an arm read back in a new session is the one an earlier version ran", {

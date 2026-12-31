@@ -113,23 +113,32 @@ hr_hash <- function(x, exact = TRUE) {
 #' What hr_hash() keeps between calls. `form` is the serialisation in use: 0
 #' the present one, 1 the one before it, and 2 the one before it with an
 #' integer64 as R prints it when 'bit64' is not loaded. `moved` says that the
-#' value being hashed holds something an earlier form wrote otherwise. `was` has,
-#' by hash, the hashes of the same value in forms 1 and 2.
+#' value being hashed holds something an earlier form wrote otherwise. `other`
+#' says that an earlier form wrote a part as the present one writes another
+#' value, and `own` that it wrote something the present one never does. `was`
+#' has, by hash, the hashes of the same value in forms 1 and 2.
 #' @noRd
-.hash_state <- list2env(list(form = 0L, moved = FALSE, was = new.env(parent = emptyenv())),
+.hash_state <- list2env(list(form = 0L, moved = FALSE, other = FALSE, own = FALSE,
+                             was = new.env(parent = emptyenv())),
                         parent = emptyenv())
 
 #' Keep the hashes an earlier version gave the value whose hash is `h`, for
 #' hash_same(). `one()` makes the hash in the form in use. A hash within a
 #' value (a step's, in a chain) stands for its earlier one too.
+#'
+#' An earlier hash that is the present hash of another value is not kept: the
+#' raw bits of a missing integer64 read "0", so a 0 changed to NA would pass as
+#' the same value. What an earlier version saved of such a value is refused.
 #' @noRd
 hash_remember <- function(h, one) {
   if (!is.null(.hash_state$was[[h]])) return(invisible(NULL))
   on.exit(.hash_state$form <- 0L)
   was <- vapply(1:2, function(form) {
     .hash_state$form <- form
+    .hash_state$other <- .hash_state$own <- FALSE
     # The earlier form may stop on a class it could not take apart.
-    tryCatch(one(), error = function(e) h)
+    out <- tryCatch(one(), error = function(e) h)
+    if (.hash_state$other && !.hash_state$own) h else out
   }, "")
   if (any(was != h)) assign(h, was, envir = .hash_state$was)
   invisible(NULL)
@@ -206,13 +215,20 @@ hash_known <- function(h, used) {
 hash_parts <- function(x, prefix = "", depth = 0L, envid = env_identity, exact = TRUE,
                        mark = FALSE) {
   tag <- if (mark) hash_text else identity
-  if (depth > 32L) return(paste0(prefix, "=<depth>"))
+  if (depth > 32L) {
+    if (exact) .hash_state$own <- TRUE
+    return(paste0(prefix, "=<depth>"))
+  }
   if (is.null(x)) return(paste0(prefix, "=<null>"))
   if (exact) x <- hash_utc(x)
   if (is.list(x)) {
     if (exact && !.hash_state$form) return(hash_walk(x, prefix, envid, mark))
     # What fn_fingerprint() gave this function in an earlier version.
-    if (exact) x <- attr(x, "hash_was", exact = TRUE) %||% x
+    if (exact && !is.null(attr(x, "hash_was", exact = TRUE))) {
+      x <- attr(x, "hash_was", exact = TRUE)
+      .hash_state$own <- TRUE
+    }
+    if (exact && hash_other_elements(x, unclass(x))) .hash_state$other <- TRUE
     # The attribute, not dim(): that gives a data frame's size, which its
     # class and columns say already.
     shape <- if (exact && !is.null(attr(x, "dim", exact = TRUE))) hash_shape(x, tag) else ""
@@ -361,7 +377,14 @@ hash_as_text <- function(x, exact = TRUE) {
   form <- .hash_state$form
   if (inherits(x, "integer64")) {
     .hash_state$moved <- TRUE
-    return(if (form == 2L) as.character(unclass(x)) else split_id_text(x))
+    now <- split_id_text(x)
+    if (form != 2L) return(now)
+    raw <- as.character(unclass(x))
+    # The bits of some ids are those of a whole number or of NA, the text of another id.
+    id <- is.na(raw) | grepl("^-?[0-9]+$", raw)
+    if (!all(id)) .hash_state$own <- TRUE
+    if (!identical(raw[id], now[id])) .hash_state$other <- TRUE
+    return(raw)
   }
   if (exact && is.character(x) && length(x) == 1L && length(.hash_state$was) && nchar(x, "bytes") %in% 64L) {
     was <- .hash_state$was[[x]]
