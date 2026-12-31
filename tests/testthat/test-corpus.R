@@ -772,7 +772,7 @@ test_that("readable files left out of a folder's subfolders are counted in a mes
   d <- local_corpus()
   look <- function(...) harnessr:::corpus_sources(d, ...)
   old <- hr_options(verbose = TRUE)
-  on.exit(hr_options(old))
+  on.exit(hr_options(old), add = TRUE)
   no_warn <- function(x) suppressWarnings(x, classes = "gr_sources_skipped")
   expect_no_message(no_warn(look()))
   dir.create(file.path(d, "sub"))
