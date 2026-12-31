@@ -168,6 +168,8 @@ flow_env_parts <- function(env) {
 #' lets another process in.
 #' @noRd
 flow_saved <- function(save_dir, name, item, base) {
+  known <- attr(save_dir, "hr_hash_was", exact = TRUE)
+  for (h in names(known)) hash_recall(h, known[[h]])
   trace <- base[["trace"]]
   draw <- base[["draw_index"]] %||% trace[["draw_index"]] %||% 0L
   key <- hr_hash(list("flow-save-1", name, flow_print(item), as.integer(draw)))
@@ -182,7 +184,7 @@ flow_saved <- function(save_dir, name, item, base) {
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
   arm <- ""
   if (!is.null(base[["arm"]])) {
-    key <- hr_hash(list(base[["arm"]], base[["params"]]))
+    key <- flow_arm_key(base[["arm"]], base[["params"]])
     arm <- substr(hash_known(key, function(h) length(flow_ledgers(dir, substr(h, 1L, 8L))) > 0L), 1L, 8L)
   }
   # What a benchmark tells every step and no step's key holds.

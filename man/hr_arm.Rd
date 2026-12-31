@@ -16,7 +16,10 @@ payload from \code{\link[=hr_reference]{hr_reference()}}.}
 
 \item{params}{A named list of the settings that make this arm what it is,
 each name given once.
-They are recorded with the benchmark and reach \code{run} as \code{ctx$params}.}
+They are recorded with the benchmark and reach \code{run} as \code{ctx$params}. A
+64-bit integer in it (class \code{integer64}) becomes an ordinary number, or
+text when a number could not hold every digit. In a setting that is a JSON
+schema such a long one keeps its class, so the model is sent a number.}
 
 \item{derived_from}{The name of the arm this one is built from (for an arm
 that reuses another's draws offline), or \code{NULL}.}

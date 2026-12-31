@@ -287,3 +287,29 @@ as_int64 <- function(x) {
   structure(readBin(unlist(lapply(text, one)), "double", n = length(x), endian = "little"),
             class = "integer64")
 }
+
+# A value as a version of the package that wrote its hash otherwise made it. Form
+# 2 is that of an integer64 without 'bit64' (see .hash_state). Such a version
+# kept an integer64 as it was given, where this one makes it a number or text.
+hashed_earlier <- function(expr, form = 1L) {
+  local_mocked_bindings(plain_values = function(v, ...) v, .package = "harnessr")
+  st <- harnessr:::.hash_state
+  st$form <- form
+  on.exit(st$form <- 0L, add = TRUE)
+  force(expr)
+}
+
+# As in a new session: what this one has worked out of earlier hashes is gone.
+forget_hashes <- function() {
+  was <- harnessr:::.hash_state$was
+  rm(list = ls(was, all.names = TRUE), envir = was)
+}
+
+# The object as a file gives it back, in a new session.
+from_file <- function(x) {
+  f <- tempfile(fileext = ".rds")
+  on.exit(unlink(f, expand = FALSE), add = TRUE)
+  saveRDS(x, f)
+  forget_hashes()
+  readRDS(f)
+}

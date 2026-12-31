@@ -508,9 +508,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     gr_abort("`k` must be whole numbers, at least 1.", class = "gr_bad_setting")
   }
   if (confirmatory || !is.null(registration)) check_no_dev(bench)
-  if (!is.null(registration) &&
-      !bench_has_hash(bench, registration$reference_hash) &&
-      !any(registration$reference_hash %in% attr(bench, "reference_int64_hash", exact = TRUE))) {
+  if (!is.null(registration) && !bench_has_hash(bench, registration$reference_hash)) {
     gr_abort(paste0("The benchmark did not score the reference the contrasts were registered ",
                     "against (its reference hash differs or is missing), so the ",
                     "registration does not apply to it."), class = "hr_registration_mismatch")

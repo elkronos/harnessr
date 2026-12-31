@@ -345,11 +345,11 @@
 * Functions that take data read 64-bit integers (class `integer64`) as their
   values whether or not 'bit64' is loaded, and so are the results of a runner,
   a scorer, an arm or a function of yours. A `sens_min` of 1 in
-  `hr_judge_admit()` was read as almost 0. Most benchmarks and experiments
-  saved with such integers are still accepted. Not yet recognised as the same
-  are contrasts registered on a reference with them, flows with them in a
-  step's settings, and an experiment whose arms are plain lists with them:
-  finish that work with the version that began it.
+  `hr_judge_admit()` was read as almost 0. References, contrasts, benchmarks,
+  experiments, judge validations and saved flows made with such integers are
+  still accepted, also an arm or a reference saved with `saveRDS()` against a
+  new benchmark or experiment. Not yet recognised is an arm that `hr_sweep()`
+  made from a chain or a flow with them in a step's settings.
 * `hr_hash()` gives a 64-bit integer one hash whether or not 'bit64' is
   loaded. References, experiments, proposals, gates, sign-offs, judge
   validations and flows saved by an earlier version are still accepted where
@@ -693,8 +693,9 @@
   `I()`, or a matrix or data frame, whose rows are added. One bare value replaces.
 * A matrix of `integer64` in those fields is sent row by row, not as one flat
   array, and long `integer64` values keep every digit in Messages requests too.
-* A long `integer64` value in a JSON schema, given to `hr_call()`, `hr_tool()` or
-  `ag_tool()`, is sent as a number with every digit, in a vector such as `enum`
+* A long `integer64` value in a JSON schema, given to `hr_call()`, `hr_tool()`,
+  `ag_tool()`, `hr_judge()` or `hr_judge_config()`, or kept in the `params` of an
+  arm or a step, is sent as a number with every digit, in a vector such as `enum`
   too. A reply is held to such an `enum` value digit for digit.
 * A tool whose schema has `properties = list()`, or another empty schema, is
   sent with an empty object in place of an empty array.

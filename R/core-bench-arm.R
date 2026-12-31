@@ -71,7 +71,10 @@
 #'   payload from [hr_reference()].
 #' @param params A named list of the settings that make this arm what it is,
 #'   each name given once.
-#'   They are recorded with the benchmark and reach `run` as `ctx$params`.
+#'   They are recorded with the benchmark and reach `run` as `ctx$params`. A
+#'   64-bit integer in it (class `integer64`) becomes an ordinary number, or
+#'   text when a number could not hold every digit. In a setting that is a JSON
+#'   schema such a long one keeps its class, so the model is sent a number.
 #' @param derived_from The name of the arm this one is built from (for an arm
 #'   that reuses another's draws offline), or `NULL`.
 #' @param version The arm's version, one string. Change it when the arm's
@@ -150,7 +153,7 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
              class = "hr_bad_arm")
   }
   given <- params
-  params <- plain_values(params)
+  params <- plain_params(params)
   if (!is.list(params) || (length(params) && (is.null(names(params)) ||
                                                any(!nzchar(names(params)))))) {
     gr_abort(sprintf("`params` of arm '%s' must be a named list.", name), class = "hr_bad_arm")
@@ -178,12 +181,11 @@ hr_arm <- function(name, run, params = list(), derived_from = NULL, version = "0
   arm$hash <- hr_hash(arm_parts(arm, values = TRUE))
   out <- structure(arm, class = "hr_arm", shape = arm_shape(arm),
                    hr_hash_was = .hash_state$was[[arm$hash]])
-  # The hashes an earlier version gave the arm, whose 64-bit integers it kept as
-  # they came: an experiment or a benchmark may be recorded under one.
+  # An earlier version kept 64-bit integers as they came: an experiment or a
+  # benchmark may be recorded under the hash it gave the arm.
   if (!identical(given, params)) {
     arm$params <- given
-    was <- hr_hash(arm_parts(arm, values = TRUE))
-    attr(out, "int64_hash") <- c(was, hash_earlier(was))
+    attr(out, "hr_hash_was") <- hash_given(out$hash, hr_hash(arm_parts(arm, values = TRUE)))
   }
   out
 }

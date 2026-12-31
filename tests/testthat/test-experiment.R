@@ -1068,7 +1068,48 @@ test_that("a folder an earlier version began with 64-bit integers in its tasks a
   # A chain with such a number in a step.
   step <- function(k) hr_step("s", function(input, ctx) ctx$step_params$k, params = list(k = k))
   chain <- hr_chain(step(as_int64(5)), name = "c")
-  expect_true(is.character(attr(chain, "int64_hash")))
-  expect_null(attr(hr_chain(step(5), name = "c"), "int64_hash"))
+  expect_true(hashed_earlier(hr_chain(step(as_int64(5)), name = "c"))$hash %in% attr(chain, "hr_hash_was"))
+  expect_null(attr(hr_chain(step(7), name = "c"), "hr_hash_was"))
   expect_identical(chain$hash == hr_chain(step(as_int64(6)), name = "c")$hash, FALSE)
+})
+
+test_that("arms with 64-bit integers are the same arms in a folder of an earlier version and in a new one", {
+  step <- function(k) hr_step("s", function(input, ctx) "a", params = list(k = k))
+  makes <- list(arm = function(k) hr_arm("m", function(item, ctx) "a", params = list(k = k)),
+                chain = function(k) hr_chain(step(k), name = "m"), flow = function(k) hr_flow(step(k), name = "m"),
+                renamed = function(k) hr_flow(draft = step(k), name = "m"),
+                list = function(k) list(k = k, more = list(k = k)))
+  went <- 0L
+  go <- function(arms, dir, ...) {
+    hr_experiment(arms, list(t1 = list(n = 1)), function(arm, task, seed, run_dir) {
+      went <<- went + 1L
+      list(correct = TRUE)
+    }, dir, seeds = 1:2, ...)
+  }
+  for (what in names(makes)) for (value in c("5", "9007199254740993")) {
+    make <- makes[[what]]
+    arm <- make(as_int64(value))
+    was <- hashed_earlier(make(as_int64(value)))
+    dir <- withr::local_tempdir()
+    hashed_earlier(go(list(m = was), dir))
+    went <- 0L
+    # In a new session.
+    forget_hashes()
+    arm <- make(as_int64(value))
+    expect_identical(nrow(go(list(m = arm), dir)), 2L)
+    expect_identical(went, 0L, info = what)
+    # One arm under two names is a repeat, declared or not.
+    expect_error(go(list(m = arm, again = arm), dir), class = "hr_experiment_duplicate_arm", info = what)
+    both <- go(list(m = arm, again = arm), dir, reruns = "again")
+    expect_length(unique(both$arm_hash), 1L)
+    expect_error(go(list(m = make(as_int64("6"))), dir), class = "hr_experiment_changed", info = what)
+    # And the arm that version saved goes on in a folder begun now.
+    new <- withr::local_tempdir()
+    go(list(m = arm), new)
+    if (what != "list") {
+      went <- 0L
+      expect_identical(nrow(go(list(m = from_file(was)), new)), 2L)
+      expect_identical(went, 0L, info = what)
+    }
+  }
 })

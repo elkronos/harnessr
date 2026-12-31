@@ -698,6 +698,28 @@ plain_values <- function(v, amounts = NULL, name = "", depth = 0L) {
   parts
 }
 
+#' A JSON schema with its 64-bit integers as numbers: one past 15 digits keeps
+#' its class, for body_values() to send every digit of it, where plain_values()
+#' would make it text. A schema that holds none comes back unchanged.
+#' @noRd
+plain_schema <- function(schema) {
+  if (identical(plain_values(schema), schema)) schema else body_values(schema, digits = FALSE)
+}
+
+#' plain_values() for the settings of an arm or a step, where one that is itself
+#' a JSON schema is to reach the model as plain_schema() has it.
+#' @noRd
+plain_params <- function(params) {
+  out <- plain_values(params)
+  if (identical(out, params)) return(params)
+  is_schema <- function(v) {
+    is.list(v) && !is.object(v) &&
+      (is.list(v[["properties"]]) || identical(v[["type"]], "object") || identical(v[["type"]], "array"))
+  }
+  for (i in which(vapply(unclass(params), is_schema, NA))) out[i] <- list(plain_schema(params[[i]]))
+  out
+}
+
 #' The door of an export that takes data: called as its first line, it puts
 #' each argument the caller gave through plain_values(). With 'bit64' not
 #' loaded, `[`, unlist() and as.numeric() read a 64-bit integer as a tiny
