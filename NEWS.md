@@ -915,6 +915,12 @@
 * In a benchmark, a step of `hr_flow(save_dir = )` whose code names `ctx$params`,
   `ctx$arm` or `ctx$item_id` has a saved result for each arm or item. It got what
   the first arm had saved.
+* Without a key, a client with `api = "messages"` names `ANTHROPIC_API_KEY`, the
+  variable it reads, and no longer `OPENAI_API_KEY`.
+* A request for an OpenAI model to Anthropic's address, or a Claude model to
+  OpenAI's, is refused before it is sent (class `hr_provider_mismatch`), also when
+  the model is the default one that `hr_client(api = "messages")` was left with.
+  Name a model in `hr_client()` or in the call. A gateway is not checked.
 
 ## Reading, checking and writing
 

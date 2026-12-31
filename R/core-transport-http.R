@@ -571,7 +571,7 @@ timeout_within_run <- function(timeout, client) {
 #' @noRd
 http_call <- function(client, url, body, admit = client[[".admit_retry", exact = TRUE]]) {
   headers <- request_headers(client)
-  if (is.null(headers)) no_credentials_error()
+  if (is.null(headers)) no_credentials_error(client)
   # `.headers =`, not `...`: add_headers() has its own `.headers` argument, so a
   # header literally named `.headers` (a legal HTTP field name) would be
   # swallowed as that argument by do.call() instead of being sent. Placed after

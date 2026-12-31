@@ -1323,6 +1323,7 @@ offline_refuse <- function(client, model = NULL) {
 #' @noRd
 client_send.gr_client <- function(client, req) {
   offline_refuse(client, req$model)
+  check_request_provider(client, req$model)
   # Retries are checked against the run's limits (retry_check()). A client
   # whose `gate_retries` field was set to FALSE by hand retries as before,
   # unchecked, so the earlier behaviour can be measured again.
