@@ -571,7 +571,8 @@ flow_check_kinds <- function(nodes, plan, what) {
 }
 
 #' The run function of a flow. `flow_fp` is named in the body for the reason
-#' given at chain_run().
+#' given at chain_run(). The body is part of the hash of every flow, so what
+#' need not be in it is in flow_walk().
 #' @noRd
 flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name, workers) {
   force(flow_fp)
@@ -782,6 +783,15 @@ once_read <- function(file) {
 #' when they are done.
 #' @noRd
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
+  # For the message of a refusal: whether the limit in force is the flow's own,
+  # the `cap` that the run function made.
+  cap <- parent.frame()[["cap"]]
+  gov <- if (inherits(base[["trace"]], "gr_trace")) base[["trace"]][["governor"]]
+  if (inherits(cap, "hr_governor") && identical(gov[["max_cost_usd"]], cap[["max_cost_usd"]])) {
+    gov <- governor_set_by(gov, c(max_cost_usd = sprintf("`max_usd` of the flow '%s'", name)))
+    trace <- base[["trace"]]
+    trace[["governor"]] <- base[["governor"]] <- gov
+  }
   # A flow in a flow, or in a benchmark, shares the answers of what it runs in.
   once <- base[["once"]]
   if (is.null(once)) base[["once"]] <- run_once() else

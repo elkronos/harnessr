@@ -783,6 +783,7 @@ batch_share <- function(trace, n) {
                        max_steps = gov$max_steps,
                        max_wall_clock_s = if (is.null(left)) NULL else
                          max(left, .Machine$double.eps))
+  attr(share, "set_by") <- attr(gov, "set_by", exact = TRUE)
   if (!is.null(left)) {
     attr(share, "wall_clock_due") <- Sys.time() + left
     attr(share, "run_wall_clock_s") <- finite_limit(attr(gov, "run_wall_clock_s", exact = TRUE)) %||%

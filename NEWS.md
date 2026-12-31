@@ -923,6 +923,9 @@
   Name a model in `hr_client()` or in the call. A gateway is not checked.
 * `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
   error came only when a user of the module left the parameter out.
+* A request or a read refused by a limit names what set it: `max_usd` or
+  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, or a governor on the
+  trace. It always named `hr_options()`, which then changed nothing.
 
 ## Reading, checking and writing
 

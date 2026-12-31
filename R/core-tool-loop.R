@@ -198,6 +198,8 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   local$reserve_usd <- NULL
   local$max_cost_usd <- budget_spent(trace) + max_usd
   local$max_tokens_total <- tokens_used(trace) + max_tokens
+  local <- governor_set_by(local, c(max_cost_usd = "`max_usd` of hr_tool_loop()",
+                                    max_tokens_total = "`max_tokens` of hr_tool_loop()"))
   trace_writable(trace)
   trace$governor <- governor_tighter(base, local)
   on.exit({

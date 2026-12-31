@@ -507,3 +507,61 @@ test_that("a limit given as a 64-bit integer is the number it holds", {
   on.exit(hr_options(old))
   expect_equal(hr_options("max_calls"), 8)
 })
+
+test_that("a refusal names what set the limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  said <- function(tr, ...) hr_call(cl, "hi", trace = tr, ...)$error
+  # The options, when the trace has no governor.
+  hr_options(max_cost_usd = 0.01)
+  expect_match(said(hr_trace()), "raise hr_options(max_cost_usd =) or", fixed = TRUE)
+  hr_options(max_cost_usd = 5, max_calls = 0L)
+  expect_match(said(hr_trace()), "raise hr_options(max_calls =)", fixed = TRUE)
+  hr_options(max_calls = 400L)
+  # A governor on the trace.
+  for (f in c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")) {
+    at <- c(max_calls = 0, max_cost_usd = 0.01, max_tokens_total = 10, max_output_tokens = 10)[f]
+    gov <- do.call(hr_governor, as.list(at))
+    expect_match(said(hr_trace(governor = gov)), paste("raise", f, "in the run's hr_governor()"), fixed = TRUE)
+  }
+  # An argument, unless the run's own limit is the lower one.
+  tool <- hr_tool_fn(hr_tool("look", "Look.", list(type = "object", properties = list(q = list(type = "string")))),
+                     function(args) "x", read_only = TRUE)
+  loop <- function(tr, usd = 0.01, tokens = 1e5) {
+    hr_tool_loop(cl, list(list(role = "user", content = "hi")), tool, max_usd = usd, max_tokens = tokens, trace = tr)
+    tr$refusals[[1]]$message
+  }
+  expect_match(loop(hr_trace()), "raise `max_usd` of hr_tool_loop() or", fixed = TRUE)
+  expect_match(loop(hr_trace(), 100, 10), "raise `max_tokens` of hr_tool_loop() or", fixed = TRUE)
+  expect_match(loop(hr_trace(governor = hr_governor(max_cost_usd = 0.001))), "raise max_cost_usd in the run's",
+               fixed = TRUE)
+  hr_options(max_cost_usd = 0.001)
+  expect_match(loop(hr_trace()), "raise hr_options(max_cost_usd =) or", fixed = TRUE)
+  hr_options(max_cost_usd = 5)
+  tr <- hr_trace()
+  hr_flow(hr_step("ask", function(input, ctx) hr_call(ctx$client, "hi", trace = ctx$trace)$ok),
+          name = "small", max_usd = 0.01)$run("x", list(client = cl, trace = tr))
+  expect_match(tr$refusals[[1]]$message, "raise `max_usd` of the flow 'small' or", fixed = TRUE)
+  expect_null(tr[["governor"]])
+})
+
+test_that("a read refused before it starts names what set the limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines(rep("A plain sentence of text.", 50), f)
+  seg <- suppressMessages(gr_segment(gr_ingest(f), "paragraph"))
+  read <- function(gov) {
+    conditionMessage(expect_error(suppressMessages(
+      gr_read(seg, "q?", cl, "map_reduce", trace = hr_trace(governor = gov)))))
+  }
+  expect_match(read(hr_governor(max_calls = 0)), "raise max_calls in the run's hr_governor()", fixed = TRUE)
+  expect_match(read(hr_governor(max_cost_usd = 0)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
+  expect_match(read(hr_governor(max_cost_usd = 1e-4)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
+})
