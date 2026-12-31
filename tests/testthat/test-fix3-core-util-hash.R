@@ -487,6 +487,52 @@ test_that("a benchmark is reported in a new session against contrasts an earlier
   expect_null(attr(plain, "hashes_before"))
 })
 
+test_that("a benchmark refuses an arm and a reference that only an earlier version gave the hash of its own", {
+  design <- hr_mdd(12, n_clusters = 12, icc = 0.2, p_disc = 0.2)
+  work <- eval(quote(function(item, ctx) ctx$call("Is it?")$text), globalenv())
+  client <- function() hr_mock_client(function(messages, params) "yes")
+  deep <- function(x) {
+    for (i in 1:40) x <- list(x)
+    x
+  }
+  pairs <- list(version = list(package_version("1.0"), package_version("2.0")), deep = list(deep(1), deep(2)),
+                id = list(as_int64("1234567890123456789"), as_int64("1234567890123456788")))
+  for (what in names(pairs)) {
+    arm <- function(i, name = "a") hr_arm(name, work, params = list(v = pairs[[what]][[i]]))
+    ref <- function(i) {
+      hr_reference(I(stats::setNames(lapply(1:12, function(k) list(q = paste("pair", k), v = pairs[[what]][[i]])),
+                                     paste0("q", 1:12))),
+                   labels = rep("yes", 12), cluster = paste0("d", 1:12), split = "test")
+    }
+    register <- function(i) hr_register_contrasts(ref(i), hr_contrast("a", "b", margin = 0.9), design)
+    bench <- function(ref) {
+      suppressWarnings(hr_benchmark(list(arm(1), arm(1, "b")), ref, runs = 5L, scorer = hr_scorer_exact(),
+                                    client = client()))
+    }
+    drift <- function(frozen, arm, ref) {
+      suppressWarnings(hr_drift_check(frozen, arm, runs = 2, reference = ref, scorer = hr_scorer_exact(),
+                                      client = client(), B = 100))
+    }
+    report <- function(bench, reg) suppressWarnings(hr_report(bench, registration = reg, B = 200))
+    # The two have a hash each, and an earlier version gave them one.
+    expect_false(identical(arm(1)$hash, arm(2)$hash), info = what)
+    expect_true(any(harnessr:::hash_earlier(arm(1)$hash) %in% harnessr:::hash_earlier(arm(2)$hash)), info = what)
+    regs <- list(register(1), register(2))
+    old_ref <- hashed_earlier(ref(1), form = if (what == "id") 2L else 1L)
+    # The reference made now, and one an earlier version saved.
+    for (scored in list(ref(1), old_ref)) {
+      frozen <- bench(scored)
+      for (b in list(frozen, from_file(frozen))) {
+        expect_s3_class(drift(b, arm(1), ref(1)), "hr_drift_check")
+        expect_error(drift(b, arm(2), ref(1)), "not the arm", class = "hr_drift_mismatch", info = what)
+        expect_error(drift(b, arm(1), ref(2)), "not the reference", class = "hr_drift_mismatch", info = what)
+        expect_s3_class(report(b, regs[[1]]), "hr_bench_report")
+        expect_error(report(b, regs[[2]]), class = "hr_registration_mismatch", info = what)
+      }
+    }
+  }
+})
+
 test_that("an arm read back in a new session is the one an earlier version ran", {
   work <- eval(quote(function(item, ctx) ctx$call("Is it?")$text), globalenv())
   client <- function() hr_mock_client(function(messages, params) "yes")

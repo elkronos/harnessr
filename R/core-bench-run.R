@@ -432,18 +432,22 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
 }
 
 #' Whether a benchmark scored the reference with the hash `h`, or ran the arm
-#' `arm` with it: by the hash on record, or by the ones an earlier version gave
-#' the same content, which the benchmark carries.
+#' `arm` with it: by the hash on record, or by the others its content has, which
+#' the benchmark carries. One that carries none may be from an earlier version,
+#' so the hash that version gave the content of `h` counts too. Two earlier
+#' hashes are never compared: two values that now differ can share one.
 #' @noRd
 bench_has_hash <- function(bench, h, arm = NULL) {
   before <- attr(bench, "hashes_before", exact = TRUE)
   if (is.null(arm)) {
-    own <- c(attr(bench, "reference_hash", exact = TRUE), before[["reference"]])
+    own <- attr(bench, "reference_hash", exact = TRUE)
+    before <- before[["reference"]]
   } else {
     tab <- attr(bench, "arms", exact = TRUE)
-    own <- c(tab$hash[match(arm, tab$arm)], before[["arms"]][[arm]])
+    own <- tab$hash[match(arm, tab$arm)]
+    before <- before[["arms"]][[arm]]
   }
-  any(vapply(own, hash_same, NA, h))
+  any(h %in% c(own, before)) || (!length(before) && any(own %in% hash_earlier(h)))
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before

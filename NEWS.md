@@ -226,6 +226,11 @@
   an expression has one hash whatever its place in a file,
   `options(keep.source)` and the locale. Hashes of calls, formulas and such
   functions change; other functions keep theirs.
+* `hr_hash()` tells apart two package versions, two lists that differ more than
+  32 levels down and two large `integer64` ids, so `hr_drift_check()` and
+  `hr_report()` refuse an arm or a reference that changed only there. Hashes of
+  such values change. A benchmark an earlier version saved is still accepted,
+  though its hash cannot show such a change.
 * `hr_tfidf()` and the baselines read a Latin, Greek or Cyrillic word as one
   term however its accents are stored and in whatever order, and keep the vowel
   signs of scripts such as Hindi in their word.
