@@ -89,7 +89,10 @@
 #' limit per document for [gr_read_many()] and per stage for the others. A
 #' trace made without one, including those the package makes for itself,
 #' reads the limits from [hr_options()] each time it checks, so changing an
-#' option affects runs that are already going, as it always has.
+#' option affects runs that are already going, as it always has. Limits are
+#' counted over one trace. An [hr_call()] made with `trace = NULL` is checked
+#' by itself, as if it were the whole run, so calls without a shared trace
+#' have no total limit.
 #'
 #' @param max_calls Most requests the run may make, cache hits and embeddings
 #'   requests included. `NULL` or `Inf` for no limit.

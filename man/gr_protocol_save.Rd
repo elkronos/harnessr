@@ -12,7 +12,9 @@ gr_protocol_read(path)
 \arguments{
 \item{protocol}{A \code{\link[=gr_protocol]{gr_protocol()}}.}
 
-\item{path}{File path. \code{gr_protocol_read()} also accepts a JSON string.}
+\item{path}{File path. \code{gr_protocol_save()} replaces a file already there
+without asking, so give each version of a protocol its own file.
+\code{gr_protocol_read()} also accepts a JSON string.}
 }
 \value{
 \code{gr_protocol_save()} returns \code{path} invisibly;

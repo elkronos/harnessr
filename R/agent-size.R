@@ -30,7 +30,10 @@
 #'   above what you expect, so the measure is not cut short.
 #' @param cpus The CPU limit to measure under, or `NULL` for none.
 #' @param repeats How many times to run each task's tests.
-#' @param sandbox The sandbox kind.
+#' @param sandbox The sandbox kind. `"container"`, the default, needs Docker
+#'   running and the image of [ag_sandbox_image()]; without them the call stops
+#'   with an error of class `ag_no_container`. `"copy"` runs the tests on this
+#'   machine and gives times only.
 #' @param timeout Seconds each test run may take. It is set well above the
 #'   limit of a run (`tools.timeout_s`, 300 seconds by default) on purpose,
 #'   so a slow test run is measured, not cut short; when the slowest one

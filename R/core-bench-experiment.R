@@ -854,11 +854,19 @@ exp_cluster_stop <- function(cl) {
 #'   with `;`) and the other values the runner returned.
 #'   The `manifest` attribute holds `experiment.json` (the arms' hashes, the
 #'   tasks and the seeds), and `dir` the folder.
+#'
+#'   A folder with no results, or one that does not exist, gives a result with
+#'   no rows and no error, so check `nrow()` when you expected runs.
 #' @seealso [hr_experiment()]
 #' @family harness
 #' @export
 #' @examples
-#' hr_experiment_read(tempfile("none-"))
+#' runner <- function(arm, task, seed, run_dir) list(correct = seed > 1, spent_usd = 0.01)
+#' dir <- tempfile("exp-")
+#' invisible(hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner, dir, seeds = 1:2))
+#' runs <- hr_experiment_read(dir)
+#' runs
+#' as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
 hr_experiment_read <- function(dir) {
   f <- file.path(dir, "results.jsonl")
   base <- c("arm", "arm_hash", "task", "cluster", "seed", "correct", "status", "spent_usd",

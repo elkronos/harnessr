@@ -200,7 +200,14 @@ hr_profiles <- function() {
 #' @family harness
 #' @export
 #' @examples
+#' hr_register_profile("cheap", list(context.strategy = "clear_then_summary"),
+#'                     objective = "cost",
+#'                     evidence = list(quality_loss = 0.01, source = "example"))
 #' hr_profile_choose("any-model", "bugfix", "cost", 0.02)
+#'
+#' # NULL when no profile has a loss that small.
+#' hr_profile_choose("any-model", "bugfix", "cost", 0.005)
+#' hr_unregister_profile("cheap")
 hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
   plain_args()
   if (identical(objective, "quality")) return(NULL)

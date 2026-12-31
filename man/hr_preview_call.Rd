@@ -28,7 +28,14 @@ levels. Leave it at \code{NULL} to omit the field. An explicit
 with \code{role} (system, user or assistant) and \code{content}.}
 }
 \value{
-A list with the settings, estimated input tokens, cost estimate
+A list with \code{format}, \code{model}, \code{effort}, \code{temperature}, \code{max_output},
+\code{context_window}, \code{tokenizer}, \code{settings} (a hash), \code{priced}, \code{as_of},
+\code{prompt_tokens}, \code{estimate_usd}, \code{request_hash}, \code{sent_max_output} and
+\code{sent_estimate_usd}. \code{estimate_usd} is \code{NA} without \code{messages}, and for a
+model with no registered price. The built-in models have none until you set
+one with \code{\link[=hr_register_model]{hr_register_model()}}.
+
+The list holds the settings, estimated input tokens, cost estimate
 in US dollars at the full output limit, and a hash of the messages and
 handler parameters. Missing counts, prices and hashes give \code{NA}.
 \code{max_output} and \code{estimate_usd} are for the limit you asked
@@ -51,10 +58,19 @@ the parameters a fresh \code{\link[=hr_mock_client]{hr_mock_client()}} handler w
 no handler. It has no client, tools, schema, cache, replay or retries.
 It does not select a provider, check an account or approve spending.
 }
+\details{
+A call it cannot preview stops with an error of class
+\code{hr_preview_unsupported}: a model id that is not in the registry, or a
+session tokenizer other than \code{"heuristic"}, for example.
+}
 \examples{
 client <- hr_mock_client()
 hr_preview_call("mock-model", 40L, messages = list(
   list(role = "user", content = "How many days are in a week?")
 ))
 length(client$calls())
+}
+\seealso{
+\code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}, \code{\link[=hr_preview_config]{hr_preview_config()}},
+\code{\link[=hr_register_model]{hr_register_model()}}
 }

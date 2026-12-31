@@ -63,11 +63,15 @@ hr_call(client, "What is the capital of France?", trace = tr)$text
 hr_trace_summary(tr)   # calls, tokens, errors and time, in one row
 }\if{html}{\out{</div>}}
 
-A coding task in a repository, checked with its tests. This one asks a
-real model, so it needs a key and the container sandbox; the examples of
-\code{\link[=ag_run]{ag_run()}} run one offline with a scripted client.
+A coding task in a repository, checked with its tests. This one asks a real
+model, so it needs a key, the container sandbox and the model's prices.
+harnessr ships no prices, and \code{\link[=ag_run]{ag_run()}} refuses a real model without them,
+because its dollar cap could not act. The examples of \code{\link[=ag_run]{ag_run()}} run one
+offline with a scripted client.
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{task <- ag_task(".", "Fix the failing test.", test = "testthat")
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{# Illustrative prices per 1M tokens: use your provider's current ones.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
+task <- ag_task(".", "Fix the failing test.", test = "testthat")
 model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, model, hr_config("automated"),
               model = "claude-sonnet-5-5", sandbox = "container",
@@ -128,6 +132,14 @@ run that reaches either one stops and returns a \code{partial} answer rather tha
 continuing to spend. A batch cannot stop part way, so harnessr holds a
 parallel read that sends batches to its worst case instead; see
 \code{\link[=hr_options]{hr_options()}}.
+
+The dollar limit needs prices, and harnessr ships none. Until you set a
+model's prices with \code{\link[=hr_register_model]{hr_register_model()}} or \code{\link[=hr_load_models]{hr_load_models()}}, harnessr
+sends its requests with a warning and records their cost as \code{NA}. Then
+\code{max_calls} limits the run, and \code{max_tokens_total} when you set it.
+\code{hr_options(allow_unpriced = FALSE)} refuses such requests. \code{\link[=ag_run]{ag_run()}}
+refuses a real model without prices unless you pass \code{allow_uncapped = TRUE}.
+Prices last for the R session, so set them in each one.
 
 A coding-agent run takes its caps from its run configuration instead
 (\code{\link[=hr_config]{hr_config()}}): 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2

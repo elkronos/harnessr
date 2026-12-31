@@ -27,11 +27,14 @@
 #' session's offset from UTC in seconds, which places a local step's `at` time
 #' when the file is read back in another time zone (see [hr_trace_read()]).
 #' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
-#' request on the trace, is the policy's state at the end of the run, from
-#' which [hr_effort_log()] lists the raises of a trace read back.
-#' `effort_folded`, written only when there are any, holds the raises of the
-#' traces folded into this one. The file holds everything [hr_replay_client()]
-#' needs, so save a trace to take a run out of the session that recorded it.
+#' request on the trace, is the policy's state at the end of the run, from which
+#' [hr_effort_log()] lists the raises of a trace read back. `effort_folded`,
+#' written only when there are any, holds the raises of the traces folded into
+#' this one. The file holds everything [hr_replay_client()] needs, so save a
+#' trace to take a run out of the session that recorded it. That includes the
+#' prompts and replies, and so the text of your documents.
+#' `hr_options(mask_secrets = TRUE)`, off by default, masks key-shaped strings
+#' only. Read the file before you share it.
 #'
 #' `hr_trace_save()` writes the JSON to a temporary file in the same directory
 #' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an

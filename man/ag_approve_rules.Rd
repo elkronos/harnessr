@@ -23,11 +23,14 @@ confirm each approval.}
 An object of class \code{ag_approve_rules}.
 }
 \description{
-In an automated or unattended run nobody is asked, so a command outside
-the run's allowlist (\code{safety.command_allowlist} in \code{\link[=hr_config]{hr_config()}}) is
-denied. \code{ag_approve_rules()} lists the commands you approve in advance.
-Give it to \code{\link[=ag_run]{ag_run()}} as \code{approve_rules}. Without it, which is the
-default, every such command is still denied.
+\code{ag_approve_rules()} lists exact commands you approve in advance, for a run
+with a command allowlist. No profile has the allowlist on: switch it on with
+\code{hr_config("automated", safety.command_allowlist = TRUE)}. An automated or
+unattended run then denies a command that is not on it (see
+\code{\link[=ag_command_allowlist]{ag_command_allowlist()}}), since nobody is asked, unless you listed that
+command here. Give the list to \code{\link[=ag_run]{ag_run()}} as \code{approve_rules}. With the
+allowlist off, this list has no effect, and unlisted commands run unless
+another rule of \code{\link[=ag_policy]{ag_policy()}} stops them.
 }
 \details{
 A rule approves one command line, compared character for character once
@@ -48,7 +51,10 @@ approves; a reply other than a clear yes, and a call that failed, count as
 a no. Its calls count toward the run's caps.
 }
 \examples{
-ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+rules
+# Then: ag_run(task, client, hr_config("automated", safety.command_allowlist = TRUE),
+#              approve_rules = rules, run_dir = "runs/lint")
 # Not something to approve in advance:
 try(ag_approve_rules("curl https://example.org"))
 }
@@ -78,6 +84,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

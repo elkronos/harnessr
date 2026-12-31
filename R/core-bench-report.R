@@ -390,8 +390,9 @@
 #'     that was not computed as `null`.}
 #'   \item{`frontier`}{Per arm: `usd_per_item`, `accuracy`, `on_frontier`,
 #'     `frontier_share`.}
-#'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
-#'     `accuracy_without_parse_refusal`.}
+#'   \item{`failures`}{Per `arm`: the counts `wrong`, `parse_failure`,
+#'     `refusal`, `not_in_document`, `budget_stop` and `error`, then
+#'     `accuracy`, `accuracy_without_parse_refusal` and `runs_dropped`.}
 #'   \item{`variance`}{`within`, `between`, `within_share` overall and per
 #'     arm (`by_arm`), corrected for the number of runs, `recommend_runs`,
 #'     and `uncorrected`, the same three overall without the correction.}

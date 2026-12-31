@@ -58,7 +58,9 @@
 #' Callaghan, M. W. and Mueller-Hansen, F. (2020). Statistical stopping
 #' criteria for automated screening in systematic reviews. *Systematic
 #' Reviews*, 9, 273. \doi{10.1186/s13643-020-01521-4}
-#' @seealso [hr_baseline_ranker()] for a simulated screening order.
+#' @seealso [gr_screen()], which runs this test during a screening under
+#'   `stop_rule = "act"`, and [hr_baseline_ranker()] for a simulated screening
+#'   order.
 #' @export
 #' @examples
 #' # 1,000 records: 100 relevant found first, then 400 irrelevant in a row.

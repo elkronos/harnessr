@@ -37,7 +37,11 @@ columns \code{chunk_id}, \code{text}, \code{page}, \code{section}, \code{score}.
 
 \item{partial}{\code{TRUE} if anything degraded: a failed call, a dropped chunk,
 a truncated prompt. The help pages tell callers to check this before
-trusting \verb{$answer}, so set it whenever anything degraded.}
+trusting \verb{$answer}, so set it whenever anything degraded.
+\code{new_answer()} also sets it to \code{TRUE}, with the reason in \verb{$notes}, when
+the text cites a chunk not in \code{chunks_sent} (\code{cited_unknown}) or holds a
+citation it cannot read (\code{cited_unparsed}), or when \code{evidence} has a
+\code{verified} column with a \code{FALSE} in it (\code{unverified_evidence}).}
 
 \item{notes}{Named list of whatever your reader wants to report.}
 

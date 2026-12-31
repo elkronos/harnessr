@@ -211,6 +211,10 @@ print.gr_result <- function(x, ...) {
 
 #' Call a model
 #'
+#' Sends one request to a model and returns its reply. `hr_call()` checks the
+#' request against the run's spending and call limits first. A paid API bills
+#' each request sent.
+#'
 #' @param client A `gr_client`.
 #' @param messages A list of `list(role=, content=)` items, or a single string,
 #'   which is wrapped as one user message. `role` may be `"system"`,
@@ -243,7 +247,11 @@ print.gr_result <- function(x, ...) {
 #'   an entry; the [hr_replay_client()] key keeps it.
 #' @param schema Optional JSON Schema (as a list) requesting structured output.
 #' @param schema_name Name for the schema.
-#' @param trace Optional `gr_trace` to record this call into.
+#' @param trace Optional `gr_trace` to record this call into. The limits of a
+#'   run (`max_calls`, `max_cost_usd` and the others, see [hr_governor()]) are
+#'   counted over the calls of one trace. With `NULL`, the default, each call is
+#'   checked by itself, so a loop of calls has no total limit: make one
+#'   [hr_trace()] before the loop and pass it to every call.
 #' @param label Short label for the trace entry.
 #' @param ... Extra top-level body fields, each given once. They are merged
 #'   into the request as the client's `extra_body` is (see [hr_client()]): the
@@ -280,8 +288,9 @@ print.gr_result <- function(x, ...) {
 #'   definitions, or one. `NULL` (the default) offers none, and the request
 #'   and its keys are what they were before tools existed. A model that asks
 #'   for tools returns them in the result's `tool_calls`, each with `id`,
-#'   `name` and `arguments` (the JSON text it wrote); nothing runs them. To
-#'   answer, send the conversation back with the assistant message carrying
+#'   `name` and `arguments` (the JSON text it wrote). `hr_call()` does not run
+#'   them; [hr_tool_loop()] does, for tools made with [hr_tool_fn()]. To
+#'   answer yourself, send the conversation back with the assistant message carrying
 #'   `tool_calls` and one message per call with role `"tool"`, its
 #'   `tool_call_id` and the result as `content`. When the result also has
 #'   `thinking` (a Messages API reply from a model that reasoned first), copy

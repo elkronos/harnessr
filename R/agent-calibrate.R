@@ -73,6 +73,9 @@
 #' [hr_experiment_report()] (`lower_family`, `upper_family`), which allows
 #' for every arm of the grid and so still holds for the arm picked.
 #'
+#' A calibration makes at most `pairing_tasks` runs and then (grid arms + 2) x
+#' tasks x seeds.
+#'
 #' A calibration with fewer seeds than `min_runs` can detect nothing: every
 #' comparison is `"descriptive only"` and every value is kept. It warns
 #' (class `ag_too_few_seeds`) before any run is made.
@@ -158,7 +161,8 @@
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
 #' \donttest{
-#' # Slow: about ten seconds, since it makes five runs, each with its tests.
+#' # Slow: about ten seconds, since it makes four runs, each with its tests:
+#' # one pairing run, then the base, its rerun and one grid arm.
 #' # A small repository, a task and an offline scripted model.
 #' source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 #' cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),

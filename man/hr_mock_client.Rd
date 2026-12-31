@@ -18,8 +18,10 @@ one of \code{"bad_json"}, \code{"refuse"}, \code{"at_cap"} and \code{"overflow"}
 vector of HTTP status codes such as \code{c(429, 500, 200)}. See Details.}
 }
 \value{
-An object of class \code{gr_client}, with \verb{$calls()}, \verb{$embeds()} and
-\verb{$reset()}.
+An object of class \code{gr_client}. \verb{$calls()} returns a list with one
+element per chat request, each with \code{messages}, \code{params}, \code{result} and
+\code{label}. \verb{$embeds()} returns one per embedding request, each with \code{texts}
+and \code{model}. \verb{$reset()} clears both, and starts a \code{mode} sequence again.
 }
 \description{
 \code{handler} receives \verb{(messages, params)} and returns either a string or a

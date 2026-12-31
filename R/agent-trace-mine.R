@@ -165,9 +165,9 @@ ag_mine_streaks <- function(x) {
 #'     removed or folded into a summary, `needed`, those whose paths or identifiers a later reply or
 #'     call mentioned, and `share`, `needed` over `cut` (`NA` when nothing
 #'     was cut).}
-#'   \item{`duplicates`}{A data frame with a row for `view` and one for
-#'     other tools: `results`, `duplicates` (results whose text, with white
-#'     space made one space, an earlier result had), `tokens`,
+#'   \item{`duplicates`}{A data frame with two rows, told apart by `tools`
+#'     (`"view"` and `"other"`): `results`, `duplicates` (results whose text,
+#'     with white space made one space, an earlier result had), `tokens`,
 #'     `duplicate_tokens` and `share`.}
 #'   \item{`repeated_steps`}{A data frame of successful tool calls that
 #'     repeat an earlier one with the same name and arguments: `step`,

@@ -40,7 +40,10 @@
 #' @param source File path, web address, or raw text; see [gr_ingest()].
 #' @param question The question.
 #' @param recipes A character vector of recipe names, or a list of `gr_recipe`s.
-#' @param client A `gr_client`.
+#' @param client An [hr_client()]. `NULL` (the default) builds one from the
+#'   session's settings: the requests go to your provider and are billed, and
+#'   without an API key the call stops with an error of class `gr_auth_error`.
+#'   To try the call for free, give an [hr_mock_client()].
 #' @param allow_duplicates Run duplicates anyway (useful at temperature > 0 to
 #'   measure variance).
 #' @param on_error `"continue"` keeps going and records the failure, also

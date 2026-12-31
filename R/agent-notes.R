@@ -451,7 +451,10 @@ print.ag_notes <- function(x, ...) {
 #'   or paths of run folders or folders of runs.
 #' @param client,model The client and model to ask. `NULL` takes the client's
 #'   model.
-#' @param max_usd The most all the requests of this call may cost, in US dollars.
+#' @param max_usd The most all the requests of this call may cost, in US
+#'   dollars. A real model with no registered price is refused (class
+#'   `ag_unsafe`), since this limit could not hold it. harnessr ships no
+#'   prices: register them with [hr_register_model()].
 #' @return A data frame with a row for each note, and for each run that gave none:
 #'   `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why there is
 #'   no note. One that begins with `"removed"` was accepted by the rule and then
@@ -665,7 +668,7 @@ ag_note_run_blobs <- function(meta, res, files) {
 #' \dontrun{
 #' # Not run: a real model costs money, and needs a key.
 #' cfg <- hr_config("automated", knowledge.sources = ag_notes_folder(notes, "for-runs"))
-#' ag_run(task, client, cfg)
+#' ag_run(task, client, cfg, run_dir = "runs/with-notes")
 #' }
 ag_notes_folder <- function(notes, to, ref = "HEAD") {
   set <- ag_note_settings(notes)

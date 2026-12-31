@@ -36,6 +36,9 @@
 #'   effects, limits and patch delivery condition. Paths, commands and
 #'   task text stay out of the record. Keep it private if inputs are easy
 #'   to guess. A preview cannot approve or start a run.
+#' @seealso [ag_run()] to make the run, [ag_task()], [hr_config()],
+#'   [hr_preview_config()]
+#' @family agent
 #' @examples
 #' client <- hr_mock_client()
 #' task <- ag_task(tempdir(), "Explain the change to the parser.")

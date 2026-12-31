@@ -33,7 +33,9 @@ hr_flow_vote(voters, name, ...)
 good enough.}
 
 \item{name, ...}{The flow's name, and more arguments of \code{\link[=hr_flow]{hr_flow()}}, such as
-\code{max_usd}, \code{save_dir} and \code{workers}.}
+\code{max_usd}, \code{save_dir} and \code{workers}. \code{hr_flow_revise()} has a loop, so it
+needs \code{max_usd}, the most one run may spend in US dollars. The others need
+it when a step is an agent or \code{workers} is above 1.}
 
 \item{max_times}{The most revisions.}
 

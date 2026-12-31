@@ -2,8 +2,12 @@
 
 #' Resolve the API key
 #'
-#' Looks in `key`, then the `harnessr.api_key` option, then `OPENAI_API_KEY`.
-#' Never prints or logs the key.
+#' Finds the key for the OpenAI-style APIs (`api = "responses"` or `"chat"` in
+#' [hr_client()]): `key`, then the `harnessr.api_key` option, then the
+#' environment variable `OPENAI_API_KEY`. Never prints or logs the key. A client
+#' with `api = "messages"` (Claude) reads `ANTHROPIC_API_KEY` in place of
+#' `OPENAI_API_KEY`. `hr_api_key()` does not read that variable, so it can
+#' report no key when a Claude client would find one.
 #'
 #' Spaces and line endings around the key are dropped, so a key read from a
 #' file with `readLines()` or `readChar()` works as written. A key with a
@@ -132,8 +136,16 @@ stop_if_no_credentials <- function(client) {
 #'   `headers` carries the credential.
 #' @param base_url API base, for proxies and compatible endpoints.
 #' @param embedding_model Default embedding model id.
-#' @param max_retries,retry_pause_base Retry policy for transient failures.
-#' @param timeout Per-request timeout in seconds.
+#' @param max_retries,retry_pause_base How many times to try a transient failure
+#'   again (0 to 10), and the base of the pause between tries in seconds (0 to
+#'   60). The longest pause doubles with each try, up to 60 seconds, and each
+#'   pause is a random time between half of it and all of it. A wait the server
+#'   asks for replaces the pause. `NULL` takes [hr_options()]: 4 and 2 unless you
+#'   changed them. A value outside the range is moved to its nearest end without
+#'   a warning.
+#' @param timeout Seconds one request may take, 1 to 3600. `NULL` takes
+#'   `hr_options("request_timeout")`, 120 unless you changed it. A value outside
+#'   the range is moved to its nearest end without a warning.
 #' @param extra_body Named list merged into every request body: an object is
 #'   merged field by field, the entries of an array (such as `tools`) are
 #'   added after those the request already has, and any other value replaces
@@ -215,12 +227,14 @@ stop_if_no_credentials <- function(client) {
 #' `hr_provider_mismatch`. A client with its own `base_url` (a gateway), or a
 #' session whose `api_base` option names one, is not checked.
 #' @return An object of class `gr_client`: a list of the settings above.
-#'   Constructing one makes no request and does not require a key; the key is
-#'   resolved at call time by [hr_api_key()].
+#'   Constructing one makes no request and does not require a key. harnessr
+#'   looks the key up when it sends a request: `api_key`, then the
+#'   `harnessr.api_key` option, then `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`
+#'   for `api = "messages"`.
 #' @seealso [hr_call()] to use it, [hr_mock_client()] to work offline,
 #'   [hr_cache_client()] to make repeat calls free, [hr_replay_client()] to
-#'   re-run a recorded run, [hr_api_key()] for key resolution, [hr_options()]
-#'   for the defaults, [gr_result] for what a call returns
+#'   re-run a recorded run, [hr_api_key()] to look up an OpenAI-style key,
+#'   [hr_options()] for the defaults, [gr_result] for what a call returns
 #' @export
 #' @examples
 #' # Two clients with two keys in one R process, as a Shiny app serving two

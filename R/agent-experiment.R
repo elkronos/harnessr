@@ -81,8 +81,9 @@
 #'
 #' # A real study needs more: tasks from a set, five seeds or more, and the
 #' # reference again as a rerun arm, named in `reruns`:
-#' #   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
-#' #                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#' #   arms$ref_rerun <- arms$ref
+#' #   ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#' #                       reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
 #' #   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 ag_experiment_runner <- function(client, model = NULL, sandbox = NULL, ...) {
   ag_runner_build(client, model, sandbox, list(...))

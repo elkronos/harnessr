@@ -190,6 +190,9 @@ it on other tasks or seeds before relying on its size. \code{lower} and \code{up
 for every arm of the grid and so still holds for the arm picked.
 }
 \details{
+A calibration makes at most \code{pairing_tasks} runs and then (grid arms + 2) x
+tasks x seeds.
+
 A calibration with fewer seeds than \code{min_runs} can detect nothing: every
 comparison is \code{"descriptive only"} and every value is kept. It warns
 (class \code{ag_too_few_seeds}) before any run is made.
@@ -199,7 +202,8 @@ No default and no configuration is changed.
 \examples{
 \dontshow{if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 \donttest{
-# Slow: about ten seconds, since it makes five runs, each with its tests.
+# Slow: about ten seconds, since it makes four runs, each with its tests:
+# one pairing run, then the base, its rerun and one grid arm.
 # A small repository, a task and an offline scripted model.
 source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),
@@ -237,6 +241,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

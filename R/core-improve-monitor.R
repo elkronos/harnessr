@@ -58,13 +58,18 @@
 #'   `spent_usd` and `denials` are numbers; a value that is not a number is
 #'   refused the same way. An infinite or negative value is counted as
 #'   unknown, like `NA`, with a warning that says how many.
-#' @param window How many runs each window holds.
+#' @param window How many runs each window holds, a whole number of 2 or more.
+#'   `runs` needs at least twice as many rows, 40 at the default. Fewer is an
+#'   error of class `gr_bad_setting`.
 #' @param mode `"report"`, `"propose"` or `"off"`. When not given, the
 #'   `improve.mode` of `config`, or `"report"` without one.
 #' @param conf The confidence level of the intervals, a number strictly
 #'   between 0 and 1.
 #' @param config A run configuration from [hr_config()], or `NULL`. Its
-#'   `improve.mode` sets `mode` when `mode` is not given.
+#'   `improve.mode` sets `mode` when `mode` is not given. That setting is
+#'   `"off"` by default, so with a configuration that does not set it
+#'   `hr_monitor()` returns `NULL` and reports nothing. Give `mode` to get a
+#'   report.
 #' @param pass_interval The interval for the change in pass rate: `"wald"`
 #'   (the default), or `"newcombe"`, the hybrid score interval built from the
 #'   Wilson interval of each window (Newcombe 1998, method 10), which does

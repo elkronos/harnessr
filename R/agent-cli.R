@@ -84,7 +84,11 @@ ag_run_file_settings <- function(settings) {
 #'     instruction files, and a pair of bounds is
 #'     `{"params.model_bounds": {"context.trigger_fraction": [0.5, 0.8]}}`.}
 #'   \item{`client`}{An object of arguments for [hr_client()], such as
-#'     `{"model": "claude-sonnet-5-5", "api": "messages"}`.}
+#'     `{"model": "claude-sonnet-5-5", "api": "messages"}`. Name the `model`
+#'     here, or as `model.actor` in `settings`. Without one the run asks for
+#'     the session's default model, which is an OpenAI model unless you changed
+#'     it. A model with no registered price is refused (class `ag_unsafe`): see
+#'     [hr_register_model()].}
 #'   \item{`offline`}{`true` to run with an offline client that answers
 #'     at once, to check the file and the repository without a model.
 #'     Instead of `client`.}
@@ -108,8 +112,11 @@ ag_run_file_settings <- function(settings) {
 #' @examples
 #' \dontrun{
 #' # Not run: a run file names a real provider, which needs a key and costs money.
+#' # Register the model's price first: harnessr ships none. Use your provider's figures.
+#' hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 #' writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-#'   "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+#'   "settings": {"budget.max_usd": 2},
+#'   "client": {"model": "claude-sonnet-5-5", "api": "messages"},
 #'   "run_dir": "runs/first"}', "run.json")
 #' ag_run_file("run.json")
 #' }

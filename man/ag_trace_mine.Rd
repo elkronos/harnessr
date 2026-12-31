@@ -24,9 +24,9 @@ A list:
 removed or folded into a summary, \code{needed}, those whose paths or identifiers a later reply or
 call mentioned, and \code{share}, \code{needed} over \code{cut} (\code{NA} when nothing
 was cut).}
-\item{\code{duplicates}}{A data frame with a row for \code{view} and one for
-other tools: \code{results}, \code{duplicates} (results whose text, with white
-space made one space, an earlier result had), \code{tokens},
+\item{\code{duplicates}}{A data frame with two rows, told apart by \code{tools}
+(\code{"view"} and \code{"other"}): \code{results}, \code{duplicates} (results whose text,
+with white space made one space, an earlier result had), \code{tokens},
 \code{duplicate_tokens} and \code{share}.}
 \item{\code{repeated_steps}}{A data frame of successful tool calls that
 repeat an earlier one with the same name and arguments: \code{step},
@@ -109,6 +109,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

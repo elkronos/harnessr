@@ -17,6 +17,9 @@ run and at least the columns \code{arm}, \code{arm_hash}, \code{task}, \code{clu
 with \verb{;}) and the other values the runner returned.
 The \code{manifest} attribute holds \code{experiment.json} (the arms' hashes, the
 tasks and the seeds), and \code{dir} the folder.
+
+A folder with no results, or one that does not exist, gives a result with
+no rows and no error, so check \code{nrow()} when you expected runs.
 }
 \description{
 Reads the \code{results.jsonl} an \code{\link[=hr_experiment]{hr_experiment()}} wrote, one row per
@@ -25,7 +28,12 @@ finished run. A last line cut off by a crash is left out with a warning
 the next \code{\link[=hr_experiment]{hr_experiment()}} call.
 }
 \examples{
-hr_experiment_read(tempfile("none-"))
+runner <- function(arm, task, seed, run_dir) list(correct = seed > 1, spent_usd = 0.01)
+dir <- tempfile("exp-")
+invisible(hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner, dir, seeds = 1:2))
+runs <- hr_experiment_read(dir)
+runs
+as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}}

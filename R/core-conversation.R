@@ -576,6 +576,11 @@ conversation_pack_none <- function(conv, max_output = NULL, extra = 0L, turns = 
 #' request over that share of the budget from a restart (see
 #' [hr_restart()]), which counts only once the request gets a reply.
 #'
+#' In a conversation that condenses (`condense` in [hr_conversation()]), a
+#' history still over the budget after condensing is sent as it is, with a
+#' warning of class `hr_pins_overflow`. With `condense = "none"`, the default,
+#' there is no such warning.
+#'
 #' In a conversation that keeps a ledger, the request carries it just
 #' before the user's turn. With `ledger_propose = TRUE`, a reply is
 #' followed by [hr_ledger_propose()], one more request; see "Decisions

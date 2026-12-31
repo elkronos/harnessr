@@ -43,6 +43,11 @@ With \code{hr_conversation(restart_trigger = )}, \code{hr_say()} first rebuilds 
 request over that share of the budget from a restart (see
 \code{\link[=hr_restart]{hr_restart()}}), which counts only once the request gets a reply.
 
+In a conversation that condenses (\code{condense} in \code{\link[=hr_conversation]{hr_conversation()}}), a
+history still over the budget after condensing is sent as it is, with a
+warning of class \code{hr_pins_overflow}. With \code{condense = "none"}, the default,
+there is no such warning.
+
 In a conversation that keeps a ledger, the request carries it just
 before the user's turn. With \code{ledger_propose = TRUE}, a reply is
 followed by \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}, one more request; see "Decisions

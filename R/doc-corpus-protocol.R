@@ -221,7 +221,9 @@ gr_protocols <- function(name = NULL) {
 #' a protocol does not have, such as "exclusion" for "exclude".
 #'
 #' @param protocol A [gr_protocol()].
-#' @param path File path. `gr_protocol_read()` also accepts a JSON string.
+#' @param path File path. `gr_protocol_save()` replaces a file already there
+#'   without asking, so give each version of a protocol its own file.
+#'   `gr_protocol_read()` also accepts a JSON string.
 #' @return `gr_protocol_save()` returns `path` invisibly;
 #'   `gr_protocol_read()` returns a `gr_protocol`.
 #' @seealso [gr_protocol()], [gr_protocols()]

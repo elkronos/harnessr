@@ -49,8 +49,8 @@
 #' text a reply starts with, such as `c(not_in_document = "NOT_IN_DOCUMENT")`;
 #' such a trigger fires when every request of the stage replied with it.
 #' Other triggers (`"verify_failed"`, `"unclear"`, `"disagreement"`, or any
-#' name of your own) fire when the caller reports them with
-#' [hr_effort_event()].
+#' name of your own that you list in `on`) fire when the caller reports them
+#' with [hr_effort_event()].
 #'
 #' The policy keeps its state on the run's trace, so a call without a trace
 #' goes out at `base`. Each raise writes an `"effort.escalate"` step naming the triggers,
@@ -61,9 +61,12 @@
 #' @param base The starting effort: one level, or a character vector named
 #'   by call stem.
 #' @param to The raised effort, one level.
-#' @param on The triggers that raise the next stage. When not given, the names
-#'   in `replies` are added to the default. A name in `replies` that a given
-#'   `on` leaves out never raises a stage, and a warning says so.
+#' @param on The triggers that raise the next stage. The default is all of
+#'   `"truncated"`, `"parse_failure"`, `"schema_failure"`, `"verify_failed"`,
+#'   `"not_in_document"`, `"unclear"` and `"disagreement"`, plus the names in
+#'   `replies`. List a trigger of your own here if you report it with
+#'   [hr_effort_event()]. When you give `on`, a name in `replies` that it leaves
+#'   out never raises a stage, and a warning says so.
 #' @param max_escalations The most raises in one run: a whole number, 0 or
 #'   more, or `Inf` for no limit.
 #' @param replies `NULL`, or a named character vector from trigger name to
@@ -494,8 +497,14 @@ effort_boundary <- function(st, policy, stage, trace) {
 #' @family harness
 #' @export
 #' @examples
+#' cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+#' pol <- hr_effort_escalate(base = "low", to = "high")
 #' tr <- hr_trace()
-#' hr_effort_event(tr, "disagreement")   # no policy has run: nothing recorded
+#' hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+#'         effort = pol)$text
+#' hr_effort_event(tr, "disagreement")   # your own check failed
+#' hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+#'         effort = pol)$text
 hr_effort_event <- function(trace, event, ...) {
   if (!is.character(event) || length(event) != 1L || is.na(event) || !nzchar(event)) {
     gr_abort("`event` must be one trigger name.", class = "gr_bad_setting")
@@ -527,7 +536,15 @@ hr_effort_event <- function(trace, event, ...) {
 #' @family harness
 #' @export
 #' @examples
-#' hr_effort_log(hr_trace())
+#' cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+#' pol <- hr_effort_escalate(base = "low", to = "high")
+#' tr <- hr_trace()
+#' invisible(hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+#'                   effort = pol))
+#' hr_effort_event(tr, "disagreement")
+#' invisible(hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+#'                   effort = pol))
+#' hr_effort_log(tr)
 hr_effort_log <- function(trace) {
   empty <- data.frame(after = character(0), stage = character(0), triggers = character(0),
                       to = character(0), calls = integer(0), resolved = logical(0),

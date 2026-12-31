@@ -37,10 +37,10 @@
 #' @export
 #' @examples
 #' log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
-#' out <- hr_observation_cap(log, 60, dir = tempdir())
+#' out <- hr_observation_cap(log, 200, dir = tempdir())
 #' cat(out)
 #' attr(out, "truncated")
-#' length(readLines(attr(out, "spill")))
+#' length(readLines(attr(out, "spill"), warn = FALSE))
 hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"), dir = NULL,
                                model = NULL) {
   plain_args()

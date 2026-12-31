@@ -103,7 +103,8 @@
 #' @param x An `hr_mdd` or `hr_n_needed`.
 #' @param ... Ignored.
 #' @return `hr_mdd()` returns an object of class `hr_mdd`, a list with
-#'   `mdd` and the design it rests on: `n_items`, `n_clusters`, `m`, `m_adj`
+#'   `mdd` (a proportion: 0.08 is 8 points, the unit `print()` uses) and the
+#'   design it rests on: `n_items`, `n_clusters`, `m`, `m_adj`
 #'   (the size after the cv correction), `icc`, `cv`, `de`, `n_eff`,
 #'   `p_disc`, `power`, `alpha`, `alpha_adj`, `n_contrasts`, `holm`, `df`
 #'   (C - 1), the t quantiles `t_alpha` and `t_power` the MDD uses, and the

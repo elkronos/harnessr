@@ -932,15 +932,22 @@ hr_scores_coders <- function(scores) {
 #'
 #' `hr_scores_consensus()` turns an [hr_scores()] table into one value per
 #' item. An item one rater scored takes that score, and an item whose raters
-#' agree takes the value they gave, under every rule. On a disagreement, each rule gives:
+#' agree takes the value they gave, unless you give another in `adjudication`.
+#' On a disagreement `rule` decides: `"majority"` takes the value more than half
+#' of the raters gave, `"unanimous"` gives `NA`, and `"adjudicated"` takes the
+#' value you supply.
+#'
+#' @details
+#' On a disagreement, each rule gives:
 #'
 #' - `"majority"`: the value more than half of the item's raters gave. With
 #'   no such value (a tie, or three raters with three values) the item gets
 #'   `NA`.
 #' - `"unanimous"`: `NA`.
 #' - `"adjudicated"`: the value in `adjudication`, or `NA` when it has none
-#'   for the item. A value in `adjudication` also replaces the raters' value
-#'   on an item they agreed on.
+#'   for the item. It does not fall back on the majority. A value in
+#'   `adjudication` also replaces the value of an item the raters agreed on or
+#'   one rater scored.
 #'
 #' An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
 #' counts such items. An unsettled item is not an error: settle them in
@@ -993,8 +1000,9 @@ hr_scores_coders <- function(scores) {
 #'                scale = c("pass", "fail", "unsure"))
 #' hr_scores_consensus(s)
 #'
-#' # q2 has no majority. An adjudicator settles it.
-#' hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
+#' # q2 has no majority. The adjudicated rule does not use the majority, so give a
+#' # value for each item the raters disagreed on, q1 as well.
+#' hr_scores_consensus(s, "adjudicated", adjudication = c(q1 = "pass", q2 = "fail"))
 hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjudicated"),
                                 adjudication = NULL) {
   plain_args()

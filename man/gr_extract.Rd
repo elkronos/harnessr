@@ -41,8 +41,12 @@ about what counts as the primary outcome; it does not decide what is
 collected, because \code{fields} does that. Defaults to a neutral instruction.}
 
 \item{recipe}{The ingest and segmentation to use. The reader is always
-\code{extract}, whatever the recipe says, and a \verb{reader =} override in \code{...}
-is an error.}
+\code{extract}, whatever the recipe says, and a \verb{reader =} override in \code{...} is
+an error. The default, \code{"research"}, cleans with the \code{"academic"} preset,
+which removes figure and table captions, and the reference list with all
+that follows it, before the model reads the text. A value stated only in a
+caption or in an appendix after the references then looks like one the
+document does not report. To keep them, pass \code{clean = "standard"}.}
 
 \item{client, store, on_error, max_total_usd, recursive}{As \code{\link[=gr_read_many]{gr_read_many()}}.
 Set \code{store} for a long run: an interrupted extraction resumes instead of
@@ -274,6 +278,9 @@ x$table[, c("document", "design", "n", "n_unverified", "status")]
 x$evidence[, c("field", "quote", "verified")]
 }
 \seealso{
-\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_read_many]{gr_read_many()}},
+\code{\link[=gr_fields]{gr_fields()}} and \code{\link[=gr_protocol]{gr_protocol()}} for the schema,
+\code{\link[=gr_extract_agreement]{gr_extract_agreement()}} to compare the table with another, such as a
+person's, \code{\link[=gr_claims]{gr_claims()}} and \code{\link[=gr_synthesise]{gr_synthesise()}} for the next stages,
+\code{\link[=gr_audit_report]{gr_audit_report()}} to show each value with its quote, \code{\link[=gr_read_many]{gr_read_many()}},
 \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}
 }

@@ -33,9 +33,13 @@ downloaded as \code{\link[=gr_ingest]{gr_ingest()}} downloads one.}
 
 \item{recipe}{One recipe, applied to every document.}
 
-\item{client}{A \code{gr_client}. Wrap it in \code{\link[=hr_cache_client]{hr_cache_client()}} for a long run:
-with a durable cache directory, a restart pays for nothing it has already
-answered. A closure-backed client (\code{\link[=hr_backend_client]{hr_backend_client()}} or
+\item{client}{An \code{\link[=hr_client]{hr_client()}}. \code{NULL} (the default) builds one from the
+session's settings: the requests go to your provider and are billed, and
+without an API key the call stops with an error of class \code{gr_auth_error}.
+To try the call for free, give an \code{\link[=hr_mock_client]{hr_mock_client()}}. Wrap the client in
+\code{\link[=hr_cache_client]{hr_cache_client()}} for a long run: with a durable cache directory, a
+restart pays for nothing it has already answered.
+A closure-backed client (\code{\link[=hr_backend_client]{hr_backend_client()}} or
 \code{\link[=hr_mock_client]{hr_mock_client()}}) reuses a cache or a \code{store} across sessions only if it
 was given a stable \code{id}; see \code{\link[=hr_backend_client]{hr_backend_client()}} for why.}
 

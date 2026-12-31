@@ -37,7 +37,9 @@
 #'   see [hr_node()].
 #' @param routes,parts,voters Named lists of steps.
 #' @param name,... The flow's name, and more arguments of [hr_flow()], such as
-#'   `max_usd`, `save_dir` and `workers`.
+#'   `max_usd`, `save_dir` and `workers`. `hr_flow_revise()` has a loop, so it
+#'   needs `max_usd`, the most one run may spend in US dollars. The others need
+#'   it when a step is an agent or `workers` is above 1.
 #' @return An [hr_arm()], as [hr_flow()] returns.
 #' @seealso [hr_flow()], [ag_step()], `vignette("workflows")`
 #' @family harness

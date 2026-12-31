@@ -21,11 +21,14 @@ top-level fields \code{\link[=as_json]{as_json()}} leaves out. \code{utc_offset}
 session's offset from UTC in seconds, which places a local step's \code{at} time
 when the file is read back in another time zone (see \code{\link[=hr_trace_read]{hr_trace_read()}}).
 \code{effort_state}, written only when an \code{\link[=hr_effort_escalate]{hr_effort_escalate()}} policy sent a
-request on the trace, is the policy's state at the end of the run, from
-which \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back.
-\code{effort_folded}, written only when there are any, holds the raises of the
-traces folded into this one. The file holds everything \code{\link[=hr_replay_client]{hr_replay_client()}}
-needs, so save a trace to take a run out of the session that recorded it.
+request on the trace, is the policy's state at the end of the run, from which
+\code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of a trace read back. \code{effort_folded},
+written only when there are any, holds the raises of the traces folded into
+this one. The file holds everything \code{\link[=hr_replay_client]{hr_replay_client()}} needs, so save a
+trace to take a run out of the session that recorded it. That includes the
+prompts and replies, and so the text of your documents.
+\code{hr_options(mask_secrets = TRUE)}, off by default, masks key-shaped strings
+only. Read the file before you share it.
 }
 \details{
 \code{hr_trace_save()} writes the JSON to a temporary file in the same directory

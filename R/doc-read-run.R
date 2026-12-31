@@ -15,6 +15,32 @@
 #' @param spec A `gr_read_spec`, a reader name, or a named list.
 #' @param trace Optional `gr_trace`; one is created when omitted.
 #' @return A [gr_answer]. Check `$partial` before trusting `$answer`.
+#'
+#' @section Limits and errors:
+#' A paid API bills each request, so harnessr holds a read to a limit on calls
+#' and a limit on spending. They come from the governor of `trace` (see
+#' [hr_governor()]) or, when it has none, from `hr_options(max_calls = )` (400
+#' by default) and `hr_options(max_cost_usd = )` (5 US dollars by default).
+#' Everything already on `trace` counts towards them. The spending limit covers
+#' only models with a registered price (see [hr_register_model()]).
+#'
+#' `gr_read()` stops with an error before its first request in these cases:
+#'
+#' * `gr_call_cap`: the reader is expected to need more calls than are left.
+#' * `gr_cost_cap`: the spending limit is already used up, or the reader sends
+#'   every chunk and that alone costs more than is left.
+#' * `gr_auth_error`: the client has no API key.
+#' * `gr_unknown_method`: no reader has that name.
+#'
+#' With `parallel = TRUE`, the most the read could need must fit both limits,
+#' or it stops with `gr_call_cap` or `gr_cost_cap`.
+#'
+#' Otherwise harnessr checks each request before it sends it. When a limit
+#' refuses one, you still get an answer, with `$partial` `TRUE` and the limit
+#' in `$notes` (`call_cap_reached` or `cost_cap_reached`). A reader that picks
+#' its chunks, such as `"retrieve"`, can end this way without having sent
+#' anything. A failed request also makes the answer partial.
+#'
 #' @seealso [gr_readers()], [gr_read_spec()], [gr_answer], [answer_document()]
 #' @family reading functions
 #' @export

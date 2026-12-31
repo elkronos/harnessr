@@ -34,9 +34,17 @@ environment variable: the run stops with a \code{gr_auth_error}, unless
 
 \item{embedding_model}{Default embedding model id.}
 
-\item{max_retries, retry_pause_base}{Retry policy for transient failures.}
+\item{max_retries, retry_pause_base}{How many times to try a transient failure
+again (0 to 10), and the base of the pause between tries in seconds (0 to
+60). The longest pause doubles with each try, up to 60 seconds, and each
+pause is a random time between half of it and all of it. A wait the server
+asks for replaces the pause. \code{NULL} takes \code{\link[=hr_options]{hr_options()}}: 4 and 2 unless you
+changed them. A value outside the range is moved to its nearest end without
+a warning.}
 
-\item{timeout}{Per-request timeout in seconds.}
+\item{timeout}{Seconds one request may take, 1 to 3600. \code{NULL} takes
+\code{hr_options("request_timeout")}, 120 unless you changed it. A value outside
+the range is moved to its nearest end without a warning.}
 
 \item{extra_body}{Named list merged into every request body: an object is
 merged field by field, the entries of an array (such as \code{tools}) are
@@ -70,8 +78,10 @@ conversation does not come back.}
 }
 \value{
 An object of class \code{gr_client}: a list of the settings above.
-Constructing one makes no request and does not require a key; the key is
-resolved at call time by \code{\link[=hr_api_key]{hr_api_key()}}.
+Constructing one makes no request and does not require a key. harnessr
+looks the key up when it sends a request: \code{api_key}, then the
+\code{harnessr.api_key} option, then \code{OPENAI_API_KEY}, or \code{ANTHROPIC_API_KEY}
+for \code{api = "messages"}.
 }
 \description{
 Each client is a value you pass to \code{\link[=hr_call]{hr_call()}}, so a Shiny app can serve two
@@ -161,6 +171,6 @@ hr_call(cl, list(list(role = "user", content = "Say hi.")), max_output = 20)
 \seealso{
 \code{\link[=hr_call]{hr_call()}} to use it, \code{\link[=hr_mock_client]{hr_mock_client()}} to work offline,
 \code{\link[=hr_cache_client]{hr_cache_client()}} to make repeat calls free, \code{\link[=hr_replay_client]{hr_replay_client()}} to
-re-run a recorded run, \code{\link[=hr_api_key]{hr_api_key()}} for key resolution, \code{\link[=hr_options]{hr_options()}}
-for the defaults, \link{gr_result} for what a call returns
+re-run a recorded run, \code{\link[=hr_api_key]{hr_api_key()}} to look up an OpenAI-style key,
+\code{\link[=hr_options]{hr_options()}} for the defaults, \link{gr_result} for what a call returns
 }

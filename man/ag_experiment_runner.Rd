@@ -83,8 +83,9 @@ ex[, c("arm", "task", "correct", "status")]
 
 # A real study needs more: tasks from a set, five seeds or more, and the
 # reference again as a rerun arm, named in `reruns`:
-#   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
-#                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#   arms$ref_rerun <- arms$ref
+#   ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#                       reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
 #   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 \dontshow{\}) # examplesIf}
 }
@@ -114,6 +115,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

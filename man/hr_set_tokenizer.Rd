@@ -2,7 +2,7 @@
 % Please edit documentation in R/core-transport-tokenize.R
 \name{hr_set_tokenizer}
 \alias{hr_set_tokenizer}
-\title{Register or inspect the active tokenizer}
+\title{Choose how tokens are counted, or register your own counter}
 \usage{
 hr_set_tokenizer(name, fn = NULL)
 }
@@ -19,7 +19,10 @@ under \code{name}.}
 Invisibly, the name of the newly active tokenizer.
 }
 \description{
-Register or inspect the active tokenizer
+Sets the tokenizer that token counts and budgets use for the rest of the
+session. With \code{fn} it first registers your own counter under \code{name}.
+\code{\link[=hr_tokenizer]{hr_tokenizer()}} returns the active one. \code{"tiktoken"} needs the reticulate
+package and Python's tiktoken, and stops with an error without them.
 }
 \examples{
 old <- hr_tokenizer()

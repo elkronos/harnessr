@@ -162,9 +162,13 @@ corpus_models_have <- function(models) {
 #'   downloaded as [gr_ingest()] downloads one.
 #' @param question The question, asked of every document.
 #' @param recipe One recipe, applied to every document.
-#' @param client A `gr_client`. Wrap it in [hr_cache_client()] for a long run:
-#'   with a durable cache directory, a restart pays for nothing it has already
-#'   answered. A closure-backed client ([hr_backend_client()] or
+#' @param client An [hr_client()]. `NULL` (the default) builds one from the
+#'   session's settings: the requests go to your provider and are billed, and
+#'   without an API key the call stops with an error of class `gr_auth_error`.
+#'   To try the call for free, give an [hr_mock_client()]. Wrap the client in
+#'   [hr_cache_client()] for a long run: with a durable cache directory, a
+#'   restart pays for nothing it has already answered.
+#'   A closure-backed client ([hr_backend_client()] or
 #'   [hr_mock_client()]) reuses a cache or a `store` across sessions only if it
 #'   was given a stable `id`; see [hr_backend_client()] for why.
 #' @param store Optional directory. Each document's result is written there as

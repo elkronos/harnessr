@@ -70,11 +70,14 @@ ag_approve_refusal <- function(cmd) {
 
 #' Approve exact commands before a run
 #'
-#' In an automated or unattended run nobody is asked, so a command outside
-#' the run's allowlist (`safety.command_allowlist` in [hr_config()]) is
-#' denied. `ag_approve_rules()` lists the commands you approve in advance.
-#' Give it to [ag_run()] as `approve_rules`. Without it, which is the
-#' default, every such command is still denied.
+#' `ag_approve_rules()` lists exact commands you approve in advance, for a run
+#' with a command allowlist. No profile has the allowlist on: switch it on with
+#' `hr_config("automated", safety.command_allowlist = TRUE)`. An automated or
+#' unattended run then denies a command that is not on it (see
+#' [ag_command_allowlist()]), since nobody is asked, unless you listed that
+#' command here. Give the list to [ag_run()] as `approve_rules`. With the
+#' allowlist off, this list has no effect, and unlisted commands run unless
+#' another rule of [ag_policy()] stops them.
 #'
 #' A rule approves one command line, compared character for character once
 #' the space around it is dropped. It answers the allowlist and nothing else:
@@ -107,7 +110,10 @@ ag_approve_refusal <- function(cmd) {
 #' @family agent
 #' @export
 #' @examples
-#' ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+#' rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+#' rules
+#' # Then: ag_run(task, client, hr_config("automated", safety.command_allowlist = TRUE),
+#' #              approve_rules = rules, run_dir = "runs/lint")
 #' # Not something to approve in advance:
 #' try(ag_approve_rules("curl https://example.org"))
 ag_approve_rules <- function(commands, reviewer = NULL, reviewer_model = NULL) {

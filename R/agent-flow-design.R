@@ -40,8 +40,8 @@
 #' not give, or go above the limits below.
 #'
 #' The design becomes a flow through [hr_flow()], [hr_node()] and [ag_team()], so
-#' it passes their checks too. A design that breaks one is refused whole, not cut
-#' down. `fallback` then does the task, and `note` says why.
+#' it passes their checks too. A model's design that breaks one is refused
+#' whole, not cut down. `fallback` then does the task, and `note` says why.
 #'
 #' The request counts toward `max_usd`, and the flow gets what it left. Each agent
 #' keeps its own limits as well.
@@ -64,7 +64,9 @@
 #' @section Using a design again:
 #' `design` in the result is a plain list, and `save_to` writes it as JSON. Change
 #' it, then give the list or the file as `design =`. No model is asked then, and
-#' the design is checked again. An agent that can write to that file can change
+#' the design is checked again. If your design breaks a check, the call stops
+#' with an error of class `ag_bad_design`. It does not use `fallback`.
+#' An agent that can write to that file can change
 #' the workflow, so keep the file from agents.
 #'
 #' @param task What to do: one string, or an [ag_task()] when a part is a coding

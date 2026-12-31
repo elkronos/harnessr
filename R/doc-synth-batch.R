@@ -41,7 +41,10 @@
 #'   with a blank brief is dropped, unless the claim assignment (see `claims`)
 #'   places claims in it: then its heading is its brief.
 #' @param question The review question, for framing.
-#' @param client A `gr_client`.
+#' @param client An [hr_client()]. `NULL` (the default) builds one from the
+#'   session's settings: the requests go to your provider and are billed, and
+#'   without an API key the call stops with an error of class `gr_auth_error`.
+#'   To try the call for free, give an [hr_mock_client()].
 #' @param model,max_section_tokens,temperature Overrides for the writing calls.
 #' @param include_unclear Write also from rows with nothing extracted, and from
 #'   rows whose extraction was incomplete (status `"incomplete"`: some of the

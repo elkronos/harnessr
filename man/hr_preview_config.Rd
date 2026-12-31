@@ -10,10 +10,18 @@ hr_preview_config(config, model = NULL)
 \item{config}{A trusted \code{\link[=hr_config]{hr_config()}} with all caps on, the controller
 off, the quality objective and automatic thinking settings.}
 
-\item{model}{Optional actor override. Otherwise set \code{model.actor}.}
+\item{model}{Optional actor override. Give it when the configuration does not
+set \code{model.actor}: without either, the call stops.}
 }
 \value{
-A list with the configuration hash, actor settings, limits from
+A list with \code{format}, \code{config} (the hash), \code{role}, \code{model},
+\code{model_from}, \code{effort}, \code{switch}, \code{initial_output}, \code{sent_output},
+\code{model_output}, \code{price_known}, \code{as_of}, \code{settings} (a hash), \code{limits}
+(\code{max_steps}, \code{max_calls}, \code{max_tokens_total}, \code{max_cost_usd},
+\code{max_wall_clock_s}), \code{output_ceiling}, \code{actor_allowed}, \code{reserve_calls} and
+\code{reserve_usd}.
+
+The list holds the configuration hash, actor settings, limits from
 \code{\link[=hr_config_governor]{hr_config_governor()}}, the session model decision and output ceiling,
 and the amounts held for a closing request. The model ID is visible.
 This checks declarations only. It makes no reservation or admission
@@ -29,6 +37,10 @@ request. A smaller session ceiling does not resize the request.
 A reasoning model is sent at least \code{hr_options("reasoning_floor")}
 output tokens, so \code{sent_output} can be above \code{initial_output}.
 The ceiling is checked against what is sent.
+}
+\details{
+A configuration it cannot preview stops with an error of class
+\code{hr_preview_unsupported}.
 }
 \examples{
 client <- hr_mock_client()

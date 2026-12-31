@@ -37,8 +37,12 @@
 #'   about what counts as the primary outcome; it does not decide what is
 #'   collected, because `fields` does that. Defaults to a neutral instruction.
 #' @param recipe The ingest and segmentation to use. The reader is always
-#'   `extract`, whatever the recipe says, and a `reader =` override in `...`
-#'   is an error.
+#'   `extract`, whatever the recipe says, and a `reader =` override in `...` is
+#'   an error. The default, `"research"`, cleans with the `"academic"` preset,
+#'   which removes figure and table captions, and the reference list with all
+#'   that follows it, before the model reads the text. A value stated only in a
+#'   caption or in an appendix after the references then looks like one the
+#'   document does not report. To keep them, pass `clean = "standard"`.
 #' @param client,store,on_error,max_total_usd,recursive As [gr_read_many()].
 #'   Set `store` for a long run: an interrupted extraction resumes instead of
 #'   restarting.
@@ -227,7 +231,10 @@
 #' the sentence it was taken from and a check that the sentence is in the
 #' document.
 #'
-#' @seealso [gr_fields()], [gr_protocol()], [gr_read_many()],
+#' @seealso [gr_fields()] and [gr_protocol()] for the schema,
+#'   [gr_extract_agreement()] to compare the table with another, such as a
+#'   person's, [gr_claims()] and [gr_synthesise()] for the next stages,
+#'   [gr_audit_report()] to show each value with its quote, [gr_read_many()],
 #'   [gr_verify_evidence()], [hr_trace_cost()]
 #' @export
 #' @examples

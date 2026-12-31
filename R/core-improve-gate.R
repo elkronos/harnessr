@@ -1133,8 +1133,9 @@ signoff_rule_problems <- function(gate, rule) {
 #'   stopped), `caps_off` (the caps that were off in some run), `by`,
 #'   `decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
 #'   `signed_at` and `hash`. Signed by a rule, it also holds the `rule`, the
-#'   `change` and its measured `quality_loss`, and [hr_register_profile()]
-#'   takes it as `values`.
+#'   `change`, its measured `quality_loss` and `quality_loss_upper`, the
+#'   upper bound of that loss from the gate's interval.
+#'   [hr_register_profile()] takes it as `values`.
 #' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()]
 #' @family harness
 #' @export

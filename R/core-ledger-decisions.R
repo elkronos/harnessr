@@ -204,7 +204,12 @@ trace_auto_recipe <- function(s) {
 #' @family harness
 #' @export
 #' @examples
-#' hr_decisions(hr_trace())
+#' # A call limit refuses the second request, and the trace records that decision.
+#' cl <- hr_mock_client(function(messages, params) "ok")
+#' tr <- hr_trace(governor = hr_governor(max_calls = 1))
+#' invisible(hr_call(cl, "one", trace = tr))
+#' invisible(hr_call(cl, "two", trace = tr))
+#' hr_decisions(tr)[, c("point", "choice", "reason", "actor")]
 hr_decisions <- function(trace) {
   empty <- data.frame(step = integer(0), at = character(0), point = character(0),
                       choice = character(0), options = character(0), reason = character(0),

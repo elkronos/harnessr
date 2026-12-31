@@ -19,6 +19,38 @@ of \code{gr_recipe}s.
 Named starting points that pair a segmentation strategy with a reader that
 suits it. Each is a plain \code{gr_recipe}, so you can modify any field.
 }
+\section{The recipes}{
+
+\describe{
+\item{\code{"fast"}}{Sends the whole document in one request (\code{stuff}). Chunks
+that do not fit are left out, with a warning.}
+\item{\code{"thorough"}}{Asks about each chunk, then merges the replies
+(\code{map_reduce}).}
+\item{\code{"needle"}}{Sends only the chunks closest to the question, 8 at most
+(\code{retrieve}), and asks for citations. For one fact in a long document.}
+\item{\code{"precise"}}{Copies passages out of each chunk, then answers from
+them (\code{skim}), with citations.}
+\item{\code{"survey"}}{Summarises the chunks, then combines the summaries
+(\code{hierarchical}). For an overview of a long document. Keeps no
+evidence.}
+\item{\code{"narrative"}}{Reads the chunks in order and revises one draft
+(\code{refine}). Keeps no evidence.}
+\item{\code{"scanned"}}{Cuts by page and cleans for scans. The model scores up
+to 25 chunks, and the best 6 are read (\code{rerank}). OCR of a PDF needs the
+'tesseract' and 'magick' packages.}
+\item{\code{"research"}}{Searches and reads in up to 4 rounds (\code{iterative}),
+with citations. Its cleaning removes captions, and the reference list
+with all that follows it. \code{\link[=gr_screen]{gr_screen()}} and \code{\link[=gr_extract]{gr_extract()}} use this
+recipe's cleaning and chunks by default, with a reader of their own.}
+\item{\code{"consensus"}}{Three readers answer (\code{retrieve}, \code{map_reduce},
+\code{refine}) and one more request settles the answer (\code{ensemble}). It costs
+more than any one of them.}
+\item{\code{"legacy"}}{The cleaning and chunks of an earlier release, for
+comparison only. It removes every digit, so do not ask it for figures or
+dates.}
+}
+}
+
 \section{\code{"auto"}}{
 
 \code{\link[=answer_document]{answer_document()}} defaults to \code{recipe = "auto"}, which chooses between two

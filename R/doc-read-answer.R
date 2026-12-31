@@ -50,6 +50,10 @@
 #' @param partial `TRUE` if anything degraded: a failed call, a dropped chunk,
 #'   a truncated prompt. The help pages tell callers to check this before
 #'   trusting `$answer`, so set it whenever anything degraded.
+#'   `new_answer()` also sets it to `TRUE`, with the reason in `$notes`, when
+#'   the text cites a chunk not in `chunks_sent` (`cited_unknown`) or holds a
+#'   citation it cannot read (`cited_unparsed`), or when `evidence` has a
+#'   `verified` column with a `FALSE` in it (`unverified_evidence`).
 #' @param chunks_sent Chunk ids the reader put in front of the model,
 #'   when that is more than `chunks_used`. Used only to tell a fabricated
 #'   citation from a faithful one: a per-chunk reader drops the chunks that

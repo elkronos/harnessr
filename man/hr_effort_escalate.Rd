@@ -21,9 +21,12 @@ by call stem.}
 
 \item{to}{The raised effort, one level.}
 
-\item{on}{The triggers that raise the next stage. When not given, the names
-in \code{replies} are added to the default. A name in \code{replies} that a given
-\code{on} leaves out never raises a stage, and a warning says so.}
+\item{on}{The triggers that raise the next stage. The default is all of
+\code{"truncated"}, \code{"parse_failure"}, \code{"schema_failure"}, \code{"verify_failed"},
+\code{"not_in_document"}, \code{"unclear"} and \code{"disagreement"}, plus the names in
+\code{replies}. List a trigger of your own here if you report it with
+\code{\link[=hr_effort_event]{hr_effort_event()}}. When you give \code{on}, a name in \code{replies} that it leaves
+out never raises a stage, and a warning says so.}
 
 \item{max_escalations}{The most raises in one run: a whole number, 0 or
 more, or \code{Inf} for no limit.}
@@ -65,8 +68,8 @@ replies that are triggers: a named character vector from trigger to the
 text a reply starts with, such as \code{c(not_in_document = "NOT_IN_DOCUMENT")};
 such a trigger fires when every request of the stage replied with it.
 Other triggers (\code{"verify_failed"}, \code{"unclear"}, \code{"disagreement"}, or any
-name of your own) fire when the caller reports them with
-\code{\link[=hr_effort_event]{hr_effort_event()}}.
+name of your own that you list in \code{on}) fire when the caller reports them
+with \code{\link[=hr_effort_event]{hr_effort_event()}}.
 
 The policy keeps its state on the run's trace, so a call without a trace
 goes out at \code{base}. Each raise writes an \code{"effort.escalate"} step naming the triggers,

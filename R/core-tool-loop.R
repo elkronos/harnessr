@@ -69,7 +69,8 @@ print.hr_tool_fn <- function(x, ...) {
 #'
 #' Three caps stop the loop, each on by default: `max_steps` model requests,
 #' `max_usd` US dollars and `max_tokens` tokens, counted from when the loop
-#' starts. The dollar and token caps are added to the trace's governor while
+#' starts. The dollar cap needs a registered price (see `max_usd`).
+#' The dollar and token caps are added to the trace's governor while
 #' the loop runs, so a request that would pass them is refused before it is
 #' sent, and the trace records the refusal as for any request; the loop then
 #' stops. The trace's other limits hold as well: those of its governor, or
@@ -85,10 +86,18 @@ print.hr_tool_fn <- function(x, ...) {
 #' @param tools A list of tools from [hr_tool_fn()], or one tool.
 #' @param model The model, or `NULL` for the client's.
 #' @param max_steps The most model requests the loop makes.
-#' @param max_usd The most the loop may spend, in US dollars.
+#' @param max_usd The most the loop may spend, in US dollars. It holds only for
+#'   a model with a registered price. The built-in models have none, so set the
+#'   prices with [hr_register_model()] first. Without a price harnessr sends the
+#'   requests, with a warning of class `hr_unpriced_model`, and the loop stops
+#'   at `max_steps`, `max_tokens` or another limit of the trace. With
+#'   `hr_options(allow_unpriced = FALSE)` it refuses them.
 #' @param max_tokens The most tokens, prompt and reply, the loop may use.
-#' @param max_output The output cap of each request, or `NULL` for the
-#'   default.
+#' @param max_output The output cap of each request, or `NULL` for the default.
+#'   The dollar and token caps count every request at this cap before it is
+#'   sent, so set it, for example to 2000. With `NULL`, a model with a large
+#'   maximum output can pass `max_usd` on the first request, and the loop then
+#'   stops with `"cost"` after 0 steps.
 #' @param max_result_chars The longest tool result handed back to the model.
 #' @param trace A `gr_trace` to record into, or `NULL` for a new one.
 #' @param label The label of the requests; each is `<label>.<step>`.

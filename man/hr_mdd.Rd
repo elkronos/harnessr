@@ -85,7 +85,8 @@ is delta + true_diff.}
 }
 \value{
 \code{hr_mdd()} returns an object of class \code{hr_mdd}, a list with
-\code{mdd} and the design it rests on: \code{n_items}, \code{n_clusters}, \code{m}, \code{m_adj}
+\code{mdd} (a proportion: 0.08 is 8 points, the unit \code{print()} uses) and the
+design it rests on: \code{n_items}, \code{n_clusters}, \code{m}, \code{m_adj}
 (the size after the cv correction), \code{icc}, \code{cv}, \code{de}, \code{n_eff},
 \code{p_disc}, \code{power}, \code{alpha}, \code{alpha_adj}, \code{n_contrasts}, \code{holm}, \code{df}
 (C - 1), the t quantiles \code{t_alpha} and \code{t_power} the MDD uses, and the

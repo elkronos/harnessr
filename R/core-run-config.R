@@ -756,6 +756,17 @@ config_caps <- function(caps) {
 #' `safety.secret_guard` on (see [hr_config_options()]). A run configuration
 #' wins over [hr_options()] for the run it is handed to.
 #'
+#' `names(hr_config()$values)` lists every setting, and printing a configuration
+#' shows each with its value. The default caps are the same in every profile:
+#' 100 steps (`budget.max_steps`), 120 calls (`budget.max_calls`), 3 US dollars
+#' (`budget.max_usd`), 1800 seconds (`budget.max_wall_clock_s`; `caps` takes it
+#' as `minutes`) and 2 million tokens (`budget.max_tokens`).
+#'
+#' `"automated"` has the settings of `"laptop"` and marks the run as one nobody
+#' watches: you cannot loosen a tighten-only setting, and [ag_run()] denies an
+#' action that needs a person's approval without asking. `"scale"` is the same
+#' with `safety.sandbox = "container"`.
+#'
 #' A name in `tools.extra` must be a registered tool (see
 #' `hr_modules("tool")`): an unknown name is an error of class
 #' `gr_unknown_method`, as it is when a run starts.
@@ -1064,9 +1075,14 @@ config_renamed <- function(values) {
 
 #' The settings of a profile
 #'
+#' Shows which settings a profile of [hr_config()] changes from the defaults.
+#'
 #' @param profile `"laptop"`, `"automated"` or `"scale"`.
-#' @return A named list of the settings the profile changes from the schema
-#'   defaults; an empty list for `"laptop"`, which uses them as they are.
+#' @return A named list of the settings the profile changes from the defaults.
+#'   It is empty for `"laptop"` and for `"automated"`, which has the same
+#'   settings and marks the run as automated (see [hr_config()] for what that
+#'   changes). `"scale"` is marked as automated too, and sets `safety.sandbox`
+#'   to `"container"`.
 #' @seealso [hr_config()]
 #' @family harness
 #' @export

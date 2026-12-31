@@ -32,8 +32,9 @@ counted as wrong without a score), \code{heldout_checked} and
 stopped), \code{caps_off} (the caps that were off in some run), \code{by},
 \code{decided_by} (\code{"person"}, \code{"rule"} or \code{"model"}), \code{reason}, \code{note},
 \code{signed_at} and \code{hash}. Signed by a rule, it also holds the \code{rule}, the
-\code{change} and its measured \code{quality_loss}, and \code{\link[=hr_register_profile]{hr_register_profile()}}
-takes it as \code{values}.
+\code{change}, its measured \code{quality_loss} and \code{quality_loss_upper}, the
+upper bound of that loss from the gate's interval.
+\code{\link[=hr_register_profile]{hr_register_profile()}} takes it as \code{values}.
 }
 \description{
 \code{hr_signoff()} records that a person read a passed \code{\link[=hr_gate]{hr_gate()}} and accepts

@@ -116,9 +116,17 @@ print.gr_field <- function(x, ...) {
 #' @return A `gr_fields` object.
 #'
 #' @section Naming the fields:
-#' The names become column names, so keep them short and syntactic. The
-#' *descriptions* carry the instruction: an ambiguous
-#' description produces disagreements that look like model errors.
+#' The names become column names, so keep them short. The *descriptions* carry
+#' the instruction: an ambiguous description produces disagreements that look
+#' like model errors.
+#'
+#' Give every field its own name. It must start with a letter, hold only
+#' letters, digits, `.` and `_`, and not end in `__quote`. The extraction table
+#' uses these names itself, so you cannot: `document`, `document_id`, `status`,
+#' `duplicate_of`, `error`, `n_filled`, `n_unverified`, `conflicts`,
+#' `model_picks`, `unknown_fields`, `field`, `chunk_id`, `page`, `section`,
+#' `quote`, `verified` and `match`. A name that breaks a rule is an error of
+#' class `gr_bad_field`.
 #'
 #' @seealso [gr_field()], [gr_extract()], [gr_protocol()]
 #' @export

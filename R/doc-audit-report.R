@@ -31,10 +31,14 @@
 #' from, whether that sentence is in the document, what was written and which rows
 #' each claim rests on, and what the run cost.
 #'
-#' Pass the stages you ran. Every argument is optional, and the report leaves
-#' out what you omit.
+#' Pass the stages you ran; the report leaves out what you omit. You must give
+#' `path` and at least one of `screening`, `extraction`, `synthesis` and
+#' `answer`. Without one of those four, or when a stage is not the object it
+#' should be, the call stops with an error of class `gr_bad_audit_input`.
 #'
-#' @param path Where to write the file.
+#' @param path Where to write the HTML file. A file already there is replaced
+#'   without asking. The report quotes passages from your documents, so check
+#'   who may read them before you share it.
 #' @param screening,extraction,synthesis The objects from [gr_screen()],
 #'   [gr_extract()] and [gr_synthesise()].
 #' @param protocol The [gr_protocol()] the run was made under. Worth passing even

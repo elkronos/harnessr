@@ -106,7 +106,10 @@ entry, or to give a model its prices. harnessr ships each built-in model's
 limits but no prices, because providers change prices more often than the
 package is released: cost estimates and the \code{max_cost_usd} limit use the
 prices you set here or with \code{\link[=hr_load_models]{hr_load_models()}}. Registered entries take
-precedence over everything built in.
+precedence over everything built in. The prices last for the current R
+session: call \code{hr_register_model()} again in each new one, for example from a
+script or your .Rprofile. A spending limit does not cover a model without
+prices (see \code{\link[=hr_governor]{hr_governor()}}).
 }
 \details{
 Give both \code{context_window} and \code{max_output} to register a model in full:

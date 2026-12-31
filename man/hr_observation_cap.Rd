@@ -46,10 +46,10 @@ filled from the line that did not fit.
 }
 \examples{
 log <- paste(sprintf("test \%d ... ok", 1:400), collapse = "\n")
-out <- hr_observation_cap(log, 60, dir = tempdir())
+out <- hr_observation_cap(log, 200, dir = tempdir())
 cat(out)
 attr(out, "truncated")
-length(readLines(attr(out, "spill")))
+length(readLines(attr(out, "spill"), warn = FALSE))
 }
 \seealso{
 \code{\link[=hr_truncate]{hr_truncate()}}, \code{\link[=hr_context_apply]{hr_context_apply()}}

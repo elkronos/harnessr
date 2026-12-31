@@ -54,8 +54,10 @@
 #' @param mode `NULL` (the default) for replies as the handler gives them, or
 #'   one of `"bad_json"`, `"refuse"`, `"at_cap"` and `"overflow"`, or a
 #'   vector of HTTP status codes such as `c(429, 500, 200)`. See Details.
-#' @return An object of class `gr_client`, with `$calls()`, `$embeds()` and
-#'   `$reset()`.
+#' @return An object of class `gr_client`. `$calls()` returns a list with one
+#'   element per chat request, each with `messages`, `params`, `result` and
+#'   `label`. `$embeds()` returns one per embedding request, each with `texts`
+#'   and `model`. `$reset()` clears both, and starts a `mode` sequence again.
 #' @seealso [hr_client()], [hr_call()], [gr_result], [gr_example()] for a
 #'   document to run against, [hr_script_client()] for a script of replies
 #'   checked request by request

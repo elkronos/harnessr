@@ -108,6 +108,12 @@ cost fits \code{max_usd} and its two arms have names that differ, as
 \code{\link[=hr_experiment]{hr_experiment()}} needs. With \code{base} it must also state a hypothesis, and
 with a \code{signoff_rule} its margin may not be wider than the rule's
 \code{max_margin}. A model's margin outside (0, 1) is replaced by \code{margin}.
+
+The call sends the model a request, which a paid API bills. It makes no run
+of the study. A reply it cannot use is an error of class \code{hr_design_failed}:
+one it cannot read, one that changes a setting not in \code{settings} or gives it
+a value not listed, or one whose two arms are the same. Call it again, or
+narrow \code{settings}.
 }
 \section{How the study is sized}{
 

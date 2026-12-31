@@ -27,6 +27,34 @@ anything flows between them) sets both the cost and the quality of the
 answer. You can read one chunk set many ways; \code{\link[=gr_readers]{gr_readers()}} lists the
 readers and what each costs.
 }
+\section{Limits and errors}{
+
+A paid API bills each request, so harnessr holds a read to a limit on calls
+and a limit on spending. They come from the governor of \code{trace} (see
+\code{\link[=hr_governor]{hr_governor()}}) or, when it has none, from \code{hr_options(max_calls = )} (400
+by default) and \code{hr_options(max_cost_usd = )} (5 US dollars by default).
+Everything already on \code{trace} counts towards them. The spending limit covers
+only models with a registered price (see \code{\link[=hr_register_model]{hr_register_model()}}).
+
+\code{gr_read()} stops with an error before its first request in these cases:
+\itemize{
+\item \code{gr_call_cap}: the reader is expected to need more calls than are left.
+\item \code{gr_cost_cap}: the spending limit is already used up, or the reader sends
+every chunk and that alone costs more than is left.
+\item \code{gr_auth_error}: the client has no API key.
+\item \code{gr_unknown_method}: no reader has that name.
+}
+
+With \code{parallel = TRUE}, the most the read could need must fit both limits,
+or it stops with \code{gr_call_cap} or \code{gr_cost_cap}.
+
+Otherwise harnessr checks each request before it sends it. When a limit
+refuses one, you still get an answer, with \verb{$partial} \code{TRUE} and the limit
+in \verb{$notes} (\code{call_cap_reached} or \code{cost_cap_reached}). A reader that picks
+its chunks, such as \code{"retrieve"}, can end this way without having sent
+anything. A failed request also makes the answer partial.
+}
+
 \examples{
 ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 120))
 

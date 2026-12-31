@@ -3,8 +3,11 @@
 
 #' Prepare local sources and locate exact quotations
 #'
-#' Give each local text or Markdown file a distinct name. Preparation
-#' copies each input to a temporary folder, extracts text with the built-in
+#' Read local text and Markdown files into passages you can give to
+#' [gr_read()], and later find the exact place of a quotation in them. Give
+#' each file a distinct name.
+#'
+#' Preparation copies each input to a temporary folder, extracts text with the built-in
 #' reader and packs paragraphs without calling a model. It records a
 #' reason for each excluded input. It removes the temporary copies before
 #' returning. The result still contains private paths and text in memory.
@@ -54,17 +57,31 @@
 #'   in extracted text. An inserted separator has no source location.
 #'   `gr_source_chunks()` returns a `gr_chunks` object.
 #'   `gr_source_projection()` returns the path of the new file.
-#'   `gr_locate_quote()` returns a data frame with a `status` attribute.
+#'   `gr_locate_quote()` returns a data frame with a `status` attribute. It has
+#'   one row for each occurrence in each passage that holds it, so an
+#'   occurrence in text that two passages share gives two rows. `source_id`,
+#'   `revision`, `prepared` and `representation` identify the prepared text,
+#'   `passage_id` and `chunk_id` the passage. `first` and `last` are byte
+#'   positions in the extracted text. `overlap` is `TRUE` when the match lies
+#'   in text the passage repeats from the one before it. The values of
+#'   `status`:
 #'   `"located"` identifies one occurrence, `"ambiguous"` several,
 #'   `"incomplete"` insufficient views and `"not_found"` no exact match.
 #'   The `incomplete` attribute separately records incomplete coverage.
 #'   `mode` identifies the revision check used. A stale reference raises
 #'   `gr_stale_source`.
+#' @seealso [gr_read()] to read the chunks, [gr_read_preview()] to check a
+#'   question before you send it, [gr_verify_evidence()]
 #' @examples
 #' f <- tempfile(fileext = ".txt")
 #' writeLines("Keep invoice numbers like 0017 unchanged.", f)
 #' sources <- gr_prepare_sources(c(invoices = f))
-#' gr_locate_quote(sources, "invoices", "0017")[c("chunk_id", "first", "last")]
+#' chunks <- gr_source_chunks(sources, "invoices")
+#' cl <- hr_mock_client(function(m, p) "0017")
+#' gr_read(chunks, "Which invoice number is given?", cl, "stuff")$answer
+#' found <- gr_locate_quote(sources, "invoices", "0017")
+#' attr(found, "status")
+#' found[c("chunk_id", "first", "last")]
 #' unlink(f)
 #' @export
 gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,

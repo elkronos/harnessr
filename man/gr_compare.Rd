@@ -22,7 +22,10 @@ gr_compare(
 
 \item{recipes}{A character vector of recipe names, or a list of \code{gr_recipe}s.}
 
-\item{client}{A \code{gr_client}.}
+\item{client}{An \code{\link[=hr_client]{hr_client()}}. \code{NULL} (the default) builds one from the
+session's settings: the requests go to your provider and are billed, and
+without an API key the call stops with an error of class \code{gr_auth_error}.
+To try the call for free, give an \code{\link[=hr_mock_client]{hr_mock_client()}}.}
 
 \item{allow_duplicates}{Run duplicates anyway (useful at temperature > 0 to
 measure variance).}

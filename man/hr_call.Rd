@@ -61,7 +61,11 @@ an entry; the \code{\link[=hr_replay_client]{hr_replay_client()}} key keeps it.}
 
 \item{schema_name}{Name for the schema.}
 
-\item{trace}{Optional \code{gr_trace} to record this call into.}
+\item{trace}{Optional \code{gr_trace} to record this call into. The limits of a
+run (\code{max_calls}, \code{max_cost_usd} and the others, see \code{\link[=hr_governor]{hr_governor()}}) are
+counted over the calls of one trace. With \code{NULL}, the default, each call is
+checked by itself, so a loop of calls has no total limit: make one
+\code{\link[=hr_trace]{hr_trace()}} before the loop and pass it to every call.}
 
 \item{label}{Short label for the trace entry.}
 
@@ -103,8 +107,9 @@ follows \code{...}.}
 definitions, or one. \code{NULL} (the default) offers none, and the request
 and its keys are what they were before tools existed. A model that asks
 for tools returns them in the result's \code{tool_calls}, each with \code{id},
-\code{name} and \code{arguments} (the JSON text it wrote); nothing runs them. To
-answer, send the conversation back with the assistant message carrying
+\code{name} and \code{arguments} (the JSON text it wrote). \code{hr_call()} does not run
+them; \code{\link[=hr_tool_loop]{hr_tool_loop()}} does, for tools made with \code{\link[=hr_tool_fn]{hr_tool_fn()}}. To
+answer yourself, send the conversation back with the assistant message carrying
 \code{tool_calls} and one message per call with role \code{"tool"}, its
 \code{tool_call_id} and the result as \code{content}. When the result also has
 \code{thinking} (a Messages API reply from a model that reasoned first), copy
@@ -162,7 +167,9 @@ smaller prompt your own function makes; see \code{\link[=hr_options]{hr_options(
 retries a recorded refusal only where the recorded run did.
 }
 \description{
-Call a model
+Sends one request to a model and returns its reply. \code{hr_call()} checks the
+request against the run's spending and call limits first. A paid API bills
+each request sent.
 }
 \examples{
 cl <- hr_mock_client(function(messages, params) "The answer is 42.")

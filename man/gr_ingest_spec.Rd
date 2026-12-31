@@ -22,11 +22,23 @@ gr_ingest_spec(
 )
 }
 \arguments{
-\item{clean}{A preset name (\code{"none"}, \code{"minimal"}, \code{"standard"},
-\code{"academic"}, \code{"scan"}, \code{"legacy"}) or a character vector of cleaner
-names from \code{gr_cleaners()}.}
+\item{clean}{A preset name, or a character vector of cleaner names from
+\code{\link[=gr_cleaners]{gr_cleaners()}}. \code{"none"} changes nothing. \code{"minimal"} runs
+\code{control_chars} and \code{collapse_whitespace}. \code{"standard"} (the default) adds
+\code{page_numbers}, \code{hyphenation} and \code{ligatures}. \code{"academic"} is
+\code{"standard"} plus \code{captions} and \code{references}: it removes caption lines,
+and the text from the reference list to the end, appendices included (see
+\code{references_after}). \code{"scan"} is \code{"standard"} plus \code{headers_footers}.
+\code{"legacy"} runs \code{page_numbers}, \code{captions}, \code{urls}, \code{emails},
+\code{references}, \code{remove_numbers} and \code{collapse_whitespace}, so it removes
+every digit. Cleaning runs before the model reads, so an answer cannot use
+what it removed.}
 
-\item{ocr}{\code{"auto"} (OCR pages with no text layer), \code{"always"}, or \code{"never"}.}
+\item{ocr}{\code{"auto"} (OCR pages with no text layer), \code{"always"}, or
+\code{"never"}. OCR of PDF pages needs the 'tesseract' and 'magick' packages.
+Without them you get a warning of class \code{gr_ocr_unavailable}, and a page
+with no text layer comes back empty. \code{stats$unread_pages} of the document
+lists such pages, and an answer drawn from the document is marked partial.}
 
 \item{ocr_lang}{Tesseract language code.}
 

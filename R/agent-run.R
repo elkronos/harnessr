@@ -47,9 +47,17 @@ ag_terminal_states <- function() {
 #' @param prompt What to ask the model, as you would ask a person.
 #' @param test How to check the result: `NULL` for no check, `"testthat"` to
 #'   run `testthat::test_dir("tests/testthat")`, or the command itself as a
-#'   character vector, run in the workspace. How the command's result is
-#'   read is `test_parse`: by default it must print a testthat summary line.
-#' @param ref The commit to start from.
+#'   character vector, run in the workspace. The `test_dir()` call does not
+#'   load your package: the tests see its functions only when a file in that
+#'   folder, such as a helper file or the test file itself, sources or loads
+#'   them. For an R package give
+#'   `c("Rscript", "-e", "testthat::test_local(reporter = 'check')")`, which
+#'   loads it first. Try the command on your repository before a paid run. How
+#'   the command's result is read is `test_parse`: by default it must print a
+#'   testthat summary line.
+#' @param ref The commit, branch or tag to start from. The run sees what is
+#'   committed there. It leaves out uncommitted edits and untracked files
+#'   without a warning, so commit first.
 #' @param id A short name for the task, used in the run's folder name.
 #' @param protected Paths the run may not change, on top of the policy's
 #'   defaults (see [ag_policy()]).
@@ -299,7 +307,11 @@ ag_offline_client <- function(client) {
 #'
 #' Before it starts, the run is checked. A client that calls a real model
 #' needs a sandbox that isolates (`"container"`) and a dollar cap; the copy
-#' sandbox is for offline clients only. A dollar cap holds only a model with
+#' sandbox is for offline clients only. The container sandbox needs Docker
+#' running and an image you build once with [ag_sandbox_image()]. Without them
+#' the run ends `"error"` before it asks the model, and `stop_reason` says what
+#' is missing.
+#' A dollar cap holds only a model with
 #' a registered price, so a real model with none is refused too (class
 #' `ag_unsafe`) unless `allow_uncapped = TRUE`; register its prices with
 #' [hr_register_model()]. While `hr_options(offline_only = TRUE)` is on, a
@@ -415,8 +427,9 @@ ag_offline_client <- function(client) {
 #'
 #' @param task An [ag_task()].
 #' @param client A client that returns tool calls without running them,
-#'   such as `hr_client(api = "messages")` for Claude (it caches the
-#'   repeated conversation) or `hr_client(api = "chat")`, or for offline runs
+#'   such as `hr_client(model = "claude-sonnet-5-5", api = "messages")` for
+#'   Claude (it caches the repeated conversation) or
+#'   `hr_client(api = "chat")`, or for offline runs
 #'   [hr_script_client()] or [hr_mock_client()]. An [hr_ellmer_client()]
 #'   runs tools itself, so it is refused for tool calls.
 #' @param config A run configuration from [hr_config()].
@@ -433,6 +446,9 @@ ag_offline_client <- function(client) {
 #'   returns `TRUE` to approve. The run records each answer and who gave it:
 #'   `"function"`, or `"person"` when the function returns
 #'   `structure(TRUE, decided_by = "person")`.
+#'   With `NULL`, the default, nobody is asked, also under `"laptop"`: each
+#'   such call is denied and counts toward `safety.max_denials`. An automated
+#'   or unattended run never calls it.
 #' @param approve_rules `NULL` (the default), or the exact commands you
 #'   approve in advance, from [ag_approve_rules()]. They are the only
 #'   approval an automated or unattended run can have; without them it denies
@@ -567,8 +583,12 @@ ag_offline_client <- function(client) {
 #'
 #' \dontrun{
 #' # Not run: a real model costs money, and needs a key and a container.
+#' # Once, before the first such run: ag_sandbox_image()
 #' task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
 #'                 test = "testthat")
+#' # harnessr ships no prices, and a model without one is refused. Use your
+#' # provider's figures.
+#' hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 #' client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 #' res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
 #'               sandbox = "container", run_dir = "runs/fix-add")

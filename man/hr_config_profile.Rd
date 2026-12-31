@@ -10,11 +10,14 @@ hr_config_profile(profile = c("laptop", "automated", "scale"))
 \item{profile}{\code{"laptop"}, \code{"automated"} or \code{"scale"}.}
 }
 \value{
-A named list of the settings the profile changes from the schema
-defaults; an empty list for \code{"laptop"}, which uses them as they are.
+A named list of the settings the profile changes from the defaults.
+It is empty for \code{"laptop"} and for \code{"automated"}, which has the same
+settings and marks the run as automated (see \code{\link[=hr_config]{hr_config()}} for what that
+changes). \code{"scale"} is marked as automated too, and sets \code{safety.sandbox}
+to \code{"container"}.
 }
 \description{
-The settings of a profile
+Shows which settings a profile of \code{\link[=hr_config]{hr_config()}} changes from the defaults.
 }
 \examples{
 hr_config_profile("scale")

@@ -45,7 +45,7 @@ folder's path, so it does not see that the notes in it changed between two calls
 \dontrun{
 # Not run: a real model costs money, and needs a key.
 cfg <- hr_config("automated", knowledge.sources = ag_notes_folder(notes, "for-runs"))
-ag_run(task, client, cfg)
+ag_run(task, client, cfg, run_dir = "runs/with-notes")
 }
 }
 \seealso{
@@ -74,6 +74,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

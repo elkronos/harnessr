@@ -61,6 +61,9 @@
 #' @return An [ag_task_set()] of specifications with `repo = TRUE`, each
 #'   with `source` holding the commit and its subject. Run its tasks with
 #'   `ag_task_set_tasks(set, repo)`.
+#'   When no commit fits, the call stops with an error of class `ag_no_tasks`.
+#'   Raise `max_r_files`, `max_r_lines` or `max_test_files`, or use a
+#'   repository whose commits change code and its tests together.
 #' @seealso [ag_task_set_verify()], [ag_task_set()]
 #' @family agent
 #' @export

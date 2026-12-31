@@ -30,6 +30,13 @@ ag_protected_default <- function() {
 #' asked only when a rule asks and none denies. A
 #' denied call is not run; the model is told which rule denied it and why.
 #'
+#' [ag_run()] builds its own policy and takes none from you. Set it through
+#' `protected` of [ag_task()] and these settings of [hr_config()]:
+#' `safety.network`, `safety.max_denials`, `safety.command_allowlist`,
+#' `safety.allowlist_only` and `safety.new_tests`. Use `ag_policy()` with
+#' [ag_policy_check()] to see what a policy decides about a call. Your own
+#' `rules` act there and not in a run.
+#'
 #' The default rules, in order:
 #' \describe{
 #'   \item{`unknown_tool`}{A tool not offered in this run is denied.}
@@ -452,7 +459,13 @@ ag_policy_ask <- function(policy, call, asks, approve, rule_approver = NULL) {
 #' make, and R or Rscript running a script file. Interpreters given inline
 #' code are asked about even when listed.
 #'
+#' No profile uses an allowlist by default. Switch this one on with
+#' `hr_config("automated", safety.command_allowlist = TRUE)`, and narrow it
+#' with `safety.allowlist_only`. The run then denies any other command, or asks
+#' you when it is not automated and has an `approve` function.
+#'
 #' @return A sorted character vector of command names.
+#' @seealso [ag_policy()], [ag_approve_rules()], [hr_config()]
 #' @family agent
 #' @export
 #' @examples

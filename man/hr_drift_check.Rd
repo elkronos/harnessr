@@ -47,8 +47,12 @@ in (0, 1), or \code{NULL} for no alert.}
 
 \item{scorer}{The scorer the frozen benchmark used; checked by name.}
 
-\item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the live rerun is held to, or \code{NULL}
-to take the limits from \code{\link[=hr_options]{hr_options()}}.}
+\item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the live rerun is held to, or \code{NULL} to
+take the limits from \code{\link[=hr_options]{hr_options()}} (400 calls and 5 US dollars unless you
+changed them). The rerun sends the arm's requests for every item \code{runs}
+times, and a paid API bills them. Give a governor with room for all of
+them: a run that a limit stops counts as wrong, which looks like lost
+accuracy. The result's \code{notes} say how many live runs ended that way.}
 
 \item{B}{The number of cluster resamples, at least 100. Used under
 \code{method = "bca"}.}

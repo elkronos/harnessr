@@ -142,7 +142,10 @@ the run as a whole. Without a governor, \code{hr_options(max_calls =)} stays a
 limit per document for \code{\link[=gr_read_many]{gr_read_many()}} and per stage for the others. A
 trace made without one, including those the package makes for itself,
 reads the limits from \code{\link[=hr_options]{hr_options()}} each time it checks, so changing an
-option affects runs that are already going, as it always has.
+option affects runs that are already going, as it always has. Limits are
+counted over one trace. An \code{\link[=hr_call]{hr_call()}} made with \code{trace = NULL} is checked
+by itself, as if it were the whole run, so calls without a shared trace
+have no total limit.
 }
 \section{A reserve for the closing call}{
 

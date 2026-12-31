@@ -15,7 +15,12 @@
 #     produces a hard API failure;
 #   * script-aware: CJK and other dense scripts are counted per-character.
 
-#' Register or inspect the active tokenizer
+#' Choose how tokens are counted, or register your own counter
+#'
+#' Sets the tokenizer that token counts and budgets use for the rest of the
+#' session. With `fn` it first registers your own counter under `name`.
+#' [hr_tokenizer()] returns the active one. `"tiktoken"` needs the reticulate
+#' package and Python's tiktoken, and stops with an error without them.
 #'
 #' @param name One of the built-in tokenizers (`"heuristic"`, `"words"`,
 #'   `"chars"`, `"tiktoken"`) or a name previously registered with a custom

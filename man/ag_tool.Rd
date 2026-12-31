@@ -56,6 +56,17 @@ The tool's version is a hash of \code{fn}'s code, unless \code{version} is given
 \code{\link[=ag_run]{ag_run()}} keeps it in \code{run.json}, and \code{\link[=ag_resume]{ag_resume()}} refuses to go on
 with a tool whose code changed.
 }
+\section{Where it runs}{
+
+\code{fn} runs in your R session, not in the sandbox, also when the run uses
+\code{"container"}. It can reach your files, your network and your environment
+variables, keys included, and the model chooses its arguments. A run ends
+\code{"error"} when a tool changes the workspace. Nothing checks what \code{fn} does
+outside it. So open files only through \code{.ctx$path()}, which refuses a path
+outside the workspace. Do not pass an argument to a shell, to \code{eval()} or
+into a URL unchecked, and do not return what the model should not see.
+}
+
 \examples{
 count_lines <- function(path, .ctx) {
   sprintf("\%s has \%d lines.", path, length(readLines(.ctx$path(path))))
@@ -91,6 +102,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

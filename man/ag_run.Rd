@@ -23,8 +23,9 @@ ag_run(
 \item{task}{An \code{\link[=ag_task]{ag_task()}}.}
 
 \item{client}{A client that returns tool calls without running them,
-such as \code{hr_client(api = "messages")} for Claude (it caches the
-repeated conversation) or \code{hr_client(api = "chat")}, or for offline runs
+such as \code{hr_client(model = "claude-sonnet-5-5", api = "messages")} for
+Claude (it caches the repeated conversation) or
+\code{hr_client(api = "chat")}, or for offline runs
 \code{\link[=hr_script_client]{hr_script_client()}} or \code{\link[=hr_mock_client]{hr_mock_client()}}. An \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}
 runs tools itself, so it is refused for tool calls.}
 
@@ -45,7 +46,10 @@ when \code{NULL}, where \code{"auto"} is \code{"container"} for a real model and
 call the policy wants approved, for runs that are not automated. It
 returns \code{TRUE} to approve. The run records each answer and who gave it:
 \code{"function"}, or \code{"person"} when the function returns
-\code{structure(TRUE, decided_by = "person")}.}
+\code{structure(TRUE, decided_by = "person")}.
+With \code{NULL}, the default, nobody is asked, also under \code{"laptop"}: each
+such call is denied and counts toward \code{safety.max_denials}. An automated
+or unattended run never calls it.}
 
 \item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
 
@@ -156,7 +160,11 @@ file under \verb{_snaps/}, \code{Rplots.pdf}, \code{.Rout} files, and every file
 
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (\code{"container"}) and a dollar cap; the copy
-sandbox is for offline clients only. A dollar cap holds only a model with
+sandbox is for offline clients only. The container sandbox needs Docker
+running and an image you build once with \code{\link[=ag_sandbox_image]{ag_sandbox_image()}}. Without them
+the run ends \code{"error"} before it asks the model, and \code{stop_reason} says what
+is missing.
+A dollar cap holds only a model with
 a registered price, so a real model with none is refused too (class
 \code{ag_unsafe}) unless \code{allow_uncapped = TRUE}; register its prices with
 \code{\link[=hr_register_model]{hr_register_model()}}. While \code{hr_options(offline_only = TRUE)} is on, a
@@ -318,8 +326,12 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 
 \dontrun{
 # Not run: a real model costs money, and needs a key and a container.
+# Once, before the first such run: ag_sandbox_image()
 task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
+# harnessr ships no prices, and a model without one is refused. Use your
+# provider's figures.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
               sandbox = "container", run_dir = "runs/fix-add")
@@ -356,6 +368,7 @@ Other agent:
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

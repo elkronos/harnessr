@@ -46,7 +46,9 @@ are not passing a protocol. Each criterion is one statement a document
 either meets or does not.}
 
 \item{recipe, client, store, on_error, max_total_usd, recursive, keep_answers}{As
-\code{\link[=gr_extract]{gr_extract()}}.}
+\code{\link[=gr_extract]{gr_extract()}}. The default recipe removes captions, and the reference
+list with all that follows it, before the model sees the text;
+\code{clean = "standard"} keeps them.}
 
 \item{screen_tokens}{Cap what the model is shown, in tokens, counted from the
 start of the document. Leaving it unset shows as much as the model's context
@@ -313,5 +315,8 @@ s <- gr_screen(f, question = "Does the treatment work?",
 s$table[, c("document", "decision", "reason")]
 }
 \seealso{
-\code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_read_many]{gr_read_many()}}
+\code{\link[=gr_resolve]{gr_resolve()}} to decide the unclear records, \code{\link[=gr_reference]{gr_reference()}} and
+\code{\link[=gr_calibrate]{gr_calibrate()}} to check the screener against a person, \code{\link[=gr_flow]{gr_flow()}} for
+the counts, \code{\link[=gr_stop_test]{gr_stop_test()}} for the stopping rule, \code{\link[=gr_extract]{gr_extract()}} for the
+next stage, \code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_read_many]{gr_read_many()}}
 }

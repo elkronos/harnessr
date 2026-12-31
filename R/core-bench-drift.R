@@ -148,8 +148,12 @@
 #' @param client The client the live runs call; see [hr_benchmark()].
 #' @param reference The [hr_reference()] the frozen benchmark scored.
 #' @param scorer The scorer the frozen benchmark used; checked by name.
-#' @param governor An [hr_governor()] the live rerun is held to, or `NULL`
-#'   to take the limits from [hr_options()].
+#' @param governor An [hr_governor()] the live rerun is held to, or `NULL` to
+#'   take the limits from [hr_options()] (400 calls and 5 US dollars unless you
+#'   changed them). The rerun sends the arm's requests for every item `runs`
+#'   times, and a paid API bills them. Give a governor with room for all of
+#'   them: a run that a limit stops counts as wrong, which looks like lost
+#'   accuracy. The result's `notes` say how many live runs ended that way.
 #' @param B The number of cluster resamples, at least 100. Used under
 #'   `method = "bca"`.
 #' @param seed The seed of the live runs' private random stream and of the

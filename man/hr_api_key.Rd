@@ -14,8 +14,12 @@ The key string. Raises a \code{gr_auth_error} if none is found, or if the
 key contains a control character.
 }
 \description{
-Looks in \code{key}, then the \code{harnessr.api_key} option, then \code{OPENAI_API_KEY}.
-Never prints or logs the key.
+Finds the key for the OpenAI-style APIs (\code{api = "responses"} or \code{"chat"} in
+\code{\link[=hr_client]{hr_client()}}): \code{key}, then the \code{harnessr.api_key} option, then the
+environment variable \code{OPENAI_API_KEY}. Never prints or logs the key. A client
+with \code{api = "messages"} (Claude) reads \code{ANTHROPIC_API_KEY} in place of
+\code{OPENAI_API_KEY}. \code{hr_api_key()} does not read that variable, so it can
+report no key when a Claude client would find one.
 }
 \details{
 Spaces and line endings around the key are dropped, so a key read from a
