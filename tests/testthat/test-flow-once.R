@@ -401,10 +401,15 @@ test_that("a step that may read what a benchmark tells it without naming it coun
   begins <- function(cx) cx$para
   above <- function() parent.frame()$ctx
   held <- list(f = function(cx) cx$client)
+  generic <- function(model, cx) UseMethod("generic")
+  nexts <- function(cx) NextMethod()
+  formal <- function(model, cx) standardGeneric("formal")
   for (f in list(function(input, ctx) ctx[[nm]], function(input, ctx) ctx[[paste0("par", "ams")]],
                  function(input, ctx) Filter(is.character, ctx), function(input, ctx) unlist(ctx["client"]),
                  function(input, ctx) with(ctx, client), function(input, ctx) above(), function(input, ctx) held$f(ctx),
                  function(input, ctx) get("ctx")$client, function(input, ctx) lapply(1, one, ctx),
+                 function(input, ctx) generic(1, ctx), function(input, ctx) nexts(ctx),
+                 function(input, ctx) formal(1, cx = ctx), function(input, ctx) UseMethod("generic"),
                  function(input, ctx) ctx[["par", exact = FALSE]], function(input, ...) list(...)[[1]]$client,
                  function(input, ctx) {
                    y <- ctx
@@ -419,7 +424,7 @@ test_that("a step that may read what a benchmark tells it without naming it coun
   expect_identical(reads(function(input, ctx) ctx$item_i), "item_id")
   expect_identical(reads(function(input, ctx) begins(ctx)), "params")
   # What names other parts only is shared by the arms.
-  for (f in list(function(input, ctx) ctx$client, function(a, b) b[["results"]]$x, function(input, ctx) one(k = 2, ctx),
+  for (f in list(function(input, ctx) generic(1, ctx$client), function(input, ctx) ctx$client, function(a, b) b[["results"]]$x, function(input, ctx) one(k = 2, ctx),
                  function(input, ctx) if (is.null(ctx)) input else ctx$item, function(input, ...) input)) {
     expect_identical(reads(f), character(0))
   }
@@ -435,7 +440,10 @@ test_that("steps that read a part by another way than its name give each arm and
   log <- once_log()
   s <- once_step(log, "s", function(input, ctx, k) input, k = "one")
   nm <- "params"
+  answer <- function(model, ctx) UseMethod("answer")
+  answer.small <- function(model, ctx) ctx$params$s.k
   made <- list(params = function(ctx) ctx$param$s.k, params = function(ctx) ctx[[nm]]$s.k,
+               params = function(ctx) answer(structure(list(), class = "small"), ctx),
                item = function(ctx) ctx$item_i,
                item = function(ctx) unlist(Filter(is.character, ctx)["item_id"]))
   for (i in seq_along(made)) {

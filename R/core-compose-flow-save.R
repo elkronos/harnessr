@@ -349,7 +349,8 @@ flow_move <- function(file, from, to) {
 #' Code of a person may also read them without naming them. So all three count
 #' when it uses `ctx` in any other way than as `ctx$name`, `ctx[["name"]]` or an
 #' argument of a function of the person's, which is then looked through for what
-#' it does with it. Those that count for this reason alone are in the attribute
+#' it does with it. A generic of the person's hands it to its methods, so there
+#' all three count. Those that count for this reason alone are in the attribute
 #' `guessed`. What this package's own steps return depends on none of the three,
 #' only what a function they were given returns, which is looked through.
 #' @noRd
@@ -384,7 +385,10 @@ flow_reads_told <- function(fn) {
     around <- c("parent.frame", "sys.frame", "sys.frames", "dynGet", "eval.parent",
                 if (length(vars)) c("environment", "as.environment", "get", "get0", "mget", "eval", "evalq",
                                     "match.call", "sys.call"))
-    if (!ours && any(around %in% used)) guessed <<- told
+    # These hand the context on without naming it, to a method that is not looked
+    # up here: one may be registered, or defined later.
+    onward <- c("UseMethod", "NextMethod", "standardGeneric", "callNextMethod", "S7_dispatch")
+    if (!ours && any(c(around, if (length(vars)) onward) %in% used)) guessed <<- told
     if (length(vars)) {
       own <- c(names(formals(x)), fp_locals(body(x)))
       for (e in code) flow_ctx_uses(e, vars, whole = function() if (!ours) guessed <<- told,
