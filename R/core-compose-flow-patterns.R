@@ -150,6 +150,7 @@ flow_count <- function(input) {
 #' @noRd
 flow_text <- function(x) {
   if (is.list(x)) x <- x[["text"]]
+  x <- plain_int64(x)
   if (!is.atomic(x) || length(x) != 1L || is.na(x)) {
     gr_abort("A choice or a vote must be one value, or a list with one `text`.", class = "hr_bad_flow")
   }

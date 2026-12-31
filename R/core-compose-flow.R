@@ -241,7 +241,8 @@ node_line <- function(name, node) {
 #' flow$run("hello", list())
 hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
                     version = "0.0.1") {
-  plain_args()
+  plain_args(skip = "max_usd")
+  given_usd <- max_usd
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("A flow needs `name`, one non-blank string.", class = c("hr_bad_flow", "hr_bad_arm"))
   }
@@ -251,7 +252,7 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
              class = c("hr_bad_flow", "hr_bad_arm"))
   }
   got <- flow_nodes(list(...), what)
-  if (missing(max_usd)) max_usd <- got$max_usd
+  max_usd <- if (missing(max_usd)) got$max_usd else plain_values(max_usd, name = "max_usd")
   if (missing(save_dir)) save_dir <- got$save_dir
   if (missing(workers)) workers <- got$workers
   whole <- is.numeric(workers) && length(workers) == 1L && workers %in% 1:32
@@ -281,8 +282,27 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
                      if (length(plan$loops)) "a loop" else if (agents) "an agent" else "several workers"),
              class = c("hr_bad_flow", "gr_bad_setting"))
   }
-  steps <- lapply(nodes, `[[`, "step")
   flow_check_kinds(nodes, plan, what)
+  arm <- flow_arm(nodes, plan, name, max_usd, save_dir, workers, version)
+  # The flow as an earlier version made it, with its 64-bit integers as given.
+  was <- lapply(nodes, function(n) {
+    n$step <- step_given(n$step)
+    n
+  })
+  if (inherits(given_usd, "integer64") || !identical(was, nodes)) {
+    old <- flow_arm(was, plan, name, given_usd %||% max_usd, save_dir, workers, version)
+    attr(arm, "hr_hash_was") <- hash_given(arm$hash, old$hash)
+    if (!is.null(save_dir)) arm <- flow_saved_before(arm, nodes, was)
+  }
+  attr(arm, "hr_flow") <- list(nodes = got$nodes, max_usd = max_usd, save_dir = save_dir,
+                               workers = workers)
+  arm_annotate(arm, rebuild = chain_rebuild(arm))
+}
+
+#' The arm of a flow whose nodes are checked and wired.
+#' @noRd
+flow_arm <- function(nodes, plan, name, max_usd, save_dir, workers, version) {
+  steps <- lapply(nodes, `[[`, "step")
   flow_fp <- hr_hash(list(
     flow = lapply(names(nodes), function(n) {
       c(step_identity(n, steps[[n]]),
@@ -300,13 +320,36 @@ hr_flow <- function(..., name, max_usd = NULL, save_dir = NULL, workers = 1L,
          after = n$after, when = n$when, back_to = n$back_to, max_times = n$max_times,
          at_limit = n$at_limit, held = step_held(n$step), save = n$save,
          wait_for = n$wait_for, input = n$input, named = n$named,
-         id = hr_hash(step_identity(attr(n$step, "name", exact = TRUE), n$step)),
+         id = flow_step_id(n$step),
          most = if (inherits(n$step, "hr_step_agent")) attr(n$step, "resolved", exact = TRUE)$max_usd)
   }), plan, max_usd, save_dir, name, as.integer(workers))
-  arm <- steps_arm(name, run, steps, flow_fp, version)
-  attr(arm, "hr_flow") <- list(nodes = got$nodes, max_usd = max_usd, save_dir = save_dir,
-                               workers = workers)
-  arm_annotate(arm, rebuild = chain_rebuild(arm))
+  steps_arm(name, run, steps, flow_fp, version)
+}
+
+#' What a flow knows a step by in its saved files.
+#' @noRd
+flow_step_id <- function(step) hr_hash(step_identity(attr(step, "name", exact = TRUE), step))
+
+#' What an arm is known by in the saved files of a flow.
+#' @noRd
+flow_arm_key <- function(name, params) hr_hash(list(name, params))
+
+#' The arm of a flow that finds what an earlier version saved: `was` has the
+#' nodes with the 64-bit integers of their settings as given, whose hashes that
+#' version named the files by. They go with the folder, so that a session or a
+#' process that gets the arm from a file has them (see flow_saved()).
+#' @noRd
+flow_saved_before <- function(arm, nodes, was) {
+  known <- lapply(names(nodes), function(n) {
+    id <- flow_step_id(nodes[[n]]$step)
+    stats::setNames(list(hash_given(id, flow_step_id(was[[n]]$step))), id)
+  })
+  key <- flow_arm_key(arm$name, arm$params)
+  given <- steps_settings(lapply(was, `[[`, "step"))
+  known <- c(known, list(stats::setNames(list(hash_given(key, flow_arm_key(arm$name, given))), key)))
+  run <- environment(arm$run)
+  attr(run$save_dir, "hr_hash_was") <- unlist(known, recursive = FALSE)
+  arm
 }
 
 #' The nodes with every `after` filled in: a step that names none follows the

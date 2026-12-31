@@ -48,7 +48,8 @@
 #'   when the step is given without a name.
 #' @param fn A function of `(input, ctx)`, or of `...`; `NULL` when `build`
 #'   is given.
-#' @param params A named list of the step's settings.
+#' @param params A named list of the step's settings. A 64-bit integer in it is
+#'   read as [hr_arm()] reads one.
 #' @param schema An [hr_schema()] the settings are checked against, or
 #'   `NULL`.
 #' @param input,output What the step takes and returns: `NULL` or one of
@@ -85,9 +86,9 @@
 hr_step <- function(name, fn = NULL, params = list(), schema = NULL, input = NULL,
                     output = NULL, version = "0.0.1", build = NULL, skill = NULL) {
   plain_args(skip = "params")
-  now <- plain_values(params)
+  now <- plain_params(params)
   out <- step_make(name, fn, now, schema, input, output, version, build, skill)
-  # The step as an earlier version made it, for the hash of a chain with it.
+  # The step as an earlier version made it, for the hash of a chain or a flow with it.
   if (!identical(now, params)) {
     attr(out, "int64_form") <- step_make(name, fn, params, schema, input, output, version, build, skill)
   }
@@ -338,15 +339,24 @@ hr_chain <- function(..., name, version = "0.0.1") {
   run <- chain_run(chain_fp, lapply(steps, step_runner), nms,
                    lapply(steps, function(s) attr(s, "resolved", exact = TRUE)))
   arm <- steps_arm(name, run, steps, chain_fp, version)
-  was <- lapply(steps, attr, "int64_form", exact = TRUE)
-  if (!all(vapply(was, is.null, NA))) {
-    was[vapply(was, is.null, NA)] <- steps[vapply(was, is.null, NA)]
+  was <- lapply(steps, step_given)
+  if (!identical(was, steps)) {
     old <- withCallingHandlers(do.call(hr_chain, c(was, list(name = name, version = version))),
                                hr_chain_gap = function(w) invokeRestart("muffleWarning"))
-    attr(arm, "int64_hash") <- attr(old, "int64_hash", exact = TRUE) %||%
-      c(old$hash, hash_earlier(old$hash))
+    attr(arm, "hr_hash_was") <- hash_given(arm$hash, old$hash)
   }
   arm_annotate(arm, rebuild = chain_rebuild(arm))
+}
+
+#' A step as an earlier version made it, with the 64-bit integers of its settings
+#' as they were given; the step itself when it had none. A flow may have given
+#' the step another name since hr_step() made both.
+#' @noRd
+step_given <- function(s) {
+  was <- attr(s, "int64_form", exact = TRUE)
+  if (is.null(was)) return(s)
+  attr(was, "name") <- attr(s, "name", exact = TRUE)
+  was
 }
 
 #' What makes a step the one it is, for the configuration of a chain or a flow.
@@ -358,18 +368,25 @@ step_identity <- function(name, s) {
        extras = fingerprint_value(attr(s, "extras", exact = TRUE)))
 }
 
-#' The arm of a chain or a flow: `run`, with its steps, their settings by path
-#' and its configuration recorded.
+#' The settings of named steps by path, as the params of their arm.
 #' @noRd
-steps_arm <- function(name, run, steps, config, version) {
-  nms <- names(steps)
+steps_settings <- function(steps) {
   flat <- list()
-  for (n in nms) {
+  for (n in names(steps)) {
     p <- attr(steps[[n]], "params", exact = TRUE)
     for (k in names(p)) flat[paste0(n, ".", k)] <- list(p[[k]])
     sk <- attr(steps[[n]], "skill", exact = TRUE)
     if (!is.null(sk)) flat[[paste0(n, ".skill")]] <- skill_label(sk)
   }
+  flat
+}
+
+#' The arm of a chain or a flow: `run`, with its steps, their settings by path
+#' and its configuration recorded.
+#' @noRd
+steps_arm <- function(name, run, steps, config, version) {
+  nms <- names(steps)
+  flat <- steps_settings(steps)
   known <- unlist(lapply(nms, function(n) {
     sc <- attr(steps[[n]], "schema", exact = TRUE)
     if (inherits(sc, "hr_schema")) paste0(n, ".", names(sc)) else character(0)

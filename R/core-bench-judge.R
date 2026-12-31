@@ -161,7 +161,9 @@
 #' try(hr_judge_config("mock-model", r, mode = "select"))
 hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise"), orders = 2,
                             schema = NULL, positive = NULL) {
-  plain_args()
+  plain_args(skip = "schema")
+  given <- schema
+  schema <- plain_schema(schema)
   mode <- match.arg(mode)
   if (!is_bench_string(model)) {
     gr_abort("`model` must be one non-blank string.", class = "gr_bad_setting")
@@ -208,7 +210,7 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
                class = "gr_bad_setting")
     }
     e <- v[["enum", exact = TRUE]]
-    if (length(e)) grades <- as.character(unlist(e, use.names = FALSE))
+    if (length(e)) grades <- as.character(unlist(plain_values(e), use.names = FALSE))
   }
   if (!is.null(spec)) {
     # The rubric's levels are the only grades, whatever the schema's enum.
@@ -238,6 +240,8 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
     cfg$pass_levels <- spec$pass_levels
     cfg$rubric_object <- spec
   }
+  # Kept for judge_config_hash(), only when there was something to convert.
+  if (!identical(given, schema)) attr(cfg, "int64_schema") <- given
   cfg$hash <- judge_config_hash(cfg)
   structure(cfg, class = "hr_judge_config")
 }
@@ -260,9 +264,18 @@ judge_key_parts <- function(cfg) {
   append(.hr_judge_key_parts, .hr_judge_rubric_parts, after = match("rubric", .hr_judge_key_parts))
 }
 
+#' The hash of a configuration. An earlier version kept the 64-bit integers of a
+#' schema as they came, which is seen to as in reference_hash().
 #' @noRd
 judge_config_hash <- function(cfg) {
-  hr_hash(unclass(cfg)[judge_key_parts(cfg)])
+  given <- attr(cfg, "int64_schema", exact = TRUE) %||% cfg$schema
+  parts <- unclass(cfg)[judge_key_parts(cfg)]
+  parts["schema"] <- list(plain_schema(cfg$schema))
+  h <- hr_hash(parts)
+  if (identical(given, parts$schema)) return(h)
+  parts$schema <- given
+  hash_given(h, hr_hash(parts))
+  h
 }
 
 #' The first eight words of a text, for naming it on one line.
@@ -432,7 +445,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
                      trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
                      positive = NULL) {
-  plain_args()
+  plain_args(skip = "schema")
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")

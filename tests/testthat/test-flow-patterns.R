@@ -99,3 +99,30 @@ test_that("a round number is one answer and one route, however it is held", {
   expect_identical(route$run("x", list()), "round")
   expect_identical(harnessr:::flow_text(0.1 + 0.2), "0.3")
 })
+
+test_that("a missing vote or route in 64-bit integers is refused as any missing one", {
+  voter <- function(n, v) hr_step(n, function(input, ctx) v)
+  vote <- function(v) hr_flow_vote(list(a = voter("a", v), b = voter("b", as_int64(3)), c = voter("c", as_int64(3))),
+                                   name = "v")
+  for (none in list(NA, as_int64(NA))) {
+    expect_error(vote(none)$run("x", list()), "must be one value", class = "hr_bad_flow")
+  }
+  expect_identical(vote(as_int64("9007199254740993"))$run("x", list())$answer, "3")
+})
+
+test_that("a ready-made flow with 64-bit integers has the hash an earlier version gave it, whatever its steps' names", {
+  step <- function(n, k) hr_step(n, function(input, ctx) "yes", params = list(k = as_int64(k)))
+  makes <- list(
+    revise = function(k) hr_flow_revise(step("d", k), step("c", 2), step("r", 3), done = function(x) TRUE,
+                                        name = "f", max_usd = 4),
+    split = function(k) hr_flow_split(list(p = step("a", k), q = step("b", 2)), merge = step("m", 3), name = "f"),
+    route = function(k) hr_flow_route(step("c", k), list(p = step("a", 5), q = step("b", 2)), name = "f"),
+    vote = function(k) hr_flow_vote(list(p = step("a", k), q = step("b", 2)), name = "f"))
+  for (what in names(makes)) for (value in c("5", "9007199254740993")) {
+    was <- hashed_earlier(makes[[what]](value))$hash
+    now <- makes[[what]](value)
+    expect_false(was == now$hash, info = what)
+    expect_true(was %in% attr(now, "hr_hash_was"), info = what)
+    expect_false(was %in% attr(makes[[what]]("6"), "hr_hash_was"), info = what)
+  }
+})
