@@ -82,6 +82,19 @@ test_that("a scale is both ends' of a range, and number words have one", {
     expect_true(scale_backs(v * 1e9, q), info = q)
     expect_true(scale_backs(v, q, scale = "billion"), info = q)
   }
+  # A range goes up: a first number that is the larger has no part in the scale.
+  up <- list(list(600, 2000, "between six hundred and two thousand adults"),
+             list(6e5, 1.2e6, "between 600,000 and 1.2 million adults"),
+             list(10, 4.7e12, "from $10 to $4.7 trillion"), list(800, 1.5e3, "800 - 1.5 thousand adults"))
+  for (r in up) {
+    expect_true(scale_backs(r[[1L]], r[[3L]]), info = r[[3L]])
+    expect_true(scale_backs(r[[2L]], r[[3L]]), info = r[[3L]])
+    expect_false(scale_backs(r[[1L]] * 1e3, r[[3L]]), info = r[[3L]])
+  }
+  expect_false(scale_backs(1.2, "between 600,000 and 1.2 million adults"))
+  expect_false(scale_backs(4.7, "from $10 to $4.7 trillion"))
+  expect_false(scale_backs(1, "between one and two thousand adults"))
+  expect_true(scale_backs(1000, "between one and two thousand adults"))
   expect_false(scale_backs(2.5, "It had two and a half million users."))
   expect_true(scale_backs(2.5, "It had two and a half million users.", scale = "million"))
   expect_true(scale_backs(2, "It had two million users.", scale = "million"))

@@ -245,3 +245,23 @@ test_that("the page prints the code of build.R and offers the choices that run i
     expect_length(all_items, length(names))
   }
 })
+
+test_that("the site builder can look for the files of every guide from another folder", {
+  articles <- map_source("vignettes", "articles")
+  skip_if(is.null(articles), "the package source tree is not available")
+  skip_if_not_installed("rmarkdown")
+  skip_if_not(rmarkdown::pandoc_available(), "pandoc is not available")
+  skip_on_cran()
+  # pkgdown asks this of each page, and knitr then runs any read_chunk() there
+  # from the folder the build was started in. A copy, since it writes beside the page.
+  dir <- withr::local_tempdir()
+  file.copy(map_source("vignettes"), dir, recursive = TRUE)
+  guides <- list.files(file.path(dir, "vignettes"), "[.]Rmd$", recursive = TRUE, full.names = TRUE)
+  expect_gt(length(guides), 30L)
+  withr::local_dir(withr::local_tempdir())
+  for (g in guides) {
+    found <- tryCatch(utils::capture.output(rmarkdown::find_external_resources(g)),
+                      error = conditionMessage, warning = conditionMessage)
+    expect_true(is.character(found) && !any(grepl("cannot open|connection", found)), info = basename(g))
+  }
+})

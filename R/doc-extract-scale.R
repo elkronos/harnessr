@@ -83,7 +83,8 @@ field_scale <- function(name, field) {
 #' is one of them at another scale, as 1.2 and 1200 are for a field that names
 #' none. NA where no scale stands at the number, or the value is none of them
 #' at any scale (120), so that this says nothing. Of a range
-#' ("$3.1-3.3B") the scale is both ends'. A letter is a scale where
+#' ("$3.1-3.3B") the scale is both ends', unless the first number is the larger
+#' ("$10 to $4.7 trillion"). A letter is a scale where
 #' letter_reading() does not take it for a unit.
 #' @noRd
 at_field_scale <- function(value, quote, name, field) {
@@ -109,9 +110,15 @@ at_field_scale <- function(value, quote, name, field) {
   g <- captured(scaled, s)
   if (!nrow(g)) return(NA)
   low <- paste0(g[, 1L], g[, 2L])
-  bare <- c(low[nzchar(low)], g[, 3L])
   numbers <- function(x) quote_numbers(paste(x, collapse = " ; "), lang = lang)
-  full <- lapply(paste(bare, c(g[nzchar(low), 4L], g[, 4L])), numbers)
+  # A range goes up, so in "between six hundred and two thousand" and in
+  # "$10 to $4.7 trillion" the scale is the second number's alone.
+  own <- nzchar(low) & vapply(seq_along(low), function(i) {
+    isTRUE(max(numbers(low[i]), -Inf) > max(numbers(g[i, 3L]), -Inf))
+  }, logical(1))
+  shared <- nzchar(low) & !own
+  bare <- c(low[shared], g[, 3L])
+  full <- lapply(paste(bare, c(g[shared, 4L], g[, 4L])), numbers)
   bare <- lapply(bare, numbers)
   # Is `x` one of the amounts in full? Each is read beside its own number, as
   # quote_numbers() gives "1000 thousand" as 1000 too. Zero is zero at any scale.
@@ -120,7 +127,7 @@ at_field_scale <- function(value, quote, name, field) {
   }
   asked <- v * field_scale(name, field)
   if (amount(asked)) return(TRUE)
-  rest <- numbers(gsub(scaled, " ; ", s, perl = TRUE))
+  rest <- numbers(c(gsub(scaled, " ; ", s, perl = TRUE), low[own]))
   if (value_among(v, rest) || v %in% a$value[counted_letters(a, name, field)]) return(NA)
   if (value_among(v, unlist(full))) return(FALSE)
   # 4700 beside "$4.7 billion" is the amount in millions, unless the quotation

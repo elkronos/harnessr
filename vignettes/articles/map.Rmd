@@ -137,10 +137,12 @@ panel <- function(fn, guide, section) {
 The steps, choices and settings here are the ones the installed package has. Nothing
 here says which choice works better, only how to test it.
 
-```{r goals}
+```{r goals, purl = FALSE}
 # build.csv has the goals, their steps in order and the guides. A row at
 # position 0 names the goal and its guides. build.R has the code.
 build <- utils::read.csv("build.csv", stringsAsFactors = FALSE, na.strings = character(0))
+# purl = FALSE above: the site builder also extracts the code of each page from another
+# folder, where knitr would look for build.R and stop.
 knitr::read_chunk("build.R")
 piece <- function(name) {
   code <- knitr::knit_code$get(name)
