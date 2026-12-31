@@ -81,7 +81,8 @@ Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 \doi{10.1126/science.adi6000}
 }
 \seealso{
-\code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}
+\code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}},
+\code{vignette("judges")}, section "Scoring with a judge"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

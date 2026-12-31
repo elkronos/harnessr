@@ -53,7 +53,8 @@ gone[, c("step", "request_ref", "call_id", "action", "found")]
 nchar(gone$text)
 }
 \seealso{
-\code{\link[=hr_context_apply]{hr_context_apply()}}, \code{\link[=hr_trace_events]{hr_trace_events()}}
+\code{\link[=hr_context_apply]{hr_context_apply()}}, \code{\link[=hr_trace_events]{hr_trace_events()}},
+\code{vignette("observe")}, section "What did each module change?"
 
 Other harness: 
 \code{\link{gr_arm}()},

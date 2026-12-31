@@ -93,7 +93,8 @@ ag_mine_tasks(repo, "mine")
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}}
+\code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

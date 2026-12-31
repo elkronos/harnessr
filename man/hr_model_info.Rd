@@ -61,7 +61,8 @@ hr_model_info("openai/gpt-5")[c("id", "lookup_id", "context_window", "certain")]
 suppressWarnings(hr_model_info("some-model-from-next-year")$certain)
 }
 \seealso{
-\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_models]{hr_models()}}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_models]{hr_models()}}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("models")}, section "One model: \code{hr_model_info()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

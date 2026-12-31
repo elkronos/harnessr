@@ -136,7 +136,8 @@ guideline for reporting systematic reviews. \emph{BMJ}, n71.
 \doi{10.1136/bmj.n71}
 }
 \seealso{
-\code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_inventory]{gr_inventory()}}
+\code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_inventory]{gr_inventory()}},
+\code{vignette("review")}, section "From a search to a review"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

@@ -69,6 +69,8 @@ sig <- hr_signal("gr.iterative.can_answer", TRUE)
 hr_apply_signal(sig, pol)
 }
 \seealso{
+\code{vignette("evaluate")}, section "Signals, calibration and gate thresholds"
+
 Other signals: 
 \code{\link{hr_calibrate_signal}()},
 \code{\link{hr_calibration_valid}()},

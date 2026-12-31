@@ -1,5 +1,7 @@
 ---
 title: "Extending harnessr"
+description: >
+  Replace a step, a reader, a tool or another part of harnessr with a function of your own.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Extending harnessr}
@@ -11,50 +13,116 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-Each axis of harnessr is a registry: extractors and cleaners for ingest,
-segmenters, readers, embedders, and models. You can list each registry, swap
-one entry for another, and add your own. The core and the coding-agent layer
-keep registries of the same kind (verifiers, context strategies, tools,
-sandboxes and loops), and the run store keeps one of the kinds of object it
-can hold, so another package can extend those too.
+You can replace a part of harnessr with a function of your own. You give it a name, and use
+that name where a built-in one would go. The list of names is called a *registry*. A step of
+a chain is the simplest case: you put your function straight into the chain.
 
-harnessr treats your addition as it treats a built-in. Your module gets the same
-token caps, provenance and reporting, and it runs under the same call and
-spending limits. You can name it in a recipe, put it in an `ensemble`, and
-compare it against a built-in with `gr_compare()`.
+## Replace a step with your own {#own-step}
 
-A module that calls the model builds on the core. It sends each request with
-`hr_call()` and records it in the run's trace ("The trace" in
-`vignette("core")`), the run's limits can refuse it ("Limits and refusals" in
-`vignette("core")`), it sizes its prompts with `hr_budget()`
-(`vignette("context")`), and it passes on the run's effort
-(`vignette("effort")`). Models and their prices belong to the core too
-(`vignette("models")`). `vignette("harnessr")` introduces the package.
+`vignette("first-harness")` builds a chain that sorts customer messages. It asks a model for
+the team, checks that the reply is one of three words, and asks once more when it is not:
 
-Which section you need:
+```{r message = FALSE}
+library(harnessr)
+old <- hr_options(verbose = FALSE, embedder = "lexical")
 
+teams <- c("delivery", "billing", "technical")
+helper <- hr_mock_client(function(messages, params) {   # plays the model
+  prompt <- messages[[length(messages)]]$content
+  team <- if (grepl("parcel", prompt)) "delivery" else if (grepl("invoice", prompt)) "billing"
+          else "technical"
+  if (grepl("Hello", prompt) && !grepl("one word", prompt)) {
+    paste("This is for the", team, "team.")
+  } else team
+})
+send <- function(prompt, ctx) {
+  res <- hr_call(ctx$client, prompt, trace = ctx$trace)
+  if (!res$ok) stop(res$error)
+  res$text
+}
+
+ask <- hr_step("ask", function(input, ctx) {
+  list(message = input, text = send(paste("Which team should answer? Message:", input), ctx))
+})
+check <- hr_step("check", function(input, ctx) {
+  if (!input$text %in% teams) {
+    input$text <- send(paste("Name the team in one word. Message:", input$message), ctx)
+  }
+  input
+})
+asks_again <- hr_chain(ask, check, name = "asks-again")
+```
+
+The second request may not be needed: the reply "This is for the delivery team." already names
+the team. This step finds the name in R. Given a chain, `hr_chain()` makes a new one with your
+step in place of the old one:
+
+```{r}
+find_team <- hr_step("check", function(input, ctx) {
+  named <- teams[vapply(teams, grepl, NA, x = input$text, fixed = TRUE)]
+  if (length(named) == 1) input$text <- named
+  input
+})
+finds_it <- hr_chain(asks_again, check = find_team, name = "finds-it")
+```
+
+Compare the two on messages whose team you know:
+
+```{r}
+messages <- c(m1 = "Hello, my parcel has not come.", m2 = "The parcel is damaged.",
+              m3 = "Hello, the invoice is wrong.", m4 = "I cannot log in.")
+ref <- hr_reference(as.list(messages), labels = c("delivery", "delivery", "billing", "technical"),
+                    cluster = names(messages), split = "test")
+right <- hr_scorer(function(item, output, label) {
+  list(correct = identical(output$text, label), outcome = output$text, failure_kind = NA)
+}, name = "right")
+bench <- hr_benchmark(list(asks_again, finds_it), ref, runs = 5, client = helper, scorer = right,
+                      governor = hr_governor(max_calls = 100, max_cost_usd = 1))
+aggregate(cbind(correct, tokens_in, tokens_out) ~ arm, bench, mean)
+```
+
+Both are right on all four messages, and your step uses fewer tokens, since it never asks again.
+The stand-in was written to reply this way, so this shows how to swap a step and compare, and
+nothing about a real model. `vignette("evaluate")` says how many messages you need.
+
+## Which section you need {#which-section}
+
+harnessr has a registry for each of these: extractors, cleaners, segmenters, readers, embedders,
+models, steps, verifiers, context strategies, tools, sandboxes, loops, and the kinds of object in
+the run store. It treats your addition as it treats a built-in. A reader of yours, for example,
+runs under the same limits, is recorded in the same trace, and can be compared with a built-in one
+with `gr_compare()`.
+
+- A step for a chain or a workflow: the example above, and
+  [Registering a step](#registering-a-step) when you want to share it.
 - A document module: "Getting text in: extractors and cleaners" to
   [Using what you registered](#use), which has a table of the functions that take each
   kind.
 - A check of what you wrote: [Checking a module against the contract](#check).
-- A step for a chain or a workflow: [Registering a step](#registering-a-step).
 - A core or coding-agent module: "Registering any kind with hr_register()",
   then [a tool](#tool), [a verifier](#verifier), [a sandbox or a
   loop](#sandbox-loop), or [a kind of object in the run store](#store-kind).
 - What a module may do, and whether it fired in a run: [Module cards](#cards)
   and [the contract](#contract).
 
+A part of yours that asks a model has four things to do:
+
+- Send each request with `hr_call()`, and give it the run's trace, so that the request is counted
+  and recorded ("The trace" in `vignette("core")`).
+- Look at `ok` and `refused` in the result, since a limit can refuse a request ("Limits and
+  refusals" in `vignette("core")`).
+- Ask `hr_budget()` how long a prompt may be (`vignette("context")`).
+- Pass on the reasoning effort of the run (`vignette("effort")`).
+
 ## Setting up
 
-The examples run offline. `hr_mock_client()` returns a client whose handler
+The other examples run offline too. `hr_mock_client()` returns a client whose handler
 is an ordinary R function. You can pass it anywhere a real client goes, and it
 records every prompt it receives. Use it to check that your module does what
-you expect before you pay for real calls. `embedder = "lexical"` keeps
+you expect before you pay for real calls. `embedder = "lexical"`, set above, keeps
 embedding free and offline too.
 
-```{r message = FALSE}
-library(harnessr)
-old <- hr_options(verbose = FALSE, embedder = "lexical")
+```{r}
 cl <- hr_mock_client(function(messages, params) "Revenue was 45.2 million dollars.")
 ```
 
@@ -804,7 +872,7 @@ configuration file alone cannot choose it (`ag_unsafe`).
 A loop is a function of `(state, ctx)` that runs a prepared task to a result.
 A run takes its loop from the configuration's `loop.kind`: `"react_min"`, the
 default, or a loop you registered before you built the configuration.
-`hr_modules("loop")` lists the loops, and each has a conformance check
+`hr_modules()` with `"loop"` lists the loops, and each has a conformance check
 (`returns_result`, `stops_at_cap`, `records_events`).
 
 ## A kind of object in the run store {#store-kind}

@@ -71,7 +71,8 @@ s <- gr_resolve(s, basename(f), "include", by = "A. Reviewer",
 s$table[, c("document", "decision", "screener_decision", "resolved_by")]
 }
 \seealso{
-\code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}
+\code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
+\code{vignette("review")}, section "Screening"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

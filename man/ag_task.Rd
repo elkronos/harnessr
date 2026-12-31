@@ -113,7 +113,8 @@ ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent")}, section "A repository and a task"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

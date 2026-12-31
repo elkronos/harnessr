@@ -37,7 +37,8 @@
 #'   cost at it.
 #' @seealso [gr_prepare_sources()] for the sources, [gr_read()] with the chunks
 #'   of [gr_source_chunks()] to send the question, [gr_read_spec()],
-#'   [hr_preview_call()]
+#'   [hr_preview_call()],
+#'   `vignette("readers")`, section "Check a question before sending any text"
 #' @examples
 #' f <- tempfile(fileext = ".txt")
 #' writeLines("Keep the leading zeros in 0017.", f)

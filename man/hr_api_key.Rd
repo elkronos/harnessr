@@ -56,5 +56,6 @@ tryCatch(hr_api_key(), gr_auth_error = function(e) conditionMessage(e))
 if (!is.na(previous)) Sys.setenv(OPENAI_API_KEY = previous)
 }
 \seealso{
-\code{\link[=hr_client]{hr_client()}}
+\code{\link[=hr_client]{hr_client()}},
+\code{vignette("core")}, section "API keys and options"
 }

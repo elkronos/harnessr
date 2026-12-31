@@ -80,7 +80,8 @@ hr_state$store_kinds <- list()
 #'   `restore(values)` puts it in place in the worker.
 #' @param get,set,check Functions as described above, or `NULL`.
 #' @return `name`, invisibly.
-#' @seealso [hr_register()], [hr_modules()], [hr_check_module()]
+#' @seealso [hr_register()], [hr_modules()], [hr_check_module()],
+#'   `vignette("extending")`, section "A kind of module of your own"
 #' @family harness
 #' @export
 #' @examples

@@ -59,7 +59,8 @@ fix <- hr_step("fix", function(input, ctx) input + 1)
 hr_node(fix, after = "check", back_to = "check", when = function(x) x < 3, max_times = 5)
 }
 \seealso{
-\code{\link[=hr_flow]{hr_flow()}}
+\code{\link[=hr_flow]{hr_flow()}},
+\code{vignette("workflows")}, section "Add a check and a loop"
 
 Other harness: 
 \code{\link{gr_arm}()},

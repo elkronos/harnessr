@@ -240,7 +240,8 @@ rpt <- suppressWarnings(hr_experiment_report(ex, "ref", rerun = "ref_rerun", B =
 rpt
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_mdd]{hr_mdd()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_mdd]{hr_mdd()}},
+\code{vignette("experiments")}, section "Reading an experiment"
 
 Other harness: 
 \code{\link{gr_arm}()},

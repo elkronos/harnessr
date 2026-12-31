@@ -100,6 +100,8 @@ fit
 fit$predictions
 }
 \seealso{
+\code{vignette("evaluate")}, section "Baselines without a model"
+
 Other baselines: 
 \code{\link{hr_baseline_ranker}()},
 \code{\link{hr_tfidf}()}

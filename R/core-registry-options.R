@@ -830,7 +830,8 @@ check_option <- function(name, value) {
 #' its warning off.
 #'
 #' @seealso [hr_register_model()] to correct a model's limits,
-#'   [hr_set_tokenizer()], [hr_budget()], [hr_cache()]
+#'   [hr_set_tokenizer()], [hr_budget()], [hr_cache()],
+#'   `vignette("runs")`, section "Limits"
 #' @export
 #' @examples
 #' old <- hr_options(verbose = FALSE)

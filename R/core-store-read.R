@@ -97,7 +97,8 @@
 #' @return A data frame with the columns above, one row per run, step, score
 #'   row or record; zero rows with the same columns when there are none.
 #' @seealso [hr_store()], [hr_store_put()], [hr_store_get()],
-#'   [hr_store_bench()]
+#'   [hr_store_bench()],
+#'   `vignette("sharing")`, section "A run store"
 #' @family store
 #' @export
 #' @examples
@@ -282,7 +283,8 @@ hr_store_objects <- function(store, kind = NULL) {
 #' @return An `hr_bench`. A file changed after it was written raises
 #'   `hr_store_corrupt`, and a uid the store does not hold as a benchmark
 #'   `hr_store_missing`.
-#' @seealso [hr_store_put()], [hr_bench_save()], [hr_report()]
+#' @seealso [hr_store_put()], [hr_bench_save()], [hr_report()],
+#'   `vignette("sharing")`, section "Benchmarks"
 #' @family store
 #' @export
 #' @examples

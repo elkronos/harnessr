@@ -68,7 +68,8 @@ hr_say(tight, "Second question.")$ok
 nrow(as.data.frame(tight))
 }
 \seealso{
-\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_call]{hr_call()}}
+\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_call]{hr_call()}},
+\code{vignette("context")}, section "Conversations"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

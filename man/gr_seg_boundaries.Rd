@@ -55,7 +55,8 @@ ch <- gr_segment(doc, list(method = "sentence", max_tokens = 32))
 gr_seg_boundaries(ch, doc)
 }
 \seealso{
-\code{\link[=gr_seg_pk]{gr_seg_pk()}}, \code{\link[=gr_seg_windowdiff]{gr_seg_windowdiff()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}}
+\code{\link[=gr_seg_pk]{gr_seg_pk()}}, \code{\link[=gr_seg_windowdiff]{gr_seg_windowdiff()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}},
+\code{vignette("compare")}, section "Boundaries against the topics"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

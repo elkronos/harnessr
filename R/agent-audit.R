@@ -352,7 +352,8 @@ audit_run_dirs <- function(files) {
 #'   `"unfinished"` (a run folder with no `result.json`), `"loose"` (files
 #'   outside any run folder) or `"locked"` (a folder that could not be
 #'   listed).
-#' @seealso [hr_secrets_found()], [ag_run()]
+#' @seealso [hr_secrets_found()], [ag_run()],
+#'   `vignette("agent-safety")`, section "Auditing runs"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

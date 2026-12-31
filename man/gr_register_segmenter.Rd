@@ -63,7 +63,8 @@ subset(gr_segmenters(), name == "by_bullet")
 }
 \seealso{
 \code{\link[=new_chunks]{new_chunks()}} to build the return value, \code{\link[=gr_segmenters]{gr_segmenters()}},
-\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_recipe]{gr_recipe()}}
+\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_recipe]{gr_recipe()}},
+\code{vignette("extending")}, section "Cutting text up: segmenters"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

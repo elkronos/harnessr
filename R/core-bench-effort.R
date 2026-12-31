@@ -70,7 +70,8 @@
 #'   \item{`candidate`}{The arm under test, also when `registration` has no
 #'     contrast of it with a comparator and `contrasts` is empty.}
 #' }
-#' @seealso [hr_effort_escalate()], [hr_report()], [hr_register_contrasts()]
+#' @seealso [hr_effort_escalate()], [hr_report()], [hr_register_contrasts()],
+#'   `vignette("effort")`, section "Testing whether more effort pays: `hr_effort_check()`"
 #' @family harness
 #' @export
 #' @examples

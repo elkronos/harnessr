@@ -145,7 +145,8 @@ ag_protected_default <- function() {
 #'   of `tests/` stays protected. [ag_run()] takes such files out before the
 #'   hidden tests run and out of the patch. Off by default.
 #' @return An object of class `ag_policy`.
-#' @seealso [ag_policy_check()], [ag_run()]
+#' @seealso [ag_policy_check()], [ag_run()],
+#'   `vignette("agent-safety")`, section "The policy"
 #' @family agent
 #' @export
 #' @examples
@@ -354,7 +355,8 @@ ag_own_test_path <- function(path) {
 #'   `rules` names them all. A command approved in advance (see
 #'   [ag_approve_rules()]) has `decided_by` `"rule"`, or `"model"` when the
 #'   reviewer refused it, and `rule_id`. A rule that fails on a call denies it.
-#' @seealso [ag_policy()]
+#' @seealso [ag_policy()],
+#'   `vignette("agent-safety")`, section "The policy"
 #' @family agent
 #' @export
 #' @examples
@@ -465,7 +467,8 @@ ag_policy_ask <- function(policy, call, asks, approve, rule_approver = NULL) {
 #' you when it is not automated and has an `approve` function.
 #'
 #' @return A sorted character vector of command names.
-#' @seealso [ag_policy()], [ag_approve_rules()], [hr_config()]
+#' @seealso [ag_policy()], [ag_approve_rules()], [hr_config()],
+#'   `vignette("agent-safety")`, section "An allowlist"
 #' @family agent
 #' @export
 #' @examples

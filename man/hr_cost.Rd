@@ -53,5 +53,6 @@ the number of model requests expected.
 hr_cost(calls = 4, calls_max = 6)
 }
 \seealso{
-\code{\link[=gr_register_reader]{gr_register_reader()}}
+\code{\link[=gr_register_reader]{gr_register_reader()}},
+\code{vignette("extending")}, section "Declaring cost"
 }

@@ -186,7 +186,8 @@ cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
 cal$gate[c("threshold", "n", "k", "ucb", "status")]
 }
 \seealso{
-\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_apply_signal]{hr_apply_signal()}}
+\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_apply_signal]{hr_apply_signal()}},
+\code{vignette("evaluate")}, section "Signals, calibration and gate thresholds"
 
 Other signals: 
 \code{\link{hr_calibrate_signal}()},

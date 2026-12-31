@@ -1,5 +1,7 @@
 ---
 title: "Limits, caching and replay"
+description: >
+  Hold a run to spending limits, pay once with a cache, follow or stop a run, and replay it offline.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Limits, caching and replay}
@@ -16,20 +18,15 @@ for the same input. The model call does not: it costs money, it can fail
 halfway through a long run, and above a temperature of zero its reply can
 differ from one call to the next.
 
-harnessr gives that step a record of each run, limits it checks every request
-against before sending it, a cache that makes a repeat free, and a replay that
-reproduces a run from its trace with no key and no spend. `vignette("sharing")`
-keeps runs past the session: trace and benchmark files, a store of many runs
-you can list, replay and query with SQL, and the rules harnessr's newer file
-formats follow. harnessr ships no model prices: "Prices" in
-`vignette("models")` shows how to set the prices you pay and keep them current,
-with the model registry and token counts. `vignette("effort")` covers how much
-a reasoning model reasons, and effort that rises only when a stage needs it
-(`effort_mode`). `vignette("harnessr")` introduces the package and its ideas.
+harnessr gives that step four things: a record of each run, limits it checks every request
+against before sending it, a cache that makes a repeat free, and a replay that runs a
+recorded run again with no key and no spend.
 
-Most examples here are document runs. `vignette("observe")` reads any run back,
-a tool loop or a coding-agent run included: its events, its cost, the modules
-that fired and why it failed.
+harnessr ships no model prices, and a limit in dollars needs one. "Prices" in
+`vignette("models")` shows how to set the prices you pay.
+
+Most examples here are document runs. The limits, the cache and the replay work the same
+way for a call, a chain or a tool loop of your own.
 
 ## Setting up
 
@@ -187,7 +184,7 @@ merge, `<label>.giveup` for the capped findings a failed merge returns,
 
 A trace also records who the run is for and the settings it ran under.
 `hr_trace()` takes `system`, `owner`, `run_by`, `purpose` and `approved_by`.
-`hr_options(actor = list(...))` sets them for every trace, and a field you set
+`hr_options()` with `actor = list(...)` sets them for every trace, and a field you set
 in neither place is `NA`. `trace$config` is a snapshot of the options in force
 when the trace was made, plus the R version. It leaves out the values of
 `api_headers`, since they can hold credentials.
@@ -198,7 +195,7 @@ tr
 names(tr$config)
 ```
 
-`as_json(ans)` writes the answer with every prompt and response of its run.
+`as_json()` writes the answer with every prompt and response of its run.
 `hr_trace_save()` writes the trace alone, and a replay reads that file.
 `hr_trace_read()` reads it back as a trace you can print, summarise and price
 but not record on (see "Trace files" in `vignette("sharing")`).
@@ -317,7 +314,8 @@ makes with `hr_call()`.
 
 ### A governor for one run
 
-To cap one question at 5 cents, give its trace a governor:
+To cap one run, give its trace a governor. You can limit one run this way and leave the
+limits of the session as they are. This holds one question to 5 cents:
 
 ```{r}
 ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl,
@@ -528,7 +526,7 @@ rest. A coding run stopped this way ends as `"stopped"`, and `ag_resume()`
 continues it.
 
 A coding run needs no watch to be stopped: give `hr_request_stop()` its run
-folder. In a loop of your own, `hr_progress("step 3", "sorting")` adds an event
+folder. In a loop of your own, `hr_progress()` adds an event
 to the watch, and `hr_stop_requested()` is `TRUE` once someone asked the run to
 stop, so the loop can end. If the listener failed, a warning of class
 `hr_listener_error` says so when the run is over.
@@ -588,7 +586,7 @@ cache, or `read = FALSE` to refresh entries already stored.
 
 `hr_cache()` lives on your disk. A provider's prompt cache is a separate
 thing: the provider bills the part of a prompt it has seen before at a lower
-rate, and the call still goes out. `hr_client(api = "messages")` marks
+rate, and the call still goes out. `hr_client()` with `api = "messages"` marks
 requests for Anthropic's prompt cache (`prompt_cache = "5m"` by default).
 The trace records the tokens read from that cache as `cached_input` and those
 written to it as `cache_write`, and prices them at the model's
@@ -700,7 +698,7 @@ differently, so a replay of a run that used embeddings (the `needle` recipe, the
 prompts the recording does not hold. A strict replay then stops with
 `gr_replay_miss`, and the error message names this cause.
 
-Record a run you intend to publish with `hr_options(embedder = "lexical")`, as
+Record a run you intend to publish with `embedder = "lexical"` in `hr_options()`, as
 this guide does, or with your own embedder registered as `deterministic = TRUE`:
 
 ```{r}
@@ -753,7 +751,7 @@ cmp$summary[, c("recipe", "reader", "calls", "usd", "usd_estimated",
 something, and `NA` when correctness is not known. A recipe that a limit stopped
 before it found anything is `NA`, not wrong. Each recipe is charged for a
 segmentation it shares with an earlier recipe, as if it ran alone, so the `usd`
-column can add up to more than `hr_trace_cost(cmp$trace)`.
+column can add up to more than `hr_trace_cost()` gives for `cmp$trace`.
 
 ## Next
 
@@ -808,7 +806,7 @@ the reader's caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
 
 **Where the defaults came from.** 5 US dollars and 400 calls are limits for
 one read, chosen so a mistake costs little. No measurement backs them, and
-`gr_settings_table("options")` declares no evidence for them. The other limits
+`gr_settings_table()` with `"options"` declares no evidence for them. The other limits
 are off by default. `allow_unpriced` is `TRUE` because harnessr ships no
 prices: `FALSE` would refuse every request to a built-in model until you set
 its prices. Set it to `FALSE` when every request must count against the
@@ -881,3 +879,6 @@ c(allowed = needed, used = attr(bench, "trace")$calls,
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+`vignette("observe")` reads a run back once it has ended: what it did, what it cost and why it
+failed.

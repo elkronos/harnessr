@@ -61,7 +61,8 @@
 #' `ok = FALSE` rather than passing `""` downstream as evidence.
 #'
 #' @seealso [hr_ellmer_client()], [hr_client()], [hr_mock_client()],
-#'   [hr_register_model()], [hr_cache_client()]
+#'   [hr_register_model()], [hr_cache_client()],
+#'   `vignette("core")`, section "A function of your own: `hr_backend_client()`"
 #' @export
 #' @examples
 #' # Register the model first: its limits size the calls, and a price (zero

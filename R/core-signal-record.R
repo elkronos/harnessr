@@ -50,7 +50,8 @@
 #' @return `hr_signal()` returns an `hr_signal` invisibly: a list with `name`,
 #'   `value`, `type` (`"logical"`, `"numeric"` or `"character"`), `item_id`,
 #'   `refs` and `step` (the step number in the trace, or `NA`).
-#' @seealso [hr_calibrate_signal()], [hr_signal_policy()]
+#' @seealso [hr_calibrate_signal()], [hr_signal_policy()],
+#'   `vignette("core")`, section "Signals"
 #' @family signals
 #' @export
 #' @examples

@@ -47,7 +47,8 @@ hr_context_compare(tr, c("none", "clear_tool_outputs"), budget = 3000,
                    plant = c(first = "result 1"))
 }
 \seealso{
-\code{\link[=hr_context_replay]{hr_context_replay()}}
+\code{\link[=hr_context_replay]{hr_context_replay()}},
+\code{vignette("observe")}, section "Another context strategy, offline"
 
 Other harness: 
 \code{\link{gr_arm}()},

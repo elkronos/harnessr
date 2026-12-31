@@ -27,7 +27,8 @@
 #' @return A character string, one paragraph, of class `gr_methods_text`;
 #'   `print()` wraps it.
 #' @seealso [as_json()] and [hr_trace_save()] for the full record,
-#'   [gr_audit_report()] for a readable account of one answer
+#'   [gr_audit_report()] for a readable account of one answer,
+#'   `vignette("sharing")`, section "A report of a run"
 #' @family reading functions
 #' @export
 #' @examples

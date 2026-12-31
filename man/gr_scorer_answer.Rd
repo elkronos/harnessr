@@ -78,7 +78,8 @@ s$fn(item, "NOT_IN_DOCUMENT", "12400")$failure_kind
 s$fn(item, "NOT_IN_DOCUMENT", "NOT_IN_DOCUMENT")$correct
 }
 \seealso{
-\code{\link[=gr_qa_reference]{gr_qa_reference()}}, \code{\link[=gr_arm]{gr_arm()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_scorer]{hr_scorer()}}
+\code{\link[=gr_qa_reference]{gr_qa_reference()}}, \code{\link[=gr_arm]{gr_arm()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_scorer]{hr_scorer()}},
+\code{vignette("evaluate")}, section "Arms and scorers"
 
 Other harness: 
 \code{\link{gr_arm}()},

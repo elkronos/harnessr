@@ -65,7 +65,8 @@
 #'   not been played; `$reset()` starts the script again and clears the
 #'   calls and the problems. The error of class `hr_script_mismatch` carries
 #'   `turn` and `problems`.
-#' @seealso [hr_mock_client()], [hr_conversation()], [hr_say()]
+#' @seealso [hr_mock_client()], [hr_conversation()], [hr_say()],
+#'   `vignette("context")`, section "Masking old turns"
 #' @family conversation functions
 #' @export
 #' @examples

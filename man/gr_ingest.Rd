@@ -95,7 +95,8 @@ c(standard = doc$stats$chars, none = raw$stats$chars)
 \seealso{
 \code{\link[=gr_ingest_spec]{gr_ingest_spec()}} for the options, \code{\link[=gr_cleaners]{gr_cleaners()}} for the step
 names, \code{\link[=gr_extractors]{gr_extractors()}} for the formats, \link{gr_document} for what comes
-back, \code{\link[=gr_segment]{gr_segment()}} for the next axis
+back, \code{\link[=gr_segment]{gr_segment()}} for the next axis,
+\code{vignette("ingest")}, section "What ingestion produces"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

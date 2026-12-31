@@ -66,7 +66,8 @@ identical(attr(six, "hr_config"), attr(plain, "hr_config"))
 attr(hr_set(gr_step_retrieve(), top_k = 2), "resolved")$top_k
 }
 \seealso{
-\code{\link[=hr_settings]{hr_settings()}}, \code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_validate]{hr_validate()}}
+\code{\link[=hr_settings]{hr_settings()}}, \code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_validate]{hr_validate()}},
+\code{vignette("compose")}, section "Settings and sweeps"
 
 Other harness: 
 \code{\link{gr_arm}()},

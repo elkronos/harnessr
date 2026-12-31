@@ -104,7 +104,8 @@ unlink(repo, recursive = TRUE)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_notes_propose]{ag_notes_propose()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}}, \code{vignette("agent")}
+\code{\link[=ag_notes_propose]{ag_notes_propose()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}},
+\code{vignette("agent")}, section "Notes from earlier runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -126,5 +126,6 @@ unlink(f)
 }
 \seealso{
 \code{\link[=gr_read]{gr_read()}} to read the chunks, \code{\link[=gr_read_preview]{gr_read_preview()}} to check a
-question before you send it, \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}
+question before you send it, \code{\link[=gr_verify_evidence]{gr_verify_evidence()}},
+\code{vignette("readers")}, section "Find the passage behind an answer"
 }

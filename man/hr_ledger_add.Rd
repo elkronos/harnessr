@@ -105,7 +105,8 @@ hr_say(conv, "Go on.")$ok
 cat(cl$calls()[[4]]$messages[[7]]$content)
 }
 \seealso{
-\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}, \code{\link[=hr_conversation]{hr_conversation()}}
+\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_ledger_propose]{hr_ledger_propose()}}, \code{\link[=hr_conversation]{hr_conversation()}},
+\code{vignette("context")}, section "A decisions ledger"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

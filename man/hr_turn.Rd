@@ -33,7 +33,8 @@ cl$calls()[[2]]$messages[[1]]$content
 hr_turn(conv, 1)
 }
 \seealso{
-\code{\link[=hr_unmask]{hr_unmask()}}, \code{\link[=hr_conversation]{hr_conversation()}}
+\code{\link[=hr_unmask]{hr_unmask()}}, \code{\link[=hr_conversation]{hr_conversation()}},
+\code{vignette("context")}, section "Masking old turns"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

@@ -48,7 +48,8 @@
 #'
 #' @param ... Constraints, each one string. Character vectors are flattened.
 #' @return An object of class `hr_constraints`: a character vector.
-#' @seealso [hr_context_apply()]
+#' @seealso [hr_context_apply()],
+#'   `vignette("context")`, section "Context strategies"
 #' @family harness
 #' @export
 #' @examples
@@ -164,7 +165,8 @@ print.hr_constraints <- function(x, ...) {
 #'   last request recorded before it, whose prompt held them in full; read
 #'   their text back with [hr_context_removed()].
 #' @seealso [hr_constraints()], [hr_register()], [hr_conversation()] for a
-#'   conversation that condenses its own history
+#'   conversation that condenses its own history,
+#'   `vignette("context")`, section "Context strategies"
 #' @family harness
 #' @export
 #' @examples
@@ -266,7 +268,8 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
 #'   hash; `why_missing`, `NA` when found, else `"no_request"` (no earlier
 #'   request holds a message with that hash); and `text`, the full text, `NA`
 #'   when not found.
-#' @seealso [hr_context_apply()], [hr_trace_events()]
+#' @seealso [hr_context_apply()], [hr_trace_events()],
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family harness
 #' @export
 #' @examples

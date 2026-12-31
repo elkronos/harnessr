@@ -61,7 +61,8 @@
 #'   `run_status`, `commit` and `added`. The others: `notes`, invisibly.
 #'   Accepting a stale note says that it still holds, and it is then compared
 #'   with the files as they are now.
-#' @seealso [ag_notes_propose()], [ag_notes_folder()], `vignette("agent")`
+#' @seealso [ag_notes_propose()], [ag_notes_folder()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))
@@ -459,7 +460,8 @@ print.ag_notes <- function(x, ...) {
 #'   `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why there is
 #'   no note. One that begins with `"removed"` was accepted by the rule and then
 #'   deleted, because `max_notes` were kept already. The attribute `spent_usd` holds the cost.
-#' @seealso [ag_notes()], [ag_notes_folder()]
+#' @seealso [ag_notes()], [ag_notes_folder()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examples
@@ -664,7 +666,8 @@ ag_note_run_blobs <- function(meta, res, files) {
 #' @param ref The commit, branch or tag the runs start from.
 #' @return The folder's path, for `knowledge.sources`. When no note holds, an
 #'   empty character vector, which offers no tool, with a warning.
-#' @seealso [ag_notes()], `vignette("agent")`
+#' @seealso [ag_notes()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examples

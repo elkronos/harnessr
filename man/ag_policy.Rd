@@ -153,7 +153,8 @@ ag_policy_check(pol, list(name = "edit",
 ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 }
 \seealso{
-\code{\link[=ag_policy_check]{ag_policy_check()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_policy_check]{ag_policy_check()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "The policy"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

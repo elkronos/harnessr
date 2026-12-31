@@ -78,5 +78,6 @@ cm <- gr_claims(tab, question = "Does it work?", client = cl)
 gr_gaps(cm)
 }
 \seealso{
-\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}}
+\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
+\code{vignette("review")}, section "Writing from claims instead of from rows"
 }

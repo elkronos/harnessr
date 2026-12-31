@@ -70,7 +70,8 @@ run <- function(reader, ...) {
 rbind(run("retrieve", top_k = 2), run("map_reduce"))
 }
 \seealso{
-\code{\link[=gr_readers]{gr_readers()}}, \code{\link[=gr_read_spec]{gr_read_spec()}}, \link{gr_answer}, \code{\link[=answer_document]{answer_document()}}
+\code{\link[=gr_readers]{gr_readers()}}, \code{\link[=gr_read_spec]{gr_read_spec()}}, \link{gr_answer}, \code{\link[=answer_document]{answer_document()}},
+\code{vignette("readers")}, section "The readers"
 
 Other reading functions: 
 \code{\link{gr_answer}},

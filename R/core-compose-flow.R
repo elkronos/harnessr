@@ -34,7 +34,8 @@
 #'   `FALSE` for a step that must run each time, such as one that reads the
 #'   latest data.
 #' @return An object of class `hr_node`, for [hr_flow()].
-#' @seealso [hr_flow()]
+#' @seealso [hr_flow()],
+#'   `vignette("workflows")`, section "Add a check and a loop"
 #' @family harness
 #' @export
 #' @examples
@@ -258,7 +259,7 @@ flow_lines <- function(flow, name) {
 #'   class `hr_bad_flow`.
 #' @seealso [hr_node()], [hr_flow_patterns] for ready-made flows,
 #'   [hr_flow_waiting()], [hr_chain()], [hr_step()], [hr_set()], [hr_sweep()],
-#'   `vignette("workflows")`
+#'   `vignette("workflows")`, section "A first workflow: two steps"
 #' @family harness
 #' @export
 #' @examples

@@ -59,7 +59,8 @@ length(client$calls())
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}} to make the run, \code{\link[=ag_task]{ag_task()}}, \code{\link[=hr_config]{hr_config()}},
-\code{\link[=hr_preview_config]{hr_preview_config()}}
+\code{\link[=hr_preview_config]{hr_preview_config()}},
+\code{vignette("agent")}, section "A run"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

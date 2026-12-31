@@ -114,7 +114,8 @@ framework: BM25 and beyond. \emph{Foundations and Trends in Information
 Retrieval}, 4(1-2), 1-174. \doi{10.1561/1500000019}
 }
 \seealso{
-\code{\link[=gr_seg_pk]{gr_seg_pk()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}
+\code{\link[=gr_seg_pk]{gr_seg_pk()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=hr_benchmark]{hr_benchmark()}},
+\code{vignette("compare")}, section "Recall of the answer in retrieved chunks"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

@@ -138,7 +138,8 @@
 #'   `uid`, `kind` (`"run"`, `"bench"` or a record kind) and `imported`
 #'   (`TRUE` when this call wrote it, `FALSE` when the database already held
 #'   it).
-#' @seealso [hr_store_db()], [hr_store()], [hr_store_put()]
+#' @seealso [hr_store_db()], [hr_store()], [hr_store_put()],
+#'   `vignette("sharing")`, section "Querying a store with SQL"
 #' @family store
 #' @export
 #' @examples
@@ -258,7 +259,8 @@ hr_store_import <- function(store, con, uids = NULL, local = FALSE) {
 #' @return An `hr_store_db`, which is also an `hr_store`: a list of `con`,
 #'   `holds`, `content`, `mask`, `created_utc` (when the schema was made),
 #'   `harnessr` (the version that made it) and `hr_schema_version`.
-#' @seealso [hr_store_import()], [hr_store_runs()], [hr_store_get()]
+#' @seealso [hr_store_import()], [hr_store_runs()], [hr_store_get()],
+#'   `vignette("sharing")`, section "Querying a store with SQL"
 #' @family store
 #' @export
 #' @examples

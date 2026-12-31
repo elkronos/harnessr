@@ -141,7 +141,7 @@ unlink(repo, recursive = TRUE)
 \seealso{
 \code{\link[=ag_swarm_combine]{ag_swarm_combine()}}, \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}, \code{\link[=ag_run]{ag_run()}};
 \code{\link[=ag_swarm_arm]{ag_swarm_arm()}} to measure a swarm against one agent;
-\code{vignette("swarms")}
+\code{vignette("swarms")}, section "A first swarm, offline"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -1,5 +1,7 @@
 ---
 title: "Models, prices and tokens"
+description: >
+  See what harnessr knows about a model, set the prices you pay, estimate a cost and count tokens.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Models, prices and tokens}
@@ -337,7 +339,7 @@ Four rules hold for every price:
   and `cache_write_usd` for input written to it. A missing cached rate
   defaults to the ordinary input price, and a missing write rate to 1.25
   times it, the rate of the five-minute cache. With
-  `hr_client(prompt_cache = "1h")`, set `cache_write_usd` to the one-hour rate, 2
+  `prompt_cache = "1h"` in `hr_client()`, set `cache_write_usd` to the one-hour rate, 2
   times the input price. A lower or missing rate makes the recorded cost too
   low, and harnessr warns with class `hr_cache_write_price`. Before a request,
   the governor uses the highest of the three rates for the whole prompt. The
@@ -561,6 +563,21 @@ report of a cost in dollars, such as `hr_trace_cost()`, carries the same
 uses the token counts you give and the prices you set, and it does not know
 about a provider's discounts, minimum charges or taxes.
 
+### The cost of a file {#file-cost}
+
+To price one file, cut it into chunks and give their tokens to `hr_estimate_cost()`. With
+the default way of cutting this sends nothing. Here the reply may have 1,000 tokens:
+
+```{r}
+chunks <- gr_segment(gr_ingest(gr_example()))
+hr_estimate_cost("gpt-4o", gr_chunk_stats(chunks)$total_tokens, 1000)
+```
+
+That covers the text of the file sent once. A reader's own instructions come on top, and
+some readers send the text in several requests. For a folder, `gr_inventory()` counts every
+file and adds up the same kind of figure ("Before reading a whole folder" in
+`vignette("ingest")`).
+
 ## A model with no price
 
 A request to a chat model with no price is sent. The first request to each such
@@ -596,7 +613,7 @@ class(res$refusal)
 hr_options(prev)
 ```
 
-`hr_governor(allow_unpriced = FALSE)` does the same for one run. Under either,
+`hr_governor()` with `allow_unpriced = FALSE` does the same for one run. Under either,
 `gr_read()` stops before its first request, with an error of the same class.
 `hr_mock_client()` and replays are never refused or warned about for this, and
 neither is an embedding model with no price.
@@ -806,7 +823,7 @@ send to a known model is a typo or a new model. On a scheduled or unattended
 run, set `"error"`, since nobody reads the warning before the run spends.
 
 **Where the default came from.** `"warn"` lets a first run with a new model
-work. `gr_settings_table("options")` declares no evidence for it.
+work. `gr_settings_table()` with `"options"` declares no evidence for it.
 
 **How to test it.** Look up every id a script uses under `"error"` before the
 run:
@@ -834,7 +851,7 @@ never spend outside the limit.
 
 **Where the default came from.** harnessr ships no prices, so `FALSE` would
 refuse every request to a built-in model until you set its prices.
-`gr_settings_table("options")` lists it as untested.
+`gr_settings_table()` with `"options"` lists it as untested.
 
 **How to test it.** Check which models a run names have a price before you
 send anything:
@@ -857,7 +874,7 @@ Raise the limit for a provider whose prices you know have not moved, such as a
 contract price.
 
 **Where the default came from.** 120 days, about four months, so prices set
-once are checked again a few times a year. `gr_settings_table("options")` lists
+once are checked again a few times a year. `gr_settings_table()` with `"options"` lists
 it as untested.
 
 **How to test it.** `hr_models()` shows the month of every price, and the age
@@ -904,7 +921,7 @@ the provider's bill is the other sign. With OpenAI models and Python at hand,
 
 **Where the default came from.** The heuristic needs nothing installed and is
 built to come out high; its calibration is described above.
-`gr_settings_table("options")` declares no evidence for it.
+`gr_settings_table()` with `"options"` declares no evidence for it.
 
 **How to test it.** Count a sample of your own text with each counter you
 consider, and compare the counts with the prompt tokens your provider reports
@@ -927,3 +944,5 @@ figures sit closest above your provider's reported prompt tokens.
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+With a price set, `vignette("runs")` holds a run to a limit in dollars.

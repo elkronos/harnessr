@@ -42,7 +42,8 @@ ag_sandbox_image()
 }
 }
 \seealso{
-\code{\link[=ag_sandbox]{ag_sandbox()}}
+\code{\link[=ag_sandbox]{ag_sandbox()}},
+\code{vignette("agent-safety")}, section "The container"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

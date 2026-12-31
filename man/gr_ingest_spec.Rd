@@ -204,7 +204,8 @@ gr_ingest_spec(clean = "academic", cleaner_opts = list(references_after = 0.5))
 }
 \seealso{
 \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_cleaners]{gr_cleaners()}} for the individual step names,
-\code{\link[=gr_clean]{gr_clean()}} to preview a configuration on your own text
+\code{\link[=gr_clean]{gr_clean()}} to preview a configuration on your own text,
+\code{vignette("ingest")}, section "What harnessr can read"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

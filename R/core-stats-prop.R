@@ -68,6 +68,7 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #' Wilson, E. B. (1927). Probable inference, the law of succession, and
 #' statistical inference. *Journal of the American Statistical Association*,
 #' 22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples

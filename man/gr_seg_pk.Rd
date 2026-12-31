@@ -70,7 +70,8 @@ evaluation metric for text segmentation. \emph{Computational Linguistics},
 28(1), 19-36. \doi{10.1162/089120102317341756}
 }
 \seealso{
-\code{\link[=gr_seg_boundaries]{gr_seg_boundaries()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}}
+\code{\link[=gr_seg_boundaries]{gr_seg_boundaries()}}, \code{\link[=gr_seg_recall]{gr_seg_recall()}},
+\code{vignette("compare")}, section "Boundaries against the topics"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

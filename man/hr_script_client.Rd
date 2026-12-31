@@ -98,7 +98,8 @@ hr_call(loose, "Is revenue up?")$text
 loose$expect_failures()
 }
 \seealso{
-\code{\link[=hr_mock_client]{hr_mock_client()}}, \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}
+\code{\link[=hr_mock_client]{hr_mock_client()}}, \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}},
+\code{vignette("context")}, section "Masking old turns"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

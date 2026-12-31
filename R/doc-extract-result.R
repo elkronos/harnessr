@@ -244,7 +244,8 @@
 #'   [gr_extract_agreement()] to compare the table with another, such as a
 #'   person's, [gr_claims()] and [gr_synthesise()] for the next stages,
 #'   [gr_audit_report()] to show each value with its quote, [gr_read_many()],
-#'   [gr_verify_evidence()], [hr_trace_cost()]
+#'   [gr_verify_evidence()], [hr_trace_cost()],
+#'   `vignette("review")`, section "Extraction"
 #' @export
 #' @examples
 #' fields <- gr_fields(

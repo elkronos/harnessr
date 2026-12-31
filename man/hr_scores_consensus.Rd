@@ -99,7 +99,8 @@ hr_scores_consensus(s, "adjudicated", adjudication = c(q1 = "pass", q2 = "fail")
 }
 \seealso{
 \code{\link[=hr_scores_coders]{hr_scores_coders()}}, \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}},
-\code{\link[=hr_reference]{hr_reference()}}
+\code{\link[=hr_reference]{hr_reference()}},
+\code{vignette("judges")}, section "Views of the scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

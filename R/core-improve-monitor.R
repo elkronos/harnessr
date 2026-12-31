@@ -102,7 +102,8 @@
 #' Medicine*, 17(8), 873-890.
 #' \doi{10.1002/(SICI)1097-0258(19980430)17:8<873::AID-SIM779>3.0.CO;2-I}
 #' @seealso [hr_propose()], [hr_gate()], [hr_drift_check()] for drift of a
-#'   frozen benchmark
+#'   frozen benchmark,
+#'   `vignette("experiments")`, section "Watching for drift"
 #' @family harness
 #' @export
 #' @examples

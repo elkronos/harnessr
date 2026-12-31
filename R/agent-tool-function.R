@@ -58,7 +58,8 @@
 #' @param example Arguments the tool's conformance check calls it with, on
 #'   a small repository made for the check, as a named list; optional.
 #' @return The tool's name, invisibly.
-#' @seealso [hr_tool()], [ag_run()]
+#' @seealso [hr_tool()], [ag_run()],
+#'   `vignette("extending")`, section "A read-only tool for the coding agent"
 #' @family agent
 #' @export
 #' @examples

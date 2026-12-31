@@ -41,7 +41,8 @@
 #' its chunks, such as `"retrieve"`, can end this way without having sent
 #' anything. A failed request also makes the answer partial.
 #'
-#' @seealso [gr_readers()], [gr_read_spec()], [gr_answer], [answer_document()]
+#' @seealso [gr_readers()], [gr_read_spec()], [gr_answer], [answer_document()],
+#'   `vignette("readers")`, section "The readers"
 #' @family reading functions
 #' @export
 #' @examples

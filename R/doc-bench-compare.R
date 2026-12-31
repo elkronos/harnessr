@@ -100,7 +100,8 @@
 #'       [gr_read_spec()]. Always the last column.}
 #'   }
 #' @seealso [answer_document()], [gr_recipes()], [gr_recipe()], [gr_answer],
-#'   [hr_benchmark()] for the comparison with intervals
+#'   [hr_benchmark()] for the comparison with intervals,
+#'   `vignette("readers")`, section "Trying readers on your own documents"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

@@ -78,7 +78,8 @@ bench
 }
 \seealso{
 \code{\link[=gr_qa_reference]{gr_qa_reference()}}, \code{\link[=gr_scorer_answer]{gr_scorer_answer()}}, \code{\link[=hr_benchmark]{hr_benchmark()}},
-\code{\link[=hr_report]{hr_report()}}, \code{\link[=gr_compare]{gr_compare()}} for a single descriptive comparison
+\code{\link[=hr_report]{hr_report()}}, \code{\link[=gr_compare]{gr_compare()}} for a single descriptive comparison,
+\code{vignette("evaluate")}, section "Arms and scorers"
 
 Other harness: 
 \code{\link{gr_condensation_check}()},

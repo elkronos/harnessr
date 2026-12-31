@@ -35,7 +35,8 @@
 #'   that needed OCR and did not get it.
 #' @param description One-line description shown by [gr_extractors()].
 #' @return Invisibly, `name`.
-#' @seealso [gr_extractors()], [gr_ingest()], [gr_register_cleaner()]
+#' @seealso [gr_extractors()], [gr_ingest()], [gr_register_cleaner()],
+#'   `vignette("extending")`, section "Getting text in: extractors and cleaners"
 #' @family ingest functions
 #' @export
 #' @examples
@@ -64,7 +65,8 @@ gr_register_extractor <- function(name, extensions, fn, description = "") {
 #'   The last two columns are `version` and `contract`, `NA` for an extractor
 #'   registered with [gr_register_extractor()] and filled for one registered with
 #'   [hr_register()].
-#' @seealso [gr_register_extractor()], [gr_ingest()]
+#' @seealso [gr_register_extractor()], [gr_ingest()],
+#'   `vignette("ingest")`, section "What harnessr can read"
 #' @family ingest functions
 #' @export
 #' @examples

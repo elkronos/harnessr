@@ -290,6 +290,7 @@ kappa_boot <- function(cells, n, conf) {
 #' Hayes, A. F. and Krippendorff, K. (2007). Answering the call for a
 #' standard reliability measure for coding data. *Communication Methods and
 #' Measures*, 1(1), 77-89. \doi{10.1080/19312450709336664}
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples

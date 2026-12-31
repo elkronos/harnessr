@@ -80,8 +80,8 @@ hr_trace_events(tr)[, c("label", "note")]
 }
 \seealso{
 \code{\link[=hr_trace_events]{hr_trace_events()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}, \code{\link[=hr_decisions]{hr_decisions()}},
-\code{\link[=hr_module_indicators]{hr_module_indicators()}} to count the events by module, and
-\code{vignette("observe")}
+\code{\link[=hr_module_indicators]{hr_module_indicators()}} to count the events by module,
+\code{vignette("core")}, section "Events of a run", and \code{vignette("observe")}
 
 Other harness: 
 \code{\link{gr_arm}()},

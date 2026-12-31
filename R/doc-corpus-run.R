@@ -380,7 +380,8 @@ corpus_models_have <- function(models) {
 #' `concurrent`.
 #'
 #' @seealso [answer_document()], [gr_compare()], [hr_cache_client()],
-#'   [hr_trace_cost()]
+#'   [hr_trace_cost()],
+#'   `vignette("review")`, section "Reading many documents"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

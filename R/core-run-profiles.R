@@ -41,7 +41,8 @@
 #' @param by Who decided to register it: a person's name, or an
 #'   [hr_decider()]. `NULL` (the default) records a person without a name.
 #' @return The profile's name, invisibly.
-#' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()]
+#' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -154,7 +155,8 @@ profile_signed <- function(signoff, by) {
 #'   `source`, `settings` (the settings it changes), `decided_by`
 #'   (`"person"`, `"rule"` or `"model"`) and `by` (who registered it, NA when
 #'   not given).
-#' @seealso [hr_register_profile()]
+#' @seealso [hr_register_profile()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -196,7 +198,8 @@ hr_profiles <- function() {
 #' @param objective `"quality"`, `"balanced"`, `"cost"` or `"speed"`.
 #' @param max_quality_loss The most quality loss accepted, from 0 to 1.
 #' @return A profile name, or `NULL`.
-#' @seealso [hr_register_profile()], [hr_config_profile_apply()]
+#' @seealso [hr_register_profile()], [hr_config_profile_apply()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -237,7 +240,8 @@ hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
 #' @param config An `hr_config`.
 #' @param name A registered profile's name.
 #' @return An `hr_config`.
-#' @seealso [hr_profile_choose()], [hr_register_profile()]
+#' @seealso [hr_profile_choose()], [hr_register_profile()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples

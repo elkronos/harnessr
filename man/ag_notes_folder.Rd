@@ -49,7 +49,8 @@ ag_run(task, client, cfg, run_dir = "runs/with-notes")
 }
 }
 \seealso{
-\code{\link[=ag_notes]{ag_notes()}}, \code{vignette("agent")}
+\code{\link[=ag_notes]{ag_notes()}},
+\code{vignette("agent")}, section "Notes from earlier runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -70,7 +70,8 @@ is_not_found(ans)
 }
 \seealso{
 \link{gr_answer}, \code{\link[=gr_compare]{gr_compare()}}, whose \code{summary$not_found} column is
-this predicate applied per recipe
+this predicate applied per recipe,
+\code{vignette("readers")}, section "Questions that assume something false"
 
 Other reading functions: 
 \code{\link{gr_answer}},

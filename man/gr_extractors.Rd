@@ -25,7 +25,8 @@ gr_extractors()
 gr_extractors()[, c("name", "needs", "available")]
 }
 \seealso{
-\code{\link[=gr_register_extractor]{gr_register_extractor()}}, \code{\link[=gr_ingest]{gr_ingest()}}
+\code{\link[=gr_register_extractor]{gr_register_extractor()}}, \code{\link[=gr_ingest]{gr_ingest()}},
+\code{vignette("ingest")}, section "What harnessr can read"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

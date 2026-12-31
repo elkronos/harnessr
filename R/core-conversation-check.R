@@ -175,7 +175,7 @@
 #'   gave none, read from the run traces in `attr(bench, "traces")`; `NA`
 #'   when those are gone; 0 for an arm that does not summarise) and `runs`.
 #' @seealso [hr_conversation()], [hr_benchmark()], [hr_script_client()],
-#'   `vignette("context")`
+#'   `vignette("context")`, section "Checking what condensing loses"
 #' @family harness
 #' @export
 #' @examples

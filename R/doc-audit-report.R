@@ -191,7 +191,8 @@
 #' guideline for reporting systematic reviews. *BMJ*, n71.
 #' \doi{10.1136/bmj.n71}
 #' @seealso [gr_flow()], [gr_screen()], [gr_extract()], [gr_synthesise()],
-#'   [gr_verify_evidence()], [answer_document()], [gr_read_many()]
+#'   [gr_verify_evidence()], [answer_document()], [gr_read_many()],
+#'   `vignette("review")`, section "Counting and reporting the run"
 #' @export
 #' @examples
 #' fields <- gr_fields(design = "The study design")

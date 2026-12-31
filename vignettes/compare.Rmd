@@ -1,5 +1,7 @@
 ---
 title: "Comparing document methods and settings"
+description: >
+  Compare readers, chunk sizes, screening settings and a judge on labelled questions.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Comparing document methods and settings}
@@ -747,7 +749,7 @@ model request is `NA`. The match is exact: if the provider names its model
 differently from the one you asked for, give the served model id.
 
 A judge from another model of the same developer is a weaker check as well.
-Each model has a `family` (`hr_register_model(family = )`, read from the id's
+Each model has a `family` (set with `hr_register_model()`, read from the id's
 prefix for the built-in providers), and `hr_benchmark()` warns once, with
 class `hr_judge_same_family`, when the judge shares its family with a model it
 judges. The stand-in models here have no family, so nothing warns.

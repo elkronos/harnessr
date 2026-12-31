@@ -44,7 +44,8 @@ gr_methods_text(ans)
 }
 \seealso{
 \code{\link[=as_json]{as_json()}} and \code{\link[=hr_trace_save]{hr_trace_save()}} for the full record,
-\code{\link[=gr_audit_report]{gr_audit_report()}} for a readable account of one answer
+\code{\link[=gr_audit_report]{gr_audit_report()}} for a readable account of one answer,
+\code{vignette("sharing")}, section "A report of a run"
 
 Other reading functions: 
 \code{\link{gr_answer}},

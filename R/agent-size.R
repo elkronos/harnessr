@@ -47,7 +47,8 @@
 #'   machine's CPUs and memory; and `suggest`, a list of `memory` (such as
 #'   `"2g"`), `workers`, `note` and `slow_tasks` (the tasks whose test run
 #'   took longer than the reference `tools.timeout_s`).
-#' @seealso [ag_sandbox()], [ag_run()]
+#' @seealso [ag_sandbox()], [ag_run()],
+#'   `vignette("agent-safety")`, section "The container"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

@@ -1,5 +1,7 @@
 ---
 title: "Checking a review against people"
+description: >
+  Check a review's decisions against people, and see when screening may stop early.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Checking a review against people}
@@ -23,7 +25,7 @@ answer, and you compare the two. This guide has the parts for that:
 `vignette("review")` runs the review these checks belong to. The checks work on any table with the right columns, so
 you can use them on a screener or an extractor of your own as well.
 
-## The sheet a person fills in {#sheet}
+## Check a review: the sheet a person fills in {#sheet}
 
 These are the three steps for a screening of your own. `screened` is what `gr_screen()` returned:
 
@@ -64,9 +66,9 @@ specificity to 100%. Both figures come from the frame and say nothing about the
 screener, so `gr_calibrate()` reports what the frame supports and refuses the
 rest.
 
-`gr_reference()` stores the frame as a column in the CSV, because the file gets
-emailed, opened in Excel and read back a fortnight later, and an R attribute
-survives none of that. In a blind sheet the column is an opaque key, so the
+`gr_reference()` stores the frame as a column in the CSV. R attributes are lost
+when a table is saved as CSV, and a column is still there when you read the file
+back. In a blind sheet the column is an opaque key, so the
 person filling it in cannot tell from it what the model decided. The CSV is
 UTF-8 with a byte-order mark, so Excel opens accented names intact.
 
@@ -129,7 +131,7 @@ the kappa and AC1 intervals are left empty with a `note` saying why, instead of
 a zero-width interval such as [1.00, 1.00].
 
 The intervals on the rates are Wilson score intervals, which stay sensible at
-zero and one, where the Wald interval collapses to a point. `$adequate` says
+zero and one, where the Wald interval has no width. `$adequate` says
 when the sample is too small to support a claim. The bar depends on the frame:
 
 - In a sample of everything screened, sensitivity needs enough eligible

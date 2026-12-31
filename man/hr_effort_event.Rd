@@ -35,7 +35,8 @@ hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
         effort = pol)$text
 }
 \seealso{
-\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_log]{hr_effort_log()}}
+\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_log]{hr_effort_log()}},
+\code{vignette("effort")}, section "Reporting a trigger: \code{hr_effort_event()}"
 
 Other harness: 
 \code{\link{gr_arm}()},

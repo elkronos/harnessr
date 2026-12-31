@@ -67,7 +67,8 @@
 #' assuming the document fits.
 #'
 #' @seealso [new_answer()] to build the return value, [gr_readers()],
-#'   [gr_reader_signature()], [gr_read()], [gr_answer], [hr_budget()]
+#'   [gr_reader_signature()], [gr_read()], [gr_answer], [hr_budget()],
+#'   `vignette("extending")`, section "Reading: readers"
 #' @family reading functions
 #' @export
 #' @examples
@@ -125,7 +126,8 @@ gr_register_reader <- function(name, fn, signature, description = "", cost_calls
 #'   reader registered with [gr_register_reader()] and filled for one
 #'   registered with [hr_register()].
 #' @seealso [gr_read()], [gr_reader_signature()], [gr_register_reader()],
-#'   [gr_read_spec()], [gr_compare()] to run several and compare
+#'   [gr_read_spec()], [gr_compare()] to run several and compare,
+#'   `vignette("readers")`, section "Listing the readers"
 #' @family reading functions
 #' @export
 #' @examples
@@ -175,7 +177,8 @@ with_calls <- function(df, reg) {
 #'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
 #'   two ensembles with different members as different experiments.
 #' @seealso [gr_readers()] for every signature at once, [gr_compare()],
-#'   [gr_register_reader()]
+#'   [gr_register_reader()],
+#'   `vignette("extending")`, section "Reading: readers"
 #' @family reading functions
 #' @export
 #' @examples
@@ -701,7 +704,8 @@ gr_reader_signature <- function(reader) {
 #' framework: BM25 and beyond. *Foundations and Trends in Information
 #' Retrieval*, 4(1-2), 1-174. \doi{10.1561/1500000019}
 #' @seealso [gr_readers()] for the available readers and their call costs,
-#'   [gr_read()], [gr_recipe()]
+#'   [gr_read()], [gr_recipe()],
+#'   `vignette("readers")`, section "Appendix: choosing the settings"
 #' @family reading functions
 #' @export
 #' @examples

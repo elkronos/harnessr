@@ -163,7 +163,8 @@ hr_design_study(client, "Is a short prompt enough?",
                 tasks_available = 300, run_usd = 0.2, max_usd = 100)
 }
 \seealso{
-\code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_experiment]{hr_experiment()}}
+\code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_experiment]{hr_experiment()}},
+\code{vignette("experiments")}, section "Designing a study"
 
 Other harness: 
 \code{\link{gr_arm}()},

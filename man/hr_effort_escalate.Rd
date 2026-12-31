@@ -98,7 +98,8 @@ hr_effort_log(tr)
 }
 \seealso{
 \code{\link[=hr_effort_event]{hr_effort_event()}}, \code{\link[=hr_effort_log]{hr_effort_log()}}, \code{\link[=hr_effort_check]{hr_effort_check()}},
-\code{\link[=gr_read_spec]{gr_read_spec()}} for \code{effort_mode}
+\code{\link[=gr_read_spec]{gr_read_spec()}} for \code{effort_mode},
+\code{vignette("effort")}, section "Effort that rises only when needed"
 
 Other harness: 
 \code{\link{gr_arm}()},

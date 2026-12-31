@@ -69,7 +69,8 @@
 #'   `strata`, `coders` and `hash`. `hr_reference_add()` returns a new
 #'   reference holding the old items and the new ones, sharing the old one's
 #'   lock.
-#' @seealso [hr_benchmark()], [hr_arm()]
+#' @seealso [hr_benchmark()], [hr_arm()],
+#'   `vignette("evaluate")`, section "References and splits"
 #' @family harness
 #' @export
 #' @examples

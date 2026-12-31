@@ -283,5 +283,6 @@ hr_trace_cost(out$trace)
 }
 \seealso{
 \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_compare]{gr_compare()}}, \code{\link[=hr_cache_client]{hr_cache_client()}},
-\code{\link[=hr_trace_cost]{hr_trace_cost()}}
+\code{\link[=hr_trace_cost]{hr_trace_cost()}},
+\code{vignette("review")}, section "Reading many documents"
 }

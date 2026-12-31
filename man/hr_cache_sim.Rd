@@ -89,7 +89,8 @@ sim[, c("step", "prompt_tokens", "hit_tokens", "write_tokens")]
 attr(sim, "summary")$hit_share
 }
 \seealso{
-\code{\link[=hr_trace_requests]{hr_trace_requests()}}, \code{\link[=hr_cache_sim_check]{hr_cache_sim_check()}}
+\code{\link[=hr_trace_requests]{hr_trace_requests()}}, \code{\link[=hr_cache_sim_check]{hr_cache_sim_check()}},
+\code{vignette("observe")}, section "What did it cost?"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -112,7 +112,8 @@ gr_read(ch, "What was revenue?", hr_mock_client(function(m, p) "45.2 million"),
 }
 \seealso{
 \code{\link[=new_answer]{new_answer()}} to build the return value, \code{\link[=gr_readers]{gr_readers()}},
-\code{\link[=gr_reader_signature]{gr_reader_signature()}}, \code{\link[=gr_read]{gr_read()}}, \link{gr_answer}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=gr_reader_signature]{gr_reader_signature()}}, \code{\link[=gr_read]{gr_read()}}, \link{gr_answer}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("extending")}, section "Reading: readers"
 
 Other reading functions: 
 \code{\link{gr_answer}},

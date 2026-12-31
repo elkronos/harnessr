@@ -34,7 +34,8 @@ invisible(hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan
 hr_effort_log(tr)
 }
 \seealso{
-\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_check]{hr_effort_check()}}
+\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_check]{hr_effort_check()}},
+\code{vignette("effort")}, section "The log: \code{hr_effort_log()}"
 
 Other harness: 
 \code{\link{gr_arm}()},

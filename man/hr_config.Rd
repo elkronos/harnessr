@@ -102,7 +102,8 @@ hr_config("laptop", caps = "off")$caps_off
 \code{\link[=hr_config_hash]{hr_config_hash()}}, \code{\link[=hr_config_diff]{hr_config_diff()}}, \code{\link[=hr_config_profile]{hr_config_profile()}};
 \code{\link[=hr_module_graph]{hr_module_graph()}} and \code{\link[=hr_card]{hr_card()}} for the modules a configuration
 switches on, \code{\link[=hr_decisions]{hr_decisions()}} for the choices a run made, and
-\code{\link[=ag_run]{ag_run()}}, which takes one
+\code{\link[=ag_run]{ag_run()}}, which takes one;
+\code{vignette("configuration")}, section "Building a configuration"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -35,7 +35,8 @@ hr_truncate_tokens("short enough already", 100)
 cat(hr_truncate_tokens("Arm | N | Events\nA | 482 | 31\nB | 479 | 44\nC | 470 | 50", 24))
 }
 \seealso{
-\code{\link[=hr_count_tokens]{hr_count_tokens()}}
+\code{\link[=hr_count_tokens]{hr_count_tokens()}},
+\code{vignette("context")}, section "\code{hr_truncate_tokens()}: the start, cut at a word"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

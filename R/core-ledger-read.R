@@ -95,7 +95,8 @@
 #'   format version raises `hr_file_newer`, since no version of the trace
 #'   format exists yet.
 #' @seealso [hr_trace_save()], [hr_replay_client()], [hr_trace_summary()],
-#'   [hr_trace()]
+#'   [hr_trace()],
+#'   `vignette("sharing")`, section "Reading a saved trace"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

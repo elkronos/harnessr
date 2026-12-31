@@ -1,5 +1,7 @@
 ---
 title: "Coding agent: runs from task to patch"
+description: >
+  Run a coding agent on a task from start to patch, with tests, limits, resuming and replay.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Coding agent: runs from task to patch}
@@ -184,17 +186,21 @@ Every run writes one folder:
 list.files(run_dir)
 ```
 
-`run.json` holds the task, the hash of the configuration and what the run
-ran with; `config.rds` the configuration itself; `checkpoint.rds` the state
-after the latest step; `trace.json` every request and event, written with
-the checkpoint so that a run that is killed leaves its trace
-(`loop.trace_save` says how often), and `trace.json.step` the step that
-file reaches; `spill/` the
-full output of tool calls too long to show the model whole;
-`spent_usd.txt` the running spend; `patch.diff` the change; `result.json`
-the terminal state and the numbers; and `report.html` a page for reading
-the run. `ag_result()` reads a folder back as the object `ag_run()`
-returned. The next section says how to read what is in it.
+| File | What it holds |
+|---|---|
+| `run.json` | the task, the hash of the configuration and what the run ran with |
+| `config.rds` | the configuration itself |
+| `checkpoint.rds` | the state after the latest step |
+| `trace.json` | every request and event. It is written with the checkpoint, so a run that is killed leaves its trace; `loop.trace_save` says how often |
+| `trace.json.step` | the step that `trace.json` reaches |
+| `spill/` | the full output of tool calls too long to show the model whole |
+| `spent_usd.txt` | the spend so far, in US dollars |
+| `patch.diff` | the change |
+| `result.json` | how the run ended, and its numbers |
+| `report.html` | a page for reading the run |
+
+`ag_result()` reads a folder back as the object `ag_run()` returned. The next section says
+how to read what is in it.
 
 ```{r}
 str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reason", "steps")])
@@ -207,7 +213,7 @@ str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reas
 A run leaves four things to read, from the shortest to the fullest. All of
 them read the record; none calls a model.
 
-1. The result, `res` or `ag_result(run_dir)`: how the run ended and why.
+1. The result, `res`, which `ag_result()` reads back from the run folder: how the run ended and why.
 2. `report.html` in the run folder: one page for a person.
 3. `hr_decisions(res$trace)`: who chose what, as a data frame.
 4. `hr_trace_html(res$trace, timeline = TRUE)`: a page with the run drawn
@@ -235,7 +241,7 @@ comes the trace: cost, every request, and the typed events (run setup,
 tool calls, policy decisions, guards, checkpoints and repair rounds).
 The page masks key-shaped strings, such as an API key the model read and
 repeated, and says how many it masked; `patch.diff` and `result.json` in
-the folder are not masked. `ag_report(res)` builds the page again, at
+the folder are not masked. `ag_report()` builds the page again, at
 another path if you give one.
 "A report of a run" in `vignette("sharing")` covers the trace part and its
 options.
@@ -281,7 +287,7 @@ to the root, or an absolute path that names the workspace, such as
 off by default), `view` asked again for the same lines of a file that has
 not changed answers in one line, and shows the lines if asked once more.
 
-Another layer or package can add a tool with `hr_register("tool", ...)`.
+Another layer or package can add a tool with `hr_register()`, under the kind `"tool"`.
 A run offers it only when `tools.extra` names it, and only if it is
 read-only. `hr_config()` refuses a `tools.extra` name that no layer
 registered, so register the tool before you build the configuration. Such a tool gets the
@@ -370,7 +376,7 @@ stop paying for the repeats.
 
 Start with `repair.policy = "observe"` to record what the rule would do.
 This leaves the prompts and retry decisions alone. Compare the
-`guard: repair_progress` rows in `hr_decisions(result$trace)` with the
+`guard: repair_progress` rows in `hr_decisions()` for `result$trace` with the
 attempts you would have kept. To let the rule act, use adaptive mode.
 
 ```{r}
@@ -470,23 +476,28 @@ error.
 
 ## Guards and caps
 
-The loop watches for a model that is stuck. The same call three times in a row
-gets a warning, once in a run. After that warning, three identical calls in a
-row, of that call or of another, stop the run (`"guard"`).
-`guards.repeat_threshold` (3) sets both counts. Three malformed calls in a row
-stop the run too. A reply cut off at the output limit is continued; one cut
-off before anything in it could be kept, such as a tool call too large for the
-cap, is asked again with a larger cap, up to the model's limit, and then the
-model is asked to take smaller steps. `guards.max_continuations` (2) bounds
-how many times in a row, and `guards.continue_truncated = FALSE` turns both
-off: a cut text reply is taken as the final reply, and a cut request that kept
-nothing ends the run as `"error"`. A model that finishes without changing
-anything is asked once whether it meant to (`guards.empty_patch`, on by
-default). At `guards.near_budget_fraction` (0.9) of any cap the model is told,
-once, to finish now; that one request may use the reserve, a part of a cap
-held back for a closing request ("A reserve for the closing request" in
-`vignette("runs")`). The trace records it as a guard event named
-`near_budget`, and `ag_trace_mine()$near_budget` says whether it fired.
+The loop watches for a model that is stuck or nearly out of room:
+
+- **The same call again.** Three times in a row gets a warning, once in a run. After that
+  warning, three identical calls in a row, of that call or of another, stop the run
+  (`"guard"`). `guards.repeat_threshold` (3) sets both counts.
+- **Malformed calls.** Three in a row stop the run too.
+- **A reply cut off at the output limit.** The model is asked to continue it. When nothing in
+  it could be kept, such as a tool call too large for the cap, the model is asked again with a
+  larger cap, up to its limit, and then to take smaller steps. `guards.max_continuations` (2)
+  bounds how many times in a row.
+- **No change at all.** A model that finishes without changing anything is asked once whether
+  it meant to (`guards.empty_patch`, on by default).
+- **A cap is near.** At `guards.near_budget_fraction` (0.9) of any cap the model is told, once,
+  to finish now.
+
+`guards.continue_truncated = FALSE` stops asking after a cut-off reply. A cut text reply is
+then taken as the final reply, and a cut request that kept nothing ends the run as `"error"`.
+
+The one request after the warning about a cap may use the reserve, a part of a cap held back
+for a closing request ("A reserve for the closing request" in `vignette("runs")`). The trace
+records the warning as a guard event named `near_budget`, and `ag_trace_mine()` says in
+`near_budget` whether it fired.
 
 The governor, the object that counts a run against its caps, counts every
 step, so whichever cap comes first stops the run cleanly, as `"budget"`.
@@ -662,18 +673,33 @@ you trust it; `vignette("evaluate")` covers signals.
 
 To stop a run, call `hr_request_stop()` with its folder, or write a file named
 `STOP` there; the run stops before its next step, as `"stopped"`.
-`hr_watch()` follows a run as it goes on (`vignette("runs")`). `ag_resume()` starts it again from
-its checkpoint, with what is left of its caps. A run that asks a person
-to approve calls needs its `approve` function given again; without it a
-resume denies every call the policy would ask about. A run that ended
-`"stopped"` or `"error"`, or that was killed while running, can resume;
-one that ended in any other state is done. A run that failed before its first
-step (`error_kind` `"sandbox"`, `"prepare"`, `"instructions"` or `"baseline"`)
-has nothing to go on with: fix the cause and start a new run. A run whose error
-is the harness's own verdict, stop reason `"task_invalid"` or
-`"secret_in_output"`, is final too. `ag_resume()` refuses all of these with an
-error of class `ag_not_resumable`. A configuration other than the one the
-run started with is an error of class `ag_config_mismatch`.
+`hr_watch()` follows a run as it goes on (`vignette("runs")`).
+
+### Resume a run {#resume}
+
+`ag_resume()` starts a run again from its checkpoint, with what is left of its caps:
+
+```{r eval = FALSE}
+writeLines("stop", file.path(run_dir, "STOP"))
+res <- ag_resume(run_dir, model)
+```
+
+A run can resume when it ended `"stopped"` or `"error"`, or was killed while running. If
+its tests were deciding the result when it stopped, it runs those tests first, before it
+asks the model anything. A run that asks a person to approve calls needs its `approve`
+function again. Without it, a resume denies every call the policy would ask about.
+
+`ag_resume()` refuses these with an error of class `ag_not_resumable`:
+
+- a run that ended in any other state, which is done;
+- a run that failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+  `"instructions"` or `"baseline"`), which has nothing to go on with: fix the cause and start
+  a new run;
+- a run whose error is the harness's own verdict, stop reason `"task_invalid"` or
+  `"secret_in_output"`, which is final.
+
+Another configuration than the one the run started with is an error of class
+`ag_config_mismatch`.
 
 `loop.auto_resume` (0 by default, up to 3) lets a run do this itself after a
 failure that may pass: a provider error worth asking again, or an error of
@@ -683,13 +709,7 @@ them. It never resumes a run you stopped, one a cap or a denial ended, or a
 verdict of the harness. A stop you ask for during the wait ends the run as
 `"stopped"` with no further request.
 
-A run stopped while its tests decided the result runs those tests first when
-it resumes, before it asks the model anything.
-
-```{r eval = FALSE}
-writeLines("stop", file.path(run_dir, "STOP"))
-res <- ag_resume(run_dir, model)
-```
+### Replay a run {#replay}
 
 `ag_replay()` runs a recorded run again with no model: the replies come
 from the trace, the tools that change files run again, and the result says
@@ -833,10 +853,10 @@ person's sign-off.
 ## Give a coding task one reference
 
 A reader can answer a question about a document without starting a
-coding run. See `vignette("ingest")` for a worked example. If you also
-want a patch, first decide whether the coding provider may receive the
-document. A projection includes **every passage in the selected
-document**, even if the answer cited only one.
+coding run. "Find the passage behind an answer" in `vignette("readers")`
+has an example. If you also want a patch, first decide whether the coding
+provider may receive the document. A projection includes **every passage
+in the selected document**, even if the answer cited only one.
 
 ```{r}
 rule_file <- tempfile(fileext = ".txt")

@@ -345,7 +345,8 @@ nrow(hr_experiment(arms, tasks, runner, dir, seeds = 1:2))
 }
 \seealso{
 \code{\link[=hr_experiment_read]{hr_experiment_read()}}, \code{\link[=hr_experiment_bench]{hr_experiment_bench()}},
-\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}}
+\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
+\code{vignette("experiments")}, section "Running an experiment"
 
 Other harness: 
 \code{\link{gr_arm}()},

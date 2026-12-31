@@ -1,5 +1,7 @@
 ---
 title: "What a run did"
+description: >
+  Read back what a run did, what it cost, what each module changed and why it failed.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{What a run did}
@@ -23,7 +25,7 @@ questions below long after the run, on a machine with no API key.
 | What did a document run send, cost and decide? | `hr_trace_requests()`, `hr_trace_cost()`, `hr_decisions()` | A document run |
 | What happened, in order? | `hr_trace_summary()`, `hr_trace_events()` | What did it do? |
 | What did the harness decide, and what did the run start with? | `hr_decisions()` | What did it do? |
-| Can I see it on a page? | `hr_trace_html(timeline = TRUE)` | The report and the timeline |
+| Can I see it on a page? | `hr_trace_html()` with `timeline = TRUE` | The report and the timeline |
 | What did it cost? | `hr_trace_cost()`, `hr_trace_requests()` | What did it cost? |
 | What would a prompt cache have saved? | `hr_cache_sim()`, `hr_cache_sim_check()` | What did it cost? |
 | Which modules were on, and did they fire? | `hr_module_card()`, `hr_module_indicators()`, `hr_module_graph()` | What did each module change? |
@@ -254,7 +256,7 @@ dec[dec$point != "setup", c("step", "point", "choice", "reason", "config_key")]
 ```
 
 A run can also carry signals, advisory numbers such as the model's stated
-confidence when `oversight.self_confidence` is on. `hr_signals(tr)` lists
+confidence when `oversight.self_confidence` is on. `hr_signals()` lists
 them; this run recorded none. See "Signals" in `vignette("core")`.
 
 ## The report and the timeline
@@ -281,7 +283,7 @@ in `vignette("sharing")` covers both, several traces on one page and what
 is safe to share.
 
 A coding-agent run already has a page: `report.html` in its run folder,
-which `ag_report(res)` rebuilds. That page has no timeline. Call
+which `ag_report()` rebuilds. That page has no timeline. Call
 `hr_trace_html()` as above to get one.
 
 ### Which replies ran over target?
@@ -313,15 +315,15 @@ the targets. You can change them without rerunning the task.
 
 To set limits for the next run, choose the setting that fits the job.
 
-* In `gr_read_spec("map_reduce", max_chunk_tokens = 160, max_answer_tokens = 500)`,
+* `gr_read_spec()`: in `gr_read_spec("map_reduce", max_chunk_tokens = 160, max_answer_tokens = 500)`,
   the reader requests separate limits for chunk replies and the answer.
-* In `hr_config("automated", budget.max_steps = 6, budget.max_calls = 12,
+* `hr_config()`: in `hr_config("automated", budget.max_steps = 6, budget.max_calls = 12,
   model.initial_output_tokens = 500, guards.continue_truncated = FALSE)`,
   the coding loop can take at most six turns. One turn may need several
   requests. Turning off continuation prevents automatic retries for
   truncated replies.
 * A reasoning model may require a larger output allowance than you ask
-  for. On a trace with `hr_governor(max_output_tokens = 500)`, the
+  for. On a trace with `max_output_tokens = 500` in `hr_governor()`, the
   governor refuses a request that would carry a larger cap. It does
   not shorten the request. See `vignette("runs")` for run totals.
 
@@ -489,7 +491,7 @@ shorter prompts with extra calls is compared on equal terms. Here both are
 Three limits. No model is called, so the replies are the recorded ones: the
 replay shows what each request would have carried, not what the model would
 have done with it. A strategy that writes summaries needs a model, so it is
-refused unless you pass `client = hr_mock_client()` to answer in its place;
+refused unless you pass `hr_mock_client()` as `client` to answer in its place;
 the mock's replies are then priced at their own length, unless
 `summary_output_tokens` gives the tokens to assume for each.
 And a message the run's own strategy dropped before any request sent it

@@ -200,7 +200,8 @@ trace_auto_recipe <- function(s) {
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was decided.
-#' @seealso [hr_effort_log()], [hr_config()]
+#' @seealso [hr_effort_log()], [hr_config()],
+#'   `vignette("observe")`, section "Which recipe did the reader use?"
 #' @family harness
 #' @export
 #' @examples

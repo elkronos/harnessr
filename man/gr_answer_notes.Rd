@@ -77,5 +77,6 @@ notes$reasons
 }
 \seealso{
 \link{gr_answer} for the fields the notes come from, \code{\link[=is_not_found]{is_not_found()}},
-\code{\link[=answer_document]{answer_document()}}
+\code{\link[=answer_document]{answer_document()}},
+\code{vignette("harnessr")}, section "Checking the answer"
 }

@@ -137,7 +137,8 @@
 #' difference in proportions for the paired-sample design. *Statistics in
 #' Medicine*, 17(8), 891-908.
 #' \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
-#' @seealso [hr_register_contrasts()], [hr_report()]
+#' @seealso [hr_register_contrasts()], [hr_report()],
+#'   `vignette("evaluate")`, section "Planning the size"
 #' @family harness
 #' @export
 #' @examples
@@ -503,7 +504,8 @@ print.hr_n_needed <- function(x, ...) {
 #'   [hr_mdd()] after Holm over the confirmatory contrasts), `mdd_single`
 #'   (the same design without the Holm adjustment), `alpha`, `power`,
 #'   `n_confirmatory`, `reference_hash`, `registered_at` and `hash`.
-#' @seealso [hr_mdd()], [hr_report()], [hr_reference()]
+#' @seealso [hr_mdd()], [hr_report()], [hr_reference()],
+#'   `vignette("evaluate")`, section "A registered test"
 #' @family harness
 #' @export
 #' @examples

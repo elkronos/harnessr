@@ -201,7 +201,8 @@
 #' sample of a drift check, save it with [hr_bench_save()] and read it back
 #' with [hr_bench_read()].
 #' @seealso [hr_arm()], [hr_reference()], [hr_scorer()], [hr_governor()],
-#'   [hr_bench_save()]
+#'   [hr_bench_save()],
+#'   `vignette("evaluate")`, section "Running a benchmark"
 #' @family harness
 #' @export
 #' @examples

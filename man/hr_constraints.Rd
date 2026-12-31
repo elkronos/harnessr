@@ -23,7 +23,8 @@ compaction.
 hr_constraints("Never edit files under tests/.", "Run the tests before you finish.")
 }
 \seealso{
-\code{\link[=hr_context_apply]{hr_context_apply()}}
+\code{\link[=hr_context_apply]{hr_context_apply()}},
+\code{vignette("context")}, section "Context strategies"
 
 Other harness: 
 \code{\link{gr_arm}()},

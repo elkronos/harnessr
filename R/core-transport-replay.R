@@ -60,7 +60,8 @@
 #' @param path Destination file.
 #' @return `path`, invisibly. A write that fails raises an error of class
 #'   `hr_trace_unsaved`, whose message gives the reason the system reported.
-#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()]
+#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()],
+#'   `vignette("sharing")`, section "Trace files"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -333,7 +334,8 @@ link_target <- function(path) {
 #' that differ only by schema, temperature or output cap share a reply.
 #'
 #' @seealso [hr_trace_save()], [hr_cache()] for making future runs cheap,
-#'   [hr_mock_client()] for invented answers rather than recorded ones
+#'   [hr_mock_client()] for invented answers rather than recorded ones,
+#'   `vignette("runs")`, section "Replaying a run"
 #' @export
 #' @examples
 #' # A run.

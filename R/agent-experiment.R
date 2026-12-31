@@ -66,7 +66,8 @@
 #'   `"stopped"`; `"model_error"`; `"oom"` (the test run ran out of memory);
 #'   `"secret"` (the output carried a credential and was withheld);
 #'   `"task_invalid"`; and `"other"`.
-#' @seealso [hr_experiment()], [ag_run()], [ag_task_set()]
+#' @seealso [hr_experiment()], [ag_run()], [ag_task_set()],
+#'   `vignette("experiments")`, section "Coding-agent runs as experiment runs"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -347,7 +348,8 @@ ag_client_cached <- function(client) {
 #'   class `ag_task_set`, a list with `name`, `version` and `specs`.
 #'   `ag_task_set_write()` returns the file's path. `ag_task_set_tasks()`
 #'   returns a named list of [ag_task()]s.
-#' @seealso [hr_experiment()], [ag_reference_config()]
+#' @seealso [hr_experiment()], [ag_reference_config()],
+#'   `vignette("experiments")`, section "Task sets"
 #' @family agent
 #' @export
 #' @examples
@@ -517,7 +519,8 @@ ag_task_set_tasks <- function(set, repo = NULL) {
 #'   checked against the pin.
 #' @return An [hr_config()], with the attribute `pinned` (`TRUE` when its
 #'   hash is the pinned one).
-#' @seealso [hr_config()], [ag_task_set()], [hr_experiment()]
+#' @seealso [hr_config()], [ag_task_set()], [hr_experiment()],
+#'   `vignette("experiments")`, section "Coding-agent runs as experiment runs"
 #' @family agent
 #' @export
 #' @examples

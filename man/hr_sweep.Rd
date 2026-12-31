@@ -107,7 +107,8 @@ hr_options(old)
 }
 \seealso{
 \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_sweep_check]{hr_sweep_check()}}, \code{\link[=gr_arm]{gr_arm()}}, \code{\link[=hr_chain]{hr_chain()}},
-\code{\link[=hr_set]{hr_set()}}, \code{\link[=gr_settings_table]{gr_settings_table()}}, \code{vignette("compare")}
+\code{\link[=hr_set]{hr_set()}}, \code{\link[=gr_settings_table]{gr_settings_table()}}, \code{vignette("compare")},
+\code{vignette("compose")}, section "Settings and sweeps"
 
 Other harness: 
 \code{\link{gr_arm}()},

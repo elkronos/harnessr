@@ -514,7 +514,8 @@ Standards for Proportions. \emph{The Stata Journal}, 19(3), 510-522.
 }
 \seealso{
 \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_prop_ci]{hr_prop_ci()}}, \code{\link[=hr_register_contrasts]{hr_register_contrasts()}},
-\code{\link[=hr_mdd]{hr_mdd()}}
+\code{\link[=hr_mdd]{hr_mdd()}},
+\code{vignette("evaluate")}, section "Reading the report"
 
 Other harness: 
 \code{\link{gr_arm}()},

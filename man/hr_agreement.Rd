@@ -157,6 +157,8 @@ standard reliability measure for coding data. \emph{Communication Methods and
 Measures}, 1(1), 77-89. \doi{10.1080/19312450709336664}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_alt_test}()},
 \code{\link{hr_ht_estimate}()},

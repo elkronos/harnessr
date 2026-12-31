@@ -24,7 +24,8 @@ List every known model
 subset(hr_models(), kind == "chat")[, c("id", "context_window", "as_of")]
 }
 \seealso{
-\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_load_models]{hr_load_models()}}
+\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_load_models]{hr_load_models()}},
+\code{vignette("models")}, section "The registry's entry for a model"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

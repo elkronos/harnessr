@@ -307,9 +307,11 @@ parts_of <- function(rows) {
     }, character(1)), "</ul>")
 }
 
+# The site builder highlights the code of each <pre> anew and drops the marks,
+# except in one that has the class "downlit".
 code_block <- function(html, label) {
-  sprintf("<div class=\"build-code\"><pre tabindex=\"0\" aria-label=\"%s\"><code>%s</code></pre></div>",
-          esc(label), html)
+  sprintf("<div class=\"build-code\"><pre%s tabindex=\"0\" aria-label=\"%s\"><code>%s</code></pre></div>",
+          if (grepl("<mark ", html, fixed = TRUE)) " class=\"downlit\"" else "", esc(label), html)
 }
 goal_panel <- function(goal) {
   rows <- build[build$goal == goal & build$position > 0, , drop = FALSE]
@@ -428,6 +430,7 @@ cat(c("```{=html}", out, "```"), sep = "\n")
 .map-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .map-box { display: block; padding: 0.3rem 0.5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; text-decoration: none; background: var(--bs-tertiary-bg, #f6f8fa); overflow-wrap: anywhere; }
 .map-box code { font-size: 0.85rem; background: none; padding: 0; }
+.map-box, .map-box code, .build-goal { color: #0a58ca; }
 .map-box:hover, .map-box:focus, .map-box[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
 .map-all { flex: 1 0 100%; margin: 0; font-size: 0.9rem; }
 .map-panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 55vh; overflow: auto; z-index: 1030; padding: 1rem 1.25rem; background: var(--bs-body-bg, #fff); border-top: 2px solid var(--bs-link-color, #0969da); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.15); }
@@ -536,7 +539,6 @@ cat(c("```{=html}", out, "```"), sep = "\n")
   }
   document.querySelectorAll(".build-choice").forEach(function (box) {
     var id = box.getAttribute("data-build-choice");
-    // Looked up each time: a highlighter may have rebuilt the code.
     function slots() { return document.querySelectorAll('[data-build-slot="' + id + '"]'); }
     var items = box.querySelectorAll("[data-build-value]");
     var first = slots()[0].textContent;

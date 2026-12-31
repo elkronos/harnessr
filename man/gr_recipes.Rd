@@ -74,5 +74,6 @@ gr_recipes("precise")
 }
 \seealso{
 \code{\link[=gr_recipe]{gr_recipe()}} to build your own, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_compare]{gr_compare()}},
-\code{\link[=gr_segmenters]{gr_segmenters()}} and \code{\link[=gr_readers]{gr_readers()}} for the pieces they are made of
+\code{\link[=gr_segmenters]{gr_segmenters()}} and \code{\link[=gr_readers]{gr_readers()}} for the pieces they are made of,
+\code{vignette("readers")}, section "Recipes"
 }

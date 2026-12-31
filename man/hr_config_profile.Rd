@@ -23,7 +23,8 @@ Shows which settings a profile of \code{\link[=hr_config]{hr_config()}} changes 
 hr_config_profile("scale")
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}
+\code{\link[=hr_config]{hr_config()}},
+\code{vignette("configuration")}, section "Profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

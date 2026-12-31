@@ -71,7 +71,8 @@ if (requireNamespace("RSQLite", quietly = TRUE)) {
 }
 }
 \seealso{
-\code{\link[=hr_store_import]{hr_store_import()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}, \code{\link[=hr_store_get]{hr_store_get()}}
+\code{\link[=hr_store_import]{hr_store_import()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}, \code{\link[=hr_store_get]{hr_store_get()}},
+\code{vignette("sharing")}, section "Querying a store with SQL"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

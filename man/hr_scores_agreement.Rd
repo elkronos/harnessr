@@ -47,7 +47,8 @@ s <- hr_scores(long, scale = c("pass", "fail"))
 hr_scores_agreement(s, B = 200)
 }
 \seealso{
-\code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=hr_scores_coders]{hr_scores_coders()}}
+\code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=hr_scores_coders]{hr_scores_coders()}},
+\code{vignette("judges")}, section "Views of the scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

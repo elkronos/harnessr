@@ -184,6 +184,7 @@ t
 \seealso{
 \code{\link[=hr_bench_outputs]{hr_bench_outputs()}} to read the outputs of the sampled rows,
 \code{\link[=hr_ht_estimate]{hr_ht_estimate()}} and \code{\link[=hr_judge_ppi]{hr_judge_ppi()}} for the estimates.
+See \code{vignette("judges")}, section "Choosing items for people to review".
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

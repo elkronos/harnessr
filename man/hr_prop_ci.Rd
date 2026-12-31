@@ -78,6 +78,8 @@ statistical inference. \emph{Journal of the American Statistical Association},
 22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_agreement}()},
 \code{\link{hr_alt_test}()},

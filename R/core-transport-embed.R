@@ -83,7 +83,8 @@
 #' @seealso [gr_embedders()] for what is registered, [gr_register_embedder()]
 #'   to add one, [hr_client()], [gr_segment_spec()] for `method = "semantic"`,
 #'   [gr_read_spec()] for `reader = "retrieve"`, [hr_models()] for the
-#'   embedding models in the registry
+#'   embedding models in the registry,
+#'   `vignette("core")`, section "Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model`"
 #' @examples
 #' cl <- hr_mock_client()
 #' e <- hr_embed(cl, c("cats sleep all day", "dogs bark all night",

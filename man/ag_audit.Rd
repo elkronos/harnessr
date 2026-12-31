@@ -152,7 +152,8 @@ ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=hr_secrets_found]{hr_secrets_found()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=hr_secrets_found]{hr_secrets_found()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "Auditing runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

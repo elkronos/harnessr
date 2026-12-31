@@ -103,5 +103,6 @@ hr_cache_stats(cache)[c("entries", "hits", "misses")]
 }
 \seealso{
 \code{\link[=hr_cache_client]{hr_cache_client()}} to attach one, \code{\link[=hr_cache_stats]{hr_cache_stats()}},
-\code{\link[=hr_cache_clear]{hr_cache_clear()}}, \code{\link[=hr_replay_client]{hr_replay_client()}} for reproducing a recorded run
+\code{\link[=hr_cache_clear]{hr_cache_clear()}}, \code{\link[=hr_replay_client]{hr_replay_client()}} for reproducing a recorded run,
+\code{vignette("core")}, section "A cache: \code{hr_cache_client()}"
 }

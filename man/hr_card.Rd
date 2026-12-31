@@ -120,7 +120,7 @@ card
 \code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_check_card_events]{hr_check_card_events()}},
 \code{\link[=hr_module_indicators]{hr_module_indicators()}}, \code{\link[=hr_module_graph]{hr_module_graph()}} to draw the modules and
 which are on, \code{\link[=hr_config]{hr_config()}} whose print lists them,
-\code{vignette("extending")}
+\code{vignette("extending")}, section "Module cards"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -48,7 +48,8 @@
 #'   for none, a logical vector (one per question, or one for all), item ids,
 #'   or positions.
 #' @return An [hr_reference()].
-#' @seealso [gr_arm()], [gr_scorer_answer()], [hr_benchmark()]
+#' @seealso [gr_arm()], [gr_scorer_answer()], [hr_benchmark()],
+#'   `vignette("evaluate")`, section "References and splits"
 #' @family harness
 #' @export
 #' @examples
@@ -257,7 +258,8 @@ qa_unanswerable <- function(unanswerable, n, ids) {
 #' The `outcome` is the answer's folded text.
 #'
 #' @return An [hr_scorer()] named `"answer_contains"`.
-#' @seealso [gr_qa_reference()], [gr_arm()], [hr_benchmark()], [hr_scorer()]
+#' @seealso [gr_qa_reference()], [gr_arm()], [hr_benchmark()], [hr_scorer()],
+#'   `vignette("evaluate")`, section "Arms and scorers"
 #' @family harness
 #' @export
 #' @examples

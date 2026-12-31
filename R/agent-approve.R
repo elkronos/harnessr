@@ -106,7 +106,8 @@ ag_approve_refusal <- function(cmd) {
 #' @param reviewer_model The model the reviewer asks; the client's when
 #'   `NULL`.
 #' @return An object of class `ag_approve_rules`.
-#' @seealso [ag_run()], [ag_policy()], [ag_command_allowlist()]
+#' @seealso [ag_run()], [ag_policy()], [ag_command_allowlist()],
+#'   `vignette("agent-safety")`, section "Commands approved before the run"
 #' @family agent
 #' @export
 #' @examples

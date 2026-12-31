@@ -142,7 +142,8 @@
 #' `gr_bad_setting`. Too few reviewers for the shared rows stop with class
 #' `gr_review_overlap`, also a `gr_bad_setting`.
 #' @seealso [hr_review_sample()], [hr_bench_outputs()], [gr_read_labels()],
-#'   [gr_labels_scores()], [gr_label_sheet()]
+#'   [gr_labels_scores()], [gr_label_sheet()],
+#'   `vignette("judges")`, section "Review sheets"
 #' @family reference sets
 #' @export
 #' @examples

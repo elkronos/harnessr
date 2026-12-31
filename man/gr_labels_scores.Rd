@@ -108,7 +108,8 @@ attr(scores, "dropped")
 unlink(c(files, file.path(tempdir(), "graded_instructions.txt")))
 }
 \seealso{
-\code{\link[=gr_read_labels]{gr_read_labels()}}, \code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=hr_scores]{hr_scores()}}
+\code{\link[=gr_read_labels]{gr_read_labels()}}, \code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=hr_scores]{hr_scores()}},
+\code{vignette("judges")}, section "Scores from label sheets"
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},

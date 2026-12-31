@@ -61,6 +61,7 @@
 #'   `"hajek"`, `"ratio"` or `"difference"`), `estimate`, `se`, `lower`,
 #'   `upper`, `n` (sampled units), `N_hat` (sum(1 / pi), the estimated
 #'   population size), `conf`, `B` and `note`.
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples
@@ -290,6 +291,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 #' (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 #' \doi{10.1126/science.adi6000}
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples

@@ -208,5 +208,6 @@ tr$calls
 }
 \seealso{
 \code{\link[=hr_options]{hr_options()}} for the session defaults, \code{\link[=hr_trace]{hr_trace()}},
-\code{\link[=hr_register_model]{hr_register_model()}} to give a model its prices
+\code{\link[=hr_register_model]{hr_register_model()}} to give a model its prices,
+\code{vignette("runs")}, section "A governor for one run"
 }

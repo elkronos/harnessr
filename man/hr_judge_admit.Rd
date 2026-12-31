@@ -151,7 +151,8 @@ hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 }
 \seealso{
-\code{\link[=hr_judge_registration]{hr_judge_registration()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_alt_test]{hr_alt_test()}}
+\code{\link[=hr_judge_registration]{hr_judge_registration()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_alt_test]{hr_alt_test()}},
+\code{vignette("judges")}, section "Admission"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

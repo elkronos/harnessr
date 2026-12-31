@@ -71,7 +71,8 @@ hr_verify("quote", list(quote = "net income rose",
 hr_verify("quote", list(quote = "net income fell", source = "Net income rose."))
 }
 \seealso{
-\code{\link[=hr_verdict]{hr_verdict()}}, \code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_modules]{hr_modules()}}
+\code{\link[=hr_verdict]{hr_verdict()}}, \code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_modules]{hr_modules()}},
+\code{vignette("extending")}, section "A verifier"
 
 Other harness: 
 \code{\link{gr_arm}()},

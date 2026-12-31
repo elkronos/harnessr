@@ -291,5 +291,6 @@ x$evidence[, c("field", "quote", "verified")]
 \code{\link[=gr_extract_agreement]{gr_extract_agreement()}} to compare the table with another, such as a
 person's, \code{\link[=gr_claims]{gr_claims()}} and \code{\link[=gr_synthesise]{gr_synthesise()}} for the next stages,
 \code{\link[=gr_audit_report]{gr_audit_report()}} to show each value with its quote, \code{\link[=gr_read_many]{gr_read_many()}},
-\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}
+\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},
+\code{vignette("review")}, section "Extraction"
 }

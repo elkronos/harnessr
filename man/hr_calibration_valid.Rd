@@ -35,6 +35,8 @@ hr_calibration_valid(cal, key)
 hr_calibration_valid(cal, utils::modifyList(key, list(served_model = "m-2027")))
 }
 \seealso{
+\code{vignette("evaluate")}, section "Signals, calibration and gate thresholds"
+
 Other signals: 
 \code{\link{hr_calibrate_signal}()},
 \code{\link{hr_gate_threshold}()},

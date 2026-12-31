@@ -28,7 +28,8 @@ r[order(r$signature), c("name", "signature", "cost_calls")]
 }
 \seealso{
 \code{\link[=gr_read]{gr_read()}}, \code{\link[=gr_reader_signature]{gr_reader_signature()}}, \code{\link[=gr_register_reader]{gr_register_reader()}},
-\code{\link[=gr_read_spec]{gr_read_spec()}}, \code{\link[=gr_compare]{gr_compare()}} to run several and compare
+\code{\link[=gr_read_spec]{gr_read_spec()}}, \code{\link[=gr_compare]{gr_compare()}} to run several and compare,
+\code{vignette("readers")}, section "Listing the readers"
 
 Other reading functions: 
 \code{\link{gr_answer}},

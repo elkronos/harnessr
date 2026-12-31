@@ -1,5 +1,7 @@
 ---
 title: "Get started with harnessr"
+description: >
+  Install harnessr, make a first call and a first chain, and check a first answer about a document, all offline.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Get started with harnessr}
@@ -37,7 +39,11 @@ its cost. Then `vignette("first-harness")` builds a harness of your own. You nee
 experience with language models.
 
 The examples that run use a stand-in model offline, so they need no account and
-cost nothing.
+cost nothing. For your own work you connect a provider or a local model and set the
+prices you pay: harnessr includes no model and no prices.
+
+harnessr does not claim that one design works better than another. You test that on
+your own examples. It cannot stop a model from making things up; it helps you check.
 
 ## A few ideas first
 
@@ -78,20 +84,25 @@ when anything went wrong. "Checking the answer" below shows where to look.
 harnessr needs R 4.1 or later. Install it from GitHub:
 
 ```{r eval = FALSE}
-install.packages(c("remotes", "knitr", "rmarkdown"))
-remotes::install_github("elkronos/harnessr", build_vignettes = TRUE)
+install.packages("remotes")
+remotes::install_github("elkronos/harnessr")
 ```
 
-The package and its repository were called readgpt up to version 0.6.0.
-Caches and recordings that readgpt 0.6.0 made still answer. harnessr does not
-read a cache from 0.5.1 or earlier, so it sends those calls again ("What still
-loads" in `vignette("migrate")`). The v1 functions and the `readgpt.*` options
-are removed; `NEWS.md` lists each one with its replacement.
+You can read every guide on the website, <https://elkronos.github.io/harnessr/>. To open
+them in R with `vignette("name")` as well, build them when you install:
 
-`build_vignettes = TRUE` also installs these guides, so `vignette()` can open
-them. Building them needs `knitr`, `rmarkdown` and Pandoc. Pandoc comes with
-RStudio; without RStudio, install it from <https://pandoc.org/installing.html>
-first, or leave out `build_vignettes = TRUE`.
+```{r eval = FALSE}
+install.packages(c("knitr", "rmarkdown"))
+remotes::install_github("elkronos/harnessr", build_vignettes = TRUE, force = TRUE)
+```
+
+That runs each guide and can take a quarter of an hour. It needs `knitr`, `rmarkdown`
+and Pandoc. RStudio includes Pandoc; without RStudio, install it from
+<https://pandoc.org/installing.html> first. Without `force = TRUE`, remotes skips the
+install when you already have this version.
+
+The package and its repository were called readgpt up to version 0.6.0. If you have code
+or files from that time, `vignette("migrate")` says what to change and what still loads.
 
 The package itself depends only on `digest`, `httr` and `jsonlite`. Some file
 types and features need an extra package. Each is optional, so install only what
@@ -264,7 +275,7 @@ only when a request carried one. Less reasoning costs less. `vignette("effort")`
 covers the levels, an effort per stage, and effort that rises only when a stage
 goes wrong.
 
-## Your own harness
+## Build your own harness
 
 A *step* is an R function with a name, and a *chain* runs steps in order. This chain
 asks a question, then checks in R that the reply holds a number. If it does not, the
@@ -369,6 +380,7 @@ A missing file whose name ends in an extension harnessr reads (`.pdf`, `.docx`,
 `.md` and so on) is an error. Any other string is read as the text of the
 document, including a path with a mistyped extension:
 `"reports/2024/annual-report.pfd"` becomes a one-line document about a file name.
+harnessr warns when such a string looks like a path (class `gr_path_as_text`).
 `ans$document$source` shows which happened: the path for a file, the address for
 a download, `<inline text>` for a string.
 
@@ -526,7 +538,7 @@ chunks would cost more than 5 US dollars to send once. `vignette("runs")` covers
 pre-flight check and how to cache a run so you pay for it once.
 
 A document run takes `effort` too, as in "Effort" above:
-`answer_document(..., effort = "low")` sends it with every request that goes to
+`effort = "low"` in `answer_document()` sends it with every request that goes to
 a model that reasons, and the trace's `effort` column records it. You can also
 set it by stage: low for the many routine requests, high for the few that
 judge. `?gr_read_spec` lists the stages and suggests a starting point,
@@ -764,7 +776,7 @@ Pick the row that matches what you want to do:
 | let a rule or a model take over a step that waits for me | `vignette("automate")` | `vignette("agent-safety")`, `vignette("review")` |
 
 `vignette("articles")` gives one paragraph per guide, with the functions each
-one shows. `browseVignettes("harnessr")` lists all the guides, and
+one shows. `browseVignettes("harnessr")` lists the guides you installed, and
 `?hr_options` lists every option with its default.
 
 ## Glossary

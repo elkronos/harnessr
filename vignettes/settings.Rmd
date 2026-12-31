@@ -1,5 +1,7 @@
 ---
 title: "Settings reference"
+description: >
+  Look up every setting with its default and where that default came from.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Settings reference}
@@ -127,7 +129,7 @@ and `vignette("experiments")` describe.
 
 Each stage takes its settings in one place. You set options for the session
 with `hr_options()`. Ingest, segment and read settings go in a spec
-(`gr_read_spec(top_k = 4)`), in a recipe, or by name to `answer_document()`,
+(`top_k = 4` in `gr_read_spec()`), in a recipe, or by name to `answer_document()`,
 `gr_read_many()` and `gr_arm()`, which put each on the step it belongs to.
 Evaluation and review settings are arguments of their functions.
 
@@ -144,13 +146,15 @@ show_settings <- function(stage) {
   # HTML tag and vanish. A < inside backticks would show as "&lt;", so keep
   # it out of code spans.
   lt <- function(x) gsub("<", "&lt;", x, fixed = TRUE)
+  # Two bare dollar signs would turn all between them into a formula.
+  dollar <- function(x) gsub("`[^`]*`(*SKIP)(*FAIL)|[$]", "\\\\$", x, perl = TRUE)
   name <- ifelse(is.na(s$guide), paste0("`", s$name, "`"),
                  sprintf("[`%s`](%s.html#%s)", s$name, sub("#.*", "", s$guide),
                          sub(".*#", "", s$guide)))
   knitr::kable(data.frame(setting = name, where = paste0("`", s$where, "`"),
                           default = paste0("`", esc(s$default), "`"),
                           tier = s$tier, status = esc(s$status),
-                          description = lt(esc(s$description))),
+                          description = dollar(lt(esc(s$description)))),
                row.names = FALSE)
 }
 ```
@@ -321,7 +325,7 @@ and how to switch one off on purpose, and `vignette("agent")` shows a run.
 ## Building blocks
 
 Some document settings choose a module from a registry: `extractor`, `clean`,
-`method`, `reader`, `hr_options(embedder = )`, and the recipe you give
+`method`, `reader`, `embedder` in `hr_options()`, and the recipe you give
 `answer_document()`. The tables below show the registries as installed, so a
 module you register with `gr_register_reader()` or another `gr_register_*()`
 function (`vignette("extending")`) appears in them too.

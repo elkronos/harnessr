@@ -36,7 +36,8 @@ hr_set_module_card("step", "shout", hr_card(
 hr_module_card("step", "shout")$purpose
 }
 \seealso{
-\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_register]{hr_register()}}
+\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_register]{hr_register()}},
+\code{vignette("extending")}, section "Module cards"
 
 Other harness: 
 \code{\link{gr_arm}()},

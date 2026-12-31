@@ -157,7 +157,8 @@
 #' `r schema_sources_md(.gr_ingest_schema)`
 #' @export
 #' @seealso [gr_ingest()], [gr_cleaners()] for the individual step names,
-#'   [gr_clean()] to preview a configuration on your own text
+#'   [gr_clean()] to preview a configuration on your own text,
+#'   `vignette("ingest")`, section "What harnessr can read"
 #' @family ingest functions
 #' @examples
 #' # Characters each preset keeps from the example document, before any model call.
@@ -474,7 +475,8 @@ ingest_many_sources <- function(source, known_ext) {
 #' @export
 #' @seealso [gr_ingest_spec()] for the options, [gr_cleaners()] for the step
 #'   names, [gr_extractors()] for the formats, [gr_document] for what comes
-#'   back, [gr_segment()] for the next axis
+#'   back, [gr_segment()] for the next axis,
+#'   `vignette("ingest")`, section "What ingestion produces"
 #' @family ingest functions
 #' @examples
 #' doc <- gr_ingest(gr_example())

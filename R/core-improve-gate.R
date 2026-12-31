@@ -42,7 +42,8 @@
 #'   `registered_at` (UTC) and `hash`. The proposal of an
 #'   [hr_design_study()] also holds `n_tasks` and `seeds`, the number of
 #'   held-out tasks and of seeds a task the design planned.
-#' @seealso [hr_gate()], [hr_signoff()], [hr_findings()]
+#' @seealso [hr_gate()], [hr_signoff()], [hr_findings()],
+#'   `vignette("experiments")`, section "Proposals"
 #' @family harness
 #' @export
 #' @examples
@@ -366,7 +367,8 @@ print.hr_proposal <- function(x, ...) {
 #' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
 #' fiducial limits illustrated in the case of the binomial. *Biometrika*,
 #' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
-#' @seealso [hr_propose()], [hr_signoff()]
+#' @seealso [hr_propose()], [hr_signoff()],
+#'   `vignette("experiments")`, section "The gate"
 #' @family harness
 #' @export
 #' @examples
@@ -1042,7 +1044,8 @@ print.hr_gate <- function(x, ...) {
 #' @param min_conf The lowest confidence level it signs at, 0.95 or more and
 #'   below 1.
 #' @return An object of class `hr_signoff_rule`: a list of the arguments.
-#' @seealso [hr_propose()], [hr_signoff()], [hr_register_profile()]
+#' @seealso [hr_propose()], [hr_signoff()], [hr_register_profile()],
+#'   `vignette("experiments")`, section "Sign-off"
 #' @family harness
 #' @export
 #' @examples
@@ -1140,7 +1143,8 @@ signoff_rule_problems <- function(gate, rule) {
 #'   `change`, its measured `quality_loss` and `quality_loss_upper`, the
 #'   upper bound of that loss from the gate's interval.
 #'   [hr_register_profile()] takes it as `values`.
-#' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()]
+#' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()],
+#'   `vignette("experiments")`, section "Sign-off"
 #' @family harness
 #' @export
 #' @examples

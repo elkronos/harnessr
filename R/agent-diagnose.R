@@ -100,7 +100,7 @@
 #' @seealso [ag_trace_mine()] for one run's compactions, repeats and
 #'   surprises, [ag_report()] and [hr_trace_html()] for the page of one run,
 #'   [hr_module_indicators()], [ag_audit()], [ag_result()], [hr_findings()],
-#'   and `vignette("observe")`
+#'   `vignette("agent")`, section "A folder of runs", and `vignette("observe")`
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

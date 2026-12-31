@@ -31,7 +31,8 @@ subset(gr_segmenters(), cost != "free" | needs_client == "TRUE")[, 1:3]
 }
 \seealso{
 \code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_register_segmenter]{gr_register_segmenter()}},
-\code{\link[=gr_chunk_stats]{gr_chunk_stats()}} to compare what they produce
+\code{\link[=gr_chunk_stats]{gr_chunk_stats()}} to compare what they produce,
+\code{vignette("segment")}, section "The nine segmenters"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

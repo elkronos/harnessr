@@ -64,7 +64,8 @@ study costs, so it cannot grow much past it.
 hr_signoff_rule("no-worse-by-5", by = "A. Person", max_margin = 0.05)
 }
 \seealso{
-\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=hr_register_profile]{hr_register_profile()}}
+\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=hr_register_profile]{hr_register_profile()}},
+\code{vignette("experiments")}, section "Sign-off"
 
 Other harness: 
 \code{\link{gr_arm}()},

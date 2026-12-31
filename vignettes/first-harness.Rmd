@@ -1,5 +1,7 @@
 ---
 title: "Your first harness: build it, change it, test it"
+description: >
+  Build a small harness from one call to a chain with a check, change a part, and compare the versions.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Your first harness: build it, change it, test it}
@@ -16,8 +18,9 @@ reply, when you ask again and when you stop. This guide builds a small one, chan
 a part of it and compares the versions.
 
 The job is to sort customer messages. Each one goes to `delivery`, `billing` or
-`technical`. You need R and nothing else: a stand-in plays the model, so the page runs
-offline and costs nothing. If words such as *token* or *provider* are new to you, read
+`technical`. You need R and harnessr ([how to install it](harnessr.html#installing)). A
+stand-in plays the model, so the page runs offline and costs nothing. If words such as
+*token* or *provider* are new to you, read
 "A few ideas first" in `vignette("harnessr")` before this.
 
 ## One call {#one-call}
@@ -264,9 +267,9 @@ about it:
 |---|---|---|
 | a document step | reads a file, cuts it up and answers from it: `gr_step()` | `vignette("compose")` |
 | a tool | lets the model call an R function of yours before it answers: `hr_tool_loop()` | "Tool calls" in `vignette("core")` |
-| a verifier | gives a check a name, so that a coding agent can use it too: `hr_register("verifier", ...)` | "A verifier" in `vignette("extending")` |
+| a verifier | gives a check a name, so that a coding agent can use it too: `hr_register()` with the kind `"verifier"` | "A verifier" in `vignette("extending")` |
 | a coding agent | changes a repository and runs its tests: `ag_step()` | "Use agents as steps" in `vignette("workflows")` |
-| a person's approval | stops before a step until someone answers: `hr_node(wait_for = "person")` | "Ask a person first" in `vignette("workflows")` |
+| a person's approval | stops before a step until someone answers: `wait_for = "person"` in `hr_node()` | "Ask a person first" in `vignette("workflows")` |
 
 A person's approval needs `hr_flow()` in place of `hr_chain()`. It takes the same steps, and
 it can also repeat a step or skip one.

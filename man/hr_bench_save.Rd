@@ -127,7 +127,8 @@ identical(attr(back, "arms"), attr(bench, "arms"))
 hr_trace_summary(attr(back, "trace"))[, c("calls", "tokens_in")]
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_drift_check]{hr_drift_check()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_drift_check]{hr_drift_check()}},
+\code{vignette("sharing")}, section "Keeping a benchmark"
 
 Other harness: 
 \code{\link{gr_arm}()},

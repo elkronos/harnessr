@@ -69,6 +69,7 @@
 #'   `c("gr_step", "hr_step", "function")`.
 #' @seealso [hr_chain()], which runs steps as one arm; [hr_step()] for a
 #'   step of your own; [gr_arm()] for a whole recipe as one arm.
+#'   See `vignette("compose")`, section "Steps".
 #' @family reading functions
 #' @export
 #' @examples

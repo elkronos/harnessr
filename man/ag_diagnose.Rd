@@ -118,7 +118,7 @@ d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
 \code{\link[=ag_trace_mine]{ag_trace_mine()}} for one run's compactions, repeats and
 surprises, \code{\link[=ag_report]{ag_report()}} and \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run,
 \code{\link[=hr_module_indicators]{hr_module_indicators()}}, \code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=hr_findings]{hr_findings()}},
-and \code{vignette("observe")}
+\code{vignette("agent")}, section "A folder of runs", and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

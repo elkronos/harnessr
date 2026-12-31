@@ -49,7 +49,8 @@ s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 hr_bench_outputs(bench, s)
 }
 \seealso{
-\code{\link[=hr_review_sample]{hr_review_sample()}}
+\code{\link[=hr_review_sample]{hr_review_sample()}},
+\code{vignette("judges")}, section "Review sheets"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

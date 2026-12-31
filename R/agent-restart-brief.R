@@ -428,7 +428,8 @@ ag_restart_brief <- function(state, ctx, undone = FALSE) {
 #'   repository a command made in the workspace.
 #' @param constraints `NULL`, or the constraints to list, word for word.
 #' @return The brief, a string of class `"ag_brief"`, in Markdown.
-#' @seealso [ag_trace_mine()], [ag_resume()]
+#' @seealso [ag_trace_mine()], [ag_resume()],
+#'   `vignette("agent")`, section "One run in detail"
 #' @family agent
 #' @export
 #' @examples

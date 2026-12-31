@@ -98,7 +98,8 @@ attr(shout, "resolved")
 shout("hello", list(step_params = attr(shout, "resolved")))
 }
 \seealso{
-\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_step]{gr_step()}}, \code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_set]{hr_set()}}
+\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_step]{gr_step()}}, \code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_set]{hr_set()}},
+\code{vignette("compose")}, section "Steps"
 
 Other harness: 
 \code{\link{gr_arm}()},

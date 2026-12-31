@@ -258,7 +258,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #'   in the attribute of that name, and the number of documents the reviewers
 #'   disagreed on in `conflicts`. `decided` counts who settled the
 #'   disagreements: a person (the adjudicator) or the rule.
-#' @seealso [gr_reference()], [gr_calibrate()]
+#' @seealso [gr_reference()], [gr_calibrate()],
+#'   `vignette("review-check")`, section "Several reviewers"
 #' @family corpus functions
 #' @export
 #' @examples

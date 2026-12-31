@@ -104,7 +104,8 @@
 #'   why it stopped where it did. The run folder holds each run in a folder
 #'   of its own, the editor's requests, and `edits.json`: each edit, whether
 #'   it was tried and kept, and the reason.
-#' @seealso [ag_experiment_runner()], [hr_experiment()], [ag_prompt_set()]
+#' @seealso [ag_experiment_runner()], [hr_experiment()], [ag_prompt_set()],
+#'   `vignette("experiments")`, section "An arm that edits its harness for each task"
 #' @family agent
 #' @export
 #' @examples

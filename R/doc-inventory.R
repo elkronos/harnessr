@@ -110,7 +110,8 @@
 #' dollars from four hundred.
 #'
 #' @seealso [gr_read_many()], [gr_extract()], [gr_extractors()],
-#'   [gr_ingest_spec()] for the OCR settings this predicts
+#'   [gr_ingest_spec()] for the OCR settings this predicts,
+#'   `vignette("ingest")`, section "Before reading a whole folder"
 #' @family corpus functions
 #' @export
 #' @examples

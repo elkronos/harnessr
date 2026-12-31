@@ -156,7 +156,8 @@
 #'   pairing checks and of interrupted calls among them, with a run of
 #'   unknown cost at its cap.
 #' @seealso [hr_experiment()], [hr_experiment_report()],
-#'   [ag_reference_config()]
+#'   [ag_reference_config()],
+#'   `vignette("experiments")`, section "Calibration"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

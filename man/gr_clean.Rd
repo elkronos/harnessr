@@ -52,7 +52,8 @@ vapply(attr(out, "gr_clean_log"), function(s) s$chars_removed, integer(1))
 }
 \seealso{
 \code{\link[=gr_cleaners]{gr_cleaners()}} for the step names, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}},
-\code{\link[=gr_ingest_spec]{gr_ingest_spec()}} to use a configuration in a real run
+\code{\link[=gr_ingest_spec]{gr_ingest_spec()}} to use a configuration in a real run,
+\code{vignette("ingest")}, section "Seeing what cleaning removed"
 
 Other ingest functions: 
 \code{\link{gr_cleaners}()},

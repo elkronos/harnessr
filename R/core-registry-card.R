@@ -75,7 +75,7 @@
 #' @seealso [hr_register()], [hr_module_card()], [hr_check_card_events()],
 #'   [hr_module_indicators()], [hr_module_graph()] to draw the modules and
 #'   which are on, [hr_config()] whose print lists them,
-#'   `vignette("extending")`
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -206,7 +206,8 @@ card_get <- function(kind, name) {
 #'   does not know is an error of class `hr_unknown_kind`, and a name not
 #'   registered under it an error of class `gr_bad_setting`.
 #' @seealso [hr_card()], [hr_modules()], [hr_module_graph()],
-#'   [hr_module_indicators()]
+#'   [hr_module_indicators()],
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family harness
 #' @export
 #' @examples
@@ -238,7 +239,8 @@ hr_module_card <- function(kind, name) {
 #' @return `name`, invisibly. A kind the package does not know is an error
 #'   of class `hr_unknown_kind`, and a name not registered under it an error
 #'   of class `gr_bad_setting`.
-#' @seealso [hr_card()], [hr_module_card()], [hr_register()]
+#' @seealso [hr_card()], [hr_module_card()], [hr_register()],
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -297,7 +299,8 @@ card_rules <- function(card) {
 #'   events each run recorded), `missing_on` (types the run with the module
 #'   on did not record), `present_off` (types the run with it off did
 #'   record), and `ok`.
-#' @seealso [hr_card()], [hr_check_module()]
+#' @seealso [hr_card()], [hr_check_module()],
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -435,7 +438,8 @@ register_builtin_verifier_cards <- function() {
 #'   carries them. They are read, never estimated.
 #' @seealso [hr_card()], [hr_trace_events()], [hr_decisions()],
 #'   [hr_module_graph()], [ag_diagnose()] which reports this for every run in
-#'   a folder, [hr_trace_html()], and `vignette("observe")`
+#'   a folder, [hr_trace_html()], and
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family harness
 #' @export
 #' @examples

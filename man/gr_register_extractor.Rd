@@ -40,7 +40,8 @@ gr_register_extractor("tsv", "tsv", description = "TSV, one block per row",
 subset(gr_extractors(), name == "tsv")
 }
 \seealso{
-\code{\link[=gr_extractors]{gr_extractors()}}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}}
+\code{\link[=gr_extractors]{gr_extractors()}}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}},
+\code{vignette("extending")}, section "Getting text in: extractors and cleaners"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

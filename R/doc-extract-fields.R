@@ -70,7 +70,8 @@
 #'   verified. Without `scale` the instruction is unchanged, so set `"one"` to
 #'   have the model asked for every zero.
 #' @return A `gr_field`.
-#' @seealso [gr_fields()], [gr_extract()]
+#' @seealso [gr_fields()], [gr_extract()],
+#'   `vignette("review")`, section "The protocol"
 #' @export
 #' @examples
 #' gr_field("Number of participants randomised", type = "integer")
@@ -156,7 +157,8 @@ print.gr_field <- function(x, ...) {
 #' `quote`, `verified` and `match`. A name that breaks a rule is an error of
 #' class `gr_bad_field`.
 #'
-#' @seealso [gr_field()], [gr_extract()], [gr_protocol()]
+#' @seealso [gr_field()], [gr_extract()], [gr_protocol()],
+#'   `vignette("review")`, section "Extraction: `resolve`, `agreement_columns`, `require_quote` and `require_sign`"
 #' @export
 #' @examples
 #' fields <- gr_fields(

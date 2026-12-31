@@ -371,7 +371,8 @@ Measures}, 1(1), 77-89. \doi{10.1080/19312450709336664}
 }
 \seealso{
 \code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}, \code{\link[=gr_screen_sample_size]{gr_screen_sample_size()}}, \code{\link[=gr_screen]{gr_screen()}},
-\code{\link[=gr_audit_report]{gr_audit_report()}}
+\code{\link[=gr_audit_report]{gr_audit_report()}},
+\code{vignette("review-check")}, section "What a sample can tell you"
 
 Other corpus functions: 
 \code{\link{gr_inventory}()},

@@ -151,7 +151,8 @@ hr_judge(c("Paris", "Lyon"), first, mode = "select",
          rubric = "Which candidate names the capital of France?")$outcome
 }
 \seealso{
-\code{\link[=hr_judge_config]{hr_judge_config()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
+\code{\link[=hr_judge_config]{hr_judge_config()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}},
+\code{vignette("judges")}, section "Asking a judge"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

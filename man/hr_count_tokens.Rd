@@ -60,7 +60,8 @@ vapply(c("heuristic", "words", "chars"), function(t) {
 hr_set_tokenizer(old)
 }
 \seealso{
-\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_truncate_tokens]{hr_truncate_tokens()}}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_truncate_tokens]{hr_truncate_tokens()}}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("models")}, section "Counting tokens"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

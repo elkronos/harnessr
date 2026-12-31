@@ -36,7 +36,8 @@ back$stop_reason
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_report]{ag_report()}} for the run's page, \code{\link[=ag_diagnose]{ag_diagnose()}} for
-what went wrong in one run or a folder of them
+what went wrong in one run or a folder of them,
+\code{vignette("agent")}, section "The run folder"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

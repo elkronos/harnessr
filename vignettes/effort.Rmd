@@ -1,5 +1,7 @@
 ---
 title: "Effort: how hard the model reasons"
+description: >
+  Set how much a model reasons before it replies, see what that costs, and test whether it pays.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Effort: how hard the model reasons}
@@ -281,8 +283,8 @@ off, with `finish_reason` `"length"` and little or no text. A cut-off reply is
 not cached, so a second run asks again.
 
 harnessr guards against this for short requests. An HTTP request to a
-reasoning model is sent with a cap of at least `hr_options("reasoning_floor")`
-tokens, 2,048 by default, where the model's limit and the context window leave
+reasoning model is sent with a cap of at least `reasoning_floor` tokens (in
+`hr_options()`), 2,048 by default, where the model's limit and the context window leave
 room. The cache key, the trace's `params$max_output` and a mock or backend
 handler see the cap you asked for; the trace's `params_sent` records the cap
 the HTTP request carried, and the spending limits check the request at that
@@ -402,7 +404,7 @@ The core sees three triggers for itself:
   and the document readers.
 - `"schema_failure"`: such a reply that does not fit its schema.
 
-`hr_call(schema = )` does not parse its reply, so a reply to it never fires
+`hr_call()` with `schema` does not parse its reply, so a reply to it never fires
 either trigger by itself. Check the reply in your code and report it with
 `hr_effort_event()`, as [Reporting a trigger](#report-trigger) shows.
 
@@ -696,7 +698,7 @@ longest reply the model can give. If that would use up your budget,
 try `hr_config(model.initial_output_tokens = 4000L)`. The truncation
 guard can raise this limit on a retry. Use
 `guards.continue_truncated = FALSE` to prevent those retries.
-Check `hr_decisions(res$trace)` for the starting value.
+Check `hr_decisions()` on `res$trace` for the starting value.
 
 ## Next
 
@@ -737,7 +739,7 @@ when the spending limits refuse requests checked at the raised cap.
 **Where the default came from.** The constant the code had before the option
 existed, from the observation that a reasoning model can spend a few hundred
 to a couple of thousand tokens before it replies. Nobody has measured it, and
-`gr_settings_table("options")` lists it as untested.
+`gr_settings_table()` with `"options"` lists it as untested.
 
 **How to test it.** A value other than the default joins the response cache
 key, so replies cached at one floor are not reused at another:
@@ -859,3 +861,5 @@ and pass it as `registration`; without one, the result is marked post hoc.
 hr_cache_clear(cache)
 hr_options(old)
 ```
+
+`vignette("evaluate")` shows how to build the benchmark that such a check reads.

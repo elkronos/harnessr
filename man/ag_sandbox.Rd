@@ -91,7 +91,8 @@ sb$dispose()
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "Sandboxes"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -64,7 +64,8 @@ hr_estimate_cost("gpt-4o", input_tokens = 120000, output_tokens = 4000)
 hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 }
 \seealso{
-\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}}
+\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}},
+\code{vignette("models")}, section "Reading a cost estimate: \code{hr_estimate_cost()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

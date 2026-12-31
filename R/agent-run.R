@@ -107,7 +107,8 @@ ag_terminal_states <- function() {
 #'   changed. The hash is made here: a task changed by hand afterwards keeps
 #'   the old one, so build a changed task with `ag_task()` again. What `ref`
 #'   points at is not part of it.
-#' @seealso [ag_run()]
+#' @seealso [ag_run()],
+#'   `vignette("agent")`, section "A repository and a task"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -331,34 +332,29 @@ ag_offline_client <- function(client) {
 #' Messages API (a `"thinking"` guard event; warning class
 #' `ag_thinking_dropped`).
 #'
-#' The run folder holds `run.json` (with `base_commit`, the commit the
-#' task's `ref` named when the run started, and `extra_tools`, the name,
-#' version and description of each tool offered through `tools.extra`),
-#' `config.rds` (the run configuration), `checkpoint.rds` (the state after
-#' the latest step), `trace.json`, `spill/` (the full text of tool output
-#' too long to show the model), `spent_usd.txt` (the running spend),
-#' `patch.diff`, `result.json` and `report.html` (see [ag_report()]). The
-#' trace is written with the checkpoint after a step, so a run that is
-#' killed leaves the steps it took. Each write replaces the whole file, so
-#' once a write takes more than 0.05 seconds the trace is written only as
-#' often as keeps that near 2% of the run's time (`loop.trace_save`:
-#' `"every_step"` writes it every step, `"end"` only at the end), and the
-#' time the writes take is not counted in the run's `seconds`. Write
-#' a file named `STOP` into it to stop the run before
-#' its next step; [ag_resume()] starts it again. `result.json` holds the
-#' terminal state and the run's `metrics`, summed over a resumed run's
-#' segments: `tokens_in`, `tokens_out`, `tokens_cached` and
-#' `tokens_reasoning` (as the provider reported them), `seconds` (the time
-#' the run was running: the time it sat stopped before a resume is not
-#' counted; the result's `seconds_since_start` is the time since it first
-#' started),
-#' `compactions`, `refusals` (replies the provider marked as refusals) and
-#' `governor_refusals`. When an earlier segment left no trace (a run killed
-#' by a version of harnessr that wrote the trace only at the end),
-#' `traces_missing` names the files and the token counts are `NA`, not the
-#' sum of the segments that are there. The same holds for a segment that was
-#' killed between two writes of its trace, so that the file stops short of
-#' the checkpoint: `traces_partial` names it.
+#' The run folder holds:
+#'
+#' - `run.json`: the task and what the run ran with, `base_commit` (the commit
+#'   the task's `ref` named when the run started) and `extra_tools` (the name,
+#'   version and description of each tool offered through `tools.extra`).
+#' - `config.rds`: the run configuration.
+#' - `checkpoint.rds`: the state after the latest step.
+#' - `trace.json`: every request and event.
+#' - `spill/`: the full text of tool output too long to show the model.
+#' - `spent_usd.txt`: the running spend.
+#' - `patch.diff`: the change.
+#' - `result.json`: the terminal state and the run's `metrics` (see "Value").
+#' - `report.html`: a page for reading the run (see [ag_report()]).
+#'
+#' To stop a run before its next step, write a file named `STOP` into its
+#' folder. [ag_resume()] starts it again.
+#'
+#' The trace is written with the checkpoint after a step, so a run that is
+#' killed leaves the steps it took. Each write replaces the whole file. Once a
+#' write takes more than 0.05 seconds, the trace is written only as often as
+#' keeps the writes near 2% of the run's time. `loop.trace_save` changes that:
+#' `"every_step"` writes it every step, `"end"` only at the end. The time the
+#' writes take is not counted in the run's `seconds`.
 #'
 #' The terminal states include `"passed"`, `"failed"` (the deciding tests
 #' did not pass), `"submitted"` (no tests to run, or the model stopped
@@ -494,8 +490,20 @@ ag_offline_client <- function(client) {
 #'       part that is known, and `spend_unknown` is `TRUE`.}
 #'     \item{`rounds`}{The test rounds, each with its verdict.}
 #'     \item{`denials`}{How many tool calls the policy denied.}
-#'     \item{`metrics`}{The token counts, seconds, compactions and refusals
-#'       listed above.}
+#'     \item{`metrics`}{Numbers summed over a resumed run's segments.
+#'       `tokens_in`, `tokens_out`, `tokens_cached` and `tokens_reasoning` are
+#'       as the provider reported them. `seconds` is the time the run was
+#'       running, without the time it sat stopped before a resume; the
+#'       result's `seconds_since_start` is the time since it first started.
+#'       `compactions` counts the times the conversation was shortened,
+#'       `refusals` the replies the provider marked as refusals, and
+#'       `governor_refusals` the requests a limit refused.}
+#'     \item{`traces_missing`, `traces_partial`}{Trace files the token counts
+#'       lack, if any. The first names those of segments that left none (a run
+#'       killed by a version of harnessr that wrote the trace only at the
+#'       end), the second those that stop short of their checkpoint, because
+#'       the segment was killed between two writes. The token counts are then
+#'       `NA`, not the sum of what is there.}
 #'     \item{`patch`, `patch_lines`, `applied`}{The change as a diff against
 #'       the starting commit, its length in lines, and whether it was applied
 #'       to your repository (`safety.apply_patch`).}
@@ -538,6 +546,7 @@ ag_offline_client <- function(client) {
 #'   a finished run back from its folder, [ag_report()] for its page,
 #'   [ag_diagnose()] for what went wrong across runs, and
 #'   `vignette("observe")`.
+#'   See `vignette("agent")`, section "A run".
 #' @family agent
 #' @export
 #' @examples
@@ -2535,7 +2544,8 @@ ag_patch_was_applied <- function(repo, patch, said) {
 #'   resumed and is going on or was killed, whose `result.json` is from before
 #'   the resume.
 #' @seealso [ag_run()], [ag_report()] for the run's page, [ag_diagnose()] for
-#'   what went wrong in one run or a folder of them
+#'   what went wrong in one run or a folder of them,
+#'   `vignette("agent")`, section "The run folder"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -2689,7 +2699,8 @@ print.ag_result <- function(x, ...) {
 #'   every resume.
 #' @param keep_sandbox Whether to keep the sandbox's folder after the run.
 #' @return An `ag_result`, as [ag_run()] returns.
-#' @seealso [ag_run()], [ag_replay()]
+#' @seealso [ag_run()], [ag_replay()],
+#'   `vignette("agent")`, section "Stopping, resuming and replaying"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -3192,7 +3203,8 @@ ag_governor_left <- function(config, cp) {
 #'   `same_patch`, whether it equals the recorded `patch.diff`.
 #' @seealso [ag_run()], [ag_resume()]; [hr_context_replay()] and
 #'   [hr_cache_sim()] to replay a recorded trace under another context
-#'   strategy or cache price, and `vignette("observe")`
+#'   strategy or cache price,
+#'   `vignette("agent")`, section "Stopping, resuming and replaying", and `vignette("observe")`
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

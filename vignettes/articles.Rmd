@@ -1,5 +1,7 @@
 ---
 title: "All articles"
+description: >
+  One paragraph for each guide: what it covers and which functions it shows.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{All articles}
@@ -24,9 +26,9 @@ the record; the document layer (`gr_`) reads files and asks questions of them; t
 coding-agent layer (`ag_`) runs a model on a task in a copy of a repository.
 
 The table says where to start for each goal. Below it, each paragraph names one guide
-and the functions it shows. The guides run offline with no API key, and once the package
-is installed each one is also in R as `vignette("name")`. This page describes the
-version below:
+and the functions it shows. The guides run offline with no API key. If you
+[installed them with the package](harnessr.html#installing), each one is also in R as
+`vignette("name")`. This page describes the version below:
 
 ```{r}
 packageVersion("harnessr")
@@ -92,7 +94,8 @@ and sweeps settings by path (`hr_settings()`, `hr_set()`, `hr_sweep()`), defines
 skills (`hr_skill()`), makes a review a chain of your own and builds a draft, check
 and revise chain for code a model writes.
 
-**Extending harnessr**, `vignette("extending")`. Registering your own extractors,
+**Extending harnessr**, `vignette("extending")`. A step of a chain replaced by your own
+function and compared with the old one. Registering your own extractors,
 cleaners, segmenters, readers and embedders (`gr_register_reader()` and the others),
 which function takes which addition, declaring their calls and cost (`hr_cost()`),
 registering a step or a module of any kind with `hr_register()`, schemas that check

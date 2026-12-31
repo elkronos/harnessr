@@ -16,7 +16,8 @@
 #'   dropped when it would cost half the budget or more.
 #' @return A single string: `""` when `n <= 0` or the input is blank, with no
 #'   error.
-#' @seealso [hr_count_tokens()]
+#' @seealso [hr_count_tokens()],
+#'   `vignette("context")`, section "`hr_truncate_tokens()`: the start, cut at a word"
 #' @family cost and token functions
 #' @export
 #' @examples

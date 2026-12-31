@@ -41,7 +41,8 @@
 #'   `expected_seconds`), the totals `runs`, `worst_usd`, `expected_usd` and
 #'   `expected_seconds` (divided by `workers`), `max_usd`, `tasks`,
 #'   `clusters`, `seeds`, `comparisons`, `p_disc`, `mdd` and `notes`.
-#' @seealso [hr_experiment()], [hr_design_study()], [hr_mdd()]
+#' @seealso [hr_experiment()], [hr_design_study()], [hr_mdd()],
+#'   `vignette("experiments")`, section "Before you spend"
 #' @family harness
 #' @export
 #' @examples
@@ -217,7 +218,8 @@ print.hr_experiment_preview <- function(x, ...) {
 #'   largest over the arms), `p_disc_design` (`p_disc`, or the bound when no pair
 #'   disagreed), `usd_per_run_max`, `tasks` (the ids run), `spent_usd` and
 #'   `experiment` (the [hr_experiment()] behind it).
-#' @seealso [hr_experiment_preview()], [hr_design_study()]
+#' @seealso [hr_experiment_preview()], [hr_design_study()],
+#'   `vignette("experiments")`, section "Before you spend"
 #' @family harness
 #' @export
 #' @examples

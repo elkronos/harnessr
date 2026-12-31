@@ -93,5 +93,6 @@ hr_trace_events(f)$kind
 }
 \seealso{
 \code{\link[=hr_trace]{hr_trace()}}, \code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}},
-\code{\link[=hr_signals]{hr_signals()}}
+\code{\link[=hr_signals]{hr_signals()}},
+\code{vignette("observe")}, section "What did it do?"
 }

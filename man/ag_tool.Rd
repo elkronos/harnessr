@@ -76,7 +76,8 @@ ag_tool("count_lines", count_lines, "Count the lines of a file in the repository
 # Then: hr_config("automated", tools.extra = "count_lines")
 }
 \seealso{
-\code{\link[=hr_tool]{hr_tool()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=hr_tool]{hr_tool()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("extending")}, section "A read-only tool for the coding agent"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

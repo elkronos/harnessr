@@ -75,7 +75,8 @@
 #' @param test `NULL`, or a function of one object that returns `TRUE` when
 #'   the object is of the kind.
 #' @return `name`, invisibly.
-#' @seealso [hr_store()], [hr_store_put()], [hr_store_get()]
+#' @seealso [hr_store()], [hr_store_put()], [hr_store_get()],
+#'   `vignette("extending")`, section "A kind of object in the run store"
 #' @family store
 #' @export
 #' @examples
@@ -168,7 +169,8 @@ hr_register_store_kind <- function(class, to_record, from_record = NULL,
 #' @return `TRUE` when the kind was registered and is now removed, `FALSE`
 #'   when no kind of that name was registered, invisibly. A second call
 #'   returns `FALSE`, so `.onUnload()` needs no check first.
-#' @seealso [hr_register_store_kind()], [hr_store_objects()]
+#' @seealso [hr_register_store_kind()], [hr_store_objects()],
+#'   `vignette("extending")`, section "A kind of object in the run store"
 #' @family store
 #' @export
 #' @examples

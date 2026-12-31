@@ -78,7 +78,8 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 unlink(s$path, recursive = TRUE)
 }
 \seealso{
-\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_bench]{hr_store_bench()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}
+\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_bench]{hr_store_bench()}}, \code{\link[=hr_store_runs]{hr_store_runs()}},
+\code{vignette("sharing")}, section "Reading a run back"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

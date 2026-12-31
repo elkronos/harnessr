@@ -142,5 +142,6 @@ ag
 subset(ag$pairs, x != y)
 }
 \seealso{
-\code{\link[=gr_extract]{gr_extract()}}, \code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=gr_fields]{gr_fields()}}
+\code{\link[=gr_extract]{gr_extract()}}, \code{\link[=hr_agreement]{hr_agreement()}}, \code{\link[=gr_fields]{gr_fields()}},
+\code{vignette("review-check")}, section "Agreement on extracted fields"
 }

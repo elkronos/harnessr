@@ -52,7 +52,8 @@ runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:4
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
 }
 \seealso{
-\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff_rule]{hr_signoff_rule()}}
+\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff_rule]{hr_signoff_rule()}},
+\code{vignette("experiments")}, section "Sign-off"
 
 Other harness: 
 \code{\link{gr_arm}()},

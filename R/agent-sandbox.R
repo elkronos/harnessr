@@ -84,7 +84,8 @@
 #'   file of the same name deeper in the workspace is in the diff. A
 #'   container sandbox also has `resources`: its limits and its machine's
 #'   CPUs and memory, which [ag_run()] keeps in `run.json`.
-#' @seealso [ag_run()]
+#' @seealso [ag_run()],
+#'   `vignette("agent-safety")`, section "Sandboxes"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -1473,7 +1474,8 @@ ag_image_default <- function() "harnessr-agent:r-4"
 #'   `"harnessr-agent:r-4"`; tell it any other name as above.
 #' @param docker The docker program.
 #' @return `name`, invisibly.
-#' @seealso [ag_sandbox()]
+#' @seealso [ag_sandbox()],
+#'   `vignette("agent-safety")`, section "The container"
 #' @family agent
 #' @export
 #' @examples

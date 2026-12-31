@@ -28,7 +28,8 @@
 #' first request. A client that sends its credential in `headers`, a mock, a
 #' backend or replay client, and a client with a response cache attached are not
 #' affected.
-#' @seealso [hr_client()]
+#' @seealso [hr_client()],
+#'   `vignette("core")`, section "API keys and options"
 #' @export
 #' @examples
 #' # Resolution order: explicit argument, then the option, then the env var.
@@ -241,7 +242,8 @@ stop_if_no_credentials <- function(client) {
 #' @seealso [hr_call()] to use it, [hr_mock_client()] to work offline,
 #'   [hr_cache_client()] to make repeat calls free, [hr_replay_client()] to
 #'   re-run a recorded run, [hr_api_key()] to look up an OpenAI-style key,
-#'   [hr_options()] for the defaults, [gr_result] for what a call returns
+#'   [hr_options()] for the defaults, [gr_result] for what a call returns,
+#'   `vignette("core")`, section "An HTTP provider: `hr_client()`"
 #' @export
 #' @examples
 #' # Two clients with two keys in one R process, as a Shiny app serving two

@@ -99,7 +99,8 @@ hr_context_policy(marker = " [{tokens_dropped} tokens cut]", overflow = "stubs",
                   disclose_subset = "{shown} of {total} studies shown; do not state totals.")
 }
 \seealso{
-\code{\link[=hr_context_fit]{hr_context_fit()}}, \code{\link[=hr_truncate]{hr_truncate()}}, \code{\link[=gr_read_spec]{gr_read_spec()}}
+\code{\link[=hr_context_fit]{hr_context_fit()}}, \code{\link[=hr_truncate]{hr_truncate()}}, \code{\link[=gr_read_spec]{gr_read_spec()}},
+\code{vignette("context")}, section "Choosing what gets cut: \code{hr_context_policy()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

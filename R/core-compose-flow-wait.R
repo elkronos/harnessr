@@ -28,7 +28,8 @@
 #' @return `hr_flow_waiting()` returns a data frame with one row for each
 #'   question that has no answer: `flow`, `run`, `step`, `asked` (when) and
 #'   `input` (a list column). `hr_flow_answer()` returns its row, invisibly.
-#' @seealso [hr_node()], [hr_flow()], `vignette("workflows")`
+#' @seealso [hr_node()], [hr_flow()],
+#'   `vignette("workflows")`, section "Ask a person first"
 #' @family harness
 #' @export
 #' @examples

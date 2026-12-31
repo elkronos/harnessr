@@ -1,5 +1,7 @@
 ---
 title: "Choosing how much to automate"
+description: >
+  See which steps wait for a person, which of them a rule or a model may take over, and which never may.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Choosing how much to automate}
@@ -49,20 +51,20 @@ that a person was there.
 
 | Step | Without it | The automatic option | Who then decides |
 |---|---|---|---|
-| Approve a command a coding run may use | your `approve` function answers, or the call is refused | `ag_run(approve_rules = ag_approve_rules(...))` | a rule: the exact commands you listed |
+| Approve a command a coding run may use | your `approve` function answers, or the call is refused | `approve_rules = rules` in `ag_run()`, with `rules` from `ag_approve_rules()` | a rule: the exact commands you listed |
 | Hand over a passed change | you apply `patch.diff` | `ag_run(deliver = "branch")` | the tests; you still merge the branch |
-| Check that several agents' changes work together | you merge the patches and run the tests | `ag_swarm_combine(deliver = "branch")` | the tests on the merged result; a conflict or a missing task makes no branch |
+| Check that several agents' changes work together | you merge the patches and run the tests | `deliver = "branch"` in `ag_swarm_combine()` | the tests on the merged result; a conflict or a missing task makes no branch |
 | Go on after a provider or sandbox error | you call `ag_resume()` | `loop.auto_resume` in `hr_config()` | a rule: the kind of error, up to three times |
-| Settle an unclear screening | it waits for `gr_resolve()` | `gr_screen(unclear = "redraw")` | a rule: two more draws agree |
+| Settle an unclear screening | it waits for `gr_resolve()` | `unclear = "redraw"` in `gr_screen()` | a rule: two more draws agree |
 | | | `gr_screen(unclear = "second_model")` | a model you name |
 | Stop screening a ranked list | you read `gr_stop_test()` and stop | `gr_screen(stop_rule = "act")` | a rule: the same test |
-| Choose between outlines | you call `gr_outline_pick()` | `gr_outline(choice = "most_distinct")` | a rule: the outline that groups the claims most differently |
-| Check a revised synthesis | a word-counting check, then you | `gr_synthesise(revision_check = "judge")` | a model |
-| Sign a change that passed its gate ("The gate" in `vignette("experiments")`) | you call `hr_signoff(by = )` | `hr_signoff(rule = )` | a rule you registered before the runs |
+| Choose between outlines | you call `gr_outline_pick()` | `choice = "most_distinct"` in `gr_outline()` | a rule: the outline that groups the claims most differently |
+| Check a revised synthesis | a word-counting check, then you | `revision_check = "judge"` in `gr_synthesise()` | a model |
+| Sign a change that passed its gate ("The gate" in `vignette("experiments")`) | you call `hr_signoff()` with `by` | `hr_signoff(rule = )` | a rule you registered before the runs |
 | Put a passed change in your working tree | you apply `patch.diff` | `safety.apply_patch = TRUE` in `hr_config("laptop")`; `"automated"` and `"scale"` refuse it | the tests |
-| Accept a note for later runs | you call `ag_notes_accept()` | `ag_notes(accept = "tests_passed")` | a rule: the run the note came from passed its tests, which does not show that the note is true |
-| Divide a task among agents | you write the list of tasks | `ag_swarm(planner = ag_swarm_planner())` | a model, up to the number of agents you set |
-| Run a workflow a model designed | you read the design, then run it | `ag_flow_design(approve = FALSE)` | a model, within the parts and limits you set |
+| Accept a note for later runs | you call `ag_notes_accept()` | `accept = "tests_passed"` in `ag_notes()` | a rule: the run the note came from passed its tests, which does not show that the note is true |
+| Divide a task among agents | you write the list of tasks | `ag_swarm()` with `ag_swarm_planner()` as `planner` | a model, up to the number of agents you set |
+| Run a workflow a model designed | you read the design, then run it | `approve = FALSE` in `ag_flow_design()` | a model, within the parts and limits you set |
 
 ## How to choose
 
@@ -168,9 +170,9 @@ one that never stopped.
 
 | Where | What it says |
 |---|---|
-| `hr_decisions(trace)` | each decision of a coding run, with an `actor` column |
+| `hr_decisions()` | each decision of a coding run, with an `actor` column |
 | `screening$table` | `resolved_by` and `resolved_kind` for each document |
-| `gr_flow(screening)` and the audit report | how many records a person, a rule and a model settled |
+| `gr_flow()` and the audit report | how many records a person, a rule and a model settled |
 | `hr_profiles()` | `decided_by` for each registered profile |
 | `hr_signoff()` | the signature, with the rule's name when a rule signed |
 

@@ -112,7 +112,8 @@ hr_modules("step")[, c("name", "input", "output", "version", "contract")]
 try(hr_register("ranker", "mine", fn = identity))
 }
 \seealso{
-\code{\link[=hr_modules]{hr_modules()}}, \code{vignette("compose")}, \code{vignette("extending")}
+\code{\link[=hr_modules]{hr_modules()}}, \code{vignette("compose")},
+\code{vignette("extending")}, section "Registering any kind with hr_register()"
 
 Other harness: 
 \code{\link{gr_arm}()},

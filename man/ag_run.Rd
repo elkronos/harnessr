@@ -101,8 +101,20 @@ asked: the cost is unknown, not zero. \code{spent_known_usd} is then the
 part that is known, and \code{spend_unknown} is \code{TRUE}.}
 \item{\code{rounds}}{The test rounds, each with its verdict.}
 \item{\code{denials}}{How many tool calls the policy denied.}
-\item{\code{metrics}}{The token counts, seconds, compactions and refusals
-listed above.}
+\item{\code{metrics}}{Numbers summed over a resumed run's segments.
+\code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and \code{tokens_reasoning} are
+as the provider reported them. \code{seconds} is the time the run was
+running, without the time it sat stopped before a resume; the
+result's \code{seconds_since_start} is the time since it first started.
+\code{compactions} counts the times the conversation was shortened,
+\code{refusals} the replies the provider marked as refusals, and
+\code{governor_refusals} the requests a limit refused.}
+\item{\code{traces_missing}, \code{traces_partial}}{Trace files the token counts
+lack, if any. The first names those of segments that left none (a run
+killed by a version of harnessr that wrote the trace only at the
+end), the second those that stop short of their checkpoint, because
+the segment was killed between two writes. The token counts are then
+\code{NA}, not the sum of what is there.}
 \item{\code{patch}, \code{patch_lines}, \code{applied}}{The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (\code{safety.apply_patch}).}
@@ -184,34 +196,30 @@ reference settings; warning class \code{ag_profile_fallback}), and a
 Messages API (a \code{"thinking"} guard event; warning class
 \code{ag_thinking_dropped}).
 
-The run folder holds \code{run.json} (with \code{base_commit}, the commit the
-task's \code{ref} named when the run started, and \code{extra_tools}, the name,
-version and description of each tool offered through \code{tools.extra}),
-\code{config.rds} (the run configuration), \code{checkpoint.rds} (the state after
-the latest step), \code{trace.json}, \verb{spill/} (the full text of tool output
-too long to show the model), \code{spent_usd.txt} (the running spend),
-\code{patch.diff}, \code{result.json} and \code{report.html} (see \code{\link[=ag_report]{ag_report()}}). The
-trace is written with the checkpoint after a step, so a run that is
-killed leaves the steps it took. Each write replaces the whole file, so
-once a write takes more than 0.05 seconds the trace is written only as
-often as keeps that near 2\% of the run's time (\code{loop.trace_save}:
-\code{"every_step"} writes it every step, \code{"end"} only at the end), and the
-time the writes take is not counted in the run's \code{seconds}. Write
-a file named \code{STOP} into it to stop the run before
-its next step; \code{\link[=ag_resume]{ag_resume()}} starts it again. \code{result.json} holds the
-terminal state and the run's \code{metrics}, summed over a resumed run's
-segments: \code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and
-\code{tokens_reasoning} (as the provider reported them), \code{seconds} (the time
-the run was running: the time it sat stopped before a resume is not
-counted; the result's \code{seconds_since_start} is the time since it first
-started),
-\code{compactions}, \code{refusals} (replies the provider marked as refusals) and
-\code{governor_refusals}. When an earlier segment left no trace (a run killed
-by a version of harnessr that wrote the trace only at the end),
-\code{traces_missing} names the files and the token counts are \code{NA}, not the
-sum of the segments that are there. The same holds for a segment that was
-killed between two writes of its trace, so that the file stops short of
-the checkpoint: \code{traces_partial} names it.
+The run folder holds:
+\itemize{
+\item \code{run.json}: the task and what the run ran with, \code{base_commit} (the commit
+the task's \code{ref} named when the run started) and \code{extra_tools} (the name,
+version and description of each tool offered through \code{tools.extra}).
+\item \code{config.rds}: the run configuration.
+\item \code{checkpoint.rds}: the state after the latest step.
+\item \code{trace.json}: every request and event.
+\item \verb{spill/}: the full text of tool output too long to show the model.
+\item \code{spent_usd.txt}: the running spend.
+\item \code{patch.diff}: the change.
+\item \code{result.json}: the terminal state and the run's \code{metrics} (see "Value").
+\item \code{report.html}: a page for reading the run (see \code{\link[=ag_report]{ag_report()}}).
+}
+
+To stop a run before its next step, write a file named \code{STOP} into its
+folder. \code{\link[=ag_resume]{ag_resume()}} starts it again.
+
+The trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file. Once a
+write takes more than 0.05 seconds, the trace is written only as often as
+keeps the writes near 2\% of the run's time. \code{loop.trace_save} changes that:
+\code{"every_step"} writes it every step, \code{"end"} only at the end. The time the
+writes take is not counted in the run's \code{seconds}.
 
 The terminal states include \code{"passed"}, \code{"failed"} (the deciding tests
 did not pass), \code{"submitted"} (no tests to run, or the model stopped
@@ -345,6 +353,7 @@ several at once; \code{\link[=ag_result]{ag_result()}} to read
 a finished run back from its folder, \code{\link[=ag_report]{ag_report()}} for its page,
 \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong across runs, and
 \code{vignette("observe")}.
+See \code{vignette("agent")}, section "A run".
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

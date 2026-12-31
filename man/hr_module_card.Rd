@@ -29,7 +29,8 @@ hr_module_card("context_strategy", "clear_tool_outputs")[c("switch", "default", 
 }
 \seealso{
 \code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_module_graph]{hr_module_graph()}},
-\code{\link[=hr_module_indicators]{hr_module_indicators()}}
+\code{\link[=hr_module_indicators]{hr_module_indicators()}},
+\code{vignette("observe")}, section "What did each module change?"
 
 Other harness: 
 \code{\link{gr_arm}()},

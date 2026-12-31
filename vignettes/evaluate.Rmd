@@ -1,5 +1,7 @@
 ---
 title: "Measuring and comparing configurations"
+description: >
+  Compare prompts, models or chains on examples whose right answer you know, and see what you may claim.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Measuring and comparing configurations}
@@ -26,7 +28,8 @@ which one is right more often, by how much, at what cost and how sure you can be
 and an arm wraps any function of an item and a context, so you can compare prompts, models, efforts and chains of
 your own as well as ways to read a document.
 
-If you have not compared two versions yet, start with `vignette("first-harness")`. Here the order is:
+If you have not compared two versions yet, start with `vignette("first-harness")`. For a first job
+of your own, read to the end of [What you may claim](#claims) and leave the rest for when you need it. The order is:
 
 1. a first comparison, two prompts by two models;
 2. how many items you need;
@@ -66,7 +69,7 @@ hr_register_model("mock-large", context_window = 128000, max_output = 4096,
                   input_usd = 2, output_usd = 8)
 ```
 
-## Two prompts by two models {#two-by-two}
+## Compare two prompts with two models {#two-by-two}
 
 You have two wordings of a prompt and two models, and you want to know which pair to use. You need about a dozen
 short texts whose right answer you know. These are notes from bird walks, and the question is whether the writer
@@ -1320,24 +1323,9 @@ cal <- hr_calibrate_signal("gr.iterative.can_answer", graded, key, seed = 3, B =
 cal
 ```
 
-A new record is always advisory. `hr_gate_threshold()` uses Learn-then-Test to
-find the loosest threshold at which acting on the items at or above it keeps a
-risk below `alpha` with confidence 1 - `delta`. It tests thresholds from strict
-to loose with a one-sided Clopper-Pearson bound and stops at the first that
-fails. Errors from one document go together, so the bound is taken on an
-effective number of items, `n / deff`, where the design effect `deff` is
-measured over the calibration half's clusters at each threshold. A threshold
-with no error among its items has no spread to measure, so there the bound
-counts clusters, not items (`zero_errors = "clusters"`, the default): it can
-pass only with at least `n_min = ceiling(log(delta) / log(1 - alpha))`
-clusters, 29 here, and the sequence starts at the strictest threshold that
-acts on that many items from that many clusters when one exists.
-With that default a threshold with errors is also held to the bound its
-clusters get with none, so it needs `n_min` clusters whatever its errors;
-`cluster_floor = FALSE` turns that off, to measure what it costs.
-`zero_errors = "items"` keeps the plain bound on items, and the record's
-`notes` say when a passing threshold rests on it. `alpha` has no default,
-since you set it for the task:
+A new record is always advisory. To let the signal decide something, look for a threshold
+with `hr_gate_threshold()`. You say in `alpha` what share of the items it acts on may be
+wrong:
 
 ```{r}
 cal <- hr_gate_threshold(cal, "stop", alpha = 0.1)
@@ -1349,6 +1337,21 @@ At the threshold kept, 147 items of the calibration half are acted on, 7 of
 them wrongly. The design effect is 1.26, so the bound counts them as about 117
 independent items, and the upper bound on the error among them is 0.094 (0.088
 if the items were independent).
+
+Four arguments decide how strict the search is:
+
+- **`alpha`** is the risk you accept. It has no default, since you set it for the task,
+  before you look at the data.
+- **`delta`** (0.05) is the chance you accept that the threshold is wrong: the risk stays
+  below `alpha` with confidence 1 - `delta`.
+- **`zero_errors`** says what counts as evidence at a threshold with no error at all. By
+  default it is `"clusters"`: here the documents count, not the items, and it takes at least
+  29 of them. `"items"` counts the items, and the record's `notes` say when a passing threshold
+  rests on that.
+- **`cluster_floor`** (`TRUE`) asks for as many clusters at a threshold that does have errors.
+  `FALSE` turns that off, so that you can measure what it costs.
+
+["The bound behind a gate threshold"](#gate-bound) in the appendix says how the bound is computed.
 
 A record becomes `"gating"` only when it has all four of these:
 
@@ -1401,7 +1404,8 @@ default), to a person, or nowhere.
 
 ## Appendix: the statistics underneath {#the-statistics-underneath}
 
-The functions above rest on five that you can also use on their own.
+The functions above rest on five that you can also use on their own. The bound of
+`hr_gate_threshold()` comes last.
 
 `hr_prop_ci()` gives Wilson, Clopper-Pearson or Jeffreys intervals for a
 proportion. Use Wilson for a descriptive rate and Clopper-Pearson for an "at
@@ -1450,7 +1454,27 @@ The model here wins against each of the four annotators, so the winning rate
 omega is 1 and the test passes. The test needs at least 30 items with two or
 more human labels, and `hr_alt_test()` warns below 50.
 
+### The bound behind a gate threshold {#gate-bound}
+
+`hr_gate_threshold()` uses Learn-then-Test. It tests the thresholds from strict to loose,
+each with a one-sided Clopper-Pearson bound on its risk, stops at the first that fails, and
+keeps the loosest that passed.
+
+Errors from one document go together. The bound is therefore taken on an effective number of
+items, `n / deff`. The design effect `deff` is measured over the calibration half's clusters
+at each threshold.
+
+A threshold with no error among its items has no spread to measure. Under
+`zero_errors = "clusters"` the bound then counts clusters, and it can pass only with at least
+`n_min = ceiling(log(delta) / log(1 - alpha))` of them. That is 29 at `alpha = 0.1` and
+`delta = 0.05`. The sequence starts at the strictest threshold that acts on that many items
+from that many clusters, when one exists. With `cluster_floor = TRUE`, a threshold with errors
+is also held to the bound its clusters get with none. `?hr_gate_threshold` gives the formulas
+and the simulations behind these defaults.
+
 ```{r include = FALSE}
 hr_options(old)
 ```
 
+To grade answers that no rule can check, go on to `vignette("judges")`. To decide on a change to
+a setting, go on to `vignette("experiments")`.

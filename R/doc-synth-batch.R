@@ -503,7 +503,8 @@
 #' check covers those.
 #'
 #' @seealso [gr_extract()], [gr_protocol()], [gr_screen()], [gr_recheck()] to
-#'   check and render an edited `text_marked` again
+#'   check and render an edited `text_marked` again,
+#'   `vignette("review")`, section "The write-up"
 #' @export
 #' @examples
 #' fields <- gr_fields(design = "The study design",

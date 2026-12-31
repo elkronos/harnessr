@@ -25,7 +25,8 @@
 #'   for one answered by [hr_cache()] or a replay, which cost nothing), and
 #'   the list columns `prompt` (the messages, as [hr_call()] takes them) and
 #'   `tools` (the names of the tools offered).
-#' @seealso [hr_cache_sim()], [hr_cache_sim_check()]
+#' @seealso [hr_cache_sim()], [hr_cache_sim_check()],
+#'   `vignette("observe")`, section "What did it cost?"
 #' @family harness
 #' @export
 #' @examples
@@ -263,7 +264,8 @@ cache_sim_times <- function(at) {
 #'   `output_tokens` and `usd`. The attribute `summary` is a list with
 #'   `requests`, `total_usd`, `hit_share` (hit tokens over prompt tokens) and
 #'   the settings used.
-#' @seealso [hr_trace_requests()], [hr_cache_sim_check()]
+#' @seealso [hr_trace_requests()], [hr_cache_sim_check()],
+#'   `vignette("observe")`, section "What did it cost?"
 #' @family harness
 #' @export
 #' @examples
@@ -394,7 +396,8 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
 #'   `simulated_hit`, `recorded_write` and `simulated_write` (`NA` where the
 #'   provider reported nothing). The attribute `summary` holds the totals of
 #'   each column, over the requests where the provider reported them.
-#' @seealso [hr_cache_sim()], [hr_trace_requests()]
+#' @seealso [hr_cache_sim()], [hr_trace_requests()],
+#'   `vignette("observe")`, section "What did it cost?"
 #' @family harness
 #' @export
 #' @examples

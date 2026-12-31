@@ -270,7 +270,8 @@ unlink(f)
 }
 \seealso{
 \code{\link[=hr_command_digest]{hr_command_digest()}} to send a result to a model, \code{\link[=hr_step]{hr_step()}},
-\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_scorer]{hr_scorer()}}
+\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_scorer]{hr_scorer()}},
+\code{vignette("evaluate")}, section "Checks that run a program"
 
 Other harness: 
 \code{\link{gr_arm}()},

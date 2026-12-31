@@ -108,7 +108,8 @@
 #'     \item{`shared_window`}{Positions and a fingerprint of any suggestion
 #'       requests recorded on the original synthesis trace.}
 #'   }
-#' @seealso [gr_synthesise()], [gr_recheck()]
+#' @seealso [gr_synthesise()], [gr_recheck()],
+#'   `vignette("review")`, section "The write-up"
 #' @family corpus functions
 #' @rdname gr_repair
 #' @order 1

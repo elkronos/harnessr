@@ -65,7 +65,8 @@ ex <- hr_experiment(list(a = list(ok = TRUE), b = list(ok = FALSE)), tasks, runn
 hr_experiment_bench(ex)[, c("item", "arm", "run", "correct", "failure_kind")]
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
+\code{vignette("experiments")}, section "The rules the driver keeps"
 
 Other harness: 
 \code{\link{gr_arm}()},

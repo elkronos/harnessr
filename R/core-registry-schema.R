@@ -153,7 +153,8 @@ format_settings <- function(x) {
 #'   boolean, `TRUE` is higher). [hr_validate()] with `loosen = FALSE` refuses
 #'   a value on the other side of the default.
 #' @return An object of class `hr_param`.
-#' @seealso [hr_schema()], [hr_validate()]
+#' @seealso [hr_schema()], [hr_validate()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' p <- hr_param("top_k", "integer", default = 6L, min = 1, max = 1e4,
@@ -317,7 +318,8 @@ schema_sources_md <- function(schema) {
 #'   after it.
 #' @return An object of class `hr_schema`: a list of `hr_param`, named by
 #'   parameter.
-#' @seealso [hr_param()], [hr_validate()]
+#' @seealso [hr_param()], [hr_validate()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' s <- hr_schema(
@@ -403,7 +405,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #'   settings may only be tightened.
 #' @return A named list with one resolved value per parameter, in schema
 #'   order. A parameter that resolves to `NULL` is kept as a `NULL` element.
-#' @seealso [hr_param()], [hr_schema()]
+#' @seealso [hr_param()], [hr_schema()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
@@ -574,7 +577,8 @@ param_as_given <- function(x, p, params) x
 #' @param batched Whether requests can go out in parallel batches, which
 #'   cannot be stopped part way and so are held to their worst case.
 #' @return An object of class `hr_cost`.
-#' @seealso [gr_register_reader()]
+#' @seealso [gr_register_reader()],
+#'   `vignette("extending")`, section "Declaring cost"
 #' @export
 #' @examples
 #' hr_cost(calls = 4, calls_max = 6)

@@ -136,7 +136,8 @@ ans$evidence[, c("chunk_id", "page", "score")]
 \seealso{
 \code{\link[=answer_document]{answer_document()}} and \code{\link[=gr_read]{gr_read()}} which return one, \code{\link[=gr_compare]{gr_compare()}}
 to compare several, \code{\link[=is_not_found]{is_not_found()}} to test the sentinel, \code{\link[=as_json]{as_json()}},
-\code{\link[=new_answer]{new_answer()}} to build one in a custom reader
+\code{\link[=new_answer]{new_answer()}} to build one in a custom reader,
+\code{vignette("harnessr")}, section "Checking the answer"
 
 \code{\link[=gr_read]{gr_read()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=as_json]{as_json()}}
 

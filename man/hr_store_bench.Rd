@@ -47,7 +47,8 @@ nrow(hr_store_runs(s, parent_uid = uid))
 unlink(s$path, recursive = TRUE)
 }
 \seealso{
-\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_bench_save]{hr_bench_save()}}, \code{\link[=hr_report]{hr_report()}}
+\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_bench_save]{hr_bench_save()}}, \code{\link[=hr_report]{hr_report()}},
+\code{vignette("sharing")}, section "Benchmarks"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

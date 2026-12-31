@@ -57,7 +57,8 @@ ag_replay(res$run_dir)$same_patch
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_resume]{ag_resume()}}; \code{\link[=hr_context_replay]{hr_context_replay()}} and
 \code{\link[=hr_cache_sim]{hr_cache_sim()}} to replay a recorded trace under another context
-strategy or cache price, and \code{vignette("observe")}
+strategy or cache price,
+\code{vignette("agent")}, section "Stopping, resuming and replaying", and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

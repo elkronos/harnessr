@@ -143,7 +143,8 @@ hr_model_info("gpt-4o-mini")[c("context_window", "input_usd", "output_usd")]
 \seealso{
 \code{\link[=hr_load_models]{hr_load_models()}} to register many models from a file,
 \code{\link[=hr_models]{hr_models()}} to see the registry, \code{\link[=hr_model_info]{hr_model_info()}} for lookup and its
-\code{certain} flag, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}
+\code{certain} flag, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}},
+\code{vignette("models")}, section "Adding a model or changing one"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

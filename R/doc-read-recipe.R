@@ -28,7 +28,8 @@
 #'   a validated spec. It has a `print()` method that shows all three at once.
 #' @seealso [gr_recipes()] for the built-ins, [answer_document()] to run one,
 #'   [gr_compare()] to run several, [gr_ingest_spec()], [gr_segment_spec()],
-#'   [gr_read_spec()]
+#'   [gr_read_spec()],
+#'   `vignette("readers")`, section "Recipes"
 #' @export
 #' @examples
 #' gr_recipe("semantic_topk", segment = list(method = "semantic", max_tokens = 800),
@@ -115,7 +116,8 @@ print.gr_recipe <- function(x, ...) {
 #' [answer_document()] gives the whole rule. Functions that read several
 #' documents or compare recipes take one fixed recipe, and refuse `"auto"`.
 #' @seealso [gr_recipe()] to build your own, [answer_document()], [gr_compare()],
-#'   [gr_segmenters()] and [gr_readers()] for the pieces they are made of
+#'   [gr_segmenters()] and [gr_readers()] for the pieces they are made of,
+#'   `vignette("readers")`, section "Recipes"
 #' @export
 #' @examples
 #' # Each built-in recipe, in one table.

@@ -90,7 +90,8 @@ unique(bench$param.ask.skill)
 unlink(dir, recursive = TRUE)
 }
 \seealso{
-\code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_step_command]{hr_step_command()}}, \code{vignette("compose")}
+\code{\link[=hr_step]{hr_step()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=hr_step_command]{hr_step_command()}},
+\code{vignette("compose")}, section "Skills"
 
 Other harness: 
 \code{\link{gr_arm}()},

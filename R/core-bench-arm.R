@@ -123,7 +123,8 @@
 #'   in another environment (`s$sub$prompt`). A value the code reaches some
 #'   other way (with [get()], from a file, from an option) is not seen either:
 #'   change `version` when such a value changes.
-#' @seealso [hr_benchmark()], [hr_reference()], [hr_scorer()]
+#' @seealso [hr_benchmark()], [hr_reference()], [hr_scorer()],
+#'   `vignette("experiments")`, section "A runner for any arm"
 #' @family harness
 #' @export
 #' @examples

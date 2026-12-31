@@ -75,7 +75,8 @@
 #'   or another limit stopped the review early (`review_error` says which).
 #'   `decided_by` names what judged the prompts: the rule
 #'   `ag_task_interface`, and the model when one was asked.
-#' @seealso [ag_mine_tasks()], [hr_findings()]
+#' @seealso [ag_mine_tasks()], [hr_findings()],
+#'   `vignette("experiments")`, section "Task sets"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

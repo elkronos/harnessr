@@ -75,7 +75,8 @@
 #'   `at_utc`, `kind`, `label`, `detail` and `note` described above. A trace
 #'   with no events gives zero rows with the same columns and types.
 #' @seealso [hr_trace()], [hr_trace_read()], [hr_trace_summary()],
-#'   [hr_signals()]
+#'   [hr_signals()],
+#'   `vignette("observe")`, section "What did it do?"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

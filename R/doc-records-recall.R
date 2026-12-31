@@ -117,7 +117,8 @@
 #' Sampson, M. and others (2006). An alternative to the hand searching gold
 #' standard: validating methodological search filters using relative recall.
 #' *BMC Medical Research Methodology*, 6, 33. \doi{10.1186/1471-2288-6-33}
-#' @seealso [gr_records()], [gr_search()], [gr_audit_report()], [hr_prop_ci()]
+#' @seealso [gr_records()], [gr_search()], [gr_audit_report()], [hr_prop_ci()],
+#'   `vignette("review")`, section "Testing the search against papers you know"
 #' @family corpus functions
 #' @export
 #' @examples

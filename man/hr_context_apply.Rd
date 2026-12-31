@@ -151,7 +151,8 @@ out$messages[[5]]$content
 }
 \seealso{
 \code{\link[=hr_constraints]{hr_constraints()}}, \code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_conversation]{hr_conversation()}} for a
-conversation that condenses its own history
+conversation that condenses its own history,
+\code{vignette("context")}, section "Context strategies"
 
 Other harness: 
 \code{\link{gr_arm}()},

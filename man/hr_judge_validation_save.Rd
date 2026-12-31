@@ -125,7 +125,8 @@ try(hr_judge_validation_read(bent))
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_judge_valid]{hr_judge_valid()}}
+\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_judge_valid]{hr_judge_valid()}},
+\code{vignette("judges")}, section "Sharing a validation record"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

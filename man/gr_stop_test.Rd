@@ -95,4 +95,5 @@ Reviews}, 9, 273. \doi{10.1186/s13643-020-01521-4}
 \code{\link[=gr_screen]{gr_screen()}}, which runs this test during a screening under
 \code{stop_rule = "act"}, and \code{\link[=hr_baseline_ranker]{hr_baseline_ranker()}} for a simulated screening
 order.
+See \code{vignette("review-check")}, section "Stopping prioritised screening early".
 }

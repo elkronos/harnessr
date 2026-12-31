@@ -106,7 +106,8 @@ ag_run_file_settings <- function(settings) {
 #' @return The [ag_run()] result. A run whose sandbox, instruction files,
 #'   prepare step or baseline failed does not stop with an error: the result
 #'   has status `"error"`, no steps, and `error_kind` naming the stage.
-#' @seealso [ag_run()], [hr_config()]
+#' @seealso [ag_run()], [hr_config()],
+#'   `vignette("agent")`, section "The command-line runner"
 #' @family agent
 #' @export
 #' @examples

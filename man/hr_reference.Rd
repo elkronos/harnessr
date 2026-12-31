@@ -109,7 +109,8 @@ ref <- hr_reference_add(ref, list(q4 = "Capital of Fiji?"), "Suva", "oceania",
 length(ref$ids)
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_arm]{hr_arm()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_arm]{hr_arm()}},
+\code{vignette("evaluate")}, section "References and splits"
 
 Other harness: 
 \code{\link{gr_arm}()},

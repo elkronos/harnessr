@@ -82,7 +82,8 @@ fit <- hr_context_fit(c(question = "What was found?", studies), 150, pol,
 cat(fit$notice)
 }
 \seealso{
-\code{\link[=hr_context_policy]{hr_context_policy()}}, \code{\link[=hr_truncate]{hr_truncate()}}
+\code{\link[=hr_context_policy]{hr_context_policy()}}, \code{\link[=hr_truncate]{hr_truncate()}},
+\code{vignette("context")}, section "Fitting pieces into a budget: \code{hr_context_fit()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

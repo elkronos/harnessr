@@ -69,7 +69,8 @@
 #'   and [is_not_found()] is `FALSE`. Any other value, `TRUE` among them, is
 #'   an error.
 #' @return A [gr_answer].
-#' @seealso [gr_register_reader()], [gr_answer], [gr_read()], [new_chunks()]
+#' @seealso [gr_register_reader()], [gr_answer], [gr_read()], [new_chunks()],
+#'   `vignette("extending")`, section "Reading: readers"
 #' @family reading functions
 #' @export
 #' @examples
@@ -415,7 +416,8 @@ answer_notes <- function(x) {
 #'     this sentence alone.}
 #' }
 #' @seealso [gr_answer] for the fields the notes come from, [is_not_found()],
-#'   [answer_document()]
+#'   [answer_document()],
+#'   `vignette("harnessr")`, section "Checking the answer"
 #' @export
 #' @examples
 #' tr <- hr_trace()
@@ -721,7 +723,8 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 #'   outcome is `"not_found"`. For a vector of more than one string, one value
 #'   per element, a missing element counted as blank.
 #' @seealso [gr_answer], [gr_compare()], whose `summary$not_found` column is
-#'   this predicate applied per recipe
+#'   this predicate applied per recipe,
+#'   `vignette("readers")`, section "Questions that assume something false"
 #' @family reading functions
 #' @export
 #' @examples

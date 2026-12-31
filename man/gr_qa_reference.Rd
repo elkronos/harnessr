@@ -74,7 +74,8 @@ ref
 ref$labels$ceo
 }
 \seealso{
-\code{\link[=gr_arm]{gr_arm()}}, \code{\link[=gr_scorer_answer]{gr_scorer_answer()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}
+\code{\link[=gr_arm]{gr_arm()}}, \code{\link[=gr_scorer_answer]{gr_scorer_answer()}}, \code{\link[=hr_benchmark]{hr_benchmark()}},
+\code{vignette("evaluate")}, section "References and splits"
 
 Other harness: 
 \code{\link{gr_arm}()},
