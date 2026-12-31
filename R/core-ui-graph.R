@@ -180,11 +180,20 @@ print.hr_graph <- function(x, ...) {
     file <- tempfile("graph-", fileext = ".html")
     write_utf8_lines(graph_page(x), file)
     view <- getOption("viewer")
-    if (is.function(view)) view(file) else open_in_browser(file)
+    if (is.function(view)) view(file) else utils::browseURL(graph_address(file)) # checked: all ASCII
     return(invisible(x))
   }
   cat(graph_text(x), sep = "\n")
   invisible(x)
+}
+
+#' A file as an address for the browser. In a C locale R starts no program with a
+#' letter that is not ASCII in its command, so off Windows every such letter is
+#' written as its bytes.
+#' @noRd
+graph_address <- function(file) {
+  if (.Platform$OS.type == "windows") return(file)
+  paste0("file://", gsub("%2F", "/", utils::URLencode(file, reserved = TRUE), fixed = TRUE))
 }
 
 #' @exportS3Method knitr::knit_print

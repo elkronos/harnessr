@@ -1262,21 +1262,6 @@ shell_arg <- function(x) {
   }, "", USE.NAMES = FALSE)
 }
 
-#' Open a file in the browser. In a C locale R refuses to start a program with a
-#' letter that is not ASCII in its command, so such a path goes as a file address
-#' that is all ASCII.
-#' @noRd
-open_in_browser <- function(path) {
-  c_locale <- .Platform$OS.type != "windows" && Sys.getlocale("LC_CTYPE") %in% c("C", "POSIX")
-  b <- charToRaw(path)
-  if (c_locale && any(b > as.raw(0x7fL))) {
-    kept <- b %in% charToRaw("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/._~-")
-    path <- paste0("file://", paste(ifelse(kept, rawToChar(b, multiple = TRUE), sprintf("%%%02X", as.integer(b))),
-                                    collapse = ""))
-  }
-  utils::browseURL(path) # checked: ASCII by now in a C locale
-}
-
 #' system2() with `args` quoted already, for every program this layer starts. In a
 #' C locale R refuses a letter that is not ASCII in the program's own path, in a
 #' file its output goes to and in the file system2() writes `input` to as well, so

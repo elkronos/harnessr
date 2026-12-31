@@ -290,6 +290,14 @@ test_that("a page that is not made to HTML gets the graph as text", {
   expect_match(as.character(knit_print.hr_graph(hr_graph(data.frame(from = "a", to = "b")))), "{=html}", fixed = TRUE)
 })
 
+test_that("a graph's address for the browser is all ASCII in any locale", {
+  skip_on_os("windows")
+  withr::with_locale(c(LC_CTYPE = "C"), {
+    expect_identical(graph_address("/tmp/a b#c/caf\u00e9.html"), "file:///tmp/a%20b%23c/caf%C3%A9.html")
+  })
+  expect_identical(graph_address("/tmp/Rtmp1/graph-1.html"), "file:///tmp/Rtmp1/graph-1.html")
+})
+
 test_that("64-bit integers are read as their values in a graph and a log's limit", {
   g <- hr_graph(data.frame(from = "a", to = "b"),
                 run = data.frame(moment = as_int64(1:2), from = "a", to = NA, text = "said"))
