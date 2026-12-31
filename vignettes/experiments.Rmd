@@ -26,6 +26,17 @@ report, the task sets the coding agent is measured on, and a path from a
 finding to a change that a person signs: propose it, test it on held-out
 tasks, sign it off.
 
+You can test anything this way: a prompt, a chain, a workflow or a coding agent. Use
+`hr_benchmark()` (`vignette("evaluate")`) when each item has an answer to compare
+with. Use an experiment when a run works in a folder, when a study has to go on after
+a stop, or when a gate is to decide on its result. The parts:
+
+- For every kind of arm: "Before you spend", "Running an experiment", "Reading an
+  experiment" and "From runs to a change", with its gate and signature.
+- For the coding agent only: "Coding-agent runs as experiment runs", "An arm that
+  edits its harness for each task", "A swarm as an arm", "Task sets", "Calibration",
+  and "Draft patches". Leave them out if you do not use the agent.
+
 Every example here runs offline, with runner functions, scripted clients
 and folders under `tempdir()`. Code that needs a real model is shown and
 not run.
@@ -56,31 +67,107 @@ own `max_usd`, and the preview reads the result as `pilot =`.
 
 `hr_experiment()` runs every arm on every task once per seed, through a
 `runner` function you give it, and writes each finished run as one line of
-`results.jsonl` in its folder. It knows nothing of agents: a runner takes
+`results.jsonl` in its folder. It knows nothing of prompts or agents: a runner takes
 `(arm, task, seed, run_dir)` and returns a list with at least `correct`.
 
-Here the arms are plain lists and the runner draws a result at random, so
-the reference and its rerun differ by noise alone and `cheaper` passes as
-often at half the cost:
+### A runner for any arm {#any-arm}
+
+This runner takes everything that has a function `run(item, ctx)`: an `hr_arm()`, an
+`hr_chain()` or an `hr_flow()`. It gives the run a trace of its own, scores the
+output against the task's label and reads the cost from the trace:
 
 ```{r}
-set.seed(1)
-tasks <- stats::setNames(lapply(1:12, function(i) list(p = stats::runif(1, 0.3, 0.9))),
-                         paste0("t", 1:12))
-runner <- function(arm, task, seed, run_dir) {
-  ok <- stats::runif(1) < task$p
-  # A check of the runner's own, which misses the wrong answers of even seeds.
-  list(correct = ok, spent_usd = arm$usd, status = if (ok) "passed" else "failed",
-       looked_ok = ok || seed %% 2 == 0)
+any_arm_runner <- function(client) {
+  force(client)
+  function(arm, task, seed, run_dir) {
+    trace <- hr_trace()
+    ctx <- list(client = client, trace = trace, params = arm$params, draw_index = seed,
+                call = function(messages, ...) {
+                  hr_call(client, messages, ..., trace = trace, draw_index = seed)
+                })
+    out <- arm$run(task$text, ctx)
+    list(status = "ok", correct = identical(out, task$label),
+         spent_usd = sum(hr_trace_cost(trace)$usd),
+         # A column of our own: does the answer have a form we can use?
+         looked_ok = out %in% c("fault", "routine"))
+  }
 }
-arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
-             cheaper = list(usd = 0.01))
+```
+
+Change it to fit your work:
+
+- A chain or a workflow needs only `client` and `trace` in `ctx`. An `hr_arm()` that
+  calls `ctx$call()` or reads `ctx$params` needs the other three. `?hr_arm` lists the
+  rest of what `hr_benchmark()` puts in `ctx`; add what your arm uses.
+- `draw_index = seed` makes each seed a request of its own, so a response cache does
+  not answer the second seed with the reply to the first.
+- Replace `identical()` with your own check, such as a test that runs on the files in
+  `run_dir`.
+- Every further value in the list becomes a column of the results.
+
+The arms here are two prompts that sort the notes of a workshop, and the reference
+once more as its own rerun:
+
+```{r}
+hr_register_model("mock-sorter", context_window = 128000, max_output = 4096,
+                  input_usd = 2, output_usd = 8)   # made-up prices
+notes <- c("Belt on line 2 slipped twice and stopped the oven.",
+           "Changed the oil in the mixer, as planned.",
+           "The freezer door does not close.",
+           "Cleaned the filters on line 1.",
+           "Smoke from the motor of the slicer.",
+           "Checked the scales against the test weight.",
+           "The label printer skips every third label.",
+           "Sharpened the blades of the slicer.",
+           "Water under the dishwasher again.",
+           "Replaced the lamp in the cold store, as planned.",
+           "The alarm of the oven will not switch off.",
+           "Tightened the belt on line 2.")
+tasks <- stats::setNames(
+  Map(function(text, label) list(text = text, label = label),
+      notes, rep(c("fault", "routine"), 6)),
+  paste0("t", 1:12))
+
+sort_with <- function(name, prompt) {
+  hr_arm(name, function(item, ctx) {
+    ctx$call(paste0(ctx$params$prompt, "\n\nNote: ", item), model = "mock-sorter")$text
+  }, params = list(prompt = prompt))
+}
+long <- sort_with("long", paste(
+  "You sort the notes that people write in a workshop.",
+  "A note is a fault when something does not work, does damage or stops the work.",
+  "A note is routine when it reports work that was planned and is done.",
+  "If a note fits both, call it a fault.",
+  "Answer with one word and nothing else: fault or routine."))
+short <- sort_with("short", "Is this note a fault or routine? Answer with one word.")
+arms <- list(reference = long, reference_rerun = long, cheaper = short)
+```
+
+The names in `arms` and `tasks` may hold only letters, digits, `.`, `_` and `-`. The
+arms of an `hr_sweep()` have names such as `sort:prompt=short`, which are refused,
+so give the sweep `name =` with one name per row.
+
+The stand-in sorts most notes right, some wrong, and now and then answers with
+something else. It does not read the prompt, so the two prompts differ in cost and by
+chance, and nothing here says which prompt suits a real model:
+
+```{r}
+sorter <- hr_mock_client(function(messages, params) {
+  text <- messages[[length(messages)]]$content
+  planned <- grepl("(Changed|Cleaned|Checked|Sharpened|Replaced|Tightened)", text)
+  right <- if (planned) "routine" else "fault"
+  hard <- grepl("belt|blades|alarm|water", text, ignore.case = TRUE)
+  if (stats::runif(1) < if (hard) 0.5 else 0.8) return(right)
+  sample(c(setdiff(c("fault", "routine"), right), "not sure"), 1)
+})
+set.seed(1)
 dir <- tempfile("exp-")
-ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
+ex <- hr_experiment(arms, tasks, any_arm_runner(sorter), dir, seeds = 1:5,
+                    reruns = "reference_rerun")
 ex
 ```
 
-The rules the driver keeps:
+### The rules the driver keeps {#driver-rules}
 
 - **Order.** Runs go seed by seed, task by task, every arm in turn, so at any
   moment the arms have done the same work, give or take one run. `arm_order =
@@ -192,7 +279,7 @@ under the arm and under the reference (`$acted`). A setting that acted in no
 run of either is "never acted", and an arm with nothing else to show is
 marked so beside its result: that comparison says nothing about the
 setting. Some settings, such as a model's effort, leave no event of their
-own, and are listed as "cannot tell". The arms above are plain lists, so the
+own, and are listed as "cannot tell". The arms above are not configurations, so the
 report has no such table. `acted = FALSE` skips reading the traces.
 
 ### At equal spend {#equal-spend}
@@ -208,7 +295,8 @@ A run should be accepted on what it could see itself. The coding agent's
 results say which runs failed only the hidden tests, so there the hidden
 tests score a run and choose nothing. For a runner of your own, or one that
 reads documents, `correct` is the comparison with the right answer, which no
-run sees. Name a column that holds the run's own check:
+run sees. Name a column that holds the run's own check. Here that is `looked_ok`: a
+reply that is not one of the two words is thrown away and the next run is taken:
 
 ```{r}
 hr_experiment_report(ex, "reference", rerun = "reference_rerun", B = 200,
@@ -230,12 +318,12 @@ then says that the row is not the registered test.
 
 ## Coding-agent runs as experiment runs {#agent-runner}
 
-`ag_experiment_runner()` makes a runner from `ag_run()`: each arm is an
-`hr_config()`, each task an `ag_task()`, and a run counts as solved when it
-ends `"passed"`. `ag_reference_config()` is the reference arm: the
-`"automated"` profile pinned by its hash. When the defaults change, the
-hash no longer matches the pin and it warns (`ag_reference_changed`), since
-results measured against the old reference no longer compare with new ones.
+`ag_experiment_runner()` makes a runner from `ag_run()`. It does not take a workflow; for one,
+change "A runner for any arm" above. Each arm is an `hr_config()`, each task an `ag_task()`, and a
+run counts as solved when it ends `"passed"`. `ag_reference_config()` is the reference arm: the
+`"automated"` profile pinned by its hash. When the defaults change, the hash no longer matches the
+pin and it warns (`ag_reference_changed`), since results measured against the old reference no
+longer compare with new ones.
 
 ```{r}
 ref <- ag_reference_config()
@@ -564,6 +652,10 @@ the most its test may spend. The proposal is hashed and time-stamped.
 `hr_contrast()` asks by default that the new arm also cost less per run
 (`cost_test = TRUE`).
 
+The arms and results in the rest of this section are placeholders that show the form.
+`"cheaper"` is now an arm with one setting of the agent changed, and the runs of the
+gate are drawn at random:
+
 ```{r}
 p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
                 change = list(context.strategy = "clear_then_summary"),
@@ -717,6 +809,34 @@ rule
 # This gate was not registered with a rule, so none may sign it.
 tryCatch(hr_signoff(g, rule = rule), error = function(e) class(e)[1])
 ```
+
+Here is one signature by a rule, from the start. The rule comes first, then the
+proposal that names it, and only then the runs:
+
+```{r}
+rule_15 <- hr_signoff_rule("no-worse-by-15", by = "A. Reviewer", max_margin = 0.15)
+p_rule <- hr_propose("summary", hr_contrast("summary", "reference", margin = 0.15),
+                     change = list(context.strategy = "clear_then_summary"),
+                     hypothesis = "Summaries cost less a run and pass within 15 points.",
+                     search_tasks = names(tasks), max_usd = 5, signoff_rule = rule_15)
+
+rule_arms <- list(reference = hr_config("automated"),
+                  summary = hr_config("automated", context.strategy = "clear_then_summary"))
+new_tasks <- stats::setNames(lapply(1:40, function(i) list(n = i)), paste0("new", 1:40))
+# A placeholder for ag_experiment_runner(): every run passes, the new arm for less.
+pretend <- function(arm, task, seed, run_dir) {
+  summary <- identical(arm$values$context.strategy, "clear_then_summary")
+  list(status = "passed", correct = TRUE, spent_usd = if (summary) 0.01 else 0.02)
+}
+ex_rule <- hr_experiment(rule_arms, new_tasks, pretend, tempfile("rule-"), seeds = 1)
+g_rule <- hr_gate(p_rule, ex_rule, arms = rule_arms)
+g_rule
+hr_signoff(g_rule, rule = rule_15)
+```
+
+A rule can sign only a change to a setting of `hr_config()` that a profile may hold.
+A prompt or a chain of your own is not such a setting, and
+`hr_propose(signoff_rule = )` refuses it. A person signs those.
 
 `hr_register_profile("name", signoff)` turns such a signature into a profile
 for the session, marked as a rule's. A rule never covers caps, safety,

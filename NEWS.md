@@ -1,5 +1,14 @@
 # harnessr 0.9.0.9001
 
+* The documentation is arranged by what you want to do: get started, build your own
+  harness, test what works, then the parts of each layer and the appendices.
+  `vignette("first-harness")` is a new guide that builds a small harness, changes a part
+  and compares the versions. `vignette("conditions")` lists common errors and warnings
+  by class, and `vignette("review-check")` covers checking a review against people. The guides
+  on composing, extending, evaluating, reviewing and the coding agent are put in a new
+  order, and some sections moved between them. The website's map of functions starts with
+  "What you can build": five goals with their steps, the parts you can exchange and code
+  that runs offline.
 * The guides are corrected against the code. `vignette("workflows")` is a new guide
   to building a workflow, and `vignette("swarms")` one to running several agents at
   once. `vignette("compose")` is about steps and chains again.

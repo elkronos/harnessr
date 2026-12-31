@@ -22,7 +22,8 @@ question.
 
 This guide is about steps and chains: building them, changing and comparing their
 settings, and giving a step a skill. For branches, loops, a person's approval or
-agents as steps, read `vignette("workflows")` after it.
+agents as steps, read `vignette("workflows")` after it. If you have not built a chain
+yet, `vignette("first-harness")` takes a shorter way in.
 
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
@@ -103,22 +104,44 @@ checked
 ```
 
 The arm records each step's settings as `"step.setting"`, so a benchmark of
-`checked` has a `param.retrieve.top_k` column. To derive one chain from
-another, pass the old chain and name the steps to change:
+`checked` has a `param.retrieve.top_k` column.
+
+### Run it on one document {#run-one}
+
+Try a chain on one document before you compare it with anything. A chain has a
+`run` function that takes the input and a context. The judge step needs `ctx$judge`,
+which only a benchmark supplies, so drop that step here:
+
+```{r}
+nojudge <- hr_chain(checked, judge = NULL, name = "nojudge")
+question <- list(document = gr_example(), question = "What was revenue in 2024?")
+nojudge$run(question, list(client = cl, trace = hr_trace()))$answer
+```
+
+The read step needs the question, so give it in the input beside the document. A chain
+that begins with `gr_step("ingest")` takes the same list. Given a path alone, it stops
+with "The read step needs a `question` in its input."
+
+### Derive one chain from another {#derive}
+
+Pass the old chain and name the steps to change:
 
 - `NULL` drops a step.
 - A step under an existing name replaces that step where it stands.
 - A step under a new name goes at the end.
 
+`nojudge` above dropped a step. This one replaces a step:
+
 ```{r}
-nojudge <- hr_chain(checked, judge = NULL, name = "nojudge")
 wider <- hr_chain(checked, retrieve = gr_step_retrieve(top_k = 8), name = "wider")
 names(attr(wider, "hr_steps"))
 ```
 
 The three chains run side by side like any other arms. Each run sends its
 requests at its own draw, so a cache does not hand one run's reply to the next
-("Repeated draws" in `vignette("runs")`):
+("Repeated draws" in `vignette("runs")`). With
+`client = hr_cache_client(cl, hr_cache("cache"))`, chains that send the same request
+in the same run share one reply, so you pay for it once:
 
 ```{r}
 bench <- hr_benchmark(list(checked, nojudge, wider), ref, runs = 5, client = cl,
@@ -180,62 +203,11 @@ too, so the settings, sweeps and skills below work on it. `vignette("workflows")
 builds one step by step. It also shows agents and teams of agents as steps, and how
 to let a model design the workflow.
 
-## Registering a step
+<a id="registering-a-step"></a>
+<a id="checking-a-module"></a>
 
-`hr_register()` files a module in the registry under a kind. The kinds are
-`"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`, `"embedder"`,
-`"protocol"`, `"step"`, `"verifier"`, `"context_strategy"`, `"tool"`,
-`"sandbox"` and `"loop"`. The first six belong to the document layer, and
-`vignette("extending")` registers them. The core owns `"step"`, `"verifier"`
-and `"context_strategy"`, and the coding-agent layer the last three
-(`vignette("agent")`). Any layer may still add a read-only tool with
-`hr_register("tool", ...)`; a coding-agent run offers it only when its
-`tools.extra` setting names it. For any other kind, `hr_register()` raises an
-error of class `hr_unknown_kind`.
-
-A step from `hr_step()` registers under the kind `"step"`. Its version is the
-step's own unless you give `hr_register()` another:
-
-```{r}
-hr_register("step", "shout", fn = hr_step("shout", function(input, ctx) toupper(input),
-                                          input = "answer", output = "state",
-                                          version = "0.2.0"))
-hr_modules("step")[, c("name", "input", "output", "version", "contract")]
-```
-
-`hr_modules()` with no kind lists the modules of every kind in one table, with
-the call stems each declares as a list column. Give it a kind, as above, to add
-that kind's own columns:
-
-```{r}
-m <- hr_modules()
-table(m$kind)
-```
-
-### Checking a module
-
-`hr_check_module()` runs a module once and reports which of your rules it
-breaks. It works for a module of any kind. Give it three things:
-
-- the module's function;
-- a closure of no arguments that runs the module once;
-- a named list of rules, each a function of the value the closure returned.
-
-A rule returns `TRUE`, `FALSE`, `NA` (could not be checked), or a list with
-`ok` and a `detail` string. The closure runs in a temporary working directory
-that `hr_check_module()` removes afterwards, and the `runs` rule reports any
-error the closure raises.
-
-```{r}
-double_it <- function(x) x * 2
-hr_check_module(double_it, function() double_it(2),
-  rules = list(numeric = function(v) is.numeric(v),
-               above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
-  kind = "function", name = "double_it")
-```
-
-The reader and segmenter checks of the document layer use it ("Checking a
-module against the contract" in `vignette("extending")`).
+To put a step in the registry under a name, or to check it against rules you write, see
+"Registering a step" and "Checking a module of any kind" in `vignette("extending")`.
 
 ## Settings and sweeps
 
@@ -288,13 +260,15 @@ For a single step, the setting's own name is enough:
 `hr_set(gr_step_retrieve(), top_k = 2)`.
 
 `hr_sweep()` takes a chain and a grid whose columns are paths, and builds one
-chain per row with `hr_set()`. Each arm records its settings, so you can group
+chain per row with `hr_set()`. `name` takes one name for each row; without it the
+names are made from the settings, as in `nojudge:retrieve.top_k=2`. Each arm records its settings, so you can group
 the benchmark by its `param.retrieve.top_k` column. `hr_sweep()` drops a row
 that builds the configuration of an earlier row, with a message of class
 `hr_sweep_collapsed`.
 
 ```{r}
-arms <- hr_sweep(nojudge, data.frame(retrieve.top_k = c(2, 4, 8)))
+arms <- hr_sweep(nojudge, data.frame(retrieve.top_k = c(2, 4, 8)),
+                 name = c("top-2", "top-4", "top-8"))
 names(arms)
 bench <- hr_benchmark(arms, ref, runs = 5, client = cl, scorer = gr_scorer_answer())
 aggregate(correct ~ param.retrieve.top_k, bench, mean)
@@ -642,9 +616,9 @@ A scorer from `hr_scorer()` can call `from_file()` on each run's output. The
 draft runs with your permissions and can read the command that names the
 file, so a draft that writes the file itself, then quits, still passes.
 
-## Two goals, start to finish
+<a id="two-goals-start-to-finish"></a>
 
-### Run your own tests on the recipes
+## Compare your chain with the recipes {#run-your-own-tests-on-the-recipes}
 
 If you saved the result of `answer_document()` as `answer`, use
 `gr_arm(answer$recipe)` to compare that base recipe with others. If
@@ -682,49 +656,71 @@ every chunk; in chunks of 500 tokens, a `top_k` of 2 does. `hr_sweep_check()`
 finds the arms that sent the same requests as another arm, and those rows
 compare a configuration with itself.
 
-### Add a judge step to a chain of your own
+## A review as your own chain {#review-chain}
 
-Here you compare a chain that has a judge step with the same chain without
-it, and sweep the chain over `top_k`. A cache answers any request sent twice.
-The judge step grades the answer against a rubric with `ctx$judge()` and
-records the verdict with `ctx$note()`:
+`gr_screen()` decides which documents of a folder count, and `gr_extract()` takes
+values from those that do. Each can be a step, so you can put a step of your own
+before, between or after them. Here a folder holds one report and the minutes of a
+meeting, and the stand-in answers both kinds of request:
 
 ```{r}
-cl <- hr_mock_client(function(messages, params) {
-  if (grepl("You grade one response", messages[[1]]$content, fixed = TRUE)) {
-    return('{"verdict": "pass", "reason": "It gives the figure."}')
+folder <- file.path(tempdir(), "reports")
+dir.create(folder, showWarnings = FALSE)
+writeLines("North region annual report. Revenue was 45.2 million dollars in fiscal 2024.",
+           file.path(folder, "north.txt"))
+writeLines("Minutes of the staff meeting. The office moves to the second floor in May.",
+           file.path(folder, "minutes.txt"))
+
+review_cl <- hr_mock_client(function(messages, params) {
+  seen <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = " ")
+  line <- "Revenue was 45.2 million dollars in fiscal 2024."
+  if (!grepl("decision", seen, fixed = TRUE)) {
+    return(sprintf('{"revenue": 45.2, "revenue__quote": "%s"}', line))
   }
-  "Revenue was 45.2 million dollars."
+  if (grepl(line, seen, fixed = TRUE)) {
+    sprintf('{"decision": "include", "reason": "It gives a figure.",
+              "criterion": "Reports a revenue figure", "quote": "%s"}', line)
+  } else {
+    '{"decision": "exclude", "reason": "It gives no figure.",
+      "criterion": "Reports a revenue figure", "quote": null}'
+  }
 })
-checked <- hr_chain(segment = gr_step("segment"), retrieve = gr_step_retrieve(top_k = 4),
-                    read = gr_step("read", reader = "stuff"),
-                    judge = hr_step("judge", function(a, ctx) {
-                      j <- ctx$judge(a$answer, mode = "grade", reference = "45.2 million",
-                                     rubric = "Does it give the figure?", orders = 1)
-                      ctx$note("ok", j$verdicts$verdict[1])
-                      a
-                    }),
-                    name = "checked")
-bench <- hr_benchmark(c(list(checked, hr_chain(checked, judge = NULL, name = "nojudge")),
-                        hr_sweep(checked, data.frame(retrieve.top_k = c(2, 8)))),
-                      ref, runs = 5, client = hr_cache_client(cl, hr_cache(tempfile())),
-                      scorer = gr_scorer_answer())
-aggregate(correct ~ arm, bench, mean)
-verdicts <- hr_signals(bench, "ok")
-table(verdicts$arm, verdicts$value, useNA = "ifany")
 ```
 
-You build a draft, check and revise chain the same way, as in the section
-above: a draft step, a visible check, a revise step, and the held check last.
+Each step passes `ctx$client` and `ctx$trace` on, so one trace records both stages:
+
+```{r}
+screen <- hr_step("screen", function(input, ctx) {
+  gr_screen(input, question = "What was revenue?", include = "Reports a revenue figure",
+            client = ctx$client, trace = ctx$trace)
+})
+extract <- hr_step("extract", function(input, ctx) {
+  gr_extract(input, gr_fields(revenue = gr_field("Revenue in millions of dollars", "number")),
+             client = ctx$client, trace = ctx$trace)
+})
+review <- hr_chain(screen = screen, extract = extract, name = "review")
+trace <- hr_trace()
+out <- review$run(folder, list(client = review_cl, trace = trace))
+out$table[, c("document", "revenue", "n_unverified", "status")]
+table(as.data.frame(trace)$stage)
+```
+
+The minutes were screened out, so `gr_extract()` sent no request for them. A step
+between the two can hold what a person should see first: the documents marked
+`"unclear"`, for example, with `hr_node(wait_for = "person")` in a workflow
+(`vignette("workflows")`). `vignette("review")` covers both functions, their checks and
+what a full review costs.
 
 ```{r include = FALSE}
-hr_options(old)
+unlink(folder, recursive = TRUE)
 ```
 
 ## Next
 
 - `vignette("workflows")`: steps with branches and loops, a person's approval, agents
   as steps and workflows a model designs.
+- `vignette("extending")`: registering a step, a reader or another part of your own,
+  and checking it.
 - `vignette("compare")`: comparing arms, sweeping a setting over its values,
   and reading the report.
 - `vignette("experiments")`: running arms over tasks and seeds with
@@ -742,3 +738,7 @@ hr_options(old)
 - `?hr_skill`: what a skill folder holds and what is refused.
 - `?hr_step_command`: how a command step runs a program and reads its
   result, and what a held step does.
+
+```{r include = FALSE}
+hr_options(old)
+```

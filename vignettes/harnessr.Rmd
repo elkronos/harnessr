@@ -8,15 +8,20 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
-has_git <- nzchar(Sys.which("git"))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-harnessr is a harness for calls to large language models. It has three layers:
+harnessr gives you the parts to build your own harness around a language model
+(calls, limits, checks, steps, readers, tools, agents) and the experiments to
+find out which version works best for your work. Use the ready-made functions,
+exchange a part, or join parts your own way.
+
+A *harness* is the code around the model: what you send, what you do with the
+reply, when you ask again and when you stop. The parts come in three layers:
 
 - The core (the `hr_` functions) sends each request, checks it against your
   spending limits before it goes, can cache the reply, records it in a trace
-  and checks what came back.
+  and checks what came back. It also joins your own steps and compares versions.
 - The document layer (the `gr_` functions) asks a model questions about your
   documents (a report, a contract, a folder of research papers) and returns
   the answer with a record of how it was reached: which parts of the document
@@ -26,11 +31,13 @@ harnessr is a harness for calls to large language models. It has three layers:
   patch with a record of every step.
 
 The document and agent layers are built on the core and use only its exported
-functions. This guide gives each layer one worked example, then shows how to
-read the record of a run. You need no experience with language models.
+functions, so you can join their parts with your own. This guide uses the ready-made
+functions: one call, one question about a document, a check of the answer and
+its cost. Then `vignette("first-harness")` builds a harness of your own. You need no
+experience with language models.
 
-The examples below that run use a stand-in model offline, so they need no
-account and cost nothing.
+The examples that run use a stand-in model offline, so they need no account and
+cost nothing.
 
 ## A few ideas first
 
@@ -104,100 +111,6 @@ If you ask for something that needs a package you do not have, harnessr says
 which one. It stops, unless it can carry on without it. For example, it runs
 requests one at a time when the parallel packages are missing.
 
-## Connecting to a model
-
-To use a real model you need an account with a provider and an *API key*, a
-password that identifies your account to the provider's servers. For OpenAI,
-create one at <https://platform.openai.com>.
-
-Keep the key out of your scripts. The usual place is your `.Renviron` file, which
-R reads when it starts:
-
-```{r eval = FALSE}
-file.edit("~/.Renviron")
-# add this line, save the file, then restart R:
-# OPENAI_API_KEY=sk-...
-```
-
-`hr_api_key()` checks that R can see it, and stops with an explanation if it
-cannot:
-
-```{r eval = FALSE}
-hr_api_key()
-```
-
-You can give the key in three places. An argument to `hr_client()` wins over
-the `harnessr.api_key` option, which wins over `OPENAI_API_KEY`. A client with
-`api = "messages"` reads `ANTHROPIC_API_KEY` instead of `OPENAI_API_KEY`. Both
-kinds of client read the option, so if you use both providers, keep each key in
-its own variable:
-
-```{r eval = FALSE}
-Sys.setenv(OPENAI_API_KEY = "sk-...")    # for the session
-options(harnessr.api_key = "sk-...")     # the form for an .Rprofile
-cl <- hr_client(api_key = "sk-...")      # per client, for a Shiny app with many users
-```
-
-If your project is a git repository, list `.Renviron` and `.Rprofile` in its
-`.gitignore`; harnessr's own repository ignores both.
-
-If the key is missing, `answer_document()`, `gr_read_many()` and `gr_compare()`
-stop before they read your document, with a `gr_auth_error` that gives the same
-explanation. You learn of a missing key before harnessr spends an OCR pass on
-a long scan.
-
-Behind a company gateway, pass the headers the gateway wants, such as Azure's
-`api-key`, to `hr_client(headers = )`:
-
-```{r eval = FALSE}
-cl <- hr_client(
-  base_url = "https://gateway.example.com/openai/v1", api = "chat",
-  headers  = c("api-key" = Sys.getenv("GATEWAY_KEY"), Authorization = NA))
-```
-
-Naming a header replaces the automatic `Authorization`, and `NA` suppresses one,
-which keeps a personal `OPENAI_API_KEY` off the gateway. Naming any header makes
-the key optional, so a client that authenticates through headers needs no key.
-`hr_options(api_headers = )` sets the same headers for every client, the form
-for a project's `.Rprofile`.
-
-You can use the built-in client with OpenAI-compatible `/responses` and
-`/chat/completions` endpoints or the Messages API (`api = "messages"`).
-For other providers, `hr_ellmer_client()` hands
-the transport to the [ellmer](https://ellmer.tidyverse.org/) package, which
-covers about twenty providers, local models through Ollama among them.
-
-The spending limit is on by default, and it can hold only for a model with a
-registered price. harnessr ships no prices, so register the model you built the
-ellmer object with, at your provider's current prices in US dollars per million
-tokens. A local model costs nothing, so register it at zero:
-
-```{r eval = FALSE}
-library(ellmer)
-
-# A built-in model needs only its prices; its limits are known.
-hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20)
-cl <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
-answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
-
-hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
-                  input_usd = 0, output_usd = 0)
-cl <- hr_ellmer_client(chat_ollama(model = "llama3.1"))
-```
-
-Without a registered price, a run under `max_cost_usd` is sent with an
-`hr_unpriced_model` warning, and the spending limit does not count it.
-"A model with no price" in `vignette("models")` covers unpriced models, and
-`vignette("core")` covers what changes through ellmer (temperature and
-embeddings).
-
-Anything else, such as a model behind a queue, goes through
-`hr_backend_client()`. Give it any function of `messages` and `params` that
-returns a string, and that function becomes the transport. Limits, the trace,
-caching and replay work the same way on every client. Register the model's real
-context window with `hr_register_model()`, because harnessr sizes each prompt
-from it.
-
 ## Practising without a key
 
 `hr_mock_client()` builds a stand-in model that replies with whatever an R
@@ -249,7 +162,7 @@ A trace also records events: things that happened in a run and were not
 requests, such as a request refused at a limit or a tool call of a coding
 agent. `hr_trace_events()` returns one row per event. One plain call that
 succeeded has none, so this shows only the columns; "What a run did" below
-reads the events of an agent run:
+reads the events of a document run:
 
 ```{r}
 hr_trace_events(tr)
@@ -303,9 +216,16 @@ unlist(hr_options()[c("max_cost_usd", "max_calls")])
 ```
 
 Change them with `hr_options()`, for example `hr_options(max_cost_usd = 20)`.
-`vignette("runs")` covers the other limits, how to give one run limits of its
-own with a *governor* (the object that checks every request against the
-limits), and how to cache a run so you pay for it once.
+To hold one question to a limit of its own, give its trace a *governor*, the object
+that checks every request against the limits:
+
+```{r eval = FALSE}
+answer_document("annual-report.pdf", "What was revenue in 2024?",
+                trace = hr_trace(governor = hr_governor(max_cost_usd = 0.05)))
+```
+
+`vignette("runs")` covers the other limits, governors, and how to cache a run so
+you pay for it once.
 
 ### Context
 
@@ -344,12 +264,40 @@ only when a request carried one. Less reasoning costs less. `vignette("effort")`
 covers the levels, an effort per stage, and effort that rises only when a stage
 goes wrong.
 
-### More of the core
+## Your own harness
 
-The core also composes calls into steps and chains that run as one unit
-(`vignette("compose")`), builds workflows with loops and a person's approval
-(`vignette("workflows")`), and measures configurations against labelled answers,
-with intervals (`vignette("evaluate")` and `vignette("compare")`).
+A *step* is an R function with a name, and a *chain* runs steps in order. This chain
+asks a question, then checks in R that the reply holds a number. If it does not, the
+check asks once more and says what was missing. Both steps record their requests in
+one trace:
+
+```{r}
+ask <- hr_step("ask", function(input, ctx) {
+  list(question = input, text = hr_call(ctx$client, input, trace = ctx$trace)$text)
+})
+check <- hr_step("check", function(input, ctx) {
+  if (!grepl("[0-9]", input$text)) {
+    again <- paste(input$question, "Your last reply held no figure. Give the figure.")
+    input$text <- hr_call(ctx$client, again, trace = ctx$trace)$text
+  }
+  input
+})
+with_check <- hr_chain(ask, check, name = "with-check")
+
+own <- hr_trace()
+out <- with_check$run("What was revenue in fiscal 2024?", list(client = cl, trace = own))
+out$text
+own$calls
+```
+
+The reply held a figure, so the check sent nothing and the run made one request. A step
+of your own should also stop when a request fails; the first guide below shows how.
+
+- `vignette("first-harness")` builds such a chain from the start, compares it with the
+  plain call and changes one part.
+- `vignette("workflows")` adds loops, branches, a person's approval and agents.
+- `vignette("extending")` replaces parts of the document and agent layers with yours.
+- `vignette("evaluate")` tests which version works best for your work.
 
 ## The document layer
 
@@ -413,11 +361,8 @@ records every step:
 knitr::include_graphics("../man/figures/document-run.svg")
 ```
 
-With a real model you would leave out `client =` and point it at your own file:
-
-```{r eval = FALSE}
-ans <- answer_document("annual-report.pdf", "What was revenue in 2024?")
-```
+With a real model you leave out `client =` and give your own file. "Connecting to a
+model" below has the whole of a first paid question.
 
 The first argument can be a path to a file, a web address, or the text itself.
 A missing file whose name ends in an extension harnessr reads (`.pdf`, `.docx`,
@@ -444,7 +389,8 @@ Besides the answer, `ans` holds three things to check before you rely on it.
 ans$partial
 ```
 
-Printing a partial answer says why, and `ans$notes` holds the details. Here is a "model" that fails every request, as a network outage would:
+Printing a partial answer says why, and `ans$notes` holds the details. Here is
+a "model" that fails every request, as a network outage would:
 
 ```{r}
 broken <- hr_mock_client(function(messages, params) stop("no connection"))
@@ -458,7 +404,9 @@ after every run. harnessr also keeps any warnings
 raised along the way in `ans$warnings` as well as printing them, so you can read
 them after the console has scrolled past.
 
-**Use `is_not_found()` to check whether you got an answer.** The reader
+**Use `is_not_found()` to check whether you got an answer.** harnessr asks the
+model to reply `NOT_IN_DOCUMENT` when the text it was given does not hold the
+answer, and puts the same marker in `ans$answer` when no answer came back. The reader
 may have seen only part of the document. Check `partial` and the evidence
 before concluding that the source lacks the information.
 
@@ -506,6 +454,26 @@ the reading strategy. If the model is asked to quote the document, harnessr
 checks every quotation against the text and marks the answer `partial` if one is
 not there. `vignette("readers")` shows both.
 
+Here that text is the whole report, which tells you where the answer came from but
+not which line. You can narrow it down in four ways:
+
+- Search the evidence for the line yourself:
+
+```{r}
+lines <- strsplit(ans$evidence$text[[1]], "\n")[[1]]
+grep("45.2 million", lines, value = TRUE, fixed = TRUE)
+```
+
+- Write the answer out with `gr_audit_report()`, shown next. It marks the answer's
+  figures where they occur in the text.
+- Ask with the recipe `"precise"`. The model copies out quotations first, and harnessr
+  checks each one against the document.
+- For a long document, add `cite = TRUE`. The answer then names the chunk behind
+  each statement.
+
+"Checking what an answer rests on" in `vignette("readers")` shows the checks and
+what each can miss.
+
 To see the passages in place, write the answer out as a page.
 `gr_audit_report()` shows the answer, whether it is partial, the cost, and each
 passage with its page and section, with the quotation or the answer's numbers
@@ -534,6 +502,20 @@ as.data.frame(ans$trace)[, c("stage", "tokens_in", "tokens_out", "usd", "seconds
 
 `usd` comes from the prices you set ("Prices and limits" above). The mock
 costs nothing.
+
+To estimate a question before you ask it, cut the document and count its tokens.
+This is free, because the default way of cutting sends nothing:
+
+```{r}
+ch <- gr_segment(gr_ingest(gr_example()))
+hr_estimate_cost(hr_options("model"), gr_chunk_stats(ch)$total_tokens, 1500)
+```
+
+The estimate, in US dollars, covers sending each chunk once and a reply of up to
+1,500 tokens. The reader's own prompts come on top, and so do the replies to the
+single chunks and the requests that merge them. `hr_count_tokens()` counts the text
+you give it. Give it a path, and it counts the letters of the path, so read the file
+with `gr_ingest()` first.
 
 The limits above hold for a document run as a whole. A run stopped by one is
 marked partial, and printing it names the limit that stopped it.
@@ -579,6 +561,7 @@ A starting point for each kind of job:
 | your document and question | try |
 |---|---|
 | short enough to send whole | `"fast"` |
+| the answer must rest on exact quotations | `"precise"` |
 | one fact somewhere in a long document | `"needle"` |
 | every mention has to be found | `"thorough"` |
 | long, with headings, and you want a summary | `"survey"` |
@@ -602,11 +585,76 @@ and rank them.
 `vignette("readers")` explains each reading strategy and when to use it,
 and how to change a recipe's settings or build your own.
 
+`gr_compare()` asks one question under several recipes. Give it the right answer,
+and it also marks each reply:
+
+```{r}
+cmp <- gr_compare(gr_example(), "What was revenue in 2024?",
+                  recipes = list("fast", "thorough"), client = cl,
+                  correct = "45.2 million")
+cmp$summary[, c("recipe", "calls", "correct", "usd_per_correct")]
+```
+
+The report fits in one chunk, so both recipes sent one request, and the stand-in gives
+both the same reply. Even with a real model, one question about one document describes
+these runs and does not show which recipe is better. `vignette("first-harness")`
+compares versions on twelve labelled examples and shows how little even those settle.
+
 To choose a recipe or a model on more than one document, `hr_benchmark()` runs
 each configuration several times over a labelled set of questions under one
 spending limit. `hr_report()` gives accuracy, paired differences and cost, with
 intervals that treat the questions about one document as a cluster. See
 `vignette("evaluate")`.
+
+## Connecting to a model
+
+Everything above ran on a stand-in. To use a real model you need an account with a
+provider and an *API key*, a password that identifies your account to the
+provider's servers. For OpenAI, create one at <https://platform.openai.com>.
+
+Keep the key out of your scripts. The usual place is your `.Renviron` file, which
+R reads when it starts:
+
+```{r eval = FALSE}
+file.edit("~/.Renviron")
+# add this line, save the file, then restart R:
+# OPENAI_API_KEY=sk-...
+```
+
+If your project is a git repository, list `.Renviron` and `.Rprofile` in its
+`.gitignore`; harnessr's own repository ignores both.
+
+If the key is missing, `answer_document()`, `gr_read_many()` and `gr_compare()`
+stop before they read your document, with an error that says how to set it. You
+learn of a missing key before harnessr spends an OCR pass on a long scan.
+
+"Clients" in `vignette("core")` covers the other ways to give a key, a company
+gateway, other providers and local models through ellmer, and a function of your
+own as the model.
+
+Your first paid question can look like this. `hr_api_key()` stops with an
+explanation when R cannot see the key. It returns the key, so `invisible()` keeps it off
+your screen. The price lets harnessr hold the run to the
+limit, and the estimate tells you what to expect before anything is sent. The
+question sends text from your file to the provider, so choose one you may share:
+
+```{r eval = FALSE}
+invisible(hr_api_key())
+# Illustrative figures: use your provider's current prices, in US dollars per
+# million tokens.
+hr_register_model(hr_options("model"), input_usd = 2, output_usd = 12)
+hr_options(max_cost_usd = 0.50, verbose = TRUE)
+
+chunks <- gr_segment(gr_ingest("annual-report.pdf"))
+hr_estimate_cost(hr_options("model"), gr_chunk_stats(chunks)$total_tokens, 1500)
+
+ans <- answer_document("annual-report.pdf", "What was revenue in 2024?")
+ans
+ans$partial
+hr_trace_cost(ans$trace)
+```
+
+Leaving out `client` is what makes the call go to the real model.
 
 ## What you can change
 
@@ -632,7 +680,7 @@ table(factor(settings$stage, unique(settings$stage)))
 
 `vignette("settings")` lists all 290 with their defaults, and "Settings to try
 first" there says which to change first and when. `gr_settings_table()` returns
-them in R. To compare the values of a setting, `hr_sweep()` builds one arm per
+them in R. To compare the values of a setting, `hr_sweep()` builds one version per
 value, as `vignette("compare")` shows.
 
 ## More than one document
@@ -653,117 +701,41 @@ The dollar limit needs a model with a registered price.
 
 The `ag_` functions point a model at a git repository. `ag_task()` says what to
 change and which tests check it, and `ag_run()` runs the task in a sandbox: a
-fresh tree of the repository at a commit, never your working folder. The model
-works through a small set of tools (`bash`, `search`, `view`, `edit`, `create`
-and `run_tests`), and `ag_policy()` checks every call before it runs. A run
-ends in one of eight states, such as `"passed"` or `"budget"`, and returns its
-change as a patch. Your working tree changes only when you turn on applying
-patches and the tests pass.
-
-The example needs git. Where git is not installed, the chunks in this section
-and the next are shown and not run. Here is a small repository: a function
-`f()` that should add one, and a test that says so.
-
-```{r eval = has_git}
-make_repo <- function(files) {
-  dir <- tempfile("toy-")
-  for (f in names(files)) {
-    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
-    writeLines(files[[f]], file.path(dir, f))
-  }
-  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
-  git("init", "--quiet")
-  git("add", "-A")
-  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
-      "-m", "start")
-  dir
-}
-repo <- make_repo(list(
-  "R/a.R" = "f <- function(x) x + 0",
-  "tests/testthat/helper-load.R" =
-    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
-  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))"))
-task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
-```
-
-A real model decides which tools to call. Here `hr_script_client()` plays the
-part with replies written in advance: it views the file, edits it, then
-replies with no tool call, which means it thinks it is done.
-
-```{r eval = has_git}
-tool_call <- function(id, name, ...) {
-  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
-}
-model <- hr_script_client(list(
-  list(reply = "", tool_calls = list(tool_call("c1", "view", path = "R/a.R"))),
-  list(reply = "", tool_calls = list(tool_call("c2", "edit", path = "R/a.R",
-                                               old_text = "x + 0", new_text = "x + 1"))),
-  "I changed f() to add one."))
-```
-
-`ag_run()` runs the task under a run configuration from `hr_config()`. Its
-money, step, time, call and token caps are on by default. You can switch a cap
-off with an explicit argument, and the run then says so in its record and its
-report. The `"automated"` profile is the one for runs nobody watches.
-
-```{r eval = has_git}
-run_dir <- tempfile("run-")
-run <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
-run
-cat(run$patch)
-```
-
-Check `run$status`. In this example the tests ran in the sandbox and passed. A
-run that ends `"submitted"` gives you no such assurance. The patch shows
-changes since the starting commit. You can leave it in the run folder without
-changing `repo`. `ag_run(deliver = "branch")` puts a passed run's change on a
-new branch of your repository instead, and leaves your checkout as it is.
-
-```{r eval = has_git}
-list.files(run_dir)
-```
-
-`vignette("agent")` covers tasks, sandboxes, tools and each file of the run
-folder. `vignette("configuration")` covers `hr_config()`, its profiles, its
-caps and who may change each setting. `vignette("agent-safety")` covers the
-sandbox, the policy and what keeps credentials out of a run.
-`vignette("experiments")` covers running arms over a task set and testing a
-proposed change on held-out tasks before anyone adopts it.
+fresh copy of the repository at a commit, never your working folder. The model works
+through a small set of tools, and `ag_policy()` checks every call before it runs. Caps
+on money, steps, time, calls and tokens are on by default. A run ends in one of eight
+states, such as `"passed"` or `"budget"`, and returns its change as a patch. Your own
+files change only when you turn on applying patches and the tests pass. `vignette("agent")` follows a small run
+offline from the task to the patch, and `ag_step()` puts an agent into a workflow of
+your own ("Use agents as steps" in `vignette("workflows")`).
 
 ## What a run did
 
-The run folder and the trace answer what a run did after it has ended, with no
-model and no key. `ag_diagnose()` reads the trace of each run under a folder
-and changes nothing. Its `runs` data frame has one row per run:
-
-```{r eval = has_git}
-d <- ag_diagnose(run_dir)
-d$runs[, c("status", "steps", "tool_calls", "tool_errors", "denials", "usd")]
-```
-
-The result carries the run's trace in `run$trace`. Its events say what happened
-between the requests. Here they include the steps of the run's setup, a policy
-check and a tool call for each of the two calls the model made, and a
-checkpoint after each step.
-
-```{r eval = has_git}
-table(hr_trace_events(run$trace)$label)
-```
-
-A run configuration switches modules on: the tools, the loop, the way context
-is kept in bounds and the check on the result. Printing a configuration names
-them in its "Modules on:" line, above the table of settings:
+A trace answers what a run did after it has ended, with no model and no key. This is
+the trace of the first question you asked. Its events are the parts of the run that were
+not requests:
 
 ```{r}
-out <- capture.output(print(hr_config("automated")))
-writeLines(strwrap(grep("^Modules on:", out, value = TRUE), exdent = 2))
+hr_trace_events(ans$trace)[, c("kind", "label")]
 ```
 
-`report.html` in the run folder is a page for reading the run, and
-`ag_replay(run_dir)` runs it again from its recording, with no model, and
-checks that the patch comes out the same. `vignette("observe")` answers the
-questions in turn: what did it do, what did it cost, what did each module
-change, and why did it fail.
+`hr_trace_html()` writes the same trace as a page, with each request, its tokens and its
+cost, and the events:
+
+```{r}
+page <- hr_trace_html(ans$trace, tempfile(fileext = ".html"))
+file.exists(page)
+```
+
+Open it with `utils::browseURL(page)`. The page leaves out the text of prompts and
+replies. `hr_trace_html(ans$trace, text = "collapsed")` puts it in; that page holds text
+of your document, so keep it as private as the document.
+
+A coding-agent run also leaves a folder. `ag_diagnose()` reads the runs under a folder
+and says in words what went wrong, and `ag_replay()` runs one again from its recording,
+with no model, and checks that the patch comes out the same. `vignette("observe")`
+works through both kinds of run: what it did, what it cost, what each part changed and
+why it failed.
 
 ```{r include = FALSE}
 hr_options(old)
@@ -775,19 +747,21 @@ Pick the row that matches what you want to do:
 
 | I want to | Start with | Then |
 |---|---|---|
+| ask a question of one document | this guide (Get started) | `vignette("readers")`, `vignette("models")`, `vignette("runs")` |
+| build a harness of my own and test it | `vignette("first-harness")` | `vignette("workflows")`, `vignette("extending")`, `vignette("evaluate")` |
+| find out which of my prompts or models is better | `vignette("evaluate")` | `vignette("experiments")` |
+| review a folder of documents | `vignette("review")` | `vignette("ingest")`, `vignette("segment")`, `vignette("review-check")` |
 | call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
-| ask a question of one document | this guide (Get started) | `vignette("readers")` |
-| review a folder of documents | `vignette("review")` | `vignette("ingest")` |
+| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
+| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 | run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
 | have several agents work at once | `vignette("swarms")` | `vignette("agent")`, `vignette("experiments")` |
-| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
 | compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
 | follow a long run while it goes on, or ask it to stop | `vignette("runs")` | `vignette("automate")` |
 | let a rule or a model take over a step that waits for me | `vignette("automate")` | `vignette("agent-safety")`, `vignette("review")` |
-| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
 `vignette("articles")` gives one paragraph per guide, with the functions each
 one shows. `browseVignettes("harnessr")` lists all the guides, and
@@ -797,7 +771,10 @@ one shows. `browseVignettes("harnessr")` lists all the guides, and
 
 **API key**: a password identifying your account to a provider.
 
-**Arm**: one configuration in a comparison.
+**Arm**: one version in a comparison, such as a chain, a recipe or a prompt.
+
+**Benchmark**: versions run several times over items whose right answer you know.
+`hr_benchmark()` makes one.
 
 **Cap**: a limit on money, steps, time, calls or tokens that ends a run when
 it is reached.
@@ -820,8 +797,14 @@ call, a policy decision or a refused request. `hr_trace_events()` lists them.
 
 **Flow**, or workflow: steps with branches and loops. `hr_flow()` makes one.
 
+**Gate**: the test of a proposed change on tasks held out for it, with `hr_gate()`. It
+decides about a setting, where the *test gate* below decides about one run.
+
 **Governor**: the object that holds a run's limits and checks each request
 against them before it is sent. `hr_governor()` makes one.
+
+**Harness**: the code around a model: what is sent, what is done with the reply, when
+to ask again and when to stop.
 
 **LLM**: large language model, the program that reads and writes text.
 
@@ -841,6 +824,9 @@ swarm, and how.
 
 **Prompt**: the text sent to a model in one request.
 
+**Proposal**: a change and the comparison that will test it, written down before the
+test with `hr_propose()`.
+
 **Provider**: the company or program that runs the model.
 
 **Reader**: a strategy for working through the chunks.
@@ -854,7 +840,7 @@ swarm, and how.
 
 **Segmenter**: a method of cutting text into chunks.
 
-**Step**: one part of a run, such as a model call or a check.
+**Step**: one part of a run, such as a model call or a check. `hr_step()` makes one.
 
 **Swarm**: several coding agents at once, each on work of its own, under one
 budget. They do not talk to each other.

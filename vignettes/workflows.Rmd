@@ -8,6 +8,7 @@ vignette: >
 ---
 
 ```{r setup, include = FALSE}
+has_git <- nzchar(Sys.which("git"))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
@@ -17,6 +18,9 @@ message. In harnessr you build a workflow with `hr_flow()`, and the help pages c
 it a flow. This guide builds one from two steps, then adds a check, a loop, a limit
 and a person's approval. After that come agents, and workflows that a model designs.
 You need no key: a stand-in plays the model.
+
+If you have built nothing with harnessr yet, start with
+`vignette("first-harness")`, which builds one small chain, changes it and tests it.
 
 ## Which one do you need? {#choose}
 
@@ -291,6 +295,68 @@ A coding agent starts from its task's commit and reads an earlier agent's patch.
 With `start = "patch"` it starts with that patch applied. `vignette("agent")`
 explains tasks, tests and sandboxes.
 
+### A coding agent, then your approval {#coding-step}
+
+This workflow has a coding agent change a repository, reads its patch and waits for
+you before it keeps the patch. First a repository with one function, and a task:
+
+```{r eval = has_git}
+repo <- tempfile("toy-")
+dir.create(file.path(repo, "R"), recursive = TRUE)
+writeLines("f <- function(x) x + 0", file.path(repo, "R", "a.R"))
+git <- function(...) invisible(system2("git", c("-C", shQuote(repo), ...), stdout = TRUE))
+git("init", "-q")
+git("add", ".")
+git("-c user.name=me", "-c user.email=me@localhost", "commit", "-q", "-m", "start")
+
+rscript <- file.path(R.home("bin"), "Rscript")
+task <- ag_task(repo, "Make f() add one to its argument.", id = "add-one", test_parse = "exit",
+                test = c(rscript, "-e", "source('R/a.R'); stopifnot(f(1) == 2)"))
+```
+
+`review` takes the patch from `ctx$results$fix$patch`. `take` runs only after you
+have said yes:
+
+```{r eval = has_git}
+patches <- tempfile("patches-")
+dir.create(patches)
+fix_and_take <- hr_flow(
+  fix = ag_step("fix", "Make the change the task asks for.", config = hr_config("automated")),
+  review = hr_step("review", function(input, ctx) {
+    list(passed = ctx$results$fix$passed, patch = ctx$results$fix$patch)
+  }),
+  take = hr_node(hr_step("take", function(input, ctx) {
+    if (!isTRUE(input$passed)) stop("the tests did not pass")
+    cat(input$patch, file = file.path(ctx$out, "accepted.diff"))
+    "accepted.diff"
+  }), wait_for = "person"),
+  name = "fix-and-take", max_usd = 2, save_dir = file.path(patches, "saved"))
+```
+
+The task is the input of `run()`. A script plays the model here, with one edit and a
+closing line:
+
+```{r eval = has_git}
+edit <- list(path = "R/a.R", old_text = "x + 0", new_text = "x + 1")
+coder <- hr_script_client(list(
+  list(reply = "", tool_calls = list(list(id = "c1", name = "edit",
+    arguments = jsonlite::toJSON(edit, auto_unbox = TRUE)))),
+  "f() now adds one."))
+try(fix_and_take$run(task, list(client = coder, trace = hr_trace(), out = patches)))
+```
+
+Read the patch, answer, and run the same task again. The agent does not work twice:
+
+```{r eval = has_git}
+cat(hr_flow_waiting(file.path(patches, "saved"))$input[[1]]$patch)
+hr_flow_answer(file.path(patches, "saved"), "take")
+fix_and_take$run(task, list(client = coder, trace = hr_trace(), out = patches))
+```
+
+Your repository has not changed. Give the path of `accepted.diff` to `git apply` there
+to make the change. A real model also needs a price and the container sandbox ("Running with a
+real model" in `vignette("agent")`).
+
 ### Agents that work together {#teams}
 
 In a workflow you decide what each agent is given. In a team, from `ag_team()`,
@@ -385,6 +451,23 @@ edited$flow$run(edited$task, list(client = designer, trace = hr_trace()))
 it back. To design and run in one call, without a look in between, set
 `approve = FALSE`.
 
+A designed workflow saves nothing by itself. To let it go on after a stop, derive one
+with a folder, as in "Go on after a stop":
+
+```{r}
+designs <- tempfile("designs-")
+kept <- hr_flow(edited$flow, save_dir = designs, name = "designed")
+kept$run(edited$task, list(client = designer, trace = hr_trace()))$text
+trace <- hr_trace()
+kept$run(edited$task, list(client = designer, trace = trace))$text
+trace$calls
+```
+
+The second run made no request. With a folder you can also have the workflow wait for
+you at its end. Add a step such as
+`approve = hr_node(hr_step("approve", function(input, ctx) input), wait_for = "person")`
+to the same call, and answer it as under "Ask a person first".
+
 ### What is refused {#design-refused}
 
 harnessr refuses a plan whole when it goes above a limit, names a part or a
@@ -458,18 +541,30 @@ a fair test of your own:
 
 To compare designs, put `ag_flow_design_step()` in a chain: it designs a workflow for
 each item. `vignette("evaluate")` explains how many questions you need and how to
-read the report, and `vignette("experiments")` compares coding agents.
+read the report.
 
-```{r include = FALSE}
-unlink(folder, recursive = TRUE)
-hr_options(old)
-```
+A workflow with a coding agent needs repositories and tests in place of questions, so
+test it with `hr_experiment()`. `ag_experiment_runner()` does not take a workflow: its
+arms are an `hr_config()`, an `ag_edits_arm()` or an `ag_swarm_arm()`. Write a short
+runner of your own instead, as "A runner for any arm" in `vignette("experiments")`
+shows. Give it `task` as the input of the workflow, leave out the step that waits, and
+return `correct = isTRUE(out$passed)`, where `out` is what the workflow returned.
 
 ## Next
 
 - `vignette("compose")`: settings, sweeps, skills and steps that run a program. They
   work in a workflow as in a chain.
+- `vignette("extending")`: registering a step, a reader, a tool or a verifier of your
+  own.
+- `vignette("evaluate")` and `vignette("experiments")`: finding out which design suits
+  your work.
 - `vignette("swarms")`: several coding agents on one repository.
 - `vignette("automate")`: which decisions to leave to a rule or a model.
 - `?hr_flow` and `?hr_node`: every argument, loops within loops, and what is saved.
 - `?ag_step`, `?ag_team` and `?ag_flow_design`: agents, teams and designs in full.
+
+```{r include = FALSE}
+unlink(c(folder, designs), recursive = TRUE)
+if (has_git) unlink(c(repo, patches), recursive = TRUE)
+hr_options(old)
+```

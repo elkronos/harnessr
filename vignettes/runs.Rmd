@@ -203,51 +203,27 @@ names(tr$config)
 `hr_trace_read()` reads it back as a trace you can print, summarise and price
 but not record on (see "Trace files" in `vignette("sharing")`).
 
-### Errors and warnings by class
+<a id="errors-and-warnings-by-class"></a>
 
-Errors are classed, so you can catch a specific failure:
-
-- `gr_auth_error`, `gr_file_not_found`, `gr_empty_document`,
-  `gr_unsupported_format`, `gr_overflow`, `gr_call_cap`, `gr_cost_cap`,
-  `gr_budget_error`, `gr_unknown_model`, `gr_unknown_override`,
-  `gr_no_recipes`, `gr_bad_ensemble` and `gr_missing_dep`.
-- `gr_bad_setting` for a setting outside its choices (`vignette("core")`).
-- `hr_unknown_effort_key` (`vignette("effort")`), and `hr_unpriced_model` when
-  `allow_unpriced = FALSE` refuses a model with no price.
-- `hr_dim_mismatch` when two vectors of different lengths are compared, such as
-  a lexical fallback vector against an API embedding.
-- `hr_bad_reserve` for a reserve larger than its limit, and `hr_offline_only`
-  for a request refused under `offline_only = TRUE` (both below).
-- `hr_secret_outbound` when `hr_options(secret_guard = TRUE)` refuses a
-  request that carries the value of a credential variable; nothing is sent
-  (`vignette("agent-safety")`).
-- `gr_trace_readonly` for a request recorded on a trace read back from a file
-  (`vignette("sharing")`).
-- `hr_context_overflow`, signalled when a provider refuses a prompt longer
-  than its window ("A provider that refuses a long prompt" in
-  `vignette("context")`).
-
-Degradations are classed warnings:
-
-- `gr_segment_fallback`, `gr_embed_fallback`, `gr_rerank_degraded`,
-  `gr_iterative_degraded`, `gr_ensemble_degenerate`, `gr_duplicate_recipe` and
-  `gr_ocr_unavailable`.
-- `gr_clamped` with `hr_param_clamped` for a parameter moved to its nearest
-  bound (`vignette("core")`).
-- `gr_parallel_share` for a parallel item whose share refused a later request
-  (below).
-- `gr_bad_correct` for a `gr_compare()` `correct` function that fails (below).
-- `gr_unclear_dropped` when a screening saved by a version before 0.7.0 has no
-  `forward`, so its unclear records are not read (`vignette("review")`).
-- `hr_unpriced_model` for a request sent to a model with no price under a
-  spending limit, and `hr_stale_price` for a cost computed from old prices,
-  each once per model per session (below).
-
-In an interactive session, a long read keeps one progress line up to date with
-the number of chunks read and the spend so far. `gr_read_many()` also reports
-the spend so far before each document.
+Most of harnessr's errors and warnings have a class, so you can catch a specific one;
+`vignette("conditions")` lists common ones.
 
 ## Limits
+
+Before you set a limit, estimate what the run should cost. For a document, cut it into
+chunks, count their tokens and price them with the longest reply you allow. None of this
+sends a request:
+
+```{r}
+pieces <- gr_segment(gr_ingest(gr_example()), list(method = "paragraph", max_tokens = 400))
+tokens <- gr_chunk_stats(pieces)$total_tokens
+estimate <- hr_estimate_cost("priced-mock", tokens, 1500)
+estimate
+```
+
+That is the price of sending each chunk once and getting one reply. The reader's own
+prompts come on top, and so does a reply for each chunk and a merge in a reader such as
+`map_reduce`. Set the limit above the estimate with room for these.
 
 Two limits are on by default: a run may spend 5 US dollars and make 400 calls.
 
@@ -340,6 +316,19 @@ embeddings, the tool loop below, and any request a custom reader or a script
 makes with `hr_call()`.
 
 ### A governor for one run
+
+To cap one question at 5 cents, give its trace a governor:
+
+```{r}
+ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl,
+                       model = "priced-mock",
+                       trace = hr_trace(governor = hr_governor(max_cost_usd = 0.05)))
+ans$partial
+ans$trace$spent_usd
+```
+
+`max_cost_usd` is not an argument of `answer_document()`: it belongs to the governor, or to
+`hr_options()` for every run of the session.
 
 `hr_governor()` holds a run's six limits. Attach one with
 `hr_trace(governor = )`. A trace without a governor reads the limits from
@@ -467,10 +456,9 @@ c(stop = loop$stop, steps = loop$steps)
 hr_trace_events(loop$trace)[, c("label", "note")]
 ```
 
-Each cap must be a finite number, so a loop always has all three. Their
-defaults are provisional: a measurement study now under way will inform them,
-and any change will be announced in NEWS. See "Where defaults come from" in
-`vignette("settings")`. The `agentic` reader runs such a loop over a document,
+Each cap must be a finite number, so a loop always has all three. These defaults are
+provisional; see "Where defaults come from" in `vignette("settings")`. The `agentic` reader
+runs such a loop over a document,
 with `max_tool_steps` as its step cap (`vignette("readers")`).
 
 ### Refusing every request to a model
@@ -493,7 +481,11 @@ hr_options(prev)
 
 ## Following and stopping a run {#watch}
 
-A long run says nothing a program can read until it returns. Wrap it in
+In an interactive session, a long read keeps one progress line up to date with
+the number of chunks read and the spend so far. `gr_read_many()` also reports
+the spend so far before each document.
+
+Your own program cannot read that line. To follow a run from code, wrap it in
 `hr_watch()` to be told of each request, tool call and question as it
 happens, with what has been spent so far. Here the listener keeps the kind
 and label of each event:
@@ -763,7 +755,24 @@ before it found anything is `NA`, not wrong. Each recipe is charged for a
 segmentation it shares with an earlier recipe, as if it ran alone, so the `usd`
 column can add up to more than `hr_trace_cost(cmp$trace)`.
 
-## Choosing the settings
+## Next
+
+- `vignette("observe")`: reading back what any run did, what it cost, which
+  modules fired and why it failed.
+- `vignette("models")`: the model registry, setting the prices the limits
+  count, and token counts.
+- `vignette("effort")`: how much a reasoning model reasons, and effort that
+  rises only when a stage needs it.
+- `vignette("sharing")`: trace and benchmark files, a store of many runs, and
+  querying it with SQL.
+- `vignette("readers")`: how each reader spends its calls, and choosing one.
+- `vignette("review")`: limits and caching across many documents and a
+  literature review.
+- `vignette("extending")`: declaring a reader's calls and its `cost` function,
+  so the check before the first request counts it correctly.
+- `?hr_governor`, `?hr_cache` and `?hr_replay_client`: the full rules.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 The limits every run has and the governor a benchmark or a batch shares each
 have four parts below: what the setting controls and what it trades off, the
@@ -791,9 +800,8 @@ chunk size.
 - a trace whose `stop_reason` is set;
 - an error of class `gr_call_cap` or `gr_cost_cap` before the first request.
 
-Raise the limit only after checking that the run should cost that much.
-`hr_estimate_cost()` and `gr_chunk_stats()` give that cost before you send
-anything. If a run spends far less than its limit every time, you can lower the
+Raise the limit only after checking that the run should cost that much, with the
+estimate that opens [Limits](#limits). If a run spends far less than its limit every time, you can lower the
 limit to catch the run that does not. A refusal with `stop_reason = "output"`
 means a request's output cap was larger than `max_output_tokens` allows. Lower
 the reader's caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
@@ -806,9 +814,8 @@ prices: `FALSE` would refuse every request to a built-in model until you set
 its prices. Set it to `FALSE` when every request must count against the
 spending limit. The reserves are 0, so nothing is held back unless you ask.
 Set `reserve_calls = 1` when a run that works in rounds ends with no answer
-and `stop_reason` set. The defaults of the reserves are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See "Where defaults come from" in `vignette("settings")`.
+and `stop_reason` set. The defaults of the reserves are provisional; see "Where defaults
+come from" in `vignette("settings")`.
 
 **How to test them.** A limit applies to the whole run, so a sweep can only test
 which settings fit under it. A reader's output caps set how much of the limit
@@ -874,20 +881,3 @@ c(allowed = needed, used = attr(bench, "trace")$calls,
 ```{r include = FALSE}
 hr_options(old)
 ```
-
-## Next
-
-- `vignette("observe")`: reading back what any run did, what it cost, which
-  modules fired and why it failed.
-- `vignette("models")`: the model registry, setting the prices the limits
-  count, and token counts.
-- `vignette("effort")`: how much a reasoning model reasons, and effort that
-  rises only when a stage needs it.
-- `vignette("sharing")`: trace and benchmark files, a store of many runs, and
-  querying it with SQL.
-- `vignette("readers")`: how each reader spends its calls, and choosing one.
-- `vignette("review")`: limits and caching across many documents and a
-  literature review.
-- `vignette("extending")`: declaring a reader's calls and its `cost` function,
-  so the check before the first request counts it correctly.
-- `?hr_governor`, `?hr_cache` and `?hr_replay_client`: the full rules.

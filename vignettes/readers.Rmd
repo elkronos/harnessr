@@ -20,7 +20,10 @@ chunks read two ways can take one request or dozens, and can find a fact or
 miss it.
 
 Below, every reader runs on one document, and a table matches readers to
-questions.
+questions. You can name another reader in any recipe, change its settings, or register
+one of your own (`vignette("extending")`). `gr_extract()` and `gr_screen()` are the
+exception: they always use the readers `extract` and `screen`, and what you can change
+there is how the document is cut and what the protocol asks for.
 
 The readers build on three pieces of the core. Each one sizes its prompts to
 the model's window with `hr_budget()` ("How much room a prompt has:
@@ -351,6 +354,11 @@ answers, on a model you have measured with it. **Recipe:** none.
 decides whether a document meets a set of criteria. Both belong to the
 literature-review workflow in `vignette("review")`.
 
+`gr_extract()` and `gr_screen()` always read with these two, whatever reader the recipe
+names. What you can change is the segmentation (`recipe =` and `max_tokens =`) and the
+protocol: its fields, their descriptions and its criteria. "Two wordings of one field"
+in `vignette("review")` tests a description.
+
 ## Choosing a reader
 
 | your situation | reader | recipe | cost grows with document length? |
@@ -451,18 +459,15 @@ gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_d
                    seeds = 1:5, max_usd = 1)
 ```
 
-One document can only propose its own length. A useful set holds documents
-across the buckets (`buckets` defaults to 0, 4,000, 16,000 and 64,000 tokens),
-with at least 10 scored runs in each cell: a cell with fewer warns with class
-`gr_route_small_sample`. A bucket that no document falls in was not measured,
-and when longer buckets were, the proposal does not step across it: the
-cut-off is the last bucket measured below the gap (0 when the empty bucket is
-the shortest), `proposal$gap_at` names the empty bucket, and a warning of
-class `gr_route_bucket_gap` says so. Empty buckets past the longest document
-are not a gap. Run with the same `dir`, a calibration stopped part
-way resumes. These defaults are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See "Where
-defaults come from" in `vignette("settings")`.
+One document can only propose its own length. A useful set holds documents across the
+buckets (`buckets` defaults to 0, 4,000, 16,000 and 64,000 tokens), with at least 10
+scored runs in each cell: a cell with fewer warns with class `gr_route_small_sample`. A
+bucket that no document falls in was not measured, and when longer buckets were, the
+proposal does not step across it: the cut-off is the last bucket measured below the gap (0
+when the empty bucket is the shortest), `proposal$gap_at` names the empty bucket, and a
+warning of class `gr_route_bucket_gap` says so. Empty buckets past the longest document
+are not a gap. Run with the same `dir`, a calibration stopped part way resumes. These
+defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
 
 ### Routing by recipe or by model {#set-auto}
 
@@ -757,12 +762,10 @@ found$notes[c("findings", "findings_unverified", "findings_cited")]
 gr_verify_evidence(found, chunks)[, c("chunk_id", "kind", "verified", "match")]
 ```
 
-`notes$findings` counts the checked findings and `notes$findings_unverified`
-the ones dropped because their quote was not found. Only `map_reduce` reads the
-setting, and it cannot yet be combined with `premise = TRUE`. The default,
-`"text"`, reads as before. These defaults are provisional: a measurement study
-now under way will inform them, and any change will be announced in NEWS. See
-"Where defaults come from" in `vignette("settings")`.
+`notes$findings` counts the checked findings and `notes$findings_unverified` the ones
+dropped because their quote was not found. Only `map_reduce` reads the setting, and it
+cannot yet be combined with `premise = TRUE`. The default, `"text"`, reads as before.
+These defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
 
 ### Does the passage support the claim? {#entailment}
 
@@ -794,6 +797,102 @@ it is handed with `gr_validate_chunks()` and the answer a reader returns with
 `gr_validate_answer()`, and stops with an error of class `gr_invalid_stage`
 naming the field that is wrong. Call one yourself on chunks or an answer you
 built, edited or loaded from a file; `?gr_validate_stage` lists the checks.
+
+## Find the passage behind an answer
+
+Suppose an invoice reader turns `0017` into `17`. You want to know
+what the current instructions say and whether the reader saw that rule.
+Give each source a short name. Keep the same name when the file changes.
+The name can differ from the filename.
+
+```{r}
+instructions <- tempfile(fileext = ".md")
+rule <- "Preserve leading zeros in invoice identifiers."
+writeLines(c("# Invoices", "", rule), instructions)
+sources <- gr_prepare_sources(c(invoices = instructions))
+summary(sources)[c("source", "state", "reason", "passages")]
+```
+
+Preparation makes no model requests. It accepts local Markdown and plain
+text. Check the summary before reading. A missing or unsupported file
+has an exclusion reason. Keep the prepared object private because it
+holds both paths and text.
+
+### Check a question before sending any text
+
+For a short document, the `stuff` reader puts the question and every
+prepared passage in one request. Choose a model and ask the reader to
+stop if the passages do not fit. This example uses an offline client
+and its model, whose price is zero.
+
+```{r}
+offline <- hr_mock_client()
+question <- "What happens to leading zeros?"
+direct <- gr_read_spec("stuff", model = "mock-model", on_overflow = "error")
+plan <- gr_read_preview(sources, "invoices", question, direct)
+print(plan)
+```
+
+The preview uses the saved metadata. To check the file and count the
+prompt, allow a local read for this check. If the file changed, prepare
+it again and review the new preview.
+
+```{r}
+plan_check <- gr_check_preview(plan, sources, "invoices", question, direct,
+                               allow_local = TRUE)
+print(plan_check)
+length(offline$calls())
+```
+
+The estimate assumes one request at the output limit. An unknown price
+leaves the cost unknown. For a reasoning model with a low output limit, the
+print adds the higher limit an HTTP client sends and the cost at that limit,
+since the provider can bill all of it. The check sends nothing and gives no permission
+to make a later request. Keep the record private if someone could guess
+your question from its hash.
+
+### Check which passages a reader saw
+
+Here a scripted reader asks for the first chunk and cites it. You can
+use this read on its own to answer a question in a chat application.
+It has no editing tools.
+
+```{r}
+invoice_chunks <- gr_source_chunks(sources, "invoices")
+request <- list(id = "one", name = "read_chunk", arguments = list(chunk_id = 1L))
+scripted <- hr_script_client(list(
+  list(reply = "", tool_calls = list(request)),
+  list(expect = rule, reply = paste(rule, "[chunk 1]"))
+))
+invoice_answer <- gr_read(invoice_chunks, "What happens to leading zeros?", scripted,
+                          "agentic")
+invoice_answer$answer
+where <- gr_locate_quote(sources, "invoices", rule, answer = invoice_answer)
+attr(where, "status")
+where[c("chunk_id", "first", "last", "overlap")]
+```
+
+The positions count UTF-8 bytes from one in the extracted text. Both
+ends count. One occurrence can appear in two overlapping chunks. If the
+same words appear at two different positions, the status can be
+`"ambiguous"`. Inspect the surrounding text before choosing a row.
+An incomplete view can hide another occurrence. Search snippets and
+results that never reached a subsequent successful request do not
+establish a location for the answer.
+
+To check a saved citation, pass a single row back as `reference`. By
+default, a changed or missing file stops the lookup. Use
+`mode = "snapshot"` to inspect what the earlier preparation held.
+This cannot tell you what a newer file says.
+
+```{r}
+stopifnot(identical(attr(where, "status"), "located"), nrow(where) == 1L)
+saved <- where[1, , drop = FALSE]
+unlink(instructions)
+old_view <- gr_locate_quote(sources, "invoices", rule, reference = saved,
+                            mode = "snapshot")
+old_view[c("first", "last")]
+```
 
 ## Questions that assume something false
 
@@ -867,6 +966,36 @@ can tell apart rows that differ only in a number. `gr_compare()` runs two
 configurations that would do the same work only once, with a warning, so you
 do not pay twice.
 
+## Composing a run from steps
+
+`gr_step()` builds one stage of a run (ingest, segment or read) as a step, a
+function of `(input, ctx)`. `gr_step_retrieve()` ranks the chunks and keeps the
+best, as `retrieve` does, without asking for an answer. Both check a step's
+settings when they build it. Inside an `hr_arm()`, the steps use the run's
+client and trace, so a benchmark counts and limits their requests:
+
+```{r}
+steps <- list(gr_step("segment", method = "structural", max_tokens = 120,
+                      overlap_tokens = 0),
+              gr_step_retrieve(top_k = 2),
+              gr_step("read", reader = "stuff"))
+steps[[2]]
+by_hand <- hr_arm("rank-then-stuff",
+                  function(item, ctx) Reduce(function(x, step) step(x, ctx), steps, item))
+by_recipe <- gr_arm("needle", list(method = "structural", max_tokens = 120), name = "needle")
+one <- gr_qa_reference(questions = c(revenue = "What was revenue in 2024?"),
+                       documents = gr_example(), answers = list("45.2 million"), split = "dev")
+bench <- hr_benchmark(list(by_hand, by_recipe), one, runs = 5, client = hr_mock_client(stand_in),
+                      split = "dev", scorer = gr_scorer_answer())
+aggregate(cbind(tokens_in, correct) ~ arm, bench, mean)
+```
+
+The hand-built arm ranks with `retrieve`'s ranking and then reads the two
+chunks it kept with `stuff`, so it sent 267 prompt tokens to the `"needle"`
+recipe's 797. `?gr_step` says what passes between the steps. `hr_chain()` runs
+steps like these in order as one arm and checks their order, and
+`vignette("compose")` covers it.
+
 ## When a provider cannot do structured replies
 
 `rerank`, `iterative` and `preview` ask the model to reply in a fixed structure
@@ -914,7 +1043,22 @@ Two habits keep this cheap: run `gr_chunk_stats()` before you spend anything,
 and keep `hr_options(max_cost_usd = ...)` set to an amount you would not mind
 paying by accident.
 
-## Choosing the settings
+## Next
+
+- `vignette("segment")`: cutting documents into chunks, and comparing
+  chunkings for nothing before you read.
+- `vignette("review")`: reading many documents, and literature reviews with
+  `extract` and `screen`.
+- `vignette("compare")`: comparing readers and settings on labelled
+  questions, and experiments over reading sets.
+- `vignette("core")`: the calls every reader makes, the trace and refusals.
+- `vignette("context")` and `vignette("effort")`: the budgets and the
+  reasoning effort the readers build on.
+- `vignette("runs")`: limits, caching and replaying a run.
+- `vignette("extending")`: registering a reader of your own.
+- `?gr_read_spec`: every reading setting, with its default and allowed range.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 Each walkthrough gives what a reading setting controls, the signs that point to
 changing it, where its default came from and how to test it.
@@ -967,14 +1111,12 @@ with every page added, for one-fact questions, points the other way. An answer
 that misses how an argument develops points to `refine`; one that needs
 exact wording to `skim`.
 
-**Where the default came from.** `gr_read_spec()` defaults to `map_reduce`
-because it reads the whole document at any length. No comparison of readers is
-recorded (`untested`). `answer_document()` chooses `"fast"` or `"thorough"` by
-length (`auto_max_tokens` and `auto_threshold` in `hr_options()`;
-`gr_route_calibrate()` measures the cut-off, see "Calibrating the automatic
-choice"). `agentic` is never a default. These defaults are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See "Where defaults come from" in `vignette("settings")`.
+**Where the default came from.** `gr_read_spec()` defaults to `map_reduce` because it
+reads the whole document at any length. No comparison of readers is recorded (`untested`).
+`answer_document()` chooses `"fast"` or `"thorough"` by length (`auto_max_tokens` and
+`auto_threshold` in `hr_options()`; `gr_route_calibrate()` measures the cut-off, see
+"Calibrating the automatic choice"). `agentic` is never a default. These defaults are
+provisional; see "Where defaults come from" in `vignette("settings")`.
 
 **How to test it.** Sweep the reader on one segmentation:
 
@@ -1398,8 +1540,7 @@ no edit names, word for word, and costs one more request.
 what was needed, and `dropped_part` names the part that went. A fact stated
 early in a long document and missing from `refine`'s answer, or a figure that a
 later correction should have replaced, points to `refine_state = "ledger"`.
-`gr_condensation_check()` (see `vignette("evaluate")`) builds a test of exactly
-that.
+`gr_condensation_check()` builds a test of exactly that ("Facts a reader keeps" below).
 
 **Where the defaults came from.** `context_policy = NULL` keeps the cuts every
 reader made before the setting existed, and `refine_state = "draft"` keeps the
@@ -1444,6 +1585,64 @@ length(arms)
 
 The example report fits every request whole, so nothing is cut here. On your
 own long documents, run the arms with `hr_benchmark()` as above.
+
+#### Facts a reader keeps: `gr_condensation_check()` {#what-a-reader-keeps-gr_condensation_check}
+
+A reader that carries a running draft through a document, as `refine` does,
+condenses as it goes. It can lose an early fact, take a value from a
+near-namesake, or keep a figure the document later corrected.
+`gr_condensation_check()` builds a benchmark that measures each of these
+without a model judge. In a document (synthetic filler, or a text of your own)
+it:
+
+- plants facts, each with a question whose answer is the planted value;
+- plants lures, the same measure for a near-namesake with another value;
+- states one fact wrongly near the start and corrects it near the end.
+
+Each document is given forwards and reversed by paragraph
+(`gr_reverse_text()`), so the reverse reader meets first the fact the forward
+reader meets last.
+
+```{r}
+chk <- gr_condensation_check(n_facts = 4, n_lures = 1, paragraphs = 8)
+chk
+chk$items[chk$items$order == "forward", c("kind", "question", "answer", "lure", "superseded")]
+```
+
+The two arms below differ in how they carry the document: a running draft or a
+ledger of findings. Here a stand-in model plays a reader whose draft takes the
+lure's value and keeps the superseded figure, while a ledger of findings does
+neither. On a real model the same code measures what each one does.
+
+```{r}
+facts <- chk$items
+condenser <- hr_mock_client(function(messages, params) {
+  text <- vapply(messages, function(m) m$content, "")
+  if (grepl("Reply with the edits", text[length(text)], fixed = TRUE)) return("ADD: noted.")
+  asks <- text[startsWith(text, "Question: ")]
+  row <- facts[facts$question == sub("^Question: ", "", asks[length(asks)]), ][1, ]
+  ledger <- any(grepl("<findings>", text, fixed = TRUE))
+  if (!ledger && row$kind == "lure") return(paste("It was", row$lure))
+  if (!ledger && row$kind == "correction") return(paste("It was", row$superseded))
+  paste("It was", row$answer)
+})
+keep_arms <- hr_sweep(gr_arm("thorough", list(reader = "refine", method = "paragraph")),
+                      list(refine_state = c("draft", "ledger")))
+cb <- hr_benchmark(keep_arms, chk$reference, runs = 5, client = condenser, scorer = chk$scorer)
+gr_condensation_summary(chk, cb)
+```
+
+In the summary:
+
+- `fact_recall` is the share of runs whose answer holds the planted value;
+- `lure_rate` is the share of runs on lure items whose answer holds the lure's;
+- `correction_won` is the share of runs on the corrected fact that give the new
+  figure and not the old;
+- `late_recall` is fact recall over the facts in the last third of the document
+  as it was read.
+
+The check's `reference` and `scorer` are ordinary ones, so `hr_report()` reads
+the same benchmark with intervals.
 
 ### Preview safeguards: `unskip_k` and `reread_on` {#set-preview}
 
@@ -1560,48 +1759,8 @@ bench <- hr_benchmark(hr_sweep(looks_up, list(max_tool_steps = c(4, 8, 16))), my
 aggregate(cbind(usd, correct) ~ param.max_tool_steps, bench, mean)
 ```
 
-## Composing a run from steps
-
-`gr_step()` builds one stage of a run (ingest, segment or read) as a step, a
-function of `(input, ctx)`. `gr_step_retrieve()` ranks the chunks and keeps the
-best, as `retrieve` does, without asking for an answer. Both check a step's
-settings when they build it. Inside an `hr_arm()`, the steps use the run's
-client and trace, so a benchmark counts and limits their requests:
-
-```{r}
-steps <- list(gr_step("segment", method = "structural", max_tokens = 120,
-                      overlap_tokens = 0),
-              gr_step_retrieve(top_k = 2),
-              gr_step("read", reader = "stuff"))
-steps[[2]]
-by_hand <- hr_arm("rank-then-stuff",
-                  function(item, ctx) Reduce(function(x, step) step(x, ctx), steps, item))
-bench <- sweep(list(by_hand, needle))
-aggregate(cbind(tokens_in, correct) ~ arm, bench, mean)
-```
-
-The hand-built arm ranks with `retrieve`'s ranking and then reads the two
-chunks it kept with `stuff`, so it sent 267 prompt tokens to the `"needle"`
-recipe's 797. `?gr_step` says what passes between the steps. `hr_chain()` runs
-steps like these in order as one arm and checks their order, and
-`vignette("compose")` covers it.
-
 ```{r include = FALSE}
 hr_options(old)
 unlink(cal_dir, recursive = TRUE)
 ```
 
-## Next
-
-- `vignette("segment")`: cutting documents into chunks, and comparing
-  chunkings for nothing before you read.
-- `vignette("review")`: reading many documents, and literature reviews with
-  `extract` and `screen`.
-- `vignette("compare")`: comparing readers and settings on labelled
-  questions, and experiments over reading sets.
-- `vignette("core")`: the calls every reader makes, the trace and refusals.
-- `vignette("context")` and `vignette("effort")`: the budgets and the
-  reasoning effort the readers build on.
-- `vignette("runs")`: limits, caching and replaying a run.
-- `vignette("extending")`: registering a reader of your own.
-- `?gr_read_spec`: every reading setting, with its default and allowed range.

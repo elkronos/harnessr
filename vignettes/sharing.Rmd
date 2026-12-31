@@ -549,7 +549,8 @@ readers. A corpus summary or a label sheet, and any kind a package adds with
 `hr_register_store_kind()`, is an `objects` row whose `json` holds its rows;
 `hr_store_get()` on the `hr_store_db()` returns it as the directory does.
 Importing or reading a package's kind needs that kind registered. `runs`
-holds every snapshot, as `hr_store_runs(all = TRUE)` returns them: a trace you put again after more calls has a row for each put, and
+holds every snapshot, as `hr_store_runs(all = TRUE)` returns them: a trace you put again after
+more calls has a row for each put, and
 `steps` repeats the earlier steps under the later uid. A `SUM()` over all of
 `runs` counts that run once per put. The query above keeps the latest
 snapshot of each run, as `hr_store_runs()` does, and a month's spend needs
@@ -640,6 +641,19 @@ they run can read `heldout_side` in the database. Keep the heldout directory
 off those machines, or behind file permissions their user lacks. harnessr does not install RPostgres; its
 PostgreSQL test runs only when the environment variable
 `HARNESSR_TEST_POSTGRES` names a test database.
+
+## Next
+
+- `vignette("observe")`: reading a run back: what it did, the report and its
+  timeline, what it cost and why it failed.
+- `vignette("runs")`: limits, the cache and replaying a run from its trace.
+- `vignette("core")`: what a trace records, and the events of a run.
+- `vignette("evaluate")`: benchmarks, the report and drift.
+- `vignette("judges")`: rubrics, validation records, human scores and
+  admitting a judge.
+- `vignette("agent")`: the folder a coding-agent run writes, with its trace.
+- `?hr_store`, `?hr_store_import`, `?hr_register_store_kind`, `?hr_bench_save`
+  and `?hr_trace_html`: the full rules.
 
 ## Files harnessr writes {#files}
 
@@ -980,16 +994,3 @@ SHA-256: `9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9`
 ```{r include = FALSE}
 hr_options(old)
 ```
-
-## Next
-
-- `vignette("observe")`: reading a run back: what it did, the report and its
-  timeline, what it cost and why it failed.
-- `vignette("runs")`: limits, the cache and replaying a run from its trace.
-- `vignette("core")`: what a trace records, and the events of a run.
-- `vignette("evaluate")`: benchmarks, the report and drift.
-- `vignette("judges")`: rubrics, validation records, human scores and
-  admitting a judge.
-- `vignette("agent")`: the folder a coding-agent run writes, with its trace.
-- `?hr_store`, `?hr_store_import`, `?hr_register_store_kind`, `?hr_bench_save`
-  and `?hr_trace_html`: the full rules.

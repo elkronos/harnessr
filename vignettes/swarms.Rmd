@@ -358,7 +358,7 @@ three arms: one agent, your own parts, and the planner's.
 
 ```{r eval = FALSE}
 # Not run. swarm_tasks: your own list of ag_task()s, each with its id in `parts`.
-# client: as under "With a real model".
+# client: as under "With a real model". A function given here takes (arm, seed).
 runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container")
 arms <- list(one = ref, one_rerun = ref, swarm = swarm,
              planned = ag_swarm_arm(ref, ag_swarm_planner(max_agents = 4)))
@@ -366,6 +366,13 @@ ex <- hr_experiment(arms, swarm_tasks, runner, "runs/swarm", seeds = 1:5,
                     max_usd = 60, run_usd = 3, reruns = "one_rerun")
 hr_experiment_report(ex, "one", rerun = "one_rerun")
 ```
+
+A client function for `ag_experiment_runner()` takes `(arm, seed)`. That differs from
+`ag_swarm()`, whose client function takes the task.
+
+The print shows only the share of tasks each arm solved. When every run scores 0, look
+at `table(as.data.frame(ex)$status)` first: runs that ended `"error"` say something about
+the setup, such as a missing image, and nothing about the arms.
 
 Three rules keep the comparison fair:
 

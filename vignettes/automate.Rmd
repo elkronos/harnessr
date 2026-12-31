@@ -58,7 +58,7 @@ that a person was there.
 | Stop screening a ranked list | you read `gr_stop_test()` and stop | `gr_screen(stop_rule = "act")` | a rule: the same test |
 | Choose between outlines | you call `gr_outline_pick()` | `gr_outline(choice = "most_distinct")` | a rule: the outline that groups the claims most differently |
 | Check a revised synthesis | a word-counting check, then you | `gr_synthesise(revision_check = "judge")` | a model |
-| Sign a change that passed its gate | you call `hr_signoff(by = )` | `hr_signoff(rule = )` | a rule you registered before the runs |
+| Sign a change that passed its gate ("The gate" in `vignette("experiments")`) | you call `hr_signoff(by = )` | `hr_signoff(rule = )` | a rule you registered before the runs |
 | Put a passed change in your working tree | you apply `patch.diff` | `safety.apply_patch = TRUE` in `hr_config("laptop")`; `"automated"` and `"scale"` refuse it | the tests |
 | Accept a note for later runs | you call `ag_notes_accept()` | `ag_notes(accept = "tests_passed")` | a rule: the run the note came from passed its tests, which does not show that the note is true |
 | Divide a task among agents | you write the list of tasks | `ag_swarm(planner = ag_swarm_planner())` | a model, up to the number of agents you set |
@@ -144,7 +144,9 @@ rule
 The rule must be registered with the proposal, before any run, so nobody can fit
 it to the result. It signs only when the gate checked everything it lists. If one
 condition fails it says which, and you can still read the gate and sign.
-`vignette("experiments")` shows the whole path.
+"Sign-off" in `vignette("experiments")` shows one such signature from the rule to the
+signed gate. It works for a change to a setting of `hr_config()` that a profile may
+hold. A new prompt or chain always needs your own signature.
 
 ## What always needs a person {#always-a-person}
 

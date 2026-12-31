@@ -1,8 +1,8 @@
 ---
-title: "Comparing methods and settings"
+title: "Comparing document methods and settings"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Comparing methods and settings}
+  %\VignetteIndexEntry{Comparing document methods and settings}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -34,9 +34,11 @@ comparisons: readers, segmenters and chunk sizes, one setting swept over its
 values, screening settings, and a judge against people's labels. Each runs
 offline on a stand-in model and ends in a report, with what that report shows
 and what it leaves open. The `top_k` comparison then runs again as an
-experiment over a versioned reading set, which a long paid run can resume. The
-last section repeats the steps on your own documents. The same steps apply to
-any arm, a chain of your own included (`vignette("compose")`).
+experiment over a versioned reading set, which a long paid run can resume.
+
+If you want to compare two settings on your own documents now, go to "On your own
+documents" near the end: it starts with a short version for one person. The same
+steps apply to any arm, a chain of your own included (`vignette("compose")`).
 
 ## Setting up
 
@@ -149,18 +151,20 @@ rs <- as.data.frame(gr_settings("read"))
 rs[rs$name %in% c("top_k", "lexical_blend", "max_tool_steps"), c("name", "default", "status", "source")]
 ```
 
-Most defaults are `untested`: someone picked them without measuring them,
-which makes them worth comparing. These defaults are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See "Where defaults come from" in `vignette("settings")`. You can give any setting in these schemas to
-`gr_arm()` in `settings`, which takes what `answer_document()` takes in `...`.
+Most defaults are `untested`: someone picked them without measuring them, which makes them
+worth comparing. These defaults are provisional; see "Where defaults come from" in
+`vignette("settings")`. You can give any setting in these schemas to `gr_arm()` in
+`settings`, which takes what `answer_document()` takes in `...`.
 
 ## The rules every comparison here follows
+
+<a id="reading-a-comparison-honestly"></a>
 
 - **Tune on dev, report on test.** Choose settings by their dev results,
   and never report those results. A setting chosen on the test split and then
   reported on it is fitted to those questions, so part of its advantage is
-  luck. `hr_report()` leaves dev rows out.
+  luck. `hr_report()` leaves dev rows out. If you tried six arms on dev, say so: the best
+  of six is not one planned comparison.
 - **At least five runs, and ten when the report asks.** A model asked the
   same question twice can answer differently. With fewer than five runs,
   `hr_benchmark()` warns and `hr_report()` gives no intervals. If run-to-run
@@ -168,11 +172,19 @@ announced in NEWS. See "Where defaults come from" in `vignette("settings")`. You
 - **One governor for the whole benchmark** ("The governor of a benchmark or a
   batch" in `vignette("runs")`). The default limits fit one read (400
   calls). Size `hr_governor()` for arms x items x runs x calls per run, and
-  afterwards check how much of it the benchmark used.
-- **Read intervals.** An arm ahead by 5 points with an interval from -3 to 13
-  has not been shown to be better.
+  afterwards compare it with the calls the trace records. `hr_benchmark()` counts a
+  run stopped by a limit as wrong.
+- **Read the interval of the difference, not the two accuracies.** An arm ahead by
+  5 points with an interval from -3 to 13 has not been shown to be better. With more
+  than two arms, read `simultaneous` unless you named one pair before the run.
 - **Know the smallest difference the design can detect.** `hr_mdd()` gives
-  it before you run anything.
+  it before you run anything, and `hr_n_needed()` the number of questions a smaller
+  one needs.
+- **Treat the free measures as clues.** Pk, WindowDiff and recall at k suggest
+  why an arm may do well. Only the benchmark shows whether it does.
+- **Trust a judge's scores only as far as its validation.** Validate the judge
+  against blind labels, say when it graded its own model, and correct
+  judge-scored accuracy with `hr_judge_ppi()`.
 
 The test split here is 32 questions in 8 reports. If the two arms disagree on
 about 15% of questions and questions in one report are correlated at 0.1:
@@ -447,7 +459,9 @@ an accepted answer. `gr_reading_set_write()` saves the set as
 `<name>-<version>.json`, and `gr_reading_set_read()` refuses a file whose
 content no longer matches its version (class `gr_reading_set_changed`).
 
-`gr_reading_tasks()` turns the set into tasks. `gr_experiment_runner()` runs
+`gr_reading_tasks()` turns the set into tasks. The runner decides what one run is; for
+an arm that does not read documents, use "A runner for any arm" in
+`vignette("experiments")`. Here `gr_experiment_runner()` runs
 one arm on one task under its own caps (0.5 US dollars and 50 calls by
 default), scores the answer with `gr_scorer_answer()`, and records in
 `evidence_verified` the share of the quotations the answer cites that are
@@ -738,38 +752,51 @@ prefix for the built-in providers), and `hr_benchmark()` warns once, with
 class `hr_judge_same_family`, when the judge shares its family with a model it
 judges. The stand-in models here have no family, so nothing warns.
 
-## Limits every comparison shares {#reading-a-comparison-honestly}
-
-The reports above share these limits.
-
-- **Read the interval of the difference, not the two accuracies.** A contrast
-  whose interval covers 0 has not shown a difference. With more than two arms,
-  read `simultaneous` unless one pair was named before the run.
-- **Compare the result with the minimum detectable difference.** At 32
-  questions in 8 reports, this design would usually miss a real gain of 5
-  points. `hr_n_needed()` gives the number of questions that would show it.
-- **Report only test results.** The grids and sweeps above were read on dev.
-  One setting was chosen there, and only that setting and one comparator ran
-  on test: `paragraph_40` against `paragraph_80`, and `top_k = 2` against
-  `top_k = 4`. If you report the best of six dev arms as if it were one
-  planned comparison, you overstate it.
-- **Five runs is the minimum.** If the report's notes say run-to-run variance
-  is more than 10% of the total, use 10. At 5 runs the notes for the reader,
-  segmenter, `top_k` and judge benchmarks on test all said so (100%, 18%, 99%
-  and 100%), so those benchmarks run 10 times.
-- **Size the governor for the whole benchmark** and compare its limit with the
-  calls the trace records. `hr_benchmark()` counts a run stopped by a limit as
-  wrong.
-- **Treat the free measures as clues.** Pk, WindowDiff and recall at k suggest
-  why an arm may do well. Only the benchmark shows whether it does.
-- **Trust a judge's scores only as far as its validation.** Validate the judge
-  against blind labels, say when it graded its own model, and correct
-  judge-scored accuracy with `hr_judge_ppi()`.
-
 ## On your own documents
 
-The code below runs the same steps on real documents with a real model. Nothing in this
-section runs when the guide is built. Results go to a directory you name. This
+### One person, two settings {#one-person}
+
+You need a table with a document, a question and the answer you found in it, one row
+each. Here it is typed in, for four of the reports above; for your own, read it from a
+CSV file and give the paths of your documents. All rows are for the test, since there
+is nothing to tune: you compare two arms that you named beforehand.
+
+```{r}
+mine <- data.frame(
+  document = file.path(set_root, rep(c("Elstow.txt", "Fenwick.txt", "Garston.txt",
+                                       "Hollins.txt"), each = 2)),
+  question = rep(c("What was revenue in fiscal 2024?", "How many staff were there at year end?"), 4),
+  answer   = c("61.3 million", "356", "33.7 million", "221", "48.5 million", "389",
+               "27.1 million", "167"))
+
+my_ref <- gr_qa_reference(questions = mine$question, documents = mine$document,
+                          answers = mine$answer, split = "test")
+
+two <- list(gr_arm("fast", settings = list(reader = "retrieve", top_k = 1, method = "sentence",
+                                           max_tokens = 40), name = "one_chunk"),
+            gr_arm("fast", settings = list(reader = "retrieve", top_k = 3, method = "sentence",
+                                           max_tokens = 40), name = "three_chunks"))
+
+client <- reader        # the stand-in of this guide; for a real model, hr_client()
+calls <- length(two) * nrow(mine) * 5     # arms x questions x runs, one call each
+mine_bench <- hr_benchmark(two, my_ref, runs = 5, client = client, scorer = gr_scorer_answer(),
+                           governor = hr_governor(max_calls = calls, max_cost_usd = 2))
+mine_report <- hr_report(mine_bench, B = 200)
+mine_report$accuracy[, c("arm", "estimate", "lower", "upper")]
+mine_report$contrasts[, c("arm1", "arm2", "estimate", "lower", "upper")]
+```
+
+Read the last line first: does the interval of the difference leave out 0? Questions
+about one document count as one cluster, so the number of documents sets the width of
+the intervals more than the number of questions does. Four documents give wide ones.
+Add documents, and ask `hr_n_needed()` how many you need. To exchange a part, change one
+of the two `gr_arm()` calls; to test something that is not a reader, use `hr_arm()`.
+
+### Two reviewers, tuning and a kept result {#two-reviewers}
+
+The code below adds what a result for others needs: labels by two people, a dev split
+to tune on, and files that keep the run. Nothing in this part runs when the guide is
+built. Results go to a directory you name. This
 example uses the per-user data directory, never the package's own folder:
 
 ```{r eval = FALSE}
@@ -830,6 +857,8 @@ writeLines(as_json(rpt), file.path(out, "test-report.json"))
 arms, test questions, runs and calls per run (`gr_readers()` lists each
 reader's calls), with room to spare.
 
+### A judge on your own answers
+
 To validate a grade judge on your own answers, write the judge sheet from the
 rubric file the judge uses, so people grade by the text the judge reads, and
 keep their labels as scores that carry the rubric's hash. Give
@@ -849,13 +878,6 @@ attr(judge_scores, "rubric_sha256") == rubric$rubric_sha256
 
 "Human scores" in `vignette("judges")` runs the same steps offline.
 
-```{r include = FALSE}
-hr_options(old)
-options(op)
-unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path), set_root,
-         exp_dir), recursive = TRUE)
-```
-
 ## Next
 
 - `vignette("evaluate")`: references, scorers, intervals, non-inferiority
@@ -867,3 +889,11 @@ unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path), s
 - `vignette("runs")`: the governor every benchmark here is held to.
 - `?gr_seg_pk`, `?gr_seg_recall` and `?hr_scorer_judge`: the measures and the
   self-judging rule in full.
+
+```{r include = FALSE}
+hr_options(old)
+options(op)
+unlink(c(rec_dir, sheet_path, sub("[.]csv$", "_instructions.txt", sheet_path), set_root,
+         exp_dir), recursive = TRUE)
+```
+

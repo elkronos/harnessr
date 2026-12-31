@@ -68,6 +68,12 @@ functions of each layer, each opening a panel built from its help page.
 section each links to; add a row when a function becomes one a newcomer
 should meet. `tests/testthat/test-map.R` checks every row.
 
+The first part of that page, "What you can build", reads `build.csv` (each goal, its
+steps, the kind of part a step can exchange, and the guides) and `build.R` (the code of
+each goal and a run of it with a stand-in). Edit them when you add a goal or rename a
+function. A new segmenter, reader or context strategy appears by itself: the page puts
+each one into the code and offers those that run.
+
 `Rscript dev/ci/pr-checks.R <mode> origin/main HEAD` runs a pull request
 check locally; the modes are `tests`, `deps`, `lint`, `namespace`,
 `commits` and `dashes`.
