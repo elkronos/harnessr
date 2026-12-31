@@ -452,7 +452,10 @@ test_that("a run on the newest R is made in the odd folder", {
   libs <- list(newest = paste(.libPaths(), collapse = .Platform$path.sep))
   dir <- withr::local_tempdir()
   f <- file.path(dir, "test-x.R")
-  writeLines("test_that('x', { expect_false(grepl('&c', tempdir(), fixed = TRUE)) })", f)
+  # This session may be in such a folder itself, so one more of them is what counts.
+  odd <- function(x) length(strsplit(x, "&c", fixed = TRUE)[[1L]])
+  writeLines(sprintf("test_that('x', { expect_length(strsplit(tempdir(), '&c', fixed = TRUE)[[1L]], %dL) })",
+                     odd(tempdir())), f)
   withr::with_dir(root, {
     expect_false(bp$run_one(f, "plain")$bad)
     expect_true(bp$run_one(f, "newest", libs = libs)$bad)

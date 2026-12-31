@@ -524,7 +524,7 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
     if (condition == "newest") env <- c(env, awkward_env(path))
   }
   to <- tempfile("log-")
-  bad <- !identical(suppressWarnings(system2(rscript, f, stdout = to, stderr = to, env = env)), 0L)
+  bad <- !identical(suppressWarnings(system2(rscript, shQuote(f), stdout = to, stderr = to, env = env)), 0L)
   log <- if (file.exists(to)) iconv(readLines(to, warn = FALSE), "UTF-8", "UTF-8", sub = "?")
   refused <- if (file.exists(names_log)) unique(readLines(names_log))
   list(bad = bad, out = c(sprintf("%s %-8s %s", if (bad) "FAIL" else "ok  ", condition, path),
