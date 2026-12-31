@@ -387,21 +387,35 @@ has_json_integer <- function(x) {
 }
 
 #' `x` written by `write`, a function that gives JSON, with each number of
-#' parse_json_exact()'s own class as its digits.
+#' parse_json_exact()'s own class as its digits. A vector or a matrix of that
+#' class is written as one of ordinary numbers is, missing values included.
 #' @noRd
 with_json_integers <- function(x, write, ...) {
   text <- unlist(x)
   mark <- json_free_mark(c(as.character(text), names(text)))
-  tag <- function(v) {
-    if (inherits(v, "hr_json_integer")) return(jsonlite::unbox(paste0(mark, unclass(v))))
+  tag <- function(v, column = FALSE) {
+    if (inherits(v, "hr_json_integer")) {
+      gone <- is.na(v)
+      oldClass(v) <- setdiff(oldClass(v), "hr_json_integer")
+      v[] <- paste0(mark, v)
+      # A missing cell of a column is left to jsonlite, which may leave it out.
+      if (column && is.null(dim(v))) v[gone] <- NA
+      return(if (length(v) == 1L && !column && !is.object(v) && is.null(dim(v))) jsonlite::unbox(v) else v)
+    }
     if (!is.list(v)) return(v)
     at <- attributes(v)
-    v <- lapply(unclass(v), tag)
+    v <- lapply(unclass(v), tag, column = is.data.frame(v))
     attributes(v) <- at
     v
   }
   out <- write(tag(x), ...)
-  text <- mark_utf8(gsub(paste0("\"", mark, "(-?[0-9]+)\""), "\\1", as.character(out), useBytes = TRUE))
+  text <- gsub(paste0("\"", mark, "(-?[0-9]+)\""), "\\1", as.character(out), useBytes = TRUE)
+  gone <- paste0("\"", mark, "NA\"")
+  if (any(grepl(gone, text, fixed = TRUE, useBytes = TRUE))) {
+    # As `write` writes a number that is missing.
+    text <- gsub(gone, as.character(write(jsonlite::unbox(NA_real_), ...)), text, fixed = TRUE, useBytes = TRUE)
+  }
+  text <- mark_utf8(text)
   attributes(text) <- attributes(out)
   text
 }

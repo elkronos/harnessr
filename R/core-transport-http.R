@@ -294,9 +294,11 @@ json_table <- function(v) {
 json_entries <- function(v) {
   if (!json_table(v)) {
     dim(v) <- NULL
-    return(as.list(unname(v)))
+    out <- as.list(unname(v))
+    return(if (inherits(v, "hr_json_integer")) lapply(out, structure, class = "hr_json_integer") else out)
   }
-  if (!is.data.frame(v)) v <- unclass(v)
+  # Without the class of a contingency table, or I().
+  if (!is.data.frame(v)) oldClass(v) <- if (inherits(v, "hr_json_integer")) "hr_json_integer"
   lapply(seq_len(nrow(v)), function(i) {
     row <- json_row(v, i)
     oldClass(row) <- c("scalar", oldClass(row))
@@ -306,12 +308,16 @@ json_entries <- function(v) {
 
 #' Row `i` of a data frame, a matrix or an array, or of a column, in the shape
 #' it had. Not `[` on the data frame, which takes one cell of a column that is
-#' an array of more than two dimensions.
+#' an array of more than two dimensions. `[` drops the class of digits sent as a
+#' number, so it is put back.
 #' @noRd
 json_row <- function(v, i) {
-  if (length(dim(v)) < 2L) return(v[i])
   if (!is.data.frame(v)) {
-    return(do.call(`[`, c(list(v, i), rep(list(quote(expr = )), length(dim(v)) - 1L), list(drop = FALSE))))
+    row <- if (length(dim(v)) < 2L) v[i] else {
+      do.call(`[`, c(list(v, i), rep(list(quote(expr = )), length(dim(v)) - 1L), list(drop = FALSE)))
+    }
+    if (inherits(v, "hr_json_integer")) oldClass(row) <- oldClass(v)
+    return(row)
   }
   # jsonlite sends row names that are not just numbers, as a field of each row.
   rows <- attr(v, "row.names")
@@ -321,42 +327,24 @@ json_row <- function(v, i) {
 }
 
 #' Extra body fields with every 64-bit integer as a number that is sent digit
-#' for digit: an ordinary number, or, where a double would round it, digits of
-#' parse_json_exact()'s own class. Not the text plain_values() gives, which the
-#' provider would get as a string. Done before any field is taken apart: with
-#' 'bit64' not loaded, as.list() and `[` leave the raw bits.
+#' for digit: ordinary numbers, or, where one has more than 15 digits, which a
+#' double may round and jsonlite may write with an exponent, digits of
+#' parse_json_exact()'s own class. The vector keeps its shape, so jsonlite still
+#' sees a column, a missing cell or a matrix. Not the text plain_values() gives,
+#' which the provider would get as a string. Done before any field is taken
+#' apart: with 'bit64' not loaded, as.list() and `[` leave the raw bits.
 #' @noRd
 body_values <- function(v, depth = 0L) {
   if (inherits(v, "integer64")) {
-    asis <- inherits(v, "AsIs")
     out <- plain_int64(v)
-    if (is.character(out)) {
-      num <- int64_numbers(v)
-      long <- !is.na(out) & sprintf("%.0f", num) != out
-      if (!any(long)) return(if (asis) I(num) else num)
-      out <- body_digits(out)
-      if (length(out) == 1L && !asis && length(dim(v)) < 2L) return(out[[1L]])
-    }
-    return(if (asis) I(out) else out)
+    oldClass(out) <- c(if (inherits(v, "AsIs")) "AsIs", if (is.character(out)) "hr_json_integer")
+    return(out)
   }
   if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
   for (i in which(vapply(unclass(v), function(e) is.list(e) || inherits(e, "integer64"), NA))) {
     v[[i]] <- body_values(v[[i]], depth + 1L)
   }
   v
-}
-
-#' Digits given as text, as a list of numbers sent as they stand; those of a
-#' matrix as a list for each row.
-#' @noRd
-body_digits <- function(txt) {
-  if (length(dim(txt)) > 1L) {
-    at <- slice.index(txt, 1L)
-    return(lapply(seq_len(nrow(txt)), function(i) body_digits(array(txt[at == i], dim(txt)[-1L]))))
-  }
-  lapply(as.vector(txt), function(d) {
-    if (!is.na(d) && sprintf("%.0f", as.numeric(d)) != d) structure(d, class = "hr_json_integer") else as.numeric(d)
-  })
 }
 
 #' @noRd

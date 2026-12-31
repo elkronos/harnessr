@@ -613,6 +613,10 @@
   a recipe with `embedder = "lexical"` is not refused for them.
 * An array in `extra_body` or in a call's extra fields, such as `tools`, is
   added to the array the request already has. It was dropped without a message.
+  This holds however the array is written: a vector of two or more values or in
+  `I()`, or a matrix or data frame, whose rows are added. One bare value replaces.
+* A matrix of `integer64` in those fields is sent row by row, not as one flat
+  array, and long `integer64` values keep every digit in Messages requests too.
 * A tool whose schema has `properties = list()`, or another empty schema, is
   sent with an empty object in place of an empty array.
 * Under `hr_effort_escalate()`, a parallel batch is raised, counted and logged

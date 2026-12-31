@@ -1046,6 +1046,13 @@ test_that("a nested table given to a call is sent row by row after the client's 
                       "{\"id\":\"b\",\"opt\":{\"x\":2,\"y\":4}}]"))
 })
 
+# A table with a column of 64-bit integers.
+int64_table <- function(x) {
+  out <- data.frame(k = letters[seq_along(x)])
+  out$n <- as_int64(x)
+  out
+}
+
 test_that("a long 64-bit integer in extra body fields is sent as its digits by chat and Responses", {
   sent <- NULL
   # The text httr puts on the wire, from its own encoder.
@@ -1057,12 +1064,19 @@ test_that("a long 64-bit integer in extra body fields is sent as its digits by c
   long <- "9007199254740993"
   rows <- as_int64(c(long, "2", "3", "4"))
   dim(rows) <- c(2L, 2L)
-  held <- data.frame(k = c("a", "b"))
-  held$n <- as_int64(c(long, "5"))
+  held <- int64_table(c(long, "5"))
   shapes <- list(list(as_int64(long), "9007199254740993"),
                  list(as_int64(c(long, "5")), "[9007199254740993,5]"),
                  list(rows, "[[9007199254740993,3],[2,4]]"),
                  list(held, "[{\"k\":\"a\",\"n\":9007199254740993},{\"k\":\"b\",\"n\":5}]"),
+                 # A missing cell of a column is left out, as in a table of ordinary numbers.
+                 list(int64_table(c(long, NA)), "[{\"k\":\"a\",\"n\":9007199254740993},{\"k\":\"b\"}]"),
+                 list(int64_table(c("7", NA)), "[{\"k\":\"a\",\"n\":7},{\"k\":\"b\"}]"),
+                 # Digits, not an exponent, also where a double holds the number.
+                 list(as_int64("1152921504606846976"), "1152921504606846976"),
+                 list(as_int64(c("-1000000000000000000", long)), "[-1000000000000000000,9007199254740993]"),
+                 list(int64_table(c("123456789012345680", "3")),
+                      "[{\"k\":\"a\",\"n\":123456789012345680},{\"k\":\"b\",\"n\":3}]"),
                  list(list(z = as_int64(long), e = NULL), "{\"z\":9007199254740993,\"e\":{}}"))
   for (api in c("chat", "responses")) {
     client <- function(...) hr_client("gpt-4o", api_key = "k", api = api, max_retries = 0, extra_body = list(...))
@@ -1082,5 +1096,47 @@ test_that("a long 64-bit integer in extra body fields is sent as its digits by c
     # Added to the client's own array.
     hr_call(client(at = list("c")), "q", at = shapes[[2]][[1]])
     expect_match(sent, "\"at\":[\"c\",9007199254740993,5]", fixed = TRUE)
+  }
+})
+
+test_that("a table's 64-bit integers are sent as numbers when its rows are added to an array", {
+  sent <- NULL
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    stop("no network in tests")
+  }, .package = "httr")
+  field <- function(api, client, call) {
+    model <- if (api == "messages") "claude-opus-4-1" else "gpt-4o"
+    cl <- hr_client(model, api_key = "k", api = api, max_retries = 0, extra_body = list(at = client))
+    sent <<- NULL
+    suppressWarnings(hr_call(cl, "q", at = call, max_output = 100))
+    sub("^\"at\":", "", regmatches(sent, regexpr("\"at\":.*(?=\\}$)", sent, perl = TRUE)))
+  }
+  long <- "9007199254740993"
+  nested <- function(x) {
+    out <- data.frame(id = letters[seq_along(x)])
+    out$opt <- int64_table(x)
+    out
+  }
+  # A column that is a matrix.
+  grid <- data.frame(k = "a")
+  grid$n <- structure(as_int64(c(long, "3")), dim = c(1L, 2L))
+  one <- "{\"k\":\"a\",\"n\":9007199254740993}"
+  for (api in c("chat", "responses", "messages")) {
+    gone <- if (api == "messages") "{\"k\":\"b\",\"n\":null}" else "{\"k\":\"b\"}"
+    tables <- list(list(int64_table(long), one),
+                   list(int64_table(c(long, NA)), paste0(one, ",", gone)),
+                   list(int64_table("1152921504606846976"), "{\"k\":\"a\",\"n\":1152921504606846976}"),
+                   list(grid, "{\"k\":\"a\",\"n\":[9007199254740993,3]}"),
+                   list(nested(long), paste0("{\"id\":\"a\",\"opt\":", one, "}")),
+                   list(nested(c(long, NA)),
+                        paste0("{\"id\":\"a\",\"opt\":", one, "},{\"id\":\"b\",\"opt\":", gone, "}")))
+    for (t in tables) {
+      expect_identical(field(api, NULL, t[[1]]), paste0("[", t[[2]], "]"))
+      expect_identical(field(api, list("c"), t[[1]]), paste0("[\"c\",", t[[2]], "]"))
+      expect_identical(field(api, t[[1]], list("c")), paste0("[", t[[2]], ",\"c\"]"))
+      expect_identical(field(api, t[[1]], t[[1]]), paste0("[", t[[2]], ",", t[[2]], "]"))
+    }
   }
 })
