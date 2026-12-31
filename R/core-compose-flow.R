@@ -184,7 +184,11 @@ node_line <- function(name, node) {
 #' the flow on the same item again, after an error, an interrupt or a crash, and
 #' it goes on from there. A saved step runs again when its code, its settings,
 #' what it was given, what it got from `ctx$once()`, or the address, model or
-#' `extra_body` of the client changed. A change to anything else you put in `ctx` is not noticed. A step that
+#' `extra_body` of the client changed. In a benchmark, a step whose code names
+#' `ctx$params`, `ctx$arm` or `ctx$item_id` has a saved result for each value of
+#' it, also when a function of yours that it calls names it. One read by a function
+#' of another package is not noticed, and neither is a change to anything else you
+#' put in `ctx`. A step that
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'

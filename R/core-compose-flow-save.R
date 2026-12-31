@@ -191,19 +191,32 @@ flow_saved <- function(save_dir, name, item, base) {
   told <- base[c("arm", "params", "item_id")]
   told <- if (length(unlist(told))) hr_hash(unname(told)) else ""
   ledgers <- flow_ledgers(dir, arm)
+  alone <- nzchar(arm) && length(ledgers) == length(flow_ledgers(dir, any = TRUE))
+  reads <- list()
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
   who <- if (is.list(who)) {
     c(list(who[["api"]], who[["base_url"]], who[["model"]]), client_extra_hash(who))
   }
   stem <- function(n, node, given) {
-    key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
-                          given$answer), given$gets))
+    parts <- c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
+                    given$answer), given$gets)
+    key <- hr_hash(parts)
+    known <- c(key, hash_earlier(key))
+    # Of what a benchmark tells every step, a step's key has what its code names.
+    if (nzchar(told) && is.null(reads[[n]])) reads[[n]] <<- flow_reads_told(node$fn)
+    if (length(reads[[n]])) {
+      key <- hr_hash(c(parts, list(told = base[reads[[n]]])))
+      # An earlier version left that out, so what it saved is used only when no
+      # other arm ever ran a step in the folder.
+      known <- c(key, hash_earlier(key), if (alone && !"item_id" %in% reads[[n]]) known)
+    }
     # Short, since Windows allows a whole path 260 characters.
     stem_of <- function(h) paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(h, 1L, 24L))
-    stem_of(hash_known(key, function(h) {
+    saved <- vapply(known, function(h) {
       any(file.exists(file.path(dir, paste0(c("", "ask-"), stem_of(h), ".rds"))))
-    }))
+    }, NA)
+    stem_of(c(known[saved], key)[1])
   }
   list(
     dir = dir,
@@ -271,10 +284,43 @@ flow_secret_marks <- function() {
   vapply(unname(outbound_secret_values()), function(v) hr_hash(list("flow-secret", v)), "")
 }
 
-#' The ledgers of a run's steps, one file for each time a step ran for `arm`.
+#' The ledgers of a run's steps, one file for each time a step ran for `arm`, or
+#' for `any` arm.
 #' @noRd
-flow_ledgers <- function(dir, arm = "") {
-  list_files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
+flow_ledgers <- function(dir, arm = "", any = FALSE) {
+  of <- if (any) "([0-9a-f]{8}-)?" else if (nzchar(arm)) paste0(arm, "-")
+  list_files(dir, paste0("^spending-", of, "[0-9]{6,}[.]txt$"), full.names = TRUE)
+}
+
+#' Which of `params`, `arm` and `item_id`, the parts of `ctx` a benchmark fills,
+#' a step's code names: after `$`, as a string, or as a variable where the code
+#' may look names up in `ctx` itself, as with() does. The person's own functions
+#' that the code uses are looked through too, those in a list included. A
+#' function of a package is not.
+#' @noRd
+flow_reads_told <- function(fn) {
+  told <- c("arm", "item_id", "params")
+  seen <- list()
+  found <- character(0)
+  # The names after `$` and the strings in code.
+  fields <- function(e) {
+    if (is.character(e)) return(e)
+    if (!is.call(e) && !is.pairlist(e) && !is.expression(e)) return(NULL)
+    c(if (is.call(e) && length(e) == 3L && identical(e[[1]], as.name("$")) && is.name(e[[3]])) as.character(e[[3]]),
+      unlist(lapply(as.list(e), fields), use.names = FALSE))
+  }
+  look <- function(x) {
+    if (is.list(x)) return(for (one in unclass(x)) look(one))
+    if (!is.function(x) || is.primitive(x) || any(vapply(seen, identical, NA, x))) return(NULL)
+    seen[[length(seen) + 1L]] <<- x
+    code <- list(formals(x), body(x))
+    used <- unique(unlist(lapply(code, fp_names), use.names = FALSE))
+    said <- c(unlist(lapply(code, fields), use.names = FALSE), if (fp_looks_past(used)) used)
+    found <<- union(found, intersect(told, said))
+    for (v in used[nzchar(used)]) for (mode in c("any", "function")) look(fp_lookup(v, environment(x), mode)$value)
+  }
+  look(fn)
+  sort(found, method = "radix")
 }
 
 #' Add a line to a step's ledger. The line is ended before it is written, so

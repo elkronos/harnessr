@@ -335,3 +335,58 @@ test_that("a saved flow in a saved flow gives each setting its own value", {
     expect_null(log$ran)
   }
 })
+
+test_that("a saved step that reads what a benchmark tells it, without ctx$once(), is that of the arm and the item", {
+  log <- once_log()
+  s <- once_step(log, "s", function(input, ctx, k) input, k = "one")
+  grid <- data.frame(s.k = c("one", "two"))
+  items <- list(q1 = "a", q2 = "a")
+  through <- function(ctx) ctx[["params"]][["s.k"]]
+  held <- list(get = function(ctx) with(ctx, params$s.k))
+  made <- list(params = function(ctx) ctx$params$s.k, helper = function(ctx) through(ctx),
+               list = function(ctx) held$get(ctx), arm = function(ctx) ctx$arm, item = function(ctx) ctx$item_id)
+  for (what in names(made)) {
+    from <- made[[what]]
+    m <- once_step(log, "m", function(input, ctx, k) paste("from", from(ctx)))
+    fl <- hr_flow(s, m, name = "told", save_dir = withr::local_tempdir())
+    log$ran <- NULL
+    got <- bench_said(fl, grid, items)
+    for (one in got) {
+      right <- switch(what, arm = one[1], item = one[2], if (grepl("two", one[1])) "two" else "one")
+      expect_identical(one[3], paste("from", right))
+    }
+    expect_identical(sum(log$ran == "m"), 2L)
+    log$ran <- NULL
+    expect_identical(bench_said(fl, grid, items), got)
+    expect_null(log$ran)
+  }
+  # A step that reads none of it is shared between the arms, as before.
+  m <- once_step(log, "m", function(input, ctx, k) toupper(input))
+  bench_said(hr_flow(s, m, name = "told", save_dir = withr::local_tempdir()), grid)
+  expect_identical(sum(log$ran == "m"), 1L)
+})
+
+test_that("what an earlier version saved of such a step is used for the only arm that ran in the folder", {
+  log <- once_log()
+  s <- once_step(log, "s", function(input, ctx, k) input, k = "one")
+  m <- once_step(log, "m", function(input, ctx, k) paste("from", ctx$params$s.k))
+  fl <- hr_flow(s, m, name = "told", save_dir = withr::local_tempdir())
+  bench <- function(k) bench_said(fl, data.frame(s.k = k))[[1]][3]
+  local({
+    testthat::local_mocked_bindings(flow_reads_told = function(fn) character(0), .package = "harnessr")
+    bench("one")
+  })
+  log$ran <- NULL
+  expect_identical(bench("one"), "from one")
+  expect_null(log$ran)
+  expect_identical(bench("two"), "from two")
+  expect_identical(bench("one"), "from one")
+})
+
+test_that("code of any form can be looked through for what it reads", {
+  reads <- harnessr:::flow_reads_told
+  expect_identical(reads(function(x, ctx) x[1, ][ctx[["item_id"]]]), "item_id")
+  expect_identical(reads(function(x, ctx, id = ctx$arm) switch(x, a = , b = id)), "arm")
+  expect_identical(reads(function(params, ctx) params + 1), character(0))
+  expect_identical(reads(sum), character(0))
+})

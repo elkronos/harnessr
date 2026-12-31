@@ -912,6 +912,9 @@
   external pointer, since another one of that class would have got its answer.
   A step whose key has the value of a credential in it is not saved, with a
   warning of class `hr_flow_unsaved`.
+* In a benchmark, a step of `hr_flow(save_dir = )` whose code names `ctx$params`,
+  `ctx$arm` or `ctx$item_id` has a saved result for each arm or item. It got what
+  the first arm had saved.
 
 ## Reading, checking and writing
 
