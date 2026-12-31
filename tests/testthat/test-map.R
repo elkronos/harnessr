@@ -267,6 +267,7 @@ test_that("the site builder can look for the files of every guide from another f
 })
 
 test_that("closing a panel of the map leaves the reader in place", {
+  skip_if_not_installed("xml2")
   page <- map_page()
   script <- paste(xml2::xml_text(xml2::xml_find_all(page, "//script")), collapse = "\n")
   # A panel shuts by an address that names nothing, since a browser scrolls to

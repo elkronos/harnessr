@@ -180,7 +180,7 @@ print.hr_graph <- function(x, ...) {
     file <- tempfile("graph-", fileext = ".html")
     write_utf8_lines(graph_page(x), file)
     view <- getOption("viewer")
-    if (is.function(view)) view(file) else utils::browseURL(file)
+    if (is.function(view)) view(file) else open_in_browser(file)
     return(invisible(x))
   }
   cat(graph_text(x), sep = "\n")

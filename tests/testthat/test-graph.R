@@ -192,6 +192,7 @@ test_that("a graph is written as one file that asks for nothing outside it", {
 
 test_that("a page of R Markdown shows the graph, once with what it needs", {
   skip_if_not_installed("rmarkdown")
+  skip_if_not_installed("xml2")
   skip_if_not(rmarkdown::pandoc_available())
   dir <- withr::local_tempdir()
   rmd <- file.path(dir, "p.Rmd")
