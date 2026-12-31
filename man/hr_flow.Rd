@@ -171,7 +171,9 @@ none ran, the run is an error of class \code{hr_flow_no_result}.
 
 Each pass of a step is noted in \code{ctx$trace} under the label \code{flow_step}, with
 the step's name, which pass it was and whether it ran, was skipped or was
-already saved.
+already saved. To keep what each step was given and returned as well, put an
+\code{\link[=hr_flow_log]{hr_flow_log()}} in the context as \code{flow_log}. \code{\link[=hr_graph]{hr_graph()}} draws the flow and
+replays such a run.
 }
 
 \section{Deriving a flow}{
@@ -254,9 +256,11 @@ Other harness:
 \code{\link{hr_experiment_read}()},
 \code{\link{hr_experiment_report}()},
 \code{\link{hr_findings}()},
+\code{\link{hr_flow_log}()},
 \code{\link{hr_flow_patterns}},
 \code{\link{hr_flow_waiting}()},
 \code{\link{hr_gate}()},
+\code{\link{hr_graph.ag_team}()},
 \code{\link{hr_instructions}()},
 \code{\link{hr_mdd}()},
 \code{\link{hr_module_card}()},

@@ -235,7 +235,9 @@ flow_lines <- function(flow, name) {
 #'
 #' Each pass of a step is noted in `ctx$trace` under the label `flow_step`, with
 #' the step's name, which pass it was and whether it ran, was skipped or was
-#' already saved.
+#' already saved. To keep what each step was given and returned as well, put an
+#' [hr_flow_log()] in the context as `flow_log`. [hr_graph()] draws the flow and
+#' replays such a run.
 #'
 #' @section Deriving a flow:
 #' Given a flow or a chain first, `hr_flow()` derives a new flow from it. `x =
@@ -836,6 +838,8 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
   # For the step a loop went back to: what it was sent, and by which step.
   sent_back <- list()
   prints <- character(0)
+  # What the steps were given and returned, for a run whose context has a log.
+  notes <- flow_logger(base[["flow_log"]], name)
   record <- function(n, what) {
     trace_note(base[["trace"]], "flow_step", list(flow = name, step = n, pass = passes[[n]],
                                                   outcome = what))
@@ -846,6 +850,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     skip <- function(what) {
       state[[n]] <<- "skipped"
       record(n, what)
+      if (!is.null(notes)) notes$pass_by(n, passes[[n]] + 1L, what, node$after)
       NULL
     }
     from <- node$after[state[node$after] == "ran"]
@@ -872,6 +877,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       if (is.null(answer)) {
         state[[n]] <<- "asked"
         record(n, "asked")
+        if (!is.null(notes)) notes$pass_by(n, passes[[n]] + 1L, "asked", given$back %||% from)
         return(NULL)
       }
       if (!answer$approve) {
@@ -892,6 +898,10 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     out[[n]] <<- list(value)
     state[[n]] <<- "ran"
     record(n, was)
+    if (!is.null(notes)) {
+      if (was == "saved") notes$begin(job)
+      notes$end(n, value, was, nodes[[n]]$held)
+    }
     back <- nodes[[n]]$back_to
     if (is.null(back)) return(invisible(NULL))
     again <- plan$loops[[n]]
@@ -941,6 +951,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       marks <- flow_secret_marks()
       for (n in names(jobs)) jobs[[n]]$marks <- marks
     }
+    if (!is.null(notes)) for (job in jobs) notes$begin(job)
     done <- if (length(jobs) > 1L) flow_together(jobs, base, workers) else
       lapply(jobs, function(job) list(value = flow_do(job, base)))
     for (n in names(done)) {

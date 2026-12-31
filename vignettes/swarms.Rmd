@@ -46,15 +46,8 @@ of agents and several teams, with a small example of each.
 
 ## A first swarm, offline {#first-swarm}
 
-You divide the work, and each agent gets one part:
-
-::: {role="img" aria-label="Three tasks, each with its own agent and patch. One merge, then one test."}
-```text
-    fee      ---> agent ---> patch ---+
-    shipping ---> agent ---> patch ---+---> merge ---> test
-    negative ---> agent ---> patch ---+
-```
-:::
+You divide the work, and each agent gets one part. Their patches are merged at the end,
+and one test runs on the result.
 
 This repository has two functions. The three tasks are a fee, a shipping rate and
 a check on negative prices:
@@ -136,14 +129,6 @@ from one commit, and each has an `id` of its own. Two more are up to you:
 A model can divide the work instead. Give one task and an `ag_swarm_planner()`
 with the most agents you allow:
 
-::: {role="img" aria-label="A planner divides one task between two agents. One merge, then one test."}
-```text
-                        +---> fee      ---+
-    task ---> planner --+                 +---> merge ---> test
-                        +---> shipping ---+
-```
-:::
-
 ```{r}
 planner <- ag_swarm_planner(max_agents = 2, client = hr_mock_client(
   '{"why": "Two files, and neither needs the other.", "parts": [
@@ -165,8 +150,13 @@ budget, so each part above ended `"submitted"`. The test of the whole task judge
 them together:
 
 ```{r}
-ag_swarm_combine(p)
+whole <- ag_swarm_combine(p)
+whole
+hr_graph(p, combined = whole)
 ```
+
+Play it to see the parts go out and the patches come together. A box holds what its agent
+was asked, what it changed and what it cost.
 
 A plan with more agents than you allow, or one that cannot be read, is refused.
 One agent then does the whole task, and the printed swarm says why.
@@ -188,14 +178,7 @@ For a client of its own for each task, give a function of the task, as `stand_in
 ### Settings for each task {#config-each}
 
 Give `config` a list of configurations, named by task id. Here the second task may take
-more steps and cost more:
-
-::: {role="img" aria-label="The agent for fee may take 10 steps, the agent for shipping 30."}
-```text
-    fee      ---> agent, at most 10 steps
-    shipping ---> agent, at most 30 steps
-```
-:::
+more steps, 30 instead of 10, and cost more:
 
 ```{r}
 each <- list(fee = hr_config("automated", budget.max_usd = 1, budget.max_steps = 10),
@@ -236,6 +219,7 @@ edited to fit.
 first_try <- ag_swarm_combine(s, test = check(paste(fee_ok, ship_ok)), test_parse = "exit",
                               deliver = "branch")
 first_try
+hr_graph(s, combined = first_try)
 ```
 
 `passed` is the verdict of the test on what was merged. Read `left_out` before you
@@ -269,12 +253,6 @@ last$status
 A step of a workflow can run a swarm, combine it and hand the patch on. Here an agent
 reviews it:
 
-::: {role="img" aria-label="Step one runs a swarm of two tasks, merges and tests. Step two is a reviewer."}
-```text
-    [ fee, shipping ---> merge ---> test ] ---> reviewer
-```
-:::
-
 ```{r}
 swarm_step <- hr_step("swarm", function(input, ctx) {
   s <- ag_swarm(input, stand_in, config, dir = tempfile("step-"), max_usd = 2, workers = 1)
@@ -288,8 +266,10 @@ reviewer <- ag_step("reviewer", "Review the patch.", client = hr_mock_client(
       "The patch has both changes."
     } else "A change is missing."
   }))
-hr_flow(swarm = swarm_step, reviewer = reviewer, name = "swarm-then-review", max_usd = 1)$run(
-  tasks[1:2], list(trace = hr_trace()))
+reviewed <- hr_flow(swarm = swarm_step, reviewer = reviewer, name = "swarm-then-review", max_usd = 1)
+log <- hr_flow_log()
+reviewed$run(tasks[1:2], list(trace = hr_trace(), flow_log = log))
+hr_graph(reviewed, run = log)
 ```
 
 The `max_usd` of the workflow does not count what the swarm spends, so the swarm's own

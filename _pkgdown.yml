@@ -362,6 +362,8 @@ reference:
   - hr_flow_vote
   - hr_flow_waiting
   - hr_flow_answer
+  - hr_flow_log
+  - hr_graph
   - hr_node
   - hr_settings
   - hr_set
