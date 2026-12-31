@@ -259,3 +259,11 @@ test_that("64-bit integers in extra body fields are sent as their digits", {
   expect_identical(body(list(s = big), list(s = big)), "{\"s\":[9007199254740993,3,9007199254740993,3]}")
   expect_identical(body(list(s = big), list(s = as_int64("9007199254740993"))), "{\"s\":9007199254740993}")
 })
+
+test_that("a matrix of 64-bit integers in extra body fields is sent as numbers, row by row", {
+  st <- local_messages_http("messages-answer.json")
+  at <- as_int64(c("9007199254740993", "2", "3", NA))
+  dim(at) <- c(2L, 2L)
+  hr_call(st$client, "q", at = at)
+  expect_match(harnessr:::messages_json(st$bodies[[1L]]), "\"at\":[[9007199254740993,3],[2,null]]", fixed = TRUE)
+})

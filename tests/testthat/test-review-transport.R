@@ -958,3 +958,26 @@ test_that("the entries of an array are added to the client's however the array i
   expect_identical(sent(list(stop = I("X")), list(stop = I("Y"))), "[\"X\",\"Y\"]")
   expect_identical(sent(list(stop = list(a = 1)), list(stop = c("Y", "Z"))), "[\"Y\",\"Z\"]")
 })
+
+test_that("the rows of a matrix or a data frame are added to the client's array as list() of them is", {
+  sent <- function(client, call) {
+    body <- harnessr:::merge_body(harnessr:::merge_body(list(model = "m"), list(at = client)), list(at = call))
+    as.character(jsonlite::toJSON(body$at, auto_unbox = TRUE))
+  }
+  m <- matrix(1:4, 2, byrow = TRUE)
+  rows <- list(c(1L, 2L), c(3L, 4L))
+  for (x in list(m, rows)) for (y in list(m, rows)) {
+    expect_identical(sent(x, y), "[[1,2],[3,4],[1,2],[3,4]]")
+  }
+  # A row of one entry is still an array, and a matrix alone is sent as before.
+  expect_identical(sent(rows, matrix(5:6, 2)), "[[1,2],[3,4],[5],[6]]")
+  expect_identical(sent(NULL, m), "[[1,2],[3,4]]")
+  cube <- array(1:8, c(2, 2, 2))
+  one <- as.character(jsonlite::toJSON(cube))
+  expect_identical(sent(list(0L), cube), sub("^\\[", "[0,", one))
+  tools <- data.frame(name = c("a", "b"), n = 1:2)
+  listed <- list(list(name = "a", n = 1L), list(name = "b", n = 2L))
+  twice <- "[{\"name\":\"a\",\"n\":1},{\"name\":\"b\",\"n\":2},{\"name\":\"a\",\"n\":1},{\"name\":\"b\",\"n\":2}]"
+  for (x in list(tools, listed)) for (y in list(tools, listed)) expect_identical(sent(x, y), twice)
+  expect_identical(sent(list(a = 1), tools), sent(NULL, tools))
+})

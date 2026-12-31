@@ -138,11 +138,12 @@ stop_if_no_credentials <- function(client) {
 #'   merged field by field, the entries of an array (such as `tools`) are
 #'   added after those the request already has, and any other value replaces
 #'   the one there. An array is a list without names, a vector of any length
-#'   but one, or a vector in `I()`, so `stop = c("X", "Y")` is added to and
-#'   `stop = "X"` replaces. A field given twice is refused. A reasoning
-#'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
-#'   default; the `effort` setting of [gr_read_spec()] replaces it for the
-#'   calls it covers. Extra fields cannot replace or remove the selected
+#'   but one, a vector in `I()`, or the rows of a matrix or a data frame, so
+#'   `stop = c("X", "Y")` is added to and `stop = "X"` replaces. A field given
+#'   twice is refused. A reasoning effort set here
+#'   (`list(reasoning = list(effort = "low"))`) is the client's default; the
+#'   `effort` setting of [gr_read_spec()] replaces it for the calls it covers.
+#'   Extra fields cannot replace or remove the selected
 #'   model. Use the client's `model` argument or pass `model` to [hr_call()].
 #'   If you override the output limit, the final request must contain one
 #'   positive whole number in the field for that API. Chat accepts either

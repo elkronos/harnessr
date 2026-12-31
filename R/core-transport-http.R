@@ -257,8 +257,8 @@ merge_body <- function(body, extra) {
   for (nm in names(extra)[nzchar(names(extra))]) {
     old <- body[[nm, exact = TRUE]]
     new <- extra[[nm, exact = TRUE]]
-    if (json_array_vector(old) && (json_array_vector(new) || is.list(new))) old <- as.list(unname(old))
-    if (json_array_vector(new) && is.list(old)) new <- as.list(unname(new))
+    if (json_array(old) && (json_array(new) || is.list(new))) old <- json_entries(old)
+    if (json_array(new) && is.list(old)) new <- json_entries(new)
     if (is.list(old) && is.list(new) && length(old)) {
       # An empty list adds nothing to either.
       if (!length(new)) next
@@ -270,12 +270,25 @@ merge_body <- function(body, extra) {
   body
 }
 
-#' Whether `v` is a vector that is sent as a JSON array: of any length but one,
-#' which goes as a bare value unless it is in I(). A matrix is an array of
-#' arrays, which as.list() would flatten, so it is not one.
+#' Whether `v` is sent as a JSON array without being a plain list: a vector of
+#' any length but one, which goes as a bare value unless it is in I(), and a
+#' matrix or a data frame, each an array of its rows.
 #' @noRd
-json_array_vector <- function(v) {
-  is.atomic(v) && !is.null(v) && is.null(dim(v)) && (length(v) != 1L || inherits(v, "AsIs"))
+json_array <- function(v) {
+  if (is.data.frame(v)) return(TRUE)
+  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs") || length(dim(v)) > 1L)
+}
+
+#' The entries of such an array as a list: the values of a vector, or the rows
+#' of a matrix or a data frame, which as.list() would give in another shape. A
+#' matrix row stays an array when it has one entry.
+#' @noRd
+json_entries <- function(v) {
+  if (length(dim(v)) < 2L) return(as.list(unname(v)))
+  if (is.data.frame(v)) return(lapply(seq_len(nrow(v)), function(i) lapply(v, function(col) col[[i]])))
+  rest <- dim(v)[-1L]
+  at <- slice.index(v, 1L)
+  lapply(seq_len(nrow(v)), function(i) if (length(rest) > 1L) array(v[at == i], rest) else I(as.vector(v[at == i])))
 }
 
 #' Extra body fields with every 64-bit integer as a number that is sent digit
@@ -288,16 +301,12 @@ body_values <- function(v, depth = 0L) {
   if (inherits(v, "integer64")) {
     asis <- inherits(v, "AsIs")
     out <- plain_int64(v)
-    if (is.character(out) && is.null(dim(out))) {
-      num <- as.numeric(out)
+    if (is.character(out)) {
+      num <- int64_numbers(v)
       long <- !is.na(out) & sprintf("%.0f", num) != out
-      out <- if (!any(long)) num else {
-        each <- lapply(seq_along(out), function(i) {
-          if (long[i]) structure(out[i], class = "hr_json_integer") else num[i]
-        })
-        if (length(each) == 1L && !asis) return(each[[1L]])
-        each
-      }
+      if (!any(long)) return(if (asis) I(num) else num)
+      out <- body_digits(out)
+      if (length(out) == 1L && !asis && length(dim(v)) < 2L) return(out[[1L]])
     }
     return(if (asis) I(out) else out)
   }
@@ -306,6 +315,16 @@ body_values <- function(v, depth = 0L) {
     v[[i]] <- body_values(v[[i]], depth + 1L)
   }
   v
+}
+
+#' Digits given as text, as a list of numbers sent as they stand; those of a
+#' matrix as a list for each row.
+#' @noRd
+body_digits <- function(txt) {
+  if (length(dim(txt)) > 1L) return(lapply(json_entries(txt), body_digits))
+  lapply(as.vector(txt), function(d) {
+    if (!is.na(d) && sprintf("%.0f", as.numeric(d)) != d) structure(d, class = "hr_json_integer") else as.numeric(d)
+  })
 }
 
 #' @noRd
