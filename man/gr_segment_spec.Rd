@@ -57,6 +57,8 @@ cut at sentence ends, then whitespace, then characters, the same way. With
 no overlap, the chunks joined end to end are the document text exactly.}
 
 \item{prefix_section}{For \code{method = "structural"}: prepend the heading.
+A heading that leaves too little of \code{max_tokens} for the text is shortened
+where it is repeated, and kept whole in a chunk of its own.
 When the extractor supplies no sections, headings are found inline: a
 markdown \verb{#} line, or a short line that is numbered and starts with a
 capital of any script (or a letter of a script without case), or is in

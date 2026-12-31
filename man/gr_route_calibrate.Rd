@@ -92,7 +92,9 @@ differs from the last runs there, passed to \code{\link[=hr_experiment]{hr_exper
 \code{"error"} (the default) refuses with class \code{hr_experiment_changed},
 \code{"warning"} goes on with a warning of class
 \code{hr_experiment_setup_changed}, \code{"allow"} goes on. New runs then stand
-beside old ones under the same routes.}
+beside old ones under the same routes. The options a calibration sets or
+proposes (\code{auto_routes}, \code{auto_threshold}, \code{auto_max_tokens}) may differ:
+its runs do not use them.}
 }
 \value{
 An object of class \code{gr_route_calibration}, a list with:

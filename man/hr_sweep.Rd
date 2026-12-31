@@ -20,11 +20,12 @@ settings, as \code{"needle:top_k=2,max_tokens=200"}; one string to use in
 place of the base arm's name; or one string per row. A number is
 written to 7 significant digits, or more where two arms would else
 have the same name. Where the names are still the same, a \code{POSIXct}
-date-time gets its zone's abbreviation. Two date-times with one clock
-time in two zones that share an abbreviation (\code{CST} is used in China,
-in Taiwan and in Chicago) are two arms with one name, which is
-an error: give one string per row for them. Their \verb{param.<name>}
-column still reads the same for both, so compare them by arm.}
+date-time gets its offset and the time zone it was declared in, as in
+\verb{2026-01-01 12:00:00 +0800 Asia/Shanghai}, or the abbreviation of the
+session's zone when none was declared. Values that differ in something
+their text does not show (two functions, \code{1L} and \code{1}, 1 mg and 1 g) get
+the first six characters of the value's hash, as in \verb{<function> #af2649},
+in the name and in the \verb{param.<name>} column.}
 }
 \value{
 A list of \code{\link[=hr_arm]{hr_arm()}} objects named by arm, one per distinct row,

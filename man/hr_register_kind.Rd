@@ -10,7 +10,10 @@ hr_register_kind(name, ..., get = NULL, set = NULL, check = NULL)
 \item{name}{The kind, such as \code{"tool"}.}
 
 \item{...}{Anything else to keep with the kind, such as \code{registry}, the
-name of the registry its modules are kept in.}
+name of the registry its modules are kept in. \code{workers}, a list of two
+functions, says what a parallel worker needs to have the same modules:
+\code{snapshot()} returns it in the process that sends the work, and
+\code{restore(values)} puts it in place in the worker.}
 
 \item{get, set, check}{Functions as described above, or \code{NULL}.}
 }

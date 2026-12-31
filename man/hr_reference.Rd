@@ -88,7 +88,9 @@ A reference is locked when a benchmark starts scoring it. After that
 \code{\link[=hr_reference_add]{hr_reference_add()}} refuses to add items to it or to any reference built
 from it, with an error of class \code{hr_reference_locked}, so gold items
 cannot be chosen after the results are seen. The lock is shared by every
-copy of the reference. The \code{hash} is a SHA-256 hash of the ids, payloads,
+copy of the reference. What an environment or an S4 object in a payload
+holds is not in the hash (see \code{\link[=hr_hash]{hr_hash()}}): put what matters of it in a
+list. The \code{hash} is a SHA-256 hash of the ids, payloads,
 labels, clusters, splits, inclusion probabilities, strata and coders;
 \code{\link[=hr_benchmark]{hr_benchmark()}} refuses a reference whose content no longer matches it.
 }

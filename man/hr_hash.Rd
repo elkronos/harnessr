@@ -41,6 +41,11 @@ recompute a key that was stored before the change.
 
 Attributes other than names, dimensions and factor levels are not hashed,
 and a classed value such as a date goes in as \code{as.character()} prints it.
+An environment, an S4 object or an external pointer goes in by its class
+only, so two of one class hash alike: what one holds may change as it is
+used, and a stored hash must not. Put what matters of it in a list. A list
+is read at any depth. A 64-bit integer (class \code{integer64}) goes in with
+every digit, whether or not 'bit64' is loaded and whatever \code{exact} is.
 A date-time goes in as its instant, in UTC, whatever its time zone or the
 session's. Numbers are written the same whatever \code{options(OutDec)} and
 \code{options(scipen)} are, and text with no declared encoding whose bytes are
@@ -49,6 +54,12 @@ valid UTF-8 is read as UTF-8. The code of a function goes in as
 locale when the code holds text that is not ASCII. A call, a formula or an
 expression goes in as its code too, the same in every locale and whether
 or not \code{options(keep.source)} is on.
+
+A 64-bit integer (class \code{integer64}) goes in as \code{as.character()} prints it,
+which needs bit64 loaded to be its digits: turn it into text or an ordinary
+number first for a hash that every session gives. The functions that take
+data do this themselves. A value of that class that an arm's function finds
+in its own surroundings is not given to any of them, so convert it there.
 }
 \examples{
 hr_hash(list(a = 1, b = "x"))

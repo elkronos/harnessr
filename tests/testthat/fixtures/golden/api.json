@@ -241,7 +241,7 @@
       "type": "function"
     },
     "gr_claims": {
-      "formals": ["extraction", "question = NULL", "protocol = NULL", "client = NULL", "model = NULL", "temperature = NULL", "max_claim_tokens = 1600L", "include_unclear = FALSE", "trace = NULL", "bib = NULL", "effort = NULL", "unverified = c(\"exclude\", \"include\")", "moderators = NULL"],
+      "formals": ["extraction", "question = NULL", "protocol = NULL", "client = NULL", "model = NULL", "temperature = NULL", "max_claim_tokens = 1600L", "include_unclear = FALSE", "trace = NULL", "bib = NULL", "effort = NULL", "unverified = c(\"exclude\", \"include\")", "moderators = NULL", "state_direction = FALSE"],
       "type": "function"
     },
     "gr_clean": {
@@ -809,7 +809,7 @@
       "type": "function"
     },
     "hr_design_study": {
-      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL", "power = 0.8", "size_by = c(\"gate\", \"formula\")", "base = NULL", "search_tasks = character(0)", "signoff_rule = NULL"],
+      "formals": ["client", "goal", "settings", "p_disc", "tasks_available", "run_usd", "max_usd", "margin = 0.05", "seeds = 1L", "model = NULL", "trace = NULL", "power = 0.8", "size_by = c(\"gate\", \"formula\")", "base = NULL", "search_tasks = character(0)", "signoff_rule = NULL", "cost_test = TRUE"],
       "type": "function"
     },
     "hr_dialogue_check": {

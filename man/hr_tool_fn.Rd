@@ -10,7 +10,9 @@ hr_tool_fn(tool, fn, read_only = TRUE)
 \item{tool}{The tool's definition, from \code{\link[=hr_tool]{hr_tool()}}.}
 
 \item{fn}{A function of one argument, the call's arguments as a named
-list, that returns a string.}
+list, that returns a string. A whole number that R's numbers cannot hold
+exactly, such as an id of 17 digits or more, comes as text with every
+digit the model wrote, and so does an array with one in it.}
 
 \item{read_only}{Whether the tool only reads. \code{\link[=hr_tool_loop]{hr_tool_loop()}} refuses a
 tool that is not. \code{TRUE} by default; say \code{FALSE} for a tool that writes

@@ -60,8 +60,10 @@ setting, since it numbers the studies by the rows kept.}
 \item{cite_style}{How citations appear in the finished prose. \code{"auto"} (the
 default) names the studies when the table can name all of them and uses
 markers when it cannot. \code{"author-year"} asks for names and warns if they
-cannot be produced; \code{"numeric"} gives \verb{(1, 2)}; \code{"marker"} leaves
-\verb{[study 1]} as written.
+cannot be produced; \code{"numeric"} gives \verb{(1, 2)}, the numbers of the
+studies, and needs no bibliographic column: without one the reference
+list gives each number's document. \code{"marker"} leaves \verb{[study 1]} as
+written.
 
 The model always writes \verb{[study N]}, whatever this is set to, and the
 rendering happens afterwards from the table. A marker can be checked
@@ -338,7 +340,9 @@ the records it rests on: \code{section}, \code{sentence}, \code{studies} (the
 studies it cites, comma-joined, or NA), \code{verified} (those of them
 that are verified records: studies with at least one value whose
 quote verified), \code{linked} (\code{TRUE} when it cites at least one verified
-record; \code{NA} when the table cannot say) and \code{flag}: \code{"cites no study"}, \code{"cites no verified record"}, or NA. When the extraction
+record; \code{NA} when the table cannot say) and \code{flag}: \code{"cites no study"}, \code{"cites no verified record"}, \code{"bold or italic text, cites no study"} (a sentence wholly in bold or italics with more of its
+paragraph after it, which may be a heading or a claim; it is not
+counted as a defect), or NA. When the extraction
 carried its evidence, also \code{document_ids}, \code{chunk_ids} and \code{pages}:
 where the verified records it cites hold their verified values,
 chunks and pages written \code{study:chunk} and \code{study:page}. A flag
@@ -500,7 +504,8 @@ of the same sentence ("120 of 1,020 (11.8\%)"), or from a ratio in it read
 as a change from 1 ("HR 0.78, a 22\% lower hazard"). It counts as a
 difference in points between two figures of one field of a cited row, or
 between two percentages of one cited row. A year a cited row carries in
-any column counts, and so does the number of studies the sentence cites,
+any column counts, and so does the number in the name of a study ("Study
+329") when a cited row carries it in any column, and the number of studies the sentence cites,
 its section was shown or the review was written from, or how many of those
 rows share a field's value ("10 were randomised trials"). After "about",
 "more than", "fewer than" and their like, a figure counts within a tenth
@@ -513,7 +518,10 @@ whole number below ten that is not a percentage or scaled (a review writes
 "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
 level (\verb{95\% CI}), a significance threshold (\code{p < .001}, "p value below
 0.05") and a significance level ("at the 5\% level"). Numbers written in
-words are not checked.
+words are not checked. A number straight after "study" is a citation only
+where the table has a study of that number: "in the heart failure study 45
+people died" is not checked in a review of 60 studies, since 45 is one of
+them. The more studies a review has, the more such figures go unread.
 
 A figure found nowhere is reported in \verb{$figures} and counted in
 \verb{$sections$n_unbacked}, and the run warns (\code{gr_synth_unbacked_figures})

@@ -25,7 +25,9 @@ hash the record names.}
 
 \item{items}{A data frame with one row per item and the character columns
 \code{response} (what the judge grades) and \code{reference} (the reference
-answer).}
+answer). A row where either is missing or blank is refused
+(\code{gr_bad_setting}) before any request is sent: the judge never sees such
+an item, so it says nothing about the judge.}
 
 \item{human}{The human label for each row of \code{items}: logical (\code{TRUE}
 where the person judged the response right), or the grades as text or

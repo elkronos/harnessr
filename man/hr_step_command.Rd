@@ -89,7 +89,8 @@ With \code{expect_pass}, \code{"passed"} also needs \code{PASS} equal to
 }
 A program stopped at \code{timeout} seconds is \code{"timeout"}, with the
 degradation \code{"command_timeout"}, and a program that cannot be found is
-\code{"error"}. No warning from \code{\link[=system2]{system2()}} reaches the caller. Ctrl+C while the
+\code{"error"}, as is a command too long for the system to start (128 KB on
+Linux, 32 KB on Windows); \code{stderr} then says so. No warning from \code{\link[=system2]{system2()}} reaches the caller. Ctrl+C while the
 program runs is an interrupt of the call, as it is anywhere else in R, and
 not a result of the program (on Windows it can still read as one).
 

@@ -71,6 +71,9 @@ read back too, and so are the raises of traces folded into it
 (\code{effort_folded}), so \code{\link[=hr_effort_log]{hr_effort_log()}} lists the raises of the run. A file
 without them, from a run with no policy or from an older harnessr, gives an
 empty log.
+
+A whole number no double holds, such as a long 64-bit id in the run's
+\code{meta}, is read as text with every digit.
 }
 
 \section{Fields only a trace read back has}{

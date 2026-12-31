@@ -180,7 +180,8 @@ fragment supports only a value it spells. A number counts when the
 sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 "3.2 x 10^-5", "1.2 million" or
-"$1.2 bn", "half a million", "54\%" or "Fifty-four percent" for 0.54,
+"$1.2 bn", "$1.2 B" (a letter after a space counts as a scale beside a
+currency, or in a field that asks for money), "half a million", "54\%" or "Fifty-four percent" for 0.54,
 "a quarter", "one in five", "two and a half", and English number words
 ("Twenty-four", "three"). One figure with a dot and three digits after it,
 such as "1.204", can be read both ways: it supports 1.204 and, as many
@@ -210,7 +211,10 @@ The check establishes that the sentence states the number. It does not
 establish that the number counts what the field describes: "The dose was 240 mg daily."
 verifies \code{n = 240} as readily as "240 patients were randomised." does, and
 so does a quotation that joins such a sentence to another with "\link{...}".
-If that matters, read the \code{quote} as well as \code{verified}.
+If that matters, read the \code{quote} as well as \code{verified}. Nor does it know the
+scale a field is meant in: 1.2 is verified by "$1.2 B" as well as 1.2e9 is,
+since the field may ask for billions. Say which in the field's
+description, with the currency (see \code{\link[=gr_field]{gr_field()}}).
 
 \code{n_unverified} counts the cells in that row whose value could not be tied to a
 verbatim span, either because no quote was given, or because the quote is

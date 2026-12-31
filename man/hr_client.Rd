@@ -41,10 +41,13 @@ environment variable: the run stops with a \code{gr_auth_error}, unless
 \item{extra_body}{Named list merged into every request body: an object is
 merged field by field, the entries of an array (such as \code{tools}) are
 added after those the request already has, and any other value replaces
-the one there. A field given twice is refused. A reasoning
-effort set here (\code{list(reasoning = list(effort = "low"))}) is the client's
-default; the \code{effort} setting of \code{\link[=gr_read_spec]{gr_read_spec()}} replaces it for the
-calls it covers. Extra fields cannot replace or remove the selected
+the one there. An array is a list without names, a vector of any length
+but one, a vector in \code{I()}, or the rows of a matrix or a data frame, so
+\code{stop = c("X", "Y")} is added to and \code{stop = "X"} replaces. A field given
+twice is refused. A reasoning effort set here
+(\code{list(reasoning = list(effort = "low"))}) is the client's default; the
+\code{effort} setting of \code{\link[=gr_read_spec]{gr_read_spec()}} replaces it for the calls it covers.
+Extra fields cannot replace or remove the selected
 model. Use the client's \code{model} argument or pass \code{model} to \code{\link[=hr_call]{hr_call()}}.
 If you override the output limit, the final request must contain one
 positive whole number in the field for that API. Chat accepts either

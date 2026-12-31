@@ -98,10 +98,13 @@ substitutions are read inside, and so is a command that another is given
 to run: by \code{find -exec}, \code{awk}, the \code{e} command of \code{sed}, a git alias
 that starts with \code{!}, \verb{git bisect run}, \verb{git difftool -x}, \verb{git grep -O},
 \verb{git rebase -x}, \verb{git submodule foreach}, \code{sort --compress-program},
-\code{rg --pre} and \verb{make SHELL=}. What a script file or a makefile runs is
-not seen, nor a program that another variable given to \code{make} names. A
-usual shell given to \code{make} (\verb{/bin/bash -o pipefail}, \verb{$SHELL},
-\verb{$(which bash)}) is not judged; one from another folder (\code{./bash}) is.
+\code{rg --pre} and \verb{make SHELL=}. Only these forms are read. What a script
+file, a \code{sed} script held in a variable or a makefile runs is not seen,
+nor a program named in another way: by \verb{git filter-branch}, a pager or
+credential setting of git, a variable such as \code{GIT_EDITOR} or \code{PAGER},
+or another variable or \code{--eval} given to \code{make}. A usual shell given to
+\code{make} (\verb{/bin/bash -o pipefail}, \verb{$SHELL}, \verb{$(which bash)}) is not judged;
+one from another folder (\code{./bash}) is.
 \item{\code{protected_write}}{A shell command that writes to a protected
 path is denied. Each write is judged by its target: an output
 redirection, or the paths given to a writing command (\code{rm}, \code{mv},
@@ -116,12 +119,15 @@ a protected path every relative write counts, \code{sh -c} and \code{eval} are
 read inside, and a write whose target is left to a variable the
 command does not set is denied when a protected name appears
 anywhere in it. Writes made from code (an R or Python script), and
-by other programs that write (\code{tar -x}, \code{sort -o}), are not seen here;
-the loop puts those back after the call (see \code{\link[=ag_run]{ag_run()}}).}
+by other programs that write (\code{tar -x}, \code{sort -o}, the \code{w} command of
+\code{sed}), are not seen here; the loop puts those back after the call (see
+\code{\link[=ag_run]{ag_run()}}).}
 \item{\code{allowlist}}{Only when the policy has an allowlist: a shell
 command not on it, or an interpreter given inline code, asks a
 person, so an automated run denies it, unless it is one of the exact
-commands of \code{\link[=ag_approve_rules]{ag_approve_rules()}}.}
+commands of \code{\link[=ag_approve_rules]{ag_approve_rules()}}. It limits which programs start, not
+what they do: \code{git}, \code{make}, \code{R} and \code{Rscript} can run any code from a
+file, so an allowlist does not take the place of a sandbox.}
 }
 Then every other call is allowed.
 

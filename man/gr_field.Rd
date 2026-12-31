@@ -18,7 +18,7 @@ whole double, so that column is a double whenever one such value is
 present. A value that carries more than one number, such as "120 (60 per
 arm)", is recorded as missing rather than run together, and so is one
 that reads more than one way: a scale word or suffix ("3 million",
-"12k"), a comma that is neither between groups of three digits nor after
+"12k", "$1.2 B"), a comma that is neither between groups of three digits nor after
 a lone zero ("1,5"; "1,204" and "0,85" are read), a superscript or a
 fraction character after the number, a dash between a word and the number
 with a space on each side ("change - 45"), a fraction in an
@@ -27,7 +27,15 @@ a plain yes or no ("unclear").
 \code{\link[=gr_extract]{gr_extract()}} counts such a value in \code{n_unverified} rather than reporting
 the field as not reported. Digits of other scripts (Arabic-Indic,
 Persian, full-width) and a typeset minus sign are read as they are meant,
-and so is a sign before a currency mark ("-$3,400").}
+and so is a sign before a currency mark ("-$3,400").
+
+A \code{T}, \code{K}, \code{m} or \code{M} after a number is a unit ("3 T" is 3) unless the
+answer, its quotation or the document shows that it scales money, and a
+\code{B} always scales. The text cannot always tell: "3 T" from "It was SAR 3
+T in 2023" is kept as 3, since SAR is also a term of imaging. So for an amount of
+money, name the currency or the kind of amount in \code{description}
+("Annual budget, in US dollars"). Every such letter is then a scale, and
+an answer such as "3 T" is missing rather than 3.}
 
 \item{values}{For \code{type = "enum"}, the permitted values. A declared value
 is kept as written, including one such as \code{"null"} or \code{"none"} that would

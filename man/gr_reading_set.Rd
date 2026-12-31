@@ -78,8 +78,8 @@ for an answerable question, \code{quote}: one to three sentences of the
 document that hold the answer, copied verbatim. Optional: \code{kind} (such as
 \code{"number"}, \code{"name"}, \code{"phrase"}, \code{"unanswerable"}), \code{where} (a note on
 where in the document the answer is) and \code{cluster} (the document by
-default). The set records each document's MD5, read from \code{root} when it
-is built.
+default); each is one string, or a number, which is kept as text. The set
+records each document's MD5, read from \code{root} when it is built.
 
 The documents are not copied into the set: a set over private documents
 can be kept and shared without them, and is useful only where they are.

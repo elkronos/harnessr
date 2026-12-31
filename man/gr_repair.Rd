@@ -79,6 +79,11 @@ prove the claim. The function uses the supplied evidence snapshot.
 Update the extraction first if a source file has changed.
 }
 \details{
+A sentence wholly in bold or italics that opens or stands inside a paragraph
+and cites nothing may be a heading or a claim. \verb{$sentences} shows it as
+\code{"bold or italic text, cites no study"}. It is not counted as flagged and
+not repaired, so read it yourself.
+
 The edits are operations on whole sentences, which cannot corrupt the
 text they move:
 \describe{
