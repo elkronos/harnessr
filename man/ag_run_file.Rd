@@ -39,7 +39,11 @@ hold. An array is a vector: \verb{\{"instructions.files": []\}} reads no
 instruction files, and a pair of bounds is
 \verb{\{"params.model_bounds": \{"context.trigger_fraction": [0.5, 0.8]\}\}}.}
 \item{\code{client}}{An object of arguments for \code{\link[=hr_client]{hr_client()}}, such as
-\verb{\{"model": "claude-sonnet-5-5", "api": "messages"\}}.}
+\verb{\{"model": "claude-sonnet-5-5", "api": "messages"\}}. Name the \code{model}
+here, or as \code{model.actor} in \code{settings}. Without one the run asks for
+the session's default model, which is an OpenAI model unless you changed
+it. A model with no registered price is refused (class \code{ag_unsafe}): see
+\code{\link[=hr_register_model]{hr_register_model()}}.}
 \item{\code{offline}}{\code{true} to run with an offline client that answers
 at once, to check the file and the repository without a model.
 Instead of \code{client}.}
@@ -56,14 +60,18 @@ unknown field is refused.
 \examples{
 \dontrun{
 # Not run: a run file names a real provider, which needs a key and costs money.
+# Register the model's price first: harnessr ships none. Use your provider's figures.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+  "settings": {"budget.max_usd": 2},
+  "client": {"model": "claude-sonnet-5-5", "api": "messages"},
   "run_dir": "runs/first"}', "run.json")
 ag_run_file("run.json")
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_config]{hr_config()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_config]{hr_config()}},
+\code{vignette("agent")}, section "The command-line runner"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -88,6 +96,7 @@ Other agent:
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

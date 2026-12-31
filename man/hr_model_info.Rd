@@ -7,7 +7,8 @@
 hr_model_info(model = NULL)
 }
 \arguments{
-\item{model}{Model id.}
+\item{model}{Model id, or \code{NULL} (the default) for the session's,
+\code{hr_options("model")}.}
 }
 \value{
 A named list: \code{id}, \code{context_window}, \code{max_output}, \code{input_usd},
@@ -16,7 +17,12 @@ A named list: \code{id}, \code{context_window}, \code{max_output}, \code{input_u
 \code{dimensions}, \code{as_of}, \code{effective_window} (\code{NA} unless measured), \code{certain},
 \code{source} (\code{"registered"}, \code{"builtin"}, \code{"alias"}, \code{"pattern:..."} or
 \code{"default"}), and \code{lookup_id}, the id the entry was found under: \code{id}
-itself, or \code{id} without a gateway's prefix.
+itself, or \code{id} without a gateway's prefix. The list also has
+\code{cache_write_usd}, \code{family}, \code{effort_levels} and \code{thinking_off}.
+
+The prices are \code{NA} for a built-in model until you set them with
+\code{\link[=hr_register_model]{hr_register_model()}} or \code{\link[=hr_load_models]{hr_load_models()}}, also when \code{certain} is \code{TRUE}.
+A spending limit does not hold for a model without them.
 }
 \description{
 Resolution order: user-registered exact id, built-in exact id, alias, the
@@ -55,7 +61,8 @@ hr_model_info("openai/gpt-5")[c("id", "lookup_id", "context_window", "certain")]
 suppressWarnings(hr_model_info("some-model-from-next-year")$certain)
 }
 \seealso{
-\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_models]{hr_models()}}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_models]{hr_models()}}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("models")}, section "One model: \code{hr_model_info()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

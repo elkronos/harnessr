@@ -1,5 +1,7 @@
 ---
 title: "How the coding agent works"
+description: >
+  Follow one coding run stage by stage, with a diagram of each and the settings that change it.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{How the coding agent works}
@@ -38,15 +40,18 @@ settings_table <- function(what) {
 }
 ```
 
-This guide follows one run from start to end and says what happens at each
-point, why, and which settings change it. Read it when you want to know what
-the agent did between your call and its patch, or before you change a setting.
-To run the agent for the first time, start with `vignette("agent")`.
-
 The model decides what to do next. The harness does everything else: it holds
 the copy of your code, judges each request, runs the tools and the tests,
 counts the spend and keeps the record. The model never runs anything itself. It
 can only ask.
+
+Read on when you want to know what the agent did between your call and its
+patch, or before you change a setting. To run the agent for the first time,
+start with `vignette("agent")`.
+
+You can replace the parts. The run looks up its loop, sandbox, context strategy,
+verifiers and tools by name in a registry, so you can add one of your own without
+changing the package. `vignette("extending")` shows how.
 
 ```{r agent-run, echo = FALSE, purl = FALSE, eval = TRUE, out.width = "100%", fig.alt = alt("agent-run")}
 knitr::include_graphics("../man/figures/agent-run.svg")
@@ -139,7 +144,7 @@ knitr::include_graphics("../man/figures/agent-prepare.svg")
 it, and only when its price is known, since a cap in dollars cannot act on an
 unknown price. A run that fails either check stops with an error, before it
 makes a run folder or sends anything. You can lift the second check for one run
-with `ag_run(allow_uncapped = TRUE)`, and the run records that you did. An
+with `allow_uncapped = TRUE` in `ag_run()`, and the run records that you did. An
 offline client, like the one here, is exempt from both.
 
 **The sandbox holds one commit.** `ag_sandbox()` lays out the files of the
@@ -267,11 +272,16 @@ for the same old output at each step and in the end no longer fit.
 knitr::include_graphics("../man/figures/agent-context.svg")
 ```
 
-Nothing is cut until the conversation passes the trigger. Then the oldest tool
-results become stubs until it is back at the keep share. Cutting well below the
-trigger means the next cut is many steps away. That matters for cost: a
-provider's prompt cache reuses the unchanged start of a request, and every cut
-changes it.
+Nothing is cut until the conversation passes the trigger, about 168,000 tokens at
+the defaults for a model with a large window. A run whose prompt grows by less
+than about 7,000 tokens a step reaches `budget.max_tokens` before that, so raise
+that cap before you compare `context.` settings on long runs. A model with a
+smaller window has a lower trigger.
+
+Past the trigger, the oldest tool results become stubs until the conversation is
+back at the keep share. Cutting well below the trigger means the next cut is
+many steps away. That matters for cost: a provider's prompt cache reuses the
+unchanged start of a request, and every cut changes it.
 
 Our toy run is far too short for this, so here is the same function on a made-up
 conversation with a small budget:
@@ -352,8 +362,11 @@ settings_table(c(
 
 ## Stage 4: finish {#finish}
 
-Every run ends here, also one that a cap stopped or that failed. Each leaves the
-same folder.
+A run ends here also when a cap stopped it or it failed, and leaves the same
+folder, with two exceptions. A run that fails before its first step, such as one
+whose sandbox could not be made, does not reach this stage: its folder has no
+`patch.diff`, `trace.json` or `checkpoint.rds`. A run whose output carried a
+credential's value has no `report.html`, and its `patch.diff` is empty.
 
 ```{r agent-finish, echo = FALSE, purl = FALSE, eval = TRUE, out.width = "100%", fig.alt = alt("agent-finish")}
 knitr::include_graphics("../man/figures/agent-finish.svg")
@@ -367,7 +380,7 @@ list.files(run_dir)
 The patch holds the model's change and nothing else. The hidden test was in the
 workspace for a moment and is not in it. Your repository is as it was. To take
 the change, apply `patch.diff`, or ask for it as a branch with
-`ag_run(deliver = "branch")`.
+`deliver = "branch"` in `ag_run()`.
 
 The decisions of the run are on its trace. `hr_decisions()` lists them, each
 with its reason:
@@ -425,7 +438,15 @@ settings_table(c(
   "scratch.file" = "a notes file for the model, kept across a resume"))
 ```
 
-## Where each part is in the code
+## Where to go next
+
+- `vignette("agent")`: everything you can ask of a run, by task.
+- `vignette("configuration")`: every setting, the profiles, and who may change what.
+- `vignette("agent-safety")`: the policy, the sandboxes and how credentials are kept out.
+- `vignette("observe")`: reading a trace, and replaying a run with other settings.
+- `vignette("experiments")`: testing a setting on your own tasks before you change it.
+
+## For contributors: where each part is in the code {#where-each-part-is-in-the-code}
 
 Each stage is one or two files under `R/`, and each file opens with a comment
 that says what it does.
@@ -444,18 +465,6 @@ that says what it does.
 | Notes kept between runs | `agent-notes.R` | `ag_notes()`, `ag_notes_propose()`, `ag_notes_folder()` |
 | Several agents at once | `agent-swarm-tool.R` | `ag_swarm()`, `ag_swarm_combine()` |
 | Several agents on one task, for an experiment | `agent-swarm.R`, `agent-swarm-plan.R` | `ag_swarm_arm()`, `ag_swarm_planner()` |
-
-The loop, the sandboxes, the context strategies, the verifiers and the tools
-are all looked up by name in a registry, so you can add one of your own without
-changing the package. `vignette("extending")` shows how.
-
-## Where to go next
-
-- `vignette("agent")`: everything you can ask of a run, by task.
-- `vignette("configuration")`: every setting, the profiles, and who may change what.
-- `vignette("agent-safety")`: the policy, the sandboxes and how credentials are kept out.
-- `vignette("observe")`: reading a trace, and replaying a run with other settings.
-- `vignette("experiments")`: testing a setting on your own tasks before you change it.
 
 ```{r include = FALSE, eval = TRUE}
 if (has_git) {

@@ -75,7 +75,8 @@
 #'   or another limit stopped the review early (`review_error` says which).
 #'   `decided_by` names what judged the prompts: the rule
 #'   `ag_task_interface`, and the model when one was asked.
-#' @seealso [ag_mine_tasks()], [hr_findings()]
+#' @seealso [ag_mine_tasks()], [hr_findings()],
+#'   `vignette("experiments")`, section "Task sets"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -117,8 +118,9 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
     ag_abort("`max_output` must be a whole number of tokens, 1 or more.", "gr_bad_setting")
   }
   # No request here is a closing one, so none of the limit is held back for one.
-  trace <- if (!is.null(client)) hr_trace(governor = hr_governor(max_cost_usd = max_usd, reserve_usd = 0),
-                                          purpose = "task prompt review")
+  gov <- hr_governor(max_cost_usd = max_usd, reserve_usd = 0)
+  attr(gov, "set_by") <- c(max_cost_usd = "`max_usd` of ag_task_set_review()")
+  trace <- if (!is.null(client)) hr_trace(governor = gov, purpose = "task prompt review")
   rows <- list()
   specs <- set$specs
   stopped <- FALSE

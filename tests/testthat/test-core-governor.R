@@ -507,3 +507,189 @@ test_that("a limit given as a 64-bit integer is the number it holds", {
   on.exit(hr_options(old))
   expect_equal(hr_options("max_calls"), 8)
 })
+
+test_that("a refusal names what set the limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  said <- function(tr, ...) hr_call(cl, "hi", trace = tr, ...)$error
+  # The options, when the trace has no governor.
+  hr_options(max_cost_usd = 0.01)
+  expect_match(said(hr_trace()), "raise hr_options(max_cost_usd =) or", fixed = TRUE)
+  hr_options(max_cost_usd = 5, max_calls = 0L)
+  expect_match(said(hr_trace()), "raise hr_options(max_calls =)", fixed = TRUE)
+  hr_options(max_calls = 400L)
+  # A governor on the trace.
+  for (f in c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")) {
+    at <- c(max_calls = 0, max_cost_usd = 0.01, max_tokens_total = 10, max_output_tokens = 10)[f]
+    gov <- do.call(hr_governor, as.list(at))
+    expect_match(said(hr_trace(governor = gov)), paste("raise", f, "in the run's hr_governor()"), fixed = TRUE)
+  }
+  # An argument, unless the run's own limit is the lower one.
+  tool <- hr_tool_fn(hr_tool("look", "Look.", list(type = "object", properties = list(q = list(type = "string")))),
+                     function(args) "x", read_only = TRUE)
+  loop <- function(tr, usd = 0.01, tokens = 1e5) {
+    hr_tool_loop(cl, list(list(role = "user", content = "hi")), tool, max_usd = usd, max_tokens = tokens, trace = tr)
+    tr$refusals[[1]]$message
+  }
+  expect_match(loop(hr_trace()), "raise `max_usd` of hr_tool_loop() or", fixed = TRUE)
+  expect_match(loop(hr_trace(), 100, 10), "raise `max_tokens` of hr_tool_loop() or", fixed = TRUE)
+  expect_match(loop(hr_trace(governor = hr_governor(max_cost_usd = 0.001))), "raise max_cost_usd in the run's",
+               fixed = TRUE)
+  hr_options(max_cost_usd = 0.001)
+  expect_match(loop(hr_trace()), "raise hr_options(max_cost_usd =) or", fixed = TRUE)
+  hr_options(max_cost_usd = 5)
+  tr <- hr_trace()
+  hr_flow(hr_step("ask", function(input, ctx) hr_call(ctx$client, "hi", trace = ctx$trace)$ok),
+          name = "small", max_usd = 0.01)$run("x", list(client = cl, trace = tr))
+  expect_match(tr$refusals[[1]]$message, "raise `max_usd` of the flow 'small' or", fixed = TRUE)
+  expect_null(tr[["governor"]])
+})
+
+test_that("a read refused before it starts names what set the limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines(rep("A plain sentence of text.", 50), f)
+  seg <- suppressMessages(gr_segment(gr_ingest(f), "paragraph"))
+  read <- function(gov) {
+    conditionMessage(expect_error(suppressMessages(
+      gr_read(seg, "q?", cl, "map_reduce", trace = hr_trace(governor = gov)))))
+  }
+  expect_match(read(hr_governor(max_calls = 0)), "raise max_calls in the run's hr_governor()", fixed = TRUE)
+  expect_match(read(hr_governor(max_cost_usd = 0)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
+  expect_match(read(hr_governor(max_cost_usd = 1e-4)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
+})
+
+test_that("a limit an argument set is named by the argument, in a read of many and in a run of one's own", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, c("a.txt", "b.txt"))
+  for (one in f) writeLines(rep("A plain sentence of text.", 50), one)
+  warned <- function(code) {
+    said <- NULL
+    withCallingHandlers(suppressMessages(code), warning = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    expect_gt(length(said), 0L)
+    said
+  }
+  many <- function(tr) gr_read_many(f, "q?", client = cl, trace = tr)
+  fl <- hr_flow(hr_step("m", function(input, ctx) length(many(ctx$trace))), name = "small", max_usd = 0.5)
+  expect_match(warned(fl$run("x", list(client = cl, trace = hr_trace()))), "raise `max_usd` of the flow 'small'",
+               fixed = TRUE)
+  expect_match(warned(many(hr_trace(governor = hr_governor(max_cost_usd = 0.5)))),
+               "raise max_cost_usd in the hr_governor() of `trace`", fixed = TRUE)
+
+  said <- function(gov) hr_call(cl, "hi", trace = hr_trace(governor = gov))$error
+  config <- function(...) hr_config_governor(hr_config(...))
+  expect_match(said(config(budget.max_usd = 0.01)), "raise budget.max_usd of the run's hr_config() or", fixed = TRUE)
+  expect_match(said(config(budget.max_tokens = 5)), "raise budget.max_tokens of the run's hr_config() or", fixed = TRUE)
+
+  # An agent step names its own limit, or that of the flow when it is lower.
+  asks <- function(own, flow) {
+    fl <- hr_flow(ag_step("ag", "Work.", max_usd = own, client = cl), name = "small", max_usd = flow)
+    conditionMessage(expect_error(fl$run("x", list(client = cl, trace = hr_trace()))))
+  }
+  expect_match(asks(0.01, 3), "raise `max_usd` of the agent step 'ag'", fixed = TRUE)
+  expect_match(asks(2, 0.02), "raise `max_usd` of the flow 'small'", fixed = TRUE)
+
+  # The runner of a reading experiment makes its own governor.
+  seen <- NULL
+  arm <- hr_arm("asks", function(item, ctx) {
+    seen <<- ctx$trace
+    hr_call(ctx$client, "hi", trace = ctx$trace)
+  })
+  writeLines("Sheffield produced 12,400 units in 2024.", file.path(dir, "r.txt"))
+  set <- gr_reading_set(list(list(id = "u", document = "r.txt", question = "How many units?", answers = "12,400",
+                                  quote = "Sheffield produced 12,400 units in 2024.")), name = "ex", root = dir)
+  task <- gr_reading_tasks(set, dir)[[1]]
+  suppressWarnings(gr_experiment_runner(cl, max_usd = 0.01)(arm, task, 1L, withr::local_tempdir()))
+  expect_match(seen$refusals[[1]]$message, "raise `max_usd` of gr_experiment_runner()", fixed = TRUE)
+})
+
+test_that("a team, a step that designs a flow and a request for notes name their own limit", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  refused <- function(step, flow) {
+    tr <- hr_trace()
+    try(hr_flow(step, name = "fl", max_usd = flow)$run("x", list(client = cl, trace = tr)), silent = TRUE)
+    said <- vapply(tr$refusals, `[[`, "", "message")
+    expect_gt(length(said), 0L)
+    unique(sub(" or ask.*", "", sub(".*raise ", "", said)))
+  }
+  agent <- function(n) ag_step(n, "Work.", max_usd = 2, client = cl)
+  team <- function(usd) ag_team(anna = agent("a"), bert = agent("b"), shape = "peers", max_usd = usd, name = "pair")
+  expect_identical(refused(team(0.9), 9), "`max_usd` of the team 'pair'")
+  expect_identical(refused(team(9), 0.9), "`max_usd` of the flow 'fl'")
+  design <- function(usd) ag_flow_design_step(list(work = agent("w")), max_usd = usd, client = cl)
+  # The request for the design, then the flow made from it.
+  expect_identical(refused(design(0.01), 9),
+                   c("`max_usd` of ag_flow_design_step()", "`max_usd` of the flow 'designed'"))
+  expect_identical(refused(design(9), 0.01), "`max_usd` of the flow 'fl'")
+
+  # What asks for notes, and what divides a swarm's task, makes a configuration of its own.
+  st <- list2env(list(config = hr_config("automated", budget.max_usd = 1), runs = list(),
+                      used = list(usd = 1, steps = 0, calls = 0, tokens = 0)))
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of budget.max_usd")
+  st$config$set_by <- c(max_cost_usd = "`max_usd` of x()", max_calls = "fixed by x()")
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of `max_usd` of x()")
+  st$used <- list(usd = 0, steps = 0, calls = 1e6, tokens = 0)
+  expect_identical(harnessr:::ag_edits_short(st), "nothing is left of budget.max_calls (fixed by x())")
+})
+
+test_that("a limit that no setting raises is said to be fixed", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 1e7, max_output = 1000, input_usd = 10, output_usd = 7000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  f <- withr::local_tempfile(fileext = ".txt")
+  writeLines(rep("A plain sentence of text.", 50), f)
+  seg <- suppressMessages(gr_segment(gr_ingest(f), "paragraph"))
+  tr <- hr_trace()
+  suppressWarnings(suppressMessages(gr_read(seg, "q?", cl, "agentic", trace = tr)))
+  expect_match(tr$refusals[[1]]$message, "of its $5 limit", fixed = TRUE)
+  expect_match(tr$refusals[[1]]$message, "this limit is fixed by the 'agentic' reader, and no setting raises it",
+               fixed = TRUE)
+  # The longest form has a comma before what else would help.
+  tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.01))
+  expect_match(hr_call(cl, "hi", trace = tr)$error,
+               "whose default is hr_options(max_cost_usd =), or ask for a smaller max_output", fixed = TRUE)
+})
+
+test_that("a calibration names the argument that made the cap of a run", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 5e6, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  root <- withr::local_tempdir()
+  line <- "Sheffield produced 12,400 units in 2024."
+  writeLines(rep(line, 30), file.path(root, "r.txt"))
+  set <- gr_reading_set(list(list(id = "u1", document = "r.txt", question = "How many units?",
+                                  answers = "12,400", quote = line)), name = "ex", root = root)
+  said <- function(...) {
+    dir <- withr::local_tempdir()
+    suppressWarnings(suppressMessages(
+      gr_route_calibrate(set, root, hr_mock_client(function(m, p) "ok"), file.path(dir, "cal"),
+                         routes = c("stuff", "retrieve"), ...)))
+    files <- list.files(dir, "trace.json$", recursive = TRUE, full.names = TRUE)
+    text <- unlist(lapply(files, readLines, warn = FALSE))
+    unique(regmatches(text, regexpr("raise `[a-z_]+` of gr_route_calibrate[(][)]", text)))
+  }
+  expect_identical(said(max_usd = 0.3), "raise `max_usd` of gr_route_calibrate()")
+  expect_identical(said(max_usd = 5, run_usd = 0.3), "raise `run_usd` of gr_route_calibrate()")
+})

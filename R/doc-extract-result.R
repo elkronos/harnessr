@@ -37,8 +37,12 @@
 #'   about what counts as the primary outcome; it does not decide what is
 #'   collected, because `fields` does that. Defaults to a neutral instruction.
 #' @param recipe The ingest and segmentation to use. The reader is always
-#'   `extract`, whatever the recipe says, and a `reader =` override in `...`
-#'   is an error.
+#'   `extract`, whatever the recipe says, and a `reader =` override in `...` is
+#'   an error. The default, `"research"`, cleans with the `"academic"` preset,
+#'   which removes figure and table captions, and the reference list with all
+#'   that follows it, before the model reads the text. A value stated only in a
+#'   caption or in an appendix after the references then looks like one the
+#'   document does not report. To keep them, pass `clean = "standard"`.
 #' @param client,store,on_error,max_total_usd,recursive As [gr_read_many()].
 #'   Set `store` for a long run: an interrupted extraction resumes instead of
 #'   restarting.
@@ -157,8 +161,9 @@
 #' sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 #' middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 #' "3.2 x 10^-5", "1.2 million" or
-#' "$1.2 bn", "$1.2 B" (a letter after a space counts as a scale beside a
-#' currency, or in a field that asks for money), "half a million", "54%" or "Fifty-four percent" for 0.54,
+#' "$1.2 bn", "$1.2 B" (a letter after a number counts as a scale unless the
+#' field or the sentence shows that it is a unit; see [gr_field()]), "half a
+#' million", "54%" or "Fifty-four percent" for 0.54,
 #' "a quarter", "one in five", "two and a half", and English number words
 #' ("Twenty-four", "three"). One figure with a dot and three digits after it,
 #' such as "1.204", can be read both ways: it supports 1.204 and, as many
@@ -188,10 +193,19 @@
 #' establish that the number counts what the field describes: "The dose was 240 mg daily."
 #' verifies `n = 240` as readily as "240 patients were randomised." does, and
 #' so does a quotation that joins such a sentence to another with "[...]".
-#' If that matters, read the `quote` as well as `verified`. Nor does it know the
-#' scale a field is meant in: 1.2 is verified by "$1.2 B" as well as 1.2e9 is,
-#' since the field may ask for billions. Say which in the field's
-#' description, with the currency (see [gr_field()]).
+#' If that matters, read the `quote` as well as `verified`.
+#'
+#' A number that a scale follows ("$1.2 B", "3.4 million", "12k") supports a
+#' value only at the scale the field asks for, by `scale` of [gr_field()] or in
+#' its description: 1.2 for a field in billions, 1200 for one in millions, and
+#' 1200000000 for one that names no scale. The same amount at another scale, such
+#' as 1.2 or 1200 for that last field, stays, unverified, and a warning (in the
+#' row's `summary$warnings`, class `gr_extract_scale_mismatch`) names the field.
+#' A value that is the amount at no scale, such as 120, stays unverified and is
+#' counted without that warning. A letter that nothing shows to
+#' be a unit counts as a scale here too. The check sees only a scale at the
+#' number: where it stands elsewhere, as "USD millions" above a column of a
+#' table does, a quote of "1.2" supports 1.2 whatever scale the field asks for.
 #'
 #' `n_unverified` counts the cells in that row whose value could not be tied to a
 #' verbatim span, either because no quote was given, or because the quote is
@@ -226,8 +240,12 @@
 #' the sentence it was taken from and a check that the sentence is in the
 #' document.
 #'
-#' @seealso [gr_fields()], [gr_protocol()], [gr_read_many()],
-#'   [gr_verify_evidence()], [hr_trace_cost()]
+#' @seealso [gr_fields()] and [gr_protocol()] for the schema,
+#'   [gr_extract_agreement()] to compare the table with another, such as a
+#'   person's, [gr_claims()] and [gr_synthesise()] for the next stages,
+#'   [gr_audit_report()] to show each value with its quote, [gr_read_many()],
+#'   [gr_verify_evidence()], [hr_trace_cost()],
+#'   `vignette("review")`, section "Extraction"
 #' @export
 #' @examples
 #' fields <- gr_fields(

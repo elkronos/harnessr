@@ -142,7 +142,8 @@ identical(back$record_sha256, reg$record_sha256)
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_judge_admit]{hr_judge_admit()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}
+\code{\link[=hr_judge_admit]{hr_judge_admit()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}},
+\code{vignette("judges")}, section "Registering the claim"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

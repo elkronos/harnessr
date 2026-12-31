@@ -27,5 +27,6 @@ invisible(hr_call(cl, "one"))
 hr_cache_stats(cache)[c("entries", "hits", "misses", "writes")]
 }
 \seealso{
-\code{\link[=hr_cache]{hr_cache()}}, \code{\link[=hr_cache_clear]{hr_cache_clear()}}
+\code{\link[=hr_cache]{hr_cache()}}, \code{\link[=hr_cache_clear]{hr_cache_clear()}},
+\code{vignette("core")}, section "A cache: \code{hr_cache_client()}"
 }

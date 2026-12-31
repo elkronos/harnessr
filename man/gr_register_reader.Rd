@@ -22,10 +22,10 @@ gr_register_reader(
 \code{gr_answer}. See the section below.}
 
 \item{signature}{Traversal signature, \code{"select|calls|state"}. Two readers with
-the same signature are the same methodology under two names; \code{\link[=gr_compare]{gr_compare()}}
-uses it, together with the ingest and segment specs, to decide whether two
-recipes are the same experiment, and \code{ensemble} refuses members that share
-one. A \code{select} of \code{"all"} says the reader sends every chunk, so a run
+the same signature are the same methodology under two names, and \code{ensemble}
+refuses members that share one. \code{\link[=gr_compare]{gr_compare()}} still runs both: it drops a
+recipe only when its ingest, segment and read settings all match another's.
+A \code{select} of \code{"all"} says the reader sends every chunk, so a run
 whose chunks alone would cost more than \code{max_cost_usd} is refused before
 its first request.}
 
@@ -100,7 +100,8 @@ gr_register_reader("longest", signature = "one|1|none", cost_calls = "1",
     i <- which.max(d$tokens)
     res <- hr_call(client, list(
       list(role = "user", content = paste0(d$text[i], "\n\nQuestion: ", question))),
-      model = spec$model, effort = spec$effort, trace = trace,
+      model = spec$model, max_output = spec$max_answer_tokens,
+      temperature = spec$temperature, effort = spec$effort, trace = trace,
       label = "longest.answer")
     new_answer(res$text, "longest", question, d$chunk_id[i], trace)
   })
@@ -111,7 +112,8 @@ gr_read(ch, "What was revenue?", hr_mock_client(function(m, p) "45.2 million"),
 }
 \seealso{
 \code{\link[=new_answer]{new_answer()}} to build the return value, \code{\link[=gr_readers]{gr_readers()}},
-\code{\link[=gr_reader_signature]{gr_reader_signature()}}, \code{\link[=gr_read]{gr_read()}}, \link{gr_answer}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=gr_reader_signature]{gr_reader_signature()}}, \code{\link[=gr_read]{gr_read()}}, \link{gr_answer}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("extending")}, section "Write your own reader"
 
 Other reading functions: 
 \code{\link{gr_answer}},

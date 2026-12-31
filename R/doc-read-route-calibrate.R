@@ -151,7 +151,8 @@
 #'     \item{`set`}{The set's name and version.}
 #'   }
 #' @seealso [gr_reading_set()], [hr_options()] (`auto_max_tokens`,
-#'   `auto_threshold`), [hr_probe_window()]
+#'   `auto_threshold`), [hr_probe_window()],
+#'   `vignette("readers")`, section "Calibrating the automatic choice"
 #' @family reading functions
 #' @export
 #' @examples
@@ -234,6 +235,8 @@ gr_route_calibrate <- function(set, root, client, dir,
   # the budget. A run that may cost more than the whole budget is held to
   # the budget, or none could start.
   reserve <- reserve_run && is.finite(run_usd)
+  # Named when a request is refused: the argument that made a run's cap.
+  cap_by <- if (reserve && max_usd < run_usd) "`max_usd`" else "`run_usd`"
   if (reserve) run_usd <- min(run_usd, max_usd)
   model <- model %||% as_chr1(client[["model", exact = TRUE]], hr_options("model"))
   tasks <- gr_reading_tasks(set, root)
@@ -251,6 +254,8 @@ gr_route_calibrate <- function(set, root, client, dir,
                           routes)
   max_calls <- max_calls %||% route_calls_default(docs)
   runner <- gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls)
+  assign("asked", c(max_cost_usd = paste(cap_by, "of gr_route_calibrate()"),
+                    max_calls = "`max_calls` of gr_route_calibrate()"), envir = environment(runner))
   # Both caps follow from this call's budget and documents.
   attr(runner, "details_free") <- c("max_usd", "max_calls")
   # What a calibration sets with `apply`, or prints for the caller to set. Each

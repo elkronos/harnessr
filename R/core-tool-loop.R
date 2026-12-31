@@ -26,7 +26,8 @@
 #'   files, runs commands or sends anything, so that no loop runs it.
 #' @return An object of class `hr_tool_fn`: a list with `tool`, `fn` and
 #'   `read_only`.
-#' @seealso [hr_tool_loop()], [hr_tool()]
+#' @seealso [hr_tool_loop()], [hr_tool()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples
@@ -69,7 +70,8 @@ print.hr_tool_fn <- function(x, ...) {
 #'
 #' Three caps stop the loop, each on by default: `max_steps` model requests,
 #' `max_usd` US dollars and `max_tokens` tokens, counted from when the loop
-#' starts. The dollar and token caps are added to the trace's governor while
+#' starts. The dollar cap needs a registered price (see `max_usd`).
+#' The dollar and token caps are added to the trace's governor while
 #' the loop runs, so a request that would pass them is refused before it is
 #' sent, and the trace records the refusal as for any request; the loop then
 #' stops. The trace's other limits hold as well: those of its governor, or
@@ -85,10 +87,18 @@ print.hr_tool_fn <- function(x, ...) {
 #' @param tools A list of tools from [hr_tool_fn()], or one tool.
 #' @param model The model, or `NULL` for the client's.
 #' @param max_steps The most model requests the loop makes.
-#' @param max_usd The most the loop may spend, in US dollars.
+#' @param max_usd The most the loop may spend, in US dollars. It holds only for
+#'   a model with a registered price. The built-in models have none, so set the
+#'   prices with [hr_register_model()] first. Without a price harnessr sends the
+#'   requests, with a warning of class `hr_unpriced_model`, and the loop stops
+#'   at `max_steps`, `max_tokens` or another limit of the trace. With
+#'   `hr_options(allow_unpriced = FALSE)` it refuses them.
 #' @param max_tokens The most tokens, prompt and reply, the loop may use.
-#' @param max_output The output cap of each request, or `NULL` for the
-#'   default.
+#' @param max_output The output cap of each request, or `NULL` for the default.
+#'   The dollar and token caps count every request at this cap before it is
+#'   sent, so set it, for example to 2000. With `NULL`, a model with a large
+#'   maximum output can pass `max_usd` on the first request, and the loop then
+#'   stops with `"cost"` after 0 steps.
 #' @param max_result_chars The longest tool result handed back to the model.
 #' @param trace A `gr_trace` to record into, or `NULL` for a new one.
 #' @param label The label of the requests; each is `<label>.<step>`.
@@ -122,7 +132,8 @@ print.hr_tool_fn <- function(x, ...) {
 #'     \item{`error`}{The failed request's error, or `NA`.}
 #'     \item{`trace`}{The trace.}
 #'   }
-#' @seealso [hr_tool_fn()], [hr_tool()], [hr_call()], [hr_governor()]
+#' @seealso [hr_tool_fn()], [hr_tool()], [hr_call()], [hr_governor()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples
@@ -174,8 +185,11 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   # Past the integer range a limit is held at the largest integer: as.integer()
   # would make it NA.
   max_steps <- as.integer(min(check_count(max_steps, "max_steps"), .Machine$integer.max))
-  max_usd <- check_count(max_usd, "max_usd", whole = FALSE)
-  max_tokens <- check_count(max_tokens, "max_tokens")
+  # A caller within the package may say what set them (governor_set_by()).
+  by <- c(max_cost_usd = attr(max_usd, "set_by", exact = TRUE) %||% "`max_usd` of hr_tool_loop()",
+          max_tokens_total = attr(max_tokens, "set_by", exact = TRUE) %||% "`max_tokens` of hr_tool_loop()")
+  max_usd <- as.numeric(check_count(max_usd, "max_usd", whole = FALSE))
+  max_tokens <- as.numeric(check_count(max_tokens, "max_tokens"))
   max_result_chars <- as.integer(min(check_count(max_result_chars, "max_result_chars"), .Machine$integer.max))
   if (!is.list(messages) || !length(messages)) {
     gr_abort("`messages` must be a non-empty list of messages.", class = "gr_bad_setting")
@@ -198,6 +212,7 @@ hr_tool_loop <- function(client, messages, tools, model = NULL, max_steps = 8L, 
   local$reserve_usd <- NULL
   local$max_cost_usd <- budget_spent(trace) + max_usd
   local$max_tokens_total <- tokens_used(trace) + max_tokens
+  local <- governor_set_by(local, by)
   trace_writable(trace)
   trace$governor <- governor_tighter(base, local)
   on.exit({

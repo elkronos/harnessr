@@ -185,7 +185,8 @@ unlink(attr(sheet, "paths"))
 }
 \seealso{
 \code{\link[=hr_review_sample]{hr_review_sample()}}, \code{\link[=hr_bench_outputs]{hr_bench_outputs()}}, \code{\link[=gr_read_labels]{gr_read_labels()}},
-\code{\link[=gr_labels_scores]{gr_labels_scores()}}, \code{\link[=gr_label_sheet]{gr_label_sheet()}}
+\code{\link[=gr_labels_scores]{gr_labels_scores()}}, \code{\link[=gr_label_sheet]{gr_label_sheet()}},
+\code{vignette("judges")}, section "Review sheets"
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},

@@ -61,6 +61,7 @@
 #'   `"hajek"`, `"ratio"` or `"difference"`), `estimate`, `se`, `lower`,
 #'   `upper`, `n` (sampled units), `N_hat` (sum(1 / pi), the estimated
 #'   population size), `conf`, `B` and `note`.
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples
@@ -254,7 +255,11 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' clusters), the interval is then the Wilson interval of the labels.
 #' Otherwise it is `NA`. `se` is `NA` in both cases and `note` says which. With few labels
 #' and a rate near 0 or 1 the normal interval is too narrow even when it is
-#' not a point.
+#' not a point. It is then also not held to the range of the outcome: a bound of
+#' a rate can be below 0 or above 1. It is returned as computed, as in the
+#' authors' own software, since a bound cut to 1 would hide that the
+#' approximation is poor there. Take such an interval as a sign that more labels
+#' are needed.
 #'
 #' **Clustered units.** Units that share a cluster (questions on one
 #' document, tasks from one repository) are not independent, and treating
@@ -286,6 +291,7 @@ hr_ht_estimate <- function(y, pi, strata = NULL, estimand = c("mean", "total", "
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 #' (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 #' \doi{10.1126/science.adi6000}
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples

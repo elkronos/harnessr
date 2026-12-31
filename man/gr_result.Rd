@@ -57,7 +57,8 @@ res <- hr_call(hr_mock_client(function(m, p) "hello"), "hi")
 c(ok = res$ok, text = res$text)
 }
 \seealso{
-\code{\link[=hr_call]{hr_call()}} which returns one, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_mock_client]{hr_mock_client()}}
+\code{\link[=hr_call]{hr_call()}} which returns one, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_mock_client]{hr_mock_client()}},
+\code{vignette("core")}, section "The result"
 
 \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_mock_client]{hr_mock_client()}}
 }

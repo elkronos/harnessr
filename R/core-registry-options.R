@@ -762,16 +762,21 @@ check_option <- function(name, value) {
 #'     input room of such a budget. The readers give `max_answer_tokens` as
 #'     the reserve, so it does not change how much of a document they fit
 #'     in one request. Untested.}
-#'   \item{`near_verbatim_sim` (0.90), `near_verbatim_sim_short` (0.95),
-#'     `near_verbatim_short_chars` (40)}{The least similarity a quotation of at
-#'     least `near_verbatim_short_chars` characters (after normalising), and
-#'     one shorter than that, needs for the edit-distance matcher to score it
-#'     `near_verbatim` (see [gr_verify_evidence()]). The values come from
-#'     practitioner sources and were not tuned; the matcher's error rates at
-#'     them were measured on a labelled set of 343 true and 162 false
-#'     quotations (see NEWS). The status is recorded only, unless
-#'     `accept_near_verbatim = TRUE` (see [gr_read_spec()]). A value other
-#'     than the default joins the store key of [gr_read_many()].}
+#'   \item{`near_verbatim_sim` (0.90)}{The least similarity a quotation of
+#'     `near_verbatim_short_chars` characters or more needs for the edit-distance
+#'     matcher to score it `near_verbatim` (see [gr_verify_evidence()]). The
+#'     values of this setting and the next two come from practitioner sources
+#'     and were not tuned; the matcher's error rates at them were measured on a
+#'     labelled set of 343 true and 162 false quotations (see NEWS). The status
+#'     is recorded only, unless `accept_near_verbatim = TRUE` (see
+#'     [gr_read_spec()]). A value of any of the three other than the default
+#'     joins the store key of [gr_read_many()].}
+#'   \item{`near_verbatim_sim_short` (0.95)}{The least similarity a quotation
+#'     shorter than `near_verbatim_short_chars` needs to be scored
+#'     `near_verbatim`.}
+#'   \item{`near_verbatim_short_chars` (40)}{The length in characters, after
+#'     normalising, below which a quotation is held to
+#'     `near_verbatim_sim_short` instead of `near_verbatim_sim`.}
 #' }
 #'
 #' @section Where the defaults come from:
@@ -825,7 +830,8 @@ check_option <- function(name, value) {
 #' its warning off.
 #'
 #' @seealso [hr_register_model()] to correct a model's limits,
-#'   [hr_set_tokenizer()], [hr_budget()], [hr_cache()]
+#'   [hr_set_tokenizer()], [hr_budget()], [hr_cache()],
+#'   `vignette("runs")`, section "Limits"
 #' @export
 #' @examples
 #' old <- hr_options(verbose = FALSE)

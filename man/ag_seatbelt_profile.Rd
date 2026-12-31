@@ -29,7 +29,8 @@ text, in the form \code{sandbox-exec -p} takes.
 cat(ag_seatbelt_profile(tempdir()))
 }
 \seealso{
-\code{\link[=ag_sandbox]{ag_sandbox()}}
+\code{\link[=ag_sandbox]{ag_sandbox()}},
+\code{vignette("agent-safety")}, section "The seatbelt sandbox"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -55,6 +56,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

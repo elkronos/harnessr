@@ -70,8 +70,12 @@ row a dropped record repeats, \code{file} the document matched to it, and
 towards the row it repeats, which is where the match is reported; a
 second copy the duplicate's own path points to is shown on the
 duplicate's row.}
-\item{\code{counts}}{Identified, per database, duplicates removed, distinct
-records, reports sought, reports retrieved, reports not retrieved.}
+\item{\code{counts}}{A data frame of \code{stage} and \code{n}: records identified,
+duplicates removed, records screened (the distinct records), reports
+sought, reports retrieved and reports not retrieved.}
+\item{\code{by_database}}{How many records each database gave, before
+duplicates were removed. An export that names no database is counted
+under its file name.}
 \item{\code{search}}{The \code{gr_search()}, or \code{NULL}.}
 \item{\code{export_file}}{The file each row's export named, as it was written
 there.}
@@ -132,7 +136,8 @@ guideline for reporting systematic reviews. \emph{BMJ}, n71.
 \doi{10.1136/bmj.n71}
 }
 \seealso{
-\code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_inventory]{gr_inventory()}}
+\code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_inventory]{gr_inventory()}},
+\code{vignette("review")}, section "From a search to a review"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

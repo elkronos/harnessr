@@ -7,7 +7,8 @@
 ag_sandbox_image(name = ag_image_default(), docker = "docker")
 }
 \arguments{
-\item{name}{The image's name.}
+\item{name}{The image's name. A run looks for the default,
+\code{"harnessr-agent:r-4"}; tell it any other name as above.}
 
 \item{docker}{The docker program.}
 }
@@ -17,11 +18,21 @@ ag_sandbox_image(name = ag_image_default(), docker = "docker")
 \description{
 \code{ag_sandbox_image()} builds the image the \code{"container"} sandbox runs
 commands in, from the Dockerfile shipped in
-\code{system.file("agent-sandbox", package = "harnessr")}: R with testthat,
-and digest, httr and jsonlite for tasks mined from packages that import
-them. Building it downloads the base image (about 1 GB) the first time,
-so run it once, yourself, when you are ready to; run it again after the
-Dockerfile changes.
+\code{system.file("agent-sandbox", package = "harnessr")}. Building it
+downloads the base image (about 1 GB) the first time, so run it once,
+yourself, when you are ready to; run it again after the Dockerfile
+changes.
+}
+\details{
+The image holds testthat, withr, digest, httr and jsonlite, with what those
+need. The container has no network, so any other package your code imports
+must be in the image. Build your own on top of this one, from a Dockerfile
+such as
+\preformatted{FROM harnessr-agent:r-4
+RUN install2.r --error dplyr}
+and name it in the run's configuration,
+\code{hr_config("automated", safety.sandbox_image = "my-image:1")}, or give
+\code{image = "my-image:1"} to \code{\link[=ag_run]{ag_run()}}.
 }
 \examples{
 \dontrun{
@@ -31,7 +42,8 @@ ag_sandbox_image()
 }
 }
 \seealso{
-\code{\link[=ag_sandbox]{ag_sandbox()}}
+\code{\link[=ag_sandbox]{ag_sandbox()}},
+\code{vignette("agent-safety")}, section "The container"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -57,6 +69,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_size}()},
 \code{\link{ag_seatbelt_profile}()},

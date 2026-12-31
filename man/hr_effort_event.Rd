@@ -25,11 +25,18 @@ boundary. Nothing is written unless an escalation policy has already sent
 a request on this trace, so a run without one records nothing new.
 }
 \examples{
+cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+pol <- hr_effort_escalate(base = "low", to = "high")
 tr <- hr_trace()
-hr_effort_event(tr, "disagreement")   # no policy has run: nothing recorded
+hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+        effort = pol)$text
+hr_effort_event(tr, "disagreement")   # your own check failed
+hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+        effort = pol)$text
 }
 \seealso{
-\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_log]{hr_effort_log()}}
+\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_log]{hr_effort_log()}},
+\code{vignette("effort")}, section "Reporting a trigger: \code{hr_effort_event()}"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -250,13 +250,14 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   # The run's own limits hold through the trace: its governor's, or the
   # session's when it has none (hr_tool_loop() keeps both). These are the
   # loop's backstop, so the loop never runs on without one.
+  fixed <- function(x) structure(x, set_by = "fixed by the 'agentic' reader")
   map <- source_chunk_map(chunks)
   tools <- agentic_tools(d, spec, seen, max_chars)
   tools <- agentic_track_tools(tools, seen)
   loop <- hr_tool_loop(client, agentic_messages(d, question), tools,
                        model = spec$model,
                        max_steps = as.integer(spec$max_tool_steps %||% 8L),
-                       max_usd = 5, max_tokens = 2e6,
+                       max_usd = fixed(5), max_tokens = fixed(2e6),
                        max_output = spec$max_answer_tokens, max_result_chars = max_chars,
                        trace = trace,
                        label = "agentic.step", effort = spec$effort,

@@ -31,10 +31,14 @@
 #' from, whether that sentence is in the document, what was written and which rows
 #' each claim rests on, and what the run cost.
 #'
-#' Pass the stages you ran. Every argument is optional, and the report leaves
-#' out what you omit.
+#' Pass the stages you ran; the report leaves out what you omit. You must give
+#' `path` and at least one of `screening`, `extraction`, `synthesis` and
+#' `answer`. Without one of those four, or when a stage is not the object it
+#' should be, the call stops with an error of class `gr_bad_audit_input`.
 #'
-#' @param path Where to write the file.
+#' @param path Where to write the HTML file. A file already there is replaced
+#'   without asking. The report quotes passages from your documents, so check
+#'   who may read them before you share it.
 #' @param screening,extraction,synthesis The objects from [gr_screen()],
 #'   [gr_extract()] and [gr_synthesise()].
 #' @param protocol The [gr_protocol()] the run was made under. Worth passing even
@@ -187,7 +191,8 @@
 #' guideline for reporting systematic reviews. *BMJ*, n71.
 #' \doi{10.1136/bmj.n71}
 #' @seealso [gr_flow()], [gr_screen()], [gr_extract()], [gr_synthesise()],
-#'   [gr_verify_evidence()], [answer_document()], [gr_read_many()]
+#'   [gr_verify_evidence()], [answer_document()], [gr_read_many()],
+#'   `vignette("review")`, section "Counting and reporting the run"
 #' @export
 #' @examples
 #' fields <- gr_fields(design = "The study design")
@@ -445,15 +450,14 @@ protocol_criteria <- function(label, v) {
 #' @noRd
 protocol_schema <- function(fields, label = "Extraction schema") {
   if (is.null(fields)) return(NULL)
+  part <- function(key, none) vapply(fields, function(f) as_chr1(f[[key]], none), character(1))
+  shown <- data.frame(field = names(fields), type = part("type", NA_character_), stringsAsFactors = FALSE)
+  # Only where a field has one: most schemas have none.
+  scale <- part("scale", "")
+  if (any(nzchar(scale))) shown$scale <- scale
+  shown$description <- part("description", NA_character_)
   c(sprintf("<p><strong>%s</strong></p>", esc(label)),
-    html_table(data.frame(field = names(fields),
-                          type = vapply(fields, function(f) as_chr1(f$type, NA_character_),
-                                        character(1)),
-                          description = vapply(fields, function(f) as_chr1(f$description,
-                                                                           NA_character_),
-                                               character(1)),
-                          stringsAsFactors = FALSE),
-               caption = label %||% "Extraction schema", scope = TRUE))
+    html_table(shown, caption = label %||% "Extraction schema", scope = TRUE))
 }
 
 #' @noRd
@@ -529,8 +533,8 @@ protocol_drift <- function(protocol, screening = NULL, extraction = NULL, synthe
   list(checked = checked, differ = differ, shown = shown)
 }
 
-#' Two schemas define the same fields: names, types, descriptions and allowed
-#' values alike, in any order.
+#' Two schemas define the same fields: names, types, descriptions, allowed
+#' values and scales alike, in any order.
 #' @noRd
 same_fields <- function(a, b) {
   key <- function(f) {
@@ -539,7 +543,7 @@ same_fields <- function(a, b) {
       g <- f[[i]]
       paste(names(f)[i], as_chr1(g$type, ""), trimws(as_chr1(g$description, "")),
             paste(sort(as.character(g$values %||% character(0))), collapse = "\u001f"),
-            sep = "\u001e")
+            as_chr1(g$scale, ""), sep = "\u001e")
     }, character(1))
   }
   ka <- key(a); kb <- key(b)
@@ -1513,17 +1517,23 @@ audit_calibration <- function(calibration) {
 #' @noRd
 audit_calibration_recall <- function(calibration) {
   pct <- function(v) if (is.null(v) || is.na(v)) "--" else sprintf("%.1f%%", 100 * v)
+  # The worst case is worked out from the same judged records.
+  full <- calibration_is_full_count(calibration)
+  exact <- "(exact: every screened record was judged)"
   r <- calibration[["recall", exact = TRUE]]
   main <- if (is.list(r) && !is.na(r$estimate)) {
-    sprintf(paste0("<p><b>Recall:</b> %s (%s to %s, %.0f%%); one-sided lower bound %s.</p>"),
+    if (full) sprintf("<p><b>Recall:</b> %s %s.</p>", pct(r$estimate), exact)
+    else sprintf(paste0("<p><b>Recall:</b> %s (%s to %s, %.0f%%); one-sided lower bound %s.</p>"),
             pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound))
   }
   w <- calibration[["worst_case", exact = TRUE]]
   worst <- if (is.list(w) && !is.null(calibration[["reviewers", exact = TRUE]])) {
     wr <- w$recall; wl <- w$lost
-    figs <- c(if (is.list(wr) && !is.na(wr$estimate))
-                sprintf("recall %s (%s to %s), one-sided lower bound %s", pct(wr$estimate),
-                        pct(wr$lower), pct(wr$upper), pct(wr$bound)),
+    figs <- c(if (is.list(wr) && !is.na(wr$estimate)) {
+                if (full) sprintf("recall %s %s", pct(wr$estimate), exact)
+                else sprintf("recall %s (%s to %s), one-sided lower bound %s", pct(wr$estimate),
+                             pct(wr$lower), pct(wr$upper), pct(wr$bound))
+              },
               if (is.list(wl) && !is.na(wl$bound))
                 sprintf("about %.0f eligible record(s) excluded, upper bound %.0f",
                         wl$estimate, wl$bound),

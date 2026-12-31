@@ -161,5 +161,6 @@ o
 attr(o, "claims")
 }
 \seealso{
-\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_synthesise]{gr_synthesise()}}, \code{\link[=gr_gaps]{gr_gaps()}}, \code{\link[=gr_outline_pick]{gr_outline_pick()}}
+\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_synthesise]{gr_synthesise()}}, \code{\link[=gr_gaps]{gr_gaps()}}, \code{\link[=gr_outline_pick]{gr_outline_pick()}},
+\code{vignette("review")}, section "Writing from claims instead of from rows"
 }

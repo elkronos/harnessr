@@ -15,7 +15,12 @@
 #     produces a hard API failure;
 #   * script-aware: CJK and other dense scripts are counted per-character.
 
-#' Register or inspect the active tokenizer
+#' Choose how tokens are counted, or register your own counter
+#'
+#' Sets the tokenizer that token counts and budgets use for the rest of the
+#' session. With `fn` it first registers your own counter under `name`.
+#' [hr_tokenizer()] returns the active one. `"tiktoken"` needs the reticulate
+#' package and Python's tiktoken, and stops with an error without them.
 #'
 #' @param name One of the built-in tokenizers (`"heuristic"`, `"words"`,
 #'   `"chars"`, `"tiktoken"`) or a name previously registered with a custom
@@ -24,7 +29,8 @@
 #'   integer vector of token counts. Supplying it registers a custom tokenizer
 #'   under `name`.
 #' @return Invisibly, the name of the newly active tokenizer.
-#' @seealso [hr_tokenizer()], [hr_count_tokens()], [hr_budget()]
+#' @seealso [hr_tokenizer()], [hr_count_tokens()], [hr_budget()],
+#'   `vignette("models")`, section "Plugging in a real tokenizer"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -65,7 +71,8 @@ hr_set_tokenizer <- function(name, fn = NULL) {
 #'   this name. A registered function can replace a built-in name.
 #' @return The active tokenizer's name. With `details = TRUE`, a list
 #'   with `name` and the logical `custom` flag. No tokenizer runs.
-#' @seealso [hr_set_tokenizer()], [hr_count_tokens()]
+#' @seealso [hr_set_tokenizer()], [hr_count_tokens()],
+#'   `vignette("models")`, section "Accuracy of the default count"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -115,7 +122,8 @@ hr_tokenizer <- function(details = FALSE) {
 #' @return Integer vector of token counts: under the default tokenizer, an
 #'   estimate built to err high (Details names the one kind of text where it
 #'   can fall short).
-#' @seealso [hr_set_tokenizer()], [hr_truncate_tokens()], [hr_budget()]
+#' @seealso [hr_set_tokenizer()], [hr_truncate_tokens()], [hr_budget()],
+#'   `vignette("models")`, section "Counting tokens"
 #' @family cost and token functions
 #' @export
 #' @examples

@@ -20,7 +20,9 @@ gr_audit_report(
 )
 }
 \arguments{
-\item{path}{Where to write the file.}
+\item{path}{Where to write the HTML file. A file already there is replaced
+without asking. The report quotes passages from your documents, so check
+who may read them before you share it.}
 
 \item{screening, extraction, synthesis}{The objects from \code{\link[=gr_screen]{gr_screen()}},
 \code{\link[=gr_extract]{gr_extract()}} and \code{\link[=gr_synthesise]{gr_synthesise()}}.}
@@ -76,8 +78,10 @@ from, whether that sentence is in the document, what was written and which rows
 each claim rests on, and what the run cost.
 }
 \details{
-Pass the stages you ran. Every argument is optional, and the report leaves
-out what you omit.
+Pass the stages you ran; the report leaves out what you omit. You must give
+\code{path} and at least one of \code{screening}, \code{extraction}, \code{synthesis} and
+\code{answer}. Without one of those four, or when a stage is not the object it
+should be, the call stops with an error of class \code{gr_bad_audit_input}.
 }
 \section{Readers of the report}{
 
@@ -231,5 +235,6 @@ guideline for reporting systematic reviews. \emph{BMJ}, n71.
 }
 \seealso{
 \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
-\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_read_many]{gr_read_many()}}
+\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_read_many]{gr_read_many()}},
+\code{vignette("review")}, section "Counting and reporting the run"
 }

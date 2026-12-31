@@ -138,7 +138,8 @@
 #'   object, `positive` is `NULL` and the list also holds `rubric_sha256`
 #'   and `pass_levels`, both in the hash, and `rubric_object`, the
 #'   [hr_rubric()] itself.
-#' @seealso [hr_judge()], [hr_judge_validate()], [hr_scorer_judge()]
+#' @seealso [hr_judge()], [hr_judge_validate()], [hr_scorer_judge()],
+#'   `vignette("judges")`, section "Validating a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -161,7 +162,9 @@
 #' try(hr_judge_config("mock-model", r, mode = "select"))
 hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise"), orders = 2,
                             schema = NULL, positive = NULL) {
-  plain_args()
+  plain_args(skip = "schema")
+  given <- schema
+  schema <- plain_schema(schema)
   mode <- match.arg(mode)
   if (!is_bench_string(model)) {
     gr_abort("`model` must be one non-blank string.", class = "gr_bad_setting")
@@ -208,7 +211,7 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
                class = "gr_bad_setting")
     }
     e <- v[["enum", exact = TRUE]]
-    if (length(e)) grades <- as.character(unlist(e, use.names = FALSE))
+    if (length(e)) grades <- as.character(unlist(plain_values(e), use.names = FALSE))
   }
   if (!is.null(spec)) {
     # The rubric's levels are the only grades, whatever the schema's enum.
@@ -238,6 +241,8 @@ hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise
     cfg$pass_levels <- spec$pass_levels
     cfg$rubric_object <- spec
   }
+  # Kept for judge_config_hash(), only when there was something to convert.
+  if (!identical(given, schema)) attr(cfg, "int64_schema") <- given
   cfg$hash <- judge_config_hash(cfg)
   structure(cfg, class = "hr_judge_config")
 }
@@ -260,9 +265,18 @@ judge_key_parts <- function(cfg) {
   append(.hr_judge_key_parts, .hr_judge_rubric_parts, after = match("rubric", .hr_judge_key_parts))
 }
 
+#' The hash of a configuration. An earlier version kept the 64-bit integers of a
+#' schema as they came, which is seen to as in reference_hash().
 #' @noRd
 judge_config_hash <- function(cfg) {
-  hr_hash(unclass(cfg)[judge_key_parts(cfg)])
+  given <- attr(cfg, "int64_schema", exact = TRUE) %||% cfg$schema
+  parts <- unclass(cfg)[judge_key_parts(cfg)]
+  parts["schema"] <- list(plain_schema(cfg$schema))
+  h <- hr_hash(parts)
+  if (identical(given, parts$schema)) return(h)
+  parts$schema <- given
+  hash_given(h, hr_hash(parts))
+  h
 }
 
 #' The first eight words of a text, for naming it on one line.
@@ -409,7 +423,8 @@ print.hr_judge_config <- function(x, ...) {
 #'     candidates and the configuration used.}
 #'   \item{`trace`}{The judge's own `gr_trace`.}
 #' }
-#' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()]
+#' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()],
+#'   `vignette("judges")`, section "Asking a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -432,7 +447,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
                      trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
                      positive = NULL) {
-  plain_args()
+  plain_args(skip = "schema")
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -910,7 +925,8 @@ print.hr_judgement <- function(x, ...) {
 #' Wilson, E. B. (1927). Probable inference, the law of succession, and
 #' statistical inference. *Journal of the American Statistical Association*,
 #' 22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
-#' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()]
+#' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()],
+#'   `vignette("judges")`, section "Validating a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -1632,7 +1648,8 @@ validation_ceiling_text <- function(x) {
 #'   `admission_sha256` (the admission's `record_sha256`, `NA` without one)
 #'   and `admitted` (`TRUE` or `FALSE`, `NA` without an admission).
 #'   [hr_benchmark()] records these in its `scorer_provenance` attribute.
-#' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()]
+#' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()],
+#'   `vignette("judges")`, section "Scoring with a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -1882,7 +1899,8 @@ judge_not_admitted_first <- function() {
 #' every inclusion stratum. Small inclusion probabilities with few labels
 #' give intervals that are too narrow: with about 150 labels drawn at 0.05
 #' and 0.4, a nominal 95% interval covered the true mean about 91% of the
-#' time in simulation.
+#' time in simulation. A bound can lie below 0 or above 1 when the mean is near
+#' the end of the scale, and is returned as computed (see [hr_ppi()]).
 #'
 #' @param judge_scores The judge's score for every item, numeric or logical
 #'   (1 or `TRUE` for right), no `NA`.
@@ -1902,7 +1920,8 @@ judge_not_admitted_first <- function() {
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 #' (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 #' \doi{10.1126/science.adi6000}
-#' @seealso [hr_ppi()], [hr_judge_validate()]
+#' @seealso [hr_ppi()], [hr_judge_validate()],
+#'   `vignette("judges")`, section "Scoring with a judge"
 #' @family judges
 #' @export
 #' @examples

@@ -66,7 +66,8 @@ hr_judge_valid(back$validations[[1]], cfg)
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}}
+\code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_validation_save]{hr_judge_validation_save()}},
+\code{vignette("judges")}, section "Sharing a validation record"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

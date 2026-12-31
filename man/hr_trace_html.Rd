@@ -193,5 +193,6 @@ report lists, \code{\link[=hr_module_indicators]{hr_module_indicators()}} for th
 module, \code{\link[=ag_report]{ag_report()}} for the page of a coding-agent run, which
 contains this report, \code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs,
 \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}, \code{\link[=hr_trace_read]{hr_trace_read()}},
-\code{\link[=hr_trace_save]{hr_trace_save()}}, and \code{vignette("observe")}
+\code{\link[=hr_trace_save]{hr_trace_save()}}, and
+\code{vignette("observe")}, section "The report and the timeline"
 }

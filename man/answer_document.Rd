@@ -76,5 +76,6 @@ answer_document(txt, "What is the answer?", "fast", client = cl, return = "text"
 \seealso{
 \code{\link[=gr_recipes]{gr_recipes()}} for the built-in pipelines, \code{\link[=gr_compare]{gr_compare()}} to run
 several, \link{gr_answer} for the returned object, \code{\link[=hr_options]{hr_options()}} for the cost
-and call caps
+and call caps,
+\code{vignette("harnessr")}, section "Your first question"
 }

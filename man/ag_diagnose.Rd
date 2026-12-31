@@ -87,6 +87,9 @@ that request lost. It is 0 for a request whose provider reports no cache
 writes; the lost cache is still counted in \code{cache_rewrites}, listed in
 \code{issues} and named in \code{findings}.
 
+A merge of several agents' patches (\code{\link[=ag_swarm_combine]{ag_swarm_combine()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}})
+is no run of an agent, so it is left out, unless \code{path} is its folder.
+
 A line of text from a run that holds the value of a credential this
 session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld.
 
@@ -115,7 +118,7 @@ d$modules[d$modules$fires > 0, c("kind", "name", "fires")]
 \code{\link[=ag_trace_mine]{ag_trace_mine()}} for one run's compactions, repeats and
 surprises, \code{\link[=ag_report]{ag_report()}} and \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run,
 \code{\link[=hr_module_indicators]{hr_module_indicators()}}, \code{\link[=ag_audit]{ag_audit()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=hr_findings]{hr_findings()}},
-and \code{vignette("observe")}
+\code{vignette("agent")}, section "A folder of runs", and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -140,6 +143,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

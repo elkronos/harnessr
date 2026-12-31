@@ -83,7 +83,8 @@
 #' @seealso [gr_embedders()] for what is registered, [gr_register_embedder()]
 #'   to add one, [hr_client()], [gr_segment_spec()] for `method = "semantic"`,
 #'   [gr_read_spec()] for `reader = "retrieve"`, [hr_models()] for the
-#'   embedding models in the registry
+#'   embedding models in the registry,
+#'   `vignette("core")`, section "Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model`"
 #' @examples
 #' cl <- hr_mock_client()
 #' e <- hr_embed(cl, c("cats sleep all day", "dogs bark all night",
@@ -463,7 +464,7 @@ embed_api <- function(texts, params) {
       # `api-key` header for chat needs it for embeddings too, and two copies of
       # the header logic is how one of them ends up a release behind.
       headers <- request_headers(client)
-      if (is.null(headers)) no_credentials_error()
+      if (is.null(headers)) no_credentials_error(client)
       # An embeddings request is billed like any other request, so it answers
       # to the same limits and goes in the same ledger. It used to do neither:
       # semantic segmentation, retrieve and iterative spent outside

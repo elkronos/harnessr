@@ -41,8 +41,12 @@ about what counts as the primary outcome; it does not decide what is
 collected, because \code{fields} does that. Defaults to a neutral instruction.}
 
 \item{recipe}{The ingest and segmentation to use. The reader is always
-\code{extract}, whatever the recipe says, and a \verb{reader =} override in \code{...}
-is an error.}
+\code{extract}, whatever the recipe says, and a \verb{reader =} override in \code{...} is
+an error. The default, \code{"research"}, cleans with the \code{"academic"} preset,
+which removes figure and table captions, and the reference list with all
+that follows it, before the model reads the text. A value stated only in a
+caption or in an appendix after the references then looks like one the
+document does not report. To keep them, pass \code{clean = "standard"}.}
 
 \item{client, store, on_error, max_total_usd, recursive}{As \code{\link[=gr_read_many]{gr_read_many()}}.
 Set \code{store} for a long run: an interrupted extraction resumes instead of
@@ -180,8 +184,9 @@ fragment supports only a value it spells. A number counts when the
 sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 "3.2 x 10^-5", "1.2 million" or
-"$1.2 bn", "$1.2 B" (a letter after a space counts as a scale beside a
-currency, or in a field that asks for money), "half a million", "54\%" or "Fifty-four percent" for 0.54,
+"$1.2 bn", "$1.2 B" (a letter after a number counts as a scale unless the
+field or the sentence shows that it is a unit; see \code{\link[=gr_field]{gr_field()}}), "half a
+million", "54\%" or "Fifty-four percent" for 0.54,
 "a quarter", "one in five", "two and a half", and English number words
 ("Twenty-four", "three"). One figure with a dot and three digits after it,
 such as "1.204", can be read both ways: it supports 1.204 and, as many
@@ -211,10 +216,19 @@ The check establishes that the sentence states the number. It does not
 establish that the number counts what the field describes: "The dose was 240 mg daily."
 verifies \code{n = 240} as readily as "240 patients were randomised." does, and
 so does a quotation that joins such a sentence to another with "\link{...}".
-If that matters, read the \code{quote} as well as \code{verified}. Nor does it know the
-scale a field is meant in: 1.2 is verified by "$1.2 B" as well as 1.2e9 is,
-since the field may ask for billions. Say which in the field's
-description, with the currency (see \code{\link[=gr_field]{gr_field()}}).
+If that matters, read the \code{quote} as well as \code{verified}.
+
+A number that a scale follows ("$1.2 B", "3.4 million", "12k") supports a
+value only at the scale the field asks for, by \code{scale} of \code{\link[=gr_field]{gr_field()}} or in
+its description: 1.2 for a field in billions, 1200 for one in millions, and
+1200000000 for one that names no scale. The same amount at another scale, such
+as 1.2 or 1200 for that last field, stays, unverified, and a warning (in the
+row's \code{summary$warnings}, class \code{gr_extract_scale_mismatch}) names the field.
+A value that is the amount at no scale, such as 120, stays unverified and is
+counted without that warning. A letter that nothing shows to
+be a unit counts as a scale here too. The check sees only a scale at the
+number: where it stands elsewhere, as "USD millions" above a column of a
+table does, a quote of "1.2" supports 1.2 whatever scale the field asks for.
 
 \code{n_unverified} counts the cells in that row whose value could not be tied to a
 verbatim span, either because no quote was given, or because the quote is
@@ -273,6 +287,10 @@ x$table[, c("document", "design", "n", "n_unverified", "status")]
 x$evidence[, c("field", "quote", "verified")]
 }
 \seealso{
-\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_read_many]{gr_read_many()}},
-\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}
+\code{\link[=gr_fields]{gr_fields()}} and \code{\link[=gr_protocol]{gr_protocol()}} for the schema,
+\code{\link[=gr_extract_agreement]{gr_extract_agreement()}} to compare the table with another, such as a
+person's, \code{\link[=gr_claims]{gr_claims()}} and \code{\link[=gr_synthesise]{gr_synthesise()}} for the next stages,
+\code{\link[=gr_audit_report]{gr_audit_report()}} to show each value with its quote, \code{\link[=gr_read_many]{gr_read_many()}},
+\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}},
+\code{vignette("review")}, section "Extraction"
 }

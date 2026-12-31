@@ -2,7 +2,7 @@ layer,group,fn,guide,section
 Core,Call a model,hr_call,core,A first call
 Core,Call a model,hr_client,core,Clients
 Core,Call a model,hr_mock_client,core,Clients
-Core,Call a model,hr_schema,core,Structured replies
+Core,Call a model,hr_schema,extending,Parameter schemas
 Core,Call a model,hr_tool_loop,core,Tool calls
 Core,Limit and pay once,hr_governor,runs,Limits
 Core,Limit and pay once,hr_options,runs,Limits
@@ -26,7 +26,7 @@ Core,Read a run back,hr_module_indicators,observe,What did each module change?
 Core,Read a run back,hr_context_replay,observe,"Another context strategy, offline"
 Core,Compose and configure,hr_step,compose,Steps
 Core,Compose and configure,hr_chain,compose,Chains
-Core,Compose and configure,hr_flow,compose,Branches and loops
+Core,Compose and configure,hr_flow,workflows,A first workflow: two steps
 Core,Compose and configure,hr_config,configuration,Building a configuration
 Core,Compose and configure,hr_register,extending,Registering any kind with hr_register()
 Core,Measure and compare,hr_benchmark,evaluate,Running a benchmark
@@ -54,19 +54,23 @@ Coding agent,Task and run,ag_task,agent,A repository and a task
 Coding agent,Task and run,ag_run,agent,A run
 Coding agent,Task and run,ag_resume,agent,"Stopping, resuming and replaying"
 Coding agent,Task and run,ag_replay,agent,"Stopping, resuming and replaying"
-Coding agent,Task and run,ag_swarm,agent,Several tasks at once
 Coding agent,Task and run,ag_notes,agent,Notes from earlier runs
+Coding agent,Several agents,ag_swarm,swarms,"A first swarm, offline"
+Coding agent,Several agents,ag_swarm_combine,swarms,Putting the patches together
+Coding agent,Several agents,ag_swarm_planner,swarms,Let a model divide it
+Coding agent,Several agents,ag_step,workflows,Use agents as steps
+Coding agent,Several agents,ag_team,workflows,Agents that work together
+Coding agent,Several agents,ag_flow_design,workflows,Let a model design it
 Coding agent,Policy and sandbox,ag_policy,agent-safety,The policy
 Coding agent,Policy and sandbox,ag_sandbox,agent-safety,Sandboxes
 Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs
 Coding agent,Policy and sandbox,ag_tool,extending,A read-only tool for the coding agent
 Coding agent,Read a run back,ag_result,agent,The run folder
 Coding agent,Read a run back,ag_report,agent,What a run did
-Coding agent,Read a run back,ag_diagnose,agent,What a run did
-Coding agent,Read a run back,ag_trace_mine,agent,What a run did
+Coding agent,Read a run back,ag_diagnose,agent,A folder of runs
+Coding agent,Read a run back,ag_trace_mine,agent,One run in detail
 Coding agent,Compare settings,ag_task_set,experiments,Task sets
 Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
 Coding agent,Compare settings,ag_edits_arm,experiments,An arm that edits its harness for each task
-Coding agent,Compare settings,ag_swarm_arm,experiments,A swarm as an arm
-Coding agent,Compare settings,ag_swarm_planner,experiments,Let a model divide the task
+Coding agent,Compare settings,ag_swarm_arm,swarms,Is it better than one agent?
 Coding agent,Compare settings,ag_calibrate,experiments,Calibration

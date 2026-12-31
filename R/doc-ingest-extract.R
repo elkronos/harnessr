@@ -20,9 +20,14 @@
 
 #' Register a document extractor
 #'
+#' Adds a reader for a file format of your own. The registration lasts until
+#' the R session ends.
+#'
 #' @param name Short name for the extractor.
 #' @param extensions Character vector of file extensions it claims, in either
-#'   case, with or without the leading dot.
+#'   case, with or without the leading dot. When several extractors claim one
+#'   extension, a built-in one included, harnessr uses the one you registered
+#'   last.
 #' @param fn Function of `(path, opts)` returning a data frame with columns
 #'   `text`, and optionally `page`, `section`, `kind`. `fn` can list the pages
 #'   it could not turn into text in `attr(result, "gr_unread_pages")`;
@@ -30,11 +35,13 @@
 #'   that needed OCR and did not get it.
 #' @param description One-line description shown by [gr_extractors()].
 #' @return Invisibly, `name`.
-#' @seealso [gr_extractors()], [gr_ingest()], [gr_register_cleaner()]
+#' @seealso [gr_extractors()], [gr_ingest()], [gr_register_cleaner()],
+#'   `vignette("extending")`, section "Getting text in: extractors and cleaners"
 #' @family ingest functions
 #' @export
 #' @examples
-#' # A minimal extractor for tab-separated files: one block per row.
+#' # One block per row for tab-separated files. This replaces the built-in
+#' # reading of .tsv files for the rest of the session.
 #' gr_register_extractor("tsv", "tsv", description = "TSV, one block per row",
 #'   fn = function(path, opts) {
 #'     d <- utils::read.delim(path, stringsAsFactors = FALSE)
@@ -58,7 +65,8 @@ gr_register_extractor <- function(name, extensions, fn, description = "") {
 #'   The last two columns are `version` and `contract`, `NA` for an extractor
 #'   registered with [gr_register_extractor()] and filled for one registered with
 #'   [hr_register()].
-#' @seealso [gr_register_extractor()], [gr_ingest()]
+#' @seealso [gr_register_extractor()], [gr_ingest()],
+#'   `vignette("ingest")`, section "What harnessr can read"
 #' @family ingest functions
 #' @export
 #' @examples

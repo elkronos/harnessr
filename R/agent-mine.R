@@ -61,7 +61,11 @@
 #' @return An [ag_task_set()] of specifications with `repo = TRUE`, each
 #'   with `source` holding the commit and its subject. Run its tasks with
 #'   `ag_task_set_tasks(set, repo)`.
-#' @seealso [ag_task_set_verify()], [ag_task_set()]
+#'   When no commit fits, the call stops with an error of class `ag_no_tasks`.
+#'   Raise `max_r_files`, `max_r_lines` or `max_test_files`, or use a
+#'   repository whose commits change code and its tests together.
+#' @seealso [ag_task_set_verify()], [ag_task_set()],
+#'   `vignette("experiments")`, section "Task sets"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -170,7 +174,8 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 #'   package that did not install, a missing package, or an installed
 #'   package older than another package requires (common when the
 #'   repository is itself a dependency of testthat).
-#' @seealso [ag_mine_tasks()]
+#' @seealso [ag_mine_tasks()],
+#'   `vignette("experiments")`, section "Task sets"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

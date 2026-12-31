@@ -141,7 +141,8 @@ gr_read_label_studio(path, "grade", rater_key = "a key kept elsewhere")$rater_id
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_scores]{hr_scores()}}, \code{\link[=hr_rubric]{hr_rubric()}}, \code{\link[=gr_read_labels]{gr_read_labels()}}
+\code{\link[=hr_scores]{hr_scores()}}, \code{\link[=hr_rubric]{hr_rubric()}}, \code{\link[=gr_read_labels]{gr_read_labels()}},
+\code{vignette("judges")}, section "Label Studio exports"
 
 Other judges: 
 \code{\link{hr_bench_outputs}()},

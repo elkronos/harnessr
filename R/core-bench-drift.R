@@ -148,8 +148,12 @@
 #' @param client The client the live runs call; see [hr_benchmark()].
 #' @param reference The [hr_reference()] the frozen benchmark scored.
 #' @param scorer The scorer the frozen benchmark used; checked by name.
-#' @param governor An [hr_governor()] the live rerun is held to, or `NULL`
-#'   to take the limits from [hr_options()].
+#' @param governor An [hr_governor()] the live rerun is held to, or `NULL` to
+#'   take the limits from [hr_options()] (400 calls and 5 US dollars unless you
+#'   changed them). The rerun sends the arm's requests for every item `runs`
+#'   times, and a paid API bills them. Give a governor with room for all of
+#'   them: a run that a limit stops counts as wrong, which looks like lost
+#'   accuracy. The result's `notes` say how many live runs ended that way.
 #' @param B The number of cluster resamples, at least 100. Used under
 #'   `method = "bca"`.
 #' @param seed The seed of the live runs' private random stream and of the
@@ -220,7 +224,8 @@
 #' difference in proportions for the paired-sample design. *Statistics in
 #' Medicine*, 17(8), 891-908.
 #' \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
-#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()]
+#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()],
+#'   `vignette("evaluate")`, section "Drift"
 #' @family harness
 #' @export
 #' @examples
@@ -293,13 +298,13 @@ hr_drift_check <- function(frozen, arm, runs = 5, alpha = 0.05, alert = NULL, cl
              class = "hr_drift_mismatch")
   }
   if (is.data.frame(arms_tab) && arm$name %in% arms_tab$arm &&
-      !bench_has_hash(frozen, arm$hash, arm$name, given = attr(arm, "int64_hash", exact = TRUE))) {
+      !bench_has_hash(frozen, arm$hash, arm$name)) {
     gr_abort(sprintf(paste0(
       "Arm '%s' is not the arm the frozen benchmark ran: its hash differs, so its code, ",
       "settings or version changed. Compare two arms with hr_report(); a drift check reruns ",
       "the same one."), arm$name), class = "hr_drift_mismatch")
   }
-  if (!bench_has_hash(frozen, reference$hash, given = reference_int64_hash(reference))) {
+  if (!bench_has_hash(frozen, reference$hash)) {
     gr_abort(paste0("`reference` is not the reference the frozen benchmark scored (its hash ",
                     "differs or the benchmark records none)."), class = "hr_drift_mismatch")
   }

@@ -201,7 +201,8 @@ unlink(root, recursive = TRUE)
 }
 \seealso{
 \code{\link[=gr_reading_set]{gr_reading_set()}}, \code{\link[=hr_options]{hr_options()}} (\code{auto_max_tokens},
-\code{auto_threshold}), \code{\link[=hr_probe_window]{hr_probe_window()}}
+\code{auto_threshold}), \code{\link[=hr_probe_window]{hr_probe_window()}},
+\code{vignette("readers")}, section "Calibrating the automatic choice"
 
 Other reading functions: 
 \code{\link{gr_answer}},

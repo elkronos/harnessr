@@ -111,8 +111,8 @@ cannot change an agent's tools, model, settings or limits, name a part you did
 not give, or go above the limits below.
 
 The design becomes a flow through \code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_node]{hr_node()}} and \code{\link[=ag_team]{ag_team()}}, so
-it passes their checks too. A design that breaks one is refused whole, not cut
-down. \code{fallback} then does the task, and \code{note} says why.
+it passes their checks too. A model's design that breaks one is refused
+whole, not cut down. \code{fallback} then does the task, and \code{note} says why.
 
 The request counts toward \code{max_usd}, and the flow gets what it left. Each agent
 keeps its own limits as well.
@@ -141,7 +141,9 @@ form, build the flow yourself with \code{\link[=hr_node]{hr_node()}}.
 
 \code{design} in the result is a plain list, and \code{save_to} writes it as JSON. Change
 it, then give the list or the file as \verb{design =}. No model is asked then, and
-the design is checked again. An agent that can write to that file can change
+the design is checked again. If your design breaks a check, the call stops
+with an error of class \code{ag_bad_design}. It does not use \code{fallback}.
+An agent that can write to that file can change
 the workflow, so keep the file from agents.
 }
 
@@ -162,7 +164,8 @@ x
 x$flow$run(x$task, list(client = cl, trace = hr_trace()))
 }
 \seealso{
-\code{\link[=ag_team]{ag_team()}}, \code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}}, \code{vignette("compose")}
+\code{\link[=ag_team]{ag_team()}}, \code{\link[=ag_step]{ag_step()}}, \code{\link[=hr_flow]{hr_flow()}},
+\code{vignette("workflows")}, section "Let a model design it"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -187,6 +190,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

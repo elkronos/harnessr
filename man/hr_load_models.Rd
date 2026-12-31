@@ -13,10 +13,12 @@ hr_load_models(file)
 Invisibly, the ids registered, in file order.
 }
 \description{
-Reads a file of models and registers each row as \code{\link[=hr_register_model]{hr_register_model()}}
-would. Use it to set the prices of many models at once: harnessr ships each
-built-in model's limits but no prices, because providers change prices more
-often than the package is released.
+Reads a file of models and registers each row as \code{\link[=hr_register_model]{hr_register_model()}} would.
+Use it to set the prices of many models at once: harnessr ships each built-in
+model's limits but no prices, because providers change prices more often than
+the package is released. The prices last for the current R session: load the
+file again in each new one, for example from a script or your .Rprofile. A
+spending limit does not cover a model without prices (see \code{\link[=hr_governor]{hr_governor()}}).
 }
 \section{File format}{
 
@@ -96,7 +98,8 @@ unlink(prices)
 }
 \seealso{
 \code{\link[=hr_register_model]{hr_register_model()}} for one model, \code{\link[=hr_models]{hr_models()}} to check the
-result, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}
+result, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}},
+\code{vignette("models")}, section "Setting many prices from a file: \code{hr_load_models()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

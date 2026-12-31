@@ -71,5 +71,6 @@ names(o2)
 attr(o2, "claims")
 }
 \seealso{
-\code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}}
+\code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
+\code{vignette("review")}, section "Writing from claims instead of from rows"
 }

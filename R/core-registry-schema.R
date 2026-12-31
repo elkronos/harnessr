@@ -109,7 +109,8 @@ format_settings <- function(x) {
 #' @param name The parameter's name, as the spec field it fills.
 #' @param type One of `"integer"`, `"number"`, `"string"`, `"boolean"`,
 #'   `"enum"`, `"string_vector"`, `"named_map"`, `"module_ref"` or `"file"`.
-#' @param default The value used when none is given.
+#' @param default The value used when none is given. For an `enum`, one of
+#'   `choices`, or `NULL` for the first.
 #' @param min,max Bounds for `integer` and `number`. Either may be a function
 #'   of the parameters resolved before this one, for a bound that depends on
 #'   another setting.
@@ -152,7 +153,8 @@ format_settings <- function(x) {
 #'   boolean, `TRUE` is higher). [hr_validate()] with `loosen = FALSE` refuses
 #'   a value on the other side of the default.
 #' @return An object of class `hr_param`.
-#' @seealso [hr_schema()], [hr_validate()]
+#' @seealso [hr_schema()], [hr_validate()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' p <- hr_param("top_k", "integer", default = 6L, min = 1, max = 1e4,
@@ -201,6 +203,13 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
   }
   if (identical(type, "enum") && (!is.character(choices) || !length(choices))) {
     gr_abort(sprintf("The enum parameter '%s' needs `choices`.", name), class = "gr_bad_setting")
+  }
+  # Else every use without a value would stop, and tell the user to give one of
+  # the choices. `resolve` may take a default of its own.
+  if (identical(type, "enum") && !is.null(default) && !isTRUE(required) && is.null(resolve) &&
+      is.null(tryCatch(match.arg(default, choices), error = function(e) NULL))) {
+    gr_abort(sprintf("The `default` of '%s' must be one of its `choices`: %s.", name,
+                     paste0("\"", choices, "\"", collapse = ", ")), class = "gr_bad_setting")
   }
   bound_ok <- function(b) is.null(b) || is.function(b) || (is.numeric(b) && length(b) == 1L)
   if (!bound_ok(min) || !bound_ok(max)) {
@@ -309,7 +318,8 @@ schema_sources_md <- function(schema) {
 #'   after it.
 #' @return An object of class `hr_schema`: a list of `hr_param`, named by
 #'   parameter.
-#' @seealso [hr_param()], [hr_validate()]
+#' @seealso [hr_param()], [hr_validate()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' s <- hr_schema(
@@ -395,7 +405,8 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #'   settings may only be tightened.
 #' @return A named list with one resolved value per parameter, in schema
 #'   order. A parameter that resolves to `NULL` is kept as a `NULL` element.
-#' @seealso [hr_param()], [hr_schema()]
+#' @seealso [hr_param()], [hr_schema()],
+#'   `vignette("extending")`, section "Parameter schemas"
 #' @export
 #' @examples
 #' s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
@@ -566,7 +577,8 @@ param_as_given <- function(x, p, params) x
 #' @param batched Whether requests can go out in parallel batches, which
 #'   cannot be stopped part way and so are held to their worst case.
 #' @return An object of class `hr_cost`.
-#' @seealso [gr_register_reader()]
+#' @seealso [gr_register_reader()],
+#'   `vignette("extending")`, section "Declaring cost"
 #' @export
 #' @examples
 #' hr_cost(calls = 4, calls_max = 6)

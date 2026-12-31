@@ -16,10 +16,19 @@ allowlist (see \code{\link[=ag_policy]{ag_policy()}} and the \code{safety.comman
 make, and R or Rscript running a script file. Interpreters given inline
 code are asked about even when listed.
 }
+\details{
+No profile uses an allowlist by default. Switch this one on with
+\code{hr_config("automated", safety.command_allowlist = TRUE)}, and narrow it
+with \code{safety.allowlist_only}. The run then denies any other command, or asks
+you when it is not automated and has an \code{approve} function.
+}
 \examples{
 head(ag_command_allowlist())
 }
 \seealso{
+\code{\link[=ag_policy]{ag_policy()}}, \code{\link[=ag_approve_rules]{ag_approve_rules()}}, \code{\link[=hr_config]{hr_config()}},
+\code{vignette("agent-safety")}, section "An allowlist"
+
 Other agent: 
 \code{\link{ag_approve_rules}()},
 \code{\link{ag_audit}()},
@@ -43,6 +52,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -4,6 +4,10 @@ template:
   bootstrap: 5
 
 home:
+  title: An R package to build and test your own language model harness
+  description: >
+    An R package that gives you the parts to build your own harness around a language model,
+    and the experiments to find out which version works best for your work.
   links:
   - text: Try the reviewr examples
     href: https://elkronos.github.io/reviewr/
@@ -21,33 +25,41 @@ navbar:
       - text: Map of harnessr
         href: articles/map.html
       - text: -------
+      - text: Build your own
+      - text: "Your first harness: build it, change it, test it"
+        href: articles/first-harness.html
+      - text: Building workflows
+        href: articles/workflows.html
+      - text: Composing steps into chains
+        href: articles/compose.html
+      - text: Extending harnessr
+        href: articles/extending.html
+      - text: Choosing how much to automate
+        href: articles/automate.html
+      - text: -------
+      - text: Test what works
+      - text: Measuring and comparing configurations
+        href: articles/evaluate.html
+      - text: Experiments, calibration and proposals
+        href: articles/experiments.html
+      - text: Judges and human review
+        href: articles/judges.html
+      - text: -------
       - text: Core
       - text: "The core: calls, clients and results"
         href: articles/core.html
       - text: Models, prices and tokens
         href: articles/models.html
-      - text: "Context: budgets, fitting and cutting"
-        href: articles/context.html
-      - text: "Effort: how hard the model reasons"
-        href: articles/effort.html
       - text: Limits, caching and replay
         href: articles/runs.html
+      - text: "Effort: how hard the model reasons"
+        href: articles/effort.html
+      - text: "Context: budgets, fitting and cutting"
+        href: articles/context.html
       - text: What a run did
         href: articles/observe.html
       - text: Saving and sharing runs
         href: articles/sharing.html
-      - text: Composing steps into chains
-        href: articles/compose.html
-      - text: Measuring and comparing configurations
-        href: articles/evaluate.html
-      - text: Judges and human review
-        href: articles/judges.html
-      - text: Comparing methods and settings
-        href: articles/compare.html
-      - text: Choosing how much to automate
-        href: articles/automate.html
-      - text: Settings reference
-        href: articles/settings.html
       - text: -------
       - text: Documents
       - text: Getting text out of files
@@ -56,10 +68,12 @@ navbar:
         href: articles/segment.html
       - text: Choosing how the model reads
         href: articles/readers.html
+      - text: Comparing document methods and settings
+        href: articles/compare.html
       - text: Many documents and literature reviews
         href: articles/review.html
-      - text: Extending harnessr
-        href: articles/extending.html
+      - text: Checking a review against people
+        href: articles/review-check.html
       - text: -------
       - text: Coding agent
       - text: "Coding agent: runs from task to patch"
@@ -70,88 +84,109 @@ navbar:
         href: articles/configuration.html
       - text: "Coding agent safety: policy, sandboxes and caps"
         href: articles/agent-safety.html
-      - text: Experiments, calibration and proposals
-        href: articles/experiments.html
+      - text: Swarms and teams of agents
+        href: articles/swarms.html
       - text: -------
-      - text: Upgrade
+      - text: Appendices
+      - text: Settings reference
+        href: articles/settings.html
+      - text: Errors and warnings by class
+        href: articles/conditions.html
       - text: Upgrading from older versions
         href: articles/migrate.html
+
+# A page for each version: the changelog is too long to read as one.
+news:
+  one_page: false
 
 articles:
 - title: Get started
   desc: >
-    The ideas, installing, connecting a model, the core in brief, and a first
-    question about a document checked from start to finish. "All articles"
-    says what every guide covers and where each feature lives. The map shows
-    the main functions of each layer; choose one for its arguments and the
-    guide that explains it.
+    Installing, the ideas, a first call, a first chain of your own, and a first
+    question about a document checked from start to finish. "All articles" says what
+    every guide covers. The map shows five things you can build, step by
+    step, and the main functions of each layer with the guide that explains each.
   contents:
   - harnessr
   - articles
   - articles/map
 
+- title: Build your own
+  navbar: Build your own
+  desc: >
+    Build a harness from steps, starting with one call. Join steps into chains and
+    workflows, with checks, loops, agents and a person's approval. Replace a built-in
+    part with one you wrote, and decide which steps a rule or a model may take over
+    from a person.
+  contents:
+  - first-harness
+  - workflows
+  - compose
+  - extending
+  - automate
+
+- title: Test what works
+  navbar: Test what works
+  desc: >
+    Find out which version works best for your work. Compare versions on examples whose
+    right answer you know, test a setting over tasks and seeds before you adopt it, and
+    check a model judge against people before you rely on its grades.
+  contents:
+  - evaluate
+  - experiments
+  - judges
+
 - title: Core
   navbar: Core
   desc: >
-    The harness both layers are built on. What a call returns and the trace
-    that records it; the model registry, the prices you set and token counts;
-    keeping a prompt inside the context window; how hard a reasoning model
-    reasons; spending limits, the cache and replay; reading back what a run
-    did, what it cost and why it failed; saving and sharing runs;
-    composing steps into chains; measuring and comparing configurations;
-    judges and the people who check them; which steps a rule or a model may
-    take over from a person; and every setting with its default.
+    Look up the parts each harness uses: a call and what it returns, models and
+    prices, spending limits, the cache and replay, reasoning effort, room in the
+    context window, reading back what a run did, and saving and sharing runs.
   contents:
   - core
   - models
-  - context
-  - effort
   - runs
+  - effort
+  - context
   - observe
   - sharing
-  - compose
-  - evaluate
-  - judges
-  - compare
-  - automate
-  - settings
 
 - title: Documents
   navbar: Documents
   desc: >
-    The document layer, built on the core. Get text out of a file, cut it
-    into chunks, choose how the model reads them, review many documents from
-    a search export to an audit report, and register document modules of
-    your own.
+    Ask questions of documents. Get text out of a file, cut it into chunks, choose how
+    the model reads them and compare the choices. Then review many documents, from a
+    search export to an audit report, and check the review against people.
   contents:
   - ingest
   - segment
   - readers
+  - compare
   - review
-  - extending
+  - review-check
 
 - title: Coding agent
   navbar: Coding agent
   desc: >
-    The coding-agent layer, built on the core. Run a coding task in a
-    sandbox, with a policy on every tool call, a test gate and repair
-    rounds, caps, a run folder you can stop, resume and replay, and a
-    report. How each stage works inside, with a diagram of each. Then the run
-    configuration and its defaults, the safety model, and the experiments
-    that test a setting before anyone changes it.
+    Give a model a coding task in a sandbox and get a tested patch back. See how each
+    stage works, set the caps and the rules a run must keep, and run several agents
+    at once.
   contents:
   - agent
   - agent-internals
   - configuration
   - agent-safety
-  - experiments
+  - swarms
 
-- title: Upgrade
-  navbar: Upgrade
+- title: Appendices
+  navbar: Appendices
   desc: >
-    Change code written for readgpt or an older harnessr to the current
-    names.
+    Look things up: each setting with its default, common classes of errors and warnings,
+    and the old names with their replacements for code written for readgpt or an older
+    harnessr.
   contents:
+  - settings
+  - conditions
   - migrate
 
 reference:
@@ -160,8 +195,8 @@ reference:
     The harness both layers are built on: calls and clients, the trace of a
     run and the reports that read it, models and prices, context, effort,
     limits, caching and replay, run configuration, modules and their cards,
-    composition and measurement. The groups follow the core guides in order,
-    starting with `vignette("core")`.
+    composition and measurement. Start with `vignette("core")`, or with
+    `vignette("first-harness")` to build something first.
 
 - subtitle: Calls, clients and results
   desc: >
@@ -169,9 +204,10 @@ reference:
     Clients for OpenAI-compatible endpoints and the Messages API, any provider
     ellmer supports, any function you write, and an offline stand-in for practice and tests.
     Signals a run records about its own work, and the schemas that check
-    settings. See `vignette("core")`, and `vignette("sharing")` for trace
-    files. The functions that read a trace back are in the next group, "What
-    a run did".
+    settings. See `vignette("core")`, "Parameter schemas" in
+    `vignette("extending")` for the schemas, `vignette("conditions")` for the
+    classes of errors and warnings, and `vignette("sharing")` for trace files. The
+    functions that read a trace back are in the next group, "What a run did".
   contents:
   - hr_call
   - hr_tool
@@ -314,7 +350,8 @@ reference:
     loops as one arm, derive a chain by
     dropping or replacing a step, list, change and sweep its settings by path,
     give a step a skill, check a step's output by running a program, and turn
-    that program's result into text for a prompt. See `vignette("compose")`.
+    that program's result into text for a prompt. See `vignette("first-harness")` for a
+    start, then `vignette("compose")` and `vignette("workflows")`.
   contents:
   - hr_step
   - hr_chain
@@ -370,9 +407,8 @@ reference:
     that switches it and the typed events it records.
     `hr_check_card_events()` checks a card against what the module records.
     Declare what a module's run costs with `hr_cost()`. See "Registering a
-    step" in `vignette("compose")`, and "Module cards" and "Declaring cost"
-    in `vignette("extending")`. `hr_module_indicators()` and
-    `hr_module_graph()`, under "What a run did", read a run and a
+    step", "Module cards" and "Declaring cost" in `vignette("extending")`.
+    `hr_module_indicators()` and `hr_module_graph()`, under "What a run did", read a run and a
     configuration by these cards.
   contents:
   - hr_register
@@ -575,7 +611,8 @@ reference:
     One question over many documents, and a review from a search export to
     screened studies, an extraction table, a written review and an audit
     report, with the screening measured against a hand-screened sample and a
-    stopping test for prioritised screening. See `vignette("review")`.
+    stopping test for prioritised screening. See `vignette("review")` and
+    `vignette("review-check")`.
   contents:
   - gr_read_many
   - gr_protocol

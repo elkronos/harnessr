@@ -10,10 +10,21 @@
 #' output tokens, so \code{sent_output} can be above \code{initial_output}.
 #' The ceiling is checked against what is sent.
 #'
+#' A configuration it cannot preview stops with an error of class
+#' `hr_preview_unsupported`.
+#'
 #' @param config A trusted [hr_config()] with all caps on, the controller
 #'   off, the quality objective and automatic thinking settings.
-#' @param model Optional actor override. Otherwise set \code{model.actor}.
-#' @return A list with the configuration hash, actor settings, limits from
+#' @param model Optional actor override. Give it when the configuration does not
+#'   set `model.actor`: without either, the call stops.
+#' @return A list with `format`, `config` (the hash), `role`, `model`,
+#'   `model_from`, `effort`, `switch`, `initial_output`, `sent_output`,
+#'   `model_output`, `price_known`, `as_of`, `settings` (a hash), `limits`
+#'   (`max_steps`, `max_calls`, `max_tokens_total`, `max_cost_usd`,
+#'   `max_wall_clock_s`), `output_ceiling`, `actor_allowed`, `reserve_calls` and
+#'   `reserve_usd`.
+#'
+#'   The list holds the configuration hash, actor settings, limits from
 #'   [hr_config_governor()], the session model decision and output ceiling,
 #'   and the amounts held for a closing request. The model ID is visible.
 #'   This checks declarations only. It makes no reservation or admission

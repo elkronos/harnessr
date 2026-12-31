@@ -313,7 +313,8 @@
 #'   its stub), `summarised` (whether a summary stands for it in the next
 #'   request) and `text` (the stored text, never the stub or the summary).
 #' @seealso [hr_say()], [hr_add_turn()], [hr_turn()], [hr_unmask()],
-#'   [hr_ledger()], [hr_restart()], [hr_call()], [hr_governor()]
+#'   [hr_ledger()], [hr_restart()], [hr_call()], [hr_governor()],
+#'   `vignette("context")`, section "Conversations"
 #' @family conversation functions
 #' @export
 #' @examples
@@ -576,6 +577,11 @@ conversation_pack_none <- function(conv, max_output = NULL, extra = 0L, turns = 
 #' request over that share of the budget from a restart (see
 #' [hr_restart()]), which counts only once the request gets a reply.
 #'
+#' In a conversation that condenses (`condense` in [hr_conversation()]), a
+#' history still over the budget after condensing is sent as it is, with a
+#' warning of class `hr_pins_overflow`. With `condense = "none"`, the default,
+#' there is no such warning.
+#'
 #' In a conversation that keeps a ledger, the request carries it just
 #' before the user's turn. With `ledger_propose = TRUE`, a reply is
 #' followed by [hr_ledger_propose()], one more request; see "Decisions
@@ -591,7 +597,8 @@ conversation_pack_none <- function(conv, max_output = NULL, extra = 0L, turns = 
 #'   `temperature`, `effort` or `closing`. The conversation sets `client`,
 #'   `messages`, `model`, `trace` and `label` itself.
 #' @return The [gr_result] of the request, as [hr_call()] returns it.
-#' @seealso [hr_conversation()], [hr_add_turn()], [hr_call()]
+#' @seealso [hr_conversation()], [hr_add_turn()], [hr_call()],
+#'   `vignette("context")`, section "Conversations"
 #' @family conversation functions
 #' @export
 #' @examples
@@ -768,7 +775,8 @@ conversation_note <- function(conv, label, detail) {
 #'   the turn's place when masking leaves it out. With `NULL` the stub shows
 #'   the start of the turn's first line.
 #' @return The new turn's id, invisibly.
-#' @seealso [hr_conversation()], [hr_say()], [hr_turn()]
+#' @seealso [hr_conversation()], [hr_say()], [hr_turn()],
+#'   `vignette("context")`, section "Tags"
 #' @family conversation functions
 #' @export
 #' @examples

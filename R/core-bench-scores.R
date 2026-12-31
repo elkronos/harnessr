@@ -123,7 +123,8 @@
 #' `gr_bad_setting`.
 #' @seealso [hr_scores_read()], [hr_rubric()], and the views built from the
 #'   table: [hr_scores_coders()], [hr_scores_consensus()],
-#'   [hr_scores_agreement()], [hr_scores_judge_labels()]
+#'   [hr_scores_agreement()], [hr_scores_judge_labels()],
+#'   `vignette("judges")`, section "Human scores"
 #' @family judges
 #' @export
 #' @examples
@@ -191,7 +192,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' listed), a quote left open, a quote mark that neither opens nor closes a
 #' cell (each such row is listed), and scores that break a rule of
 #' [hr_scores()].
-#' @seealso [hr_scores()]
+#' @seealso [hr_scores()],
+#'   `vignette("judges")`, section "Human scores"
 #' @family judges
 #' @export
 #' @examples
@@ -908,7 +910,8 @@ scores_list <- function(v) {
 #' @return A matrix with item ids as row names and rater ids as column
 #'   names: numbers for scores on the `"numeric"` scale, text otherwise.
 #' @seealso [hr_scores_consensus()], [hr_scores_agreement()],
-#'   [hr_alt_test()]
+#'   [hr_alt_test()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -932,15 +935,22 @@ hr_scores_coders <- function(scores) {
 #'
 #' `hr_scores_consensus()` turns an [hr_scores()] table into one value per
 #' item. An item one rater scored takes that score, and an item whose raters
-#' agree takes the value they gave, under every rule. On a disagreement, each rule gives:
+#' agree takes the value they gave, unless you give another in `adjudication`.
+#' On a disagreement `rule` decides: `"majority"` takes the value more than half
+#' of the raters gave, `"unanimous"` gives `NA`, and `"adjudicated"` takes the
+#' value you supply.
+#'
+#' @details
+#' On a disagreement, each rule gives:
 #'
 #' - `"majority"`: the value more than half of the item's raters gave. With
 #'   no such value (a tie, or three raters with three values) the item gets
 #'   `NA`.
 #' - `"unanimous"`: `NA`.
 #' - `"adjudicated"`: the value in `adjudication`, or `NA` when it has none
-#'   for the item. A value in `adjudication` also replaces the raters' value
-#'   on an item they agreed on.
+#'   for the item. It does not fall back on the majority. A value in
+#'   `adjudication` also replaces the value of an item the raters agreed on or
+#'   one rater scored.
 #'
 #' An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
 #' counts such items. An unsettled item is not an error: settle them in
@@ -981,7 +991,8 @@ hr_scores_coders <- function(scores) {
 #' naming an item twice or an item `scores` does not hold, or holding a value
 #' off the scale is refused with class `gr_bad_setting`.
 #' @seealso [hr_scores_coders()], [hr_scores_judge_labels()],
-#'   [hr_reference()]
+#'   [hr_reference()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -993,8 +1004,9 @@ hr_scores_coders <- function(scores) {
 #'                scale = c("pass", "fail", "unsure"))
 #' hr_scores_consensus(s)
 #'
-#' # q2 has no majority. An adjudicator settles it.
-#' hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
+#' # q2 has no majority. The adjudicated rule does not use the majority, so give a
+#' # value for each item the raters disagreed on, q1 as well.
+#' hr_scores_consensus(s, "adjudicated", adjudication = c(q1 = "pass", q2 = "fail"))
 hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjudicated"),
                                 adjudication = NULL) {
   plain_args()
@@ -1103,7 +1115,8 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #'   `seed`.
 #' @return An `hr_agreement` object of type `"coders"`, as [hr_agreement()]
 #'   returns.
-#' @seealso [hr_agreement()], [hr_scores_coders()]
+#' @seealso [hr_agreement()], [hr_scores_coders()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -1192,7 +1205,8 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #' configuration's are refused with class `hr_scores_rubric_mismatch`.
 #' `judged` of the wrong form, or naming an item twice, and a consensus table
 #' built from other scores are refused with class `gr_bad_setting`.
-#' @seealso [hr_judge_validate()], [hr_scores_consensus()]
+#' @seealso [hr_judge_validate()], [hr_scores_consensus()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples

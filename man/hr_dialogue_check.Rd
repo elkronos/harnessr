@@ -187,7 +187,7 @@ hr_dialogue_summary(chk, bench)[, c("arm", "fact_recall", "tool_recall", "lure_r
 }
 \seealso{
 \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_script_client]{hr_script_client()}},
-\code{vignette("context")}
+\code{vignette("context")}, section "Checking what condensing loses"
 
 Other harness: 
 \code{\link{gr_arm}()},

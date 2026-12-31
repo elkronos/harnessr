@@ -4,7 +4,7 @@
 \alias{gr_field}
 \title{Describe one field of an extraction schema}
 \usage{
-gr_field(description, type = "string", values = NULL)
+gr_field(description, type = "string", values = NULL, scale = NULL)
 }
 \arguments{
 \item{description}{What to look for, in the words you would use to a research
@@ -29,17 +29,32 @@ the field as not reported. Digits of other scripts (Arabic-Indic,
 Persian, full-width) and a typeset minus sign are read as they are meant,
 and so is a sign before a currency mark ("-$3,400").
 
-A \code{T}, \code{K}, \code{m} or \code{M} after a number is a unit ("3 T" is 3) unless the
-answer, its quotation or the document shows that it scales money, and a
-\code{B} always scales. The text cannot always tell: "3 T" from "It was SAR 3
-T in 2023" is kept as 3, since SAR is also a term of imaging. So for an amount of
-money, name the currency or the kind of amount in \code{description}
-("Annual budget, in US dollars"). Every such letter is then a scale, and
-an answer such as "3 T" is missing rather than 3.}
+A \code{K}, \code{M}, \code{B} or \code{T} after a number is a scale as often as a unit, with
+or without a space, so an answer such as "1.2 B" or "3T" is missing unless
+\code{description} or the quotation shows that the letter is a unit or part of
+a name: 3 for "3 T" in a field for a field strength, 5 for "5 M" beside
+"5 M NaCl", 40 for "40 B cells". A currency at the number, or a field that
+asks for money or a count, overrules a unit. So name the quantity in
+\code{description}, with its unit or currency ("Tower height, in metres",
+"Annual budget, in US dollars"): a field that names none has more such
+answers missing. The letter is never converted, the words are looked for in
+English only.}
 
 \item{values}{For \code{type = "enum"}, the permitted values. A declared value
 is kept as written, including one such as \code{"null"} or \code{"none"} that would
 otherwise read as missing.}
+
+\item{scale}{For a number or integer field, the scale you want the number
+in: \code{"one"} (in full), \code{"thousand"}, \code{"million"}, \code{"billion"} or
+\code{"trillion"}. It is added to the instruction the model gets ("Give the
+number in millions."), and \code{\link[=gr_extract]{gr_extract()}} verifies a value beside
+"$1.2B" only at that scale: 1200 for \code{"million"}, 1.2 for \code{"billion"}.
+\code{NULL} (default) goes by what \code{description} or the field's name says
+("Revenue in billions", "(USD bn)", "thousands of members"), and where
+that names no scale, or more than one, wants the number in full:
+1200000000. No value is converted: one at another scale is kept and is not
+verified. Without \code{scale} the instruction is unchanged, so set \code{"one"} to
+have the model asked for every zero.}
 }
 \value{
 A \code{gr_field}.
@@ -51,7 +66,9 @@ Describe one field of an extraction schema
 gr_field("Number of participants randomised", type = "integer")
 gr_field("Overall direction of the result", type = "enum",
          values = c("positive", "null", "mixed", "negative"))
+gr_field("Annual revenue, in US dollars", type = "number", scale = "million")
 }
 \seealso{
-\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_extract]{gr_extract()}}
+\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_extract]{gr_extract()}},
+\code{vignette("review")}, section "The protocol"
 }

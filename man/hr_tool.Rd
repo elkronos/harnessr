@@ -23,7 +23,8 @@ and \code{parameters}.
 A tool is a name, a description the model reads, and a JSON schema for its
 arguments, given as an R list. Offer tools to a model with
 \code{\link[=hr_call]{hr_call()}}\verb{(tools = )}. A model that wants one run returns it in the
-result's \code{tool_calls}; nothing in harnessr runs it.
+result's \code{tool_calls}. \code{\link[=hr_call]{hr_call()}} does not run it. To have it run, pair the
+tool with an R function in \code{\link[=hr_tool_fn]{hr_tool_fn()}} and give it to \code{\link[=hr_tool_loop]{hr_tool_loop()}}.
 }
 \examples{
 hr_tool("read_file", "Read a file of the repository.",
@@ -32,7 +33,8 @@ hr_tool("read_file", "Read a file of the repository.",
              required = list("path")))
 }
 \seealso{
-\code{\link[=hr_call]{hr_call()}}
+\code{\link[=hr_tool_fn]{hr_tool_fn()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}}, \code{\link[=hr_call]{hr_call()}},
+\code{vignette("core")}, section "Tool calls"
 
 Other harness: 
 \code{\link{gr_arm}()},

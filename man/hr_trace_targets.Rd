@@ -55,4 +55,5 @@ hr_trace_targets(tr, c(read = 30))
 }
 \seealso{
 \code{\link[=hr_governor]{hr_governor()}} for enforceable limits.
+See \code{vignette("observe")}, section "Which replies ran over target?".
 }

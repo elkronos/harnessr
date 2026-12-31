@@ -42,7 +42,8 @@
 #'   `registered_at` (UTC) and `hash`. The proposal of an
 #'   [hr_design_study()] also holds `n_tasks` and `seeds`, the number of
 #'   held-out tasks and of seeds a task the design planned.
-#' @seealso [hr_gate()], [hr_signoff()], [hr_findings()]
+#' @seealso [hr_gate()], [hr_signoff()], [hr_findings()],
+#'   `vignette("experiments")`, section "Proposals"
 #' @family harness
 #' @export
 #' @examples
@@ -117,8 +118,12 @@ print.hr_proposal <- function(x, ...) {
   cat(sprintf("<hr_proposal> %s: %s vs %s, margin %s%s\n", x$name, x$contrast$new,
               x$contrast$reference, format(x$contrast$margin),
               if (isTRUE(x$contrast$cost_test)) ", and cheaper" else ""))
-  cat(sprintf("  %s\n  registered %s, at most %s US dollars, %d search task(s) held out\n",
-              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd), length(x$search_tasks)))
+  # The tasks the change was found on. Those held out are the ones that test it.
+  found <- length(x$search_tasks)
+  cat(sprintf("  %s\n  registered %s, at most %s US dollars, %s\n",
+              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd),
+              if (found) sprintf("found on %d search task(s), which its test may not use", found) else
+                "no search tasks named"))
   if (!is.null(x$n_tasks)) {
     cat(sprintf("  planned on %d held-out task(s)%s\n", x$n_tasks,
                 if (is.null(x$seeds)) "" else sprintf(", %d seed(s) each", x$seeds)))
@@ -362,7 +367,8 @@ print.hr_proposal <- function(x, ...) {
 #' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
 #' fiducial limits illustrated in the case of the binomial. *Biometrika*,
 #' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
-#' @seealso [hr_propose()], [hr_signoff()]
+#' @seealso [hr_propose()], [hr_signoff()],
+#'   `vignette("experiments")`, section "The gate"
 #' @family harness
 #' @export
 #' @examples
@@ -1038,7 +1044,8 @@ print.hr_gate <- function(x, ...) {
 #' @param min_conf The lowest confidence level it signs at, 0.95 or more and
 #'   below 1.
 #' @return An object of class `hr_signoff_rule`: a list of the arguments.
-#' @seealso [hr_propose()], [hr_signoff()], [hr_register_profile()]
+#' @seealso [hr_propose()], [hr_signoff()], [hr_register_profile()],
+#'   `vignette("experiments")`, section "Sign-off"
 #' @family harness
 #' @export
 #' @examples
@@ -1133,9 +1140,11 @@ signoff_rule_problems <- function(gate, rule) {
 #'   stopped), `caps_off` (the caps that were off in some run), `by`,
 #'   `decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
 #'   `signed_at` and `hash`. Signed by a rule, it also holds the `rule`, the
-#'   `change` and its measured `quality_loss`, and [hr_register_profile()]
-#'   takes it as `values`.
-#' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()]
+#'   `change`, its measured `quality_loss` and `quality_loss_upper`, the
+#'   upper bound of that loss from the gate's interval.
+#'   [hr_register_profile()] takes it as `values`.
+#' @seealso [hr_gate()], [hr_propose()], [hr_signoff_rule()],
+#'   `vignette("experiments")`, section "Sign-off"
 #' @family harness
 #' @export
 #' @examples

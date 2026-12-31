@@ -273,19 +273,24 @@ test_that("a benchmark of a reference and an arm with 64-bit integers, recorded 
   arm <- hr_arm("n", function(item, ctx) as_int64(item$n), params = list(k = as_int64(5)))
   frozen <- hr_benchmark(arm, ref, runs = 5, client = drift_client())
   expect_true(all(frozen$correct))
-  # The hashes that version gave them: of the integers as they came.
-  old_ref <- unclass(ref)
-  old_ref$items <- items
-  old_ref <- harnessr:::reference_hash(old_ref)
-  expect_identical(harnessr:::reference_int64_hash(ref)[1L], old_ref)
-  expect_false(old_ref == ref$hash)
-  expect_false(is.null(harnessr:::reference_int64_hash(more)))
-  expect_null(harnessr:::reference_int64_hash(drift_ref(2, 1)))
-  attr(frozen, "reference_hash") <- old_ref
+  # What that version made of them: the integers as they came.
+  ref_was <- hashed_earlier(hr_reference(items, labels = c(1, 2), cluster = c("a", "b"), split = "test"))
+  arm_was <- hashed_earlier(hr_arm("n", function(item, ctx) as_int64(item$n), params = list(k = as_int64(5))))
+  expect_false(ref_was$hash == ref$hash)
+  expect_false(arm_was$hash == arm$hash)
+  expect_true(ref_was$hash %in% harnessr:::hash_earlier(ref$hash))
+  expect_length(harnessr:::hash_earlier(harnessr:::reference_hash(more)), 2L)
+  expect_length(harnessr:::hash_earlier(drift_ref(2, 1)$hash), 0L)
+  # Saved with saveRDS() and read in a session that built neither, they are those of a new benchmark.
+  saved <- from_file(list(bench = frozen, arm = arm_was, ref = ref_was))
+  expect_false(hr_drift_check(saved$bench, saved$arm, client = drift_client(), reference = saved$ref, B = 100)$drift)
+  attr(frozen, "reference_hash") <- ref_was$hash
   arms <- attr(frozen, "arms")
-  arms$hash <- attr(arm, "int64_hash")[1L]
+  arms$hash <- arm_was$hash
   attr(frozen, "arms") <- arms
+  attr(frozen, "hashes_before") <- NULL
   expect_false(hr_drift_check(frozen, arm, client = drift_client(), reference = ref, B = 100)$drift)
+  expect_false(hr_drift_check(frozen, arm_was, client = drift_client(), reference = ref_was, B = 100)$drift)
   other <- hr_reference(list(q1 = list(n = as_int64(1)), q2 = list(n = as_int64(9))), labels = c(1, 2),
                         cluster = c("a", "b"), split = "test")
   expect_error(hr_drift_check(frozen, arm, client = drift_client(), reference = other, B = 100),

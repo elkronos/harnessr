@@ -20,7 +20,8 @@ The registered profiles
 hr_profiles()
 }
 \seealso{
-\code{\link[=hr_register_profile]{hr_register_profile()}}
+\code{\link[=hr_register_profile]{hr_register_profile()}},
+\code{vignette("configuration")}, section "Objectives and measured profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

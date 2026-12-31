@@ -36,7 +36,22 @@ to the writing model, which is never told who wrote a study. The columns
 \code{claims} withheld are left out whatever this says; \code{bib} adds to them.}
 }
 \value{
-A data frame of class \code{gr_gaps}: \code{kind}, \code{dimension}, \code{detail}, \code{n}.
+A data frame of class \code{gr_gaps} with one row per gap: \code{kind},
+\code{dimension} (the field, the pair of fields, or the claim, as \verb{claim 3}),
+\code{detail} (the gap in words) and \code{n}. The kinds, and what \code{n} counts:
+\describe{
+\item{\code{"declared but unstudied"}}{Categories of an enum field that no
+study has. Needs \code{extraction}.}
+\item{\code{"no variation"}}{Studies that report the field, all with one
+value.}
+\item{\code{"mostly not reported"}}{Studies that do not report the field.}
+\item{\code{"combination unstudied"}}{Always 0. Compares pairs of enum fields,
+so it needs \code{extraction} too.}
+\item{\code{"unreplicated"}}{Always 1: the one study behind the claim.}
+\item{\code{"disagreement unexplained"}}{Studies on both sides of the claim.}
+\item{\code{"stated as a gap"}}{Studies behind a claim that itself states a
+gap.}
+}
 }
 \description{
 A model asked to notice gaps reports an impression. \code{gr_gaps()} computes
@@ -63,5 +78,6 @@ cm <- gr_claims(tab, question = "Does it work?", client = cl)
 gr_gaps(cm)
 }
 \seealso{
-\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}}
+\code{\link[=gr_claims]{gr_claims()}}, \code{\link[=gr_outline]{gr_outline()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
+\code{vignette("review")}, section "Writing from claims instead of from rows"
 }

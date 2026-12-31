@@ -15,7 +15,10 @@ or paths of run folders or folders of runs.}
 \item{client, model}{The client and model to ask. \code{NULL} takes the client's
 model.}
 
-\item{max_usd}{The most all the requests of this call may cost, in US dollars.}
+\item{max_usd}{The most all the requests of this call may cost, in US
+dollars. A real model with no registered price is refused (class
+\code{ag_unsafe}), since this limit could not hold it. harnessr ships no
+prices: register them with \code{\link[=hr_register_model]{hr_register_model()}}.}
 }
 \value{
 A data frame with a row for each note, and for each run that gave none:
@@ -45,7 +48,8 @@ ag_notes_review(notes)
 }
 }
 \seealso{
-\code{\link[=ag_notes]{ag_notes()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}}
+\code{\link[=ag_notes]{ag_notes()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}},
+\code{vignette("agent")}, section "Notes from earlier runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -70,6 +74,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

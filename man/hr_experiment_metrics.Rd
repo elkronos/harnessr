@@ -57,7 +57,8 @@ ex <- hr_experiment(list(a = list()), tasks, runner, tempfile("exp-"), seeds = 1
 hr_experiment_metrics(ex)
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
+\code{vignette("experiments")}, section "Reading an experiment"
 
 Other harness: 
 \code{\link{gr_arm}()},

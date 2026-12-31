@@ -34,7 +34,8 @@
 #'   (`"person"`, `"rule"` or `"model"`) the first time a record is resolved,
 #'   and `automatic_decision` the first time a person decides on a record a
 #'   rule or a model had settled.
-#' @seealso [gr_screen()], [gr_flow()], [gr_calibrate()]
+#' @seealso [gr_screen()], [gr_flow()], [gr_calibrate()],
+#'   `vignette("review")`, section "Screening"
 #' @family corpus functions
 #' @export
 #' @examples

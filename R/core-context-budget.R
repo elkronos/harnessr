@@ -29,7 +29,8 @@
 #' @return A list with `input`, `output`, `context_window`, `overhead`, `margin`
 #'   and `certain` (`FALSE` when the model's limits were guessed rather than
 #'   known; see [hr_model_info()]).
-#' @seealso [hr_model_info()], [hr_estimate_cost()], [hr_count_tokens()]
+#' @seealso [hr_model_info()], [hr_estimate_cost()], [hr_count_tokens()],
+#'   `vignette("context")`, section "How much room a prompt has: `hr_budget()`"
 #' @export
 #' @family cost and token functions
 #' @examples

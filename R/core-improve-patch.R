@@ -13,7 +13,9 @@
 #' `hr_draft_patch()` writes a proposed change to files of a repository as a
 #' unified diff, `<name>.patch`, and a record of it, `<name>.json`, into
 #' `dir`. It reads the repository and writes nothing else: the patch is for
-#' a person to review and apply with `git apply`, or not.
+#' a person to review and apply with `git apply`, or not. It needs the git
+#' program on the PATH, and stops with an error of class `gr_bad_setting`
+#' without it.
 #'
 #' A draft of a tool (`kind = "tool"`) is written only with
 #' `allow_tools = TRUE`, which a run configuration's `improve.propose_tools`
@@ -39,7 +41,8 @@
 #'   given.
 #' @return The path of the patch, invisibly. The record holds `name`, `why`,
 #'   `kind`, the files, the proposal's hash when given, and the patch's hash.
-#' @seealso [hr_propose()], [hr_gate()]
+#' @seealso [hr_propose()], [hr_gate()],
+#'   `vignette("experiments")`, section "Draft patches"
 #' @family harness
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))

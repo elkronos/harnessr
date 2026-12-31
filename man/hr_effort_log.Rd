@@ -23,10 +23,19 @@ the trace as it stands now. A trace that others were folded into, as a
 corpus run's holds the trace of each document, lists their raises too.
 }
 \examples{
-hr_effort_log(hr_trace())
+cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+pol <- hr_effort_escalate(base = "low", to = "high")
+tr <- hr_trace()
+invisible(hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+                  effort = pol))
+hr_effort_event(tr, "disagreement")
+invisible(hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+                  effort = pol))
+hr_effort_log(tr)
 }
 \seealso{
-\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_check]{hr_effort_check()}}
+\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_effort_check]{hr_effort_check()}},
+\code{vignette("effort")}, section "The log: \code{hr_effort_log()}"
 
 Other harness: 
 \code{\link{gr_arm}()},

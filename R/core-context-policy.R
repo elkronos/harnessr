@@ -53,7 +53,8 @@
 #' @param piece The name of the piece that was cut, written to the trace, or
 #'   `NULL`.
 #' @return A single string.
-#' @seealso [hr_context_policy()], [hr_context_fit()], [hr_truncate_tokens()]
+#' @seealso [hr_context_policy()], [hr_context_fit()], [hr_truncate_tokens()],
+#'   `vignette("context")`, section "`hr_truncate()`: keep the part you choose"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -426,7 +427,8 @@ log_cut <- function(trace, where, piece, keep, before, kept, n, marker, part) {
 #'   `cut_order`, `keep` and `order_merges`, followed by `marker`,
 #'   `overflow`, `stub_tokens` and `disclose_subset` for those set away from
 #'   their defaults.
-#' @seealso [hr_context_fit()], [hr_truncate()], [gr_read_spec()]
+#' @seealso [hr_context_fit()], [hr_truncate()], [gr_read_spec()],
+#'   `vignette("context")`, section "Choosing what gets cut: `hr_context_policy()`"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -575,7 +577,8 @@ policy_keep <- function(policy, piece, scored = FALSE) {
 #'   (the names of the pieces cut), `tokens_dropped`, `omitted` (the names
 #'   of the unpinned pieces cut away entirely) and `notice` (the subset line
 #'   and stubs, or `""`).
-#' @seealso [hr_context_policy()], [hr_truncate()]
+#' @seealso [hr_context_policy()], [hr_truncate()],
+#'   `vignette("context")`, section "Fitting pieces into a budget: `hr_context_fit()`"
 #' @family cost and token functions
 #' @export
 #' @examples

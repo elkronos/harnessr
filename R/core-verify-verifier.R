@@ -27,7 +27,8 @@
 #'   as the command result of a test run. `NULL` for none.
 #' @return An object of class `hr_verdict`: a list with `status`, `detail`
 #'   and `evidence`.
-#' @seealso [hr_verify()]
+#' @seealso [hr_verify()],
+#'   `vignette("extending")`, section "A verifier"
 #' @family harness
 #' @export
 #' @examples
@@ -102,7 +103,8 @@ print.hr_verdict <- function(x, ...) {
 #' @param candidate What to check, in the form the verifier takes.
 #' @param ctx A list of anything else the verifier needs. Empty by default.
 #' @return An [hr_verdict()].
-#' @seealso [hr_verdict()], [hr_register()], [hr_modules()]
+#' @seealso [hr_verdict()], [hr_register()], [hr_modules()],
+#'   `vignette("extending")`, section "A verifier"
 #' @family harness
 #' @export
 #' @examples

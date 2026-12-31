@@ -399,7 +399,8 @@ as.data.frame(folded)[, c("id", "tag", "summarised")]
 }
 \seealso{
 \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_add_turn]{hr_add_turn()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_unmask]{hr_unmask()}},
-\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_restart]{hr_restart()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_restart]{hr_restart()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}},
+\code{vignette("context")}, section "Conversations"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

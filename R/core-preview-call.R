@@ -6,6 +6,10 @@
 #' no handler. It has no client, tools, schema, cache, replay or retries.
 #' It does not select a provider, check an account or approve spending.
 #'
+#' A call it cannot preview stops with an error of class
+#' `hr_preview_unsupported`: a model id that is not in the registry, or a
+#' session tokenizer other than `"heuristic"`, for example.
+#'
 #' @param model One registered chat model ID. Use a public identifier.
 #' @param max_output Positive integer output limit. A limit that would have
 #'   to change to fit the model or prompt is refused.
@@ -15,7 +19,14 @@
 #' @param temperature Optional fixed temperature as in [hr_call()].
 #' @param messages Optional list of plain text messages. Each is a list
 #'   with \code{role} (system, user or assistant) and \code{content}.
-#' @return A list with the settings, estimated input tokens, cost estimate
+#' @return A list with `format`, `model`, `effort`, `temperature`, `max_output`,
+#'   `context_window`, `tokenizer`, `settings` (a hash), `priced`, `as_of`,
+#'   `prompt_tokens`, `estimate_usd`, `request_hash`, `sent_max_output` and
+#'   `sent_estimate_usd`. `estimate_usd` is `NA` without `messages`, and for a
+#'   model with no registered price. The built-in models have none until you set
+#'   one with [hr_register_model()].
+#'
+#'   The list holds the settings, estimated input tokens, cost estimate
 #'   in US dollars at the full output limit, and a hash of the messages and
 #'   handler parameters. Missing counts, prices and hashes give \code{NA}.
 #'   \code{max_output} and \code{estimate_usd} are for the limit you asked
@@ -30,6 +41,8 @@
 #'   call. It is neither a spending limit nor a reservation. The model ID
 #'   is visible. Keep the result private if a hash could reveal a guessable
 #'   input. An HTTP client may use different fields or other defaults.
+#' @seealso [hr_call()], [hr_estimate_cost()], [hr_preview_config()],
+#'   [hr_register_model()]
 #' @examples
 #' client <- hr_mock_client()
 #' hr_preview_call("mock-model", 40L, messages = list(

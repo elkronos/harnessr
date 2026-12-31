@@ -41,7 +41,8 @@ Check one tool call against a policy
 ag_policy_check(ag_policy(), list(name = "bash", arguments = '{"command": "curl x.org"}'))
 }
 \seealso{
-\code{\link[=ag_policy]{ag_policy()}}
+\code{\link[=ag_policy]{ag_policy()}},
+\code{vignette("agent-safety")}, section "The policy"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -66,6 +67,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

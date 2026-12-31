@@ -32,15 +32,16 @@
 #' @return The text to send, a string with the attributes `truncated`
 #'   (`TRUE` or `FALSE`), `tokens` (the tokens of the full output) and
 #'   `spill` (the path of the full copy, or `NA`).
-#' @seealso [hr_truncate()], [hr_context_apply()]
+#' @seealso [hr_truncate()], [hr_context_apply()],
+#'   `vignette("context")`, section "Context strategies"
 #' @family harness
 #' @export
 #' @examples
 #' log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
-#' out <- hr_observation_cap(log, 60, dir = tempdir())
+#' out <- hr_observation_cap(log, 200, dir = tempdir())
 #' cat(out)
 #' attr(out, "truncated")
-#' length(readLines(attr(out, "spill")))
+#' length(readLines(attr(out, "spill"), warn = FALSE))
 hr_observation_cap <- function(text, n = 2000, keep = c("both", "head", "tail"), dir = NULL,
                                model = NULL) {
   plain_args()

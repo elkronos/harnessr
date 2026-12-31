@@ -328,7 +328,8 @@ test_that("an answer that leaves out the currency is judged by its quotation, it
   fix4_kept(3, "3 T", "Low income sites had 3 T scanners.", field = "Magnet strength at low income sites")
   fix4_kept(6, "6 m", "Costs were taken at 6 m.", field = "Time point of the cost survey")
   fix4_kept(5, "5 m", "Plots were 5 m wide in all.", field = "Plot width in the pricey area")
-  fix4_kept(25, "25 k", "The panel had 25 k members.", field = "Panel size")
+  # A k counts what follows it.
+  fix4_missed("25 k", "The panel had 25 k members.", field = "Panel size")
   fix4_kept(3, "3 T", "The scanner cost $2 M and ran at 3 T.",
             field = "Field strength of the scanner, whatever its cost")
 })
@@ -350,28 +351,53 @@ test_that("the full value of an amount of money is backed by its letter", {
   fix4_kept(1.2e6, 1.2e6, "Costs were CHF 1.2 m in 2023.", field = "Total cost")
   fix4_kept(1.2e12, 1.2e12, "Debt was 1.2 T in 2023.", field = "Total debt")
   fix4_kept(1.2e12, 1.2e12, "The total was 1.2 T in 2023.", name = "total_debt")
-  fix4_missed(1.2e12, "The peak was 1.2 T in 2023.")
-  # The field may be asked in billions.
-  fix4_kept(1.2, 1.2, "The figure was $1.2 B in 2023.")
+  # A letter nothing explains may be the scale the model read, but not where the field names a unit.
+  fix4_kept(1.2e12, 1.2e12, "The peak was 1.2 T in 2023.")
+  fix4_missed(1.2e12, "The peak was 1.2 T in 2023.", field = "Peak field strength")
+  # Only a field that asks for billions is given them.
+  fix4_kept(1.2, 1.2, "The figure was $1.2 B in 2023.", field = "The value, in billions of dollars")
+  fix4_missed(1.2, "The figure was $1.2 B in 2023.")
 })
 
 test_that("a letter that is a unit or a name keeps its number, beside a word that is also a currency's code", {
+  # The field names the unit, and without one that does the letter could be a scale.
+  asked <- list(
+    list(3, "3 T", "At 3 T SAR was four times higher than at 1.5 T.", "Field strength"),
+    list(3, "3T", "At 3T SAR was four times higher than at 1.5T.", "Field strength"),
+    list(10, "10 m", "Participants were asked to try 10 m of walking.", "Distance"),
+    list(300, "300 K", "At 300 K Kr adsorption was measured.", "Temperature"),
+    list(300, "300 K", "Samples at 300 K try to relax quickly.", "Temperature"),
+    list(1.5, "Mean SAR 1.5 T", "Mean SAR 1.5 T was recorded there.", "Field strength"),
+    list(5, "5 m", "COP 5 m from the line was marked.", "Distance"),
+    list(5, "COP 5 m from the line", "COP 5 m from the line was marked.", "Distance"),
+    list(3, "3 T", "At 3 T CAD detection was better than before.", "Field strength"),
+    list(3, "3 T", "In patients with CAD 3 T imaging was better.", "Field strength"),
+    list(6, "6 m", "At 6 m CHF patients had walked less.", "Time point"),
+    list(6, "6 m", "At 6 m INR was stable in all.", "Time point"),
+    list(1.5, "1.5 T", "The field was 1.5 T, and pounds were lost.", "Field strength"),
+    list(2.5, "2.5 K", "The gap was 2.5 K in the sample.", "Temperature gap"),
+    list(4, "4 K", "It was held at 4 K under helium.", "Temperature"),
+    list(7, "7 t", "The load was 7 t on the bridge.", "Load"),
+    list(300, "300 K", "At 300 K ILs show low viscosity.", "Temperature"),
+    list(300, "300 K", "At 300 K IDR chains stayed compact.", "Temperature"),
+    list(300, "300 K", "At 300 K THB was stable in air.", "Temperature"),
+    list(6, "6 m", "At 6 m AUD patients had relapsed.", "Time point"),
+    list(6, "6 m", "At 6 m GBP patients had lost weight.", "Time point"),
+    list(77, "77 K", "At 77 K Rs fell by half.", "Temperature"),
+    list(4, "4 K", "At 4 K SEK binding was lost.", "Temperature"),
+    list(5, "5 m", "Apply over 5 m rub strips.", "Distance"),
+    list(10, "10 m", "A 10 m sterling silver wire was drawn.", "Length of the wire"),
+    list(7, "7 T", "At 7 T (pound for pound) gains fell.", "Field strength"),
+    list(3, "3 T", "The 3 T Siemens unit cost $2 M.", "Field strength"),
+    list(300, "300 K", "Films grown at 300 K (USD 40 each) cracked.", "Temperature"))
+  for (x in asked) {
+    fix4_kept(x[[1]], x[[2]], x[[3]], field = x[[4]])
+    fix4_missed(x[[2]], x[[3]])
+  }
+  # The quotation does, or shows a name.
   units <- list(
-    list(3, "3 T", "At 3 T SAR was four times higher than at 1.5 T."),
-    list(3, "3T", "At 3T SAR was four times higher than at 1.5T."),
-    list(10, "10 m", "Participants were asked to try 10 m of walking."),
-    list(300, "300 K", "At 300 K Kr adsorption was measured."),
-    list(300, "300 K", "Samples at 300 K try to relax quickly."),
     list(3, "3 T", "The scan at 3 T won approval in 2019."),
-    list(1.5, "Mean SAR 1.5 T", "Mean SAR 1.5 T was recorded there."),
-    list(5, "5 m", "COP 5 m from the line was marked."),
-    list(5, "COP 5 m from the line", "COP 5 m from the line was marked."),
-    list(3, "3 T", "At 3 T CAD detection was better than before."),
-    list(3, "3 T", "In patients with CAD 3 T imaging was better."),
-    list(6, "6 m", "At 6 m CHF patients had walked less."),
-    list(6, "6 m", "At 6 m INR was stable in all."),
     list(1.5, "1.5 T", "The scan at 1.5 T cost $300 for each patient."),
-    list(1.5, "1.5 T", "The field was 1.5 T, and pounds were lost."),
     list(5, "5 M NaCl", "Lysis used 5 M NaCl for an hour."),
     list(5, "5 M", "Lysis used 5 M NaCl for an hour."),
     list(2, "2 M", "A 2 M urea wash was used here."),
@@ -381,22 +407,9 @@ test_that("a letter that is a unit or a name keeps its number, beside a word tha
     list(40, "40 B cells", "We counted 40 B cells per field."),
     list(40, "40 B lymphocytes", "We counted 40 B lymphocytes per field."),
     list(45, "45 TN", "There were 45 TN and 3 FN overall."),
-    list(2.5, "2.5 K", "The gap was 2.5 K in the sample."),
-    list(4, "4 K", "It was held at 4 K under helium."),
     list(1.2, "1.2 m", "The wall was 1.2 m high there."),
-    list(7, "7 t", "The load was 7 t on the bridge."),
     list(10, "10 m/s", "The wind was 10 m/s at noon."),
     list(20, "$20 T-shirts", "They sold $20 T-shirts at the door."),
-    list(300, "300 K", "At 300 K ILs show low viscosity."),
-    list(300, "300 K", "At 300 K IDR chains stayed compact."),
-    list(300, "300 K", "At 300 K THB was stable in air."),
-    list(6, "6 m", "At 6 m AUD patients had relapsed."),
-    list(6, "6 m", "At 6 m GBP patients had lost weight."),
-    list(77, "77 K", "At 77 K Rs fell by half."),
-    list(4, "4 K", "At 4 K SEK binding was lost."),
-    list(5, "5 m", "Apply over 5 m rub strips."),
-    list(10, "10 m", "A 10 m sterling silver wire was drawn."),
-    list(7, "7 T", "At 7 T (pound for pound) gains fell."),
     list(300, "300 msek", "The delay was 300 msek in all."),
     list(128, "128 B-scans", "Each volume had 128 B-scans."),
     list(12, "12 B scans", "We took 12 B scans per eye."),
@@ -409,13 +422,11 @@ test_that("a letter that is a unit or a name keeps its number, beside a word tha
     list(5, "5 MLN samples", "We took 5 MLN samples per mouse."),
     list(37, "37 T cells", "We saw 37 T cells per field."),
     list(37, "37 T-cell clones", "We saw 37 T-cell clones."),
-    list(3, "3 T", "The 3 T Siemens unit cost $2 M."),
     list(5, "5 t", "A 5 t truck (EUR 3 m) was bought."),
-    list(1.5, "1.5 T", "MRI 1.5 T (US$ 300) was used."),
-    list(300, "300 K", "Films grown at 300 K (USD 40 each) cracked."))
+    list(1.5, "1.5 T", "MRI 1.5 T (US$ 300) was used."))
   for (x in units) do.call(fix4_kept, x)
-  # A letter B alone is no unit: the answer is a miss, and the count still backed.
-  fix4_missed("40 B", "There were 40 B cells per field.")
+  # The quotation says what a B alone is.
+  fix4_kept(40, "40 B", "There were 40 B cells per field.")
   fix4_missed("4.1 b", "Mean yield was 4.1 b in plot two.")
   fix4_kept(40, 40, "There were 40 B cells per field.")
 
@@ -429,6 +440,62 @@ test_that("a letter that is a unit or a name keeps its number, beside a word tha
   expect_false(12L %in% harnessr:::figure_find("At 3 T SAR was four times higher.")$scale)
 })
 
+test_that("the letter after a number is refused unless the field or the quotation makes it a unit or a name", {
+  # The value kept (NA where it is refused), the answer, the quotation and the field.
+  cases <- list(
+    # Scales, by a currency, a field that asks for money or a count, or what is counted.
+    list(NA, "$1.2B", "Revenue was $1.2B in 2023.", "Annual figure"),
+    list(NA, "50K", "Pay runs from $50K to 100K a year.", "Lower end of the range"),
+    list(NA, "100K", "Pay runs from $50K to 100K a year.", "Upper end of the range"),
+    list(NA, "1.1T", "Assets were $1.2 trillion, up from 1.1T.", "Total assets a year before"),
+    list(NA, "1.2B", "It cost 1.2B Thai baht.", "Size of the scheme"),
+    list(NA, "3MEUR", "The grant was 3MEUR.", "Size of the award"),
+    list(NA, "$3trln", "The deficit was $3trln.", "Size of the deficit"),
+    list(NA, "(18.7)M", "A charge of $(18.7)M was booked.", "Size of the charge"),
+    list(NA, "85k", "It has 85k members.", "Size of the union"),
+    list(NA, "1.4T", "It was trained on 1.4T tokens.", "Size of the training set"),
+    list(NA, "7B", "A 7B model was used.", "Number of parameters"),
+    list(NA, "2.1M", "It fell to 2.1M in 2023.", "Population of the city"),
+    list(NA, "22kb", "The segment spans 22kb.", "Length of the deletion in base pairs"),
+    # A currency overrules a unit.
+    list(NA, "3M", "The magnet cost EUR 3M in all.", "Concentration"),
+    # Units, by the field.
+    list(3, "3T", "At 3T SAR was higher.", "Field strength of the scanner"),
+    list(180, "180m", "It is a 180m tower.", "Height of the tower"),
+    list(12, "12M", "Relapse was assessed at 12M.", "Duration of follow-up"),
+    list(300, "300K", "Films were grown at 300K.", "Growth temperature"),
+    list(7, "7t", "The bridge bears 7t.", "Maximum load"),
+    list(64, "64B", "The header takes 64B.", "Header size in bytes"),
+    list(72, "72b", "The pulse was 72b at rest.", "Heart rate"),
+    list(5, "5M", "The stock was 5M.", "Concentration of the stock"),
+    list(45, "45M", "A 45M presented with chest pain.", "Age of the patient"),
+    # Units and names, by the quotation.
+    list(5, "5M NaCl", "Lysis used 5M NaCl.", "What was used"),
+    list(180, "180m", "The tower is 180m tall.", "Size of the tower"),
+    list(2.1, "2.1t/ha", "Maize gave 2.1t/ha.", "Maize output"),
+    list(72, "72 b.p.m.", "The rate was 72 b.p.m. at rest.", "Rate at rest"),
+    list(850, "850 b.p.", "The band ran at 850 b.p. on the gel.", "Size of the band"),
+    list(4, "4 b.i.d.", "The dose was 4 b.i.d. for a week.", "Dose"),
+    list(500, "500 B.C.", "It was built in 500 B.C. or so.", "When it was built"),
+    list(40, "40B cells", "We saw 40B cells per field.", "Number of B cells"),
+    list(2, "Zone 2B", "Rents rose in Zone 2B.", "Survey zone"),
+    # Nothing says which.
+    list(NA, "1.2T", "The peak was 1.2T.", "Peak value"),
+    list(NA, "5M", "About 5M US adults smoke.", "Extent of smoking"),
+    # A known limit: the field says "men", and the letter could be a million of them.
+    list(NA, "41M", "The sex split was 41M, 37F.", "Number of men"))
+  letter <- "(?<=[0-9)])( ?)(?=(?:trln|MEUR|kb|[kKmMbBtT])(?![\\p{L}\\p{N}]))"
+  for (x in cases) for (sp in c("", " ", "\u00a0")) {
+    a <- gsub(letter, sp, x[[2]], perl = TRUE)
+    q <- gsub(letter, sp, x[[3]], perl = TRUE)
+    text <- paste(q, "The report says no more of it.")
+    if (is.na(x[[1]])) fix4_missed(a, q, text, field = x[[4]]) else fix4_kept(x[[1]], a, q, text, field = x[[4]])
+  }
+  # A bare JSON number is judged by the letter beside it in the quotation.
+  fix4_missed(1.2, "Revenue was $1.2B in 2023.", field = "Revenue in US dollars")
+  fix4_kept(18, 18, "The sample was 18 M and 28 F.", field = "Male respondents, by the code M")
+})
+
 test_that("the letters of amounts are written out wherever they stand in a long text", {
   scales <- harnessr:::money_scales
   expect_identical(scales("Sales were $3 bil and 3 MNOK, or 2 T Swiss francs."),
@@ -440,6 +507,8 @@ test_that("the letters of amounts are written out wherever they stand in a long 
   expect_match(scales("It paid $1.2 B \xe9 now"), "$1.2 billion", fixed = TRUE)
   expect_identical(scales(character(0)), character(0))
   expect_identical(scales(c("$1 B", NA, "none")), c("$1 billion", NA, "none"))
+  expect_identical(scales("A charge of $(18.7)M, and a fee ($5) M Smith paid."),
+                   "A charge of $(18.7) million, and a fee ($5) M Smith paid.")
   # One line, longer than any window it is read in, so amounts lie on every edge.
   for (mark in c("$", "\u20ac")) {
     long <- strrep(paste0("It paid ", mark, "1.2 B, then 3 T yen at 3 T. "), 400)

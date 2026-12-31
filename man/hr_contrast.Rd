@@ -111,7 +111,8 @@ reg
 try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 }
 \seealso{
-\code{\link[=hr_mdd]{hr_mdd()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_reference]{hr_reference()}}
+\code{\link[=hr_mdd]{hr_mdd()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_reference]{hr_reference()}},
+\code{vignette("evaluate")}, section "A registered test"
 
 Other harness: 
 \code{\link{gr_arm}()},

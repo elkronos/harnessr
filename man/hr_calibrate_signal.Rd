@@ -241,7 +241,8 @@ SIGKDD International Conference on Knowledge Discovery and Data Mining},
 694-699. \doi{10.1145/775047.775151}
 }
 \seealso{
-\code{\link[=hr_gate_threshold]{hr_gate_threshold()}}, \code{\link[=hr_calibration_valid]{hr_calibration_valid()}}, \code{\link[=hr_signals]{hr_signals()}}
+\code{\link[=hr_gate_threshold]{hr_gate_threshold()}}, \code{\link[=hr_calibration_valid]{hr_calibration_valid()}}, \code{\link[=hr_signals]{hr_signals()}},
+\code{vignette("evaluate")}, section "Signals, calibration and gate thresholds"
 
 Other signals: 
 \code{\link{hr_calibration_valid}()},

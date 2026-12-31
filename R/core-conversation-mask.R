@@ -282,7 +282,8 @@ mask_pack <- function(conv, max_output = NULL, extra = 0L, turns = conv$turns,
 #'   it: 0 for the system prompt, then 1, 2, ... in the order the turns were
 #'   added.
 #' @return The turn's text, one string, as it was added.
-#' @seealso [hr_unmask()], [hr_conversation()]
+#' @seealso [hr_unmask()], [hr_conversation()],
+#'   `vignette("context")`, section "Masking old turns"
 #' @family conversation functions
 #' @export
 #' @examples
@@ -323,7 +324,8 @@ hr_turn <- function(conv, id) {
 #'   summary are left as they are.
 #' @return The ids of the turns that were masked or summarised and now are
 #'   not, invisibly, in order.
-#' @seealso [hr_turn()], [hr_conversation()]
+#' @seealso [hr_turn()], [hr_conversation()],
+#'   `vignette("context")`, section "Masking old turns"
 #' @family conversation functions
 #' @export
 #' @examples

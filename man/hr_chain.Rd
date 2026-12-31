@@ -83,7 +83,7 @@ hr_options(old)
 }
 \seealso{
 \code{\link[=hr_step]{hr_step()}}, \code{\link[=gr_step]{gr_step()}}, \code{\link[=hr_settings]{hr_settings()}}, \code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_benchmark]{hr_benchmark()}},
-\code{vignette("compose")}
+\code{vignette("compose")}, section "Chains"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -1,8 +1,8 @@
 ---
 title: "Map of harnessr"
 description: >
-  The main functions of each layer, grouped by what they do. Choose one for
-  what it does, its arguments and where it is explained.
+  Five things you can build, with their steps, the parts you can exchange and
+  the code. Then the main functions of each layer, grouped by what they do.
 ---
 
 ```{r setup, include = FALSE}
@@ -10,14 +10,10 @@ knitr::opts_chunk$set(echo = FALSE, results = "asis", comment = NA)
 library(harnessr)
 ```
 
-This page shows the main functions of each layer, in the order a piece of
-work meets them. Choose a function to see what it does, its arguments with
-their defaults, and links to its help page and to the guide section that
-explains it. It is not every function: the
-[reference index](../reference/index.html) lists all of them by what they
-do, and [All articles](articles.html) says what each guide covers.
+Start with what you want to build, or go to
+[the main functions of each layer](#functions).
 
-```{r build}
+```{r helpers}
 esc <- function(x) {
   x <- gsub("&", "&amp;", x, fixed = TRUE)
   x <- gsub("<", "&lt;", x, fixed = TRUE)
@@ -99,15 +95,9 @@ guide_link <- function(guide, section) {
 
 ns <- asNamespace("harnessr")
 exports <- getNamespaceExports("harnessr")
-panel <- function(fn, guide, section) {
-  if (!fn %in% exports) stop(sprintf("The map names %s(), which harnessr does not export.", fn))
-  topic <- topic_of(fn)
-  rd <- db[[topic]]
-  title <- squash(rd_text(rd_part(rd, "\\title")[[1]]))
-  desc <- first_sentences(rd_text(rd_part(rd, "\\description")[[1]]))
-  f <- get(fn, envir = ns)
-  fm <- formals(f)
-  docs <- rd_args(rd)
+args_table <- function(fn) {
+  fm <- formals(get(fn, envir = ns))
+  docs <- rd_args(db[[topic_of(fn)]])
   rows <- vapply(names(fm), function(a) {
     d <- default_of(fm[[a]])
     sprintf("<tr><td><code>%s</code></td><td>%s</td><td>%s</td></tr>", esc(a),
@@ -115,6 +105,17 @@ panel <- function(fn, guide, section) {
             esc(first_sentences(docs[a] %||% "", 200L) %||% ""))
   }, character(1))
   rows[is.na(rows)] <- ""
+  if (length(rows)) c("<table class=\"map-args\"><caption>Arguments</caption>",
+                      "<thead><tr><th scope=\"col\">Argument</th><th scope=\"col\">Default</th>",
+                      "<th scope=\"col\">What it is</th></tr></thead><tbody>", rows,
+                      "</tbody></table>")
+}
+panel <- function(fn, guide, section) {
+  if (!fn %in% exports) stop(sprintf("The map names %s(), which harnessr does not export.", fn))
+  topic <- topic_of(fn)
+  rd <- db[[topic]]
+  title <- squash(rd_text(rd_part(rd, "\\title")[[1]]))
+  desc <- first_sentences(rd_text(rd_part(rd, "\\description")[[1]]))
   g <- guide_link(guide, section)
   # An article, not a section: the site builder moves a section's id onto
   # its heading, and the panel opens by its own id.
@@ -125,13 +126,280 @@ panel <- function(fn, guide, section) {
     sprintf("<p>%s</p>", esc(desc)),
     sprintf("<p class=\"map-links\"><a href=\"../reference/%s\">Help page</a> <a href=\"%s\">%s</a></p>",
             sub("[.]Rd$", ".html", topic), g$href, esc(g$text)),
-    if (length(rows)) c("<table class=\"map-args\"><caption>Arguments</caption>",
-                        "<thead><tr><th scope=\"col\">Argument</th><th scope=\"col\">Default</th>",
-                        "<th scope=\"col\">What it is</th></tr></thead><tbody>", rows,
-                        "</tbody></table>"),
+    args_table(fn),
     "</article>")
 }
 
+```
+
+## What you can build {#build}
+
+The steps, choices and settings here are the ones the installed package has. Nothing
+here says which choice works better, only how to test it.
+
+```{r goals, purl = FALSE}
+# build.csv has the goals, their steps in order and the guides. A row at
+# position 0 names the goal and its guides. build.R has the code.
+build <- utils::read.csv("build.csv", stringsAsFactors = FALSE, na.strings = character(0))
+# purl = FALSE above: the site builder also extracts the code of each page from another
+# folder, where knitr would look for build.R and stop.
+knitr::read_chunk("build.R")
+piece <- function(name) {
+  code <- knitr::knit_code$get(name)
+  if (is.null(code)) stop(sprintf("build.R has no piece '%s'.", name))
+  paste(code, collapse = "\n")
+}
+bad <- setdiff(build$fn[nzchar(build$fn)], exports)
+if (length(bad)) stop(sprintf("build.csv names %s(), which harnessr does not export.", bad[1]))
+bad <- setdiff(build$kind[nzchar(build$kind)], hr_modules()$kind)
+if (length(bad)) stop(sprintf("build.csv names the kind '%s', which hr_modules() does not list.", bad[1]))
+
+goals <- unique(build$goal)
+goal_name <- function(goal) build$step[build$goal == goal & build$position == 0][1]
+can_run <- function(goal) {
+  goal != "agent" || (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE))
+}
+# Text with `code` in it, as HTML.
+marked <- function(x) gsub("`([^`]+)`", "<code>\\1</code>", esc(x))
+link <- function(g) sprintf("<a href=\"%s\">%s</a>", g$href, esc(g$text))
+
+# The one place in a goal's code where an argument has a text value.
+slot_of <- function(code, argument) {
+  pattern <- sprintf("(?<![A-Za-z0-9_.])%s\\s*=\\s*\"\\K[^\"]*(?=\")", gsub(".", "\\.", argument, fixed = TRUE))
+  at <- gregexpr(pattern, code, perl = TRUE)[[1]]
+  if (length(at) != 1L || at < 0) {
+    stop(sprintf("The code of a goal must give `%s` one text value, once.", argument))
+  }
+  list(from = as.integer(at), to = as.integer(at) + attr(at, "match.length") - 1L)
+}
+slot_value <- function(code, argument) {
+  s <- slot_of(code, argument)
+  substr(code, s$from, s$to)
+}
+with_value <- function(code, argument, value) {
+  s <- slot_of(code, argument)
+  paste0(substr(code, 1L, s$from - 1L), value, substr(code, s$to + 1L, nchar(code)))
+}
+
+# Run a goal with its stand-in: the last value, the classes of its warnings,
+# and the error when it stopped.
+run_goal <- function(goal, code = piece(paste0("goal-", goal))) {
+  env <- new.env(parent = globalenv())
+  warned <- character(0)
+  value <- tryCatch(withCallingHandlers({
+    eval(parse(text = code, keep.source = FALSE), env)
+    eval(parse(text = piece(paste0("run-", goal)), keep.source = FALSE), env)
+  }, warning = function(w) {
+    warned <<- union(warned, class(w)[1])
+    invokeRestart("muffleWarning")
+  }), error = function(e) e)
+  # What the goal's own function returned, for the mark of a partial answer.
+  answers <- Filter(function(x) inherits(x, "gr_answer"), as.list(env))
+  list(value = value, warned = warned, failed = inherits(value, "error"),
+       partial = any(vapply(answers, function(x) isTRUE(x$partial), logical(1))))
+}
+
+# The first call of a function in the code, evaluated: its settings are read
+# from what it builds.
+built_by <- function(code, fn) {
+  find <- function(x) {
+    if (!is.call(x)) return(NULL)
+    if (identical(x[[1]], as.name(fn))) return(x)
+    for (part in as.list(x)) if (is.call(part) && !is.null(hit <- find(part))) return(hit)
+    NULL
+  }
+  for (e in parse(text = code, keep.source = FALSE)) if (!is.null(hit <- find(e))) {
+    return(eval(hit, new.env(parent = globalenv())))
+  }
+  stop(sprintf("The code does not call %s().", fn))
+}
+slot_span <- function(id, value) {
+  sprintf("<mark class=\"build-slot\" data-build-slot=\"%s\">%s</mark>", id, esc(value))
+}
+settings_of <- function(box, code, id) {
+  if (box$fn == "gr_step") {
+    s <- hr_settings(built_by(code, "hr_chain"))
+    s <- s[s$step == box$step, , drop = FALSE]
+    if (!nrow(s)) stop(sprintf("The chain has no step '%s'.", box$step))
+    here <- ifelse(s$set, esc(s$value), "")
+    if (nzchar(box$argument)) here[s$param == box$argument] <- slot_span(id, s$value[s$param == box$argument])
+    source <- guide_link("settings", "Where defaults come from")
+    return(c(sprintf("<details class=\"build-settings\"><summary>Settings of <code>%s</code></summary>", box$step),
+             sprintf("<p>Status says what a default rests on: %s.</p>", link(source)),
+             "<table class=\"build-table\"><thead><tr><th scope=\"col\">Setting</th>",
+             "<th scope=\"col\">Default</th><th scope=\"col\">In this code</th>",
+             "<th scope=\"col\">Status</th></tr></thead><tbody>",
+             sprintf("<tr><td><code>%s</code></td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>",
+                     esc(s$param), esc(s$default), here, esc(ifelse(is.na(s$status), "", s$status))),
+             "</tbody></table></details>"))
+  }
+  if (box$fn == "hr_config") {
+    shown <- esc(utils::capture.output(print(built_by(code, "hr_config"))))
+    return(c("<details class=\"build-settings\"><summary>Settings of the run, as the code first shows it</summary>",
+             sprintf("<pre class=\"build-output\" tabindex=\"0\">%s</pre></details>",
+                     paste(shown, collapse = "\n"))))
+  }
+  c(sprintf("<details class=\"build-settings\"><summary>Arguments of <code>%s()</code></summary>", box$fn),
+    sub("map-args", "build-table", args_table(box$fn), fixed = TRUE), "</details>")
+}
+
+# What a function does, from its help page. A gr_step() runs the function of
+# its stage, so the box says what that one does.
+what_it_does <- function(box) {
+  fn <- if (box$fn == "gr_step") paste0("gr_", box$step) else box$fn
+  if (!fn %in% exports) stop(sprintf("build.csv has the step '%s', and there is no %s().", box$step, fn))
+  rd <- db[[topic_of(fn)]]
+  title <- squash(rd_text(rd_part(rd, "\\title")[[1]]))
+  desc <- first_sentences(rd_text(rd_part(rd, "\\description")[[1]]))
+  page <- sub("[.]Rd$", ".html", topic_of(fn))
+  c(sprintf("<p class=\"build-title\">%s%s</p>", if (fn != box$fn) sprintf("Runs <code>%s()</code>: ", fn) else "",
+            esc(title)),
+    if (!identical(sub("[.]$", "", desc), title)) sprintf("<p>%s</p>", esc(desc)),
+    sprintf("<p class=\"build-links\"><a href=\"../reference/%s\">Help page of %s()</a> %s</p>", page, fn,
+            link(guide_link(box$guide, box$section))))
+}
+
+# Each choice is put into the code and run. One that stops is listed with the
+# reason and not offered.
+choices_of <- function(box, code, id) {
+  mods <- hr_modules(box$kind)
+  kind <- gsub("_", " ", box$kind, fixed = TRUE)
+  now <- slot_value(code, box$argument)
+  if (!now %in% mods$name) stop(sprintf("The code uses the %s '%s', which hr_modules() does not list.", kind, now))
+  item <- function(i, note = "", offered = TRUE) {
+    sprintf("<li%s><code>\"%s\"</code>%s <span class=\"build-what\">%s</span>%s</li>",
+            if (offered) sprintf(" data-build-value=\"%s\"", esc(mods$name[i])) else "", esc(mods$name[i]),
+            if (mods$name[i] == now) " (in the code)" else "", marked(mods$description[i]),
+            if (nzchar(note)) sprintf(" <span class=\"build-note\">%s</span>", note) else "")
+  }
+  if (!can_run(box$goal)) {
+    return(c(sprintf("<p>The %s in <code>%s</code>. None of these was tried in this build:</p><ul>",
+                     kind, esc(box$argument)),
+             vapply(seq_len(nrow(mods)), item, character(1), offered = FALSE), "</ul>"))
+  }
+  runs <- lapply(mods$name, function(v) run_goal(box$goal, with_value(code, box$argument, v)))
+  failed <- vapply(runs, `[[`, logical(1), "failed")
+  if (failed[mods$name == now]) stop(conditionMessage(runs[[which(mods$name == now)]]$value))
+  notes <- vapply(runs, function(r) {
+    if (r$failed) return(sprintf("Stopped: %s", marked(first_sentences(conditionMessage(r$value), 1L))))
+    said <- c(if (length(r$warned)) paste("a warning of class", paste0("<code>", esc(r$warned), "</code>",
+                                                                       collapse = ", ")),
+              if (r$partial) "an answer marked partial")
+    if (length(said)) sprintf("With the stand-in below it gave %s.", paste(said, collapse = " and ")) else ""
+  }, character(1))
+  items <- vapply(seq_len(nrow(mods)), function(i) item(i, notes[i], !failed[i]), character(1))
+  c(sprintf(paste0("<div class=\"build-choice\" data-build-choice=\"%s\" data-build-label=\"%s\">",
+                   "<details open><summary>%d choices for <code>%s</code></summary>"),
+            id, esc(paste0("Choose the ", kind)), sum(!failed), esc(box$argument)),
+    "<p>Type one of these values in the marked place of the code.</p><ul>", items[!failed], "</ul></details>",
+    if (any(failed)) c("<details><summary>Not offered, because this code stops with them</summary><ul>",
+                       items[failed], "</ul></details>"),
+    "</div>")
+}
+parts_of <- function(rows) {
+  if (!nrow(rows)) return(NULL)
+  c("<p class=\"build-title\">Parts you can add or replace</p><ul class=\"build-parts\">",
+    vapply(seq_len(nrow(rows)), function(i) {
+      mods <- hr_modules(rows$kind[i])
+      sprintf("<li><details><summary>%s (%d)</summary><p>%s</p><ul>%s</ul></details></li>",
+              gsub("_", " ", rows$kind[i], fixed = TRUE), nrow(mods),
+              link(guide_link(rows$guide[i], rows$section[i])),
+              paste(sprintf("<li><code>%s</code> %s</li>", esc(mods$name), marked(mods$description)),
+                    collapse = ""))
+    }, character(1)), "</ul>")
+}
+
+# The site builder highlights the code of each <pre> anew and drops the marks,
+# except in one that has the class "downlit".
+code_block <- function(html, label) {
+  sprintf("<div class=\"build-code\"><pre%s tabindex=\"0\" aria-label=\"%s\"><code>%s</code></pre></div>",
+          if (grepl("<mark ", html, fixed = TRUE)) " class=\"downlit\"" else "", esc(label), html)
+}
+goal_panel <- function(goal) {
+  rows <- build[build$goal == goal & build$position > 0, , drop = FALSE]
+  code <- piece(paste0("goal-", goal))
+  boxes <- lapply(split(rows, rows$position), function(r) list(box = r[1, ], parts = r[-1, , drop = FALSE]))
+  slots <- lapply(Filter(function(b) nzchar(b$box$argument), boxes), function(b) {
+    c(slot_of(code, b$box$argument), id = paste(goal, b$box$step, sep = "."))
+  })
+  # The code with a mark on each value you can exchange.
+  html <- character(0)
+  from <- 1L
+  for (s in slots[order(vapply(slots, `[[`, integer(1), "from"))]) {
+    html <- c(html, esc(substr(code, from, s$from - 1L)), slot_span(s$id, substr(code, s$from, s$to)))
+    from <- s$to + 1L
+  }
+  html <- paste(c(html, esc(substr(code, from, nchar(code)))), collapse = "")
+  steps <- unlist(lapply(boxes, function(b) {
+    id <- paste(goal, b$box$step, sep = ".")
+    c("<li class=\"build-step\">",
+      sprintf("<h4 data-toc-skip>%s <code>%s</code></h4>", esc(b$box$step),
+              if (b$box$fn == "gr_step") sprintf("gr_step(\"%s\")", b$box$step) else paste0(b$box$fn, "()")),
+      what_it_does(b$box),
+      if (nzchar(b$box$argument)) choices_of(b$box, code, id),
+      settings_of(b$box, code, id), parts_of(b$parts), "</li>")
+  }))
+  if (goal != "compare") {
+    # The comparison is of chains. Two versions of the agent are compared in an experiment.
+    nxt <- if (goal == "agent") {
+      c("experiments.html#agent-runner", "Compare two versions of the agent")
+    } else c("#build-compare", goal_name("compare"))
+    steps <- c(steps, "<li class=\"build-step build-next\">",
+               sprintf("<h4 data-toc-skip><a href=\"%s\">%s</a></h4></li>", nxt[1], esc(nxt[2])))
+  }
+  note <- if (length(slots) > 1L) {
+    paste("Each choice was run on its own, with the other values as the code first shows them.",
+          "Other combinations were not run.")
+  } else if (length(slots) == 1L && can_run(goal)) "Each choice offered was run in this code."
+  result <- if (can_run(goal)) {
+    r <- run_goal(goal)
+    if (r$failed) stop(sprintf("The code of '%s' stopped: %s", goal, conditionMessage(r$value)))
+    c("<p>The result in this build, from the code as first shown:</p>",
+      sprintf("<pre class=\"build-output\" tabindex=\"0\">%s</pre>",
+              paste(esc(utils::capture.output(print(r$value))), collapse = "\n")))
+  } else "<p>This code needs git and testthat. It was not run in this build.</p>"
+  guides <- build[build$goal == goal & build$position == 0, , drop = FALSE]
+  c(sprintf("<article class=\"build-panel\" id=\"build-%s\" aria-labelledby=\"build-%s-name\">", goal, goal),
+    "<a class=\"build-close\" href=\"#build\">Close</a>",
+    sprintf("<h3 data-toc-skip tabindex=\"-1\" id=\"build-%s-name\">%s</h3>", goal, esc(goal_name(goal))),
+    "<ol class=\"build-steps\" role=\"list\">", steps, "</ol>",
+    "<h4 data-toc-skip>The code</h4>",
+    code_block(html, paste("Code:", goal_name(goal))),
+    if (length(note)) sprintf("<p class=\"build-tried\">%s</p>", note),
+    "<h4 data-toc-skip>Run it without a model</h4>",
+    paste0("<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> ",
+           "with <code>hr_client()</code>",
+           if (goal == "agent") " and put the model's id in place of <code>\"mock-model\"</code>",
+           ": ", link(if (goal == "agent") guide_link("agent", "Running with a real model")
+                else guide_link("harnessr", "Connecting to a model")), ".</p>"),
+    code_block(esc(piece(paste0("run-", goal))), paste("Run:", goal_name(goal))),
+    result,
+    "<h4 data-toc-skip>Guides</h4><ul class=\"build-guides\">",
+    vapply(seq_len(nrow(guides)), function(i) {
+      sprintf("<li>%s</li>", link(guide_link(guides$guide[i], guides$section[i])))
+    }, character(1)),
+    "</ul></article>")
+}
+
+old <- hr_options(verbose = FALSE)
+out <- c("<nav aria-label=\"What you can build\"><ul class=\"build-goals\">",
+         sprintf("<li><a class=\"build-goal\" href=\"#build-%s\">%s</a></li>", goals,
+                 esc(vapply(goals, goal_name, character(1)))),
+         "</ul></nav>", unlist(lapply(goals, goal_panel)))
+hr_options(old)
+cat(c("```{=html}", out, "```"), sep = "\n")
+```
+
+## The functions of each layer {#functions}
+
+This part shows the main functions of each layer, in the order a piece of
+work meets them. Choose a function to see what it does, its arguments with
+their defaults, and links to its help page and to the guide section that
+explains it. It is not every function: the
+[reference index](../reference/index.html) lists all of them by what they
+do, and [All articles](articles.html) says what each guide covers.
+
+```{r map}
 ref_anchor <- c(Core = "core", Documents = "documents", `Coding agent` = "coding-agent")
 prefix <- c(Core = "hr_", Documents = "gr_", `Coding agent` = "ag_")
 out <- "<nav id=\"map\" class=\"map\" aria-label=\"Main functions, by layer\">"
@@ -166,6 +434,7 @@ cat(c("```{=html}", out, "```"), sep = "\n")
 .map-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .map-box { display: block; padding: 0.3rem 0.5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; text-decoration: none; background: var(--bs-tertiary-bg, #f6f8fa); overflow-wrap: anywhere; }
 .map-box code { font-size: 0.85rem; background: none; padding: 0; }
+.map-box, .map-box code, .build-goal { color: #0a58ca; }
 .map-box:hover, .map-box:focus, .map-box[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
 .map-all { flex: 1 0 100%; margin: 0; font-size: 0.9rem; }
 .map-panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 55vh; overflow: auto; z-index: 1030; padding: 1rem 1.25rem; background: var(--bs-body-bg, #fff); border-top: 2px solid var(--bs-link-color, #0969da); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.15); }
@@ -177,6 +446,40 @@ cat(c("```{=html}", out, "```"), sep = "\n")
 .map-args { width: 100%; font-size: 0.9rem; }
 .map-args caption { caption-side: top; font-weight: 600; }
 .map-args td, .map-args th { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
+.build-goals { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; }
+.build-goal { display: block; height: 100%; padding: 0.6rem 0.8rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; background: var(--bs-tertiary-bg, #f6f8fa); text-decoration: none; font-weight: 600; }
+.build-goal:hover, .build-goal:focus-visible, .build-goal[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
+.build-panel { display: none; scroll-margin-top: 5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.build-panel:target { display: block; }
+.build-panel h3 { margin-top: 0; }
+.build-panel h4 { font-size: 1.05rem; font-weight: 700; margin: 1.25rem 0 0.5rem; }
+.build-panel a:focus-visible, .build-panel button:focus-visible, .build-panel select:focus-visible, .build-panel summary:focus-visible, .build-panel pre:focus-visible, .build-panel h3:focus { outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 2px; }
+.build-close { float: right; }
+.build-steps { list-style: none; margin: 0; padding: 0; }
+.build-step { position: relative; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 2rem; }
+.build-step:last-child { margin-bottom: 0; }
+.build-step:not(:last-child)::after { content: "\2193"; content: "\2193" / ""; position: absolute; left: 0; right: 0; bottom: -1.85rem; text-align: center; font-size: 1.2rem; line-height: 1.6rem; }
+.build-step h4 { margin: 0 0 0.35rem; }
+.build-step p { margin-bottom: 0.4rem; }
+.build-step ul { padding-left: 1.2rem; margin-bottom: 0.5rem; }
+.build-step .build-parts { list-style: none; padding-left: 0; }
+.build-title { font-weight: 600; }
+.build-links a { display: inline-block; margin-right: 1.25rem; }
+.build-note { font-style: italic; }
+.build-panel summary { cursor: pointer; }
+.build-select { display: block; margin: 0.5rem 0; }
+.build-select select { display: block; max-width: 100%; padding: 0.3rem; font: inherit; color: inherit; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #6e7781); border-radius: 6px; }
+.build-slot { color: inherit; background: none; padding: 0 0.1em; border-bottom: 2px solid var(--bs-link-color, #0969da); font-weight: 700; }
+.build-code { position: relative; }
+.build-panel pre { overflow-x: auto; white-space: pre; padding: 0.75rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; background: var(--bs-tertiary-bg, #f6f8fa); color: inherit; font-size: 0.85rem; }
+.build-panel pre code { color: inherit; background: none; padding: 0; white-space: pre; word-break: normal; overflow-wrap: normal; }
+.build-output { max-height: 24rem; }
+.build-copy { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.6rem; margin-bottom: 0.35rem; color: inherit; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #6e7781); border-radius: 6px; }
+.build-table { width: 100%; font-size: 0.85rem; }
+.build-table td, .build-table th { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
+.build-table td code { white-space: normal; overflow-wrap: anywhere; }
+.build-settings { overflow-x: auto; }
+@media print { .build-panel { display: block; } .build-close, .build-copy { display: none; } .build-panel details::details-content { display: block; content-visibility: visible; } .build-output { max-height: none; } }
 @media print { .map-panel { display: block; position: static; max-height: none; box-shadow: none; } .map-close { display: none; } }
 </style>
 <script>
@@ -208,6 +511,105 @@ cat(c("```{=html}", out, "```"), sep = "\n")
   });
   window.addEventListener("hashchange", mark);
   mark();
+})();
+(function () {
+  // "What you can build". The panels open through the address alone, and every
+  // choice is in the page as text. This adds a menu to each list of choices,
+  // a button that copies the code, Escape to close, and moves the focus.
+  var goals = document.querySelectorAll(".build-goal");
+  function goalOf(hash) {
+    return Array.prototype.filter.call(goals, function (g) { return g.getAttribute("href") === hash; })[0];
+  }
+  var open = null;
+  function show(event) {
+    var goal = goalOf(location.hash), before = open;
+    goals.forEach(function (g) {
+      if (g === goal) g.setAttribute("aria-current", "true"); else g.removeAttribute("aria-current");
+    });
+    open = goal || null;
+    if (!event) return;
+    if (goal) document.querySelector(location.hash + " h3").focus();
+    else if (before && location.hash === "#build") before.focus();
+  }
+
+  // The choices in the address: ?document.read=refine#build-document
+  function setChoice(id, value, first) {
+    var query = new URLSearchParams(location.search);
+    if (value === first) query.delete(id); else query.set(id, value);
+    var text = query.toString();
+    try {
+      history.replaceState(null, "", location.pathname + (text ? "?" + text : "") + location.hash);
+    } catch (e) { /* A page opened as a file may not change its address. */ }
+  }
+  document.querySelectorAll(".build-choice").forEach(function (box) {
+    var id = box.getAttribute("data-build-choice");
+    function slots() { return document.querySelectorAll('[data-build-slot="' + id + '"]'); }
+    var items = box.querySelectorAll("[data-build-value]");
+    var first = slots()[0].textContent;
+    var label = document.createElement("label"), select = document.createElement("select");
+    var said = document.createElement("p");
+    label.className = "build-select";
+    label.textContent = box.getAttribute("data-build-label");
+    said.setAttribute("aria-live", "polite");
+    items.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = option.textContent = item.getAttribute("data-build-value");
+      select.appendChild(option);
+    });
+    function choose(value) {
+      select.value = value;
+      slots().forEach(function (s) { s.textContent = value; });
+      items.forEach(function (item) {
+        if (item.getAttribute("data-build-value") !== value) return;
+        said.textContent = "";
+        item.querySelectorAll(".build-what, .build-note").forEach(function (part) {
+          part.childNodes.forEach(function (n) { said.appendChild(n.cloneNode(true)); });
+          said.appendChild(document.createTextNode(" "));
+        });
+      });
+    }
+    label.appendChild(select);
+    box.insertBefore(said, box.firstChild);
+    box.insertBefore(label, said);
+    box.querySelector("details").open = false;
+    select.addEventListener("change", function () {
+      choose(select.value);
+      setChoice(id, select.value, first);
+    });
+    var asked = new URLSearchParams(location.search).get(id);
+    choose(Array.prototype.some.call(select.options, function (o) { return o.value === asked; }) ? asked : first);
+  });
+
+  document.querySelectorAll(".build-code").forEach(function (block) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "build-copy";
+    button.textContent = "Copy the code";
+    var said = document.createElement("span");
+    said.setAttribute("role", "status");
+    function done(ok) {
+      said.textContent = ok ? " Copied" : " Not copied. Select the code and copy it.";
+      setTimeout(function () { said.textContent = ""; }, 4000);
+    }
+    button.addEventListener("click", function () {
+      if (!navigator.clipboard) return done(false);
+      navigator.clipboard.writeText(block.querySelector("pre").textContent)
+        .then(function () { done(true); }, function () { done(false); });
+    });
+    block.insertBefore(said, block.firstChild);
+    block.insertBefore(button, said);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && open) location.hash = "#build";
+  });
+  window.addEventListener("beforeprint", function () {
+    document.querySelectorAll(".build-panel details").forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener("hashchange", show);
+  show();
+  // The menus change the height of the page above a panel that is open.
+  if (open) document.querySelector(location.hash).scrollIntoView();
 })();
 </script>
 ```

@@ -37,23 +37,31 @@ limit_note <- function(ans) {
   cost <- n[["cost_cap_reached", exact = TRUE]]
   calls <- n[["call_cap_reached", exact = TRUE]]
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
+  # A governor on the trace is read in place of the options. One that an
+  # argument made says so (governor_set_by()).
+  gov <- if (inherits(ans[["trace", exact = TRUE]], "gr_trace")) ans[["trace"]][["governor"]]
+  by <- attr(gov, "set_by", exact = TRUE)
+  raise <- function(o) {
+    if (o %in% names(by)) return(paste("raise", by[[o]]))
+    sprintf(if (is.null(gov)) "raise hr_options(%s =)" else "raise %s in the hr_governor() of `trace`", o)
+  }
   if (!is.null(cost)) {
     return(list(limit = sprintf("$%s spending limit",
                                 doc_plain_numbers(format(cost, scientific = FALSE))),
-                fix = "raise hr_options(max_cost_usd =)"))
+                fix = raise("max_cost_usd")))
   }
   if (!is.null(calls)) {
     return(list(limit = sprintf("%s-request limit", format(calls, scientific = FALSE)),
-                fix = "raise hr_options(max_calls =)"))
+                fix = raise("max_calls")))
   }
   why <- n[["limit_refused", exact = TRUE]]
   if (is.null(why)) return(NULL)
   why <- as_chr1(why, "")
   if (identical(why, "model") && only_embeddings_refused(ans)) return(NULL)
   switch(why,
-         tokens = list(limit = "token limit", fix = "raise hr_options(max_tokens_total =)"),
+         tokens = list(limit = "token limit", fix = raise("max_tokens_total")),
          output = list(limit = "limit on a reply's length",
-                       fix = "raise hr_options(max_output_tokens =) or ask for shorter replies"),
+                       fix = paste(raise("max_output_tokens"), "or ask for shorter replies")),
          model = list(limit = "list of allowed models",
                       fix = "add the model to hr_options(allowed_models =)"),
          wall_clock = list(limit = "time limit",
@@ -162,9 +170,13 @@ corpus_models_have <- function(models) {
 #'   downloaded as [gr_ingest()] downloads one.
 #' @param question The question, asked of every document.
 #' @param recipe One recipe, applied to every document.
-#' @param client A `gr_client`. Wrap it in [hr_cache_client()] for a long run:
-#'   with a durable cache directory, a restart pays for nothing it has already
-#'   answered. A closure-backed client ([hr_backend_client()] or
+#' @param client An [hr_client()]. `NULL` (the default) builds one from the
+#'   session's settings: the requests go to your provider and are billed, and
+#'   without an API key the call stops with an error of class `gr_auth_error`.
+#'   To try the call for free, give an [hr_mock_client()]. Wrap the client in
+#'   [hr_cache_client()] for a long run: with a durable cache directory, a
+#'   restart pays for nothing it has already answered.
+#'   A closure-backed client ([hr_backend_client()] or
 #'   [hr_mock_client()]) reuses a cache or a `store` across sessions only if it
 #'   was given a stable `id`; see [hr_backend_client()] for why.
 #' @param store Optional directory. Each document's result is written there as
@@ -190,12 +202,12 @@ corpus_models_have <- function(models) {
 #' @param on_error `"continue"` (default) records the failure and moves on;
 #'   `"stop"` aborts. With `"continue"`, one unreadable file does not stop the
 #'   run.
-#' @param max_total_usd Stop once the run has spent this much, in US dollars.
-#'   `NULL`, the default, is 25: five times the default limit for one
-#'   document. The run says so before it starts. `Inf` switches the ceiling
-#'   off, and the result and its printout record that. It marks the
-#'   remaining documents `"skipped"`, except any restored from `store`, which
-#'   costs nothing. This is a *corpus* ceiling and is separate
+#' @param max_total_usd Stop once the run has spent this much, in US dollars:
+#'   25 when `NULL`, the default, and no limit when `Inf`. The 25 is five times
+#'   the default limit for one document. The run says so before it starts, and
+#'   with `Inf` the result and its printout record that the ceiling is off. At
+#'   the ceiling the run marks the remaining documents `"skipped"`, except any
+#'   restored from `store`, which costs nothing. This is a *corpus* ceiling and is separate
 #'   from `hr_options(max_cost_usd =)`, which is a limit per document.
 #'   It needs a model with a registered price: against one without, cost is
 #'   *unknown* rather than zero, the ceiling cannot be enforced, and you get a
@@ -222,6 +234,7 @@ corpus_models_have <- function(models) {
 #'   large corpus, where holding every trace and evidence table can exhaust
 #'   memory.
 #' @param recursive Descend into subdirectories when `sources` is a directory.
+#'   When it is `FALSE`, a message counts the readable files left out there.
 #' @param trace An [hr_trace()] to fold this run's accounting into, so several
 #'   stages of one review add up to one figure. It is a *parent*: this run still
 #'   gets its own trace, which is what `$trace` returns and what
@@ -367,7 +380,8 @@ corpus_models_have <- function(models) {
 #' `concurrent`.
 #'
 #' @seealso [answer_document()], [gr_compare()], [hr_cache_client()],
-#'   [hr_trace_cost()]
+#'   [hr_trace_cost()],
+#'   `vignette("review")`, section "Reading many documents"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -1316,6 +1330,11 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
               class = "gr_sources_skipped")
     }
     out <- corpus_sort_paths(files[keep])
+    # With no file here the caller stops, and says so then.
+    if (!quiet && length(out) && length(below)) {
+      gr_msg(sprintf(paste0("%d readable file(s) in subdirectories of '%s' are not read. Pass ",
+                            "recursive = TRUE to include them."), length(below), sources))
+    }
     attr(out, "root") <- sources
     attr(out, "skipped") <- skipped
     attr(out, "below") <- below

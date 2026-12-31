@@ -211,3 +211,23 @@ test_that("a handler gets a schema and tools it can write as JSON, with long 64-
   expect_false(identical(key(as_int64("9007199254740993")), key("9007199254740993")))
   expect_identical(key(as_int64(7)), key(7))
 })
+
+test_that("a schema in the settings of an arm or a step reaches the model with long 64-bit integers as numbers", {
+  schema <- list(type = "object", properties = list(n = list(type = "integer", maximum = as_int64("9007199254740993"))))
+  params <- list(schema = schema, id = as_int64("9007199254740993"), k = as_int64(5))
+  sent <- character()
+  client <- hr_mock_client(function(messages, params) {
+    sent <<- c(sent, as.character(jsonlite::toJSON(params$schema, auto_unbox = TRUE, digits = NA)))
+    '{"n": 5}'
+  })
+  ref <- hr_reference(list(q1 = "a"), labels = "5", cluster = "a", split = "test")
+  arm <- hr_arm("a", function(item, ctx) as.character(ctx$call_json("q", ctx$params$schema)$value$n), params = params)
+  suppressWarnings(hr_benchmark(arm, ref, runs = 1, client = client))
+  step <- hr_step("s", function(input, ctx) hr_call(client, "q", schema = ctx$step_params$schema)$text, params = params)
+  step("x", list(step_params = attr(step, "resolved")))
+  expect_length(sent, 2L)
+  expect_match(sent, '"maximum":9007199254740993', fixed = TRUE)
+  # Any other setting is read as before.
+  expect_identical(arm$params[c("id", "k")], list(id = "9007199254740993", k = 5))
+  expect_identical(attr(step, "resolved")[c("id", "k")], list(id = "9007199254740993", k = 5))
+})

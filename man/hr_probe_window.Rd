@@ -151,7 +151,8 @@ p <- hr_probe_window(cl, "probe-demo", max_usd = 1, lengths = c(2000, 4000, 8000
 p
 }
 \seealso{
-\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}}
+\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_register_model]{hr_register_model()}},
+\code{vignette("models")}, section "The window a model uses: \code{hr_probe_window()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

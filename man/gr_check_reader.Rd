@@ -68,7 +68,8 @@ gr_register_reader("loose", signature = "one|1|none", calls = "loose.answer",
 gr_check_reader("loose")
 }
 \seealso{
-\code{\link[=hr_check_module]{hr_check_module()}}, \code{\link[=gr_check_segmenter]{gr_check_segmenter()}}, \code{\link[=gr_register_reader]{gr_register_reader()}}
+\code{\link[=hr_check_module]{hr_check_module()}}, \code{\link[=gr_check_segmenter]{gr_check_segmenter()}}, \code{\link[=gr_register_reader]{gr_register_reader()}},
+\code{vignette("extending")}, section "Checking a module against the contract"
 
 Other reading functions: 
 \code{\link{gr_answer}},

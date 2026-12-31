@@ -34,8 +34,24 @@
 #'   study reports 'Lancet'" is not a gap in a literature), and a gap line goes
 #'   to the writing model, which is never told who wrote a study. The columns
 #'   `claims` withheld are left out whatever this says; `bib` adds to them.
-#' @return A data frame of class `gr_gaps`: `kind`, `dimension`, `detail`, `n`.
-#' @seealso [gr_claims()], [gr_outline()], [gr_synthesise()]
+#' @return A data frame of class `gr_gaps` with one row per gap: `kind`,
+#'   `dimension` (the field, the pair of fields, or the claim, as `claim 3`),
+#'   `detail` (the gap in words) and `n`. The kinds, and what `n` counts:
+#'   \describe{
+#'     \item{`"declared but unstudied"`}{Categories of an enum field that no
+#'       study has. Needs `extraction`.}
+#'     \item{`"no variation"`}{Studies that report the field, all with one
+#'       value.}
+#'     \item{`"mostly not reported"`}{Studies that do not report the field.}
+#'     \item{`"combination unstudied"`}{Always 0. Compares pairs of enum fields,
+#'       so it needs `extraction` too.}
+#'     \item{`"unreplicated"`}{Always 1: the one study behind the claim.}
+#'     \item{`"disagreement unexplained"`}{Studies on both sides of the claim.}
+#'     \item{`"stated as a gap"`}{Studies behind a claim that itself states a
+#'       gap.}
+#'   }
+#' @seealso [gr_claims()], [gr_outline()], [gr_synthesise()],
+#'   `vignette("review")`, section "Writing from claims instead of from rows"
 #' @export
 #' @examples
 #' tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

@@ -22,5 +22,6 @@ List registered embedding backends
 gr_embedders()
 }
 \seealso{
-\code{\link[=gr_register_embedder]{gr_register_embedder()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}
+\code{\link[=gr_register_embedder]{gr_register_embedder()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_replay_client]{hr_replay_client()}},
+\code{vignette("readers")}, section "Embeddings"
 }

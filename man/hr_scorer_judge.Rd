@@ -178,7 +178,8 @@ admitted <- hr_scorer_judge(cfg, v, grader, admission = adm)
 admitted$admitted
 }
 \seealso{
-\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}}
+\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_judge_ppi]{hr_judge_ppi()}},
+\code{vignette("judges")}, section "Scoring with a judge"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

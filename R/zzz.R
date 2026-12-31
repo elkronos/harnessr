@@ -39,13 +39,19 @@
 }
 
 .onAttach <- function(libname, pkgname) {
-  missing <- Filter(function(p) !requireNamespace(p, quietly = TRUE),
-                    c("pdftools", "tesseract", "magick", "xml2"))
-  if (length(missing)) {
-    packageStartupMessage(sprintf(
-      "harnessr: optional packages not installed: %s. PDF, OCR and HTML ingestion need them; everything else works without them.",
-      paste(missing, collapse = ", ")))
-  }
+  missing <- Filter(function(p) !requireNamespace(p, quietly = TRUE), names(.gr_reader_packages))
+  if (length(missing)) packageStartupMessage(missing_packages_text(missing))
+}
+
+# The optional packages that read files, and what each is for.
+.gr_reader_packages <- c(pdftools = "PDF", tesseract = "OCR", magick = "OCR",
+                         xml2 = "HTML and Word files")
+
+# The start-up message for the packages that are not installed.
+missing_packages_text <- function(missing) {
+  uses <- unique(.gr_reader_packages[missing])
+  sprintf("harnessr: optional packages not installed: %s. Needed for: %s. Everything else works without them.",
+          paste(missing, collapse = ", "), paste(uses, collapse = ", "))
 }
 
 # Development helper: source every R file in dependency order, for working on a

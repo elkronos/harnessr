@@ -281,7 +281,9 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #'   are not passing a protocol. Each criterion is one statement a document
 #'   either meets or does not.
 #' @param recipe,client,store,on_error,max_total_usd,recursive,keep_answers As
-#'   [gr_extract()].
+#'   [gr_extract()]. The default recipe removes captions, and the reference
+#'   list with all that follows it, before the model sees the text;
+#'   `clean = "standard"` keeps them.
 #' @param screen_tokens Cap what the model is shown, in tokens, counted from the
 #'   start of the document. Leaving it unset shows as much as the model's context
 #'   allows. Setting it to a few hundred gives title-and-abstract screening:
@@ -498,7 +500,11 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' screening, so `sum(!is.na(x$table$duplicate_of))` is the "duplicates
 #' removed" count and every one of them still has a row; see [gr_read_many()].
 #'
-#' @seealso [gr_protocol()], [gr_extract()], [gr_read_many()]
+#' @seealso [gr_resolve()] to decide the unclear records, [gr_reference()] and
+#'   [gr_calibrate()] to check the screener against a person, [gr_flow()] for
+#'   the counts, [gr_stop_test()] for the stopping rule, [gr_extract()] for the
+#'   next stage, [gr_records()], [gr_protocol()], [gr_read_many()],
+#'   `vignette("review")`, section "Screening"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) {

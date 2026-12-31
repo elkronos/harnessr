@@ -186,7 +186,8 @@
 #'       is a registered comparison at its registered margin),
 #'       `registered_after_runs` and `registered_margin`.}
 #'   }
-#' @seealso [hr_experiment()], [hr_report()], [hr_mdd()]
+#' @seealso [hr_experiment()], [hr_report()], [hr_mdd()],
+#'   `vignette("experiments")`, section "Reading an experiment"
 #' @family harness
 #' @export
 #' @examples

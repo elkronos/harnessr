@@ -2,8 +2,12 @@
 
 #' Resolve the API key
 #'
-#' Looks in `key`, then the `harnessr.api_key` option, then `OPENAI_API_KEY`.
-#' Never prints or logs the key.
+#' Finds the key for the OpenAI-style APIs (`api = "responses"` or `"chat"` in
+#' [hr_client()]): `key`, then the `harnessr.api_key` option, then the
+#' environment variable `OPENAI_API_KEY`. Never prints or logs the key. A client
+#' with `api = "messages"` (Claude) reads `ANTHROPIC_API_KEY` in place of
+#' `OPENAI_API_KEY`. `hr_api_key()` does not read that variable, so it can
+#' report no key when a Claude client would find one.
 #'
 #' Spaces and line endings around the key are dropped, so a key read from a
 #' file with `readLines()` or `readChar()` works as written. A key with a
@@ -24,7 +28,8 @@
 #' first request. A client that sends its credential in `headers`, a mock, a
 #' backend or replay client, and a client with a response cache attached are not
 #' affected.
-#' @seealso [hr_client()]
+#' @seealso [hr_client()],
+#'   `vignette("core")`, section "API keys and options"
 #' @export
 #' @examples
 #' # Resolution order: explicit argument, then the option, then the env var.
@@ -85,12 +90,16 @@ api_key_value <- function(key = NULL) {
 #' of "NOT_IN_DOCUMENT" marked partial, which reads as "the document does not
 #' say", with the reason only inside the trace.
 #' @noRd
-no_credentials_error <- function() {
+no_credentials_error <- function(client) {
+  messages <- identical(client$api, "messages")
+  var <- if (messages) "ANTHROPIC_API_KEY" else "OPENAI_API_KEY"
   gr_abort(paste0(
     "No API key found, so no request can be sent. harnessr reads the key from the ",
-    "OPENAI_API_KEY environment variable: add the line OPENAI_API_KEY=<your key> to your ",
+    var, " environment variable", if (messages) " for a client with api = \"messages\"",
+    ": add the line ", var, "=<your key> to your ",
     ".Renviron file (file.edit(\"~/.Renviron\") opens it), restart R, and check with ",
-    "hr_api_key(). An empty `api_key` given to hr_client(), as Sys.getenv() returns for a ",
+    if (messages) "print() of the client" else "hr_api_key()",
+    ". An empty `api_key` given to hr_client(), as Sys.getenv() returns for a ",
     "variable that is not set, is not replaced by it. To practise without a key, pass ",
     "`client = hr_mock_client(...)`. A ",
     "gateway that authenticates another way needs `headers` in hr_client()."),
@@ -112,7 +121,7 @@ stop_if_no_credentials <- function(client) {
       inherits(client[[".cache", exact = TRUE]], "gr_cache")) {
     return(invisible(TRUE))
   }
-  if (is.null(request_headers(client))) no_credentials_error()
+  if (is.null(request_headers(client))) no_credentials_error(client)
   invisible(TRUE)
 }
 
@@ -123,7 +132,10 @@ stop_if_no_credentials <- function(client) {
 #' sets the key for the whole process, so one user's requests would be billed
 #' to the other user's key.
 #'
-#' @param model Default chat model id.
+#' @param model Default chat model id. Left out, it is the `model` option, which
+#'   starts as an OpenAI model: with `api = "messages"` name a Claude model here
+#'   or in each call. A request for a model of the other provider is refused
+#'   before it is sent.
 #' @param api `"responses"` (default), `"chat"`, or `"messages"` for
 #'   Anthropic's Messages API (see the section below).
 #' @param api_key Optional key; resolved lazily at call time if omitted. An
@@ -132,8 +144,16 @@ stop_if_no_credentials <- function(client) {
 #'   `headers` carries the credential.
 #' @param base_url API base, for proxies and compatible endpoints.
 #' @param embedding_model Default embedding model id.
-#' @param max_retries,retry_pause_base Retry policy for transient failures.
-#' @param timeout Per-request timeout in seconds.
+#' @param max_retries,retry_pause_base How many times to try a transient failure
+#'   again (0 to 10), and the base of the pause between tries in seconds (0 to
+#'   60). The longest pause doubles with each try, up to 60 seconds, and each
+#'   pause is a random time between half of it and all of it. A wait the server
+#'   asks for replaces the pause. `NULL` takes [hr_options()]: 4 and 2 unless you
+#'   changed them. A value outside the range is moved to its nearest end without
+#'   a warning.
+#' @param timeout Seconds one request may take, 1 to 3600. `NULL` takes
+#'   `hr_options("request_timeout")`, 120 unless you changed it. A value outside
+#'   the range is moved to its nearest end without a warning.
 #' @param extra_body Named list merged into every request body: an object is
 #'   merged field by field, the entries of an array (such as `tools`) are
 #'   added after those the request already has, and any other value replaces
@@ -215,12 +235,15 @@ stop_if_no_credentials <- function(client) {
 #' `hr_provider_mismatch`. A client with its own `base_url` (a gateway), or a
 #' session whose `api_base` option names one, is not checked.
 #' @return An object of class `gr_client`: a list of the settings above.
-#'   Constructing one makes no request and does not require a key; the key is
-#'   resolved at call time by [hr_api_key()].
+#'   Constructing one makes no request and does not require a key. harnessr
+#'   looks the key up when it sends a request: `api_key`, then the
+#'   `harnessr.api_key` option, then `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`
+#'   for `api = "messages"`.
 #' @seealso [hr_call()] to use it, [hr_mock_client()] to work offline,
 #'   [hr_cache_client()] to make repeat calls free, [hr_replay_client()] to
-#'   re-run a recorded run, [hr_api_key()] for key resolution, [hr_options()]
-#'   for the defaults, [gr_result] for what a call returns
+#'   re-run a recorded run, [hr_api_key()] to look up an OpenAI-style key,
+#'   [hr_options()] for the defaults, [gr_result] for what a call returns,
+#'   `vignette("core")`, section "An HTTP provider: `hr_client()`"
 #' @export
 #' @examples
 #' # Two clients with two keys in one R process, as a Shiny app serving two
@@ -294,7 +317,8 @@ client_extra_hash <- function(client) {
 #' Only the two built-in roots are judged. A `base_url`, or an `api_base`
 #' option pointed elsewhere, is a gateway, which may serve any model. A
 #' Messages client given no model keeps the session's default model without
-#' complaint, since its calls name their own.
+#' complaint, since its calls may name their own. When one does not, the request
+#' is refused before it is sent (check_request_provider()).
 #' @noRd
 check_client_provider <- function(model, api, base_url) {
   if (!is.null(base_url)) return(invisible(NULL))
@@ -304,7 +328,22 @@ check_client_provider <- function(model, api, base_url) {
                               .hr_openai_base)) {
     return(invisible(NULL))
   }
-  id <- as_chr1(model %||% hr_options("model"), "")
+  refuse_provider(as_chr1(model %||% hr_options("model"), ""), messages)
+}
+
+#' check_client_provider() for the model of one request, at the address it is
+#' about to go to: a call may name another model than its client's, or none.
+#' @noRd
+check_request_provider <- function(client, model) {
+  messages <- identical(client$api, "messages")
+  if (!identical(client$base_url, if (messages) .hr_anthropic_base else .hr_openai_base)) {
+    return(invisible(NULL))
+  }
+  refuse_provider(as_chr1(model, ""), messages)
+}
+
+#' @noRd
+refuse_provider <- function(id, messages) {
   family <- model_family(id)
   if (identical(family, "anthropic") && !messages) {
     gr_abort(sprintf(paste0("Model '%s' is Anthropic's, and this client would send its requests, ",
@@ -314,8 +353,8 @@ check_client_provider <- function(model, api, base_url) {
   }
   if (identical(family, "openai") && messages) {
     gr_abort(sprintf(paste0("Model '%s' is OpenAI's, and this client would send its requests, ",
-                            "with the key, to Anthropic. Use api = \"responses\" or \"chat\", or ",
-                            "give the `base_url` of the gateway that serves it."), id),
+                            "with the key, to Anthropic. Name a Claude model with `model`, use api = ",
+                            "\"responses\" or \"chat\", or give the `base_url` of the gateway that serves it."), id),
              class = c("hr_provider_mismatch", "gr_bad_setting"))
   }
   invisible(NULL)

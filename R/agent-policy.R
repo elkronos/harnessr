@@ -30,6 +30,13 @@ ag_protected_default <- function() {
 #' asked only when a rule asks and none denies. A
 #' denied call is not run; the model is told which rule denied it and why.
 #'
+#' [ag_run()] builds its own policy and takes none from you. Set it through
+#' `protected` of [ag_task()] and these settings of [hr_config()]:
+#' `safety.network`, `safety.max_denials`, `safety.command_allowlist`,
+#' `safety.allowlist_only` and `safety.new_tests`. Use `ag_policy()` with
+#' [ag_policy_check()] to see what a policy decides about a call. Your own
+#' `rules` act there and not in a run.
+#'
 #' The default rules, in order:
 #' \describe{
 #'   \item{`unknown_tool`}{A tool not offered in this run is denied.}
@@ -138,7 +145,8 @@ ag_protected_default <- function() {
 #'   of `tests/` stays protected. [ag_run()] takes such files out before the
 #'   hidden tests run and out of the patch. Off by default.
 #' @return An object of class `ag_policy`.
-#' @seealso [ag_policy_check()], [ag_run()]
+#' @seealso [ag_policy_check()], [ag_run()],
+#'   `vignette("agent-safety")`, section "The policy"
 #' @family agent
 #' @export
 #' @examples
@@ -347,7 +355,8 @@ ag_own_test_path <- function(path) {
 #'   `rules` names them all. A command approved in advance (see
 #'   [ag_approve_rules()]) has `decided_by` `"rule"`, or `"model"` when the
 #'   reviewer refused it, and `rule_id`. A rule that fails on a call denies it.
-#' @seealso [ag_policy()]
+#' @seealso [ag_policy()],
+#'   `vignette("agent-safety")`, section "The policy"
 #' @family agent
 #' @export
 #' @examples
@@ -452,7 +461,14 @@ ag_policy_ask <- function(policy, call, asks, approve, rule_approver = NULL) {
 #' make, and R or Rscript running a script file. Interpreters given inline
 #' code are asked about even when listed.
 #'
+#' No profile uses an allowlist by default. Switch this one on with
+#' `hr_config("automated", safety.command_allowlist = TRUE)`, and narrow it
+#' with `safety.allowlist_only`. The run then denies any other command, or asks
+#' you when it is not automated and has an `approve` function.
+#'
 #' @return A sorted character vector of command names.
+#' @seealso [ag_policy()], [ag_approve_rules()], [hr_config()],
+#'   `vignette("agent-safety")`, section "An allowlist"
 #' @family agent
 #' @export
 #' @examples

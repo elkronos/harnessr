@@ -283,7 +283,8 @@ fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
 }
 \seealso{
-\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff]{hr_signoff()}}
+\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_signoff]{hr_signoff()}},
+\code{vignette("experiments")}, section "The gate"
 
 Other harness: 
 \code{\link{gr_arm}()},

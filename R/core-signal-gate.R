@@ -149,7 +149,8 @@
 #'   units), `deff`, `ucb`, whether it was `tested`, whether it `passed` and
 #'   whether its `ucb` is the cluster floor (`floored`).
 #'   `$status`, `$reasons` and `$notes` are updated.
-#' @seealso [hr_calibrate_signal()], [hr_apply_signal()]
+#' @seealso [hr_calibrate_signal()], [hr_apply_signal()],
+#'   `vignette("evaluate")`, section "Signals, calibration and gate thresholds"
 #' @family signals
 #' @export
 #' @examples
@@ -352,6 +353,7 @@ gate_deff <- function(k_j, n_j, zero = "clusters") {
 #'   `"ignore"`.
 #' @return `hr_signal_policy()` returns an `hr_signal_policy`: a list with
 #'   `signal`, `action` and `on_fail`.
+#' @seealso `vignette("evaluate")`, section "Signals, calibration and gate thresholds"
 #' @family signals
 #' @export
 #' @examples

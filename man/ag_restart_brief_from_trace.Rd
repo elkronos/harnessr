@@ -55,7 +55,8 @@ invisible(hr_call(cl, list(list(role = "system", content = "You fix bugs."),
 ag_restart_brief_from_trace(tr, constraints = "Change the code, never the tests.")
 }
 \seealso{
-\code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=ag_resume]{ag_resume()}}
+\code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=ag_resume]{ag_resume()}},
+\code{vignette("agent")}, section "One run in detail"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -80,6 +81,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -55,7 +55,8 @@
 #'   `"result"`. The error of class `hr_chat_turn_failed` carries that
 #'   result as `result`.
 #' @seealso [hr_conversation()], [hr_say()], [hr_script_client()],
-#'   [hr_trace_html()]
+#'   [hr_trace_html()],
+#'   `vignette("context")`, section "One turn at a time"
 #' @family conversation functions
 #' @export
 #' @examples

@@ -55,5 +55,6 @@ hr_options(old)
 }
 \seealso{
 \code{\link[=gr_embedders]{gr_embedders()}}, \code{\link[=hr_embed]{hr_embed()}}, \code{\link[=hr_options]{hr_options()}} for \code{embedder},
-\code{\link[=hr_backend_client]{hr_backend_client()}} to supply an embedder alongside a transport
+\code{\link[=hr_backend_client]{hr_backend_client()}} to supply an embedder alongside a transport,
+\code{vignette("extending")}, section "Embedders"
 }

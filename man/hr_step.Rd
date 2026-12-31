@@ -23,7 +23,8 @@ when the step is given without a name.}
 \item{fn}{A function of \verb{(input, ctx)}, or of \code{...}; \code{NULL} when \code{build}
 is given.}
 
-\item{params}{A named list of the step's settings.}
+\item{params}{A named list of the step's settings. A 64-bit integer in it is
+read as \code{\link[=hr_arm]{hr_arm()}} reads one.}
 
 \item{schema}{An \code{\link[=hr_schema]{hr_schema()}} the settings are checked against, or
 \code{NULL}.}
@@ -97,7 +98,8 @@ attr(shout, "resolved")
 shout("hello", list(step_params = attr(shout, "resolved")))
 }
 \seealso{
-\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_step]{gr_step()}}, \code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_set]{hr_set()}}
+\code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_step]{gr_step()}}, \code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_set]{hr_set()}},
+\code{vignette("compose")}, section "Steps"
 
 Other harness: 
 \code{\link{gr_arm}()},

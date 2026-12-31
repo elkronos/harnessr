@@ -41,7 +41,8 @@
 #' @param by Who decided to register it: a person's name, or an
 #'   [hr_decider()]. `NULL` (the default) records a person without a name.
 #' @return The profile's name, invisibly.
-#' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()]
+#' @seealso [hr_profiles()], [hr_profile_choose()], [hr_config_profile_apply()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -154,7 +155,8 @@ profile_signed <- function(signoff, by) {
 #'   `source`, `settings` (the settings it changes), `decided_by`
 #'   (`"person"`, `"rule"` or `"model"`) and `by` (who registered it, NA when
 #'   not given).
-#' @seealso [hr_register_profile()]
+#' @seealso [hr_register_profile()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -196,11 +198,19 @@ hr_profiles <- function() {
 #' @param objective `"quality"`, `"balanced"`, `"cost"` or `"speed"`.
 #' @param max_quality_loss The most quality loss accepted, from 0 to 1.
 #' @return A profile name, or `NULL`.
-#' @seealso [hr_register_profile()], [hr_config_profile_apply()]
+#' @seealso [hr_register_profile()], [hr_config_profile_apply()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
+#' hr_register_profile("cheap", list(context.strategy = "clear_then_summary"),
+#'                     objective = "cost",
+#'                     evidence = list(quality_loss = 0.01, source = "example"))
 #' hr_profile_choose("any-model", "bugfix", "cost", 0.02)
+#'
+#' # NULL when no profile has a loss that small.
+#' hr_profile_choose("any-model", "bugfix", "cost", 0.005)
+#' hr_unregister_profile("cheap")
 hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
   plain_args()
   if (identical(objective, "quality")) return(NULL)
@@ -230,7 +240,8 @@ hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
 #' @param config An `hr_config`.
 #' @param name A registered profile's name.
 #' @return An `hr_config`.
-#' @seealso [hr_profile_choose()], [hr_register_profile()]
+#' @seealso [hr_profile_choose()], [hr_register_profile()],
+#'   `vignette("configuration")`, section "Objectives and measured profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -258,6 +269,7 @@ hr_config_profile_apply <- function(config, name) {
   out$given <- given
   # What lowered the caps says how much of them may be held back.
   out$reserve <- config$reserve
+  out$set_by <- config$set_by
   # No tighten-only setting may end looser than it was before the profile.
   for (p in config_schema()) {
     if (is.null(p$tighten_only)) next

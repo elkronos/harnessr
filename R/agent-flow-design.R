@@ -40,8 +40,8 @@
 #' not give, or go above the limits below.
 #'
 #' The design becomes a flow through [hr_flow()], [hr_node()] and [ag_team()], so
-#' it passes their checks too. A design that breaks one is refused whole, not cut
-#' down. `fallback` then does the task, and `note` says why.
+#' it passes their checks too. A model's design that breaks one is refused
+#' whole, not cut down. `fallback` then does the task, and `note` says why.
 #'
 #' The request counts toward `max_usd`, and the flow gets what it left. Each agent
 #' keeps its own limits as well.
@@ -64,7 +64,9 @@
 #' @section Using a design again:
 #' `design` in the result is a plain list, and `save_to` writes it as JSON. Change
 #' it, then give the list or the file as `design =`. No model is asked then, and
-#' the design is checked again. An agent that can write to that file can change
+#' the design is checked again. If your design breaks a check, the call stops
+#' with an error of class `ag_bad_design`. It does not use `fallback`.
+#' An agent that can write to that file can change
 #' the workflow, so keep the file from agents.
 #'
 #' @param task What to do: one string, or an [ag_task()] when a part is a coding
@@ -107,7 +109,8 @@
 #'
 #'   `ag_flow_design_step()` returns a step that returns what the designed flow
 #'   does.
-#' @seealso [ag_team()], [ag_step()], [hr_flow()], `vignette("compose")`
+#' @seealso [ag_team()], [ag_step()], [hr_flow()],
+#'   `vignette("workflows")`, section "Let a model design it"
 #' @family agent
 #' @export
 #' @examples
@@ -146,7 +149,9 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
   set <- ag_design_settings(parts, about, shapes, conditions, max_agents, max_steps, max_times,
                             max_rounds, if (missing(max_usd)) NULL else max_usd, fallback, model, name)
   # The session's reserve is held out of the session's limit, not out of this one.
-  trace <- hr_trace(governor = hr_governor(max_cost_usd = set$max_usd, reserve_usd = 0), purpose = "workflow design")
+  gov <- hr_governor(max_cost_usd = set$max_usd, reserve_usd = 0)
+  attr(gov, "set_by") <- c(max_cost_usd = "`max_usd` of ag_flow_design()")
+  trace <- hr_trace(governor = gov, purpose = "workflow design")
   got <- if (is.null(design)) ag_design_ask(set, task, client, trace) else ag_design_given(design, set)
   spent <- trace$spent_usd %ag||% 0
   # One a person gave is theirs to correct. It is not replaced by something else.
@@ -761,6 +766,9 @@ ag_design_run <- function(set, p, client, input, ctx) {
   }
   set$max_usd <- p$max_usd
   gov <- ag_run_left(ctx)$governor
+  if (p$max_usd < (gov$max_cost_usd %ag||% Inf)) {
+    attr(gov, "set_by")["max_cost_usd"] <- "`max_usd` of ag_flow_design_step()"
+  }
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
   own <- hr_trace(governor = gov, purpose = "workflow design")
   own$draw_index <- ctx$trace$draw_index

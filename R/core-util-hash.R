@@ -116,7 +116,8 @@ hr_hash <- function(x, exact = TRUE) {
 #' value being hashed holds something an earlier form wrote otherwise. `other`
 #' says that an earlier form wrote a part as the present one writes another
 #' value, and `own` that it wrote something the present one never does. `was`
-#' has, by hash, the hashes of the same value in forms 1 and 2.
+#' has, by hash, the hashes of the same value in forms 1 and 2, then any others
+#' an earlier version gave it (see hash_given()).
 #' @noRd
 .hash_state <- list2env(list(form = 0L, moved = FALSE, other = FALSE, own = FALSE,
                              was = new.env(parent = emptyenv())),
@@ -165,9 +166,24 @@ hash_same <- function(a, b) {
 #' reads the object back has not hashed the value itself.
 #' @noRd
 hash_recall <- function(h, was) {
-  if (is_nonblank(h) && is.character(was) && length(was) == 2L && !anyNA(was) &&
-      is.null(.hash_state$was[[h]])) assign(h, was, envir = .hash_state$was)
+  if (is_nonblank(h) && is.character(was) && length(was) >= 2L && !anyNA(was)) {
+    held <- .hash_state$was[[h]]
+    assign(h, c(held, if (is.null(held)) was else setdiff(was, held)), envir = .hash_state$was)
+  }
   invisible(h)
+}
+
+#' Let hash_earlier() know that an earlier version kept the 64-bit integers of
+#' the value whose hash is `h` as they were given, and hashed it with them:
+#' `given` is that hash. Its two forms go first, since the hash of what holds
+#' `h` was made with one of them. Returns all that hash_earlier() has for `h`,
+#' for hash_recall().
+#' @noRd
+hash_given <- function(h, given) {
+  if (identical(h, given)) return(.hash_state$was[[h]])
+  was <- .hash_state$was[[given]] %||% c(given, given)
+  assign(h, c(was, setdiff(.hash_state$was[[h]], was)), envir = .hash_state$was)
+  .hash_state$was[[h]]
 }
 
 #' The hash `h`, or the one an earlier version gave the same value when only

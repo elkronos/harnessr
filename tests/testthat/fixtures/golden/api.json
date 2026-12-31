@@ -289,7 +289,7 @@
       "type": "function"
     },
     "gr_field": {
-      "formals": ["description", "type = \"string\"", "values = NULL"],
+      "formals": ["description", "type = \"string\"", "values = NULL", "scale = NULL"],
       "type": "function"
     },
     "gr_fields": {

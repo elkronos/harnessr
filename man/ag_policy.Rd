@@ -59,6 +59,13 @@ asked only when a rule asks and none denies. A
 denied call is not run; the model is told which rule denied it and why.
 }
 \details{
+\code{\link[=ag_run]{ag_run()}} builds its own policy and takes none from you. Set it through
+\code{protected} of \code{\link[=ag_task]{ag_task()}} and these settings of \code{\link[=hr_config]{hr_config()}}:
+\code{safety.network}, \code{safety.max_denials}, \code{safety.command_allowlist},
+\code{safety.allowlist_only} and \code{safety.new_tests}. Use \code{ag_policy()} with
+\code{\link[=ag_policy_check]{ag_policy_check()}} to see what a policy decides about a call. Your own
+\code{rules} act there and not in a run.
+
 The default rules, in order:
 \describe{
 \item{\code{unknown_tool}}{A tool not offered in this run is denied.}
@@ -146,7 +153,8 @@ ag_policy_check(pol, list(name = "edit",
 ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 }
 \seealso{
-\code{\link[=ag_policy_check]{ag_policy_check()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_policy_check]{ag_policy_check()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "The policy"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -171,6 +179,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -97,7 +97,8 @@
 #'   The run folder holds each part in `parts/<name>`, the merged run in
 #'   `merged`, and `swarm.json` with the outcome of each part.
 #' @seealso [ag_swarm()] to run several agents on work of your own;
-#'   [ag_experiment_runner()], [hr_experiment()], [ag_edits_arm()]
+#'   [ag_experiment_runner()], [hr_experiment()], [ag_edits_arm()];
+#'   `vignette("swarms")`, section "Is it better than one agent?"
 #' @family agent
 #' @export
 #' @examples

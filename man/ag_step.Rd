@@ -122,7 +122,9 @@ cl <- hr_mock_client(function(m, p) {
 })
 flow <- hr_flow(
   writer = ag_step("writer", "Write one sentence about revenue."),
-  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
+  # The step after the reviewer sees only the review, so the review repeats the sentence.
+  reviewer = ag_step("reviewer", paste("Review the sentence. Repeat it, then say APPROVED or",
+                                       "what is wrong.")),
   rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
                     back_to = "reviewer", max_times = 2,
                     when = function(x) !grepl("APPROVED", x$text)),
@@ -135,7 +137,8 @@ tr <- hr_trace()
 flow$run("2024", list(client = cl, trace = tr))
 }
 \seealso{
-\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_node]{hr_node()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}}
+\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=hr_node]{hr_node()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}},
+\code{vignette("workflows")}, section "Use agents as steps"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -161,6 +164,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -306,7 +306,8 @@ command_expect_pass <- function(x, p, params) {
 #'   `stdout_cut` and `stderr_cut` (whether it was), `fingerprint` and
 #'   `stderr_hash` (see "Result").
 #' @seealso [hr_command_digest()] to send a result to a model, [hr_step()],
-#'   [hr_chain()], [hr_scorer()]
+#'   [hr_chain()], [hr_scorer()],
+#'   `vignette("evaluate")`, section "Checks that run a program"
 #' @family harness
 #' @export
 #' @examples
@@ -906,7 +907,8 @@ command_no_failures <- function() {
 #'   of 100 or more.
 #' @return One string of at most `max_chars` characters, its lines joined
 #'   with `"\n"`.
-#' @seealso [hr_step_command()]
+#' @seealso [hr_step_command()],
+#'   `vignette("core")`, section "A check that runs a program"
 #' @family harness
 #' @export
 #' @examples

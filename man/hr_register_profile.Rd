@@ -62,7 +62,8 @@ hr_profiles()
 hr_unregister_profile("cheap-summaries")
 }
 \seealso{
-\code{\link[=hr_profiles]{hr_profiles()}}, \code{\link[=hr_profile_choose]{hr_profile_choose()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}}
+\code{\link[=hr_profiles]{hr_profiles()}}, \code{\link[=hr_profile_choose]{hr_profile_choose()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}},
+\code{vignette("configuration")}, section "Objectives and measured profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

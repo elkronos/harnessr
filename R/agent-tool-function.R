@@ -34,6 +34,15 @@
 #' [ag_run()] keeps it in `run.json`, and [ag_resume()] refuses to go on
 #' with a tool whose code changed.
 #'
+#' @section Where it runs:
+#' `fn` runs in your R session, not in the sandbox, also when the run uses
+#' `"container"`. It can reach your files, your network and your environment
+#' variables, keys included, and the model chooses its arguments. A run ends
+#' `"error"` when a tool changes the workspace. Nothing checks what `fn` does
+#' outside it. So open files only through `.ctx$path()`, which refuses a path
+#' outside the workspace. Do not pass an argument to a shell, to `eval()` or
+#' into a URL unchecked, and do not return what the model should not see.
+#'
 #' @param name The tool's name, as in [hr_tool()]. The name of a built-in
 #'   tool (`bash`, `search`, `view`, `edit`, `create`, `run_tests`,
 #'   `set_parameter`, `search_knowledge`, `read_knowledge`) is refused, with
@@ -49,7 +58,8 @@
 #' @param example Arguments the tool's conformance check calls it with, on
 #'   a small repository made for the check, as a named list; optional.
 #' @return The tool's name, invisibly.
-#' @seealso [hr_tool()], [ag_run()]
+#' @seealso [hr_tool()], [ag_run()],
+#'   `vignette("extending")`, section "A read-only tool for the coding agent"
 #' @family agent
 #' @export
 #' @examples

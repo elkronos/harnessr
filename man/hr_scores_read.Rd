@@ -54,7 +54,8 @@ attr(s, "source_sha256")
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_scores]{hr_scores()}}
+\code{\link[=hr_scores]{hr_scores()}},
+\code{vignette("judges")}, section "Human scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

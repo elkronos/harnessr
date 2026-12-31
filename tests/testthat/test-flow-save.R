@@ -766,3 +766,50 @@ test_that("a flow goes on from what an earlier version saved under its own hash 
   expect_identical(grep("^spending", basename(list.files(dir, recursive = TRUE)), value = TRUE, invert = TRUE),
                    grep("^spending", basename(saved), value = TRUE, invert = TRUE))
 })
+
+test_that("a flow with 64-bit integers goes on from what an earlier version saved, and counts what that spent", {
+  # Files, since a flow read from one has environments of its own.
+  log <- withr::local_tempfile()
+  halt <- withr::local_tempfile()
+  # `own` is what the steps' own names end in: the flow may call them otherwise.
+  make <- function(dir, k, own) {
+    step <- function(n) hr_step(paste0(n, own), function(input, ctx) {
+      cat(paste0(ctx$step, " ", ctx$left()$usd, "\n"), file = log, append = TRUE)
+      if (ctx$step == "b" && file.exists(halt)) stop("stopped on purpose")
+      ctx$trace$spent_usd <- ctx$trace$spent_usd + 1
+      paste(input, ctx$step)
+    }, params = if (n == "a") list(k = k) else list())
+    hr_flow(a = step("a"), b = step("b"), name = "whole", save_dir = dir, max_usd = 3)
+  }
+  ran <- function(flow) {
+    unlink(log)
+    flow$run("x", list(arm = flow$name, params = flow$params, trace = hr_trace()))
+    if (file.exists(log)) readLines(log)
+  }
+  for (value in c("5", "9007199254740993")) for (own in c("", "-own")) {
+    k <- as_int64(value)
+    for (from_disk in c(FALSE, TRUE)) {
+      dir <- withr::local_tempdir()
+      file.create(halt)
+      expect_error(hashed_earlier(ran(make(dir, k, own))), "on purpose")
+      unlink(halt)
+      # In a new session, made again or read from a file.
+      flow <- from_file(make(dir, k, own))
+      if (!from_disk) flow <- make(dir, k, own)
+      # Of 3 US dollars the first attempt spent one, and only the second step runs.
+      expect_identical(ran(flow), "b 2")
+      expect_null(ran(flow))
+      # Another setting is another step.
+      expect_identical(ran(make(dir, as_int64("6"), own)), "a 3")
+    }
+  }
+})
+
+test_that("a limit of a flow in 64-bit integers has the hash an earlier version gave the flow", {
+  make <- function(usd) hr_flow(hr_step("s", function(input, ctx) "a"), name = "f", max_usd = usd)
+  was <- hashed_earlier(make(as_int64(5)))$hash
+  expect_identical(make(as_int64(5))$hash, make(5)$hash)
+  expect_false(was == make(5)$hash)
+  expect_true(was %in% attr(make(as_int64(5)), "hr_hash_was"))
+  expect_false(was %in% attr(make(as_int64(6)), "hr_hash_was"))
+})

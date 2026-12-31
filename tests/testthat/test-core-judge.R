@@ -747,3 +747,36 @@ test_that("judge counts past the integer range are read as very large ones", {
   expect_error(hr_judge_validate(cfg, labels, n_neg_min = 3e9, B = 50), "and 2147483647 human-negative",
                class = "hr_judge_too_few_labels")
 })
+
+test_that("a judge's schema is sent with every digit of a 64-bit integer, and a reply is held to them", {
+  schema <- function(id) {
+    list(type = "object", properties = list(verdict = list(type = "string", enum = list("correct", "incorrect")),
+                                            id = c(list(type = "integer"), id)))
+  }
+  long <- as_int64("9007199254740993")
+  sent <- NULL
+  judge <- function(id, reply = "5") {
+    client <- hr_mock_client(function(messages, params) {
+      sent <<- as.character(jsonlite::toJSON(params$schema, auto_unbox = TRUE, digits = NA))
+      sprintf('{"verdict": "correct", "id": %s, "reason": "."}', reply)
+    })
+    hr_judge("a", client, mode = "grade", reference = "b", rubric = "Right?", schema = schema(id), orders = 1)
+  }
+  expect_identical(judge(list(maximum = long))$outcome, "answered")
+  expect_match(sent, '"maximum":9007199254740993', fixed = TRUE)
+  expect_identical(judge(list(enum = as_int64(c("9007199254740993", "5"))), "9007199254740993")$outcome, "answered")
+  expect_identical(suppressWarnings(judge(list(enum = as_int64(c("9007199254740993", "5"))), "7"))$outcome, "failed")
+  # The configuration is the one an earlier version made, whichever of the two was saved.
+  make <- function(top) hr_judge_config("mock-model", "Right?", mode = "grade", schema = schema(list(maximum = top)))
+  expect_identical(make(as_int64(300))$hash, make(300)$hash)
+  labels <- data.frame(judge = rep(c("correct", "incorrect"), 60), human = rep(c("correct", "incorrect"), 60))
+  for (top in list(as_int64(300), long)) {
+    now <- make(top)
+    was <- hashed_earlier(make(top))
+    checked <- from_file(list(now = hr_judge_validate(now, labels, B = 100), cfg = was))
+    expect_true(hr_judge_valid(checked$now, checked$cfg))
+    checked <- from_file(list(was = hashed_earlier(hr_judge_validate(was, labels, B = 100)), cfg = now))
+    expect_true(hr_judge_valid(checked$was, checked$cfg))
+    expect_false(hr_judge_valid(checked$was, make(as_int64(301))))
+  }
+})

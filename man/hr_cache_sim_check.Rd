@@ -45,7 +45,8 @@ prices <- list(input_usd = 3, output_usd = 15, cached_input_usd = 0.3,
 hr_cache_sim_check(tr, prices)
 }
 \seealso{
-\code{\link[=hr_cache_sim]{hr_cache_sim()}}, \code{\link[=hr_trace_requests]{hr_trace_requests()}}
+\code{\link[=hr_cache_sim]{hr_cache_sim()}}, \code{\link[=hr_trace_requests]{hr_trace_requests()}},
+\code{vignette("observe")}, section "What did it cost?"
 
 Other harness: 
 \code{\link{gr_arm}()},

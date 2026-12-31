@@ -33,7 +33,8 @@ hr_decider("A. Reviewer")
 hr_decider("two-draws-agree", "rule", reason = "Both draws said include.")
 }
 \seealso{
-\code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=gr_resolve]{gr_resolve()}}
+\code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=gr_resolve]{gr_resolve()}},
+\code{vignette("automate")}, section "Who can decide"
 
 Other harness: 
 \code{\link{gr_arm}()},

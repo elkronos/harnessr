@@ -1,5 +1,33 @@
 # harnessr 0.9.0.9001
 
+## In short
+
+* New: workflows (`hr_flow()`), agents as steps (`ag_step()`), teams and swarms of agents
+  (`ag_team()`, `ag_swarm()`), notes between coding runs (`ag_notes()`), and five guides:
+  `first-harness`, `workflows`, `swarms`, `conditions` and `review-check`.
+* No argument, option or run setting of 0.9.0 has another default value. Many faults are
+  fixed, so some results differ from 0.9.0's. The entries below say which.
+* When you upgrade: finish a running experiment first, since `hr_experiment()` refuses to
+  go on under another version of harnessr unless you pass `changed = "warning"` or
+  `changed = "allow"`. Give a client the address your provider answers at, since it no
+  longer follows a redirect to another host. Register a price for the model that writes a
+  coding run's summaries, if it is another one than the run's own.
+* Coming from an older version? `vignette("migrate")` says what to change in your code.
+
+## Guides, workflows and teams
+
+* The documentation is arranged by what you want to do: get started, build your own
+  harness, test what works, then the parts of each layer and the appendices.
+  `vignette("first-harness")` is a new guide that builds a small harness, changes a part
+  and compares the versions. `vignette("conditions")` lists common errors and warnings
+  by class, and `vignette("review-check")` covers checking a review against people. The guides
+  on composing, extending, evaluating, reviewing and the coding agent are put in a new
+  order, and some sections moved between them. The website's map of functions starts with
+  "What you can build": five goals with their steps, the parts you can exchange and code
+  that runs offline.
+* The guides are corrected against the code. `vignette("workflows")` is a new guide
+  to building a workflow, and `vignette("swarms")` one to running several agents at
+  once. `vignette("compose")` is about steps and chains again.
 * `hr_flow()` runs steps as a graph and returns an arm, as `hr_chain()` does.
   `hr_node()` says which steps a step follows, when it runs, and whether it goes
   back to an earlier step. A loop needs `max_times`, and a flow with one needs
@@ -345,11 +373,11 @@
 * Functions that take data read 64-bit integers (class `integer64`) as their
   values whether or not 'bit64' is loaded, and so are the results of a runner,
   a scorer, an arm or a function of yours. A `sens_min` of 1 in
-  `hr_judge_admit()` was read as almost 0. Most benchmarks and experiments
-  saved with such integers are still accepted. Not yet recognised as the same
-  are contrasts registered on a reference with them, flows with them in a
-  step's settings, and an experiment whose arms are plain lists with them:
-  finish that work with the version that began it.
+  `hr_judge_admit()` was read as almost 0. References, contrasts, benchmarks,
+  experiments, judge validations and saved flows made with such integers are
+  still accepted, also an arm or a reference saved with `saveRDS()` against a
+  new benchmark or experiment. Not yet recognised is an arm that `hr_sweep()`
+  made from a chain or a flow with them in a step's settings.
 * `hr_hash()` gives a 64-bit integer one hash whether or not 'bit64' is
   loaded. References, experiments, proposals, gates, sign-offs, judge
   validations and flows saved by an earlier version are still accepted where
@@ -384,6 +412,17 @@
   a monitor, an admission, an experiment's findings and report, a study design
   and a refused retry are the same whatever the `OutDec`, `scipen` and
   `digits` options say.
+* A printed `hr_propose()` says its search tasks are those the change was found on.
+  It called them held out, which is what the tasks that test it are.
+* The error of `hr_sweep()` for a `base` it cannot sweep names `hr_chain()` and
+  `hr_flow()` beside `gr_arm()`.
+* `hr_experiment()` refuses arm names or task ids it cannot name folders by with a
+  line of names to use instead. The arms of `hr_sweep()` have such names.
+* A printed `hr_experiment()` says how many runs of an arm ended in an error and,
+  when the column `error` holds the message, why the first did. An arm whose every run
+  failed read as "0 of 2 solved".
+* The help of `hr_ppi()` and `hr_judge_ppi()` says that a bound of a rate near 0 or
+  1 can lie outside that range, and why it is returned as computed.
 
 ## Screening and records
 
@@ -561,6 +600,10 @@
   `gr_calibrate()` no longer reports a sheet saved to a file and read back as
   "consensus by hand" when the reviewers agreed.
 * `gr_resolve()` matches a document id such as 100000 that R prints as 1e+05.
+* `print()` of `gr_calibrate()` and `gr_audit_report()` say that recall is exact
+  when every screened record was judged, instead of an interval with equal ends.
+* `gr_read_many()`, `gr_screen()` and `gr_extract()` say how many readable files
+  in subfolders they leave out when `recursive` is `FALSE`.
 
 ## Requests, replies and cost
 
@@ -693,8 +736,9 @@
   `I()`, or a matrix or data frame, whose rows are added. One bare value replaces.
 * A matrix of `integer64` in those fields is sent row by row, not as one flat
   array, and long `integer64` values keep every digit in Messages requests too.
-* A long `integer64` value in a JSON schema, given to `hr_call()`, `hr_tool()` or
-  `ag_tool()`, is sent as a number with every digit, in a vector such as `enum`
+* A long `integer64` value in a JSON schema, given to `hr_call()`, `hr_tool()`,
+  `ag_tool()`, `hr_judge()` or `hr_judge_config()`, or kept in the `params` of an
+  arm or a step, is sent as a number with every digit, in a vector such as `enum`
   too. A reply is held to such an `enum` value digit for digit.
 * A tool whose schema has `properties = list()`, or another empty schema, is
   sent with an empty object in place of an empty array.
@@ -897,14 +941,50 @@
   `hr_experiment()` still need them registered in `worker_setup`.
 * With `save_dir`, a flow keeps a value from `ctx$once()` for the step that
   made it, and makes it again once that step's settings, code or input
-  changed, so an arm of a benchmark no longer gets another arm's value. A
-  saved step that read such a value is used only in a run where the value is
-  the same. `ctx$once(key, make, shared = TRUE)` keeps one value for the whole
-  folder.
+  changed, so an arm of a benchmark no longer gets another arm's value. That
+  holds too for a value made from `ctx$params`, `ctx$arm` or `ctx$item_id`. A
+  saved step that read such a value is used only in a run of the same arm
+  where the value is the same. A step with `save = FALSE` makes its value anew
+  each time it runs. `ctx$once(key, make, shared = TRUE)` keeps one value for
+  the whole folder, apart from the value of the same key without `shared`; its
+  `make` is refused when it asks for a value that is not shared. With several
+  workers, a finished step that only read a value can run again after a step
+  beside it failed or `workers` changed (see `?hr_flow`). In a folder where an
+  earlier development version kept such a value, each step runs again once.
 * `ctx$once()` refuses a key that holds an environment, an S4 object or an
   external pointer, since another one of that class would have got its answer.
   A step whose key has the value of a credential in it is not saved, with a
   warning of class `hr_flow_unsaved`.
+* In a benchmark, a step of `hr_flow(save_dir = )` that reads `ctx$params`, `ctx$arm`
+  or `ctx$item_id` has a saved result for each arm or item. It got what the first arm
+  had saved. A step of yours that uses `ctx` in another way than `ctx$name`, as in
+  `arm$run(input, ctx)` or in a generic of yours that is given `ctx`, may read any of
+  them, so it now runs once for each arm and item. What an earlier version saved for
+  such a step is used when it can be told whose it is: a value of `ctx$once()` in it
+  says so, or only one arm ran in the folder. It then belongs to the first item that
+  asks for it.
+* Without a key, a client with `api = "messages"` names `ANTHROPIC_API_KEY`, the
+  variable it reads, and no longer `OPENAI_API_KEY`.
+* A request for an OpenAI model to Anthropic's address, or a Claude model to
+  OpenAI's, is refused before it is sent (class `hr_provider_mismatch`), also when
+  the model is the default one that `hr_client(api = "messages")` was left with.
+  Name a model in `hr_client()` or in the call. A gateway is not checked.
+* `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
+  error came only when a user of the module left the parameter out.
+* A request or a read refused by a limit names what set it: `max_usd` or
+  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step, a team,
+  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design_step()`,
+  `ag_notes_propose()`, the planner of `ag_swarm()` or `hr_probe_window()`, a cap of
+  `hr_config()`, or a governor on the trace. It always named `hr_options()`, which
+  then changed nothing. A limit that no setting raises, as the 5 US dollars of the
+  "agentic" reader, is said to be fixed.
+* An error in the code of a step of `hr_flow()`, or in its `when`, names the flow and
+  the step. It read "Error in job$fn(job$x, ctx)".
+* `print()` of a flow shows its wiring: each step in order, what it follows, its
+  condition, its loop and the limits. For a chain it lists the steps.
+* `hr_trace_read()` no longer warns about "strings not representable in native
+  encoding" in a C locale. The warning was about the package's own code, and no text
+  of a trace was changed.
 
 ## Reading, checking and writing
 
@@ -1170,10 +1250,31 @@
   tn`, is read as its scale by `gr_extract()`, the quotation checks and the
   figures check. `gr_extract()` stored such an answer as a verified 1.2. It is
   now missing and counted, as "1.2 billion" is, and a value of 1200000000 is
-  verified by `$1.2 B`. A T, K or M that may be a unit, as in "3 T", stays one
-  unless the text or the field's description shows an amount of money, so name
-  the currency in the description. Counts such as "1.4T tokens" and some
-  ranges are still read as the bare number.
+  verified by `$1.2 B`. Any answer to a number field with a K, M, B or T after
+  the number, as in "1.4T tokens", "85k" or "3 T", with or without a space, is
+  missing too, unless the field or the quotation shows that the letter is a
+  unit or part of a name ("3 T" for a field strength, "5 M NaCl", "40 B
+  cells", "Zone 2B"). Name the quantity in the field's description, with its
+  unit or currency: a field that names none has more such answers missing. The
+  words are looked for in English only.
+* `gr_field()` has a new last argument, `scale`: "one", "thousand", "million",
+  "billion" or "trillion", for a number or integer field. The model is then
+  told how to write the number, and `gr_extract()` verifies it only at that
+  scale. A plain 1.2 beside a quotation of `$1.2B` was stored as verified in
+  every field. It is now verified only in a field in billions, by `scale` or by
+  a description such as "in billions" or "(USD bn)", and 1200 only in one in
+  millions. In a field that names no scale only the full 1200000000 is
+  verified. Any other value is kept, not verified and counted, and
+  `require_quote = TRUE` drops it. Where it is the quoted amount at another
+  scale, as 1.2 and 1200 are there, a warning of class
+  `gr_extract_scale_mismatch` says so; a number that is wrong at every scale,
+  such as 120, has no such warning. A number with a K, M, B or T that nothing
+  shows to be a unit, such as 18 beside "18 M, 28 F", is not verified either:
+  name the unit in the description. A scale that is not at the number, as in
+  the heading of a table, is not seen.
+  Fields without `scale` send the same requests as before. `gr_audit_report()`
+  shows the scale of a field, and says so where the extraction used another
+  than the protocol gives.
 * A minus sign, a bound such as "<" or a currency mark is read with its number
   across a no-break or thin space, as typeset PDFs write it.
 * With `refine_state = "ledger"`, a DROP line drops every finding it lists, as
@@ -1196,6 +1297,15 @@
   of a step that is listed twice.
 * `gr_outline_pick()` and the agentic reader's `read_chunk` tool refuse a
   number past the integer range by name.
+* `gr_field()` refuses an unknown `type` with class `gr_bad_field`, as it does
+  the other mistakes in a field.
+* `answer_document(max_cost_usd = )` and the like are still refused, now with
+  where to set the limit.
+* A `max_tokens` below the overlap of the recipe is what the warning names, not
+  an `overlap_tokens` you did not set.
+* The `gr_duplicate_recipe` warning of `gr_compare()` gives the reason that was
+  checked: identical read settings.
+* `gr_settings_table()` takes less than half the time, with the same result.
 
 ## Coding agent
 
@@ -1529,8 +1639,28 @@
   swarm.
 * A Markdown heading underlined with `=` or `-` in an instruction file is read
   as a heading.
+* `hr_watch()` reports the requests and tool calls of `ag_swarm()` and
+  `hr_experiment()` runs in worker processes when their batch returns.
+* `print()` of `ag_swarm_combine()` says that the tests failed, not
+  `repair_rounds`, and `ag_diagnose()` no longer counts a merge as a run.
+* A module card prints that its changes are against the defaults, the start-up
+  message names only what the missing packages are for, and `hr_modules()` says
+  where the context strategy `"summary"` works.
+* In the example of `ag_step()` the agent that corrects a sentence is given it.
 
 # harnessr 0.9.0
+
+## In short
+
+* New: follow or stop a run from outside (`hr_watch()`, `hr_request_stop()`), the cost of a
+  study before you run it (`hr_experiment_preview()`), screening by title and abstract, and
+  options that let a rule or a model take a step that waits for a person. All of those
+  options are off until you turn them on.
+* Four defaults changed: `gr_extract()` reads unclear records too, a batch of documents stops
+  at 25 US dollars, `ag_run()` needs a `run_dir`, and two sentences of the coding agent's
+  prompt are new. "Changed defaults" below has each with how to get the old behaviour.
+* When you upgrade: "From harnessr 0.8.0" in `vignette("migrate")` lists what to change in
+  your code.
 
 ## Corrections
 
@@ -2757,6 +2887,18 @@ person.
   its items: change those ids to plain digits in the sheet before reading it.
 
 # harnessr 0.8.0
+
+## In short
+
+* New: the coding-agent layer (`ag_run()`), run configurations with caps (`hr_config()`),
+  experiments over tasks and seeds (`hr_experiment()`), conversations
+  (`hr_conversation()`), a store for many runs (`hr_store()`), and Anthropic's Messages
+  API in `hr_client()`.
+* Changed for code that ran on 0.7.0: `hr_client()` refuses one provider's model at another
+  provider's address, and a command step hides more credential variables from its program.
+* Many fixes change results. The entries that do say "Default results change".
+* When you upgrade: "From harnessr 0.7.0" in `vignette("migrate")` lists what to change in
+  your code.
 
 ## A model's reasoning goes back to it
 

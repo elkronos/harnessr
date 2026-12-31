@@ -133,7 +133,8 @@ cat(graded$rubric)
 try(hr_judge_config("mock-model", r, mode = "select"))
 }
 \seealso{
-\code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
+\code{\link[=hr_judge]{hr_judge()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scorer_judge]{hr_scorer_judge()}},
+\code{vignette("judges")}, section "Validating a judge"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

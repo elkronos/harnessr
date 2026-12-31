@@ -24,9 +24,9 @@ A list:
 removed or folded into a summary, \code{needed}, those whose paths or identifiers a later reply or
 call mentioned, and \code{share}, \code{needed} over \code{cut} (\code{NA} when nothing
 was cut).}
-\item{\code{duplicates}}{A data frame with a row for \code{view} and one for
-other tools: \code{results}, \code{duplicates} (results whose text, with white
-space made one space, an earlier result had), \code{tokens},
+\item{\code{duplicates}}{A data frame with two rows, told apart by \code{tools}
+(\code{"view"} and \code{"other"}): \code{results}, \code{duplicates} (results whose text,
+with white space made one space, an earlier result had), \code{tokens},
 \code{duplicate_tokens} and \code{share}.}
 \item{\code{repeated_steps}}{A data frame of successful tool calls that
 repeat an earlier one with the same name and arguments: \code{step},
@@ -83,7 +83,8 @@ m$has_visible_tests
 \seealso{
 \code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs, \code{\link[=ag_report]{ag_report()}} and
 \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run, \code{\link[=hr_context_removed]{hr_context_removed()}},
-\code{\link[=hr_context_replay]{hr_context_replay()}}
+\code{\link[=hr_context_replay]{hr_context_replay()}},
+\code{vignette("agent")}, section "One run in detail"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -109,6 +110,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

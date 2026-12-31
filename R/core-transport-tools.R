@@ -16,7 +16,8 @@
 #' A tool is a name, a description the model reads, and a JSON schema for its
 #' arguments, given as an R list. Offer tools to a model with
 #' [hr_call()]`(tools = )`. A model that wants one run returns it in the
-#' result's `tool_calls`; nothing in harnessr runs it.
+#' result's `tool_calls`. [hr_call()] does not run it. To have it run, pair the
+#' tool with an R function in [hr_tool_fn()] and give it to [hr_tool_loop()].
 #'
 #' @param name The tool's name: letters, digits, `_` and `-`, at most 64
 #'   characters, as the providers allow.
@@ -25,7 +26,8 @@
 #'   default) is an object with no properties.
 #' @return An object of class `hr_tool`: a list with `name`, `description`
 #'   and `parameters`.
-#' @seealso [hr_call()]
+#' @seealso [hr_tool_fn()], [hr_tool_loop()], [hr_call()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples

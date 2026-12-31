@@ -29,7 +29,9 @@ ag_swarm(
 and from one commit. With a \code{planner}, one \code{\link[=ag_task]{ag_task()}}.}
 
 \item{client}{The client every run uses, or a function of the task that
-returns one.}
+returns one. With a \code{planner}, the function is also called with the task as
+you gave it, before it is divided. That client makes the planner's request
+when the planner has none of its own.}
 
 \item{config}{The \code{\link[=hr_config]{hr_config()}} of every run, or a list of them by task
 id. Each needs a dollar cap, and \code{safety.apply_patch} off.}
@@ -112,6 +114,11 @@ your workspace (see \code{\link[=hr_experiment]{hr_experiment()}}). Anything
 else, such as a verifier or a sandbox of your own, is set up by
 \code{worker_setup}. A worker that lacks something a configuration needs, or the
 key its client needs, stops the swarm before its first run.
+
+Agents start in batches of at most \code{workers}. A batch holds only as many as
+have their full dollar cap free in \code{max_usd}, and the next batch waits for
+all of it to end. For four at once under the default cap of 3 US dollars,
+\code{max_usd} must be at least 12.
 }
 
 \examples{
@@ -133,7 +140,8 @@ unlink(repo, recursive = TRUE)
 }
 \seealso{
 \code{\link[=ag_swarm_combine]{ag_swarm_combine()}}, \code{\link[=ag_swarm_planner]{ag_swarm_planner()}}, \code{\link[=ag_run]{ag_run()}};
-\code{\link[=ag_swarm_arm]{ag_swarm_arm()}} to measure a swarm against one agent
+\code{\link[=ag_swarm_arm]{ag_swarm_arm()}} to measure a swarm against one agent;
+\code{vignette("swarms")}, section "A first swarm, offline"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -159,6 +167,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

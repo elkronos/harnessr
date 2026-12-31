@@ -33,7 +33,8 @@ seatbelt_quote <- function(x) paste0("\"", gsub("([\"\\\\])", "\\\\\\1", x), "\"
 #'   files under your home folder that usually hold credentials, such as
 #'   `.Renviron`, `.ssh` and `.aws`.
 #' @return The profile, one string.
-#' @seealso [ag_sandbox()]
+#' @seealso [ag_sandbox()],
+#'   `vignette("agent-safety")`, section "The seatbelt sandbox"
 #' @family agent
 #' @export
 #' @examples

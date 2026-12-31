@@ -47,8 +47,12 @@ in (0, 1), or \code{NULL} for no alert.}
 
 \item{scorer}{The scorer the frozen benchmark used; checked by name.}
 
-\item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the live rerun is held to, or \code{NULL}
-to take the limits from \code{\link[=hr_options]{hr_options()}}.}
+\item{governor}{An \code{\link[=hr_governor]{hr_governor()}} the live rerun is held to, or \code{NULL} to
+take the limits from \code{\link[=hr_options]{hr_options()}} (400 calls and 5 US dollars unless you
+changed them). The rerun sends the arm's requests for every item \code{runs}
+times, and a paid API bills them. Give a governor with room for all of
+them: a run that a limit stops counts as wrong, which looks like lost
+accuracy. The result's \code{notes} say how many live runs ended that way.}
 
 \item{B}{The number of cluster resamples, at least 100. Used under
 \code{method = "bca"}.}
@@ -278,7 +282,8 @@ Medicine}, 17(8), 891-908.
 \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}},
+\code{vignette("evaluate")}, section "Drift"
 
 Other harness: 
 \code{\link{gr_arm}()},

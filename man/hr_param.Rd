@@ -33,7 +33,8 @@ hr_param(
 \item{type}{One of \code{"integer"}, \code{"number"}, \code{"string"}, \code{"boolean"},
 \code{"enum"}, \code{"string_vector"}, \code{"named_map"}, \code{"module_ref"} or \code{"file"}.}
 
-\item{default}{The value used when none is given.}
+\item{default}{The value used when none is given. For an \code{enum}, one of
+\code{choices}, or \code{NULL} for the first.}
 
 \item{min, max}{Bounds for \code{integer} and \code{number}. Either may be a function
 of the parameters resolved before this one, for a bound that depends on
@@ -135,5 +136,6 @@ hr_validate(hr_schema(p), list(top_k = 8))$top_k
 suppressWarnings(hr_validate(hr_schema(p), list(top_k = 0))$top_k)
 }
 \seealso{
-\code{\link[=hr_schema]{hr_schema()}}, \code{\link[=hr_validate]{hr_validate()}}
+\code{\link[=hr_schema]{hr_schema()}}, \code{\link[=hr_validate]{hr_validate()}},
+\code{vignette("extending")}, section "Parameter schemas"
 }

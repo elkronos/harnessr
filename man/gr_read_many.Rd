@@ -33,9 +33,13 @@ downloaded as \code{\link[=gr_ingest]{gr_ingest()}} downloads one.}
 
 \item{recipe}{One recipe, applied to every document.}
 
-\item{client}{A \code{gr_client}. Wrap it in \code{\link[=hr_cache_client]{hr_cache_client()}} for a long run:
-with a durable cache directory, a restart pays for nothing it has already
-answered. A closure-backed client (\code{\link[=hr_backend_client]{hr_backend_client()}} or
+\item{client}{An \code{\link[=hr_client]{hr_client()}}. \code{NULL} (the default) builds one from the
+session's settings: the requests go to your provider and are billed, and
+without an API key the call stops with an error of class \code{gr_auth_error}.
+To try the call for free, give an \code{\link[=hr_mock_client]{hr_mock_client()}}. Wrap the client in
+\code{\link[=hr_cache_client]{hr_cache_client()}} for a long run: with a durable cache directory, a
+restart pays for nothing it has already answered.
+A closure-backed client (\code{\link[=hr_backend_client]{hr_backend_client()}} or
 \code{\link[=hr_mock_client]{hr_mock_client()}}) reuses a cache or a \code{store} across sessions only if it
 was given a stable \code{id}; see \code{\link[=hr_backend_client]{hr_backend_client()}} for why.}
 
@@ -64,12 +68,12 @@ directory could be, is ignored and the document read again.}
 \code{"stop"} aborts. With \code{"continue"}, one unreadable file does not stop the
 run.}
 
-\item{max_total_usd}{Stop once the run has spent this much, in US dollars.
-\code{NULL}, the default, is 25: five times the default limit for one
-document. The run says so before it starts. \code{Inf} switches the ceiling
-off, and the result and its printout record that. It marks the
-remaining documents \code{"skipped"}, except any restored from \code{store}, which
-costs nothing. This is a \emph{corpus} ceiling and is separate
+\item{max_total_usd}{Stop once the run has spent this much, in US dollars:
+25 when \code{NULL}, the default, and no limit when \code{Inf}. The 25 is five times
+the default limit for one document. The run says so before it starts, and
+with \code{Inf} the result and its printout record that the ceiling is off. At
+the ceiling the run marks the remaining documents \code{"skipped"}, except any
+restored from \code{store}, which costs nothing. This is a \emph{corpus} ceiling and is separate
 from \code{hr_options(max_cost_usd =)}, which is a limit per document.
 It needs a model with a registered price: against one without, cost is
 \emph{unknown} rather than zero, the ceiling cannot be enforced, and you get a
@@ -98,7 +102,8 @@ can overshoot by one document's cost.}
 large corpus, where holding every trace and evidence table can exhaust
 memory.}
 
-\item{recursive}{Descend into subdirectories when \code{sources} is a directory.}
+\item{recursive}{Descend into subdirectories when \code{sources} is a directory.
+When it is \code{FALSE}, a message counts the readable files left out there.}
 
 \item{trace}{An \code{\link[=hr_trace]{hr_trace()}} to fold this run's accounting into, so several
 stages of one review add up to one figure. It is a \emph{parent}: this run still
@@ -278,5 +283,6 @@ hr_trace_cost(out$trace)
 }
 \seealso{
 \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_compare]{gr_compare()}}, \code{\link[=hr_cache_client]{hr_cache_client()}},
-\code{\link[=hr_trace_cost]{hr_trace_cost()}}
+\code{\link[=hr_trace_cost]{hr_trace_cost()}},
+\code{vignette("review")}, section "Reading many documents"
 }

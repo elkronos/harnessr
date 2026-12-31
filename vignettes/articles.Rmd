@@ -1,5 +1,7 @@
 ---
 title: "All articles"
+description: >
+  One paragraph for each guide: what it covers and which functions it shows.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{All articles}
@@ -11,15 +13,22 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-harnessr has a core and two layers on it. The core, the `hr_` functions,
-sends requests to a model, holds them to limits and keeps the record of each
-one. The document layer, the `gr_` functions, reads files, cuts them into
-chunks and asks questions of them through the core. The coding-agent layer,
-the `ag_` functions, runs a model on a task in a copy of a repository, also
-through the core. The table says where to start for each goal. Below it,
-each paragraph names one guide and the functions it shows. Every guide runs
-offline with no API key, and once the package is installed each one is also
-in R as `vignette("name")`. This page describes the version below:
+harnessr gives you the parts to build your own harness around a language model
+(calls, limits, checks, steps, readers, tools, agents) and the experiments to
+find out which version works best for your work. Use the ready-made functions,
+exchange a part, or join parts your own way.
+
+If you are new, read `vignette("harnessr")` and then `vignette("first-harness")`. After
+that, "Build your own" has more ways to join and replace parts, and "Test what works"
+shows how to compare them. The parts themselves are in three layers, which you can look
+up when you need one: the core (`hr_`) sends requests, holds them to limits and keeps
+the record; the document layer (`gr_`) reads files and asks questions of them; the
+coding-agent layer (`ag_`) runs a model on a task in a copy of a repository.
+
+The table says where to start for each goal. Below it, each paragraph names one guide
+and the functions it shows. The guides run offline with no API key. If you
+[installed them with the package](harnessr.html#installing), each one is also in R as
+`vignette("name")`. This page describes the version below:
 
 ```{r}
 packageVersion("harnessr")
@@ -29,108 +38,107 @@ packageVersion("harnessr")
 
 | I want to | Start with | Then |
 |---|---|---|
+| ask a question of one document | `vignette("harnessr")` (Get started) | `vignette("readers")`, `vignette("models")`, `vignette("runs")` |
+| build a harness of my own and test it | `vignette("first-harness")` | `vignette("workflows")`, `vignette("extending")`, `vignette("evaluate")` |
+| find out which of my prompts or models is better | `vignette("evaluate")` | `vignette("experiments")` |
+| review a folder of documents | `vignette("review")` | `vignette("ingest")`, `vignette("segment")`, `vignette("review-check")` |
 | call a model with limits and a record | `vignette("core")` | `vignette("runs")`, `vignette("models")` |
-| ask a question of one document | `vignette("harnessr")` (Get started) | `vignette("readers")` |
-| review a folder of documents | `vignette("review")` | `vignette("ingest")` |
+| build a workflow with checks, loops or a person's approval | `vignette("workflows")` | `vignette("compose")`, `vignette("swarms")` |
+| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 | run a coding agent on a repository | `vignette("agent")` | `vignette("agent-internals")`, `vignette("configuration")`, `vignette("agent-safety")` |
+| have several agents work at once | `vignette("swarms")` | `vignette("agent")`, `vignette("experiments")` |
 | see what a run did, what it cost and why it failed | `vignette("observe")` | `vignette("sharing")`, `vignette("agent")` |
 | see which modules a configuration switches on, and whether they fired | `vignette("observe")` | `vignette("configuration")`, `vignette("extending")` |
 | replay a recorded run offline | `vignette("observe")` | `vignette("runs")`, `vignette("agent")` |
 | compare settings before changing one | `vignette("evaluate")` | `vignette("compare")`, `vignette("experiments")` |
 | follow a long run while it goes on, or ask it to stop | `vignette("runs")` | `vignette("automate")` |
 | let a rule or a model take over a step that waits for me | `vignette("automate")` | `vignette("agent-safety")`, `vignette("review")` |
-| add a reader, tool or step of my own | `vignette("extending")` | `vignette("compose")` |
 
-On the website, the [map of harnessr](map.html) shows the main functions of
-each layer; choose one for what it does, its arguments and the guide
-section that explains it.
+On the website, the [map of harnessr](map.html) starts with five things you can
+build. Each opens its steps, the parts you can exchange and the code. Below them are
+the main functions of each layer; choose one for what it does, its arguments and
+the guide section that explains it.
 
 ## Get started
 
 **Get started with harnessr**, `vignette("harnessr")`. Start here. It gives
-the four ideas behind the package, then installing it, connecting to a model
-and practising offline with `hr_mock_client()`. After the core in brief comes a
+installing the package, then the four ideas behind it and practising offline with
+`hr_mock_client()`. After the core in brief and a two-step chain of your own comes a
 first question about a document with `answer_document()`, checked from start to
-finish: what the answer rests on, what it cost and which recipe to choose. A
-glossary closes it.
+finish: what the answer rests on, what it cost and which recipe to choose. Then it
+connects a real model and sets a limit for the first paid question. A glossary closes it.
 
-## Core
+## Build your own
 
-**The core: calls, clients and results**, `vignette("core")`. One call to a
-model with `hr_call()` and what its result holds, every kind of client
-(`hr_client()`, `hr_ellmer_client()`, `hr_backend_client()`,
-`hr_mock_client()`) and the trace that records a run (`hr_trace()`,
-`hr_trace_summary()`, `hr_trace_cost()`, `hr_trace_events()`) and the typed
-events a harness adds to it (`hr_trace_event()`). Later sections cover structured replies and the schemas that check settings, running a program
-to check a reply and the credentials that program cannot see, signals, and
-errors by class.
+Join parts into a harness, and replace a part with your own.
 
-**Models, prices and tokens**, `vignette("models")`. The model registry
-(`hr_models()`, `hr_model_info()`), adding a model with
-`hr_register_model()` or `hr_load_models()`, setting the prices you pay, cost
-estimates with `hr_estimate_cost()`, models with no price or old prices, and
-counting tokens with `hr_count_tokens()` and a tokenizer of your choice.
+**Your first harness: build it, change it, test it**, `vignette("first-harness")`. One
+job, sorting customer messages, from start to end. One call becomes a step (`hr_step()`)
+and then a chain with a check (`hr_chain()`), which you run on your own input. Twelve
+labelled messages (`hr_reference()`), a scorer (`hr_scorer()`) and `hr_benchmark()`
+compare it with the plain call. Then you change one part, compare again, and read from
+`hr_report()` what you may conclude.
 
-**Context: budgets, fitting and cutting**, `vignette("context")`. The room a
-prompt has (`hr_budget()`), fitting its pieces into that room
-(`hr_context_fit()`, `hr_context_policy()`), cutting one piece
-(`hr_truncate()`), and what the provider does with a prompt that is too long.
-Conversations (`hr_conversation()`, `hr_say()`) keep, mask or summarise their
-history, keep a decisions ledger and restart from one message.
+**Building workflows**, `vignette("workflows")`. When one call or a chain is
+enough, and when you need more. One workflow (`hr_flow()`, `hr_node()`) built from
+two steps to a loop, a limit and a person's approval (`hr_flow_answer()`), then
+going on after a stop, steps at once and ready-made shapes (`hr_flow_revise()` and
+three more). Agents as steps (`ag_step()`), a team of agents (`ag_team()`), a
+workflow a model designs (`ag_flow_design()`), what goes wrong, and measuring
+whether a workflow does better than one call.
 
-**Effort: how hard the model reasons**, `vignette("effort")`. The models that
-take a reasoning effort, setting it per call or per stage, and its effect on
-cost and the cache. Effort can also rise only when a stage goes wrong
-(`hr_effort_escalate()`), and `hr_effort_check()` tests whether that pays.
+**Composing steps into chains**, `vignette("compose")`. Steps of your own and the
+built-in ones (`hr_step()`, `gr_step()`), chains run as one arm (`hr_chain()`) or on
+one document, and deriving a chain by dropping or replacing a step. It also lists
+and sweeps settings by path (`hr_settings()`, `hr_set()`, `hr_sweep()`), defines
+skills (`hr_skill()`), makes a review a chain of your own and builds a draft, check
+and revise chain for code a model writes.
 
-**Limits, caching and replay**, `vignette("runs")`. The record a document run
-keeps, the spending limits harnessr checks every request against, a governor
-for a benchmark or a batch (`hr_governor()`), paying once with a cache
-(`hr_cache()`, `hr_cache_client()`), repeated draws, following a run while it
-goes on and stopping it (`hr_watch()`, `hr_request_stop()`), replaying a run
-from its trace with `hr_replay_client()`, and what each recipe costs.
+**Extending harnessr**, `vignette("extending")`. A step of a chain replaced by your own
+function and compared with the old one. Registering your own extractors,
+cleaners, segmenters, readers and embedders (`gr_register_reader()` and the others),
+which function takes which addition, declaring their calls and cost (`hr_cost()`),
+registering a step or a module of any kind with `hr_register()`, schemas that check
+settings (`hr_param()`, `hr_schema()`), and checking your module against the
+contract (`gr_check_reader()`, `hr_check_module()`). The kinds beyond documents are
+here too: a read-only tool for the coding agent (`ag_tool()`), a verifier, sandboxes
+and loops, and a kind of object in the run store (`hr_register_store_kind()`). A
+module card (`hr_card()`, `hr_module_card()`) says what a module is for, the setting
+that switches it and the events it records; `hr_module_indicators()` counts from a
+trace how often each fired, and `hr_module_graph()` draws which are on.
 
-**What a run did**, `vignette("observe")`. Reading a recorded run back, with
-no model. What it did: its events and the choices it made
-(`hr_trace_events()`, `hr_decisions()`), and one HTML page with a timeline of
-its steps (`hr_trace_html()` with `timeline = TRUE`). What it cost, request by
-request (`hr_trace_requests()`), and what a prompt cache would have cost
-(`hr_cache_sim()`). Which modules the configuration switched on, how often
-each fired (`hr_module_indicators()`) and a drawing of them
-(`hr_module_graph()`). The same run under another context strategy
-(`hr_context_replay()`). And why a coding-agent run failed
-(`ag_trace_mine()` for one run, `ag_diagnose()` for a folder of them).
+**Choosing how much to automate**, `vignette("automate")`. Every step that
+waits for a person, and the option that lets a rule or a model take it: commands
+approved beforehand (`ag_approve_rules()`), unclear screenings (`gr_screen()`),
+a signature by rule (`hr_signoff_rule()`) and the rest. How to choose, what
+always needs a person, and how a run records who decided (`hr_decider()`).
 
-**Saving and sharing runs**, `vignette("sharing")`. Keeping runs past the
-session and handing them on. Trace files (`hr_trace_save()`,
-`hr_trace_read()`), the HTML report of a run or a benchmark
-(`hr_trace_html()`), with a timeline of a run's steps (`timeline = TRUE`), a
-methods paragraph for a paper (`gr_methods_text()`),
-the benchmark file (`hr_bench_save()`, `hr_bench_read()`) and the rubric,
-validation and registration files a judge needs. A run store (`hr_store()`,
-`hr_store_put()`, `hr_store_runs()`) keeps runs on one side and what they are
-scored against on the other, can keep numbers without text
-(`content = "none"`), and `hr_store_import()` copies it into a database. The
-last section gives the rules every newer file format follows, with test
-vectors.
+## Test what works
 
-**Composing steps into chains**, `vignette("compose")`. Steps of your own and
-the built-in ones (`hr_step()`, `gr_step()`), chains run as one arm
-(`hr_chain()`), branches and loops (`hr_flow()`), registering a step and checking a module, and deriving a chain
-by dropping or replacing a step. It also lists and sweeps settings by path
-(`hr_settings()`, `hr_set()`, `hr_sweep()`), defines skills (`hr_skill()`) and
-builds a draft, check and revise chain for code a model writes.
+Compare versions on examples and tasks before you choose one.
 
-**Measuring and comparing configurations**, `vignette("evaluate")`. Reference
-sets and their splits (`hr_reference()`, `gr_qa_reference()`,
-`hr_assign_splits()`), label sheets (`gr_label_sheet()`), arms and scorers,
-and a benchmark run under one spending limit (`hr_benchmark()`). Then the
-report and its intervals (`hr_report()`), errors the arms share, and planning
-the size of a comparison and testing non-inferiority (`hr_mdd()`,
-`hr_contrast()`). The rest covers checks that run a program
-(`hr_step_command()`) and how the code under test can forge them, baselines
+**Measuring and comparing configurations**, `vignette("evaluate")`. Two prompts by
+two models as a first comparison, and planning the size (`hr_mdd()`). Reference sets
+and their splits (`hr_reference()`, `gr_qa_reference()`, `hr_assign_splits()`),
+label sheets (`gr_label_sheet()`), arms and scorers, and a benchmark run under one
+spending limit (`hr_benchmark()`). Then the report and its intervals
+(`hr_report()`), what you may claim from it, testing non-inferiority
+(`hr_contrast()`) and errors the arms share. The rest covers checks that run a
+program (`hr_step_command()`) and how the code under test can forge them, baselines
 that use no model, drift (`hr_drift_check()`), calibrating signals and gate
 thresholds, and the statistics underneath.
+
+**Experiments, calibration and proposals**, `vignette("experiments")`. What a
+study would cost before you run it (`hr_experiment_preview()`), comparing
+settings over tasks and seeds and at equal spend (`hr_experiment()`,
+`hr_experiment_report()`), with a runner for any arm of yours, an arm that adjusts what the agent is told to each
+task (`ag_edits_arm()`), an arm in which several agents share a task
+(`ag_swarm_arm()`), task sets and tasks mined from a package's history
+(`ag_task_set_read()`, `ag_mine_tasks()`), calibration (`ag_calibrate()`), and
+the path from runs to a change: findings (`hr_findings()`), a proposal
+registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),
+sign-off (`hr_signoff()`), a drafted patch (`hr_draft_patch()`), monitoring
+(`hr_monitor()`) and planning a study (`hr_design_study()`).
 
 **Judges and human review**, `vignette("judges")`. A model judge
 (`hr_judge()`, `hr_judge_config()`), validating it against blind human labels
@@ -143,26 +151,68 @@ scores read from a table, a CSV, a label sheet or Label Studio (`hr_scores()`,
 blind review sheets (`gr_review_sheet()`) and with registering a claim and
 admitting a judge (`hr_judge_registration()`, `hr_judge_admit()`).
 
-**Comparing methods and settings**, `vignette("compare")`. Worked comparisons
-built from the evaluate and judges guides: readers on the same questions,
-segmenters and chunk sizes, one setting swept over its values, screening
-settings, and a judge against people's labels, each with its report, and a
-closing list of the limits those reports share.
+## Core
 
-**Choosing how much to automate**, `vignette("automate")`. Every step that
-waits for a person, and the option that lets a rule or a model take it: commands
-approved beforehand (`ag_approve_rules()`), unclear screenings (`gr_screen()`),
-a signature by rule (`hr_signoff_rule()`) and the rest. How to choose, what
-always needs a person, and how a run records who decided (`hr_decider()`).
+The parts each harness uses.
 
-**Settings reference**, `vignette("settings")`. Every setting of every stage
-in one table (`gr_settings_table()`), with its default and where the default
-came from, and the extractors, cleaners, segmenters, readers, embedders and
-recipes. A setting with a walkthrough links to the guide section that tests
-it. "Where defaults come from" says which defaults are provisional, and the
-coding agent's run settings (`hr_config()`) are listed with their values.
+**The core: calls, clients and results**, `vignette("core")`. One call to a model
+with `hr_call()` and what its result holds, every kind of client (`hr_client()`,
+`hr_ellmer_client()`, `hr_backend_client()`, `hr_mock_client()`), the trace that
+records a run (`hr_trace()`, `hr_trace_summary()`, `hr_trace_cost()`,
+`hr_trace_events()`) and the typed events a harness adds to it (`hr_trace_event()`).
+Later sections cover keys, gateways and other providers, structured replies, tool
+calls, checks on a reply, running a program to check one and the credentials that
+program cannot see, and signals.
+
+**Models, prices and tokens**, `vignette("models")`. The model registry
+(`hr_models()`, `hr_model_info()`), adding a model with `hr_register_model()` or
+`hr_load_models()`, setting the prices you pay, cost estimates with
+`hr_estimate_cost()`, models with no price or old prices, and counting tokens with
+`hr_count_tokens()` and a tokenizer of your choice.
+
+**Limits, caching and replay**, `vignette("runs")`. The record a document run
+keeps, the spending limits harnessr checks every request against, a governor
+for a benchmark or a batch (`hr_governor()`), paying once with a cache
+(`hr_cache()`, `hr_cache_client()`), repeated draws, following a run while it
+goes on and stopping it (`hr_watch()`, `hr_request_stop()`), replaying a run
+from its trace with `hr_replay_client()`, and what each recipe costs.
+
+**Effort: how hard the model reasons**, `vignette("effort")`. The models that
+take a reasoning effort, setting it per call or per stage, and its effect on
+cost and the cache. Effort can also rise only when a stage goes wrong
+(`hr_effort_escalate()`), and `hr_effort_check()` tests whether that pays.
+
+**Context: budgets, fitting and cutting**, `vignette("context")`. The room a prompt
+has (`hr_budget()`), fitting its pieces into that room (`hr_context_fit()`,
+`hr_context_policy()`), cutting one piece (`hr_truncate()`), and what the provider
+does with a prompt that is too long. Conversations (`hr_conversation()`, `hr_say()`)
+keep, mask or summarise their history, keep a decisions ledger and restart from one
+message.
+
+**What a run did**, `vignette("observe")`. Reading a recorded run back, with no
+model. What it did: its events and the choices it made (`hr_trace_events()`,
+`hr_decisions()`), and one HTML page with a timeline of its steps (`hr_trace_html()`
+with `timeline = TRUE`). What it cost, request by request (`hr_trace_requests()`),
+and what a prompt cache would have cost (`hr_cache_sim()`). Which modules the
+configuration switched on, how often each fired (`hr_module_indicators()`) and a
+drawing of them (`hr_module_graph()`). The same run under another context strategy
+(`hr_context_replay()`). And why a coding-agent run failed (`ag_trace_mine()` for
+one run, `ag_diagnose()` for a folder of them).
+
+**Saving and sharing runs**, `vignette("sharing")`. Keeping runs past the session
+and handing them on. Trace files (`hr_trace_save()`, `hr_trace_read()`), the HTML
+report of a run or a benchmark (`hr_trace_html()`), with a timeline of a run's steps
+(`timeline = TRUE`), a methods paragraph for a paper (`gr_methods_text()`), the
+benchmark file (`hr_bench_save()`, `hr_bench_read()`) and the rubric, validation and
+registration files a judge needs. A run store (`hr_store()`, `hr_store_put()`,
+`hr_store_runs()`) keeps runs on one side and what they are scored against on the
+other, can keep numbers without text (`content = "none"`), and `hr_store_import()`
+copies it into a database. The last section gives the rules every newer file format
+follows, with test vectors.
 
 ## Documents
+
+Ask questions of one document or of many.
 
 **Getting text out of files**, `vignette("ingest")`. The files `gr_ingest()`
 reads: PDFs, Word files, web pages and scans with OCR; sections and headings;
@@ -180,37 +230,36 @@ each costs, choosing and placing chunks, embeddings, citations and checking the
 evidence an answer quotes (`gr_verify_evidence()`), questions that assume
 something false, and the first checks to make when an answer surprises you.
 
-**Many documents and literature reviews**, `vignette("review")`. One question
-over many documents (`gr_read_many()`), and a review from a search export to an
-audit report: the protocol, screening (`gr_screen()`) with calibration and
-recall against a hand-screened sample, several reviewers, extraction
-(`gr_extract()`), claims, synthesis (`gr_synthesise()`) and the audit report
-(`gr_audit_report()`).
+**Comparing document methods and settings**, `vignette("compare")`. Worked comparisons
+for documents: a version for your own files, readers on the same questions, segmenters
+and chunk sizes, one setting swept over its values, screening settings, and a judge
+against people's labels, each with its report. The rules that every comparison follows
+come first.
 
-**Extending harnessr**, `vignette("extending")`. Registering your own
-extractors, cleaners, segmenters, readers and embedders
-(`gr_register_reader()` and the others), declaring their calls and cost
-(`hr_cost()`), registering a module of any kind with `hr_register()`, and
-checking it against the contract (`gr_check_reader()`, `hr_check_module()`).
-The kinds beyond documents are here too: a read-only tool for the coding
-agent (`ag_tool()`), a verifier, sandboxes and loops, and a kind of object
-in the run store (`hr_register_store_kind()`). A module card (`hr_card()`,
-`hr_module_card()`) says what a module is for, the setting that switches it
-and the events it records; `hr_module_indicators()` counts from a trace how
-often each fired, and `hr_module_graph()` draws which are on.
+**Many documents and literature reviews**, `vignette("review")`. One question over
+many documents (`gr_read_many()`), and a review from a search export to an audit
+report: the protocol, what it will cost, screening (`gr_screen()`) with a
+calibration against a hand-screened sample, extraction (`gr_extract()`), claims,
+synthesis (`gr_synthesise()`) and the audit report (`gr_audit_report()`).
+
+**Checking a review against people**, `vignette("review-check")`. A sample for people to
+check (`gr_reference()`, `gr_calibrate()`), recall against a target, stopping a
+prioritised screening early (`gr_stop_test()`), several reviewers, and agreement on
+extracted fields (`gr_label_sheet()`, `gr_extract_agreement()`).
 
 ## Coding agent
 
+Give a model a task in a repository.
+
 **Coding agent: runs from task to patch**, `vignette("agent")`. A coding task
-(`ag_task()`) run to a terminal state (`ag_run()`): the sandbox
-(`ag_sandbox()`), the tools, the policy on every call (`ag_policy()`), the
-test gate and repair rounds, the caps, stopping a run (`hr_request_stop()` or
-a STOP file), resuming it (`ag_resume()`), replaying it (`ag_replay()`), the
-run folder and its report (`ag_report()`), why a run did not pass, reading one
-finished run (`ag_trace_mine()`) or a folder of them (`ag_diagnose()`),
-several agents at once and whether their patches work together (`ag_swarm()`,
-`ag_swarm_combine()`), notes from earlier runs (`ag_notes()`), and the
-container a real-model run needs (`ag_sandbox_image()`).
+(`ag_task()`) run to a terminal state (`ag_run()`): the sandbox, the tools, the
+policy on every call (`ag_policy()`), the test gate and repair rounds, the caps,
+stopping a run (`hr_request_stop()` or a STOP file), resuming it (`ag_resume()`),
+replaying it (`ag_replay()`), the run folder and its report (`ag_report()`), why a
+run did not pass, reading one finished run (`ag_trace_mine()`) or a folder of them
+(`ag_diagnose()`), notes from earlier runs (`ag_notes()`), the container a
+real-model run needs (`ag_sandbox_image()`), and running the agent from a script
+(`ag_run_file()`).
 
 **How the coding agent works**, `vignette("agent-internals")`. One run
 followed from start to end, with a diagram of each stage: making the sandbox,
@@ -219,35 +268,43 @@ and repair, the patch, and going on after a stop (`ag_resume()`). Each stage
 lists the settings that change it, and a table says which file holds it.
 
 **Run configuration: profiles, caps and who sets what**,
-`vignette("configuration")`. The settings a coding-agent run reads
-(`hr_config()`), with their defaults and the "Modules on:" line a printed
-configuration shows above its settings; the three profiles
-(`hr_config_profile()`); the hash that names a configuration
-(`hr_config_hash()`) and the difference between two (`hr_config_diff()`);
-the caps a run holds to (`hr_config_governor()`) and how a person switches
-one off on purpose; settings that may only be made stricter; and settings a
-model may set.
+`vignette("configuration")`. The settings a coding-agent run reads (`hr_config()`),
+with their defaults and the "Modules on:" line a printed configuration shows above
+its settings; the three profiles (`hr_config_profile()`); the hash that names a
+configuration (`hr_config_hash()`) and the difference between two
+(`hr_config_diff()`); the caps a run holds to (`hr_config_governor()`) and how a
+person switches one off on purpose; settings that may only be made stricter; and
+settings a model may set.
 
-**Coding agent safety: policy, sandboxes and caps**,
-`vignette("agent-safety")`. The policy rules (`ag_policy()`,
-`ag_policy_check()`), the check of protected paths after every call, what
-the copy, container and macOS sandboxes each isolate, the credentials hidden
-from commands, auditing runs with canaries (`ag_audit()`), and running the
-agent from a script (`ag_run_file()`).
+**Coding agent safety: policy, sandboxes and caps**, `vignette("agent-safety")`. The
+policy rules (`ag_policy()`, `ag_policy_check()`), the check of protected paths
+after every call, what the copy, container and macOS sandboxes (`ag_sandbox()`) each
+isolate, the credentials hidden from commands, and auditing runs with canaries
+(`ag_audit()`).
 
-**Experiments, calibration and proposals**, `vignette("experiments")`. What a
-study would cost before you run it (`hr_experiment_preview()`), comparing
-settings over tasks and seeds and at equal spend (`hr_experiment()`,
-`hr_experiment_report()`), an arm that adjusts what the agent is told to each
-task (`ag_edits_arm()`), an arm in which several agents share a task
-(`ag_swarm_arm()`), divided by you or by a model (`ag_swarm_planner()`), task
-sets and tasks mined from a package's history (`ag_task_set_read()`,
-`ag_mine_tasks()`), calibration (`ag_calibrate()`), and the path from runs to a change: findings (`hr_findings()`), a proposal
-registered before scoring (`hr_propose()`), a held-out gate (`hr_gate()`),
-sign-off (`hr_signoff()`), a drafted patch (`hr_draft_patch()`), monitoring
-(`hr_monitor()`) and planning a study (`hr_design_study()`).
+**Swarms and teams of agents**, `vignette("swarms")`. When to use one agent,
+several at once (`ag_swarm()`) or a team whose agents send each other messages
+(`ag_team()`). How to divide the work, or let a model divide it
+(`ag_swarm_planner()`), what the agents share, what they may cost, putting
+their patches together under one test (`ag_swarm_combine()`), reading the
+result, what goes wrong, and measuring a swarm against one agent
+(`ag_swarm_arm()`).
 
-## Upgrade
+## Appendices
+
+For looking things up.
+
+**Settings reference**, `vignette("settings")`. Every setting of every stage in
+one table (`gr_settings_table()`), with its default and where the default came
+from, and the extractors, cleaners, segmenters, readers, embedders and recipes.
+A setting with a walkthrough links to the guide section that tests it.
+"Settings to try first" says which to change first and when, "Where defaults
+come from" says which defaults are provisional, and the coding agent's run
+settings (`hr_config()`) are listed with their values.
+
+**Errors and warnings by class**, `vignette("conditions")`. Common classes of the
+errors, warnings and signals harnessr raises, grouped by where they arise, and how to
+catch one with `tryCatch()`.
 
 **Upgrading from older versions**, `vignette("migrate")`. The old names from
 readgpt and v1, the names that replace them, and the behaviour that changed.

@@ -51,7 +51,8 @@ s[s$set, c("step", "param", "value", "default")]
 hr_settings(gr_step_retrieve())[, c("param", "value", "range")]
 }
 \seealso{
-\code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_settings_table]{gr_settings_table()}}
+\code{\link[=hr_set]{hr_set()}}, \code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_chain]{hr_chain()}}, \code{\link[=gr_settings_table]{gr_settings_table()}},
+\code{vignette("compose")}, section "Settings and sweeps"
 
 Other harness: 
 \code{\link{gr_arm}()},

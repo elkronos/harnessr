@@ -23,8 +23,9 @@ ag_run(
 \item{task}{An \code{\link[=ag_task]{ag_task()}}.}
 
 \item{client}{A client that returns tool calls without running them,
-such as \code{hr_client(api = "messages")} for Claude (it caches the
-repeated conversation) or \code{hr_client(api = "chat")}, or for offline runs
+such as \code{hr_client(model = "claude-sonnet-5-5", api = "messages")} for
+Claude (it caches the repeated conversation) or
+\code{hr_client(api = "chat")}, or for offline runs
 \code{\link[=hr_script_client]{hr_script_client()}} or \code{\link[=hr_mock_client]{hr_mock_client()}}. An \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}
 runs tools itself, so it is refused for tool calls.}
 
@@ -45,7 +46,10 @@ when \code{NULL}, where \code{"auto"} is \code{"container"} for a real model and
 call the policy wants approved, for runs that are not automated. It
 returns \code{TRUE} to approve. The run records each answer and who gave it:
 \code{"function"}, or \code{"person"} when the function returns
-\code{structure(TRUE, decided_by = "person")}.}
+\code{structure(TRUE, decided_by = "person")}.
+With \code{NULL}, the default, nobody is asked, also under \code{"laptop"}: each
+such call is denied and counts toward \code{safety.max_denials}. An automated
+or unattended run never calls it.}
 
 \item{keep_sandbox}{Whether to keep the sandbox's folder after the run.}
 
@@ -97,8 +101,20 @@ asked: the cost is unknown, not zero. \code{spent_known_usd} is then the
 part that is known, and \code{spend_unknown} is \code{TRUE}.}
 \item{\code{rounds}}{The test rounds, each with its verdict.}
 \item{\code{denials}}{How many tool calls the policy denied.}
-\item{\code{metrics}}{The token counts, seconds, compactions and refusals
-listed above.}
+\item{\code{metrics}}{Numbers summed over a resumed run's segments.
+\code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and \code{tokens_reasoning} are
+as the provider reported them. \code{seconds} is the time the run was
+running, without the time it sat stopped before a resume; the
+result's \code{seconds_since_start} is the time since it first started.
+\code{compactions} counts the times the conversation was shortened,
+\code{refusals} the replies the provider marked as refusals, and
+\code{governor_refusals} the requests a limit refused.}
+\item{\code{traces_missing}, \code{traces_partial}}{Trace files the token counts
+lack, if any. The first names those of segments that left none (a run
+killed by a version of harnessr that wrote the trace only at the
+end), the second those that stop short of their checkpoint, because
+the segment was killed between two writes. The token counts are then
+\code{NA}, not the sum of what is there.}
 \item{\code{patch}, \code{patch_lines}, \code{applied}}{The change as a diff against
 the starting commit, its length in lines, and whether it was applied
 to your repository (\code{safety.apply_patch}).}
@@ -142,7 +158,8 @@ The other fields are those of \code{result.json}.
 the task's commit, offers the model the tools, passes every tool call
 through the policy, runs the tests when the model finishes and sends the
 failures back for repair, and stops at the first cap reached. Your
-repository is only read; the change comes back as a patch.
+repository is only read; the change comes back as a patch. Changes you have
+not committed are not in the sandbox, so the agent does not see them.
 }
 \details{
 The policy reads each command before it runs. After every allowed call,
@@ -156,7 +173,11 @@ file under \verb{_snaps/}, \code{Rplots.pdf}, \code{.Rout} files, and every file
 
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (\code{"container"}) and a dollar cap; the copy
-sandbox is for offline clients only. A dollar cap holds only a model with
+sandbox is for offline clients only. The container sandbox needs Docker
+running and an image you build once with \code{\link[=ag_sandbox_image]{ag_sandbox_image()}}. Without them
+the run ends \code{"error"} before it asks the model, and \code{stop_reason} says what
+is missing.
+A dollar cap holds only a model with
 a registered price, so a real model with none is refused too (class
 \code{ag_unsafe}) unless \code{allow_uncapped = TRUE}; register its prices with
 \code{\link[=hr_register_model]{hr_register_model()}}. While \code{hr_options(offline_only = TRUE)} is on, a
@@ -175,34 +196,30 @@ reference settings; warning class \code{ag_profile_fallback}), and a
 Messages API (a \code{"thinking"} guard event; warning class
 \code{ag_thinking_dropped}).
 
-The run folder holds \code{run.json} (with \code{base_commit}, the commit the
-task's \code{ref} named when the run started, and \code{extra_tools}, the name,
-version and description of each tool offered through \code{tools.extra}),
-\code{config.rds} (the run configuration), \code{checkpoint.rds} (the state after
-the latest step), \code{trace.json}, \verb{spill/} (the full text of tool output
-too long to show the model), \code{spent_usd.txt} (the running spend),
-\code{patch.diff}, \code{result.json} and \code{report.html} (see \code{\link[=ag_report]{ag_report()}}). The
-trace is written with the checkpoint after a step, so a run that is
-killed leaves the steps it took. Each write replaces the whole file, so
-once a write takes more than 0.05 seconds the trace is written only as
-often as keeps that near 2\% of the run's time (\code{loop.trace_save}:
-\code{"every_step"} writes it every step, \code{"end"} only at the end), and the
-time the writes take is not counted in the run's \code{seconds}. Write
-a file named \code{STOP} into it to stop the run before
-its next step; \code{\link[=ag_resume]{ag_resume()}} starts it again. \code{result.json} holds the
-terminal state and the run's \code{metrics}, summed over a resumed run's
-segments: \code{tokens_in}, \code{tokens_out}, \code{tokens_cached} and
-\code{tokens_reasoning} (as the provider reported them), \code{seconds} (the time
-the run was running: the time it sat stopped before a resume is not
-counted; the result's \code{seconds_since_start} is the time since it first
-started),
-\code{compactions}, \code{refusals} (replies the provider marked as refusals) and
-\code{governor_refusals}. When an earlier segment left no trace (a run killed
-by a version of harnessr that wrote the trace only at the end),
-\code{traces_missing} names the files and the token counts are \code{NA}, not the
-sum of the segments that are there. The same holds for a segment that was
-killed between two writes of its trace, so that the file stops short of
-the checkpoint: \code{traces_partial} names it.
+The run folder holds:
+\itemize{
+\item \code{run.json}: the task and what the run ran with, \code{base_commit} (the commit
+the task's \code{ref} named when the run started) and \code{extra_tools} (the name,
+version and description of each tool offered through \code{tools.extra}).
+\item \code{config.rds}: the run configuration.
+\item \code{checkpoint.rds}: the state after the latest step.
+\item \code{trace.json}: every request and event.
+\item \verb{spill/}: the full text of tool output too long to show the model.
+\item \code{spent_usd.txt}: the running spend.
+\item \code{patch.diff}: the change.
+\item \code{result.json}: the terminal state and the run's \code{metrics} (see "Value").
+\item \code{report.html}: a page for reading the run (see \code{\link[=ag_report]{ag_report()}}).
+}
+
+To stop a run before its next step, write a file named \code{STOP} into its
+folder. \code{\link[=ag_resume]{ag_resume()}} starts it again.
+
+The trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file. Once a
+write takes more than 0.05 seconds, the trace is written only as often as
+keeps the writes near 2\% of the run's time. \code{loop.trace_save} changes that:
+\code{"every_step"} writes it every step, \code{"end"} only at the end. The time the
+writes take is not counted in the run's \code{seconds}.
 
 The terminal states include \code{"passed"}, \code{"failed"} (the deciding tests
 did not pass), \code{"submitted"} (no tests to run, or the model stopped
@@ -318,8 +335,12 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 
 \dontrun{
 # Not run: a real model costs money, and needs a key and a container.
+# Once, before the first such run: ag_sandbox_image()
 task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
+# harnessr ships no prices, and a model without one is refused. Use your
+# provider's figures.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
               sandbox = "container", run_dir = "runs/fix-add")
@@ -332,6 +353,7 @@ several at once; \code{\link[=ag_result]{ag_result()}} to read
 a finished run back from its folder, \code{\link[=ag_report]{ag_report()}} for its page,
 \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong across runs, and
 \code{vignette("observe")}.
+See \code{vignette("agent")}, section "A run".
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -356,6 +378,7 @@ Other agent:
 \code{\link{ag_result}()},
 \code{\link{ag_resume}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

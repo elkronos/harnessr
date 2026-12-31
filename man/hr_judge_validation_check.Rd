@@ -89,7 +89,8 @@ hr_judge_validation_check(shared, labels)$ok
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, \code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}}
+\code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, \code{\link[=hr_judge_revalidate]{hr_judge_revalidate()}},
+\code{vignette("judges")}, section "Sharing a validation record"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

@@ -105,5 +105,6 @@ hr_trace_summary(tr)[c("calls", "tokens_in", "tokens_out")]
 }
 \seealso{
 \code{\link[=hr_ellmer_client]{hr_ellmer_client()}}, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_mock_client]{hr_mock_client()}},
-\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_cache_client]{hr_cache_client()}}
+\code{\link[=hr_register_model]{hr_register_model()}}, \code{\link[=hr_cache_client]{hr_cache_client()}},
+\code{vignette("core")}, section "A function of your own: \code{hr_backend_client()}"
 }

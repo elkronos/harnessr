@@ -55,7 +55,8 @@
 #'   when it keeps every line; otherwise it is applied to each block on its
 #'   own, with a `gr_clean_unmapped` warning.
 #' @return Invisibly, `name`.
-#' @seealso [gr_cleaners()], [gr_clean()], [gr_ingest_spec()]
+#' @seealso [gr_cleaners()], [gr_clean()], [gr_ingest_spec()],
+#'   `vignette("extending")`, section "Getting text in: extractors and cleaners"
 #' @family ingest functions
 #' @export
 #' @examples
@@ -137,7 +138,8 @@ gr_register_cleaner <- function(name, fn, stage = c("early", "late"), descriptio
 #'   The last two columns are `version` and `contract`, `NA` for a cleaner
 #'   registered with [gr_register_cleaner()] and filled for one registered with
 #'   [hr_register()].
-#' @seealso [gr_clean()], [gr_register_cleaner()], [gr_ingest_spec()]
+#' @seealso [gr_clean()], [gr_register_cleaner()], [gr_ingest_spec()],
+#'   `vignette("ingest")`, section "Cleaning"
 #' @family ingest functions
 #' @export
 #' @examples
@@ -186,7 +188,8 @@ gr_cleaners <- function() {
 #'   recording characters removed per step.
 #' @export
 #' @seealso [gr_cleaners()] for the step names, [gr_register_cleaner()],
-#'   [gr_ingest_spec()] to use a configuration in a real run
+#'   [gr_ingest_spec()] to use a configuration in a real run,
+#'   `vignette("ingest")`, section "Seeing what cleaning removed"
 #' @family ingest functions
 #' @examples
 #' # Listed late-then-early, but page_numbers still runs first; otherwise

@@ -75,7 +75,7 @@
 #' @seealso [hr_register()], [hr_module_card()], [hr_check_card_events()],
 #'   [hr_module_indicators()], [hr_module_graph()] to draw the modules and
 #'   which are on, [hr_config()] whose print lists them,
-#'   `vignette("extending")`
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -162,7 +162,7 @@ print.hr_card <- function(x, ...) {
               if (!is.na(x$trigger_detail)) paste0(" (", x$trigger_detail, ")") else ""))
   cat(sprintf("  switch:    %s, %s by default\n", if (is.na(x$switch)) "always on" else x$switch,
               x$default))
-  cat(sprintf("  effect:    %s; changes requests: %s; extra calls: %s\n", x$effect,
+  cat(sprintf("  effect:    %s; against the defaults, changes requests: %s; extra calls: %s\n", x$effect,
               yn(x$changes_requests), yn(x$extra_calls)))
   cat(sprintf("  events:    %s\n", none(x$events)))
   if (length(x$indicators)) cat(sprintf("  watch:     %s\n", none(x$indicators)))
@@ -206,7 +206,8 @@ card_get <- function(kind, name) {
 #'   does not know is an error of class `hr_unknown_kind`, and a name not
 #'   registered under it an error of class `gr_bad_setting`.
 #' @seealso [hr_card()], [hr_modules()], [hr_module_graph()],
-#'   [hr_module_indicators()]
+#'   [hr_module_indicators()],
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family harness
 #' @export
 #' @examples
@@ -238,7 +239,8 @@ hr_module_card <- function(kind, name) {
 #' @return `name`, invisibly. A kind the package does not know is an error
 #'   of class `hr_unknown_kind`, and a name not registered under it an error
 #'   of class `gr_bad_setting`.
-#' @seealso [hr_card()], [hr_module_card()], [hr_register()]
+#' @seealso [hr_card()], [hr_module_card()], [hr_register()],
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -297,7 +299,8 @@ card_rules <- function(card) {
 #'   events each run recorded), `missing_on` (types the run with the module
 #'   on did not record), `present_off` (types the run with it off did
 #'   record), and `ok`.
-#' @seealso [hr_card()], [hr_check_module()]
+#' @seealso [hr_card()], [hr_check_module()],
+#'   `vignette("extending")`, section "Module cards"
 #' @family harness
 #' @export
 #' @examples
@@ -375,7 +378,8 @@ register_builtin_context_cards <- function() {
     changes_requests = TRUE, extra_calls = FALSE, events = "compaction", indicators = ind,
     switch = sw, default = "off", revalidate_on_model_change = FALSE))
   card_set("context_strategy", "summary", hr_card(
-    purpose = "A conversation's summary mode: runs of old turns folded into summaries.",
+    purpose = paste("A conversation's summary mode (condense = \"summary\" in hr_conversation()):",
+                    "runs of old turns folded into summaries."),
     trigger = "condition", trigger_detail = "the conversation's history passes its budget",
     effect = "changes_state", changes_requests = TRUE, extra_calls = TRUE,
     events = character(0), switch = NA_character_, default = "off", untrusted_input = TRUE,
@@ -434,7 +438,8 @@ register_builtin_verifier_cards <- function() {
 #'   carries them. They are read, never estimated.
 #' @seealso [hr_card()], [hr_trace_events()], [hr_decisions()],
 #'   [hr_module_graph()], [ag_diagnose()] which reports this for every run in
-#'   a folder, [hr_trace_html()], and `vignette("observe")`
+#'   a folder, [hr_trace_html()], and
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family harness
 #' @export
 #' @examples

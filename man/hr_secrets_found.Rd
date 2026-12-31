@@ -33,7 +33,8 @@ if (requireNamespace("withr", quietly = TRUE)) {
 }
 }
 \seealso{
-\code{\link[=hr_options]{hr_options()}} (\code{secret_guard}, \code{mask_secrets})
+\code{\link[=hr_options]{hr_options()}} (\code{secret_guard}, \code{mask_secrets}),
+\code{vignette("agent-safety")}, section "Secrets"
 
 Other harness: 
 \code{\link{gr_arm}()},

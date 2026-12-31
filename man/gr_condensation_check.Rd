@@ -125,7 +125,8 @@ gr_condensation_summary(chk, bench)
 }
 \seealso{
 \code{\link[=gr_reverse_text]{gr_reverse_text()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=gr_arm]{gr_arm()}},
-\code{\link[=gr_read_spec]{gr_read_spec()}} for \code{refine_state} and \code{context_policy}
+\code{\link[=gr_read_spec]{gr_read_spec()}} for \code{refine_state} and \code{context_policy},
+\code{vignette("readers")}, section "What a request keeps: \code{context_policy} and \code{refine_state}"
 
 Other harness: 
 \code{\link{gr_arm}()},

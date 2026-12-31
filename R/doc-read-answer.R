@@ -50,6 +50,10 @@
 #' @param partial `TRUE` if anything degraded: a failed call, a dropped chunk,
 #'   a truncated prompt. The help pages tell callers to check this before
 #'   trusting `$answer`, so set it whenever anything degraded.
+#'   `new_answer()` also sets it to `TRUE`, with the reason in `$notes`, when
+#'   the text cites a chunk not in `chunks_sent` (`cited_unknown`) or holds a
+#'   citation it cannot read (`cited_unparsed`), or when `evidence` has a
+#'   `verified` column with a `FALSE` in it (`unverified_evidence`).
 #' @param chunks_sent Chunk ids the reader put in front of the model,
 #'   when that is more than `chunks_used`. Used only to tell a fabricated
 #'   citation from a faithful one: a per-chunk reader drops the chunks that
@@ -65,7 +69,8 @@
 #'   and [is_not_found()] is `FALSE`. Any other value, `TRUE` among them, is
 #'   an error.
 #' @return A [gr_answer].
-#' @seealso [gr_register_reader()], [gr_answer], [gr_read()], [new_chunks()]
+#' @seealso [gr_register_reader()], [gr_answer], [gr_read()], [new_chunks()],
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples
@@ -411,7 +416,8 @@ answer_notes <- function(x) {
 #'     this sentence alone.}
 #' }
 #' @seealso [gr_answer] for the fields the notes come from, [is_not_found()],
-#'   [answer_document()]
+#'   [answer_document()],
+#'   `vignette("harnessr")`, section "Checking the answer"
 #' @export
 #' @examples
 #' tr <- hr_trace()
@@ -717,7 +723,8 @@ as_json.gr_answer <- function(x, pretty = TRUE, ...) {
 #'   outcome is `"not_found"`. For a vector of more than one string, one value
 #'   per element, a missing element counted as blank.
 #' @seealso [gr_answer], [gr_compare()], whose `summary$not_found` column is
-#'   this predicate applied per recipe
+#'   this predicate applied per recipe,
+#'   `vignette("readers")`, section "Questions that assume something false"
 #' @family reading functions
 #' @export
 #' @examples

@@ -209,5 +209,6 @@ gr_verify_evidence(bad)
 bad$partial
 }
 \seealso{
-\link{gr_answer}, \code{\link[=gr_read]{gr_read()}}, \code{\link[=is_not_found]{is_not_found()}}
+\link{gr_answer}, \code{\link[=gr_read]{gr_read()}}, \code{\link[=is_not_found]{is_not_found()}},
+\code{vignette("readers")}, section "Checking what an answer rests on"
 }

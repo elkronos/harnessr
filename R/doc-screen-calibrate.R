@@ -110,7 +110,8 @@
 #'   The `human_decision` column is empty and is yours to fill with `include` or
 #'   `exclude` (with several reviewers, each `human_decision_<reviewer>`
 #'   column is).
-#' @seealso [gr_calibrate()], [gr_reference_consensus()], [gr_screen()]
+#' @seealso [gr_calibrate()], [gr_reference_consensus()], [gr_screen()],
+#'   `vignette("review")`, section "Knowing how good the screening is"
 #' @family corpus functions
 #' @export
 #' @examples
@@ -121,7 +122,7 @@
 #' gr_reference(structure(list(table = tab), class = "gr_screening"),
 #'              n = 3, of = "excluded", seed = 1)
 #'
-#' # Every kept record, and two of the four excluded ones.
+#' # Every kept record, and two of the three excluded ones.
 #' gr_reference(structure(list(table = tab), class = "gr_screening"),
 #'              n = 2, of = "stacked", seed = 1, blind = FALSE)
 gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "stacked"),
@@ -664,7 +665,8 @@ as_screening_table <- function(screening) {
 #' standard reliability measure for coding data. *Communication Methods and
 #' Measures*, 1(1), 77-89. \doi{10.1080/19312450709336664}
 #' @seealso [gr_reference()], [gr_reference_consensus()], [gr_screen_sample_size()], [gr_screen()],
-#'   [gr_audit_report()]
+#'   [gr_audit_report()],
+#'   `vignette("review-check")`, section "What a sample can tell you"
 #' @family corpus functions
 #' @export
 #' @examples
@@ -1464,8 +1466,12 @@ print.gr_calibration <- function(x, ...) {
                                                    collapse = "\n")))
   print_calibration_reviewers(x)
   if (identical(x$frame$of, "stacked")) {
-    cat("  (every kept record and a sample of the exclusions: each stratum weighted by\n")
-    cat("   how much of it was judged, with exact hypergeometric bounds)\n")
+    if (calibration_is_full_count(x)) {
+      cat("  (every kept record and every exclusion was judged, so nothing is estimated)\n")
+    } else {
+      cat("  (every kept record and a sample of the exclusions: each stratum weighted by\n")
+      cat("   how much of it was judged, with exact hypergeometric bounds)\n")
+    }
   } else if (identical(x$frame$of, "excluded")) {
     cat("  (sampled from exclusions only: this frame estimates what was lost, not\n")
     cat("   sensitivity or specificity: it contains no kept records to compute them from)\n")
@@ -1521,16 +1527,34 @@ calibration_frame_size <- function(frame) {
   else "frame size not recorded"
 }
 
+#' Whether every kept and every excluded record of the screening was judged, so
+#' that recall is known and not estimated. A stacked sheet judged whole keeps
+#' the method "hypergeometric", so the strata are asked and not the method. A
+#' calibration saved before it had strata is not called a full count by them.
+#' @noRd
+calibration_is_full_count <- function(x) {
+  if (identical(x[["recall", exact = TRUE]]$method, "census")) return(TRUE)
+  s <- x[["strata", exact = TRUE]]
+  identical(x$frame$of, "stacked") && is.data.frame(s) &&
+    setequal(s$stratum, c("kept", "excluded")) && isTRUE(all(s$n >= s$N))
+}
+
 #' The recall part of a calibration's print: recall with its interval and
 #' one-sided bound, the exact bound on records lost, and whether the target
 #' was met. Silent for a calibration saved before these fields existed.
 #' @noRd
 print_calibration_recall <- function(x) {
   pct <- function(v) if (is.na(v)) "--" else sprintf("%.1f%%", 100 * v)
+  # The worst case below is worked out from the same judged records.
+  full <- calibration_is_full_count(x)
   r <- x[["recall", exact = TRUE]]
   if (is.list(r) && !is.na(r$estimate)) {
-    cat(sprintf("  recall %s  [%s, %s]; %.0f%% one-sided lower bound %s\n",
-                pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound)))
+    if (full) {
+      cat(sprintf("  recall %s  (exact: every screened record was judged)\n", pct(r$estimate)))
+    } else {
+      cat(sprintf("  recall %s  [%s, %s]; %.0f%% one-sided lower bound %s\n",
+                  pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound)))
+    }
   }
   l <- x[["lost", exact = TRUE]]
   if (is.list(l) && !is.na(l$bound)) {
@@ -1552,8 +1576,12 @@ print_calibration_recall <- function(x) {
     cat(sprintf("  worst case, %s (%d conflict(s), %d changed):\n", w$rule,
                 as.integer(w$conflicts), as.integer(w$changed)))
     if (is.list(wr) && !is.na(wr$estimate)) {
-      cat(sprintf("    recall %s  [%s, %s]; one-sided lower bound %s\n", pct(wr$estimate),
-                  pct(wr$lower), pct(wr$upper), pct(wr$bound)))
+      if (full) {
+        cat(sprintf("    recall %s  (exact: every screened record was judged)\n", pct(wr$estimate)))
+      } else {
+        cat(sprintf("    recall %s  [%s, %s]; one-sided lower bound %s\n", pct(wr$estimate),
+                    pct(wr$lower), pct(wr$upper), pct(wr$bound)))
+      }
     }
     if (is.list(wl) && !is.na(wl$bound)) {
       cat(sprintf("    eligible records excluded: about %.0f; upper bound %.0f\n",

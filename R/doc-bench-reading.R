@@ -60,7 +60,8 @@
 #'   [hr_experiment()] records a task under it, so an experiment, or a
 #'   [gr_route_calibrate()], resumes after the document folder moved and
 #'   refuses a question or a document that changed.
-#' @seealso [gr_experiment_runner()], [hr_experiment()], [gr_qa_reference()]
+#' @seealso [gr_experiment_runner()], [hr_experiment()], [gr_qa_reference()],
+#'   `vignette("compare")`, section "The same comparison as an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -439,7 +440,8 @@ reading_check_input <- function(task) {
 #'   `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
 #'   `tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
 #'   `evidence_verified`, plus the partial flag and coverage fields above.
-#' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()]
+#' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()],
+#'   `vignette("compare")`, section "The same comparison as an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -466,6 +468,10 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
                class = "gr_bad_setting")
     }
   }
+  # For the message of a refusal (governor_set_by()). gr_route_calibrate() puts
+  # its own arguments here.
+  asked <- c(max_cost_usd = "`max_usd` of gr_experiment_runner()",
+             max_calls = "`max_calls` of gr_experiment_runner()")
   runner <- function(arm, task, seed, run_dir) {
     if (!inherits(arm, "hr_arm")) {
       gr_abort("Each arm of a reading experiment must be an hr_arm(), such as gr_arm() makes.",
@@ -480,6 +486,8 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     hold <- function(name, cap) if (hr_options(name) < cap) hr_options(name) else 0
     gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls,
                        reserve_usd = hold("reserve_usd", max_usd), reserve_calls = hold("reserve_calls", max_calls))
+    attr(gov, "set_by") <- c(asked, max_tokens_total = "hr_options(max_tokens_total =)",
+                             max_output_tokens = "hr_options(max_output_tokens =)")
     tr <- hr_trace(purpose = "reading run", governor = gov,
                    meta = list(task = task$id, arm = arm$name, seed = seed))
     # Each seed is a draw of its own on every request, so a response cache

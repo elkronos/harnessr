@@ -33,7 +33,9 @@ hr_flow_vote(voters, name, ...)
 good enough.}
 
 \item{name, ...}{The flow's name, and more arguments of \code{\link[=hr_flow]{hr_flow()}}, such as
-\code{max_usd}, \code{save_dir} and \code{workers}.}
+\code{max_usd}, \code{save_dir} and \code{workers}. \code{hr_flow_revise()} has a loop, so it
+needs \code{max_usd}, the most one run may spend in US dollars. The others need
+it when a step is an agent or \code{workers} is above 1.}
 
 \item{max_times}{The most revisions.}
 
@@ -89,7 +91,8 @@ hr_flow_revise(draft = hr_step("draft", function(input, ctx) input),
                done = function(x) nchar(x) >= 8, name = "longer", max_usd = 1)$run("hello", list())
 }
 \seealso{
-\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_step]{ag_step()}}, \code{vignette("compose")}
+\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_step]{ag_step()}},
+\code{vignette("workflows")}, section "Start from a ready-made shape"
 
 Other harness: 
 \code{\link{gr_arm}()},

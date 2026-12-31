@@ -26,7 +26,8 @@ identical(hr_config_hash(hr_config(budget.max_usd = 1, repair.rounds = 2L)),
           hr_config_hash(hr_config(repair.rounds = 2L, budget.max_usd = 1)))
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}
+\code{\link[=hr_config]{hr_config()}},
+\code{vignette("configuration")}, section "Hashes, differences and options"
 
 Other harness: 
 \code{\link{gr_arm}()},

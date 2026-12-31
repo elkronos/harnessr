@@ -47,7 +47,8 @@ hr_watch({
 }, dir = dir)
 }
 \seealso{
-\code{\link[=hr_watch]{hr_watch()}}, \code{\link[=ag_resume]{ag_resume()}}
+\code{\link[=hr_watch]{hr_watch()}}, \code{\link[=ag_resume]{ag_resume()}},
+\code{vignette("runs")}, section "Following and stopping a run"
 
 Other harness: 
 \code{\link{gr_arm}()},

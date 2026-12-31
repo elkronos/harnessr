@@ -101,7 +101,8 @@ basename(ag_task_set_write(kept, tempfile("tasks-")))
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_mine_tasks]{ag_mine_tasks()}}
+\code{\link[=ag_mine_tasks]{ag_mine_tasks()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -127,6 +128,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

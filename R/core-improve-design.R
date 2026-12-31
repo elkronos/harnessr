@@ -25,6 +25,12 @@
 #' with a `signoff_rule` its margin may not be wider than the rule's
 #' `max_margin`. A model's margin outside (0, 1) is replaced by `margin`.
 #'
+#' The call sends the model a request, which a paid API bills. It makes no run
+#' of the study. A reply it cannot use is an error of class `hr_design_failed`:
+#' one it cannot read, one that changes a setting not in `settings` or gives it
+#' a value not listed, or one whose two arms are the same. Call it again, or
+#' narrow `settings`.
+#'
 #' @section How the study is sized:
 #' With `size_by = "gate"`, the default, the number of tasks is the fewest
 #' at which the accuracy test of [hr_gate()] with its defaults passes equal
@@ -108,7 +114,8 @@
 #'   [hr_experiment()]) and `n_tasks`. Making it runs and spends nothing. Add
 #'   your tasks, runner and folder:
 #'   `do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))`.
-#' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()]
+#' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()],
+#'   `vignette("experiments")`, section "Designing a study"
 #' @family harness
 #' @export
 #' @examples

@@ -48,7 +48,8 @@ hr_say(conv, "What was revenue?")$text
 as.data.frame(conv)[, c("id", "role", "origin", "tag")]
 }
 \seealso{
-\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}}
+\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}},
+\code{vignette("context")}, section "Tags"
 
 Other conversation functions: 
 \code{\link{hr_chat_turn}()},

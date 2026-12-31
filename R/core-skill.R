@@ -78,7 +78,8 @@
 #'   path under `references/`), `scripts` (a named character vector of full
 #'   paths, named by path under `scripts/`), `path` (the folder's full path)
 #'   and `hash`.
-#' @seealso [hr_step()], [hr_chain()], [hr_step_command()], `vignette("compose")`
+#' @seealso [hr_step()], [hr_chain()], [hr_step_command()],
+#'   `vignette("compose")`, section "Skills"
 #' @family harness
 #' @export
 #' @examples

@@ -48,7 +48,8 @@
 #'   [hr_mock_client()] whose reply to a request with a JSON schema is an
 #'   object of that schema's shape, and a fixed sentence otherwise.
 #' @return An `hr_conformance` data frame; see [hr_check_module()].
-#' @seealso [hr_check_module()], [gr_check_segmenter()], [gr_register_reader()]
+#' @seealso [hr_check_module()], [gr_check_segmenter()], [gr_register_reader()],
+#'   `vignette("extending")`, section "Checking a module against the contract"
 #' @family reading functions
 #' @export
 #' @examples
@@ -171,7 +172,8 @@ gr_check_reader <- function(reader, client = NULL) {
 #' @param segmenter A registered segmenter's name; see [gr_segmenters()].
 #' @inheritParams gr_check_reader
 #' @return An `hr_conformance` data frame; see [hr_check_module()].
-#' @seealso [hr_check_module()], [gr_check_reader()], [gr_register_segmenter()]
+#' @seealso [hr_check_module()], [gr_check_reader()], [gr_register_segmenter()],
+#'   `vignette("extending")`, section "Checking a module against the contract"
 #' @family segmentation functions
 #' @export
 #' @examples

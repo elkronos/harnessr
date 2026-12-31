@@ -80,7 +80,8 @@
 #'   adds `replies`, each agent's last result; `messages`, a data frame of what
 #'   was sent; `log`, a data frame of each time an agent worked; `rounds`; and
 #'   `left_out`, why a patch is not in the merged one.
-#' @seealso [ag_step()], [hr_flow()], [ag_swarm()] for agents that do not talk
+#' @seealso [ag_step()], [hr_flow()], [ag_swarm()] for agents that do not talk;
+#'   `vignette("workflows")`, section "Agents that work together", and `vignette("swarms")`
 #' @family agent
 #' @export
 #' @examples
@@ -477,7 +478,12 @@ ag_team_turns <- function(st, due, last = FALSE) {
 #' @noRd
 ag_team_left <- function(st) {
   left <- ag_run_left(st$ctx)
-  left$usd <- min(left$usd, st$p$max_usd - st$spent)
+  own <- st$p$max_usd - st$spent
+  # What a refusal names. With as much left of both, that is the run's limit.
+  if (own < left$usd - 1e-9) {
+    attr(left$governor, "set_by")["max_cost_usd"] <- sprintf("`max_usd` of the team '%s'", st$plan$name)
+  }
+  left$usd <- min(left$usd, own)
   left
 }
 

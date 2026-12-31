@@ -64,7 +64,8 @@ gr_chunk_stats(ch)
 }
 \seealso{
 \code{\link[=gr_register_segmenter]{gr_register_segmenter()}}, \link{gr_chunks}, \code{\link[=gr_segment]{gr_segment()}},
-\code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=new_answer]{new_answer()}}
+\code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=new_answer]{new_answer()}},
+\code{vignette("extending")}, section "Cutting text up: segmenters"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

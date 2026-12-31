@@ -105,7 +105,8 @@
 #'   `json`-classed string. `print()` returns `x` invisibly.
 #' @section Errors:
 #' A rubric that breaks a rule above is refused with class `hr_bad_rubric`.
-#' @seealso [hr_rubric_save()], [hr_judge_config()]
+#' @seealso [hr_rubric_save()], [hr_judge_config()],
+#'   `vignette("judges")`, section "Rubrics"
 #' @family judges
 #' @export
 #' @examples
@@ -469,7 +470,8 @@ validation_envelope <- function(rec) {
 #' `hr_rubric_hash_mismatch`, a record changed after it was made or read
 #' with `hr_judge_validation_hash_mismatch`, and a record for another rubric
 #' with `hr_rubric_mismatch` (and `hr_bad_rubric`).
-#' @seealso [hr_rubric_save()], [hr_judge_validation_save()]
+#' @seealso [hr_rubric_save()], [hr_judge_validation_save()],
+#'   `vignette("judges")`, section "Sharing a validation record"
 #' @family judges
 #' @export
 #' @examples
@@ -677,7 +679,8 @@ as_json.hr_rubric <- function(x, pretty = TRUE, ...) {
 #'
 #' `hr_rubric_save()` refuses a rubric changed after it was built, with
 #' `hr_rubric_hash_mismatch`.
-#' @seealso [hr_rubric()], [hr_rubric_attach()]
+#' @seealso [hr_rubric()], [hr_rubric_attach()],
+#'   `vignette("judges")`, section "Rubrics"
 #' @family judges
 #' @export
 #' @examples

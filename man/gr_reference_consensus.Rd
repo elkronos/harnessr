@@ -81,7 +81,8 @@ gr_reference_consensus(sheet, "majority")[, c("document", "human_decision",
 gr_reference_consensus(sheet, "any_include")$human_decision
 }
 \seealso{
-\code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}
+\code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
+\code{vignette("review-check")}, section "Several reviewers"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

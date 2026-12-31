@@ -84,5 +84,6 @@ hr_estimate_cost("gpt-4o", ans$trace$tokens_in, ans$trace$tokens_out)
 }
 \seealso{
 \code{\link[=hr_trace]{hr_trace()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace_cost]{hr_trace_cost()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}},
-\code{\link[=hr_cache]{hr_cache()}}
+\code{\link[=hr_cache]{hr_cache()}},
+\code{vignette("core")}, section "The trace"
 }

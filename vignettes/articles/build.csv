@@ -1,0 +1,39 @@
+goal,position,step,fn,kind,argument,guide,section
+document,0,Ask a question of a document,,,,harnessr,Your first question
+document,0,,,,,readers,Choosing a reader
+document,0,,,,,compose,Run it on one document
+document,1,ingest,gr_step,,,ingest,What ingestion produces
+document,2,segment,gr_step,segmenter,method,segment,The nine segmenters
+document,3,read,gr_step,reader,reader,readers,The readers
+check,0,One call with a check,,,,first-harness,A chain with a check
+check,0,,,,,core,Checking a reply
+check,0,,,,,workflows,
+check,1,ask,hr_call,,,core,A first call
+check,2,check,hr_step,,,compose,Steps
+check,3,chain,hr_chain,,,compose,Chains
+check,4,run and record,hr_trace,,,core,The trace
+folder,0,Screen a folder and extract a table,,,,review,"The whole path, once"
+folder,0,,,,,review-check,
+folder,0,,,,,ingest,Before reading a whole folder
+folder,1,fields,gr_fields,,,review,Extraction
+folder,2,plan,gr_protocol,,,review,The protocol
+folder,3,screen,gr_screen,,,review,Screening
+folder,4,extract,gr_extract,,,review,Extraction
+agent,0,Run a coding agent on a task,,,,agent,A run
+agent,0,,,,,agent-safety,
+agent,0,,,,,agent,Running with a real model
+agent,1,task,ag_task,,,agent,A repository and a task
+agent,2,settings,hr_config,context_strategy,context.strategy,context,Context strategies
+agent,3,run,ag_run,,,agent-internals,The run in this guide
+agent,3,run,ag_run,tool,,extending,A read-only tool for the coding agent
+agent,3,run,ag_run,verifier,,extending,A verifier
+agent,3,run,ag_run,sandbox,,extending,Sandboxes and loops
+agent,3,run,ag_run,loop,,extending,Sandboxes and loops
+compare,0,Compare two versions,,,,first-harness,Compare the two versions
+compare,0,,,,,evaluate,Planning the size
+compare,0,,,,,experiments,Running an experiment
+compare,1,versions,hr_chain,,,first-harness,Change one thing
+compare,2,examples,hr_reference,,,evaluate,References and splits
+compare,3,score,hr_scorer,,,evaluate,Arms and scorers
+compare,4,run,hr_benchmark,,,evaluate,Running a benchmark
+compare,5,report,hr_report,,,evaluate,Reading the report

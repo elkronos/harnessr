@@ -39,5 +39,6 @@ r
 \seealso{
 \code{\link[=gr_recipes]{gr_recipes()}} for the built-ins, \code{\link[=answer_document]{answer_document()}} to run one,
 \code{\link[=gr_compare]{gr_compare()}} to run several, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}},
-\code{\link[=gr_read_spec]{gr_read_spec()}}
+\code{\link[=gr_read_spec]{gr_read_spec()}},
+\code{vignette("readers")}, section "Recipes"
 }

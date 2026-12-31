@@ -756,6 +756,17 @@ config_caps <- function(caps) {
 #' `safety.secret_guard` on (see [hr_config_options()]). A run configuration
 #' wins over [hr_options()] for the run it is handed to.
 #'
+#' `names(hr_config()$values)` lists every setting, and printing a configuration
+#' shows each with its value. The default caps are the same in every profile:
+#' 100 steps (`budget.max_steps`), 120 calls (`budget.max_calls`), 3 US dollars
+#' (`budget.max_usd`), 1800 seconds (`budget.max_wall_clock_s`; `caps` takes it
+#' as `minutes`) and 2 million tokens (`budget.max_tokens`).
+#'
+#' `"automated"` has the settings of `"laptop"` and marks the run as one nobody
+#' watches: you cannot loosen a tighten-only setting, and [ag_run()] denies an
+#' action that needs a person's approval without asking. `"scale"` is the same
+#' with `safety.sandbox = "container"`.
+#'
 #' A name in `tools.extra` must be a registered tool (see
 #' `hr_modules("tool")`): an unknown name is an error of class
 #' `gr_unknown_method`, as it is when a run starts.
@@ -785,7 +796,8 @@ config_caps <- function(caps) {
 #' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
 #'   [hr_module_graph()] and [hr_card()] for the modules a configuration
 #'   switches on, [hr_decisions()] for the choices a run made, and
-#'   [ag_run()], which takes one
+#'   [ag_run()], which takes one;
+#'   `vignette("configuration")`, section "Building a configuration"
 #' @family harness
 #' @export
 #' @examples
@@ -1064,10 +1076,16 @@ config_renamed <- function(values) {
 
 #' The settings of a profile
 #'
+#' Shows which settings a profile of [hr_config()] changes from the defaults.
+#'
 #' @param profile `"laptop"`, `"automated"` or `"scale"`.
-#' @return A named list of the settings the profile changes from the schema
-#'   defaults; an empty list for `"laptop"`, which uses them as they are.
-#' @seealso [hr_config()]
+#' @return A named list of the settings the profile changes from the defaults.
+#'   It is empty for `"laptop"` and for `"automated"`, which has the same
+#'   settings and marks the run as automated (see [hr_config()] for what that
+#'   changes). `"scale"` is marked as automated too, and sets `safety.sandbox`
+#'   to `"container"`.
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -1093,7 +1111,8 @@ hr_config_profile <- function(profile = c("laptop", "automated", "scale")) {
 #'
 #' @param config An `hr_config`.
 #' @return A string of 64 hexadecimal characters.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples
@@ -1156,7 +1175,8 @@ config_late_defaults <- function() {
 #'
 #' @param config An `hr_config`.
 #' @return An `hr_governor`.
-#' @seealso [hr_config()], [hr_governor_tick()]
+#' @seealso [hr_config()], [hr_governor_tick()],
+#'   `vignette("configuration")`, section "Caps"
 #' @family harness
 #' @export
 #' @examples
@@ -1170,11 +1190,19 @@ hr_config_governor <- function(config) {
   # above its caps is refused.
   most <- config[["reserve"]]
   hold <- function(k) min(hr_options(paste0("reserve_", k)), most[[k]] %||% Inf)
-  hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
-              reserve_calls = hold("calls"), reserve_usd = hold("usd"),
-              max_steps = lim(v$budget.max_steps),
-              max_wall_clock_s = lim(v$budget.max_wall_clock_s),
-              max_tokens_total = lim(v$budget.max_tokens %||% Inf))
+  # What a refusal names. What lowered a cap may say in `set_by` what did, or NA
+  # for the limits of the run around it.
+  by <- c(max_calls = "budget.max_calls of the run's hr_config()",
+          max_cost_usd = "budget.max_usd of the run's hr_config()",
+          max_tokens_total = "budget.max_tokens of the run's hr_config()",
+          max_output_tokens = "hr_options(max_output_tokens =)")
+  by[names(config[["set_by"]])] <- config[["set_by"]]
+  gov <- hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
+                     reserve_calls = hold("calls"), reserve_usd = hold("usd"),
+                     max_steps = lim(v$budget.max_steps),
+                     max_wall_clock_s = lim(v$budget.max_wall_clock_s),
+                     max_tokens_total = lim(v$budget.max_tokens %||% Inf))
+  governor_set_by(gov, by[!is.na(by)])
 }
 
 #' The options a run configuration sets
@@ -1188,7 +1216,8 @@ hr_config_governor <- function(config) {
 #' @param config An `hr_config`.
 #' @return A named list: `mask_secrets` and `secret_guard`, each `TRUE` or
 #'   `FALSE`.
-#' @seealso [hr_config()], [hr_config_governor()], [hr_options()]
+#' @seealso [hr_config()], [hr_config_governor()], [hr_options()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples
@@ -1215,7 +1244,8 @@ hr_config_options <- function(config) {
 #' @return A data frame with columns `setting`, `a` and `b`, one row per
 #'   setting whose value differs, values shown as text. No rows when they
 #'   agree.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples

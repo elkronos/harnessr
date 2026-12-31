@@ -26,5 +26,6 @@ hr_cache_clear(cache)
 hr_cache_stats(cache)$entries
 }
 \seealso{
-\code{\link[=hr_cache]{hr_cache()}}, \code{\link[=hr_cache_stats]{hr_cache_stats()}}
+\code{\link[=hr_cache]{hr_cache()}}, \code{\link[=hr_cache_stats]{hr_cache_stats()}},
+\code{vignette("core")}, section "A cache: \code{hr_cache_client()}"
 }

@@ -167,7 +167,10 @@ model_family <- function(model) {
 #' limits but no prices, because providers change prices more often than the
 #' package is released: cost estimates and the `max_cost_usd` limit use the
 #' prices you set here or with [hr_load_models()]. Registered entries take
-#' precedence over everything built in.
+#' precedence over everything built in. The prices last for the current R
+#' session: call `hr_register_model()` again in each new one, for example from a
+#' script or your .Rprofile. A spending limit does not cover a model without
+#' prices (see [hr_governor()]).
 #'
 #' Give both `context_window` and `max_output` to register a model in full:
 #' every other argument you leave out takes its default. Leave either limit
@@ -247,7 +250,8 @@ model_family <- function(model) {
 #' @return Invisibly, `id`.
 #' @seealso [hr_load_models()] to register many models from a file,
 #'   [hr_models()] to see the registry, [hr_model_info()] for lookup and its
-#'   `certain` flag, [hr_budget()], [hr_estimate_cost()]
+#'   `certain` flag, [hr_budget()], [hr_estimate_cost()],
+#'   `vignette("models")`, section "Adding a model or changing one"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -321,15 +325,22 @@ hr_register_model <- function(id, context_window, max_output,
 #' `gr_unknown_model`; under `hr_options(unknown_model_action = "error")` both
 #' stop instead, because neither id is in the registry.
 #'
-#' @param model Model id.
+#' @param model Model id, or `NULL` (the default) for the session's,
+#'   `hr_options("model")`.
 #' @return A named list: `id`, `context_window`, `max_output`, `input_usd`,
 #'   `output_usd` and `cached_input_usd` (per 1M tokens, used by
 #'   [hr_estimate_cost()]), `reasoning`, `supports_temperature`, `kind`,
 #'   `dimensions`, `as_of`, `effective_window` (`NA` unless measured), `certain`,
 #'   `source` (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
 #'   `"default"`), and `lookup_id`, the id the entry was found under: `id`
-#'   itself, or `id` without a gateway's prefix.
-#' @seealso [hr_register_model()], [hr_models()], [hr_budget()]
+#'   itself, or `id` without a gateway's prefix. The list also has
+#'   `cache_write_usd`, `family`, `effort_levels` and `thinking_off`.
+#'
+#'   The prices are `NA` for a built-in model until you set them with
+#'   [hr_register_model()] or [hr_load_models()], also when `certain` is `TRUE`.
+#'   A spending limit does not hold for a model without them.
+#' @seealso [hr_register_model()], [hr_models()], [hr_budget()],
+#'   `vignette("models")`, section "One model: `hr_model_info()`"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -483,7 +494,8 @@ model_bare_id <- function(model) {
 #' @return A list with two elements: `context_window` and `output_tokens`.
 #'   The second name differs from [hr_model_info()]'s `max_output`. A
 #'   measured effective window is in [hr_model_info()] and [hr_models()].
-#' @seealso [hr_model_info()], [hr_budget()]
+#' @seealso [hr_model_info()], [hr_budget()],
+#'   `vignette("models")`, section "Two limits: `hr_model_limits()`"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -503,7 +515,8 @@ hr_model_limits <- function(model = NULL) {
 #'   built-in model's limits were last checked, or the month a registered
 #'   entry was recorded; check an entry with an old date against the
 #'   provider's figures.
-#' @seealso [hr_model_info()], [hr_register_model()], [hr_load_models()]
+#' @seealso [hr_model_info()], [hr_register_model()], [hr_load_models()],
+#'   `vignette("models")`, section "The registry's entry for a model"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -560,7 +573,8 @@ hr_models <- function() {
 #'   [hr_model_info()]).
 #' @param detail `FALSE` (the default) for the figure alone; `TRUE` for a
 #'   data frame that also says where the prices came from.
-#' @seealso [hr_model_info()], [hr_register_model()], [hr_trace_summary()]
+#' @seealso [hr_model_info()], [hr_register_model()], [hr_trace_summary()],
+#'   `vignette("models")`, section "Reading a cost estimate: `hr_estimate_cost()`"
 #' @family cost and token functions
 #' @export
 #' @examples

@@ -27,11 +27,14 @@
 #' session's offset from UTC in seconds, which places a local step's `at` time
 #' when the file is read back in another time zone (see [hr_trace_read()]).
 #' `effort_state`, written only when an [hr_effort_escalate()] policy sent a
-#' request on the trace, is the policy's state at the end of the run, from
-#' which [hr_effort_log()] lists the raises of a trace read back.
-#' `effort_folded`, written only when there are any, holds the raises of the
-#' traces folded into this one. The file holds everything [hr_replay_client()]
-#' needs, so save a trace to take a run out of the session that recorded it.
+#' request on the trace, is the policy's state at the end of the run, from which
+#' [hr_effort_log()] lists the raises of a trace read back. `effort_folded`,
+#' written only when there are any, holds the raises of the traces folded into
+#' this one. The file holds everything [hr_replay_client()] needs, so save a
+#' trace to take a run out of the session that recorded it. That includes the
+#' prompts and replies, and so the text of your documents.
+#' `hr_options(mask_secrets = TRUE)`, off by default, masks key-shaped strings
+#' only. Read the file before you share it.
 #'
 #' `hr_trace_save()` writes the JSON to a temporary file in the same directory
 #' and then renames it to `path`, as [hr_cache()] writes its entries. An error or an
@@ -57,7 +60,8 @@
 #' @param path Destination file.
 #' @return `path`, invisibly. A write that fails raises an error of class
 #'   `hr_trace_unsaved`, whose message gives the reason the system reported.
-#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()]
+#' @seealso [hr_trace_read()], [hr_replay_client()], [as_json()], [hr_trace()],
+#'   `vignette("sharing")`, section "Trace files"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -330,7 +334,8 @@ link_target <- function(path) {
 #' that differ only by schema, temperature or output cap share a reply.
 #'
 #' @seealso [hr_trace_save()], [hr_cache()] for making future runs cheap,
-#'   [hr_mock_client()] for invented answers rather than recorded ones
+#'   [hr_mock_client()] for invented answers rather than recorded ones,
+#'   `vignette("runs")`, section "Replaying a run"
 #' @export
 #' @examples
 #' # A run.
@@ -527,8 +532,10 @@ replay_read <- function(source) {
     }
     obj <- tryCatch({
       json <- if (text) source else suppressWarnings(readLines(source, warn = FALSE, encoding = "UTF-8"))
-      # The mark some editors put at the start of a file is not JSON.
-      if (!text) json <- sub("^\xef\xbb\xbf", "", paste(json, collapse = "\n"), useBytes = TRUE)
+      # The mark some editors put at the start of a file is not JSON. Written as
+      # a character: R converts bare bytes when it loads the package, with a
+      # warning in a C locale.
+      if (!text) json <- sub("^\ufeff", "", paste(json, collapse = "\n"), useBytes = TRUE)
       parse_trace_json(mark_utf8(json))
     }, error = function(e) NULL)
     if (is.null(obj)) {

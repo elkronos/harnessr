@@ -27,7 +27,8 @@ do.call(rbind, lapply(c(0, 30, 60), function(ov)
                                       overlap_tokens = ov)))))
 }
 \seealso{
-\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_segmenters]{gr_segmenters()}}
+\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_segmenters]{gr_segmenters()}},
+\code{vignette("segment")}, section "Comparing segmentations"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

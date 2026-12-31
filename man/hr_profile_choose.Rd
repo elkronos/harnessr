@@ -31,10 +31,18 @@ uses the reference settings. \code{\link[=ag_run]{ag_run()}} records that fallba
 each objective, model and task family.
 }
 \examples{
+hr_register_profile("cheap", list(context.strategy = "clear_then_summary"),
+                    objective = "cost",
+                    evidence = list(quality_loss = 0.01, source = "example"))
 hr_profile_choose("any-model", "bugfix", "cost", 0.02)
+
+# NULL when no profile has a loss that small.
+hr_profile_choose("any-model", "bugfix", "cost", 0.005)
+hr_unregister_profile("cheap")
 }
 \seealso{
-\code{\link[=hr_register_profile]{hr_register_profile()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}}
+\code{\link[=hr_register_profile]{hr_register_profile()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}},
+\code{vignette("configuration")}, section "Objectives and measured profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

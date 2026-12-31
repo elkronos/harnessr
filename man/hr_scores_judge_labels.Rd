@@ -88,7 +88,8 @@ labels <- hr_scores_judge_labels(s, verdicts, judge_config = plain)
 attr(labels, "rubric_check")
 }
 \seealso{
-\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scores_consensus]{hr_scores_consensus()}}
+\code{\link[=hr_judge_validate]{hr_judge_validate()}}, \code{\link[=hr_scores_consensus]{hr_scores_consensus()}},
+\code{vignette("judges")}, section "Views of the scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

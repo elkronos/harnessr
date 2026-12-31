@@ -27,7 +27,8 @@
 #'   as [hr_modules()] names them.
 #' @return The SVG as one string; with `path`, the path, invisibly.
 #' @seealso [hr_modules()], [hr_module_card()], [hr_card()], [hr_config()],
-#'   [hr_module_indicators()]
+#'   [hr_module_indicators()],
+#'   `vignette("observe")`, section "What did each module change?"
 #' @family modules
 #' @export
 #' @examples

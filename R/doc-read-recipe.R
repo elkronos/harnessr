@@ -28,7 +28,8 @@
 #'   a validated spec. It has a `print()` method that shows all three at once.
 #' @seealso [gr_recipes()] for the built-ins, [answer_document()] to run one,
 #'   [gr_compare()] to run several, [gr_ingest_spec()], [gr_segment_spec()],
-#'   [gr_read_spec()]
+#'   [gr_read_spec()],
+#'   `vignette("readers")`, section "Recipes"
 #' @export
 #' @examples
 #' gr_recipe("semantic_topk", segment = list(method = "semantic", max_tokens = 800),
@@ -77,6 +78,36 @@ print.gr_recipe <- function(x, ...) {
 #' @return A `gr_recipe` when `name` is a single string, otherwise a named list
 #'   of `gr_recipe`s.
 #'
+#' @section The recipes:
+#' \describe{
+#'   \item{`"fast"`}{Sends the whole document in one request (`stuff`). Chunks
+#'     that do not fit are left out, with a warning.}
+#'   \item{`"thorough"`}{Asks about each chunk, then merges the replies
+#'     (`map_reduce`).}
+#'   \item{`"needle"`}{Sends only the chunks closest to the question, 8 at most
+#'     (`retrieve`), and asks for citations. For one fact in a long document.}
+#'   \item{`"precise"`}{Copies passages out of each chunk, then answers from
+#'     them (`skim`), with citations.}
+#'   \item{`"survey"`}{Summarises the chunks, then combines the summaries
+#'     (`hierarchical`). For an overview of a long document. Keeps no
+#'     evidence.}
+#'   \item{`"narrative"`}{Reads the chunks in order and revises one draft
+#'     (`refine`). Keeps no evidence.}
+#'   \item{`"scanned"`}{Cuts by page and cleans for scans. The model scores up
+#'     to 25 chunks, and the best 6 are read (`rerank`). OCR of a PDF needs the
+#'     'tesseract' and 'magick' packages.}
+#'   \item{`"research"`}{Searches and reads in up to 4 rounds (`iterative`),
+#'     with citations. Its cleaning removes captions, and the reference list
+#'     with all that follows it. [gr_screen()] and [gr_extract()] use this
+#'     recipe's cleaning and chunks by default, with a reader of their own.}
+#'   \item{`"consensus"`}{Three readers answer (`retrieve`, `map_reduce`,
+#'     `refine`) and one more request settles the answer (`ensemble`). It costs
+#'     more than any one of them.}
+#'   \item{`"legacy"`}{The cleaning and chunks of an earlier release, for
+#'     comparison only. It removes every digit, so do not ask it for figures or
+#'     dates.}
+#' }
+#'
 #' @section `"auto"`:
 #' [answer_document()] defaults to `recipe = "auto"`, which chooses between two
 #' of these once the document is ingested: `"fast"`
@@ -85,7 +116,8 @@ print.gr_recipe <- function(x, ...) {
 #' [answer_document()] gives the whole rule. Functions that read several
 #' documents or compare recipes take one fixed recipe, and refuse `"auto"`.
 #' @seealso [gr_recipe()] to build your own, [answer_document()], [gr_compare()],
-#'   [gr_segmenters()] and [gr_readers()] for the pieces they are made of
+#'   [gr_segmenters()] and [gr_readers()] for the pieces they are made of,
+#'   `vignette("readers")`, section "Recipes"
 #' @export
 #' @examples
 #' # Each built-in recipe, in one table.

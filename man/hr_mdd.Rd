@@ -85,7 +85,8 @@ is delta + true_diff.}
 }
 \value{
 \code{hr_mdd()} returns an object of class \code{hr_mdd}, a list with
-\code{mdd} and the design it rests on: \code{n_items}, \code{n_clusters}, \code{m}, \code{m_adj}
+\code{mdd} (a proportion: 0.08 is 8 points, the unit \code{print()} uses) and the
+design it rests on: \code{n_items}, \code{n_clusters}, \code{m}, \code{m_adj}
 (the size after the cv correction), \code{icc}, \code{cv}, \code{de}, \code{n_eff},
 \code{p_disc}, \code{power}, \code{alpha}, \code{alpha_adj}, \code{n_contrasts}, \code{holm}, \code{df}
 (C - 1), the t quantiles \code{t_alpha} and \code{t_power} the MDD uses, and the
@@ -197,7 +198,8 @@ Medicine}, 17(8), 891-908.
 \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
 }
 \seealso{
-\code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}}
+\code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}},
+\code{vignette("evaluate")}, section "Planning the size"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -84,7 +84,8 @@
 #'   file of the same name deeper in the workspace is in the diff. A
 #'   container sandbox also has `resources`: its limits and its machine's
 #'   CPUs and memory, which [ag_run()] keeps in `run.json`.
-#' @seealso [ag_run()]
+#' @seealso [ag_run()],
+#'   `vignette("agent-safety")`, section "Sandboxes"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
@@ -1454,16 +1455,27 @@ ag_image_default <- function() "harnessr-agent:r-4"
 #'
 #' `ag_sandbox_image()` builds the image the `"container"` sandbox runs
 #' commands in, from the Dockerfile shipped in
-#' `system.file("agent-sandbox", package = "harnessr")`: R with testthat,
-#' and digest, httr and jsonlite for tasks mined from packages that import
-#' them. Building it downloads the base image (about 1 GB) the first time,
-#' so run it once, yourself, when you are ready to; run it again after the
-#' Dockerfile changes.
+#' `system.file("agent-sandbox", package = "harnessr")`. Building it
+#' downloads the base image (about 1 GB) the first time, so run it once,
+#' yourself, when you are ready to; run it again after the Dockerfile
+#' changes.
 #'
-#' @param name The image's name.
+#' The image holds testthat, withr, digest, httr and jsonlite, with what those
+#' need. The container has no network, so any other package your code imports
+#' must be in the image. Build your own on top of this one, from a Dockerfile
+#' such as
+#' \preformatted{FROM harnessr-agent:r-4
+#' RUN install2.r --error dplyr}
+#' and name it in the run's configuration,
+#' `hr_config("automated", safety.sandbox_image = "my-image:1")`, or give
+#' `image = "my-image:1"` to [ag_run()].
+#'
+#' @param name The image's name. A run looks for the default,
+#'   `"harnessr-agent:r-4"`; tell it any other name as above.
 #' @param docker The docker program.
 #' @return `name`, invisibly.
-#' @seealso [ag_sandbox()]
+#' @seealso [ag_sandbox()],
+#'   `vignette("agent-safety")`, section "The container"
 #' @family agent
 #' @export
 #' @examples

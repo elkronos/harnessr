@@ -25,7 +25,10 @@ above what you expect, so the measure is not cut short.}
 
 \item{repeats}{How many times to run each task's tests.}
 
-\item{sandbox}{The sandbox kind.}
+\item{sandbox}{The sandbox kind. \code{"container"}, the default, needs Docker
+running and the image of \code{\link[=ag_sandbox_image]{ag_sandbox_image()}}; without them the call stops
+with an error of class \code{ag_no_container}. \code{"copy"} runs the tests on this
+machine and gives times only.}
 
 \item{timeout}{Seconds each test run may take. It is set well above the
 limit of a run (\code{tools.timeout_s}, 300 seconds by default) on purpose,
@@ -73,7 +76,8 @@ ag_sandbox_size(task, sandbox = "copy")$runs
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "The container"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -99,6 +103,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_seatbelt_profile}()},

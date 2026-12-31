@@ -144,5 +144,6 @@ gr_compare("report.pdf", "What was revenue?",
 }
 }
 \seealso{
-\code{\link[=hr_backend_client]{hr_backend_client()}}, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_register_model]{hr_register_model()}}
+\code{\link[=hr_backend_client]{hr_backend_client()}}, \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_register_model]{hr_register_model()}},
+\code{vignette("core")}, section "Any provider ellmer supports: \code{hr_ellmer_client()}"
 }

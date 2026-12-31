@@ -226,7 +226,8 @@ subtopic passages. \emph{Computational Linguistics}, 23(1), 33-64.
 }
 \seealso{
 \code{\link[=gr_segmenters]{gr_segmenters()}} for the available methods and their costs,
-\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}
+\code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}},
+\code{vignette("segment")}, section "What segmentation produces"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

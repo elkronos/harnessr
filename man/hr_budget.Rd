@@ -59,7 +59,8 @@ tryCatch(hr_budget("gpt-4", overhead = 9000),
          gr_budget_error = function(e) conditionMessage(e))
 }
 \seealso{
-\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}}
+\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}},
+\code{vignette("context")}, section "How much room a prompt has: \code{hr_budget()}"
 
 Other cost and token functions: 
 \code{\link{hr_context_fit}()},

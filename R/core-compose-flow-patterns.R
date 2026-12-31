@@ -37,9 +37,12 @@
 #'   see [hr_node()].
 #' @param routes,parts,voters Named lists of steps.
 #' @param name,... The flow's name, and more arguments of [hr_flow()], such as
-#'   `max_usd`, `save_dir` and `workers`.
+#'   `max_usd`, `save_dir` and `workers`. `hr_flow_revise()` has a loop, so it
+#'   needs `max_usd`, the most one run may spend in US dollars. The others need
+#'   it when a step is an agent or `workers` is above 1.
 #' @return An [hr_arm()], as [hr_flow()] returns.
-#' @seealso [hr_flow()], [ag_step()], `vignette("compose")`
+#' @seealso [hr_flow()], [ag_step()],
+#'   `vignette("workflows")`, section "Start from a ready-made shape"
 #' @family harness
 #' @name hr_flow_patterns
 #' @examples
@@ -150,6 +153,7 @@ flow_count <- function(input) {
 #' @noRd
 flow_text <- function(x) {
   if (is.list(x)) x <- x[["text"]]
+  x <- plain_int64(x)
   if (!is.atomic(x) || length(x) != 1L || is.na(x)) {
     gr_abort("A choice or a vote must be one value, or a list with one `text`.", class = "hr_bad_flow")
   }

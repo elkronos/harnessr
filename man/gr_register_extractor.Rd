@@ -10,7 +10,9 @@ gr_register_extractor(name, extensions, fn, description = "")
 \item{name}{Short name for the extractor.}
 
 \item{extensions}{Character vector of file extensions it claims, in either
-case, with or without the leading dot.}
+case, with or without the leading dot. When several extractors claim one
+extension, a built-in one included, harnessr uses the one you registered
+last.}
 
 \item{fn}{Function of \verb{(path, opts)} returning a data frame with columns
 \code{text}, and optionally \code{page}, \code{section}, \code{kind}. \code{fn} can list the pages
@@ -24,10 +26,12 @@ that needed OCR and did not get it.}
 Invisibly, \code{name}.
 }
 \description{
-Register a document extractor
+Adds a reader for a file format of your own. The registration lasts until
+the R session ends.
 }
 \examples{
-# A minimal extractor for tab-separated files: one block per row.
+# One block per row for tab-separated files. This replaces the built-in
+# reading of .tsv files for the rest of the session.
 gr_register_extractor("tsv", "tsv", description = "TSV, one block per row",
   fn = function(path, opts) {
     d <- utils::read.delim(path, stringsAsFactors = FALSE)
@@ -36,7 +40,8 @@ gr_register_extractor("tsv", "tsv", description = "TSV, one block per row",
 subset(gr_extractors(), name == "tsv")
 }
 \seealso{
-\code{\link[=gr_extractors]{gr_extractors()}}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}}
+\code{\link[=gr_extractors]{gr_extractors()}}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}},
+\code{vignette("extending")}, section "Getting text in: extractors and cleaners"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

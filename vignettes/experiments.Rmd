@@ -1,5 +1,7 @@
 ---
 title: "Experiments, calibration and proposals"
+description: >
+  Compare settings over tasks and seeds, resume a study, and take a result to a signed change.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Experiments, calibration and proposals}
@@ -21,10 +23,17 @@ One run says little about a setting: a model can pass a task on one try
 and fail it on the next. To learn whether a change helps, you run arms on
 the same tasks and seeds, compare each with a reference and with a rerun
 of the reference, and read the difference against how far results move
-with no change at all. harnessr gives you the experiment driver, the
-report, the task sets the coding agent is measured on, and a path from a
-finding to a change that a person signs: propose it, test it on held-out
-tasks, sign it off.
+with no change at all. When a finding suggests a change, you propose it, test
+it on held-out tasks and sign it off.
+
+You can test anything this way: a prompt, a chain, a workflow or a coding agent. Use
+`hr_benchmark()` (`vignette("evaluate")`) when each item has an answer to compare
+with. Use an experiment when a run works in a folder, when a study has to go on after
+a stop, or when a gate is to decide on its result.
+
+If you do not use the coding agent, skip the part from
+[Coding-agent runs as experiment runs](#agent-runner) to the end of
+[Calibration](#calibrate), and [Draft patches](#draft-patches).
 
 Every example here runs offline, with runner functions, scripted clients
 and folders under `tempdir()`. Code that needs a real model is shown and
@@ -56,56 +65,112 @@ own `max_usd`, and the preview reads the result as `pilot =`.
 
 `hr_experiment()` runs every arm on every task once per seed, through a
 `runner` function you give it, and writes each finished run as one line of
-`results.jsonl` in its folder. It knows nothing of agents: a runner takes
+`results.jsonl` in its folder. It knows nothing of prompts or agents: a runner takes
 `(arm, task, seed, run_dir)` and returns a list with at least `correct`.
 
-Here the arms are plain lists and the runner draws a result at random, so
-the reference and its rerun differ by noise alone and `cheaper` passes as
-often at half the cost:
+### A runner for any arm {#any-arm}
+
+This runner takes everything that has a function `run(item, ctx)`: an `hr_arm()`, an
+`hr_chain()` or an `hr_flow()`. It gives the run a trace of its own, scores the
+output against the task's label and reads the cost from the trace:
 
 ```{r}
-set.seed(1)
-tasks <- stats::setNames(lapply(1:12, function(i) list(p = stats::runif(1, 0.3, 0.9))),
-                         paste0("t", 1:12))
-runner <- function(arm, task, seed, run_dir) {
-  ok <- stats::runif(1) < task$p
-  # A check of the runner's own, which misses the wrong answers of even seeds.
-  list(correct = ok, spent_usd = arm$usd, status = if (ok) "passed" else "failed",
-       looked_ok = ok || seed %% 2 == 0)
+any_arm_runner <- function(client) {
+  force(client)
+  function(arm, task, seed, run_dir) {
+    trace <- hr_trace()
+    ctx <- list(client = client, trace = trace, params = arm$params, draw_index = seed,
+                call = function(messages, ...) {
+                  hr_call(client, messages, ..., trace = trace, draw_index = seed)
+                })
+    out <- arm$run(task$text, ctx)
+    list(status = "ok", correct = identical(out, task$label),
+         spent_usd = sum(hr_trace_cost(trace)$usd),
+         # A column of our own: does the answer have a form we can use?
+         looked_ok = out %in% c("fault", "routine"))
+  }
 }
-arms <- list(reference = list(usd = 0.02), reference_rerun = list(usd = 0.02),
-             cheaper = list(usd = 0.01))
+```
+
+Change it to fit your work:
+
+- A chain or a workflow needs only `client` and `trace` in `ctx`. An `hr_arm()` that
+  calls `ctx$call()` or reads `ctx$params` needs the other three. `?hr_arm` lists the
+  rest of what `hr_benchmark()` puts in `ctx`; add what your arm uses.
+- `draw_index = seed` makes each seed a request of its own, so a response cache does
+  not answer the second seed with the reply to the first.
+- Replace `identical()` with your own check, such as a test that runs on the files in
+  `run_dir`.
+- Every further value in the list becomes a column of the results.
+
+The arms here are two prompts that sort the notes of a workshop, and the reference
+once more as its own rerun:
+
+```{r}
+hr_register_model("mock-sorter", context_window = 128000, max_output = 4096,
+                  input_usd = 2, output_usd = 8)   # made-up prices
+notes <- c("Belt on line 2 slipped twice and stopped the oven.",
+           "Changed the oil in the mixer, as planned.",
+           "The freezer door does not close.",
+           "Cleaned the filters on line 1.",
+           "Smoke from the motor of the slicer.",
+           "Checked the scales against the test weight.",
+           "The label printer skips every third label.",
+           "Sharpened the blades of the slicer.",
+           "Water under the dishwasher again.",
+           "Replaced the lamp in the cold store, as planned.",
+           "The alarm of the oven will not switch off.",
+           "Tightened the belt on line 2.")
+tasks <- stats::setNames(
+  Map(function(text, label) list(text = text, label = label),
+      notes, rep(c("fault", "routine"), 6)),
+  paste0("t", 1:12))
+
+sort_with <- function(name, prompt) {
+  hr_arm(name, function(item, ctx) {
+    ctx$call(paste0(ctx$params$prompt, "\n\nNote: ", item), model = "mock-sorter")$text
+  }, params = list(prompt = prompt))
+}
+long <- sort_with("long", paste(
+  "You sort the notes that people write in a workshop.",
+  "A note is a fault when something does not work, does damage or stops the work.",
+  "A note is routine when it reports work that was planned and is done.",
+  "If a note fits both, call it a fault.",
+  "Answer with one word and nothing else: fault or routine."))
+short <- sort_with("short", "Is this note a fault or routine? Answer with one word.")
+arms <- list(reference = long, reference_rerun = long, cheaper = short)
+```
+
+The names in `arms` and `tasks` may hold only letters, digits, `.`, `_` and `-`. The
+arms of an `hr_sweep()` have names such as `sort:prompt=short`, which are refused,
+so give the sweep `name =` with one name per row.
+
+The stand-in sorts most notes right, some wrong, and now and then answers with
+something else. It does not read the prompt, so the two prompts differ in cost and by
+chance, and nothing here says which prompt suits a real model:
+
+```{r}
+sorter <- hr_mock_client(function(messages, params) {
+  text <- messages[[length(messages)]]$content
+  planned <- grepl("(Changed|Cleaned|Checked|Sharpened|Replaced|Tightened)", text)
+  right <- if (planned) "routine" else "fault"
+  hard <- grepl("belt|blades|alarm|water", text, ignore.case = TRUE)
+  if (stats::runif(1) < if (hard) 0.5 else 0.8) return(right)
+  sample(c(setdiff(c("fault", "routine"), right), "not sure"), 1)
+})
+set.seed(1)
 dir <- tempfile("exp-")
-ex <- hr_experiment(arms, tasks, runner, dir, seeds = 1:5, reruns = "reference_rerun")
+ex <- hr_experiment(arms, tasks, any_arm_runner(sorter), dir, seeds = 1:5,
+                    reruns = "reference_rerun")
 ex
 ```
 
-The rules the driver keeps:
+### The rules the driver keeps {#driver-rules}
 
 - **Order.** Runs go seed by seed, task by task, every arm in turn, so at any
   moment the arms have done the same work, give or take one run. `arm_order =
   "rotate"` starts each task and seed with the next arm, so a slow spell at
   the provider does not always meet the same arm first.
-- **Resuming.** Call it again with the same folder and it skips the runs
-  already written. The first call writes `experiment.json` with a hash of each
-  arm and of each task (`task_hashes`). An arm whose configuration changed
-  under the same name is refused (`hr_experiment_changed`), and so is a task
-  whose content changed under the same id, since arms run before and after the
-  change would be paired as if they had done the same work; `tasks_changed =
-  "warning"` or `"ignore"` relaxes the task check. The file also records the
-  runner's details, such as its model and host, the harnessr version and the
-  session options that are not at their defaults. If one of these differs when
-  you resume, the call stops with the same class. `changed = "warning"` or
-  `"allow"` goes on, and the report then notes the change. A runner of your
-  own is checked only if it has a `details` attribute. New arms, tasks and
-  seeds are allowed.
-- **What makes an arm or a task the same.** A plain list is hashed by its
-  content and an `hr_config()` by its configuration. An `hr_arm()` is hashed
-  by its code and the values that code reads, in the environments around it
-  and through helper functions of yours, so an arm that reads a global prompt
-  has a new hash when the prompt changes. A task with a `hash` field of its
-  own is recorded under that: `ag_task()` sets one that leaves out where the
-  repository sits, so an experiment resumes after the repository moved.
 - **Reruns.** Two arms with the same content run the same configuration, so
   `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`) unless
   `reruns` names it, as here.
@@ -123,8 +188,34 @@ The rules the driver keeps:
   The functions and values of your workspace that the runner names go with it.
   `worker_setup` runs once in each to set up what a new session lacks, such as
   a model registered with `hr_register_model()`. A session with
-  `hr_options(offline_only = TRUE)` keeps its workers offline too, and
+  `offline_only = TRUE` in `hr_options()` keeps its workers offline too, and
   spending limits stricter than the defaults reach them.
+
+### Resuming an experiment {#resuming}
+
+After a stop or a crash, call `hr_experiment()` again with the same folder. It skips the runs
+already written and makes the others. You can also add arms, tasks and seeds this way. A run
+that ended in an error counts as finished and is not made again.
+
+harnessr refuses to go on when something changed under the same name, because runs from before
+and after the change would be compared as if they had done the same work. The error has the class
+`hr_experiment_changed`:
+
+| What changed | How to go on |
+|---|---|
+| an arm | give the new version a name of its own, or use a new folder |
+| a task | the same, or set `tasks_changed = "warning"` or `"ignore"` |
+| the harnessr version, a session option, or what the runner says about itself, such as its model and host | use a new folder, or set `changed = "warning"` or `"allow"`; the report then notes the change |
+
+An arm from `hr_config()` has changed when a setting has. An arm from `hr_arm()` has changed
+when its code has, or a value that code reads. So an arm that reads a global prompt changes when
+you edit the prompt. An `ag_task()` stays the same when you move its repository. A runner of your
+own is checked only if it has a `details` attribute.
+
+`experiment.json` in the folder holds the hashes that harnessr compares. `?hr_experiment` has the
+rules in full.
+
+### The results as a table
 
 `hr_experiment_read()` reads the folder back, and `hr_experiment_bench()`
 gives the table `hr_report()` reads, on the task and seed pairs every arm
@@ -146,9 +237,9 @@ comparison "detected: better", "detected: worse", "equivalent within margin",
 "not detected" or "descriptive only" (fewer than `min_runs` seeds). The rerun
 arm measures noise: the report gives the share of task and seed pairs whose
 outcome flipped between the reference and its rerun, and reads a difference no
-larger than that as noise. If you leave `rerun` out, an arm with the same hash
-as the reference is read as the rerun, and a warning names it. An experiment
-with no such arm warns too (both `hr_no_rerun`).
+larger than the rerun's own difference from the reference as noise. If you leave
+`rerun` out, an arm with the same hash as the reference is read as the rerun,
+and a warning names it. An experiment with no such arm warns too (both `hr_no_rerun`).
 
 With two or more arms besides the rerun, the "detected" and "equivalent"
 labels are read from a family interval that allows for every one of those arms
@@ -192,7 +283,7 @@ under the arm and under the reference (`$acted`). A setting that acted in no
 run of either is "never acted", and an arm with nothing else to show is
 marked so beside its result: that comparison says nothing about the
 setting. Some settings, such as a model's effort, leave no event of their
-own, and are listed as "cannot tell". The arms above are plain lists, so the
+own, and are listed as "cannot tell". The arms above are not configurations, so the
 report has no such table. `acted = FALSE` skips reading the traces.
 
 ### At equal spend {#equal-spend}
@@ -208,7 +299,8 @@ A run should be accepted on what it could see itself. The coding agent's
 results say which runs failed only the hidden tests, so there the hidden
 tests score a run and choose nothing. For a runner of your own, or one that
 reads documents, `correct` is the comparison with the right answer, which no
-run sees. Name a column that holds the run's own check:
+run sees. Name a column that holds the run's own check. Here that is `looked_ok`: a
+reply that is not one of the two words is thrown away and the next run is taken:
 
 ```{r}
 hr_experiment_report(ex, "reference", rerun = "reference_rerun", B = 200,
@@ -223,19 +315,19 @@ see its own result.
 
 `outcome = "steps"` compares another logged column, `by = "family"` breaks the
 result down by a field of the tasks, and `capped` says what to do with runs a
-cap stopped. `hr_experiment(contrasts = )` registers the comparisons a study
+cap stopped. `hr_experiment()` with `contrasts` registers the comparisons a study
 is run for, and the report marks those that were not. A registered comparison
 is read at its registered margin unless you give another `margin`; the report
 then says that the row is not the registered test.
 
 ## Coding-agent runs as experiment runs {#agent-runner}
 
-`ag_experiment_runner()` makes a runner from `ag_run()`: each arm is an
-`hr_config()`, each task an `ag_task()`, and a run counts as solved when it
-ends `"passed"`. `ag_reference_config()` is the reference arm: the
-`"automated"` profile pinned by its hash. When the defaults change, the
-hash no longer matches the pin and it warns (`ag_reference_changed`), since
-results measured against the old reference no longer compare with new ones.
+`ag_experiment_runner()` makes a runner from `ag_run()`. It does not take a workflow; for one,
+change "A runner for any arm" above. Each arm is an `hr_config()`, each task an `ag_task()`, and a
+run counts as solved when it ends `"passed"`. `ag_reference_config()` is the reference arm: the
+`"automated"` profile pinned by its hash. When the defaults change, the hash no longer matches the
+pin and it warns (`ag_reference_changed`), since results measured against the old reference no
+longer compare with new ones.
 
 ```{r}
 ref <- ag_reference_config()
@@ -309,7 +401,7 @@ hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container",
                                memory = "8g")
-ex <- hr_experiment(agent_arms, tasks, runner, "runs/repair", seeds = 1:5,
+ex <- hr_experiment(agent_arms, agent_tasks, runner, "runs/repair", seeds = 1:5,
                     max_usd = 20, run_usd = 3, reruns = "reference_rerun")
 hr_experiment_report(ex, "reference", rerun = "reference_rerun")
 ```
@@ -331,7 +423,7 @@ The same runner takes it beside an ordinary arm:
 
 ```{r eval = FALSE}
 ex <- hr_experiment(list(reference = ref, reference_rerun = ref, edited = ag_edits_arm(ref)),
-                    tasks, runner, "runs/edits", seeds = 1:5, max_usd = 20, run_usd = 3,
+                    agent_tasks, runner, "runs/edits", seeds = 1:5, max_usd = 20, run_usd = 3,
                     reruns = "reference_rerun")
 ```
 
@@ -346,82 +438,17 @@ and why it was kept or dropped.
 ## A swarm as an arm {#swarm-arm}
 
 `ag_swarm_arm()` makes an arm in which several agents share a task, to measure
-whether that beats one agent. You divide the task into parts. Each part goes
-to a separate agent that starts from the same commit, and the agents do not
-talk to each other. Their patches are merged, and the task's own tests judge
-the result. Whether this helps has not been measured here.
-
-Give the parts by task id. A part is a prompt, or a prompt with a test of its
-own:
-
-```{r}
-parts <- list(`fix-and-document` = list(
-  fix = list(prompt = "Fix f() for negative input.", test = c("Rscript", "check-f.R"),
-             test_parse = "exit"),
-  document = "Document the return value of g()."))
-swarm <- ag_swarm_arm(ref, parts)
-swarm
-```
-
-Every task of the experiment needs its parts in the list, or the experiment
-stops before its first run. `parts` can also be a function that takes the task
-and returns its parts. The rest is as for any arm:
-
-```{r eval = FALSE}
-ex <- hr_experiment(list(one = ref, one_rerun = ref, swarm = ag_swarm_arm(ref, parts)),
-                    tasks, runner, "runs/swarm", seeds = 1:5, max_usd = 60, run_usd = 3,
-                    reruns = "one_rerun")
-hr_experiment_report(ex, "one", rerun = "one_rerun")
-```
-
-Three rules keep the comparison fair:
-
-- The caps of the configuration hold for the whole swarm. Each part gets an
-  equal share of what is left, and what it does not use passes on.
-- A part never sees the hidden tests, and a part without a test of its own is
-  not given the task's: that can fail until the other parts are done.
-- The task's tests alone decide the score. A part that failed, or whose patch
-  conflicts with an earlier one, is left out and recorded.
-
-These columns of `as.data.frame(ex)` say what happened. `swarm.json` in the
-run folder has the outcome of each part.
-
-| Column | Meaning |
-|---|---|
-| `swarm_parts`, `swarm_started`, `swarm_finished` | How many parts there were, made a model call, and ended `"passed"` or `"submitted"` |
-| `swarm_merged`, `swarm_left_out` | How many patches went in, and the parts whose patch conflicted |
-| `swarm_longest_s` | The seconds the longest part took |
-| `swarm_note` | Why a part could not start, such as a cap whose share was too small, or why a plan was refused |
-| `swarm_plan`, `swarm_plan_usd` | With a planner: `"divided"`, `"one"` or `"refused"`, and what its request cost |
-
-Read `swarm_started` before the scores. A low cap divided among several parts
-can be too small for any of them to begin, which says nothing about swarms.
-The parts run one after another, so compare `swarm_longest_s`, not `seconds`,
-with one agent's time: with a worker for each part, that is the least the
-parts could take.
+whether that beats one agent. You give the parts of each task, and the same runner
+takes the arm beside an ordinary one. The task's own tests judge the merged
+patches, and the caps of the configuration hold for all the agents together. "Is it
+better than one agent?" in `vignette("swarms")` has the code, the rules that keep
+the comparison fair and the columns to read before the scores.
 
 ### Let a model divide the task {#swarm-planner}
 
-A model can decide instead of you. Give an `ag_swarm_planner()` as the parts,
-with the most agents a task may have:
-
-```{r}
-planned <- ag_swarm_arm(ref, ag_swarm_planner(max_agents = 4))
-planned
-```
-
-For each task the planner makes one request. It reads the task and the names
-of the files, then chooses one agent or several, and says what each does. Each
-agent is told its own part, what the others do and the whole task.
-
-You keep the limits. The planner's request and all the agents share the caps
-of the configuration. A plan with more agents than you allow, or one that
-cannot be read, is refused, and one agent does the whole task. The planner
-cannot give an agent a test, a tool, a setting or a budget.
-
-`ag_swarm()` takes the same planner for work of your own: see "Several tasks at
-once" in `vignette("agent")`. To see whether the model divides tasks well, compare three arms: one agent,
-your own parts, and the planner's.
+Give an `ag_swarm_planner()` in place of the parts, and a model divides each task or
+leaves it to one agent. "Let a model divide it" in `vignette("swarms")` says what
+the planner reads and which limits stay yours.
 
 ## Task sets {#task-sets}
 
@@ -499,7 +526,7 @@ ag_task_set_write(r$set, "dev/agent-tasks")
 A fix that changed an existing test file leaves an old version that checks
 the behaviour the task asks to change. A run takes that file out before the
 model starts, so the visible tests are the rest of the suite;
-`ag_task(replaced = "keep")` leaves it in.
+`ag_task()` with `replaced = "keep"` leaves it in.
 
 ## Calibration {#calibrate}
 
@@ -515,22 +542,25 @@ model, under one budget:
    again as its rerun, through `hr_experiment()`, so an interrupted
    calibration resumes; `tasks_changed` is passed on to it.
 3. **Proposals.** One per setting, resting only on arms that change that
-   setting away from the base value. A setting is proposed as
-   "detected: better" when an arm that changes it alone was
-   "detected: better" and its estimate is larger than the size of the
-   rerun's difference from the reference. The label allows for every arm
-   of the grid (`adjust`, passed to `hr_experiment_report()`), so a larger
-   grid does not propose more often by chance. An arm detected better
-   whose estimate is no larger than the rerun's difference is noise by the
-   report's own reading: the base value is kept, with the label "detected:
-   better, but no larger than the rerun's difference: keep". When only an
-   arm that changes several settings at
-   once was better, each is proposed as "detected: better together with
-   ... (not separable)", with `separable = FALSE`, unless the same arm
-   without that setting's change was better too. Otherwise the base value
-   is kept, and the label says why, including "not varied from the base"
-   and "not compared (no runs)". The proposals go to `proposals.json` in
-   its folder. Nothing is applied: no default and no configuration changes.
+   setting away from the base value. They go to `proposals.json` in the
+   calibration's folder. Nothing is applied: no default and no configuration changes.
+
+An arm counts as better when the report labels it "detected: better" and its
+gain is larger than the difference between the two identical arms, the
+reference and its rerun. When the gain is no larger than that, the base value
+stays. The label of a proposal says what was found:
+
+| Label | When | The setting |
+|---|---|---|
+| "detected: better" | an arm that changes this setting alone was better | changes |
+| "detected: better together with ... (not separable)" | only an arm that changes several settings at once was better | changes, with `separable = FALSE` |
+| "better only in arms that are also better without this change: keep" | no arm changes this setting alone, and each better arm that changes it is better without this change too | stays |
+| "detected: better, but no larger than the rerun's difference: keep" | the report labels an arm better, and its gain is no larger than the rerun's difference | stays |
+| any other, such as "not varied from the base: keep" or "not compared (no runs): keep" | none of the above | stays |
+
+The report's labels allow for every arm of the grid (`adjust`, passed to
+`hr_experiment_report()`), so a larger grid does not propose more often by
+chance.
 
 The numbers of a proposal are those of one arm, and `lower` and `upper`
 are the family interval. `selected_from` counts the compared arms that
@@ -628,6 +658,10 @@ margin), the change, a hypothesis, the tasks the change was found on, and
 the most its test may spend. The proposal is hashed and time-stamped.
 `hr_contrast()` asks by default that the new arm also cost less per run
 (`cost_test = TRUE`).
+
+The arms and results in the rest of this section are placeholders that show the form.
+`"cheaper"` is now an arm with one setting of the agent changed, and the runs of the
+gate are drawn at random:
 
 ```{r}
 p <- hr_propose("cheaper", hr_contrast("cheaper", "reference", margin = 0.15),
@@ -783,7 +817,35 @@ rule
 tryCatch(hr_signoff(g, rule = rule), error = function(e) class(e)[1])
 ```
 
-`hr_register_profile("name", signoff)` turns such a signature into a profile
+Here is one signature by a rule, from the start. The rule comes first, then the
+proposal that names it, and only then the runs:
+
+```{r}
+rule_15 <- hr_signoff_rule("no-worse-by-15", by = "A. Reviewer", max_margin = 0.15)
+p_rule <- hr_propose("summary", hr_contrast("summary", "reference", margin = 0.15),
+                     change = list(context.strategy = "clear_then_summary"),
+                     hypothesis = "Summaries cost less a run and pass within 15 points.",
+                     search_tasks = names(tasks), max_usd = 5, signoff_rule = rule_15)
+
+rule_arms <- list(reference = hr_config("automated"),
+                  summary = hr_config("automated", context.strategy = "clear_then_summary"))
+new_tasks <- stats::setNames(lapply(1:40, function(i) list(n = i)), paste0("new", 1:40))
+# A placeholder for ag_experiment_runner(): every run passes, the new arm for less.
+pretend <- function(arm, task, seed, run_dir) {
+  summary <- identical(arm$values$context.strategy, "clear_then_summary")
+  list(status = "passed", correct = TRUE, spent_usd = if (summary) 0.01 else 0.02)
+}
+ex_rule <- hr_experiment(rule_arms, new_tasks, pretend, tempfile("rule-"), seeds = 1)
+g_rule <- hr_gate(p_rule, ex_rule, arms = rule_arms)
+g_rule
+hr_signoff(g_rule, rule = rule_15)
+```
+
+A rule can sign only a change to a setting of `hr_config()` that a profile may hold.
+A prompt or a chain of your own is not such a setting, and
+`hr_propose(signoff_rule = )` refuses it. A person signs those.
+
+`hr_register_profile()` turns such a signature into a profile
 for the session, marked as a rule's. A rule never covers caps, safety,
 acceptance, code, tests or graders. A change
 to a package default always needs a person, and its NEWS entry, which names the proposal,
@@ -833,16 +895,30 @@ m$proposals$hypothesis[1]
 
 ### Designing a study
 
-`hr_design_study()` asks a model for one hypothesis and two arms, chosen
-only from the settings and values you list. The code then sizes the study
-by the gate's own rule, from the margin and your measured `p_disc` (such
-as the rerun's flip rate): it starts at the larger of the closed form of
-`hr_n_needed()` and the tasks the gate needs when no task differs, and
-adds tasks until the gate's accuracy test passes equal arms with
-probability `power` (0.8). `size_by = "formula"` keeps the closed form alone. It prices the
-study at `run_usd` a run, and checks it against the held-out tasks you
-have and the budget you fixed. The model chooses what to test, never the
-size or the budget. It runs nothing.
+`hr_design_study()` asks a model for one hypothesis and two arms. The code
+then works out how many tasks the study needs and what it costs. It runs
+no part of the study.
+
+The model chooses what to test, only from the settings and values you list,
+and the margin. It never chooses the size or the budget. Your `margin`
+argument is used only when the model's is not between 0 and 1. A wide margin
+gives a small study with a weak claim, so read the margin before you run a
+design.
+
+The code sizes the study by the gate's own rule, from the margin and your
+measured `p_disc` (such as the rerun's flip rate):
+
+1. It starts at the larger of two numbers: the closed form of
+   `hr_n_needed()`, and the tasks the gate needs when no task differs.
+2. It adds tasks until the gate's accuracy test passes equal arms with
+   probability `power` (0.8).
+
+`size_by = "formula"` keeps the closed form alone.
+
+The code then prices the study at `run_usd` a run, and checks it against the
+held-out tasks you have and the budget you fixed. With a `signoff_rule`, a
+design whose margin is wider than the rule's `max_margin` is not marked
+runnable.
 
 By default the registered comparison also needs the new arm to cost less
 than the reference, which `power` does not cover. Give `cost_test = FALSE`
@@ -872,3 +948,11 @@ set.
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+## Next
+
+- `vignette("judges")`: when no rule can say whether an output is right, a model grades it and
+  you check the grades against people.
+- `vignette("observe")`: why a run failed, and which modules did anything in it.
+- `vignette("extending")`: a part of your own to test here.
+- `vignette("automate")`: which steps between a result and a change a rule may take over from you.

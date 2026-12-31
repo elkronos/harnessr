@@ -19,9 +19,17 @@ description (a string field) or a \code{\link[=gr_field]{gr_field()}}.
 }
 \section{Naming the fields}{
 
-The names become column names, so keep them short and syntactic. The
-\emph{descriptions} carry the instruction: an ambiguous
-description produces disagreements that look like model errors.
+The names become column names, so keep them short. The \emph{descriptions} carry
+the instruction: an ambiguous description produces disagreements that look
+like model errors.
+
+Give every field its own name. It must start with a letter, hold only
+letters, digits, \code{.} and \verb{_}, and not end in \verb{__quote}. The extraction table
+uses these names itself, so you cannot: \code{document}, \code{document_id}, \code{status},
+\code{duplicate_of}, \code{error}, \code{n_filled}, \code{n_unverified}, \code{conflicts},
+\code{model_picks}, \code{unknown_fields}, \code{field}, \code{chunk_id}, \code{page}, \code{section},
+\code{quote}, \code{verified} and \code{match}. A name that breaks a rule is an error of
+class \code{gr_bad_field}.
 }
 
 \examples{
@@ -37,5 +45,6 @@ fields
 names(fields)
 }
 \seealso{
-\code{\link[=gr_field]{gr_field()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_protocol]{gr_protocol()}}
+\code{\link[=gr_field]{gr_field()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_protocol]{gr_protocol()}},
+\code{vignette("review")}, section "Extraction: \code{resolve}, \code{agreement_columns}, \code{require_quote} and \code{require_sign}"
 }

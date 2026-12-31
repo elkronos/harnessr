@@ -263,6 +263,8 @@ read_ahead <- function(from, sources, labels, question, rec, client, trace, conc
     }
     gov <- hr_governor(max_calls = times("max_calls"), max_cost_usd = times("max_cost_usd"),
                        max_tokens_total = times("max_tokens_total"))
+    limits <- c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")
+    attr(gov, "set_by") <- stats::setNames(sprintf("hr_options(%s =)", limits), limits)
   }
   group <- hr_trace(meta = trace$meta, governor = gov)
   trace_inherit_draw(group, trace)

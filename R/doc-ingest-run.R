@@ -22,10 +22,22 @@
 
 #' Describe an ingestion configuration
 #'
-#' @param clean A preset name (`"none"`, `"minimal"`, `"standard"`,
-#'   `"academic"`, `"scan"`, `"legacy"`) or a character vector of cleaner
-#'   names from `gr_cleaners()`.
-#' @param ocr `"auto"` (OCR pages with no text layer), `"always"`, or `"never"`.
+#' @param clean A preset name, or a character vector of cleaner names from
+#'   [gr_cleaners()]. `"none"` changes nothing. `"minimal"` runs
+#'   `control_chars` and `collapse_whitespace`. `"standard"` (the default) adds
+#'   `page_numbers`, `hyphenation` and `ligatures`. `"academic"` is
+#'   `"standard"` plus `captions` and `references`: it removes caption lines,
+#'   and the text from the reference list to the end, appendices included (see
+#'   `references_after`). `"scan"` is `"standard"` plus `headers_footers`.
+#'   `"legacy"` runs `page_numbers`, `captions`, `urls`, `emails`,
+#'   `references`, `remove_numbers` and `collapse_whitespace`, so it removes
+#'   every digit. Cleaning runs before the model reads, so an answer cannot use
+#'   what it removed.
+#' @param ocr `"auto"` (OCR pages with no text layer), `"always"`, or
+#'   `"never"`. OCR of PDF pages needs the 'tesseract' and 'magick' packages.
+#'   Without them you get a warning of class `gr_ocr_unavailable`, and a page
+#'   with no text layer comes back empty. `stats$unread_pages` of the document
+#'   lists such pages, and an answer drawn from the document is marked partial.
 #' @param ocr_lang Tesseract language code.
 #' @param ocr_dpi Render density for PDF OCR.
 #' @param ocr_min_chars A page with fewer characters than this is treated as
@@ -145,7 +157,8 @@
 #' `r schema_sources_md(.gr_ingest_schema)`
 #' @export
 #' @seealso [gr_ingest()], [gr_cleaners()] for the individual step names,
-#'   [gr_clean()] to preview a configuration on your own text
+#'   [gr_clean()] to preview a configuration on your own text,
+#'   `vignette("ingest")`, section "What harnessr can read"
 #' @family ingest functions
 #' @examples
 #' # Characters each preset keeps from the example document, before any model call.
@@ -448,10 +461,22 @@ ingest_many_sources <- function(source, known_ext) {
 #'   one table), the table's number in the document and the rows of it the
 #'   block holds, as `"3"` or, for a Markdown table read as one block,
 #'   `"1-12"`; `NA` for any other block.
+#'
+#' @section Packages and common errors:
+#' PDF files need the 'pdftools' package, HTML and Word (`.docx`) files 'xml2',
+#' and images 'tesseract'. When the package is missing, the read stops with an
+#' error of class `gr_missing_dep` that names it. The `available` column of
+#' [gr_extractors()] shows which formats you can read now. A document left with
+#' fewer than `min_chars` characters (20 by default, see [gr_ingest_spec()])
+#' stops with class `gr_empty_document`: an empty file, a scan read without
+#' OCR, or a very short string. A file type no extractor reads, such as `.doc`,
+#' stops with class `gr_unsupported_format`.
+#'
 #' @export
 #' @seealso [gr_ingest_spec()] for the options, [gr_cleaners()] for the step
 #'   names, [gr_extractors()] for the formats, [gr_document] for what comes
-#'   back, [gr_segment()] for the next axis
+#'   back, [gr_segment()] for the next axis,
+#'   `vignette("ingest")`, section "What ingestion produces"
 #' @family ingest functions
 #' @examples
 #' doc <- gr_ingest(gr_example())

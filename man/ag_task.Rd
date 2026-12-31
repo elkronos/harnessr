@@ -27,10 +27,18 @@ ag_task(
 
 \item{test}{How to check the result: \code{NULL} for no check, \code{"testthat"} to
 run \code{testthat::test_dir("tests/testthat")}, or the command itself as a
-character vector, run in the workspace. How the command's result is
-read is \code{test_parse}: by default it must print a testthat summary line.}
+character vector, run in the workspace. The \code{test_dir()} call does not
+load your package: the tests see its functions only when a file in that
+folder, such as a helper file or the test file itself, sources or loads
+them. For an R package give
+\code{c("Rscript", "-e", "testthat::test_local(reporter = 'check')")}, which
+loads it first. Try the command on your repository before a paid run. How
+the command's result is read is \code{test_parse}: by default it must print a
+testthat summary line.}
 
-\item{ref}{The commit to start from.}
+\item{ref}{The commit, branch or tag to start from. The run sees what is
+committed there. It leaves out uncommitted edits and untracked files
+without a warning, so commit first.}
 
 \item{id}{A short name for the task, used in the run's folder name.}
 
@@ -105,7 +113,8 @@ ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent")}, section "A repository and a task"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -131,6 +140,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

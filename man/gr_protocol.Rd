@@ -80,5 +80,6 @@ p
 }
 \seealso{
 \code{\link[=gr_protocols]{gr_protocols()}} for the built-ins, \code{\link[=gr_register_protocol]{gr_register_protocol()}},
-\code{\link[=gr_protocol_save]{gr_protocol_save()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_fields]{gr_fields()}}
+\code{\link[=gr_protocol_save]{gr_protocol_save()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_fields]{gr_fields()}},
+\code{vignette("review")}, section "The protocol"
 }

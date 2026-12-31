@@ -42,5 +42,6 @@ gr_protocols()
 gr_protocols("bibliography")$fields
 }
 \seealso{
-\code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_register_protocol]{gr_register_protocol()}}, \code{\link[=gr_extract]{gr_extract()}}
+\code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_register_protocol]{gr_register_protocol()}}, \code{\link[=gr_extract]{gr_extract()}},
+\code{vignette("review")}, section "The protocol"
 }

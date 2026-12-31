@@ -282,7 +282,7 @@ rule_tests <- file.path("tests/testthat", c(
   "test-boundary.R", "test-unlink-literal.R", "test-map.R", "test-cran-rules.R"))
 
 # Packages whose older versions fail tests that pass on GitHub.
-needed <- c(future = "1.40.0", testthat = "3.3.0")
+needed <- c(future = "1.40.0", testthat = "3.3.0", jsonlite = "2.0.0")
 
 check_versions <- function() {
   old <- names(needed)[!vapply(names(needed), function(p) {
@@ -292,6 +292,27 @@ check_versions <- function() {
     cat(sprintf("%s must be %s or later, as on GitHub.\n", old, needed[old]), sep = "")
   }
   length(old) > 0L
+}
+
+# The same for the other versions of R, before any long run. OpenBLAS, which an R
+# from conda comes with, gives an interval another fifth decimal than GitHub's.
+check_setup <- function(rscripts = Sys.getenv(other_r)) {
+  code <- sprintf(paste0(
+    "p <- c(%s); for (n in names(p)) { v <- tryCatch(format(packageVersion(n)), error = function(e) 'none'); ",
+    "if (v == 'none' || numeric_version(v) < p[[n]]) cat('FAIL', n, 'is', v, 'and must be', p[[n]], 'or later\\n') }; ",
+    "if (grepl('openblas|mkl', extSoftVersion()[['BLAS']], ignore.case = TRUE)) cat('FAIL its BLAS is not the ",
+    "reference one\\n'); cat('read\\n')"),
+    paste0(names(needed), " = '", needed, "'", collapse = ", "))
+  bad <- FALSE
+  for (rscript in rscripts[nzchar(rscripts)]) {
+    said <- tryCatch(suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = TRUE, stderr = FALSE,
+                                              env = c("R_LIBS=", own_libraries))), error = function(e) character(0))
+    wrong <- grep("^FAIL", said, value = TRUE)
+    if (!"read" %in% said) wrong <- c(wrong, "FAIL it could not be asked")
+    if (length(wrong)) cat(paste0(wrong, " (", rscript, ")"), sep = "\n")
+    bad <- bad || length(wrong) > 0L
+  }
+  bad
 }
 
 # Install the commit, not whatever was installed before.
@@ -669,16 +690,24 @@ if (sys.nframe() == 0L) {
   if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
     stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
   }
+  # rmarkdown takes LC_ALL away before it calls pandoc, which then goes by LANG
+  # alone and cannot open a file in a folder with an accent when LANG is unset.
+  if (!nzchar(Sys.getenv("LANG"))) Sys.setenv(LANG = Sys.getenv("LC_ALL", "C.UTF-8"))
   # First, and alone: every later check compares with the base.
   if (check_current(args[1], args[2])) quit(status = 1L)
   # In the folder all worktrees of a clone share. It holds the commits that
   # passed lately, so one worktree's pass does not undo another's.
+  # A fault of the setup looks like a fault of the package, half an hour later.
+  if (check_versions() || check_setup()) {
+    cat("Set up this machine first: see \"Before the long run\" in dev/skills/before-push/SKILL.md.\n")
+    quit(status = 1L)
+  }
   stamp <- file.path(git("rev-parse", "--git-common-dir"), "before-push-passed")
   passed <- if (file.exists(stamp)) readLines(stamp) else character(0)
   install_here()
   bad <- c(known = check_known(args[1], args[2]), races = check_races(),
            cleanups = check_cleanups(),
-           versions = check_versions(), `newest R` = check_newest(), `oldest R` = check_oldest(),
+           `newest R` = check_newest(), `oldest R` = check_oldest(),
            layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")

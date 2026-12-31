@@ -105,6 +105,8 @@ hr_ht_estimate(eligible * kept, pi, strata = kept, estimand = "ratio",
 hr_ht_estimate(eligible, pi, strata = kept, estimand = "total", B = 500)
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_agreement}()},
 \code{\link{hr_alt_test}()},

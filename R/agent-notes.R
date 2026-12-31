@@ -61,7 +61,8 @@
 #'   `run_status`, `commit` and `added`. The others: `notes`, invisibly.
 #'   Accepting a stale note says that it still holds, and it is then compared
 #'   with the files as they are now.
-#' @seealso [ag_notes_propose()], [ag_notes_folder()], `vignette("agent")`
+#' @seealso [ag_notes_propose()], [ag_notes_folder()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))
@@ -451,12 +452,16 @@ print.ag_notes <- function(x, ...) {
 #'   or paths of run folders or folders of runs.
 #' @param client,model The client and model to ask. `NULL` takes the client's
 #'   model.
-#' @param max_usd The most all the requests of this call may cost, in US dollars.
+#' @param max_usd The most all the requests of this call may cost, in US
+#'   dollars. A real model with no registered price is refused (class
+#'   `ag_unsafe`), since this limit could not hold it. harnessr ships no
+#'   prices: register them with [hr_register_model()].
 #' @return A data frame with a row for each note, and for each run that gave none:
 #'   `run`, `id`, `text` and `outcome`: `"waiting"`, `"accepted"`, or why there is
 #'   no note. One that begins with `"removed"` was accepted by the rule and then
 #'   deleted, because `max_notes` were kept already. The attribute `spent_usd` holds the cost.
-#' @seealso [ag_notes()], [ag_notes_folder()]
+#' @seealso [ag_notes()], [ag_notes_folder()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examples
@@ -474,6 +479,9 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
   }
   dirs <- ag_note_run_dirs(runs)
   config <- hr_config("automated", budget.max_usd = max_usd)
+  # What a refusal names: the person made no configuration.
+  config$set_by <- c(max_cost_usd = "`max_usd` of ag_notes_propose()", max_calls = "fixed by ag_notes_propose()",
+                     max_tokens_total = "fixed by ag_notes_propose()")
   # Asking for notes takes no closing request, so nothing is held back for one.
   config$reserve <- list(usd = 0, calls = 0)
   asker <- list(client = client, model = model %ag||% ag_client_model(client))
@@ -658,14 +666,15 @@ ag_note_run_blobs <- function(meta, res, files) {
 #' @param ref The commit, branch or tag the runs start from.
 #' @return The folder's path, for `knowledge.sources`. When no note holds, an
 #'   empty character vector, which offers no tool, with a warning.
-#' @seealso [ag_notes()], `vignette("agent")`
+#' @seealso [ag_notes()],
+#'   `vignette("agent")`, section "Notes from earlier runs"
 #' @family agent
 #' @export
 #' @examples
 #' \dontrun{
 #' # Not run: a real model costs money, and needs a key.
 #' cfg <- hr_config("automated", knowledge.sources = ag_notes_folder(notes, "for-runs"))
-#' ag_run(task, client, cfg)
+#' ag_run(task, client, cfg, run_dir = "runs/with-notes")
 #' }
 ag_notes_folder <- function(notes, to, ref = "HEAD") {
   set <- ag_note_settings(notes)

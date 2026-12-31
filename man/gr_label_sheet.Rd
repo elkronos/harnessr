@@ -217,7 +217,8 @@ gr_label_sheet("qa", qa, path = path)
 readLines(sub("[.]csv$", "_instructions.txt", path))
 }
 \seealso{
-\code{\link[=gr_read_labels]{gr_read_labels()}}, \code{\link[=hr_assign_splits]{hr_assign_splits()}}, \code{\link[=gr_reference]{gr_reference()}}
+\code{\link[=gr_read_labels]{gr_read_labels()}}, \code{\link[=hr_assign_splits]{hr_assign_splits()}}, \code{\link[=gr_reference]{gr_reference()}},
+\code{vignette("evaluate")}, section "Label sheets"
 
 Other reference sets: 
 \code{\link{gr_labels_scores}()},

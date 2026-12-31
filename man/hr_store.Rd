@@ -185,7 +185,8 @@ held$holds
 unlink(c(s$path, held$path), recursive = TRUE)
 }
 \seealso{
-\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_get]{hr_store_get()}}, \code{\link[=hr_store_runs]{hr_store_runs()}}
+\code{\link[=hr_store_put]{hr_store_put()}}, \code{\link[=hr_store_get]{hr_store_get()}}, \code{\link[=hr_store_runs]{hr_store_runs()}},
+\code{vignette("sharing")}, section "A run store"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

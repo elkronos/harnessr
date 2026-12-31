@@ -179,6 +179,7 @@
 #'   add to one: [hr_trace_event()]. To keep one: [hr_trace_save()],
 #'   [hr_trace_read()] and [as_json()]. [hr_cache()]; [gr_answer] and
 #'   [ag_run()], whose results carry a trace; `vignette("observe")`.
+#'   See `vignette("core")`, section "The trace".
 #' @export
 #' @examples
 #' # One call and one typed event, recorded into one trace.
@@ -900,7 +901,8 @@ as_parent_trace <- function(trace, arg = "trace") {
 #'   The three shares are each part over the three together, so they add to
 #'   1, or `NA` when no time was measured.
 #' @seealso [hr_trace()], [as_json()], [hr_trace_cost()], [hr_estimate_cost()],
-#'   [hr_cache()]
+#'   [hr_cache()],
+#'   `vignette("core")`, section "The trace"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "45.2 million dollars")

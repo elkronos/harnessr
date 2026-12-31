@@ -12,10 +12,10 @@
 #' @param fn Function of `(chunks, question, client, spec, trace)` returning a
 #'   `gr_answer`. See the section below.
 #' @param signature Traversal signature, `"select|calls|state"`. Two readers with
-#'   the same signature are the same methodology under two names; [gr_compare()]
-#'   uses it, together with the ingest and segment specs, to decide whether two
-#'   recipes are the same experiment, and `ensemble` refuses members that share
-#'   one. A `select` of `"all"` says the reader sends every chunk, so a run
+#'   the same signature are the same methodology under two names, and `ensemble`
+#'   refuses members that share one. [gr_compare()] still runs both: it drops a
+#'   recipe only when its ingest, segment and read settings all match another's.
+#'   A `select` of `"all"` says the reader sends every chunk, so a run
 #'   whose chunks alone would cost more than `max_cost_usd` is refused before
 #'   its first request.
 #' @param description One-line description, shown by [gr_readers()].
@@ -67,7 +67,8 @@
 #' assuming the document fits.
 #'
 #' @seealso [new_answer()] to build the return value, [gr_readers()],
-#'   [gr_reader_signature()], [gr_read()], [gr_answer], [hr_budget()]
+#'   [gr_reader_signature()], [gr_read()], [gr_answer], [hr_budget()],
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples
@@ -80,7 +81,8 @@
 #'     i <- which.max(d$tokens)
 #'     res <- hr_call(client, list(
 #'       list(role = "user", content = paste0(d$text[i], "\n\nQuestion: ", question))),
-#'       model = spec$model, effort = spec$effort, trace = trace,
+#'       model = spec$model, max_output = spec$max_answer_tokens,
+#'       temperature = spec$temperature, effort = spec$effort, trace = trace,
 #'       label = "longest.answer")
 #'     new_answer(res$text, "longest", question, d$chunk_id[i], trace)
 #'   })
@@ -124,7 +126,8 @@ gr_register_reader <- function(name, fn, signature, description = "", cost_calls
 #'   reader registered with [gr_register_reader()] and filled for one
 #'   registered with [hr_register()].
 #' @seealso [gr_read()], [gr_reader_signature()], [gr_register_reader()],
-#'   [gr_read_spec()], [gr_compare()] to run several and compare
+#'   [gr_read_spec()], [gr_compare()] to run several and compare,
+#'   `vignette("readers")`, section "Listing the readers"
 #' @family reading functions
 #' @export
 #' @examples
@@ -173,8 +176,9 @@ with_calls <- function(df, reg) {
 #'   appended in braces
 #'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
 #'   two ensembles with different members as different experiments.
-#' @seealso [gr_readers()] for every signature at once, [gr_compare()] which
-#'   uses this to detect duplicate recipes, [gr_register_reader()]
+#' @seealso [gr_readers()] for every signature at once, [gr_compare()],
+#'   [gr_register_reader()],
+#'   `vignette("extending")`, section "Write your own reader"
 #' @family reading functions
 #' @export
 #' @examples
@@ -700,7 +704,8 @@ gr_reader_signature <- function(reader) {
 #' framework: BM25 and beyond. *Foundations and Trends in Information
 #' Retrieval*, 4(1-2), 1-174. \doi{10.1561/1500000019}
 #' @seealso [gr_readers()] for the available readers and their call costs,
-#'   [gr_read()], [gr_recipe()]
+#'   [gr_read()], [gr_recipe()],
+#'   `vignette("readers")`, section "Appendix: choosing the settings"
 #' @family reading functions
 #' @export
 #' @examples

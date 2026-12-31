@@ -201,7 +201,8 @@
 #' sample of a drift check, save it with [hr_bench_save()] and read it back
 #' with [hr_bench_read()].
 #' @seealso [hr_arm()], [hr_reference()], [hr_scorer()], [hr_governor()],
-#'   [hr_bench_save()]
+#'   [hr_bench_save()],
+#'   `vignette("evaluate")`, section "Running a benchmark"
 #' @family harness
 #' @export
 #' @examples
@@ -246,7 +247,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   split <- unique(split)
   provenance <- scorer_provenance(scorer)
   from_options <- is.null(governor)
-  if (from_options) governor <- hr_governor()
+  if (from_options) governor <- governor_of_options()
   if (!inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }
@@ -414,11 +415,14 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   names(traces) <- out$ledger_id
   # What an earlier version made of the same reference and arms, for a check in
   # another session against what that version saved. NULL when it is the same.
-  arms_was <- Filter(length, lapply(arms, function(a) hash_earlier(a$hash)))
+  # An arm that version made carries no `hr_hash_was`: what its hash is now is not known.
+  arms_was <- Filter(length, lapply(arms, function(a) {
+    if (!is.null(attr(a, "hr_hash_was", exact = TRUE))) hash_earlier(a$hash)
+  }))
   now <- reference_hash(reference)
   before <- c(list(reference = setdiff(c(now, hash_earlier(now)), reference$hash)),
               if (length(arms_was)) list(arms = arms_was))
-  out <- structure(out, class = c("hr_bench", "data.frame"),
+  structure(out, class = c("hr_bench", "data.frame"),
             arms = data.frame(
               arm = names(arms),
               version = vapply(arms, function(a) a$version, character(1)),
@@ -430,19 +434,15 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
             runs = runs, split = split, seed = seed,
             scorer = scorer$name, scorer_provenance = provenance, trace = parent,
             traces = traces)
-  attr(out, "reference_int64_hash") <- reference_int64_hash(reference)
-  out
 }
 
 #' Whether a benchmark scored the reference with the hash `h`, or ran the arm
 #' `arm` with it: by the hash on record, or by the others its content has, which
 #' the benchmark carries. One that carries none may be from an earlier version,
 #' so the hash that version gave the content of `h` counts too. Two earlier
-#' hashes are never compared: two values that now differ can share one. `given`
-#' has the hashes of what was given with 64-bit integers, before they were made
-#' ordinary numbers: only an earlier version recorded one of those.
+#' hashes are never compared: two values that now differ can share one.
 #' @noRd
-bench_has_hash <- function(bench, h, arm = NULL, given = NULL) {
+bench_has_hash <- function(bench, h, arm = NULL) {
   before <- attr(bench, "hashes_before", exact = TRUE)
   if (is.null(arm)) {
     own <- attr(bench, "reference_hash", exact = TRUE)
@@ -452,7 +452,7 @@ bench_has_hash <- function(bench, h, arm = NULL, given = NULL) {
     own <- tab$hash[match(arm, tab$arm)]
     before <- before[["arms"]][[arm]]
   }
-  any(h %in% c(own, before)) || any(own %in% given) || (!length(before) && any(own %in% hash_earlier(h)))
+  any(h %in% c(own, before)) || (!length(before) && any(own %in% hash_earlier(h)))
 }
 
 #' The limit a reader's pre-flight check named when it stopped a run before

@@ -40,7 +40,10 @@
 #' @param source File path, web address, or raw text; see [gr_ingest()].
 #' @param question The question.
 #' @param recipes A character vector of recipe names, or a list of `gr_recipe`s.
-#' @param client A `gr_client`.
+#' @param client An [hr_client()]. `NULL` (the default) builds one from the
+#'   session's settings: the requests go to your provider and are billed, and
+#'   without an API key the call stops with an error of class `gr_auth_error`.
+#'   To try the call for free, give an [hr_mock_client()].
 #' @param allow_duplicates Run duplicates anyway (useful at temperature > 0 to
 #'   measure variance).
 #' @param on_error `"continue"` keeps going and records the failure, also
@@ -97,7 +100,8 @@
 #'       [gr_read_spec()]. Always the last column.}
 #'   }
 #' @seealso [answer_document()], [gr_recipes()], [gr_recipe()], [gr_answer],
-#'   [hr_benchmark()] for the comparison with intervals
+#'   [hr_benchmark()] for the comparison with intervals,
+#'   `vignette("readers")`, section "Trying readers on your own documents"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")
@@ -165,7 +169,7 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
     dups <- dups[vapply(dups, length, integer(1)) > 1L]
     for (g in dups) {
       gr_warn(sprintf(paste0("Recipes %s are the same pipeline: identical ingestion, identical ",
-                             "segmentation and the same reader signature. Running only '%s'. ",
+                             "segmentation and identical read settings. Running only '%s'. ",
                              "Pass allow_duplicates = TRUE to run them anyway."),
                       paste(sprintf("'%s'", g), collapse = ", "), g[1]),
               class = "gr_duplicate_recipe")

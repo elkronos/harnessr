@@ -116,6 +116,7 @@ hr_assign_splits(qa, seed = 2026, method = "balanced")$counts
 \seealso{
 \code{\link[=gr_label_sheet]{gr_label_sheet()}} to write sheets for people to label the
 items, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}.
+See \code{vignette("evaluate")}, section "References and splits".
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},

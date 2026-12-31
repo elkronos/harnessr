@@ -40,7 +40,8 @@
 #'   faithful but ranks chunks differently from the recorded run.
 #' @return The name, invisibly.
 #' @seealso [gr_embedders()], [hr_embed()], [hr_options()] for `embedder`,
-#'   [hr_backend_client()] to supply an embedder alongside a transport
+#'   [hr_backend_client()] to supply an embedder alongside a transport,
+#'   `vignette("extending")`, section "Embedders"
 #' @export
 #' @examples
 #' # Any function of texts can embed, such as a local model or a company service.
@@ -77,7 +78,8 @@ gr_register_embedder <- function(name, fn, description = "", deterministic = FAL
 #'   The last two columns are `version` and `contract`, `NA` for an embedder
 #'   registered with [gr_register_embedder()] and filled for one registered with
 #'   [hr_register()].
-#' @seealso [gr_register_embedder()], [hr_embed()], [hr_replay_client()]
+#' @seealso [gr_register_embedder()], [hr_embed()], [hr_replay_client()],
+#'   `vignette("readers")`, section "Embeddings"
 #' @export
 #' @examples
 #' gr_embedders()

@@ -26,7 +26,9 @@ as \code{"pass"} and \code{"fail"} or a partial score between 0 and 1, is refuse
 refused the same way. An infinite or negative value is counted as
 unknown, like \code{NA}, with a warning that says how many.}
 
-\item{window}{How many runs each window holds.}
+\item{window}{How many runs each window holds, a whole number of 2 or more.
+\code{runs} needs at least twice as many rows, 40 at the default. Fewer is an
+error of class \code{gr_bad_setting}.}
 
 \item{mode}{\code{"report"}, \code{"propose"} or \code{"off"}. When not given, the
 \code{improve.mode} of \code{config}, or \code{"report"} without one.}
@@ -35,7 +37,10 @@ unknown, like \code{NA}, with a warning that says how many.}
 between 0 and 1.}
 
 \item{config}{A run configuration from \code{\link[=hr_config]{hr_config()}}, or \code{NULL}. Its
-\code{improve.mode} sets \code{mode} when \code{mode} is not given.}
+\code{improve.mode} sets \code{mode} when \code{mode} is not given. That setting is
+\code{"off"} by default, so with a configuration that does not set it
+\code{hr_monitor()} returns \code{NULL} and reports nothing. Give \code{mode} to get a
+report.}
 
 \item{pass_interval}{The interval for the change in pass rate: \code{"wald"}
 (the default), or \code{"newcombe"}, the hybrid score interval built from the
@@ -124,7 +129,8 @@ Medicine}, 17(8), 873-890.
 }
 \seealso{
 \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_drift_check]{hr_drift_check()}} for drift of a
-frozen benchmark
+frozen benchmark,
+\code{vignette("experiments")}, section "Watching for drift"
 
 Other harness: 
 \code{\link{gr_arm}()},

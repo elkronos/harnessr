@@ -62,10 +62,18 @@ again.}
 \item{\code{evidence}}{Data frame or \code{NULL}, with columns \code{chunk_id}, \code{text},
 \code{page}, \code{section}, \code{score}, \code{kind}. \strong{The content of \code{text} depends on the reader}:
 verbatim chunk text for \code{stuff}, \code{retrieve}, \code{rerank} and \code{iterative};
-model-extracted passages for \code{skim}; per-chunk model answers for
-\code{map_reduce}. \code{refine} and \code{hierarchical} return \code{NULL}. \code{page} is
-populated only for PDF sources; \code{score} only for \code{retrieve} (cosine) and
-\code{rerank} (0-10, model-judged). Model-written evidence (\code{skim}) gets
+model-extracted passages for \code{skim}; for \code{preview}, verbatim chunk text
+for the sections it read in full and model-extracted passages for those
+it skimmed; per-chunk model answers for \code{map_reduce}. \code{refine} and
+\code{hierarchical} return \code{NULL}. \code{page} is populated only for PDF sources,
+and \code{score} only for \code{retrieve} and \code{rerank}. For \code{retrieve} it is the
+cosine similarity, or a blend of cosine and word matching when the
+embeddings are lexical, as they are offline, or a rank-fusion score
+under \code{fusion = "rrf"}. For \code{rerank} it is the model's score from 0 to
+10, or the score of the first ranking, mostly word matching, when no
+model score was usable (warning \code{gr_rerank_degraded}). Compare scores
+within one answer only. Model-written evidence (\code{skim}, and the skimmed
+sections of \code{preview}) gets
 three more columns: \code{source_text}, the chunk the span
 claims to quote, plus \code{verified} and \code{match} from checking one against
 the other; see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}. So does the evidence of \code{agentic}
@@ -128,7 +136,8 @@ ans$evidence[, c("chunk_id", "page", "score")]
 \seealso{
 \code{\link[=answer_document]{answer_document()}} and \code{\link[=gr_read]{gr_read()}} which return one, \code{\link[=gr_compare]{gr_compare()}}
 to compare several, \code{\link[=is_not_found]{is_not_found()}} to test the sentinel, \code{\link[=as_json]{as_json()}},
-\code{\link[=new_answer]{new_answer()}} to build one in a custom reader
+\code{\link[=new_answer]{new_answer()}} to build one in a custom reader,
+\code{vignette("harnessr")}, section "Checking the answer"
 
 \code{\link[=gr_read]{gr_read()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=as_json]{as_json()}}
 

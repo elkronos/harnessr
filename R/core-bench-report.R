@@ -390,8 +390,9 @@
 #'     that was not computed as `null`.}
 #'   \item{`frontier`}{Per arm: `usd_per_item`, `accuracy`, `on_frontier`,
 #'     `frontier_share`.}
-#'   \item{`failures`}{Per arm: counts by failure kind, `accuracy` and
-#'     `accuracy_without_parse_refusal`.}
+#'   \item{`failures`}{Per `arm`: the counts `wrong`, `parse_failure`,
+#'     `refusal`, `not_in_document`, `budget_stop` and `error`, then
+#'     `accuracy`, `accuracy_without_parse_refusal` and `runs_dropped`.}
 #'   \item{`variance`}{`within`, `between`, `within_share` overall and per
 #'     arm (`by_arm`), corrected for the number of runs, `recommend_runs`,
 #'     and `uncorrected`, the same three overall without the correction.}
@@ -455,7 +456,8 @@
 #' Standards for Proportions. *The Stata Journal*, 19(3), 510-522.
 #' \doi{10.1177/1536867X19874221}
 #' @seealso [hr_benchmark()], [hr_prop_ci()], [hr_register_contrasts()],
-#'   [hr_mdd()]
+#'   [hr_mdd()],
+#'   `vignette("evaluate")`, section "Reading the report"
 #' @family harness
 #' @export
 #' @examples
@@ -508,9 +510,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
     gr_abort("`k` must be whole numbers, at least 1.", class = "gr_bad_setting")
   }
   if (confirmatory || !is.null(registration)) check_no_dev(bench)
-  if (!is.null(registration) &&
-      !bench_has_hash(bench, registration$reference_hash) &&
-      !any(registration$reference_hash %in% attr(bench, "reference_int64_hash", exact = TRUE))) {
+  if (!is.null(registration) && !bench_has_hash(bench, registration$reference_hash)) {
     gr_abort(paste0("The benchmark did not score the reference the contrasts were registered ",
                     "against (its reference hash differs or is missing), so the ",
                     "registration does not apply to it."), class = "hr_registration_mismatch")

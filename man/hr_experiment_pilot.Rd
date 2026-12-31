@@ -80,7 +80,8 @@ pilot <- hr_experiment_pilot(list(a = list(bar = 0), b = list(bar = 1)), tasks, 
 pilot
 }
 \seealso{
-\code{\link[=hr_experiment_preview]{hr_experiment_preview()}}, \code{\link[=hr_design_study]{hr_design_study()}}
+\code{\link[=hr_experiment_preview]{hr_experiment_preview()}}, \code{\link[=hr_design_study]{hr_design_study()}},
+\code{vignette("experiments")}, section "Before you spend"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -308,16 +308,21 @@ between \code{min_output_tokens} and the model's output limit. It sets the
 input room of such a budget. The readers give \code{max_answer_tokens} as
 the reserve, so it does not change how much of a document they fit
 in one request. Untested.}
-\item{\code{near_verbatim_sim} (0.90), \code{near_verbatim_sim_short} (0.95),
-\code{near_verbatim_short_chars} (40)}{The least similarity a quotation of at
-least \code{near_verbatim_short_chars} characters (after normalising), and
-one shorter than that, needs for the edit-distance matcher to score it
-\code{near_verbatim} (see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}). The values come from
-practitioner sources and were not tuned; the matcher's error rates at
-them were measured on a labelled set of 343 true and 162 false
-quotations (see NEWS). The status is recorded only, unless
-\code{accept_near_verbatim = TRUE} (see \code{\link[=gr_read_spec]{gr_read_spec()}}). A value other
-than the default joins the store key of \code{\link[=gr_read_many]{gr_read_many()}}.}
+\item{\code{near_verbatim_sim} (0.90)}{The least similarity a quotation of
+\code{near_verbatim_short_chars} characters or more needs for the edit-distance
+matcher to score it \code{near_verbatim} (see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}). The
+values of this setting and the next two come from practitioner sources
+and were not tuned; the matcher's error rates at them were measured on a
+labelled set of 343 true and 162 false quotations (see NEWS). The status
+is recorded only, unless \code{accept_near_verbatim = TRUE} (see
+\code{\link[=gr_read_spec]{gr_read_spec()}}). A value of any of the three other than the default
+joins the store key of \code{\link[=gr_read_many]{gr_read_many()}}.}
+\item{\code{near_verbatim_sim_short} (0.95)}{The least similarity a quotation
+shorter than \code{near_verbatim_short_chars} needs to be scored
+\code{near_verbatim}.}
+\item{\code{near_verbatim_short_chars} (40)}{The length in characters, after
+normalising, below which a quotation is held to
+\code{near_verbatim_sim_short} instead of \code{near_verbatim_sim}.}
 }
 }
 
@@ -382,5 +387,6 @@ hr_options(old)
 }
 \seealso{
 \code{\link[=hr_register_model]{hr_register_model()}} to correct a model's limits,
-\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_cache]{hr_cache()}}
+\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_cache]{hr_cache()}},
+\code{vignette("runs")}, section "Limits"
 }

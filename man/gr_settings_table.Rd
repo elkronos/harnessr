@@ -68,5 +68,6 @@ gr_settings_table("synthesise")[, c("name", "default", "status")]
 }
 \seealso{
 \code{\link[=gr_settings]{gr_settings()}} for one spec's schema, \code{\link[=hr_sweep]{hr_sweep()}} to test a
-setting, \code{vignette("settings")}
+setting,
+\code{vignette("settings")}, section "Reading the tables"
 }

@@ -62,7 +62,8 @@ The interval is a normal approximation and needs enough labelled items in
 every inclusion stratum. Small inclusion probabilities with few labels
 give intervals that are too narrow: with about 150 labels drawn at 0.05
 and 0.4, a nominal 95\% interval covered the true mean about 91\% of the
-time in simulation.
+time in simulation. A bound can lie below 0 or above 1 when the mean is near
+the end of the scale, and is returned as computed (see \code{\link[=hr_ppi]{hr_ppi()}}).
 }
 \examples{
 set.seed(7)
@@ -80,7 +81,8 @@ Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 \doi{10.1126/science.adi6000}
 }
 \seealso{
-\code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}}
+\code{\link[=hr_ppi]{hr_ppi()}}, \code{\link[=hr_judge_validate]{hr_judge_validate()}},
+\code{vignette("judges")}, section "Scoring with a judge"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

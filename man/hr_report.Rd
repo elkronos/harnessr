@@ -132,8 +132,9 @@ cost per correct item, or bound of one, as the string \code{"Inf"}, and one
 that was not computed as \code{null}.}
 \item{\code{frontier}}{Per arm: \code{usd_per_item}, \code{accuracy}, \code{on_frontier},
 \code{frontier_share}.}
-\item{\code{failures}}{Per arm: counts by failure kind, \code{accuracy} and
-\code{accuracy_without_parse_refusal}.}
+\item{\code{failures}}{Per \code{arm}: the counts \code{wrong}, \code{parse_failure},
+\code{refusal}, \code{not_in_document}, \code{budget_stop} and \code{error}, then
+\code{accuracy}, \code{accuracy_without_parse_refusal} and \code{runs_dropped}.}
 \item{\code{variance}}{\code{within}, \code{between}, \code{within_share} overall and per
 arm (\code{by_arm}), corrected for the number of runs, \code{recommend_runs},
 and \code{uncorrected}, the same three overall without the correction.}
@@ -513,7 +514,8 @@ Standards for Proportions. \emph{The Stata Journal}, 19(3), 510-522.
 }
 \seealso{
 \code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_prop_ci]{hr_prop_ci()}}, \code{\link[=hr_register_contrasts]{hr_register_contrasts()}},
-\code{\link[=hr_mdd]{hr_mdd()}}
+\code{\link[=hr_mdd]{hr_mdd()}},
+\code{vignette("evaluate")}, section "Reading the report"
 
 Other harness: 
 \code{\link{gr_arm}()},

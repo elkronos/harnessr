@@ -65,7 +65,8 @@
 #' that was sent.
 #'
 #' @param base A function of the grid's columns that returns an
-#'   [hr_arm()], an arm made by [gr_arm()], or a chain made by [hr_chain()].
+#'   [hr_arm()], an arm made by [gr_arm()], a chain made by [hr_chain()] or a
+#'   flow made by [hr_flow()].
 #' @param grid A data frame with one row per arm and one column per setting,
 #'   or a named list of values, which is crossed with [expand.grid()]. A
 #'   setting whose values are not single values (an `effort` map, a vector
@@ -80,11 +81,14 @@
 #'   session's zone when none was declared. Values that differ in something
 #'   their text does not show (two functions, `1L` and `1`, 1 mg and 1 g) get
 #'   the first six characters of the value's hash, as in `<function> #af2649`,
-#'   in the name and in the `param.<name>` column.
+#'   in the name and in the `param.<name>` column. [hr_experiment()] names
+#'   folders after its arms and refuses `:`, `=` and `,`: its error gives names
+#'   to use there, or give your own here, one per row.
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
-#'   [hr_set()], [gr_settings_table()], `vignette("compare")`
+#'   [hr_set()], [gr_settings_table()], `vignette("compare")`,
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples
@@ -121,8 +125,8 @@ hr_sweep <- function(base, grid, name = NULL) {
     known <- attr(base, "hr_known", exact = TRUE)
     if (!is.function(rebuild)) {
       gr_abort(sprintf(paste0(
-        "Arm '%s' records no settings to override: it was not built by gr_arm() or ",
-        "hr_chain(). Give hr_sweep() a function of the grid's columns that builds the ",
+        "Arm '%s' records no settings to override: it was not built by gr_arm(), ",
+        "hr_chain() or hr_flow(). Give hr_sweep() a function of the grid's columns that builds the ",
         "arm instead."),
         base$name), class = "hr_bad_arm")
     }
@@ -134,14 +138,15 @@ hr_sweep <- function(base, grid, name = NULL) {
     build <- function(row) {
       arm <- do.call(base, row)
       if (!inherits(arm, "hr_arm")) {
-        gr_abort("`base` must return an hr_arm(), such as one from gr_arm().",
+        gr_abort("`base` must return an hr_arm(), such as one from gr_arm() or hr_chain().",
                  class = "hr_bad_arm")
       }
       own <- arm_settings(arm)
       arm_annotate(arm, settings = c(row, own[setdiff(names(own), names(row))]))
     }
   } else {
-    gr_abort("`base` must be an arm from gr_arm(), or a function that returns an hr_arm().",
+    gr_abort(paste("`base` must be an arm from gr_arm(), hr_chain() or hr_flow(), or a function that",
+                   "returns an hr_arm()."),
              class = "hr_bad_arm")
   }
   named <- length(name) == n
@@ -231,7 +236,8 @@ hr_sweep <- function(base, grid, name = NULL) {
 #'   recorded settings (`param.*` columns) that differ between the two, as
 #'   `"top_k: 2 vs 8"`, which are the settings that changed nothing. No
 #'   rows when every pair of arms sent different requests.
-#' @seealso [hr_sweep()], [hr_benchmark()]
+#' @seealso [hr_sweep()], [hr_benchmark()],
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples

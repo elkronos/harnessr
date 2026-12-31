@@ -21,7 +21,8 @@ The active tokenizer
 hr_tokenizer()
 }
 \seealso{
-\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}}
+\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}},
+\code{vignette("models")}, section "Accuracy of the default count"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

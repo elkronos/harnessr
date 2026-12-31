@@ -52,7 +52,8 @@ ref <- hr_config("automated")
 ag_swarm_arm(ref, parts = ag_swarm_planner(max_agents = 3))
 }
 \seealso{
-\code{\link[=ag_swarm]{ag_swarm()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}
+\code{\link[=ag_swarm]{ag_swarm()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}},
+\code{vignette("swarms")}, section "Let a model divide it"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -78,6 +79,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -138,7 +138,8 @@ hr_rubric("How well does the summary keep the source's findings?",
           levels = 5:1, scale = "ordinal", pass_levels = c(5, 4))
 }
 \seealso{
-\code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_config]{hr_judge_config()}}
+\code{\link[=hr_rubric_save]{hr_rubric_save()}}, \code{\link[=hr_judge_config]{hr_judge_config()}},
+\code{vignette("judges")}, section "Rubrics"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

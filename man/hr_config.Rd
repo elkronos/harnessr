@@ -67,6 +67,17 @@ model in every profile. Every profile turns
 \code{safety.secret_guard} on (see \code{\link[=hr_config_options]{hr_config_options()}}). A run configuration
 wins over \code{\link[=hr_options]{hr_options()}} for the run it is handed to.
 
+\code{names(hr_config()$values)} lists every setting, and printing a configuration
+shows each with its value. The default caps are the same in every profile:
+100 steps (\code{budget.max_steps}), 120 calls (\code{budget.max_calls}), 3 US dollars
+(\code{budget.max_usd}), 1800 seconds (\code{budget.max_wall_clock_s}; \code{caps} takes it
+as \code{minutes}) and 2 million tokens (\code{budget.max_tokens}).
+
+\code{"automated"} has the settings of \code{"laptop"} and marks the run as one nobody
+watches: you cannot loosen a tighten-only setting, and \code{\link[=ag_run]{ag_run()}} denies an
+action that needs a person's approval without asking. \code{"scale"} is the same
+with \code{safety.sandbox = "container"}.
+
 A name in \code{tools.extra} must be a registered tool (see
 \code{hr_modules("tool")}): an unknown name is an error of class
 \code{gr_unknown_method}, as it is when a run starts.
@@ -91,7 +102,8 @@ hr_config("laptop", caps = "off")$caps_off
 \code{\link[=hr_config_hash]{hr_config_hash()}}, \code{\link[=hr_config_diff]{hr_config_diff()}}, \code{\link[=hr_config_profile]{hr_config_profile()}};
 \code{\link[=hr_module_graph]{hr_module_graph()}} and \code{\link[=hr_card]{hr_card()}} for the modules a configuration
 switches on, \code{\link[=hr_decisions]{hr_decisions()}} for the choices a run made, and
-\code{\link[=ag_run]{ag_run()}}, which takes one
+\code{\link[=ag_run]{ag_run()}}, which takes one;
+\code{vignette("configuration")}, section "Building a configuration"
 
 Other harness: 
 \code{\link{gr_arm}()},

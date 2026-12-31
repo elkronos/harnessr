@@ -69,7 +69,14 @@ transformations, exclusions and passage intervals. An interval maps
 in extracted text. An inserted separator has no source location.
 \code{gr_source_chunks()} returns a \code{gr_chunks} object.
 \code{gr_source_projection()} returns the path of the new file.
-\code{gr_locate_quote()} returns a data frame with a \code{status} attribute.
+\code{gr_locate_quote()} returns a data frame with a \code{status} attribute. It has
+one row for each occurrence in each passage that holds it, so an
+occurrence in text that two passages share gives two rows. \code{source_id},
+\code{revision}, \code{prepared} and \code{representation} identify the prepared text,
+\code{passage_id} and \code{chunk_id} the passage. \code{first} and \code{last} are byte
+positions in the extracted text. \code{overlap} is \code{TRUE} when the match lies
+in text the passage repeats from the one before it. The values of
+\code{status}:
 \code{"located"} identifies one occurrence, \code{"ambiguous"} several,
 \code{"incomplete"} insufficient views and \code{"not_found"} no exact match.
 The \code{incomplete} attribute separately records incomplete coverage.
@@ -77,16 +84,19 @@ The \code{incomplete} attribute separately records incomplete coverage.
 \code{gr_stale_source}.
 }
 \description{
-Give each local text or Markdown file a distinct name. Preparation
-copies each input to a temporary folder, extracts text with the built-in
+Read local text and Markdown files into passages you can give to
+\code{\link[=gr_read]{gr_read()}}, and later find the exact place of a quotation in them. Give
+each file a distinct name.
+}
+\details{
+Preparation copies each input to a temporary folder, extracts text with the built-in
 reader and packs paragraphs without calling a model. It records a
 reason for each excluded input. It removes the temporary copies before
 returning. The result still contains private paths and text in memory.
 Use \code{summary(sources)} to see the names you supplied, a reason for each
 exclusion and the number of passages. Share only the manifest if the
 recipient may see its metadata.
-}
-\details{
+
 \code{\link[=gr_source_chunks]{gr_source_chunks()}} returns the prepared chunks for \code{\link[=gr_read]{gr_read()}}.
 \code{\link[=gr_source_projection]{gr_source_projection()}} writes one selected source as a UTF-8 file
 with passage IDs for \code{knowledge.sources}. Only pass that file to a run
@@ -106,6 +116,16 @@ A normalized match from \code{\link[=gr_verify_evidence]{gr_verify_evidence()}} 
 f <- tempfile(fileext = ".txt")
 writeLines("Keep invoice numbers like 0017 unchanged.", f)
 sources <- gr_prepare_sources(c(invoices = f))
-gr_locate_quote(sources, "invoices", "0017")[c("chunk_id", "first", "last")]
+chunks <- gr_source_chunks(sources, "invoices")
+cl <- hr_mock_client(function(m, p) "0017")
+gr_read(chunks, "Which invoice number is given?", cl, "stuff")$answer
+found <- gr_locate_quote(sources, "invoices", "0017")
+attr(found, "status")
+found[c("chunk_id", "first", "last")]
 unlink(f)
+}
+\seealso{
+\code{\link[=gr_read]{gr_read()}} to read the chunks, \code{\link[=gr_read_preview]{gr_read_preview()}} to check a
+question before you send it, \code{\link[=gr_verify_evidence]{gr_verify_evidence()}},
+\code{vignette("readers")}, section "Find the passage behind an answer"
 }

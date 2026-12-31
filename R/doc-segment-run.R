@@ -142,7 +142,8 @@
 #' subtopic passages. *Computational Linguistics*, 23(1), 33-64.
 #' <https://aclanthology.org/J97-1003/>
 #' @seealso [gr_segmenters()] for the available methods and their costs,
-#'   [gr_segment()], [gr_chunk_stats()]
+#'   [gr_segment()], [gr_chunk_stats()],
+#'   `vignette("segment")`, section "What segmentation produces"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -318,7 +319,8 @@ segment_settings <- function(spec) {
 #'   passed, `$trace` is the one this call recorded into. `page` keeps blocks
 #'   that have no page number, in a document whose other blocks have one, as
 #'   chunks of their own with page `NA`, and warns.
-#' @seealso [gr_segmenters()], [gr_segment_spec()], [gr_chunk_stats()], [gr_chunks]
+#' @seealso [gr_segmenters()], [gr_segment_spec()], [gr_chunk_stats()], [gr_chunks],
+#'   `vignette("segment")`, section "What segmentation produces"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -472,7 +474,8 @@ as_segment_spec <- function(spec) {
 #'   `NULL` (the default) declares the segmenter's name.
 #' @return Invisibly, `name`.
 #' @seealso [new_chunks()] to build the return value, [gr_segmenters()],
-#'   [gr_segment()], [gr_segment_spec()], [gr_recipe()]
+#'   [gr_segment()], [gr_segment_spec()], [gr_recipe()],
+#'   `vignette("extending")`, section "Cutting text up: segmenters"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -512,7 +515,8 @@ gr_register_segmenter <- function(name, fn, description = "",
 #'   registered with [gr_register_segmenter()] and filled for one registered with
 #'   [hr_register()].
 #' @seealso [gr_segment()], [gr_segment_spec()], [gr_register_segmenter()],
-#'   [gr_chunk_stats()] to compare what they produce
+#'   [gr_chunk_stats()] to compare what they produce,
+#'   `vignette("segment")`, section "The nine segmenters"
 #' @family segmentation functions
 #' @export
 #' @examples

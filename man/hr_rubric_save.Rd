@@ -93,7 +93,8 @@ identical(hr_rubric_read(txt)$rubric_sha256, r$rubric_sha256)
 unlink(path)
 }
 \seealso{
-\code{\link[=hr_rubric]{hr_rubric()}}, \code{\link[=hr_rubric_attach]{hr_rubric_attach()}}
+\code{\link[=hr_rubric]{hr_rubric()}}, \code{\link[=hr_rubric_attach]{hr_rubric_attach()}},
+\code{vignette("judges")}, section "Rubrics"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

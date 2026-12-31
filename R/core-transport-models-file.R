@@ -486,10 +486,12 @@ model_family_check <- function(family) {
 
 #' Register models from a CSV file
 #'
-#' Reads a file of models and registers each row as [hr_register_model()]
-#' would. Use it to set the prices of many models at once: harnessr ships each
-#' built-in model's limits but no prices, because providers change prices more
-#' often than the package is released.
+#' Reads a file of models and registers each row as [hr_register_model()] would.
+#' Use it to set the prices of many models at once: harnessr ships each built-in
+#' model's limits but no prices, because providers change prices more often than
+#' the package is released. The prices last for the current R session: load the
+#' file again in each new one, for example from a script or your .Rprofile. A
+#' spending limit does not cover a model without prices (see [hr_governor()]).
 #'
 #' @section File format:
 #' A CSV file with a header row and one row per model. Only `id` is required;
@@ -551,7 +553,8 @@ model_family_check <- function(family) {
 #' @param file Path to the CSV file.
 #' @return Invisibly, the ids registered, in file order.
 #' @seealso [hr_register_model()] for one model, [hr_models()] to check the
-#'   result, [hr_estimate_cost()]
+#'   result, [hr_estimate_cost()],
+#'   `vignette("models")`, section "Setting many prices from a file: `hr_load_models()`"
 #' @family cost and token functions
 #' @export
 #' @examples

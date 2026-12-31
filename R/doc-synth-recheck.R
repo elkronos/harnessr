@@ -298,7 +298,8 @@ bad_citations <- function(x, text_marked) {
 #'   (studies cited under a heading whose section was not shown them),
 #'   `unparsed` (citations the check cannot read) and `subheadings` (the
 #'   headings the write-up had inside its sections).
-#' @seealso [gr_synthesise()]
+#' @seealso [gr_synthesise()],
+#'   `vignette("review")`, section "The write-up"
 #' @export
 #' @examples
 #' tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

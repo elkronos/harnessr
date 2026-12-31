@@ -135,6 +135,7 @@
 #'   (expected passing and failing rows, or `NULL`) and `reference_hash`.
 #' @seealso [hr_bench_outputs()] to read the outputs of the sampled rows,
 #'   [hr_ht_estimate()] and [hr_judge_ppi()] for the estimates.
+#'   See `vignette("judges")`, section "Choosing items for people to review".
 #' @family judges
 #' @export
 #' @examples
@@ -390,7 +391,8 @@ print.hr_review_sample <- function(x, ...) {
 #'   `x`.
 #' @return A data frame with one row per chosen row of `x` and the columns
 #'   `row`, `item`, `arm`, `run`, `ledger_id` and `output`.
-#' @seealso [hr_review_sample()]
+#' @seealso [hr_review_sample()],
+#'   `vignette("judges")`, section "Review sheets"
 #' @family judges
 #' @export
 #' @examples

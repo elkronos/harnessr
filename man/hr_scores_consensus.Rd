@@ -47,17 +47,22 @@ the raters disagreed and the rule left \code{value} \code{NA}). Attributes: \cod
 \description{
 \code{hr_scores_consensus()} turns an \code{\link[=hr_scores]{hr_scores()}} table into one value per
 item. An item one rater scored takes that score, and an item whose raters
-agree takes the value they gave, under every rule. On a disagreement, each rule gives:
+agree takes the value they gave, unless you give another in \code{adjudication}.
+On a disagreement \code{rule} decides: \code{"majority"} takes the value more than half
+of the raters gave, \code{"unanimous"} gives \code{NA}, and \code{"adjudicated"} takes the
+value you supply.
 }
 \details{
+On a disagreement, each rule gives:
 \itemize{
 \item \code{"majority"}: the value more than half of the item's raters gave. With
 no such value (a tie, or three raters with three values) the item gets
 \code{NA}.
 \item \code{"unanimous"}: \code{NA}.
 \item \code{"adjudicated"}: the value in \code{adjudication}, or \code{NA} when it has none
-for the item. A value in \code{adjudication} also replaces the raters' value
-on an item they agreed on.
+for the item. It does not fall back on the majority. A value in
+\code{adjudication} also replaces the value of an item the raters agreed on or
+one rater scored.
 }
 
 An item left \code{NA} has \code{conflict = TRUE}, and the \code{conflicts} attribute
@@ -88,12 +93,14 @@ s <- hr_scores(data.frame(item_id = rep(c("q1", "q2", "q3"), each = 3),
                scale = c("pass", "fail", "unsure"))
 hr_scores_consensus(s)
 
-# q2 has no majority. An adjudicator settles it.
-hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
+# q2 has no majority. The adjudicated rule does not use the majority, so give a
+# value for each item the raters disagreed on, q1 as well.
+hr_scores_consensus(s, "adjudicated", adjudication = c(q1 = "pass", q2 = "fail"))
 }
 \seealso{
 \code{\link[=hr_scores_coders]{hr_scores_coders()}}, \code{\link[=hr_scores_judge_labels]{hr_scores_judge_labels()}},
-\code{\link[=hr_reference]{hr_reference()}}
+\code{\link[=hr_reference]{hr_reference()}},
+\code{vignette("judges")}, section "Views of the scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

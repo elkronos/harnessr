@@ -55,10 +55,14 @@
 #' hr_trace_summary(tr)   # calls, tokens, errors and time, in one row
 #' ```
 #'
-#' A coding task in a repository, checked with its tests. This one asks a
-#' real model, so it needs a key and the container sandbox; the examples of
-#' [ag_run()] run one offline with a scripted client.
+#' A coding task in a repository, checked with its tests. This one asks a real
+#' model, so it needs a key, the container sandbox and the model's prices.
+#' harnessr ships no prices, and [ag_run()] refuses a real model without them,
+#' because its dollar cap could not act. The examples of [ag_run()] run one
+#' offline with a scripted client.
 #' ```r
+#' # Illustrative prices per 1M tokens: use your provider's current ones.
+#' hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 #' task <- ag_task(".", "Fix the failing test.", test = "testthat")
 #' model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 #' res <- ag_run(task, model, hr_config("automated"),
@@ -116,6 +120,14 @@
 #' continuing to spend. A batch cannot stop part way, so harnessr holds a
 #' parallel read that sends batches to its worst case instead; see
 #' [hr_options()].
+#'
+#' The dollar limit needs prices, and harnessr ships none. Until you set a
+#' model's prices with [hr_register_model()] or [hr_load_models()], harnessr
+#' sends its requests with a warning and records their cost as `NA`. Then
+#' `max_calls` limits the run, and `max_tokens_total` when you set it.
+#' `hr_options(allow_unpriced = FALSE)` refuses such requests. [ag_run()]
+#' refuses a real model without prices unless you pass `allow_uncapped = TRUE`.
+#' Prices last for the R session, so set them in each one.
 #'
 #' A coding-agent run takes its caps from its run configuration instead
 #' ([hr_config()]): 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2
@@ -228,10 +240,18 @@
 #'   \item{`evidence`}{Data frame or `NULL`, with columns `chunk_id`, `text`,
 #'     `page`, `section`, `score`, `kind`. **The content of `text` depends on the reader**:
 #'     verbatim chunk text for `stuff`, `retrieve`, `rerank` and `iterative`;
-#'     model-extracted passages for `skim`; per-chunk model answers for
-#'     `map_reduce`. `refine` and `hierarchical` return `NULL`. `page` is
-#'     populated only for PDF sources; `score` only for `retrieve` (cosine) and
-#'     `rerank` (0-10, model-judged). Model-written evidence (`skim`) gets
+#'     model-extracted passages for `skim`; for `preview`, verbatim chunk text
+#'     for the sections it read in full and model-extracted passages for those
+#'     it skimmed; per-chunk model answers for `map_reduce`. `refine` and
+#'     `hierarchical` return `NULL`. `page` is populated only for PDF sources,
+#'     and `score` only for `retrieve` and `rerank`. For `retrieve` it is the
+#'     cosine similarity, or a blend of cosine and word matching when the
+#'     embeddings are lexical, as they are offline, or a rank-fusion score
+#'     under `fusion = "rrf"`. For `rerank` it is the model's score from 0 to
+#'     10, or the score of the first ranking, mostly word matching, when no
+#'     model score was usable (warning `gr_rerank_degraded`). Compare scores
+#'     within one answer only. Model-written evidence (`skim`, and the skimmed
+#'     sections of `preview`) gets
 #'     three more columns: `source_text`, the chunk the span
 #'     claims to quote, plus `verified` and `match` from checking one against
 #'     the other; see [gr_verify_evidence()]. So does the evidence of `agentic`
@@ -283,7 +303,8 @@
 #' [gr_compare()], its recipe's read alone; see `trace` above).
 #' @seealso [answer_document()] and [gr_read()] which return one, [gr_compare()]
 #'   to compare several, [is_not_found()] to test the sentinel, [as_json()],
-#'   [new_answer()] to build one in a custom reader
+#'   [new_answer()] to build one in a custom reader,
+#'   `vignette("harnessr")`, section "Checking the answer"
 #' @family reading functions
 #' @name gr_answer
 #' @seealso [gr_read()], [answer_document()], [as_json()]
@@ -346,7 +367,8 @@ NULL
 #' [as_json()] serialises the spec, the stats and every chunk.
 #' @seealso [gr_segment()] which returns one, [gr_chunk_stats()],
 #'   [gr_segmenters()], [as_json()], [new_chunks()] to build one in a custom
-#'   segmenter
+#'   segmenter,
+#'   `vignette("segment")`, section "What segmentation produces"
 #' @family segmentation functions
 #' @name gr_chunks
 #' @seealso [gr_segment()], [gr_chunk_stats()], [gr_segmenters()]
@@ -396,7 +418,8 @@ NULL
 #' serialises the stats and every block with its provenance.
 #' @seealso [gr_ingest()] which returns one, [gr_ingest_spec()],
 #'   [gr_extractors()], [gr_cleaners()], [as_json()], [gr_segment()] for the
-#'   next axis
+#'   next axis,
+#'   `vignette("ingest")`, section "What ingestion produces"
 #' @family ingest functions
 #' @name gr_document
 #' @seealso [gr_ingest()], [gr_ingest_spec()], [gr_cleaners()]
@@ -452,7 +475,8 @@ NULL
 #' @section Methods:
 #' `print()` shows `ok`, the model, the token usage and either the text or the
 #' error.
-#' @seealso [hr_call()] which returns one, [hr_client()], [hr_mock_client()]
+#' @seealso [hr_call()] which returns one, [hr_client()], [hr_mock_client()],
+#'   `vignette("core")`, section "The result"
 #' @name gr_result
 #' @seealso [hr_call()], [hr_client()], [hr_mock_client()]
 #' @examples

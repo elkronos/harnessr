@@ -32,5 +32,6 @@ tr$stop_reason
 }
 \seealso{
 \code{\link[=hr_governor]{hr_governor()}} for \code{max_steps} and \code{max_wall_clock_s},
-\code{\link[=hr_config_governor]{hr_config_governor()}} to set them from a run configuration
+\code{\link[=hr_config_governor]{hr_config_governor()}} to set them from a run configuration,
+\code{vignette("core")}, section "Limits and refusals"
 }

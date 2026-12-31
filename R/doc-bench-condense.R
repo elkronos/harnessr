@@ -18,7 +18,8 @@
 #' @param text A single string.
 #' @param unit `"paragraph"` or `"sentence"`.
 #' @return A single string.
-#' @seealso [gr_condensation_check()]
+#' @seealso [gr_condensation_check()],
+#'   `vignette("readers")`, section "What a request keeps: `context_policy` and `refine_state`"
 #' @family harness
 #' @export
 #' @examples
@@ -131,7 +132,8 @@ gr_reverse_text <- function(text, unit = c("paragraph", "sentence")) {
 #'   over the facts in the last third of the document as it was read) and
 #'   `runs`.
 #' @seealso [gr_reverse_text()], [hr_benchmark()], [gr_arm()],
-#'   [gr_read_spec()] for `refine_state` and `context_policy`
+#'   [gr_read_spec()] for `refine_state` and `context_policy`,
+#'   `vignette("readers")`, section "What a request keeps: `context_policy` and `refine_state`"
 #' @family harness
 #' @export
 #' @examples

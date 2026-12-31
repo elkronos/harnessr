@@ -1057,8 +1057,12 @@ finish_records <- function(df) {
 #'       towards the row it repeats, which is where the match is reported; a
 #'       second copy the duplicate's own path points to is shown on the
 #'       duplicate's row.}
-#'     \item{`counts`}{Identified, per database, duplicates removed, distinct
-#'       records, reports sought, reports retrieved, reports not retrieved.}
+#'     \item{`counts`}{A data frame of `stage` and `n`: records identified,
+#'       duplicates removed, records screened (the distinct records), reports
+#'       sought, reports retrieved and reports not retrieved.}
+#'     \item{`by_database`}{How many records each database gave, before
+#'       duplicates were removed. An export that names no database is counted
+#'       under its file name.}
 #'     \item{`search`}{The `gr_search()`, or `NULL`.}
 #'     \item{`export_file`}{The file each row's export named, as it was written
 #'       there.}
@@ -1074,7 +1078,8 @@ finish_records <- function(df) {
 #' Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
 #' guideline for reporting systematic reviews. *BMJ*, n71.
 #' \doi{10.1136/bmj.n71}
-#' @seealso [gr_search()], [gr_screen()], [gr_flow()], [gr_inventory()]
+#' @seealso [gr_search()], [gr_screen()], [gr_flow()], [gr_inventory()],
+#'   `vignette("review")`, section "From a search to a review"
 #' @family corpus functions
 #' @export
 #' @examples
@@ -1458,7 +1463,8 @@ print.gr_records <- function(x, ...) {
 #'   in `limits`.
 #' @param notes Anything else the methods section has to say.
 #' @return An object of class `gr_search`.
-#' @seealso [gr_records()], [gr_protocol()], [gr_flow()]
+#' @seealso [gr_records()], [gr_protocol()], [gr_flow()],
+#'   `vignette("review")`, section "From a search to a review"
 #' @family corpus functions
 #' @export
 #' @examples

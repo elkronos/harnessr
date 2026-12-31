@@ -1,5 +1,7 @@
 ---
 title: "Coding agent: runs from task to patch"
+description: >
+  Run a coding agent on a task from start to patch, with tests, limits, resuming and replay.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Coding agent: runs from task to patch}
@@ -19,9 +21,8 @@ it is done, and sends failures back for repair. A run ends in one of eight
 states, with the change as a patch and a folder that records what happened.
 Your repository is only read.
 
-The diagram shows one turn of the loop and where a run can end. Each part
-has a section below. `vignette("agent-internals")` follows one run through
-every stage and explains why each works as it does.
+The diagram shows one turn of the loop and where a run can end. To see why each
+stage works as it does, read `vignette("agent-internals")`.
 
 ```{r agent-loop, echo = FALSE, purl = FALSE, eval = TRUE, out.width = "100%", fig.alt = "ag_run() repeats seven steps until the run reaches one of its eight terminal states. 1, the STOP file and the caps: a STOP file ends the run as stopped, and hr_governor_tick() checks every cap, ending it as budget. 2, context: hr_context_apply() compacts the history past the trigger share of the context budget and restates the constraints; close to a cap the model is told once to wrap up. 3, request: hr_call() sends the messages and the tools; a failed model call ends the run as error, a cap the request meets as budget. 4, the reply asks for tool calls: ag_policy_check() allows or denies each, allowed calls run, the built-in tools in the sandbox, changes to protected paths are put back, and the loop returns to step 1; repeated or bad calls end the run as guard, too many denials as denied. 5, the reply asks for none: the model is done; a task with no tests ends as submitted, as does a model told to ask questions that asked; otherwise the gate runs. 6, the gate: the tests the model may see run, and while repair rounds remain a failure goes back to the model; with no hidden tests they decide passed or failed. 7, hidden tests, when the task has them, run once, their output never reaches the model, and they decide passed or failed. A test run out of memory ends the run as error. The run returns an ag_result."}
 knitr::include_graphics("../man/figures/agent-loop.svg")
@@ -32,8 +33,8 @@ layers and packages can add read-only tools to it through the core (see
 "Tools and the policy"). Its
 functions start with `ag_`. Everything in this guide runs offline: the model
 is a scripted client that plays back replies you write, so you can see each
-part work without an API key. The last section says what a run with a real
-model needs.
+part work without an API key. "Running with a real model" below says what a
+run with a real model needs.
 
 ```{r message = FALSE}
 library(harnessr)
@@ -66,8 +67,25 @@ repo <- make_repo(list(
 ```
 
 `ag_task()` says what to do and how to check it. `test = "testthat"` runs
-`testthat::test_dir("tests/testthat")` in the copy; you can also give any
-command as a character vector.
+`testthat::test_dir("tests/testthat")` in the copy. That does not load your
+package: the toy repository loads its code in `helper-load.R`. For a package,
+give the command that loads it first, as a character vector:
+
+```{r eval = FALSE}
+ag_task("~/my-package", "Make f() add one to its argument.",
+        test = c("Rscript", "-e", "testthat::test_local('.')"), id = "add-one")
+```
+
+Any other command works too. By default harnessr reads the summary line that
+testthat prints. For a command that prints none, such as `make test`, add
+`test_parse = "exit"`, and exit code 0 is a pass.
+
+A run with a real model runs the tests in a container with no network, so the
+image must hold what they need: testthat, pkgload (`test_local()` loads the
+package with it) and each package yours imports. The image from
+`ag_sandbox_image()` holds testthat, which brings pkgload, and also withr,
+digest, httr and jsonlite. For more packages, build an image of your own on top
+of it and name it in `safety.sandbox_image`.
 
 ```{r}
 task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
@@ -78,7 +96,7 @@ task
 
 A real model decides which tools to call. Here a scripted client plays the
 part: it views the file, edits it, then replies with no tool call, which
-means it thinks it is done.
+means it is done.
 
 ```{r}
 call <- function(id, name, ...) {
@@ -99,8 +117,9 @@ tokens) are on under every profile. `vignette("configuration")` covers the
 profiles and settings.
 
 You can check the settings before you start. Both built-in tool sets
-let the actor run shell commands that can read and change files. Choose
-a different workflow if you need read-only access.
+let the model run shell commands that can read and change files. When you want
+an answer and no change, use an `ag_step()` with read-only `tools` in place of
+a run ("Use agents as steps" in `vignette("workflows")`).
 
 ```{r}
 settings <- hr_config("automated")
@@ -111,7 +130,7 @@ before$tools
 
 The preview reads the task and configuration in memory. It leaves
 the repository revision, provider and sandbox unchecked. A session
-can block the actor or refuse a request whose output exceeds a limit.
+can block the model or refuse a request whose output exceeds a limit.
 The preview gives no permission to run.
 
 ```{r}
@@ -125,60 +144,38 @@ Check `res$status` before using the patch. In this example the tests
 passed in the copy. If you omit the test command, a run can end
 `"submitted"` without running a test. For a failed run, open
 `file.path(run_dir, "report.html")` and inspect the test rounds before
-retrying. To discard the proposed edit, leave `patch.diff` unapplied.
+retrying.
 
-The patch shows changes since the starting commit.
-It also holds the new text files a `.gitignore` covers, which git would
-leave out (`safety.ignored_files`, `"include"` by default, with `"flag"`
-and `"fail"` as the other choices); those it leaves out all the same, such
-as binary files, are listed in the result as `ignored_files`.
-Nothing was written to `repo`; with `safety.apply_patch = TRUE` (not
-allowed in the `"automated"` profile) the patch of a run that ends
-`"passed"` is applied to your working tree, and no other status applies
-one.
+### Take the change, or leave it {#take-the-change}
+
+Nothing in `repo` has changed. Read the patch first, then apply it in your own
+checkout and commit it as you would any edit:
+
+```{bash eval = FALSE}
+cd ~/my-package
+git apply --check ~/runs/first/patch.diff   # says whether it fits, changes nothing
+git apply ~/runs/first/patch.diff
+```
+
+To discard the change, leave `patch.diff` where it is.
 
 `ag_run(deliver = "branch")` hands the change over as a branch instead. When
 the run ends `"passed"`, a new branch named `harnessr/<run id>` in `repo`
 holds one commit with the patch, made on the commit the run started from.
 Your checkout and current branch stay as they were, no hook or filter of the
 repository runs, and nothing is pushed. `res$delivered` names the branch and
-the commit. The patch file is written as always.
+the commit. Look at the branch, then take it with `git merge`. The patch file is
+written as always.
 
-## Give a coding task one reference
+The patch shows changes since the starting commit.
+It also holds the new text files a `.gitignore` covers, which git would
+leave out (`safety.ignored_files`, `"include"` by default, with `"flag"`
+and `"fail"` as the other choices); those it leaves out all the same, such
+as binary files, are listed in the result as `ignored_files`.
 
-A reader can answer a question about a document without starting a
-coding run. See `vignette("ingest")` for a worked example. If you also
-want a patch, first decide whether the coding provider may receive the
-document. A projection includes **every passage in the selected
-document**, even if the answer cited only one.
-
-```{r}
-rule_file <- tempfile(fileext = ".txt")
-writeLines("Preserve leading zeros in invoice identifiers.", rule_file)
-sources <- gr_prepare_sources(c(invoices = rule_file))
-private_dir <- tempfile()
-dir.create(private_dir, mode = "0700")
-reference <- gr_source_projection(sources, "invoices", private_dir)
-invoice_config <- hr_config("automated", knowledge.sources = reference)
-```
-
-Use `invoice_config` as the configuration for `ag_run()` on the invoice
-task. This adds two read-only tools, `search_knowledge` and
-`read_knowledge`. The tools see the projection's filename and its text,
-including passage IDs. Other files in the folder stay out of the set.
-Duplicate names stop the run. An individual file must be readable text
-and at most one million bytes. When you supply a folder, the tools skip
-hidden, oversized and binary files.
-
-Keep the projection until the run is finished. A changed projection
-stops a resume. If the original instructions change, prepare them again
-and start a new run. The coding run checks the file you passed to it.
-It cannot see changes to the original instructions behind that file.
-
-```{r}
-unlink(private_dir, recursive = TRUE)
-unlink(rule_file)
-```
+With `safety.apply_patch = TRUE` (not allowed in the `"automated"` profile),
+`ag_run()` itself applies the patch of a run that ends `"passed"` to your working
+tree. No other status applies one.
 
 ## The run folder
 
@@ -188,17 +185,21 @@ Every run writes one folder:
 list.files(run_dir)
 ```
 
-`run.json` holds the task, the hash of the configuration and what the run
-ran with; `config.rds` the configuration itself; `checkpoint.rds` the state
-after the latest step; `trace.json` every request and event, written with
-the checkpoint so that a run that is killed leaves its trace
-(`loop.trace_save` says how often), and `trace.json.step` the step that
-file reaches; `spill/` the
-full output of tool calls too long to show the model whole;
-`spent_usd.txt` the running spend; `patch.diff` the change; `result.json`
-the terminal state and the numbers; and `report.html` a page for reading
-the run. `ag_result()` reads a folder back as the object `ag_run()`
-returned. The next section says how to read what is in it.
+| File | What it holds |
+|---|---|
+| `run.json` | the task, the hash of the configuration and what the run ran with |
+| `config.rds` | the configuration itself |
+| `checkpoint.rds` | the state after the latest step |
+| `trace.json` | every request and event. It is written with the checkpoint, so a run that is killed leaves its trace; `loop.trace_save` says how often |
+| `trace.json.step` | the step that `trace.json` reaches |
+| `spill/` | the full output of tool calls too long to show the model whole |
+| `spent_usd.txt` | the spend so far, in US dollars |
+| `patch.diff` | the change |
+| `result.json` | how the run ended, and its numbers |
+| `report.html` | a page for reading the run |
+
+`ag_result()` reads a folder back as the object `ag_run()` returned. The next section says
+how to read what is in it.
 
 ```{r}
 str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reason", "steps")])
@@ -211,14 +212,14 @@ str(jsonlite::fromJSON(file.path(run_dir, "result.json"))[c("status", "stop_reas
 A run leaves four things to read, from the shortest to the fullest. All of
 them read the record; none calls a model.
 
-1. The result, `res` or `ag_result(run_dir)`: how the run ended and why.
+1. The result, `res`, which `ag_result()` reads back from the run folder: how the run ended and why.
 2. `report.html` in the run folder: one page for a person.
 3. `hr_decisions(res$trace)`: who chose what, as a data frame.
 4. `hr_trace_html(res$trace, timeline = TRUE)`: a page with the run drawn
    step by step.
 
 For many runs at once there is `ag_diagnose()`, and for one run in detail
-`ag_trace_mine()`; both are below. `vignette("observe")` walks through all
+`ag_trace_mine()`; both are under "Why a run did not pass" below. `vignette("observe")` walks through all
 of this on one run, with what it cost and what each module changed.
 
 The result says how the run ended, in which state and for what reason, and
@@ -228,18 +229,21 @@ how much it used:
 res[c("status", "stop_reason", "failure_kind", "steps", "calls", "denials", "spent_usd")]
 ```
 
+`res$failure_kind` says why a run did not pass, and is `NA` here; the kinds are
+listed under "Why a run did not pass" below.
+
 `report.html` holds the state and what it means, a table of the run's
 numbers, the test rounds, the settings that differ from the reference
 configuration, the decisions, the context at the end, any assumptions or
 questions the model listed, the final message and the patch. Below that
 comes the trace: cost, every request, and the typed events (run setup,
 tool calls, policy decisions, guards, checkpoints and repair rounds).
+
 The page masks key-shaped strings, such as an API key the model read and
 repeated, and says how many it masked; `patch.diff` and `result.json` in
-the folder are not masked. `ag_report(res)` builds the page again, at
-another path if you give one.
-"A report of a run" in `vignette("sharing")` covers the trace part and its
-options.
+the folder are not masked. `ag_report()` builds the page again, at another
+path if you give one. "A report of a run" in `vignette("sharing")` covers
+the trace part and its options.
 
 `hr_decisions()` lists each choice on the trace with its reason and who
 made it. Every run starts with one row for each of its main settings (the
@@ -265,121 +269,6 @@ page <- hr_trace_html(res$trace, tempfile(fileext = ".html"), timeline = TRUE)
 file.exists(page)
 ```
 
-### Why a run did not pass
-
-The status says how a run ended. The failure kind, `res$failure_kind`,
-says why, finely enough to group runs by it. It is `NA` for a run that
-ended `"passed"` or `"submitted"`, and it is also in `result.json`. It is
-worked out from the result and the events on the trace, so it needs
-nothing the run did not record.
-
-| Failure kind | What it means |
-|---|---|
-| `no_patch` | The run ended `"failed"` with no change to the code. |
-| `tests_failed:visible` | The tests the model could run still failed at the end. |
-| `tests_failed:hidden_only` | The visible tests passed; the hidden tests failed. |
-| `tests_failed:never_ran` | The hidden tests failed, and no visible test ran before the end by any route: no `run_tests` call, no test command through `bash`, no visible gate round. |
-| `tests_failed:bash_only` | The hidden tests failed; the model ran tests only as commands through `bash`, never with `run_tests`, and no visible gate round ran. |
-| `tests_failed` | The tests failed, and none of the kinds above applies. |
-| `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
-| `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
-| `verifier` | The tests passed, and the verifier that `verifier.kind` names turned the change down. |
-| `ignored_files` | The tests passed with a new file that a `.gitignore` keeps out of the patch, and `safety.ignored_files` is `"fail"`. |
-| `denied` | Too many tool calls were denied by the policy. |
-| `stopped` | The `STOP` file, or an interrupt, stopped the run. |
-| `model_error` | A model call failed. |
-| `oom` | The test run ran out of memory. |
-| `secret` | The output carried a credential's value and was withheld. |
-| `task_invalid` | The task's hidden tests already passed before the run. |
-| `other` | Anything else: a harness error, or a status not listed here. |
-
-The three kinds that name hidden tests separate failures that look alike.
-`tests_failed:hidden_only` is a change that satisfied every test the model
-could see and still was not right. `tests_failed:never_ran` is a model
-that finished without checking its work at all, and
-`tests_failed:bash_only` one that checked it only with its own commands,
-which is what to expect under `tools.catalog = "bash_only"`. "The test
-gate and repair rounds" below shows a `tests_failed:visible` run and a
-`tests_failed:hidden_only` one.
-
-### A folder of runs
-
-A pass rate says how often runs passed, not why the others did not.
-`ag_diagnose()` reads the trace of each run under a folder, one run or many
-at any depth, and changes nothing. It returns a row per run (steps, cost,
-tokens, time on the model, on tools and on test runs, tool errors,
-denials, test runs that could not run the tests, compactions and lost
-prompt caches), a row per problem with its step, tool and the first line of
-what the run was told, and a few findings in words:
-
-```{r}
-d <- ag_diagnose(run_dir)
-d
-d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
-```
-
-Read over many runs, the findings point at faults no single run shows: a
-test command that never found its tests, a path the tools kept refusing,
-a rule that denied useful work, or compactions that keep throwing away the
-prompt cache. `d$issues` lists each one, so `table(d$issues$kind,
-d$issues$what)` shows which kinds come up most. A text that holds a
-credential's value is withheld.
-
-Three more tables say what the parts of the harness did in each run:
-
-```{r}
-d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_step")]
-d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
-d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
-```
-
-`d$modules` is `hr_module_indicators()` for each run: one row per module
-that has a card, with how often it fired and at which steps. It shows a
-context strategy that never fired, or a tool the model never called. A
-module with no fires is in the table with `fires` 0. "Module cards" in
-`vignette("extending")` says what a card holds, and a printed
-configuration lists the modules it switches on (see
-`vignette("configuration")`). `d$fill` says how close the prompts came to
-`context.max_tokens`: `fill_max` is the largest share one request filled,
-and `share_over_half` the share of requests past half. `d$duplicate_share`
-says how much of the tool output repeated an earlier result word for word,
-which is what `tools.view_unchanged` saves.
-
-### One run in detail
-
-`ag_trace_mine()` reads one run's trace and reports where it went wrong:
-compactions, repeated tool results and calls, the largest turns, whether
-the near-budget guard fired, streaks of failures, and three surprises.
-
-```{r}
-m <- ag_trace_mine(res$trace)
-names(m)
-m$duplicates
-m$surprises
-```
-
-This run was short and clean: no tool result repeated an earlier one, and
-there are no surprises. In a longer one, `m$failure_streaks` lists two or
-more failed tool calls in a row. It counts `run_tests` calls and excludes
-tests from the repair loop. `m$surprises` has three kinds: `regression`, a visible
-repair round that passed fewer tests than an earlier one;
-`repeat_failure`, the same call failing twice in a row; and
-`claimed_success`, a final reply that claims success when the last visible
-test result did not pass. Only test results the model was shown are read,
-never hidden ones. `m$recall_need` counts the tool results a compaction
-cut whose file paths or identifiers came up again later. It is an upper
-bound: a name mentioned again is not proof that the cut text was needed.
-
-`ag_restart_brief_from_trace()` writes what a fresh start would need to
-know as Markdown: the task, its constraints, the files changed so far, the
-last visible test result, what was tried and the open questions. It is not
-`ag_resume()`, which goes on from the checkpoint with the whole
-conversation.
-
-```{r}
-cat(ag_restart_brief_from_trace(res$trace), sep = "\n")
-```
-
 ## Tools and the policy
 
 The model is offered six tools: `bash` (a shell command in the copy),
@@ -397,10 +286,11 @@ to the root, or an absolute path that names the workspace, such as
 off by default), `view` asked again for the same lines of a file that has
 not changed answers in one line, and shows the lines if asked once more.
 
-Another layer or package can add a tool with `hr_register("tool", ...)`.
+Another layer or package can add a tool with `hr_register()`, under the kind `"tool"`.
 A run offers it only when `tools.extra` names it, and only if it is
 read-only. `hr_config()` refuses a `tools.extra` name that no layer
-registered, so register the tool before you build the configuration. Such a tool gets the workspace's `root`, a `path()` function and
+registered, so register the tool before you build the configuration. Such a tool gets the
+workspace's `root`, a `path()` function and
 the timeout, nothing else of the run; it returns its text, or a list with
 `text` and `ok = FALSE`. A run stops with an error if the tool changes the
 workspace, and `run.json` keeps each extra tool's name and version.
@@ -435,18 +325,24 @@ the sandboxes, how credentials are kept out, and auditing runs.
 
 ## The test gate and repair rounds
 
-The tests run once the model finishes. If they fail, the failures go back
-to the model and the loop goes on, up to `repair.rounds` (3) more times. If
-the rounds run out, the run ends `"failed"` and the best attempt is put
-back: the one with the most passed expectations, then the fewest failed,
-the later one on a tie (`repair.keep_best`, on by default; off leaves the
-last attempt; `repair.best_by = "fails"` restores the earlier rule, the
-fewest failed alone and the earliest on a tie). On a task with hidden
-tests the attempts are ranked by the task's own visible tests, and the best
-one is what the hidden tests judge. Keeping the best attempt
-is recorded as a decision, so `hr_decisions()` and the report show it. In
-the run below both attempts fail the same test, so the last one is the
-best, nothing is put back, and the decisions hold only the two test runs.
+The tests run once the model finishes. If they fail, the failures go back to the
+model and the loop goes on, up to `repair.rounds` (3) more times. If the rounds run
+out, the run ends `"failed"` and the best attempt is put back. The best attempt has
+the most passed expectations, then the fewest failed. On a tie the later one wins.
+
+Three settings change this:
+
+- `repair.rounds` is the number of rounds after the first test run.
+- `repair.keep_best = FALSE` leaves the last attempt in place. The default is `TRUE`.
+- `repair.best_by = "fails"` restores the earlier rule: the fewest failed alone, and
+  the earliest on a tie. The default is `"passed"`.
+
+On a task with hidden tests, the task's own visible tests rank the attempts, and the
+hidden tests judge the best one. Keeping the best attempt is recorded as a decision,
+so `hr_decisions()` and the report show it.
+
+In the run below both attempts fail the same test. The last one is the best, nothing
+is put back, and the decisions hold only the two test runs.
 
 ```{r}
 stubborn <- hr_script_client(list(
@@ -478,9 +374,14 @@ measure on your own tasks before you switch.
 
 ### When to stop retrying
 
+By default (`repair.policy = "fixed"`) a run that keeps failing uses all its
+`repair.rounds`, and no rule ends them early. If that suits you, skip this
+section. Read it when runs repeat a repair that changes nothing and you want to
+stop paying for the repeats.
+
 Start with `repair.policy = "observe"` to record what the rule would do.
 This leaves the prompts and retry decisions alone. Compare the
-`guard: repair_progress` rows in `hr_decisions(result$trace)` with the
+`guard: repair_progress` rows in `hr_decisions()` for `result$trace` with the
 attempts you would have kept. To let the rule act, use adaptive mode.
 
 ```{r}
@@ -488,7 +389,7 @@ adaptive <- hr_config("automated", repair.policy = "adaptive",
                       repair.rounds = 3L, repair.proposals = TRUE)
 ```
 
-At the first handoff to tests the actor can include a line such as
+At the first handoff to tests the model can include a line such as
 `Repair plan: routine passes`. The choices are `routine` or `complex` and
 `passes` or `failures`. The chosen count guides feedback. The harness
 measures both counts itself. It ignores malformed or competing proposals.
@@ -544,10 +445,12 @@ Two more settings bear on hidden tests, and both are off by default.
 `verifier.baseline = TRUE` runs the deciding tests once on the untouched copy
 before the model starts; hidden tests that already pass mark the task invalid,
 and the run ends `"error"` with the failure kind `task_invalid`.
-`safety.new_tests = TRUE` lets the model add test files of its own. They are
-not in the patch, and with hidden tests they never decide the result. Without
-hidden tests they run in the visible rounds, which decide the run, so a wrong
-test the model wrote can fail a right change ("The policy" in
+
+`safety.new_tests = TRUE` lets the model add test files of its own. Only
+`"laptop"` takes it: `"automated"` and `"scale"` refuse it. The files are not in
+the patch, and with hidden tests they never decide the result. Without hidden
+tests they run in the visible rounds, which decide the run, so a wrong test the
+model wrote can fail a right change ("The policy" in
 `vignette("agent-safety")`).
 
 ### A verifier of your own {#own-verifier}
@@ -579,23 +482,28 @@ error.
 
 ## Guards and caps
 
-The loop watches for a model that is stuck. The same call three times in a row
-gets a warning, once in a run. After that warning, three identical calls in a
-row, of that call or of another, stop the run (`"guard"`).
-`guards.repeat_threshold` (3) sets both counts. Three malformed calls in a row
-stop the run too. A reply cut off at the output limit is continued; one cut
-off before anything in it could be kept, such as a tool call too large for the
-cap, is asked again with a larger cap, up to the model's limit, and then the
-model is asked to take smaller steps. `guards.max_continuations` (2) bounds
-how many times in a row, and `guards.continue_truncated = FALSE` turns both
-off: a cut text reply is taken as the final reply, and a cut request that kept
-nothing ends the run as `"error"`. A model that finishes without changing
-anything is asked once whether it meant to (`guards.empty_patch`, on by
-default). At `guards.near_budget_fraction` (0.9) of any cap the model is told,
-once, to finish now; that one request may use the reserve, a part of a cap
-held back for a closing request ("A reserve for the closing request" in
-`vignette("runs")`). The trace records it as a guard event named
-`near_budget`, and `ag_trace_mine()$near_budget` says whether it fired.
+The loop watches for a model that is stuck or nearly out of room:
+
+- **The same call again.** Three times in a row gets a warning, once in a run. After that
+  warning, three identical calls in a row, of that call or of another, stop the run
+  (`"guard"`). `guards.repeat_threshold` (3) sets both counts.
+- **Malformed calls.** Three in a row stop the run too.
+- **A reply cut off at the output limit.** The model is asked to continue it. When nothing in
+  it could be kept, such as a tool call too large for the cap, the model is asked again with a
+  larger cap, up to its limit, and then to take smaller steps. `guards.max_continuations` (2)
+  bounds how many times in a row.
+- **No change at all.** A model that finishes without changing anything is asked once whether
+  it meant to (`guards.empty_patch`, on by default).
+- **A cap is near.** At `guards.near_budget_fraction` (0.9) of any cap the model is told, once,
+  to finish now.
+
+`guards.continue_truncated = FALSE` stops asking after a cut-off reply. A cut text reply is
+then taken as the final reply, and a cut request that kept nothing ends the run as `"error"`.
+
+The one request after the warning about a cap may use the reserve, a part of a cap held back
+for a closing request ("A reserve for the closing request" in `vignette("runs")`). The trace
+records the warning as a guard event named `near_budget`, and `ag_trace_mine()` says in
+`near_budget` whether it fired.
 
 The governor, the object that counts a run against its caps, counts every
 step, so whichever cap comes first stops the run cleanly, as `"budget"`.
@@ -614,11 +522,130 @@ capped[c("status", "stop_reason", "steps")]
 The eight terminal states are `"passed"`, `"failed"`, `"submitted"` (the
 task has no tests, or the model was told to stop with its questions and
 did), `"budget"`, `"guard"`, `"denied"`, `"stopped"` and `"error"`. Each
-writes its folder and its report. For a run that did not pass,
-`failure_kind` says why (see "Why a run did not pass" above):
+writes its folder and its report, except that a run whose output carried a
+credential's value (stop reason `"secret_in_output"`) writes no report. For a
+run that did not pass, `failure_kind` says why:
 
 ```{r}
 capped$failure_kind
+```
+
+## Why a run did not pass
+
+The status says how a run ended. The failure kind, `res$failure_kind`,
+says why, finely enough to group runs by it. It is `NA` for a run that
+ended `"passed"` or `"submitted"`, and it is also in `result.json`. It is
+worked out from the result and the events on the trace, so it needs
+nothing the run did not record.
+
+| Failure kind | What it means |
+|---|---|
+| `no_patch` | The run ended `"failed"` with no change to the code. |
+| `tests_failed:visible` | The tests the model could run still failed at the end. |
+| `tests_failed:hidden_only` | The visible tests passed; the hidden tests failed. |
+| `tests_failed:never_ran` | The hidden tests failed, and no visible test ran before the end by any route: no `run_tests` call, no test command through `bash`, no visible gate round. |
+| `tests_failed:bash_only` | The hidden tests failed; the model ran tests only as commands through `bash`, never with `run_tests`, and no visible gate round ran. |
+| `tests_failed` | The tests failed, and none of the kinds above applies. |
+| `cap:<limit>` | A cap stopped the run, such as `cap:max_usd` or `cap:max_steps`. |
+| `guard:<name>` | A guard stopped the run, such as `guard:repeat`. |
+| `verifier` | The tests passed, and the verifier that `verifier.kind` names turned the change down. |
+| `ignored_files` | The tests passed with a new file that a `.gitignore` keeps out of the patch, and `safety.ignored_files` is `"fail"`. |
+| `denied` | Too many tool calls were denied by the policy. |
+| `stopped` | The `STOP` file, or an interrupt, stopped the run. |
+| `model_error` | A model call failed. |
+| `oom` | The test run ran out of memory. |
+| `secret` | The output carried a credential's value and was withheld. |
+| `task_invalid` | The task's hidden tests already passed before the run. |
+| `other` | Anything else: a harness error, or a status not listed here. |
+
+The three kinds that name hidden tests separate failures that look alike.
+`tests_failed:hidden_only` is a change that satisfied every test the model
+could see and still was not right. `tests_failed:never_ran` is a model
+that finished without checking its work at all, and
+`tests_failed:bash_only` one that checked it only with its own commands,
+which is what to expect under `tools.catalog = "bash_only"`. "The test
+gate and repair rounds" above shows a `tests_failed:visible` run and a
+`tests_failed:hidden_only` one.
+
+### A folder of runs
+
+A pass rate says how often runs passed, not why the others did not.
+`ag_diagnose()` reads the trace of each run under a folder, one run or many
+at any depth, and changes nothing. It returns a row per run (steps, cost,
+tokens, time on the model, on tools and on test runs, tool errors,
+denials, test runs that could not run the tests, compactions and lost
+prompt caches), a row per problem with its step, tool and the first line of
+what the run was told, and a few findings in words. Here it reads the first run
+of this guide:
+
+```{r}
+d <- ag_diagnose(run_dir)
+d
+d$runs[, c("status", "steps", "tool_calls", "tool_errors", "tests_unrun")]
+```
+
+Read over many runs, the findings point at faults no single run shows: a
+test command that never found its tests, a path the tools kept refusing,
+a rule that denied useful work, or compactions that keep throwing away the
+prompt cache. `d$issues` lists each one, so `table(d$issues$kind,
+d$issues$what)` shows which kinds come up most. A text that holds a
+credential's value is withheld.
+
+Three more tables say what the parts of the harness did in each run:
+
+```{r}
+d$modules[d$modules$fires > 0, c("kind", "name", "fires", "first_step", "last_step")]
+d$fill[, c("requests", "max_tokens", "fill_max", "share_over_half")]
+d$duplicate_share[, c("results", "tokens", "duplicate_tokens", "duplicate_share")]
+```
+
+`d$modules` is `hr_module_indicators()` for each run: one row per module
+that has a card, with how often it fired and at which steps. It shows a
+context strategy that never fired, or a tool the model never called. A
+module with no fires is in the table with `fires` 0. "Module cards" in
+`vignette("extending")` says what a card holds, and a printed
+configuration lists the modules it switches on (see
+`vignette("configuration")`). `d$fill` says how close the prompts came to
+`context.max_tokens`: `fill_max` is the largest share one request filled,
+and `share_over_half` the share of requests past half. `d$duplicate_share`
+says how much of the tool output repeated an earlier result word for word,
+which is what `tools.view_unchanged` saves.
+
+### One run in detail
+
+`ag_trace_mine()` reads one run's trace and reports where it went wrong:
+compactions, repeated tool results and calls, the largest turns, whether
+the near-budget guard fired, streaks of failures, and three surprises.
+
+```{r}
+m <- ag_trace_mine(res$trace)
+names(m)
+m$duplicates
+m$surprises
+```
+
+The first run was short and clean: no tool result repeated an earlier one, and
+there are no surprises. A longer run can fill these:
+
+- `m$failure_streaks` lists two or more failed tool calls in a row. It counts
+  `run_tests` calls and excludes tests from the repair loop.
+- `m$surprises` has three kinds. `regression` is a visible repair round that passed
+  fewer tests than an earlier one. `repeat_failure` is the same call failing twice in
+  a row. `claimed_success` is a final reply that claims success when the last visible
+  test result did not pass. Only test results the model was shown are read, never
+  hidden ones.
+- `m$recall_need` counts the tool results a compaction cut whose file paths or
+  identifiers came up again later. It is an upper bound: a name mentioned again is
+  not proof that the cut text was needed.
+
+`ag_restart_brief_from_trace()` writes what a fresh start would need to
+know as Markdown: the task, its constraints, the files changed so far, the
+last visible test result, what was tried and the open questions. It is not
+`ag_resume()`, which goes on from the checkpoint with the whole
+conversation.
+
+```{r}
+cat(ag_restart_brief_from_trace(res$trace), sep = "\n")
 ```
 
 ## Assumptions, questions and stated confidence
@@ -654,16 +681,33 @@ you trust it; `vignette("evaluate")` covers signals.
 
 To stop a run, call `hr_request_stop()` with its folder, or write a file named
 `STOP` there; the run stops before its next step, as `"stopped"`.
-`hr_watch()` follows a run as it goes on (`vignette("runs")`). `ag_resume()` starts it again from
-its checkpoint, with what is left of its caps. A run that asks a person
-to approve calls needs its `approve` function given again; without it a
-resume denies every call the policy would ask about. A run that ended
-`"stopped"` or `"error"`, or that was killed while running, can resume;
-one that ended in any other state is done. So is a run whose error is the
-harness's own verdict, stop reason `"task_invalid"` or
-`"secret_in_output"`: it is final, and `ag_resume()` refuses it with an
-error of class `ag_not_resumable`. A configuration other than the one the
-run started with is an error of class `ag_config_mismatch`.
+`hr_watch()` follows a run as it goes on (`vignette("runs")`).
+
+### Resume a run {#resume}
+
+`ag_resume()` starts a run again from its checkpoint, with what is left of its caps:
+
+```{r eval = FALSE}
+writeLines("stop", file.path(run_dir, "STOP"))
+res <- ag_resume(run_dir, model)
+```
+
+A run can resume when it ended `"stopped"` or `"error"`, or was killed while running. If
+its tests were deciding the result when it stopped, it runs those tests first, before it
+asks the model anything. A run that asks a person to approve calls needs its `approve`
+function again. Without it, a resume denies every call the policy would ask about.
+
+`ag_resume()` refuses these with an error of class `ag_not_resumable`:
+
+- a run that ended in any other state, which is done;
+- a run that failed before its first step (`error_kind` `"sandbox"`, `"prepare"`,
+  `"instructions"` or `"baseline"`), which has nothing to go on with: fix the cause and start
+  a new run;
+- a run whose error is the harness's own verdict, stop reason `"task_invalid"` or
+  `"secret_in_output"`, which is final.
+
+Another configuration than the one the run started with is an error of class
+`ag_config_mismatch`.
 
 `loop.auto_resume` (0 by default, up to 3) lets a run do this itself after a
 failure that may pass: a provider error worth asking again, or an error of
@@ -673,13 +717,7 @@ them. It never resumes a run you stopped, one a cap or a denial ended, or a
 verdict of the harness. A stop you ask for during the wait ends the run as
 `"stopped"` with no further request.
 
-A run stopped while its tests decided the result runs those tests first when
-it resumes, before it asks the model anything.
-
-```{r eval = FALSE}
-writeLines("stop", file.path(run_dir, "STOP"))
-res <- ag_resume(run_dir, model)
-```
+### Replay a run {#replay}
 
 `ag_replay()` runs a recorded run again with no model: the replies come
 from the trace, the tools that change files run again, and the result says
@@ -743,68 +781,117 @@ no `model.actor`, the window and the reply limit are those of the
 client's own model. A window of a million tokens would otherwise never
 reach its trigger, and every step would resend everything.
 
+## The command-line runner {#cli}
+
+`ag_run_file()` runs a task described in a JSON run file, for scripts and
+CI. Its fields:
+
+| Field | Meaning |
+|---|---|
+| `repo` | the repository, relative to the run file's folder |
+| `prompt` | the task, in words |
+| `test`, `test_parse`, `ref`, `id` | as in `ag_task()`; optional. A test command of several words is an array, such as `["Rscript", "run-tests.R"]` |
+| `profile` | `"laptop"`, `"automated"` (the default) or `"scale"` |
+| `settings` | run configuration settings by name, given to `hr_config()` and checked as yours would be; not `caps`, `overlay` or `profile` |
+| `client` | arguments for `hr_client()` |
+| `offline` | `true` for an offline client that answers at once, to check the file and the repository; instead of `client` |
+| `run_dir` | the folder for the run's record, new or empty; required. A relative one is taken from the run file's folder |
+| `sandbox` | as in `ag_run()`; optional |
+
+A field it does not know is refused. A run file cannot switch any cap
+off, offline or not: `settings` takes settings by name only, a
+configuration with a cap off is refused, and there is no field for
+`allow_uncapped`. Switching a cap off stays a choice you make in R.
+
+```{r}
+job <- tempfile("job-")
+dir.create(job)
+jsonlite::write_json(list(repo = repo, prompt = "Make f() add one to its argument.", test = "testthat",
+                          offline = TRUE, settings = list(repair.rounds = 0),
+                          run_dir = "run"),
+                     file.path(job, "run.json"), auto_unbox = TRUE)
+from_file <- ag_run_file(file.path(job, "run.json"))
+from_file$status
+```
+
+The offline client changes nothing, so the run fails its test, as it
+should. The script `harnessr-agent`, in
+`system.file("scripts", package = "harnessr")`, calls `ag_run_file()`
+and turns the result into an exit status: 0 when the run passed or was
+submitted, 1 when it ended any other way, and 2 when the run file could
+not be read or the run could not start.
+
+```{bash eval = FALSE}
+Rscript "$(Rscript -e 'cat(system.file("scripts", "harnessr-agent", package = "harnessr"))')" run.json
+echo $?
+```
+
 ## Several tasks at once {#swarm}
 
-`ag_swarm()` runs several agents at the same time, each on a task of its own
-in its own sandbox. They start from the same commit and do not talk to each
-other. You give the tasks, a folder and the most the whole swarm may cost:
+`ag_swarm()` runs several agents at once, each on a task of its own, and
+`ag_swarm_combine()` tests their patches together. `vignette("swarms")` says
+when that is worth doing, what it may cost and how to read the result.
 
-```{r}
-swarm_repo <- tempfile("swarm-repo-")
-dir.create(file.path(swarm_repo, "R"), recursive = TRUE)
-writeLines("f <- function(x) x + 0", file.path(swarm_repo, "R", "f.R"))
-writeLines("g <- function(x) x * 1", file.path(swarm_repo, "R", "g.R"))
-sgit <- function(...) invisible(system2("git", c("-C", shQuote(swarm_repo), ...), stdout = TRUE))
-sgit("init", "-q")
-sgit("add", ".")
-sgit("-c user.name=me", "-c user.email=me@localhost", "commit", "-q", "-m", "start")
+## Comparing settings
 
-tasks <- list(ag_task(swarm_repo, "Make f() add one.", id = "add"),
-              ag_task(swarm_repo, "Make g() double.", id = "double"))
+One run says little: a model can pass a task on one try and fail it on the
+next. To learn whether a setting helps, run several arms on the same tasks
+and seeds with `hr_experiment()` and `ag_experiment_runner()`, and compare
+each arm with a reference and a rerun of the reference with
+`hr_experiment_report()`. `ag_calibrate()` does this for a grid of
+settings on your model and writes what it found as proposals; it changes
+nothing.
 
-# A stand-in for a model: a client for each task, with its replies written out.
-stand_in <- function(task) {
-  fix <- list(add = list("R/f.R", "x + 0", "x + 1"), double = list("R/g.R", "x * 1", "x * 2"))[[task$id]]
-  args <- jsonlite::toJSON(stats::setNames(fix, c("path", "old_text", "new_text")), auto_unbox = TRUE)
-  hr_script_client(list(list(reply = "", tool_calls = list(list(id = "c1", name = "edit", arguments = args))),
-                        "Done."))
-}
-swarm_dir <- tempfile("swarm-")
-s <- ag_swarm(tasks, stand_in, dir = swarm_dir, max_usd = 6, workers = 1)
-s
+```{r eval = FALSE}
+ref <- ag_reference_config()
+arms <- list(reference = ref, reference_rerun = ref,
+             `repair-0` = hr_config("automated", repair.rounds = 0))
+runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container")
+set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
+ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "runs/repair",
+                    seeds = 1:5, max_usd = 20, reruns = "reference_rerun")
+hr_experiment_report(ex, "reference", rerun = "reference_rerun")
 ```
 
-With a real model, give the client itself, `model`, `sandbox = "container"`
-and up to four `workers`. The result is a data frame with a row for each
-task. Printed, it puts first what failed or did not start, and names tasks
-that changed the same file.
+`vignette("experiments")` covers experiments, task sets mined from a
+package's history, calibration, and the path from a finding to a change: a
+proposal registered before it is tested, a gate on held-out tasks, and a
+person's sign-off.
 
-Patches that are right alone can break each other. `ag_swarm_combine()` merges
-them, runs one test on the result and says what was left out:
+## Give a coding task one reference
+
+A reader can answer a question about a document without starting a
+coding run. "Find the passage behind an answer" in `vignette("readers")`
+has an example. If you also want a patch, first decide whether the coding
+provider may receive the document. A projection includes **every passage
+in the selected document**, even if the answer cited only one.
 
 ```{r}
-check <- "source('R/f.R'); source('R/g.R'); stopifnot(f(1) == 2, g(2) == 4)"
-ag_swarm_combine(s, test = c(file.path(R.home("bin"), "Rscript"), "-e", check),
-                 test_parse = "exit", deliver = "branch")
+rule_file <- tempfile(fileext = ".txt")
+writeLines("Preserve leading zeros in invoice identifiers.", rule_file)
+sources <- gr_prepare_sources(c(invoices = rule_file))
+private_dir <- tempfile()
+dir.create(private_dir, mode = "0700")
+reference <- gr_source_projection(sources, "invoices", private_dir)
+invoice_config <- hr_config("automated", knowledge.sources = reference)
 ```
 
-`deliver = "branch"` makes a branch only when every task finished, every patch
-merged and the test passed. You still merge the branch.
+Use `invoice_config` as the configuration for `ag_run()` on the invoice
+task. This adds two read-only tools, `search_knowledge` and
+`read_knowledge`. The tools see the projection's filename and its text,
+including passage IDs. Other files in the folder stay out of the set.
+Duplicate names stop the run. An individual file must be readable text
+and at most one million bytes. When you supply a folder, the tools skip
+hidden, oversized and binary files.
 
-- **The budget ran out, or you interrupted it.** Make the same call again. It
-  runs only what did not finish.
-- **Some tasks failed.** Add `retry = "error"`, or another status, to try
-  those again. Each try counts toward `max_usd`.
-- **You would rather not divide the work.** Give one task and
-  `planner = ag_swarm_planner(max_agents = 4)`. A model then decides whether to
-  use one agent or several, and what each does. `ag_swarm_combine(s)` tests the
-  result with the task's own test.
+Keep the projection until the run is finished. A changed projection
+stops a resume. If the original instructions change, prepare them again
+and start a new run. The coding run checks the file you passed to it.
+It cannot see changes to the original instructions behind that file.
 
-Whether several agents beat one on your work is worth testing before you rely
-on it: see "A swarm as an arm" in `vignette("experiments")`.
-
-```{r include = FALSE}
-unlink(c(swarm_repo, swarm_dir), recursive = TRUE)
+```{r}
+unlink(private_dir, recursive = TRUE)
+unlink(rule_file)
 ```
 
 ## Notes from earlier runs {#notes}
@@ -862,28 +949,14 @@ cfg <- hr_config("automated", knowledge.sources = note_folder)
 unlink(c(notes_repo, notes_dir, note_folder), recursive = TRUE)
 ```
 
-## Comparing settings
+## Next
 
-One run says little: a model can pass a task on one try and fail it on the
-next. To learn whether a setting helps, run several arms on the same tasks
-and seeds with `hr_experiment()` and `ag_experiment_runner()`, and compare
-each arm with a reference and a rerun of the reference with
-`hr_experiment_report()`. `ag_calibrate()` does this for a grid of
-settings on your model and writes what it found as proposals; it changes
-nothing.
-
-```{r eval = FALSE}
-ref <- ag_reference_config()
-arms <- list(reference = ref, reference_rerun = ref,
-             `repair-0` = hr_config("automated", repair.rounds = 0))
-runner <- ag_experiment_runner(client, model = "claude-sonnet-5-5", sandbox = "container")
-set <- ag_task_set_read(system.file("agent-tasks", "toy.json", package = "harnessr"))
-ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "runs/repair",
-                    seeds = 1:5, max_usd = 20, reruns = "reference_rerun")
-hr_experiment_report(ex, "reference", rerun = "reference_rerun")
-```
-
-`vignette("experiments")` covers experiments, task sets mined from a
-package's history, calibration, and the path from a finding to a change: a
-proposal registered before it is tested, a gate on held-out tasks, and a
-person's sign-off.
+- `vignette("agent-internals")`: one run followed through each stage, with the
+  settings behind it.
+- `vignette("configuration")`: the settings to change first, caps, and who may set
+  what.
+- `vignette("agent-safety")`: the policy, the sandboxes and auditing.
+- `vignette("workflows")`: a coding agent as one step, with a person's approval
+  after it.
+- `vignette("swarms")`: several agents on one repository.
+- `vignette("experiments")`: finding out which settings suit your tasks.

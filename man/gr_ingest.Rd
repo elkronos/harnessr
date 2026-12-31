@@ -67,6 +67,18 @@ chunking strategies costs a single extraction. Page and section provenance
 survives cleaning, so \code{ans$evidence} can point back at where an answer came
 from.
 }
+\section{Packages and common errors}{
+
+PDF files need the 'pdftools' package, HTML and Word (\code{.docx}) files 'xml2',
+and images 'tesseract'. When the package is missing, the read stops with an
+error of class \code{gr_missing_dep} that names it. The \code{available} column of
+\code{\link[=gr_extractors]{gr_extractors()}} shows which formats you can read now. A document left with
+fewer than \code{min_chars} characters (20 by default, see \code{\link[=gr_ingest_spec]{gr_ingest_spec()}})
+stops with class \code{gr_empty_document}: an empty file, a scan read without
+OCR, or a very short string. A file type no extractor reads, such as \code{.doc},
+stops with class \code{gr_unsupported_format}.
+}
+
 \examples{
 doc <- gr_ingest(gr_example())
 
@@ -83,7 +95,8 @@ c(standard = doc$stats$chars, none = raw$stats$chars)
 \seealso{
 \code{\link[=gr_ingest_spec]{gr_ingest_spec()}} for the options, \code{\link[=gr_cleaners]{gr_cleaners()}} for the step
 names, \code{\link[=gr_extractors]{gr_extractors()}} for the formats, \link{gr_document} for what comes
-back, \code{\link[=gr_segment]{gr_segment()}} for the next axis
+back, \code{\link[=gr_segment]{gr_segment()}} for the next axis,
+\code{vignette("ingest")}, section "What ingestion produces"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

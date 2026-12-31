@@ -143,5 +143,6 @@ Kim, E., Garg, A., Peng, K. and Garg, N. (2025). Correlated errors in
 large language models. \url{https://arxiv.org/abs/2506.07962}
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{vignette("evaluate")}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}},
+\code{vignette("evaluate")}, section "Errors the arms share"
 }

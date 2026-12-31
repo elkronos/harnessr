@@ -1068,7 +1068,78 @@ test_that("a folder an earlier version began with 64-bit integers in its tasks a
   # A chain with such a number in a step.
   step <- function(k) hr_step("s", function(input, ctx) ctx$step_params$k, params = list(k = k))
   chain <- hr_chain(step(as_int64(5)), name = "c")
-  expect_true(is.character(attr(chain, "int64_hash")))
-  expect_null(attr(hr_chain(step(5), name = "c"), "int64_hash"))
+  expect_true(hashed_earlier(hr_chain(step(as_int64(5)), name = "c"))$hash %in% attr(chain, "hr_hash_was"))
+  expect_null(attr(hr_chain(step(7), name = "c"), "hr_hash_was"))
   expect_identical(chain$hash == hr_chain(step(as_int64(6)), name = "c")$hash, FALSE)
+})
+
+test_that("arms with 64-bit integers are the same arms in a folder of an earlier version and in a new one", {
+  step <- function(k) hr_step("s", function(input, ctx) "a", params = list(k = k))
+  makes <- list(arm = function(k) hr_arm("m", function(item, ctx) "a", params = list(k = k)),
+                chain = function(k) hr_chain(step(k), name = "m"), flow = function(k) hr_flow(step(k), name = "m"),
+                renamed = function(k) hr_flow(draft = step(k), name = "m"),
+                list = function(k) list(k = k, more = list(k = k)))
+  went <- 0L
+  go <- function(arms, dir, ...) {
+    hr_experiment(arms, list(t1 = list(n = 1)), function(arm, task, seed, run_dir) {
+      went <<- went + 1L
+      list(correct = TRUE)
+    }, dir, seeds = 1:2, ...)
+  }
+  for (what in names(makes)) for (value in c("5", "9007199254740993")) {
+    make <- makes[[what]]
+    arm <- make(as_int64(value))
+    was <- hashed_earlier(make(as_int64(value)))
+    dir <- withr::local_tempdir()
+    hashed_earlier(go(list(m = was), dir))
+    went <- 0L
+    # In a new session.
+    forget_hashes()
+    arm <- make(as_int64(value))
+    expect_identical(nrow(go(list(m = arm), dir)), 2L)
+    expect_identical(went, 0L, info = what)
+    # One arm under two names is a repeat, declared or not.
+    expect_error(go(list(m = arm, again = arm), dir), class = "hr_experiment_duplicate_arm", info = what)
+    both <- go(list(m = arm, again = arm), dir, reruns = "again")
+    expect_length(unique(both$arm_hash), 1L)
+    expect_error(go(list(m = make(as_int64("6"))), dir), class = "hr_experiment_changed", info = what)
+    # And the arm that version saved goes on in a folder begun now.
+    new <- withr::local_tempdir()
+    go(list(m = arm), new)
+    if (what != "list") {
+      went <- 0L
+      expect_identical(nrow(go(list(m = from_file(was)), new)), 2L)
+      expect_identical(went, 0L, info = what)
+    }
+  }
+})
+
+test_that("the refusal of a sweep's arm names gives names the experiment takes", {
+  arms <- hr_sweep(function(k, m) hr_arm("n", function(item, ctx) paste(k, m)), list(k = c(2, 4), m = c("a", "A")))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  run <- function(arms, tasks = exp_tasks(1)) hr_experiment(arms, tasks, runner, withr::local_tempdir(), seeds = 1)
+  e <- expect_error(run(arms), "names(arms) <- c(\"n-k-2-m-", fixed = TRUE, class = "gr_bad_setting")
+  # The line it gives works as it stands.
+  eval(parse(text = sub("^.*instead: ", "", conditionMessage(e))))
+  expect_identical(sort(unique(run(arms)$arm)), sort(names(arms)))
+  expect_error(run(list(a = 1), list("t 1" = 1)), "names(tasks) <- c(\"t-1\")", fixed = TRUE)
+  plain <- harnessr:::exp_plain_names(c("a:b", "a-b", "A=b", "\u00e9", "ok", ".."))
+  expect_identical(plain[c(2, 5)], c("a-b", "ok"))
+  expect_false(anyDuplicated(tolower(plain)) > 0L)
+  expect_silent(harnessr:::exp_check_name(plain, "arm names"))
+})
+
+test_that("a printed experiment says how many runs ended in an error and why the first did", {
+  runner <- function(arm, task, seed, run_dir) {
+    if (arm$k == 1) stop("no key\n  was set")
+    list(correct = TRUE, spent_usd = 0)
+  }
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(2), runner, withr::local_tempdir(), seeds = 1)
+  out <- utils::capture.output(print(ex))
+  at <- grep("ended in an error", out)
+  expect_identical(out[at], "    2 of them ended in an error, the first: no key was set")
+  expect_match(out[at - 1L], "^  a ")
+  # Without the column of messages, the count alone.
+  ex$error <- NULL
+  expect_output(print(ex), "2 of them ended in an error\n", fixed = TRUE)
 })

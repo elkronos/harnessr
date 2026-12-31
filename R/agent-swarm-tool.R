@@ -49,10 +49,17 @@
 #' `worker_setup`. A worker that lacks something a configuration needs, or the
 #' key its client needs, stops the swarm before its first run.
 #'
+#' Agents start in batches of at most `workers`. A batch holds only as many as
+#' have their full dollar cap free in `max_usd`, and the next batch waits for
+#' all of it to end. For four at once under the default cap of 3 US dollars,
+#' `max_usd` must be at least 12.
+#'
 #' @param tasks A list of [ag_task()]s with different ids, in one repository
 #'   and from one commit. With a `planner`, one [ag_task()].
 #' @param client The client every run uses, or a function of the task that
-#'   returns one.
+#'   returns one. With a `planner`, the function is also called with the task as
+#'   you gave it, before it is divided. That client makes the planner's request
+#'   when the planner has none of its own.
 #' @param config The [hr_config()] of every run, or a list of them by task
 #'   id. Each needs a dollar cap, and `safety.apply_patch` off.
 #' @param dir The swarm's folder.
@@ -77,7 +84,8 @@
 #'   `run_dir`, the folder of the latest try, which [ag_result()] reads.
 #'   Printing shows first what needs attention.
 #' @seealso [ag_swarm_combine()], [ag_swarm_planner()], [ag_run()];
-#'   [ag_swarm_arm()] to measure a swarm against one agent
+#'   [ag_swarm_arm()] to measure a swarm against one agent;
+#'   `vignette("swarms")`, section "A first swarm, offline"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))
@@ -353,6 +361,8 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
                            "dollar cap of one run."), ag_usd_text(cap)), "gr_bad_setting")
   }
   config$values[["budget.max_usd"]] <- own
+  # What a refusal names.
+  if (own < cap) config$set_by <- c(max_cost_usd = "`max_usd` of ag_swarm()")
   # Dividing takes no closing request, so nothing is held back for one.
   config$reserve <- list(usd = 0, calls = 0)
   st <- new.env(parent = emptyenv())
@@ -609,8 +619,8 @@ print.ag_swarm <- function(x, ...) {
 #'   [ag_task()]. `NULL` is for a swarm made with a planner: the test and the
 #'   hidden tests of the task that was divided.
 #' @param test_parse As in [ag_task()].
-#' @param deliver `"branch"` also makes a branch in your repository; see
-#'   above.
+#' @param deliver `"branch"` also makes a branch in your repository when the
+#'   test passed and nothing is missing; see Details.
 #' @param sandbox The sandbox kind, or `NULL` for the one the runs used. What
 #'   a real model wrote runs only in a sandbox that isolates it, such as
 #'   `"container"`.
@@ -619,9 +629,12 @@ print.ag_swarm <- function(x, ...) {
 #' @return An object of class `ag_swarm_combined`, which is an
 #'   [ag_result()] with two more fields: `merged`, the tasks whose patches
 #'   went in, and `left_out`, why each of the others did not, by task. Its
-#'   `status` is `"passed"` or `"failed"`, its `patch` holds everything that
-#'   merged, and its run folder is under `combined` in the swarm's folder.
-#' @seealso [ag_swarm()]
+#'   `status` is `"passed"` or `"failed"`, the verdict of the test on what was
+#'   merged. It can be `"passed"` with a task missing, so read `left_out` too.
+#'   Its `patch` holds everything that merged, and its run folder is under
+#'   `combined` in the swarm's folder.
+#' @seealso [ag_swarm()],
+#'   `vignette("swarms")`, section "Putting the patches together"
 #' @family agent
 #' @export
 #' @examples
@@ -705,7 +718,9 @@ print.ag_swarm_combined <- function(x, ...) {
               if (length(x$merged)) paste0(" (", paste(x$merged, collapse = ", "), ")") else ""))
   for (n in names(x$left_out)) cat(sprintf("  left out %s: %s\n", n, x$left_out[[n]]))
   if (!identical(x$status, "passed")) {
-    cat(sprintf("  the tests: %s\n", x$stop_reason %ag||% "NA"))
+    # A merge has no repair rounds: the reason names the limit an agent's run reaches.
+    why <- x$stop_reason %ag||% "NA"
+    cat(sprintf("  the tests: %s\n", if (identical(why, "repair_rounds")) "failed" else why))
   }
   if (!is.null(x$delivered)) cat(sprintf("  branch: %s\n", x$delivered$branch))
   cat(sprintf("  folder: %s\n", x$run_dir))

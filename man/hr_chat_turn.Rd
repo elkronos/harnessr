@@ -83,7 +83,8 @@ file.exists(page)
 }
 \seealso{
 \code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_script_client]{hr_script_client()}},
-\code{\link[=hr_trace_html]{hr_trace_html()}}
+\code{\link[=hr_trace_html]{hr_trace_html()}},
+\code{vignette("context")}, section "One turn at a time"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

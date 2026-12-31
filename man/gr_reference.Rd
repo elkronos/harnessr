@@ -117,12 +117,13 @@ tab <- data.frame(document = paste0("d", 1:6, ".pdf"),
 gr_reference(structure(list(table = tab), class = "gr_screening"),
              n = 3, of = "excluded", seed = 1)
 
-# Every kept record, and two of the four excluded ones.
+# Every kept record, and two of the three excluded ones.
 gr_reference(structure(list(table = tab), class = "gr_screening"),
              n = 2, of = "stacked", seed = 1, blind = FALSE)
 }
 \seealso{
-\code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}, \code{\link[=gr_screen]{gr_screen()}}
+\code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}, \code{\link[=gr_screen]{gr_screen()}},
+\code{vignette("review")}, section "Knowing how good the screening is"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

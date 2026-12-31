@@ -145,7 +145,8 @@
 #'   module, [ag_report()] for the page of a coding-agent run, which
 #'   contains this report, [ag_diagnose()] for a folder of runs,
 #'   [hr_trace_summary()], [hr_trace_cost()], [hr_trace_read()],
-#'   [hr_trace_save()], and `vignette("observe")`
+#'   [hr_trace_save()], and
+#'   `vignette("observe")`, section "The report and the timeline"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

@@ -129,7 +129,8 @@ ag_resume(run_dir, scripted_model())$status
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_replay]{ag_replay()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_replay]{ag_replay()}},
+\code{vignette("agent")}, section "Stopping, resuming and replaying"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -154,6 +155,7 @@ Other agent:
 \code{\link{ag_result}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

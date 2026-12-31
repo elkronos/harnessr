@@ -53,9 +53,9 @@
 #'
 #' **Workers.** With `workers` above 1, runs go to that many worker R
 #' sessions at a time, and this process writes each finished batch. A batch
-#' is sent only when all of it fits the budget at `run_usd` each; otherwise
-#' the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-#' one at a time. A run that goes alone goes to a worker too. On a laptop use
+#' holds as many runs, up to `workers`, as fit the budget at `run_usd` each.
+#' When not even one fits, the experiment stops. Without `run_usd`, a budgeted
+#' experiment runs one at a time. A run that goes alone goes to a worker too. On a laptop use
 #' 2; more than 4 is refused.
 #'
 #' The workers are new R sessions (a socket cluster), not forks of this
@@ -296,7 +296,8 @@
 #'   `interrupted` (the interrupted attempts the budget counted, as `arm`,
 #'   `task`, `seed` and `spent_usd`).
 #' @seealso [hr_experiment_read()], [hr_experiment_bench()],
-#'   [hr_experiment_metrics()], [hr_experiment_report()]
+#'   [hr_experiment_metrics()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "Running an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -317,7 +318,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
                           interrupted = c("count", "ignore"),
                           changed = c("error", "warning", "allow"),
                           arm_order = c("given", "rotate"), contrasts = NULL) {
-  plain_args(skip = "tasks")
+  plain_args(skip = c("arms", "tasks"))
+  given_arms <- arms
+  arms <- plain_values(arms)
   given_tasks <- tasks
   tasks <- plain_values(tasks)
   arm_order <- match.arg(arm_order)
@@ -349,7 +352,11 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
   exp_check_tags(task_list, started)
   exp_check_inputs(task_list)
   exp_check_case(names(arms), names(task_list), file.path(dir, "experiment.json"))
-  arm_hash <- exp_recorded_arms(dir, arms)
+  arm_hash <- vapply(arms, exp_arm_hash, character(1))
+  # An earlier version recorded an arm that is a plain list by its hash as given.
+  for (i in which(!mapply(identical, given_arms, arms))) {
+    hash_given(arm_hash[[i]], exp_arm_hash(given_arms[[i]]))
+  }
   exp_check_reruns(arm_hash, reruns)
   # A runner may refuse arms it would not run as they are written, before
   # anything is written or spent.
@@ -474,6 +481,9 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     cl <- start()
     on.exit(exp_cluster_stop(cl), add = TRUE, after = FALSE)
   }
+  # A worker does not have the watches of this session: what they would have
+  # reported comes back with the record.
+  watched <- length(hr_state$watches) > 0L
   i <- 1L
   unnamed <- 0L
   stopped <- "done"
@@ -493,7 +503,7 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
     recs <- if (parallel_ok) {
       out_n <- tryCatch(
         parallel::parLapply(cl[seq_len(n)], idx, function(j) {
-          rec <- tryCatch(one(j), error = function(e) e)
+          rec <- watch_keep(tryCatch(one(j), error = function(e) e), watched)
           try(exp_record_save(rec, rec_file(j)), silent = TRUE)
           rec
         }),
@@ -517,6 +527,10 @@ hr_experiment <- function(arms, tasks, runner, dir, seeds = 1:5, max_usd = NULL,
       out_n
     } else {
       lapply(idx, one)
+    }
+    for (k in seq_along(recs)) {
+      watch_replay(attr(recs[[k]], "watched", exact = TRUE))
+      if (!is.null(recs[[k]])) attr(recs[[k]], "watched") <- NULL
     }
     # Retain completed siblings even when the first input changed. The
     # affected runs have no score and must remain eligible for retry.
@@ -848,11 +862,20 @@ exp_cluster_stop <- function(cl) {
 #'   with `;`) and the other values the runner returned.
 #'   The `manifest` attribute holds `experiment.json` (the arms' hashes, the
 #'   tasks and the seeds), and `dir` the folder.
-#' @seealso [hr_experiment()]
+#'
+#'   A folder with no results, or one that does not exist, gives a result with
+#'   no rows and no error, so check `nrow()` when you expected runs.
+#' @seealso [hr_experiment()],
+#'   `vignette("experiments")`, section "The results as a table"
 #' @family harness
 #' @export
 #' @examples
-#' hr_experiment_read(tempfile("none-"))
+#' runner <- function(arm, task, seed, run_dir) list(correct = seed > 1, spent_usd = 0.01)
+#' dir <- tempfile("exp-")
+#' invisible(hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner, dir, seeds = 1:2))
+#' runs <- hr_experiment_read(dir)
+#' runs
+#' as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
 hr_experiment_read <- function(dir) {
   f <- file.path(dir, "results.jsonl")
   base <- c("arm", "arm_hash", "task", "cluster", "seed", "correct", "status", "spent_usd",
@@ -943,6 +966,15 @@ print.hr_experiment <- function(x, ...) {
                   exp_usd_text(round(sum(cost$usd[cost$known]), 4)),
                   if (n_unknown) sprintf(", %d run(s) of unknown cost not counted", n_unknown)
                   else ""))
+      # Such a run counts as not solved, so the share alone hides a fault of the set-up.
+      failed <- which(d[["status"]] %in% "error")
+      if (length(failed)) {
+        why <- trimws(gsub("[[:space:]]+", " ", as.character(d[["error"]][failed])))
+        why <- why[!is.na(why) & nzchar(why)][1]
+        if (!is.na(why) && nchar(why) > 200L) why <- paste0(substr(why, 1L, 200L), "...")
+        cat(sprintf("    %d of them ended in an error%s\n", length(failed),
+                    if (is.na(why)) "" else sprintf(", the first: %s", why)))
+      }
     }
   }
   left <- attr(x, "interrupted")
@@ -1004,7 +1036,8 @@ print.hr_experiment <- function(x, ...) {
 #'   `"tasks"` the tasks that lack some seed. See above.
 #' @return A data frame with the columns above, `split = "test"` and
 #'   `reportable = TRUE`, and the attribute `notes`.
-#' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()]
+#' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "The results as a table"
 #' @family harness
 #' @export
 #' @examples
@@ -1199,7 +1232,8 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #'   "budget"`), `usd` (total), `usd_per_run`, `usd_per_solved` (total
 #'   over the runs solved; `NA` when none was) and `usd_unknown` (the count
 #'   of runs of unknown cost). See above for how those runs are counted.
-#' @seealso [hr_experiment()], [hr_experiment_report()]
+#' @seealso [hr_experiment()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "Reading an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -1503,8 +1537,10 @@ exp_run_usd <- function(run_usd, task) {
 #' @noRd
 exp_check_name <- function(x, what) {
   if (any(x %in% c(".", "..")) || any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
-    gr_abort(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what),
-             class = "gr_bad_setting")
+    arg <- switch(what, "arm names" = "arms", "task ids" = "tasks")
+    gr_abort(paste0(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what), if (!is.null(arg)) {
+      sprintf(" Give these instead: names(%s) <- c(%s)", arg, paste0("\"", exp_plain_names(x), "\"", collapse = ", "))
+    }), class = "gr_bad_setting")
   }
   if (any(nchar(x, "bytes") > 255L)) {
     long <- x[nchar(x, "bytes") > 255L][1L]
@@ -1512,6 +1548,27 @@ exp_check_name <- function(x, what) {
                      what, substr(long, 1L, 40L), nchar(long, "bytes")), class = "gr_bad_setting")
   }
   invisible(x)
+}
+
+#' `x` as names exp_check_name() and exp_check_case() take, each as near to the
+#' one given as can be: those of hr_sweep() have ':', '=' and ','.
+#' @noRd
+exp_plain_names <- function(x) {
+  # useBytes: a name in another encoding stops the pattern in a C locale.
+  out <- gsub("^-|-$", "", gsub("[^A-Za-z0-9_.-]+", "-", x, useBytes = TRUE), useBytes = TRUE)
+  out <- substr(out, 1L, 240L)
+  out[!nzchar(out) | out %in% c(".", "..")] <- "x"
+  low <- function(v) chartr(paste(LETTERS, collapse = ""), paste(letters, collapse = ""), v)
+  # A name that was right stays; of the others that are alike, each gets a number.
+  for (i in which(out != x)) {
+    base <- out[i]
+    k <- 1L
+    while (low(out[i]) %in% low(out[-i])) {
+      k <- k + 1L
+      out[i] <- paste0(base, "-", k)
+    }
+  }
+  out
 }
 
 #' Refuse arm names or task ids that differ only in case, from one another or
@@ -1746,20 +1803,6 @@ exp_task_hash <- function(task) {
   hr_hash(value)
 }
 
-#' The hash of each arm: the one experiment.json in `dir` has for it when that
-#' is what an earlier version gave an arm with 64-bit integers in `params`,
-#' else the arm's own. The runs in the folder carry the recorded one.
-#' @noRd
-exp_recorded_arms <- function(dir, arms) {
-  now <- vapply(arms, exp_arm_hash, character(1))
-  old <- lapply(arms, attr, "int64_hash", exact = TRUE)
-  f <- file.path(dir, "experiment.json")
-  if (all(vapply(old, is.null, NA)) || !file.exists(f)) return(now)
-  was <- exp_manifest_read(f)[["arms"]]
-  for (a in names(arms)) if (is_nonblank(was[[a]]) && was[[a]] %in% old[[a]]) now[[a]] <- was[[a]]
-  now
-}
-
 #' Write experiment.json the first time; check the arms' and the tasks'
 #' hashes after. `tasks_changed` is what a changed task does: "error",
 #' "warning" or "ignore". The hash first recorded for a task is kept. A
@@ -1769,9 +1812,10 @@ exp_recorded_arms <- function(dir, arms) {
 #' a hash is recorded under it too, so that the two still read as one
 #' configuration. When the arm it repeats is not in this call, nothing says that
 #' it does: the hashes an earlier version gave it go in `arm_hashes_before`, for
-#' a report that is told which arm is the rerun. `given` is the tasks before their
-#' 64-bit integers were made ordinary numbers, when there were any: an earlier
-#' version recorded the hash of those.
+#' a report that is told which arm is the rerun, and for an arm object that
+#' version made. `given` is the tasks before their 64-bit integers were made
+#' ordinary numbers, when there were any: an earlier version recorded the hash of
+#' those.
 #' @noRd
 exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
                          setup = NULL, changed = "error", contrasts = NULL, done,
@@ -1780,7 +1824,8 @@ exp_manifest <- function(dir, arm_hash, tasks, seeds, tasks_changed = "error",
   old <- if (file.exists(f)) exp_manifest_read(f) else NULL
   if (!is.null(old)) {
     for (a in intersect(names(old[["arms"]]), names(arm_hash))) {
-      if (!hash_same(arm_hash[[a]], old[["arms"]][[a]])) {
+      if (!hash_same(arm_hash[[a]], old[["arms"]][[a]]) &&
+          !arm_hash[[a]] %in% unlist(old[["arm_hashes_before"]][[a]])) {
         gr_abort(sprintf(paste0("Arm '%s' has changed since the experiment in '%s' started ",
                                 "(hash %s, now %s). Give the changed arm a new name, or use a ",
                                 "new folder."), a, dir, substr(old[["arms"]][[a]], 1, 12),

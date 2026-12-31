@@ -118,7 +118,8 @@
 #'   governor's message for that request, or `NA`) and `registered_as` (the
 #'   id of the registry entry the effective window was stored in, or `NA`
 #'   when it was not stored).
-#' @seealso [hr_model_info()], [hr_register_model()]
+#' @seealso [hr_model_info()], [hr_register_model()],
+#'   `vignette("models")`, section "The window a model uses: `hr_probe_window()`"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -226,6 +227,7 @@ hr_probe_window <- function(client, model, max_usd, lengths = NULL, depths = c(0
   # probe has that much less to spend. The billionth of a dollar is the slack
   # the governor's own comparison has.
   gov <- hr_governor(max_cost_usd = max_usd, max_calls = length(lengths) * length(depths) + 1L)
+  gov <- governor_set_by(gov, c(max_cost_usd = "`max_usd` of hr_probe_window()"))
   hold <- governor_hold(gov, "reserve_usd", max_usd)
   if (est > max_usd - hold + 1e-9) over_budget(est)
   # Where the result will be stored is settled before anything is spent: a

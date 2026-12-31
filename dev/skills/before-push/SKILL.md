@@ -39,6 +39,12 @@ without its test runs. Step 3 stops before them when a quick check fails.
 - Is the R here the one GitHub has? If not, unpack the newest release beside it, install
   the packages the tests need, and name its `Rscript` in `HARNESSR_R_NEWEST`. Do the same
   for the oldest R in `DESCRIPTION` (`HARNESSR_R_OLDEST`; conda-forge has it built).
+- Are the packages of each of those R as new as on CRAN, and is the linear algebra library
+  the reference one (`extSoftVersion()["BLAS"]`)? The script asks for the few that have failed
+  tests here. When a file fails on one R only, run the same file of `origin/main` there first.
+- One thing at a time: no other tests, installs or edits of files while the script runs.
+- A branch with many changed test files: run each once on the newest and the oldest R in a copy
+  before step 3, so that all faults show at once.
 - A change to `dev/ci/` or a workflow: run `test-pr-checks.R` and try the script on
   one case that should pass and one that should fail, before any long run.
 - For each new or changed test, ask what happens to it without the optional

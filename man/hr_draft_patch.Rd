@@ -51,7 +51,9 @@ The path of the patch, invisibly. The record holds \code{name}, \code{why},
 \code{hr_draft_patch()} writes a proposed change to files of a repository as a
 unified diff, \verb{<name>.patch}, and a record of it, \verb{<name>.json}, into
 \code{dir}. It reads the repository and writes nothing else: the patch is for
-a person to review and apply with \verb{git apply}, or not.
+a person to review and apply with \verb{git apply}, or not. It needs the git
+program on the PATH, and stops with an error of class \code{gr_bad_setting}
+without it.
 }
 \details{
 A draft of a tool (\code{kind = "tool"}) is written only with
@@ -72,7 +74,8 @@ unlink(c(repo, drafts), recursive = TRUE)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}
+\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}},
+\code{vignette("experiments")}, section "Draft patches"
 
 Other harness: 
 \code{\link{gr_arm}()},

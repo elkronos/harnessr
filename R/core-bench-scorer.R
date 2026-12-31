@@ -55,7 +55,8 @@
 #'   benchmark.
 #' @param normalise `TRUE` to fold case and white space before comparing.
 #' @return An object of class `hr_scorer`: a list of `name` and `fn`.
-#' @seealso [hr_benchmark()]
+#' @seealso [hr_benchmark()],
+#'   `vignette("evaluate")`, section "Arms and scorers"
 #' @family harness
 #' @export
 #' @examples

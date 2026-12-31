@@ -88,7 +88,11 @@ either, that would be a point, which reads as certainty. If the labels are
 clusters), the interval is then the Wilson interval of the labels.
 Otherwise it is \code{NA}. \code{se} is \code{NA} in both cases and \code{note} says which. With few labels
 and a rate near 0 or 1 the normal interval is too narrow even when it is
-not a point.
+not a point. It is then also not held to the range of the outcome: a bound of
+a rate can be below 0 or above 1. It is returned as computed, as in the
+authors' own software, since a bound cut to 1 would hide that the
+approximation is poor there. Take such an interval as a sign that more labels
+are needed.
 
 \strong{Clustered units.} Units that share a cluster (questions on one
 document, tasks from one repository) are not independent, and treating
@@ -118,6 +122,8 @@ Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 \doi{10.1126/science.adi6000}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_agreement}()},
 \code{\link{hr_alt_test}()},

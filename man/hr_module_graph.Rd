@@ -44,6 +44,7 @@ unlink(f)
 }
 \seealso{
 \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_module_card]{hr_module_card()}}, \code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_config]{hr_config()}},
-\code{\link[=hr_module_indicators]{hr_module_indicators()}}
+\code{\link[=hr_module_indicators]{hr_module_indicators()}},
+\code{vignette("observe")}, section "What did each module change?"
 }
 \concept{modules}

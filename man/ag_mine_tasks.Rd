@@ -34,6 +34,9 @@ prompt never states: \code{"tag"}, \code{"state"} or \code{"none"}, as above.}
 An \code{\link[=ag_task_set]{ag_task_set()}} of specifications with \code{repo = TRUE}, each
 with \code{source} holding the commit and its subject. Run its tasks with
 \code{ag_task_set_tasks(set, repo)}.
+When no commit fits, the call stops with an error of class \code{ag_no_tasks}.
+Raise \code{max_r_files}, \code{max_r_lines} or \code{max_test_files}, or use a
+repository whose commits change code and its tests together.
 }
 \description{
 Reads the history of an R package's git repository and turns each small
@@ -90,7 +93,8 @@ ag_mine_tasks(repo, "mine")
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}}
+\code{\link[=ag_task_set_verify]{ag_task_set_verify()}}, \code{\link[=ag_task_set]{ag_task_set()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -115,6 +119,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

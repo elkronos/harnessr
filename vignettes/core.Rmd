@@ -1,5 +1,7 @@
 ---
 title: "The core: calls, clients and results"
+description: >
+  Make calls through any kind of client, and read the result, the trace, structured replies and tool calls.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{The core: calls, clients and results}
@@ -74,10 +76,11 @@ Before it sends anything, `hr_call()` does three things:
   [Limits and refusals](#refusals) below). A request that would pass one is not
   sent.
 
-Two options can stop a request before these steps, with an error:
-`secret_guard` refuses one that carries a credential's value, and
-`offline_only` refuses any request that would reach a model ([Guards on what
-leaves the session](#set-guards) below).
+Two options can also stop a request with an error. `secret_guard` refuses one
+that carries a credential's value, before these steps. `offline_only` refuses
+one that would reach a model, after `hr_call()` has looked in the cache, so you
+still get a cached reply ([Guards on what leaves the session](#set-guards)
+below).
 
 The diagram follows one request from `hr_call()` to its result, with the four
 places it can end early: no room for a reply, a refusal at either governor
@@ -146,7 +149,8 @@ str(unclass(res), give.attr = FALSE)
 | `attempts` | Requests sent for this reply, retries included. 0 for a reply from a cache or a recording, `NA` when the transport does not say. |
 
 A request the run's limits stopped also has `refused = TRUE` and the condition
-in `refusal`. A reply that asks for tools has `tool_calls` ([Tool
+in `refusal`. A reply that is not whole has `incomplete = TRUE` ([Failed
+calls](#when-a-call-fails) below). A reply that asks for tools has `tool_calls` ([Tool
 calls](#tools)). A provider that reports its prompt cache apart from the
 input, as Anthropic's API does, adds `cache_write` to `usage`, the input
 tokens written to the cache, with `convention = "cache_apart"`; harnessr
@@ -179,18 +183,22 @@ c(ok = r$ok, finish_reason = r$finish_reason, error = r$error)
 ```
 
 A reply cut off at the output cap keeps `ok = TRUE`, because its text is what
-the model wrote, but its `finish_reason` is `"length"`. Check for it wherever
-you need the whole reply. `mode = "at_cap"` marks every reply as cut off:
+the model wrote, but its `finish_reason` is `"length"`. A provider can also end
+a reply early for another reason, such as `"content_filter"`. That reply keeps
+`ok = TRUE` too, and the first one for each model and reason warns with class
+`hr_reply_incomplete`. In both cases the result has `incomplete = TRUE`, and a
+cache does not store it. Where you need the whole reply, check
+`isTRUE(r$incomplete)`. `mode = "at_cap"` marks every reply as cut off:
 
 ```{r}
 capped <- hr_mock_client(function(messages, params) "Revenue was", mode = "at_cap")
 r <- hr_call(capped, "What was revenue in 2024?", max_output = 20)
 r
-r$finish_reason
+c(finish_reason = r$finish_reason, incomplete = r$incomplete)
 ```
 
-Check a result in this order: `ok` first, then `finish_reason`, then the text
-itself.
+Check a result in this order: `ok` first, then `incomplete`, then the text
+itself. `finish_reason` says why a reply stopped.
 
 A mock given a vector of HTTP status codes answers call `i` with the `i`-th
 status. Here the provider is rate limited (429), then fails (500), then
@@ -216,7 +224,14 @@ so two clients with two keys can work side by side in one R session. Every
 client works with a trace, the run's limits, a cache and a replay; the
 sections below say where one kind differs. Four kinds of client send the request
 to a model or a function, one answers from a recording, and a cache can be
-attached to any of them.
+attached to any of them. A reply arrives whole: harnessr waits until the model has
+finished and does not stream the text as it is written.
+
+To look at a request before you send it, use `hr_preview_call()`. It needs no client. Give it a
+model, an output cap and your messages as a list of `list(role =, content =)`. A plain string,
+which `hr_call()` takes, is refused. It gives the size of the prompt and, for a model with a
+price, what the call costs if the reply fills the cap. `hr_preview_config()` shows the model and
+the limits a coding-agent configuration gives a run.
 
 ### A stand-in: `hr_mock_client()`
 
@@ -272,7 +287,7 @@ hr_call(bk, "What was revenue in 2024?", max_output = 100)
 `params` carries `model`, `max_output`, `temperature`, `schema`, `schema_name`
 and `prompt_tokens`, and `effort` and `draw_index` when the call has them. The
 temperature is the one an `hr_client()` request would carry: the call's, else
-`hr_options("temperature")`, and `NULL` for a model that takes none. The
+`temperature` in `hr_options()`, and `NULL` for a model that takes none. The
 handler can use or ignore any of them. A backend client sends no tools, so
 `hr_call()` refuses a request with `tools` to it, with an error of class
 `hr_tools_unsupported`; a mock's handler gets them in `params$tools`.
@@ -325,22 +340,38 @@ model, `api`, the base URL, headers, retries and the timeout. With `api =
 "messages"` the base URL is Anthropic's, whatever `api_base` says; pass
 `base_url` for a gateway. Changing an option afterwards does not change a
 client you already built. Build it again, or pass the value as an argument.
-For a gateway that needs its own headers, pass `headers =`;
-`vignette("harnessr")` covers gateways and keys.
 
-`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`, sends
-the key in an `x-api-key` header and reads it from `ANTHROPIC_API_KEY` when
-you give none. It marks the end of the system prompt, the tools and the
-conversation for the provider's prompt cache, so a request that repeats an
-earlier one's beginning pays a reduced rate for that part. `prompt_cache` sets
-how long the provider keeps it: `"5m"` (the default), `"1h"` or `"none"`.
-`cache_marks = "prefix"` marks only the tools and the system prompt, for
-requests whose conversation does not come back; the default is `"both"`. That
-API version refuses a temperature, so the client sends none: the step's
-`params` keeps a temperature the call asked for as `unsent_temperature`, and
-the cache key leaves it out, so a temperature sweep on this API is one cache
-entry, not one per temperature. Use it for Claude rather than Anthropic's
-OpenAI-compatible endpoint, which caches nothing:
+A company gateway often wants headers of its own, such as Azure's `api-key`. Pass them
+in `headers`:
+
+```{r eval = FALSE}
+gateway <- hr_client(
+  base_url = "https://gateway.example.com/openai/v1", api = "chat",
+  headers  = c("api-key" = Sys.getenv("GATEWAY_KEY"), Authorization = NA))
+```
+
+`Authorization = NA` leaves out the header harnessr would add, which keeps a personal
+`OPENAI_API_KEY` off the gateway. A client with any header of its own needs no key.
+`hr_options(api_headers = )` sets the same headers for each client you build after it,
+which suits a project's `.Rprofile`.
+
+`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`. Use it for Claude rather
+than Anthropic's OpenAI-compatible endpoint, which caches nothing.
+
+- **The key** goes in an `x-api-key` header. The client takes it from `api_key`, then from the
+  `harnessr.api_key` option, then from `ANTHROPIC_API_KEY`. The option wins over the variable, so
+  do not keep an OpenAI key in it if you also use this API.
+- **The provider's prompt cache.** The client marks the end of the system prompt, the tools and
+  the conversation, so a request that repeats an earlier one's beginning pays a reduced rate for
+  that part.
+    - `prompt_cache` sets how long the provider keeps it: `"5m"` (the default), `"1h"` or `"none"`.
+    - `cache_marks = "prefix"` marks only the tools and the system prompt, for requests whose
+      conversation does not come back. The default is `"both"`.
+- **The temperature.** This API version refuses one, so the client sends none. The step's `params`
+  keeps a temperature the call asked for as `unsent_temperature`. The cache key leaves it out, so
+  a temperature sweep on this API is one cache entry, not one per temperature.
+
+This client is built with a made-up key and sends nothing:
 
 ```{r}
 hr_client(model = "claude-example", api = "messages", api_key = "sk-ant-example")
@@ -350,9 +381,7 @@ harnessr knows the limits of the current Claude models, the efforts each
 takes and how each turns thinking off, but ships no prices. Set the prices
 first, with `cached_input_usd` and `cache_write_usd` for the cache ("Adding a
 model or changing one" in `vignette("models")`). The `prompt_cache` default
-is provisional: a measurement study now under way will inform it, and any
-change will be announced in NEWS. See "Where defaults come from" in
-`vignette("settings")`.
+is provisional; see "Where defaults come from" in `vignette("settings")`.
 
 ### Any provider ellmer supports: `hr_ellmer_client()`
 
@@ -371,10 +400,21 @@ claude <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
 hr_call(claude, "What was revenue in 2024?")$text
 ```
 
+A local model costs nothing, so register it at zero. harnessr may not know its limits, so
+give the context window your server runs it with:
+
+```{r eval = FALSE}
+hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
+                  input_usd = 0, output_usd = 0)
+local <- hr_ellmer_client(chat_ollama(model = "llama3.1"))
+hr_call(local, "What was revenue in 2024?")$text
+```
+
 Each call runs on a fresh copy of your chat with its turns cleared, so no
 history passes from one call to the next and your chat object is left as it
 was. When the messages of a call include earlier assistant replies, as in
-`hr_conversation()`, they are given to the copy as turns with their roles. The chat fixes three settings for every call: the temperature and
+`hr_conversation()`, they are given to the copy as turns with their roles. The chat fixes three
+settings for every call: the temperature and
 the reasoning effort are those the chat was built with (a call that asks for
 another warns once), and the output cap carries over only with ellmer 0.5.0 or
 later. `?hr_ellmer_client` lists what carries over. A `temperature` in a
@@ -411,13 +451,14 @@ hr_cache_stats(cache)[, c("entries", "hits", "misses", "writes")]
 The handler ran once. The second result says `cached = TRUE` and
 `attempts = 0`, and a trace counts it as a call that cost nothing. The key is
 the exact request: the messages, the model, the output cap, the temperature
-(except on the Messages API, which sends none), the schema, the effort, any extra body fields, the tools offered (when there
+(except on the Messages API, which sends none), the schema, the effort, any extra body fields,
+the tools offered (when there
 are any) and the draw index, with the client's identity. Change any of them
 and the call misses.
 
 A failed reply is never stored, and neither is a reply cut off at its cap, so
 running again asks again. `hr_cache()` keeps its entries under `tempdir()`
-unless you give it a directory or set `hr_options(cache_dir =)`, so by default
+unless you give it a directory or set `cache_dir` in `hr_options()`, so by default
 a cache lasts only for the session. `hr_cache_clear()` empties one and returns
 the number of entries it removed, invisibly, so `hr_cache_stats()` shows the
 result:
@@ -458,9 +499,9 @@ answered, `repeats` the hits that reused the last reply, `misses` the calls it
 could not answer, and `legacy_hits` the hits matched by an older key.
 
 A replay matches each call on its messages, its model, its effort, its
-temperature, its output cap, its schema and any tools it offers. A call the recording does not hold
-stops with an error of class `gr_replay_miss`, since the run no longer matches
-the recording:
+temperature, its output cap, its schema, any extra body fields and any tools it
+offers. A call the recording does not hold stops with an error of class
+`gr_replay_miss`, since the run no longer matches the recording:
 
 ```{r}
 tryCatch(hr_call(rp, "What was profit in 2024?"),
@@ -563,7 +604,7 @@ a run".
 
 A trace records five fields about who ran it and why: `system`, `owner`,
 `run_by`, `purpose` and `approved_by`. Give them to `hr_trace()`, or set them
-once for every trace with `hr_options(actor =)`; a field set in neither place
+once for every trace with `actor` in `hr_options()`; a field set in neither place
 is `NA`:
 
 ```{r}
@@ -713,100 +754,11 @@ cache a reply that fails (`?hr_arm`). Through ellmer, a schema ellmer cannot
 express is sent as an instruction in the prompt instead, with a warning of class
 `gr_ellmer_schema`.
 
-### Checking settings: `hr_param()`, `hr_schema()` and `hr_validate()`
+<a id="checking-settings-hr_param-hr_schema-and-hr_validate"></a>
 
-A second kind of schema checks settings. `hr_param()` declares one
-setting, `hr_schema()` collects them, and `hr_validate()` checks a list of
-values against them. Use it for the settings of your own steps and modules:
-
-```{r}
-reply_settings <- hr_schema(
-  hr_param("max_words", "integer", default = 50L, min = 1, max = 500,
-           help = "Longest reply, in words."),
-  hr_param("style", "enum", choices = c("plain", "bullets"),
-           help = "How the reply is laid out."))
-reply_settings
-str(hr_validate(reply_settings, list(style = "bullets")))
-```
-
-The print gives one line per setting: its name, its type, its tier (`"basic"`
-or `"advanced"`, for grouping the settings in an interface), the status of the
-evidence for its default (`-` when none is declared) and its bounds or choices.
-
-A value left out gets its default. A number out of range moves to the nearest
-bound with a `gr_clamped` warning, and a name the schema does not have is an
-error of class `hr_unknown_param`:
-
-```{r}
-tryCatch(hr_validate(reply_settings, list(max_word = 10)),
-         hr_unknown_param = function(e) conditionMessage(e))
-```
-
-The spec constructors of the document layer, `gr_read_spec()`,
-`gr_segment_spec()` and `gr_ingest_spec()`, check their arguments against
-schemas built the same way. A bound can depend on another setting.
-`hr_validate()` resolves the parameters in schema order, so a parameter whose
-bound depends on another, such as `overlap_tokens` below, comes after it:
-
-```{r}
-chunk_settings <- hr_schema(
-  hr_param("max_tokens", "integer", default = 1200L, min = 32, max = 1e6,
-           help = "Largest chunk, in tokens."),
-  hr_param("overlap_tokens", "integer", default = 0L, min = 0,
-           max = function(p) p$max_tokens - 1L,
-           help = "Tokens repeated between neighbouring chunks."),
-  hr_param("order", "enum", choices = c("relevance", "document"),
-           help = "How chosen chunks are ordered in the prompt."))
-chunk_settings
-```
-
-The `gr_clamped` warning also has class `hr_param_clamped`. An `enum` is
-matched as `match.arg()` matches, so an unambiguous abbreviation is accepted:
-
-```{r}
-withCallingHandlers(
-  str(hr_validate(chunk_settings,
-                  list(max_tokens = 100, overlap_tokens = 500, order = "doc"))),
-  gr_clamped = function(w) {
-    message(conditionMessage(w))
-    invokeRestart("muffleWarning")
-  })
-```
-
-A value outside an `enum`'s choices raises an error of class `gr_bad_setting`
-that names the choices.
-
-The types are `integer`, `number`, `string`, `boolean`, `enum`,
-`string_vector`, `named_map`, `module_ref` and `file`; `?hr_param` gives the
-rule for each. For a parameter that needs a rule of its own, a `resolve`
-function replaces the type's rule.
-
-The other fields describe the parameter and do not check it:
-
-- `help`: one plain sentence.
-- `cost_class`: how it moves the cost of a run, one of `"none"`, `"local"`,
-  `"per_call_constant"`, `"per_unit"`, `"per_sample"` or `"per_round"`.
-- `affects_output`: whether it belongs in cache and store keys.
-- `tier`: `"basic"` or `"advanced"`, for grouping in a user interface.
-- `evidence`, `depends_on` and `since`.
-
-A later interface or command line can build its controls from these fields.
-
-Two more fields say who may change a setting and which way is safer. `who`
-is `"user"` (the default), `"llm_within_bounds"`, `"both"` or `"locked"`.
-`tighten_only` is `"lower"` or `"higher"`, the direction that makes a number
-or a switch safer. `hr_validate(loosen = FALSE)` then refuses a value on the
-loose side of the default, with an error of class `hr_loosened`, which is how
-an automated run keeps a safety setting from being loosened:
-
-```{r}
-loop_settings <- hr_schema(
-  hr_param("max_steps", "integer", default = 20L, min = 1, max = 200,
-           tighten_only = "lower", help = "Most steps a loop may take."))
-str(hr_validate(loop_settings, list(max_steps = 10), loosen = FALSE))
-tryCatch(hr_validate(loop_settings, list(max_steps = 50), loosen = FALSE),
-         hr_loosened = function(e) conditionMessage(e))
-```
+A second kind of schema checks the settings of a step or module of your own:
+`hr_param()`, `hr_schema()` and `hr_validate()`, shown under "Parameter schemas" in
+`vignette("extending")`.
 
 ## Tool calls {#tools}
 
@@ -880,10 +832,38 @@ a policy (`vignette("agent")`).
 
 ## Checking a reply
 
-The checks in R come first: `ok`, then `finish_reason`, then whether the text
-parses or says what it should. For a check that needs a program, such as running
-code a model wrote, `hr_step_command()` builds a step that runs a command you
-name and reads its result as `"passed"` or `"failed"`. Here a model writes R
+The checks in R come first: `ok`, then `incomplete`, then whether the text
+parses or says what it should. When the text fails your check, ask once more and name
+the problem. This check wants a figure with one decimal:
+
+```{r}
+drafter <- hr_mock_client(function(messages, params) {
+  if (grepl("^Correct", messages[[1]]$content)) "Revenue was 45.2 million dollars."
+  else "Revenue was about 45 million dollars."
+})
+has_figure <- function(text) grepl("[0-9][.][0-9] million", text)
+
+tr <- hr_trace()
+reply <- hr_call(drafter, "What was revenue in 2024?", trace = tr)
+if (reply$ok && !has_figure(reply$text)) {
+  reply <- hr_call(drafter, paste("Correct this reply. Give the figure with one decimal:",
+                                  reply$text), trace = tr)
+}
+reply$text
+has_figure(reply$text)
+tr$calls
+```
+
+Both requests are on one trace, so the run's limits count the second one too. A reply can
+fail twice, so check again at the end, as here, and decide what your code does then. To
+repeat until the check passes, with a limit on how often, build a small workflow: "Add a
+check and a loop" in `vignette("workflows")`.
+
+### A check that runs a program {#check-with-a-program}
+
+For a check that needs a program, such as running code a model wrote,
+`hr_step_command()` builds a step that runs a command you name and reads its result as
+`"passed"` or `"failed"`. Here a model writes R
 code, and the step runs it with `Rscript`:
 
 ```{r}
@@ -1085,9 +1065,10 @@ and the runs of a benchmark.
 
 ## Errors and warnings by class
 
-Every error and warning the core raises has a class, so you can catch the one
-you expect and let the others through. Errors inherit from `gr_error` and
-warnings from `gr_warning`:
+Most errors and warnings of the core have a class of their own, so you can catch
+the one you expect and let the others through. Most errors inherit from
+`gr_error` and most warnings from `gr_warning`; a few are plain R errors or
+warnings, which `error` and `warning` catch:
 
 ```{r}
 tryCatch(hr_call(cl, "What was revenue?", draw_index = -1),
@@ -1096,85 +1077,12 @@ tryCatch(hr_call(cl, "What was revenue?", draw_index = -1),
 
 A failed request raises no error: it comes back as a result with `ok = FALSE`.
 A request refused before it is built for what it carries does raise one:
-tools sent to a client that cannot send them, a credential under
-`secret_guard`, and a request that would reach a model under `offline_only`.
-The classes below are the ones raised by the functions this guide covers: a
-call, its clients, a trace, a schema and a check. Benchmarks, chains and skills
-raise classes of their own, such as `hr_bad_arm` and `hr_unknown_setting`;
-their help pages (`?hr_arm`, `?hr_chain`) and `vignette("compose")` name them.
+tools sent to a client that cannot send them, a message part with no text, a
+credential under `secret_guard`, and a request that would reach a model under
+`offline_only`.
 
-Errors:
-
-- `gr_auth_error`: no API key could be found, or the key holds a control
-  character. A key with a control character also has the class `gr_bad_key`.
-- `gr_bad_setting`, `gr_bad_option` and `hr_unknown_param`: an argument, an
-  option or a schema value that is not allowed. `hr_loosened`, also a
-  `gr_bad_setting`, is a tighten-only value on the loose side of its
-  default under `hr_validate(loosen = FALSE)`.
-- `hr_tools_unsupported`: a request with tools or tool messages to a client
-  that cannot send them.
-- `hr_secret_outbound`: under `secret_guard`, a request that carries the value
-  of a credential variable. The message names the variable, never the value.
-- `hr_offline_only`: under `offline_only`, a request that would reach a model.
-- `hr_bad_step`: a step from `hr_step_command()` built with a bad argument, or
-  called with an input it cannot take.
-- `gr_file_not_found`: `hr_replay_client()` given a trace file that does not
-  exist.
-- `gr_header_error`: a malformed `headers` set for `hr_client()`.
-- `hr_provider_mismatch`, also a `gr_bad_setting`: `hr_client()` given a model
-  of one provider and the `api` of another, so the key would go to the wrong
-  one.
-- `gr_bad_backend`: an ellmer chat that lacks a method the adapter needs.
-- `gr_replay_miss`, `hr_replay_exhausted`, `gr_replay_unreadable` and
-  `gr_replay_empty`: a replay that diverged from its recording, ran past it, or
-  could not read it.
-- `gr_bad_trace`: something that is not a trace where one is needed.
-- `gr_budget_error`: a prompt that cannot fit the model's context window.
-- `gr_call_cap` and `gr_cost_cap`: limits that leave a benchmark's reader, or
-  an embedding request, too little before it starts. Both are also warnings when
-  a batch of requests cannot all fit under the limits.
-- `gr_embed_error`: an embedding request that failed where no fallback was
-  allowed.
-- `gr_unknown_model` (under `unknown_model_action = "error"`) and
-  `hr_bad_models_file`.
-- `gr_missing_dep`: an optional package a feature needs is not installed.
-
-Warnings:
-
-- `gr_unknown_model`: a model id the registry does not hold, under the default
-  `unknown_model_action = "warn"`.
-- `gr_clamped` and `hr_param_clamped`: a setting moved to its nearest bound.
-- `gr_bad_setting`: also a warning, when `hr_call()` gets a `max_output` that
-  is not one number and uses the model's limit instead.
-- `gr_effort_unknown`: an effort level harnessr does not know, sent as given.
-- `hr_temperature_dropped` and `hr_effort_unsent`: a temperature or an effort
-  the call asked for and the model was not sent.
-- `hr_listener_error`: the listener or progress file of `hr_watch()` failed;
-  the run went on.
-- `hr_unpriced_model` and `hr_stale_price`: a request to a model with no price,
-  and a cost computed from old prices.
-- `hr_legacy_key`: a cache or a replay that matched a reply by an older key.
-- `gr_ellmer_model`, `gr_ellmer_temperature`, `gr_effort_unsupported`,
-  `gr_ellmer_max_output` and `gr_ellmer_schema`: a setting an ellmer chat
-  cannot take per call. `gr_ellmer_model` means a call named a model other
-  than the one the chat was built with.
-- `gr_ellmer_roles`: a conversation that ends with an assistant message went
-  through an ellmer chat as one user message, without its roles.
-- `gr_embed_fallback` and `gr_backend_no_embeddings`: embeddings replaced by
-  word-overlap vectors, the second because the client has no way to embed.
-- `gr_parallel_unavailable`: `parallel = TRUE` without the future and
-  future.apply packages, so the work runs one item at a time.
-
-Conditions that are neither: `hr_budget_refused`, signalled for each request the
-limits stop, with `hr_model_not_allowed` added when the model is not in
-`allowed_models`, and `hr_budget_stopped`, the warning a benchmark gives when its
-limits stopped runs. `hr_context_overflow` is signalled when a provider refuses
-a prompt as longer than the model's window; the failed result carries the same
-name in `$error_class`, and its `$overflow` holds the local count of the prompt
-and the window. `vignette("context")` shows it, and the `on_overflow` option
-that retries such a request once with a smaller prompt you make. A warning of
-class `hr_overflow_refit_failed` says that function failed or gave nothing
-`hr_call()` can send. `vignette("runs")` lists the document layer's classes.
+`vignette("conditions")` lists common classes of errors, warnings and signals, says when
+each arises and links to the section that explains many of them.
 
 ## API keys and options
 
@@ -1191,8 +1099,17 @@ hr_api_key("  sk-example\n")
 
 Called with no argument, it returns your real key, so do not print it where
 others can see. A mock, backend or replay client needs no key.
-"Connecting to a model" in `vignette("harnessr")` covers where to keep a key
-and how to reach a company gateway.
+"Connecting to a model" in `vignette("harnessr")` shows where to keep a key.
+
+You can set a key in three ways besides `.Renviron`. `hr_client()` reads the option
+whichever `api` it uses, so with keys from two providers keep each in its own environment
+variable:
+
+```{r eval = FALSE}
+Sys.setenv(OPENAI_API_KEY = "sk-...")    # for this session
+options(harnessr.api_key = "sk-...")     # in an .Rprofile
+cl <- hr_client(api_key = "sk-...")      # for one client, such as in a Shiny app with many users
+```
 
 `hr_options()` reads and sets the session's options. With one name it returns
 that option, with named values it sets them and returns the old ones, and with
@@ -1208,17 +1125,59 @@ hr_options(prev)
 `?hr_options` documents each option, and `vignette("settings")` lists every
 setting with its default and where the default came from.
 
-## Choosing the settings
+## Where the layers build on this {#where-the-document-layer-builds-on-this}
+
+Every reading function in the document layer makes its chat requests with
+`hr_call()` and its embedding requests with `hr_embed()`, and records them in a
+trace, so everything above applies to a whole document. `answer_document()`
+takes the same clients and returns the trace of its run in `$trace`;
+`vignette("harnessr")` starts there.
+
+The coding agent builds on the same calls. `ag_run()` sends each request of
+its loop with `hr_call()`, on a trace whose governor `hr_config_governor()`
+built from the run's configuration. It records the settings the run started
+with, its tool calls, policy decisions, guards, checkpoints and repair rounds
+with `hr_trace_event()`, and returns the trace in `$trace`;
+`vignette("agent")` starts there.
+
+
+## Next
+
+- `vignette("models")`: the model registry, setting prices, cost estimates and
+  token counts.
+- `vignette("context")`: how much room a prompt has, and what is cut when it
+  does not fit.
+- `vignette("effort")`: how hard a reasoning model reasons, call by call or
+  stage by stage.
+- `vignette("runs")`: limits, the governor, caching across sessions, and
+  replaying a whole run.
+- `vignette("observe")`: reading a run back from its trace: what it did, what
+  it cost, which modules fired and why it failed.
+- `vignette("sharing")`: trace files, the HTML report of a run with its
+  timeline, and a store that keeps many runs.
+- `vignette("compose")`: steps and chains built from calls like these, and a
+  draft, check and revise chain for code a model writes.
+- `vignette("evaluate")`: benchmarks, checks that run a program, and
+  calibrating signals.
+- `vignette("judges")`: a model judge, its rubric, and the people who check
+  it.
+- `vignette("extending")`: registering your own modules, the cards that say
+  what each may do, and checking them against the contract.
+- `vignette("agent")`: the coding agent, which runs its loop on these calls.
+- `vignette("configuration")`: one validated object for every setting of a
+  run, with its caps on by default.
+- `vignette("settings")`: every setting with its default.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 Each option a call reads has four parts below: what it controls, the signs
 that point to changing it, where its default came from, and how to test a
 change.
 
-The defaults of the tuning settings here (`max_retries`, `retry_pause_base`,
-`request_timeout` and `temperature`) are provisional: a measurement study now
-under way will inform them, and any change will be announced in NEWS. See
-"Where defaults come from" in `vignette("settings")`. The guards and the
-limits are choices, not tuned values.
+These defaults are provisional; see "Where defaults come from" in
+`vignette("settings")`. That holds for the tuning settings here (`max_retries`,
+`retry_pause_base`, `request_timeout` and `temperature`). The guards and the limits are
+choices, not tuned values.
 
 ### Model and endpoint: `model`, `api`, `api_base`, `api_headers` and `embedding_model` {#set-endpoint}
 
@@ -1245,7 +1204,7 @@ gateway requires its own headers in `api_headers`.
 
 **Where the defaults came from.** `"gpt-5.6-terra"`, the Responses API and
 OpenAI's address are the package's choice of a default provider. No
-measurement backs them, and `gr_settings_table("options")` declares no evidence
+measurement backs them, and `gr_settings_table()` with `"options"` declares no evidence
 for them.
 
 **How to test them.** Two clients for two models are two values, so you can
@@ -1310,21 +1269,31 @@ limits an embedding request is held to.
 
 ### Retries and timeouts: `max_retries`, `retry_pause_base` and `request_timeout` {#set-retries}
 
-**What they control.** `hr_client()` retries a request that failed with a
-status worth retrying (408, 409, 425, 429, 500, 502, 503, 504 and 529) or with
-no response at all, up to `max_retries` times (4 by default). It waits a
-random time between half and all of `retry_pause_base` times 2 to the power of
-n - 1 after the n-th failed attempt. With the default of 2 seconds that is 1
-to 2 seconds, then 2 to 4, then 4 to 8, at most 60 seconds, or what the
-provider's `Retry-After` header says, also at most 60 seconds. A 429 that says
-the account is out of quota is not retried. When the reply carries an
-`x-should-retry` header, that decides instead of the status. A retry the run's
-limits do not allow is not sent. `request_timeout` (120 seconds) is how long
-one request may take. A reply arrives all at once, so a request that asks for
-many output tokens gets longer: at least 60 seconds plus one second per 30
-tokens it asks for, up to an hour. With a cap of 32,768 tokens that is about
-1,150 seconds. These apply to `hr_client()` alone: a backend handler does its
-own retrying, and the mock does none.
+**What they control.** How often `hr_client()` sends a failed request again, how long it waits
+before it does, and how long one request may take. They apply to `hr_client()` alone: a backend
+handler does its own retrying, and the mock does none.
+
+What is retried:
+
+- A request that got no response at all, or a status worth retrying: 408, 409, 425, 429, 500, 502,
+  503, 504 or 529. It is retried up to `max_retries` times (4 by default).
+- When the reply carries an `x-should-retry` header, that decides instead of the status.
+- A 429 that says the account is out of quota is not retried.
+- A retry the run's limits do not allow is not sent.
+
+How long it waits:
+
+- After the n-th failed attempt the longest wait is `retry_pause_base` times 2 to the power of
+  n - 1, at most 60 seconds. The wait is a random time between half of that and all of it.
+- With the default of 2 seconds that is 1 to 2 seconds, then 2 to 4, then 4 to 8.
+- A `Retry-After` header from the provider replaces that wait, also at most 60 seconds.
+
+How long one request may take:
+
+- `request_timeout` sets it, 120 seconds by default.
+- A reply arrives all at once, so a request that asks for many output tokens gets longer: at least
+  60 seconds plus one second per 30 tokens it asks for, up to an hour. With a cap of 32,768 tokens
+  that is about 1,150 seconds.
 
 **Signs they need changing.** A failed result with `retryable = TRUE` means
 the retries ran out before the provider answered; raise `max_retries`, or send
@@ -1334,7 +1303,7 @@ transport error after `request_timeout` seconds, on a long reply, needs a larger
 timeout.
 
 **Where the defaults came from.** The package set them when it gained its
-HTTP client and has not tuned them since; `gr_settings_table("options")` lists
+HTTP client and has not tuned them since; `gr_settings_table()` with `"options"` lists
 them as untested.
 
 **How to test them.** The mock reproduces a sequence of statuses, so you can
@@ -1370,7 +1339,7 @@ re-run gets the same text. A cache key includes the temperature, so changing it
 misses every cached reply.
 
 **Where the default came from.** `NULL` leaves the choice to the model;
-`gr_settings_table("options")` lists it as untested.
+`gr_settings_table()` with `"options"` lists it as untested.
 
 **How to test it.** Send the same request as several draws, with `draw_index`
 1 to N, and compare the replies. Each draw is its own cache entry and its own
@@ -1451,48 +1420,9 @@ hr_trace()$actor[c("system", "owner", "run_by")]
 hr_options(prev)
 ```
 
-## Where the layers build on this {#where-the-document-layer-builds-on-this}
-
-Every reading function in the document layer makes its chat requests with
-`hr_call()` and its embedding requests with `hr_embed()`, and records them in a
-trace, so everything above applies to a whole document. `answer_document()`
-takes the same clients and returns the trace of its run in `$trace`;
-`vignette("harnessr")` starts there.
-
-The coding agent builds on the same calls. `ag_run()` sends each request of
-its loop with `hr_call()`, on a trace whose governor `hr_config_governor()`
-built from the run's configuration. It records the settings the run started
-with, its tool calls, policy decisions, guards, checkpoints and repair rounds
-with `hr_trace_event()`, and returns the trace in `$trace`;
-`vignette("agent")` starts there.
-
 ```{r include = FALSE}
 hr_options(old)
 ```
 
-## Next
-
-- `vignette("models")`: the model registry, setting prices, cost estimates and
-  token counts.
-- `vignette("context")`: how much room a prompt has, and what is cut when it
-  does not fit.
-- `vignette("effort")`: how hard a reasoning model reasons, call by call or
-  stage by stage.
-- `vignette("runs")`: limits, the governor, caching across sessions, and
-  replaying a whole run.
-- `vignette("observe")`: reading a run back from its trace: what it did, what
-  it cost, which modules fired and why it failed.
-- `vignette("sharing")`: trace files, the HTML report of a run with its
-  timeline, and a store that keeps many runs.
-- `vignette("compose")`: steps and chains built from calls like these, and a
-  draft, check and revise chain for code a model writes.
-- `vignette("evaluate")`: benchmarks, checks that run a program, and
-  calibrating signals.
-- `vignette("judges")`: a model judge, its rubric, and the people who check
-  it.
-- `vignette("extending")`: registering your own modules, the cards that say
-  what each may do, and checking them against the contract.
-- `vignette("agent")`: the coding agent, which runs its loop on these calls.
-- `vignette("configuration")`: one validated object for every setting of a
-  run, with its caps on by default.
-- `vignette("settings")`: every setting with its default.
+From here, `vignette("runs")` holds these calls to your limits, and `vignette("compose")` joins
+them into a chain.

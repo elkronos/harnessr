@@ -39,5 +39,6 @@ s <- hr_schema(
 suppressWarnings(hr_validate(s, list(max_tokens = 100, overlap_tokens = 500)))
 }
 \seealso{
-\code{\link[=hr_param]{hr_param()}}, \code{\link[=hr_validate]{hr_validate()}}
+\code{\link[=hr_param]{hr_param()}}, \code{\link[=hr_validate]{hr_validate()}},
+\code{vignette("extending")}, section "Parameter schemas"
 }

@@ -84,7 +84,8 @@ f <- ag_task_set_write(set, tempdir())
 identical(ag_task_set_read(f)$version, set$version)
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_reference_config]{ag_reference_config()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_reference_config]{ag_reference_config()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
@@ -110,6 +111,7 @@ Other agent:
 \code{\link{ag_resume}()},
 \code{\link{ag_run}()},
 \code{\link{ag_run_file}()},
+\code{\link{ag_run_preview}()},
 \code{\link{ag_sandbox}()},
 \code{\link{ag_sandbox_image}()},
 \code{\link{ag_sandbox_size}()},

@@ -105,6 +105,8 @@ Association for Computational Linguistics}, 16051-16081.
 \doi{10.18653/v1/2025.acl-long.782}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_agreement}()},
 \code{\link{hr_ht_estimate}()},

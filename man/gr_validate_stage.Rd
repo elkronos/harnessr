@@ -80,6 +80,8 @@ claims <- structure(list(
 tryCatch(gr_validate_claims(claims), gr_invalid_stage = function(e) e$field)
 }
 \seealso{
+\code{vignette("review")}, section "What each stage checks, and one trace for all"
+
 Other corpus functions: 
 \code{\link{gr_calibrate}()},
 \code{\link{gr_inventory}()},
