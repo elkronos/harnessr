@@ -586,3 +586,36 @@ test_that("a checkout under the user's own git settings is not called changed", 
   git("-C", to, "add", "a.dat")
   expect_message(say(), "2 tracked file(s)", fixed = TRUE)
 })
+
+test_that("a changed file whose name is not valid UTF-8 is named, and hides no other", {
+  skip_if_no_agent()
+  # The file systems of macOS and Windows refuse such a name.
+  skip_on_os(c("windows", "mac"))
+  repo <- withr::local_tempdir()
+  git <- function(...) harnessr:::ag_git(c("-C", repo, ...))
+  marker <- file.path(repo, "ran")
+  odd <- function(before, after) rawToChar(c(charToRaw(before), as.raw(0xe9), charToRaw(after)))
+  withr::local_dir(repo)
+  names <- c("keep", odd("l", ".txt"), odd("q", "'; touch ran; '.txt"))
+  for (n in names) cat("a\n", file = n)
+  git("init", "--quiet")
+  git("add", "-A")
+  git("commit", "--quiet", "-m", "start")
+  for (n in names) cat("b\n", file = n, append = TRUE)
+  bytes <- function(x) lapply(x, charToRaw)
+  expect_setequal(bytes(harnessr:::ag_uncommitted(repo)), bytes(names))
+  expect_message(harnessr:::ag_say_uncommitted(repo, "HEAD"),
+                 "3 tracked file(s) have changes that are not committed (keep, l<e9>.txt, ", fixed = TRUE)
+  expect_false(file.exists(marker))
+  # The filter of such a file is seen too.
+  writeLines("l* filter=x", file.path(repo, ".git", "info", "attributes"))
+  expect_setequal(bytes(harnessr:::ag_uncommitted(repo)), bytes(names[-2]))
+  git("add", names[2])
+  expect_setequal(bytes(harnessr:::ag_uncommitted(repo)), bytes(names))
+  # A restart brief lists the same files.
+  files <- harnessr:::ag_brief_workspace_files(repo)
+  expect_length(files, 3L)
+  expect_true(all(validUTF8(files)))
+  expect_true(all(c("keep", "l<e9>.txt") %in% files))
+  expect_false(file.exists(marker))
+})

@@ -243,10 +243,11 @@ ag_brief_workspace_files <- function(workspace) {
   out <- character(0)
   i <- 1L
   while (i <= length(st)) {
-    out <- c(out, substring(st[i], 4L))
-    i <- i + if (grepl("[RC]", substr(st[i], 1L, 2L))) 2L else 1L
+    out <- c(out, ag_status_names(st[i]))
+    i <- i + if (grepl("^.?[RC]", st[i], useBytes = TRUE)) 2L else 1L
   }
-  unique(out[nzchar(out)])
+  # The brief is sent to a model, so a name that is not UTF-8 has its odd bytes as codes.
+  unique(ag_valid_text(out[nzchar(out)]))
 }
 
 #' The last test result the model was shown: a run_tests result or the

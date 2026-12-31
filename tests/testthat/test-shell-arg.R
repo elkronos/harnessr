@@ -31,6 +31,24 @@ test_that("outside a C locale an argument is quoted as shQuote() does", {
   for (quote in both) expect_identical(quote(args), shQuote(args))
 })
 
+test_that("an argument that is not valid text reaches the program whole, and nothing in it is run", {
+  skip_on_os("windows")
+  dir <- withr::local_tempdir()
+  ran <- file.path(dir, "ran")
+  odd <- rawToChar(c(charToRaw("l"), as.raw(0xe9), charToRaw(paste0("'; touch ", ran, "; '\n$(x)"))))
+  marked <- odd
+  Encoding(marked) <- "UTF-8"
+  given <- c("it's", odd, marked, "caf\u00e9")
+  for (quote in both) for (i in seq_along(given)) {
+    out <- file.path(dir, "out")
+    expect_identical(system2("printf", c("%s", quote(given)[i]), stdout = out), 0L)
+    expect_identical(readBin(out, "raw", 1000L), charToRaw(given[i]))
+  }
+  got <- hr_step_command("said", c("printf", "%s%s", "it's", odd))(list(), list())
+  expect_identical(got$check$exit, 0L)
+  expect_false(file.exists(ran))
+})
+
 test_that("a command with an accented argument runs in a C locale", {
   skip_on_os("windows")
   got <- withr::with_locale(c(LC_CTYPE = "C"), {

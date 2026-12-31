@@ -558,7 +558,7 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
   # 127 is also what R gives for a command the system did not start. The shell
   # makes the output file as it starts, so without that file none did. Windows
   # has no shell there, and takes no line of more than 32767 characters.
-  line <- sum(nchar(shQuote(run), "bytes") + 1)
+  line <- sum(nchar(shell_arg(run), "bytes") + 1)
   if (identical(exit, 127L) && !timed_out &&
       (if (.Platform$OS.type == "windows") line > 32767 else !file.exists(out))) {
     return(result("error", NA_integer_, stderr = sprintf(paste(
