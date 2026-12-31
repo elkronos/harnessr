@@ -61,13 +61,30 @@ even when its process dies before it adds the trace.
 \code{ctx$once(key, make)} settles a value for the whole run: the first step to ask
 for \code{key} gets what the function \code{make()} returns, and every later one gets that
 value. A run that goes on from \code{save_dir} gets it too, as long as the step that
-made it is as it was. Once the settings, the code or the input of that step
-changed, as in another arm of a benchmark, the value is made again, and a saved
-step that had read the old one runs again. For a value that depends on none of
-them, \code{ctx$once(key, make, shared = TRUE)} keeps one for every run of the item in
-that folder. \code{\link[=ag_step]{ag_step()}} keeps the commit its coding agents start from that way.
+made it is as it was. The value is made again when the settings, the code or the
+input of that step changed, in another arm or under another \code{ctx$item_id} of a
+benchmark, and each time a step with \code{save = FALSE} that makes it runs. A saved
+step that had read another value runs again.
+
+For a value that depends on none of these, \code{ctx$once(key, make, shared = TRUE)}
+keeps one for every run of the item in that folder. \code{\link[=ag_step]{ag_step()}} keeps the commit
+its coding agents start from that way. The same \code{key} without \code{shared} is another
+value, and the \code{make} of a shared value cannot ask for one that is not shared.
 A \code{key} that holds an environment, an S4 object or an external pointer is
 refused, since its content is no part of a hash (see \code{\link[=hr_hash]{hr_hash()}}).
+
+Two limits hold for a value that is not shared, in a flow with \code{save_dir}:
+\itemize{
+\item A finished step that only read the value can run again, and be paid for
+again within \code{max_usd}, when a step beside it failed or \code{workers} changed.
+The value can then be a new one, the same for every step of that run. Steps
+that ask for such a value are not shared between the arms of a benchmark. To
+avoid both, make the value in a step of its own, as its output, and have the
+steps that need it follow that one.
+\item A value stays when its step fails after \code{make()} returned. So \code{make()}
+should depend only on the item, the settings and the step's input, and not on
+something random or a model's reply from earlier in the step.
+}
 }
 
 \section{Branches}{

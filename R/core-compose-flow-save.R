@@ -185,6 +185,9 @@ flow_saved <- function(save_dir, name, item, base) {
     key <- hr_hash(list(base[["arm"]], base[["params"]]))
     arm <- substr(hash_known(key, function(h) length(flow_ledgers(dir, substr(h, 1L, 8L))) > 0L), 1L, 8L)
   }
+  # What a benchmark tells every step and no step's key holds.
+  told <- base[c("arm", "params", "item_id")]
+  told <- if (length(unlist(told))) hr_hash(unname(told)) else ""
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
@@ -202,6 +205,7 @@ flow_saved <- function(save_dir, name, item, base) {
   }
   list(
     dir = dir,
+    arm = told,
     spent = sum(vapply(ledgers, flow_spent, numeric(1))),
     close = function() exp_release(claim),
     key = stem,
@@ -310,7 +314,7 @@ flow_ran <- function(ledger) {
 }
 
 #' What is saved in a file, or NULL when there is nothing that can be read.
-#' `reads` is there when it was made from values of ctx$once().
+#' `reads` holds the values of ctx$once() it was made from.
 #' @noRd
 flow_read <- function(file) {
   if (!file.exists(file)) return(NULL)
@@ -319,24 +323,33 @@ flow_read <- function(file) {
 }
 
 #' What was saved for `file` and may be used in this run, or NULL. There is one
-#' file for each set of values from ctx$once() that it was made from.
+#' file for each set of values from ctx$once() that it was made from. A file of an
+#' earlier version does not say what it was made from, so it is used only where no
+#' step asked.
 #' @noRd
-flow_find <- function(file, once) {
+flow_find <- function(file, once, arm) {
   like <- paste0("^", sub("[.]rds$", "", basename(file)), "(-[0-9a-f]{8})?[.]rds$")
   for (f in list_files(dirname(file), like, full.names = TRUE)) {
     got <- flow_read(f)
-    if (!is.null(got) && once_fits(got$reads, once)) return(got)
+    if (is.null(got) || (is.null(got$reads) && flow_asked_before(dirname(file)))) next
+    if (once_fits(got$reads, once, arm)) return(got)
   }
   NULL
+}
+
+#' Whether an earlier version kept a value of ctx$once() in this folder.
+#' @noRd
+flow_asked_before <- function(dir) {
+  any(vapply(list_files(dir, "^once-[0-9a-f]{24}[.]rds$", full.names = TRUE), function(f) !is.null(once_read(f)), NA))
 }
 
 #' Save a result with the values from ctx$once() it was made from. `TRUE` when
 #' it is there.
 #' @noRd
 flow_put_read <- function(got, reads, file) {
+  got$reads <- reads
   if (length(reads)) {
-    got$reads <- reads
-    of <- sort(vapply(reads, function(read) paste(hr_hash(read$key), read$print), ""), method = "radix")
+    of <- sort(vapply(reads, function(read) hr_hash(read[c("key", "shared", "arm", "print")]), ""), method = "radix")
     file <- sub("[.]rds$", paste0("-", substr(hr_hash(of), 1L, 8L), ".rds"), file)
   }
   flow_put(got, file)

@@ -897,10 +897,16 @@
   `hr_experiment()` still need them registered in `worker_setup`.
 * With `save_dir`, a flow keeps a value from `ctx$once()` for the step that
   made it, and makes it again once that step's settings, code or input
-  changed, so an arm of a benchmark no longer gets another arm's value. A
-  saved step that read such a value is used only in a run where the value is
-  the same. `ctx$once(key, make, shared = TRUE)` keeps one value for the whole
-  folder.
+  changed, so an arm of a benchmark no longer gets another arm's value. That
+  holds too for a value made from `ctx$params`, `ctx$arm` or `ctx$item_id`. A
+  saved step that read such a value is used only in a run of the same arm
+  where the value is the same. A step with `save = FALSE` makes its value anew
+  each time it runs. `ctx$once(key, make, shared = TRUE)` keeps one value for
+  the whole folder, apart from the value of the same key without `shared`; its
+  `make` is refused when it asks for a value that is not shared. With several
+  workers, a finished step that only read a value can run again after a step
+  beside it failed or `workers` changed (see `?hr_flow`). In a folder where an
+  earlier development version kept such a value, each step runs again once.
 * `ctx$once()` refuses a key that holds an environment, an S4 object or an
   external pointer, since another one of that class would have got its answer.
   A step whose key has the value of a credential in it is not saved, with a
