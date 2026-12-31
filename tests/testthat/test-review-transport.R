@@ -1045,3 +1045,42 @@ test_that("a nested table given to a call is sent row by row after the client's 
                paste0("\"plugins\":[{\"id\":\"c\"},{\"id\":\"a\",\"opt\":{\"x\":1,\"y\":3}},",
                       "{\"id\":\"b\",\"opt\":{\"x\":2,\"y\":4}}]"))
 })
+
+test_that("a long 64-bit integer in extra body fields is sent as its digits by chat and Responses", {
+  sent <- NULL
+  # The text httr puts on the wire, from its own encoder.
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    review_response(review_reply())
+  }, .package = "httr")
+  long <- "9007199254740993"
+  rows <- as_int64(c(long, "2", "3", "4"))
+  dim(rows) <- c(2L, 2L)
+  held <- data.frame(k = c("a", "b"))
+  held$n <- as_int64(c(long, "5"))
+  shapes <- list(list(as_int64(long), "9007199254740993"),
+                 list(as_int64(c(long, "5")), "[9007199254740993,5]"),
+                 list(rows, "[[9007199254740993,3],[2,4]]"),
+                 list(held, "[{\"k\":\"a\",\"n\":9007199254740993},{\"k\":\"b\",\"n\":5}]"),
+                 list(list(z = as_int64(long), e = NULL), "{\"z\":9007199254740993,\"e\":{}}"))
+  for (api in c("chat", "responses")) {
+    client <- function(...) hr_client("gpt-4o", api_key = "k", api = api, max_retries = 0, extra_body = list(...))
+    # The fields around the number are written as in a body without one.
+    hr_call(client(), "q", at = 0L, p = 0.1, none = character())
+    plain <- sent
+    expect_match(plain, "\"at\":0,\"p\":", fixed = TRUE)
+    for (s in shapes) {
+      want <- sub("\"at\":0", paste0("\"at\":", s[[2]]), plain, fixed = TRUE)
+      sent <- NULL
+      hr_call(client(), "q", at = s[[1]], p = 0.1, none = character())
+      expect_identical(sent, want)
+      sent <- NULL
+      hr_call(client(at = s[[1]]), "q", p = 0.1, none = character())
+      expect_identical(sent, want)
+    }
+    # Added to the client's own array.
+    hr_call(client(at = list("c")), "q", at = shapes[[2]][[1]])
+    expect_match(sent, "\"at\":[\"c\",9007199254740993,5]", fixed = TRUE)
+  }
+})

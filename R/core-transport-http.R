@@ -667,7 +667,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
                     httr::content_type_json(),
                     hdr,
                     httr::timeout(wait_for),
-                    body = body, encode = "json")
+                    body = json_body(body), encode = "json")
       },
       error = function(e) e
     )
@@ -731,6 +731,17 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
                           status = status, retryable = again)))
   }
+}
+
+#' A Chat Completions or Responses body as httr is to send it: the list, which
+#' httr writes as JSON itself, unless it holds a number of parse_json_exact()'s
+#' own class. httr's encoder stops at that class, so such a body is given as
+#' JSON text, which httr sends as it stands. It is written with httr's own
+#' settings and, as httr does, without the empty fields at the top.
+#' @noRd
+json_body <- function(body) {
+  if (!has_json_integer(body)) return(body)
+  as.character(with_json_integers(body[lengths(body) > 0L], jsonlite::toJSON, auto_unbox = TRUE, digits = 22))
 }
 
 #' POST a request that carries the client's key.
