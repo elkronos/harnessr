@@ -3977,6 +3977,7 @@
 "rd_option_text","doc","function"
 "rd_page","doc","function"
 "rd_text","doc","function"
+"rd_topics","doc","function"
 "read_agentic","doc","function"
 "read_ahead","doc","function"
 "read_corpus","doc","function"

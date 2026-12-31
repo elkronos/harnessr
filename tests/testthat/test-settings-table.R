@@ -149,3 +149,15 @@ test_that("the settings table agrees with the command step's schema", {
   expect_identical(rows$status, d$status)
   expect_identical(rows$source, d$source)
 })
+
+test_that("a help page's topics are read once for the whole table", {
+  rd <- ns$settings_rd_db()
+  topics <- attr(rd, "topics")
+  expect_length(topics, length(rd))
+  expect_true("gr_read_many" %in% unlist(topics))
+  # Found by them alone: a topic taken out is no longer found.
+  attr(rd, "topics") <- lapply(topics, setdiff, "gr_read_many")
+  expect_null(ns$rd_page(rd, "gr_read_many"))
+  attr(rd, "topics") <- NULL
+  expect_false(is.null(ns$rd_page(rd, "gr_read_many")))
+})

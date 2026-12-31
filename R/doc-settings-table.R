@@ -604,21 +604,27 @@ uses_match_arg <- function(fn, arg) {
 settings_rd_db <- function() {
   root <- tryCatch(getNamespaceInfo(asNamespace("harnessr"), "path"),
                    error = function(e) "")
-  tryCatch({
+  rd <- tryCatch({
     if (dir.exists(file.path(root, "help"))) tools::Rd_db("harnessr")
     else if (dir.exists(file.path(root, "man"))) tools::Rd_db(dir = root)
     else list()
   }, error = function(e) list())
+  # The topics of every page once: rd_page() is asked for hundreds.
+  structure(rd, topics = lapply(rd, rd_topics))
+}
+
+#' The topics a help page documents.
+#' @noRd
+rd_topics <- function(page) {
+  tags <- vapply(page, function(s) as_chr1(attr(s, "Rd_tag"), ""), character(1))
+  trimws(vapply(page[tags %in% c("\\alias", "\\name")], rd_text, character(1)))
 }
 
 #' The help page that documents a topic, or NULL.
 #' @noRd
 rd_page <- function(rd, topic) {
-  for (page in rd) {
-    tags <- vapply(page, function(s) as_chr1(attr(s, "Rd_tag"), ""), character(1))
-    al <- vapply(page[tags %in% c("\\alias", "\\name")], rd_text, character(1))
-    if (topic %in% trimws(al)) return(page)
-  }
+  topics <- attr(rd, "topics", exact = TRUE) %||% lapply(rd, rd_topics)
+  for (i in seq_along(rd)) if (topic %in% topics[[i]]) return(rd[[i]])
   NULL
 }
 
@@ -650,10 +656,13 @@ rd_argument_text <- function(rd, fn, depth = 0L) {
     }
   }
   if (depth < 3L) {
+    # Many arguments point to one page, which is read once.
+    others <- list()
     for (a in names(out)) {
       m <- regmatches(out[[a]], regexec("^As ([a-z_]+)\\(\\)", out[[a]]))[[1]]
       if (length(m) == 2L && !identical(m[2], fn)) {
-        other <- rd_argument_text(rd, m[2], depth = depth + 1L)
+        other <- others[[m[2]]] %||% rd_argument_text(rd, m[2], depth = depth + 1L)
+        others[[m[2]]] <- other
         if (a %in% names(other)) out[[a]] <- other[[a]]
       }
     }

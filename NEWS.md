@@ -1219,6 +1219,7 @@
   an `overlap_tokens` you did not set.
 * The `gr_duplicate_recipe` warning of `gr_compare()` gives the reason that was
   checked: identical read settings.
+* `gr_settings_table()` takes less than half the time, with the same result.
 
 ## Coding agent
 
