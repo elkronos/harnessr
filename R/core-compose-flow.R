@@ -651,7 +651,7 @@ run_once_saved <- function(dir, step, log, outer) {
 #' What a step has read with ctx$once(), from its log.
 #' @noRd
 once_reads <- function(log) {
-  if (!is.null(log)) lapply(list.files(log, "^once-[0-9a-f]+[.]rds$", full.names = TRUE), readRDS)
+  if (!is.null(log)) lapply(list_files(log, "^once-[0-9a-f]+[.]rds$", full.names = TRUE), readRDS)
 }
 
 #' Whether a run may take a result that was made from these values: each is

@@ -323,7 +323,7 @@ flow_read <- function(file) {
 #' @noRd
 flow_find <- function(file, once) {
   like <- paste0("^", sub("[.]rds$", "", basename(file)), "(-[0-9a-f]{8})?[.]rds$")
-  for (f in list.files(dirname(file), like, full.names = TRUE)) {
+  for (f in list_files(dirname(file), like, full.names = TRUE)) {
     got <- flow_read(f)
     if (!is.null(got) && once_fits(got$reads, once)) return(got)
   }
