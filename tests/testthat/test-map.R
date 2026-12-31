@@ -265,3 +265,14 @@ test_that("the site builder can look for the files of every guide from another f
     expect_true(is.character(found) && !any(grepl("cannot open|connection", found)), info = basename(g))
   }
 })
+
+test_that("closing a panel of the map leaves the reader in place", {
+  page <- map_page()
+  script <- paste(xml2::xml_text(xml2::xml_find_all(page, "//script")), collapse = "\n")
+  # A panel shuts by an address that names nothing, since a browser scrolls to
+  # an element that the address does name.
+  shut <- regmatches(script, gregexpr("(go\\(|location\\.hash = )\"#[^\"]+\"", script))[[1]]
+  ids <- sub(".*\"#([^\"]+)\"", "\\1", shut)
+  expect_gt(length(ids), 1L)
+  expect_false(any(ids %in% xml2::xml_attr(xml2::xml_find_all(page, "//*[@id]"), "id")))
+})
