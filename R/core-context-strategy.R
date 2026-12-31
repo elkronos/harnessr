@@ -1063,7 +1063,8 @@ register_builtin_context_strategies <- function() {
   register_context_strategy("state_snapshot", context_state_snapshot,
                             description = "Clears tool results a later call made stale, then states the current state in one message.")
   register_context_strategy("summary", NULL,
-                            description = "A conversation's summary mode: runs of old turns folded into summaries.",
+                            description = paste("For hr_conversation(condense = \"summary\") only, not a",
+                                                "value of context.strategy: folds runs of old turns into summaries."),
                             conversation = summary_pack)
   invisible(NULL)
 }

@@ -4354,6 +4354,8 @@
 "wordy","doc","function"
 "worst_case_recall","doc","function"
 "write_reference_csv","doc","function"
+".gr_reader_packages","glue","value"
 ".onAttach","glue","function"
 ".onLoad","glue","function"
 "gr_load_all","glue","function"
+"missing_packages_text","glue","function"

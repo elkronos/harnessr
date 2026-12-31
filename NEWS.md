@@ -1558,6 +1558,10 @@
   `hr_experiment()` runs in worker processes when their batch returns.
 * `print()` of `ag_swarm_combine()` says that the tests failed, not
   `repair_rounds`, and `ag_diagnose()` no longer counts a merge as a run.
+* A module card prints that its changes are against the defaults, the start-up
+  message names only what the missing packages are for, and `hr_modules()` says
+  where the context strategy `"summary"` works.
+* In the example of `ag_step()` the agent that corrects a sentence is given it.
 
 # harnessr 0.9.0
 
