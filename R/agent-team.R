@@ -100,6 +100,7 @@
 #' got$messages
 ag_team <- function(..., shape = c("subagents", "peers", "network"), links = NULL, rounds = 3L,
                     max_usd, task = NULL, run_dir = NULL, name = "team", version = "0.0.1") {
+  ag_plain_args()
   shape <- tryCatch(match.arg(shape), error = function(e) {
     ag_abort("`shape` must be \"subagents\", \"peers\" or \"network\".", "gr_bad_setting")
   })

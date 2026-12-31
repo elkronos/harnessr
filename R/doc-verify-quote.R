@@ -649,7 +649,8 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 #' days." says, and quote_backs_value() certified the 3.
 #'
 #' With `scale = TRUE`, also where a scale word the number is a figure of
-#' follows, as digit_numbers() lists them ("5 million", "1,2 Mio.", "3 bn"),
+#' follows, as digit_numbers() lists them ("5 million", "5-million", "1,2 Mio.",
+#' "3 bn"), or a letter that scales money (amounts()),
 #' or a Chinese or Japanese one (3 and U+4E07). Off by default: "income was
 #' 6.9 million dollars against 4.1", cut before "million the year before",
 #' is the document's words and a quotation of them, and the labelled
@@ -714,6 +715,21 @@ number_goes_on <- function(e, src, scale = FALSE) {
   for (i in which(!out & spacing(a1) & first %in% .gr_scale_initials)) {
     tail <- fold_numerals(intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)]))
     out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
+  }
+  # "$1.2 B", "3 MEUR" and "$5-M", where a currency says what the letter is
+  # (amounts()), and "5-million". Not "5-year" or "3-T".
+  hyphen <- a1 == 45L | a1 == 0x2010L | a1 == 0x2011L
+  second <- at(e + 2L)
+  second[second >= 65L & second <= 90L] <- second[second >= 65L & second <= 90L] + 32L
+  bold <- a1 == 42L & second == 42L
+  for (i in which(!out & ((spacing(a1) & first %in% .gr_scale_initials) | bold |
+                          (hyphen & second %in% .gr_scale_initials)))) {
+    # Case is kept: "2.5 tn" is trillions, "45 TN" a count.
+    head <- intToUtf8(cp[max(1L, e[i] - 60L):e[i]])
+    tail <- intToUtf8(cp[(e[i] + 1L):min(src$n + 2L, e[i] + 60L)])
+    a <- amounts(paste0(head, tail))
+    out[i] <- any(a$scaled & a$from == nchar(head) + 1L) ||
+      (hyphen[i] && grepl(.gr_scale_follows, lower_text(substring(tail, 2L)), perl = TRUE))
   }
   out
 }
@@ -797,7 +813,9 @@ sign_comes_before <- function(q, src) {
     from <- max(3L, q[i] - 40L)
     at <- from:(q[i] + 1L)
     x <- signs[at]
-    after <- intToUtf8(cp[(q[i] + 2L):min(length(cp), q[i] + 40L)])
+    after <- cp[(q[i] + 2L):min(length(cp), q[i] + 40L)]
+    after[spacing(after)] <- 32L
+    after <- intToUtf8(after)
     x[spacing(x)] <- 32L
     x <- intToUtf8(x)
     out[i] <- grepl("\ufdd4 ?(?:\\p{Sc} ?)?$", x, perl = TRUE) ||
@@ -811,8 +829,7 @@ sign_comes_before <- function(q, src) {
 
 #' A currency mark or code as it stands before an amount.
 #' @noRd
-.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:USD|EUR|GBP|CHF|JPY|CNY|RMB|INR|AUD|CAD|",
-                       "NZD|SEK|NOK|DKK|ZAR|BRL|KRW|SGD|HKD|PLN))")
+.gr_currency <- paste0("(?:(?:US|AU|CA|NZ|HK|SG|A|C)?\\p{Sc}|(?i:", .gr_currency_codes, "))")
 
 .gr_sign_before <- local({
   value <- paste0("(?:(?<![\\p{L}\\p{N}])(?:was|were|is|are|be|been|of|equals?|at|to|by|CIs?|CrIs?|",
@@ -890,7 +907,7 @@ opens_with_sign <- function(quote) {
   "milhoes|milhao|millionen|milioni|milione|miljoen|miljoenen|mio|milliards|milliard|",
   "milliarden|milliarde|miliardi|miliardo|miljard|miljarden|mrd|mn|bn)(?![a-z])")
 
-.gr_scale_initials <- utf8ToInt("htmblc")
+.gr_scale_initials <- utf8ToInt("htmblck")
 
 #' Where `s` first occurs in a source as whole words and whole numbers.
 #'
@@ -1156,6 +1173,13 @@ sentence_marks <- function(src) {
 #' may the passage after one start there. One that always has a word after it
 #' (.gr_stop_inside: "vs.", "Dr.") ends none before anything. Any other stop
 #' before a capital is a sentence end, as in "in the U.S. The rest".
+#'
+#' A single capital is an initial before a lower-case word ("S. aureus"), and
+#' before a capitalised name where a title says whose it is ("Dr. J. Smith").
+#' Any other may be what an arm or a drug is called, and end its sentence:
+#' "exceeded that of B. Mortality rose". So may one after a label noun:
+#' "vitamin C.", "group A.", unless a word in lower case goes on with it ("the
+#' strain E. coli").
 #' @noRd
 abbreviation_stop <- function(at, src) {
   lc <- src$memo$lc %||% utf8ToInt(src$text)
@@ -1164,6 +1188,9 @@ abbreviation_stop <- function(at, src) {
   out <- integer(length(at))
   k <- which(lc[at] == 46L & at < length(lc))
   k <- k[lc[at[k] + 1L] == 32L]
+  if (!length(k)) return(out)
+  out[k[initial_stop(at[k], cp)]] <- 1L
+  k <- k[out[k] == 0L]
   if (!length(k)) return(out)
   before <- vapply(at[k], function(i) intToUtf8(lc[max(1L, i - 11L):i]), "")
   inside <- grepl(.gr_stop_inside, before, perl = TRUE)
@@ -1185,10 +1212,45 @@ abbreviation_stop <- function(at, src) {
   out
 }
 
-.gr_stop_abbrev <- paste0("(?<![\\p{L}\\p{N}.])(?:(?:\\p{L}\\.){2,}|",
-                          "(?:cf|al|ca|mr|ms|st|inc|ltd|etc|resp|bzw)\\.)$")
+.gr_stop_abbrev <- paste0("(?<![\\p{L}\\p{N}.])(?:(?:\\p{L}\\.){2,}|ph\\.d\\.|",
+                          "(?:cf|al|ca|mr|ms|st|inc|ltd|bzw|", .gr_abbrev_lower, ")\\.)$")
 
 .gr_stop_inside <- "(?<![\\p{L}\\p{N}.])(?:e\\.g|i\\.e|vs|approx|figs?|dr|prof|mrs)\\.$"
+
+#' Which of the full stops at `at` follow an initial (abbreviation_stop()).
+#' `cp` keeps case, and has two places before the text. It keeps a no-break or
+#' thin space too, which is a space here ("\\s" does not match one).
+#' @noRd
+initial_stop <- function(at, cp) {
+  out <- logical(length(at))
+  c1 <- cp[at + 1L]
+  c0 <- cp[at]
+  k <- which((c1 >= 65L & c1 <= 90L | c1 > 127L) & (c0 <= 41L | c0 == 91L | c0 > 127L))
+  for (i in k) {
+    p <- at[i] + 2L
+    after <- gsub("\\h", " ", intToUtf8(cp[(p + 1L):min(length(cp), p + 24L)]), perl = TRUE)
+    before <- gsub("\\h", " ", intToUtf8(cp[max(1L, p - 40L):p]), perl = TRUE)
+    if (!grepl("\\p{Lu}\\.$", before, perl = TRUE)) next
+    if (grepl(.gr_label_before, before, perl = TRUE)) {
+      out[i] <- grepl("^\\s\\p{Ll}{3,}(?![\\p{L}\\p{N}])", after, perl = TRUE) &&
+        !grepl(paste0("(?i)", .gr_opener_after), after, perl = TRUE)
+      next
+    }
+    # A whole word in lower case: "pH", "mRNA" and "(data not shown)" may
+    # follow a sentence end.
+    out[i] <- grepl("^\\s\\p{Ll}{2,}(?![\\p{L}\\p{N}])", after, perl = TRUE) ||
+      (grepl("^\\s\\p{Lu}[\\p{Ll}.]", after, perl = TRUE) &&
+         !grepl(.gr_opener_after, after, perl = TRUE) && grepl(.gr_title_before, before, perl = TRUE))
+  }
+  out
+}
+
+.gr_label_before <- paste0("(?<![\\p{L}\\p{N}])(?i:", paste(.gr_label_nouns, collapse = "|"), ")\\s\\p{Lu}\\.$")
+
+.gr_opener_after <- paste0("^\\s(?:", paste(.gr_openers, collapse = "|"), ")(?![\\p{L}\\p{N}.])")
+
+.gr_title_before <- paste0("(?<![\\p{L}\\p{N}])(?:Dr|Prof|Professor|Mr|Mrs|Ms)\\.?\\s",
+                           "(?:\\p{Lu}\\.\\s)*\\p{Lu}\\.$")
 
 #' The innermost bracket pairs of code points `lc`, opening with `open` and
 #' closing with `close`, that .gr_aside reads as an aside: 1 to 201

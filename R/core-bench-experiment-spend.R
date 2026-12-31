@@ -84,7 +84,7 @@ exp_outcome <- function(df, outcome) {
 #' Each arm against the reference at equal spend. On each task both get the
 #' same budget: by default what one run of the dearer of the two costs. An
 #' arm makes as many of its recorded runs, in seed order, as its mean run
-#' cost fits into the budget (always one), stops at the first it accepts,
+#' cost fits into the budget (always one, and all when they are free), stops at the first it accepts,
 #' and is scored on that run, or on the last. With enough seeds left for the
 #' same number of runs the arm does it again, and its score on the task is
 #' the mean; seeds too few for that are not used, and a note counts them.
@@ -132,7 +132,9 @@ exp_matched <- function(df, others, reference, unit, accept, budget, conf, gold 
       if (anyNA(spend[c(i, r)]) || anyNA(df$correct[c(i, r)])) return(NULL)
       m <- c(mean(spend[i]), mean(spend[r]))
       b <- budget %||% max(m)
-      fit <- pmax(1, ifelse(m > 0, floor(b / m + 1e-9), 1))
+      # Runs that cost nothing all fit in a budget above 0.
+      free <- if (b > 0) c(length(i), length(r)) else 1
+      fit <- pmax(1, ifelse(m > 0, floor(b / m + 1e-9), free))
       x <- play(i, fit[1L])
       y <- play(r, fit[2L])
       data.frame(cluster = exp_cluster_or_task(df[["cluster"]][i[1L]], t), budget = b, runs = fit[1L],

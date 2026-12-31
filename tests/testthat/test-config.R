@@ -274,3 +274,37 @@ test_that("a map setting is shown with the names of its entries", {
   expect_identical(c(d$setting, d$a, d$b), c("controller.rules", "bugfix=p1", "feature=p1, *=p2"))
   expect_match(paste(format(a), collapse = "\n"), "controller.rules +bugfix=p1 ")
 })
+
+test_that("a configuration's values are shown in plain digits, and an experiment keeps their saved text", {
+  shown <- function(x) paste(utils::capture.output(print(x)), collapse = "\n")
+  few <- hr_config("automated", budget.max_usd = 0.00005)
+  many <- hr_config("automated", budget.max_usd = 1e5)
+  expect_match(shown(few), "budget.max_usd +0.00005 ")
+  expect_match(shown(many), "budget.max_usd +100000 ")
+  expect_match(shown(many), "budget.max_tokens +[0-9]+ ")
+  d <- hr_config_diff(few, many)
+  expect_identical(c(d$a, d$b), c("0.00005", "100000"))
+  raised <- hr_config("automated", overlay = list(budget.max_usd = 1e5))
+  expect_match(shown(raised), "Caps raised by the overlay: budget.max_usd = 100000", fixed = TRUE)
+  # Two values that read alike are still told apart, in plain digits.
+  d <- hr_config_diff(hr_config(budget.max_usd = 0.00001), hr_config(budget.max_usd = 0.0000100000001))
+  expect_identical(c(d$a, d$b), c("0.00001", "0.0000100000001"))
+  # The session's own number options are left as they were.
+  withr::local_options(scipen = -3)
+  expect_match(shown(many), "budget.max_usd +100000 ")
+  expect_equal(getOption("scipen"), -3)
+  # Nor does a decimal comma split a number in two.
+  withr::with_options(list(OutDec = ","), {
+    comma <- hr_config("automated", budget.max_usd = 0.000015)
+    expect_match(shown(comma), "budget.max_usd +0.000015 ")
+    expect_identical(hr_config_diff(comma, many)$a, "0.000015")
+    expect_warning(hr_config(budget.max_usd = -0.000015), "`budget.max_usd` -0.000015 is", fixed = TRUE)
+  })
+  # What a refused value is said to be.
+  expect_error(hr_config("automated", budget.max_calls = 0.00005 + 1), "got 1.00005", fixed = TRUE)
+  expect_warning(hr_config(budget.max_usd = -0.00005), "`budget.max_usd` -0.00005 is outside", fixed = TRUE)
+  # experiment.json holds the text it always held.
+  withr::local_options(scipen = 0)
+  saved <- harnessr:::exp_setup(list(a = many), function(arm, task, seed) NULL, NULL, NULL, 1L, character(0))
+  expect_identical(saved$arm_settings$a$budget.max_usd, "1e+05")
+})

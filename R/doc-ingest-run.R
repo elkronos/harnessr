@@ -165,6 +165,7 @@ gr_ingest_spec <- function(clean = "standard", ocr = c("auto", "always", "never"
                            layout_opts = list(),
                            ocr_trigger = c("raw_text", "after_running_lines"),
                            ocr_confidence = FALSE, hidden_text = c("off", "flag", "drop")) {
+  whole_args()
   p <- hr_validate(.gr_ingest_schema, mget(names(.gr_ingest_schema), environment()))
   spec <- structure(list(clean = p$clean, ocr = p$ocr, ocr_lang = p$ocr_lang,
                          ocr_dpi = p$ocr_dpi, ocr_min_chars = p$ocr_min_chars,
@@ -611,7 +612,7 @@ gr_ingest <- function(source, spec = NULL, cache = NULL, trace = NULL) {
     }
     gr_msg(sprintf("Extracting '%s' with the '%s' extractor.",
                    if (url) label else basename(source), ex$name))
-    raw <- withCallingHandlers(ex$fn(path, spec), gr_warning = rec$record)
+    raw <- withCallingHandlers(whole_values(ex$fn(path, spec)), gr_warning = rec$record)
     unread <- attr(raw, "gr_unread_pages", exact = TRUE)
     # How many pages the file has, when the extractor says (extract_pdf does).
     # Read before as_blocks(), which keeps no attributes. Anything but one

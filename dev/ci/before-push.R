@@ -410,8 +410,9 @@ only_here <- function(paths) {
 
 # The commit the branch has on GitHub, or the base when it is not there yet.
 last_push <- function(base) {
-  on_github <- paste0("origin/", git("rev-parse", "--abbrev-ref", "HEAD"))
-  found <- suppressWarnings(git("rev-parse", "--verify", "--quiet", on_github))
+  on_github <- paste0("refs/remotes/origin/", git("rev-parse", "--abbrev-ref", "HEAD"))
+  # Not rev-parse: git() ends the script when it fails, as it does for a new branch.
+  found <- git("for-each-ref", "--format=%(objectname)", on_github)
   if (length(found) == 1L && grepl("^[0-9a-f]{40}$", found)) found else base
 }
 

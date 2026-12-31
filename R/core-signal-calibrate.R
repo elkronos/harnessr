@@ -234,6 +234,7 @@ hr_calibrate_signal <- function(signal, graded, key, method = c("platt", "isoton
                                 bins = 10L, split = 0.5, seed, B = 2000L,
                                 min_errors = 100L, isotonic_min_items = 1000L,
                                 min_clusters = 20L) {
+  plain_args(amounts = c("score", "value"))
   method <- match.arg(method)
   count_arg <- function(x, name, lo) {
     if (!is.numeric(x) || length(x) != 1L || is.na(x) || x < lo || !is.finite(x)) {
@@ -399,7 +400,7 @@ calibration_key <- function(key, fill = TRUE) {
     if (!is.atomic(v) || length(v) != 1L) {
       gr_abort(sprintf("`key$%s` must be one value.", f), class = "gr_bad_setting")
     }
-    with_plain_numbers(as.character(v))
+    split_id_text(v)
   })
   names(out) <- .hr_calibration_key_fields
   if (!is_nonblank(out$served_model)) {
@@ -697,6 +698,7 @@ signal_boot <- function(cal, nb, B) {
 #' hr_calibration_valid(cal, key)
 #' hr_calibration_valid(cal, utils::modifyList(key, list(served_model = "m-2027")))
 hr_calibration_valid <- function(cal, key) {
+  plain_args()
   if (!inherits(cal, "hr_calibration")) {
     gr_abort("`cal` must come from hr_calibrate_signal().", class = "gr_bad_setting")
   }
@@ -705,8 +707,9 @@ hr_calibration_valid <- function(cal, key) {
   if (is.null(key[["contract_version", exact = TRUE]])) key$contract_version <- .hr_signal_contract
   differs <- .hr_calibration_key_fields[!vapply(.hr_calibration_key_fields, function(f) {
     v <- key[[f]]
+    # An older record may hold 100000 as "1e+05".
     is.atomic(v) && length(v) == 1L &&
-      identical(with_plain_numbers(as.character(v)), cal$key[[f]])
+      (identical(split_id_text(v), cal$key[[f]]) || identical(with_plain_numbers(as.character(v)), cal$key[[f]]))
   }, logical(1))]
   structure(!length(differs), differs = differs)
 }

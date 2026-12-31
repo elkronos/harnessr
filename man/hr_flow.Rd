@@ -60,8 +60,14 @@ even when its process dies before it adds the trace.
 
 \code{ctx$once(key, make)} settles a value for the whole run: the first step to ask
 for \code{key} gets what the function \code{make()} returns, and every later one gets that
-value, in a run that goes on from \code{save_dir} too. \code{\link[=ag_step]{ag_step()}} keeps the commit
-its coding agents start from there.
+value. A run that goes on from \code{save_dir} gets it too, as long as the step that
+made it is as it was. Once the settings, the code or the input of that step
+changed, as in another arm of a benchmark, the value is made again, and a saved
+step that had read the old one runs again. For a value that depends on none of
+them, \code{ctx$once(key, make, shared = TRUE)} keeps one for every run of the item in
+that folder. \code{\link[=ag_step]{ag_step()}} keeps the commit its coding agents start from that way.
+A \code{key} that holds an environment, an S4 object or an external pointer is
+refused, since its content is no part of a hash (see \code{\link[=hr_hash]{hr_hash()}}).
 }
 
 \section{Branches}{
@@ -108,8 +114,8 @@ cannot change a variable in your session from its own process.
 With \code{save_dir}, what each step returned is saved there as it finishes. Run
 the flow on the same item again, after an error, an interrupt or a crash, and
 it goes on from there. A saved step runs again when its code, its settings,
-what it was given, or the address, model or \code{extra_body} of the client
-changed. A change to anything else you put in \code{ctx} is not noticed. A step that
+what it was given, what it got from \code{ctx$once()}, or the address, model or
+\code{extra_body} of the client changed. A change to anything else you put in \code{ctx} is not noticed. A step that
 did not finish, a held one and one with \code{save = FALSE} always run again. For a
 fresh run, give another folder.
 

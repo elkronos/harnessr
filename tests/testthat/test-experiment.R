@@ -1018,3 +1018,57 @@ test_that("a restart whose client has another extra_body is refused, and its val
   expect_error(go(list(), tasks), class = "hr_experiment_changed")
   expect_no_match(readLines(file.path(dir, "experiment.json")), "private words", fixed = TRUE)
 })
+
+test_that("what a runner returns in 64-bit integers is recorded, counted and summed up as its value", {
+  dir <- withr::local_tempdir()
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = as_int64(task$n %% 2), spent_usd = as_int64(2), tokens_in = as_int64(300), steps = as_int64(4))
+  }
+  tasks <- list(t1 = list(n = as_int64(1)), t2 = list(n = as_int64(2)), t3 = list(n = as_int64(3)))
+  expect_warning(ex <- hr_experiment(list(a = list()), tasks, runner, dir, seeds = as_int64(1), max_usd = 4),
+                 class = "hr_experiment_budget")
+  expect_identical(nrow(ex), 2L)
+  expect_equal(ex$spent_usd, c(2, 2))
+  expect_equal(ex$tokens_in, c(300, 300))
+  expect_equal(ex$correct, c(TRUE, FALSE))
+  frame <- function(k) {
+    data.frame(arm = "a", task = c("x", "x", "y", "y"), seed = k(c(1, 2, 1, 2)), correct = k(c(1, 0, 1, 1)),
+               status = "ok", spent_usd = k(c(1, 2, 3, 2)), stringsAsFactors = FALSE)
+  }
+  expect_equal(hr_experiment_metrics(frame(as_int64)), hr_experiment_metrics(frame(as.numeric)))
+})
+
+test_that("a folder an earlier version began with 64-bit integers in its tasks and arms goes on", {
+  dir <- withr::local_tempdir()
+  tasks <- list(t1 = list(n = as_int64(1)))
+  run <- function(item, ctx) "a"
+  arm <- hr_arm("m", run, params = list(k = as_int64(5)))
+  went <- 0L
+  go <- function(arm, tasks, seeds) {
+    hr_experiment(list(m = arm), tasks, function(arm, task, seed, run_dir) {
+      went <<- went + 1L
+      list(correct = TRUE)
+    }, dir, seeds = seeds)
+  }
+  go(arm, tasks, 1)
+  # What that version wrote: the hashes of the integers as they came.
+  parts <- list(name = "m", run = run, params = list(k = as_int64(5)), derived_from = NULL, version = "0.0.1")
+  old_arm <- hr_hash(harnessr:::arm_parts(parts, values = TRUE))
+  f <- file.path(dir, "experiment.json")
+  mf <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  results <- file.path(dir, "results.jsonl")
+  writeLines(gsub(mf$arms$m, old_arm, readLines(results), fixed = TRUE), results)
+  text <- gsub(mf$arms$m, old_arm, readLines(f), fixed = TRUE)
+  writeLines(gsub(mf$task_hashes$t1, harnessr:::exp_task_hash(tasks$t1), text, fixed = TRUE), f)
+  expect_identical(nrow(go(arm, tasks, 1:2)), 2L)
+  expect_identical(went, 2L)
+  # Another value is still another arm, or another task.
+  expect_error(go(hr_arm("m", run, params = list(k = as_int64(6))), tasks, 1), class = "hr_experiment_changed")
+  expect_error(go(arm, list(t1 = list(n = as_int64(2))), 1), class = "hr_experiment_changed")
+  # A chain with such a number in a step.
+  step <- function(k) hr_step("s", function(input, ctx) ctx$step_params$k, params = list(k = k))
+  chain <- hr_chain(step(as_int64(5)), name = "c")
+  expect_true(is.character(attr(chain, "int64_hash")))
+  expect_null(attr(hr_chain(step(5), name = "c"), "int64_hash"))
+  expect_identical(chain$hash == hr_chain(step(as_int64(6)), name = "c")$hash, FALSE)
+})

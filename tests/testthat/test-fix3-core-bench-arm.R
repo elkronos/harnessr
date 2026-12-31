@@ -228,3 +228,123 @@ test_that("an arm refuses a parameter given twice", {
   expect_error(answer_document(gr_example(), "What was revenue?", "fast", top_k = 3L, top_k = 9L,
                                client = hr_mock_client("45.2")), "'top_k'", class = "gr_bad_setting")
 })
+
+test_that("a value left in the workspace with the name of a local variable is no part of an arm's hash", {
+  names_used <- c("out", "i", "x", "f", "prompt", "score", "k")
+  clean <- function() suppressWarnings(rm(list = intersect(names_used, ls(globalenv())), envir = globalenv()))
+  old <- mget(names_used, envir = globalenv(), inherits = FALSE, ifnotfound = list(NULL))
+  on.exit({
+    clean()
+    for (n in names(old)) if (!is.null(old[[n]])) assign(n, old[[n]], envir = globalenv())
+  })
+  hash <- function(run, name, value) {
+    clean()
+    if (!is.null(value)) assign(name, value, envir = globalenv())
+    environment(run) <- globalenv()
+    hr_arm("a", run)$hash
+  }
+  same <- function(name, a, b, run) expect_identical(hash(run, name, a), hash(run, name, b))
+  apart <- function(name, a, b, run) expect_false(identical(hash(run, name, a), hash(run, name, b)))
+  loop <- function(item, ctx) {
+    out <- toupper(item)
+    for (i in 1:2) out <- paste0(out, i)
+    out
+  }
+  same("out", NULL, "junk", loop)
+  same("i", NULL, 3, loop)
+  same("x", NULL, 3, function(item, ctx) sapply(1:2, function(x) x + 1))
+  same("f", NULL, 5, function(item, ctx) {
+    f <- ctx$params$ask
+    sapply(1:2, function(f) f + 1)
+    f(item)
+  })
+  # What the code reads from outside before, or without, giving it a value.
+  apart("prompt", "A", "B", function(item, ctx) {
+    prompt <- paste(prompt, item)
+    prompt
+  })
+  apart("prompt", "A", "B", function(item, ctx) {
+    if (nchar(item) > 3) prompt <- "z"
+    prompt
+  })
+  apart("prompt", "A", "B", function(item, ctx) {
+    k <- function() prompt
+    z <- k()
+    prompt <- "q"
+    z
+  })
+  # Code that can look past its own variable.
+  apart("prompt", "A", "B", function(item, ctx) {
+    prompt <- "q"
+    rm(prompt)
+    prompt
+  })
+  apart("prompt", "A", "B", function(item, ctx) {
+    prompt <- "q"
+    do.call("rm", list("prompt"))
+    prompt
+  })
+  apart("prompt", "A", "B", function(item, ctx) {
+    prompt <- "q"
+    eval(quote(prompt), globalenv())
+  })
+  apart("prompt", "A", "B", function(item, ctx) {
+    prompt <- "q"
+    with(globalenv(), prompt)
+  })
+  # A call passes over a local variable that is no function.
+  one <- eval(quote(function(x) 1), globalenv())
+  two <- eval(quote(function(x) 2), globalenv())
+  apart("score", one, two, function(item, ctx) {
+    score <- stats::median(item)
+    score(item)
+  })
+  apart("score", one, two, function(item, ctx) {
+    score <- nchar(item)
+    sapply(item, score)
+  })
+  # A factory's prompt hides a workspace function of that name.
+  made <- function() local({
+    prompt <- "A"
+    function(item, ctx) paste(prompt, item)
+  }, envir = new.env(parent = globalenv()))
+  h <- function(value) {
+    clean()
+    if (!is.null(value)) assign("prompt", value, envir = globalenv())
+    hr_arm("a", made())$hash
+  }
+  expect_identical(h(NULL), h(one))
+})
+
+test_that("an experiment with a chain and its runs made while such a value was hashed are still accepted", {
+  on.exit(suppressWarnings(rm("out", envir = globalenv())))
+  assign("out", "junk", envir = globalenv())
+  work <- eval(quote(function(item, ctx) {
+    out <- toupper(item)
+    out
+  }), globalenv())
+  arms <- function() list(m = hr_arm("m", work), c = hr_chain(up = hr_step("up", work), name = "c"))
+  tasks <- list(t = list(id = "t"))
+  ran <- 0
+  run <- function(arm, task, seed, run_dir) {
+    ran <<- ran + 1
+    list(score = 1, spent_usd = 0)
+  }
+  dir <- tempfile("exp-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE), add = TRUE)
+  hr_experiment(arms(), tasks, run, dir, seeds = 1L)
+  now <- vapply(arms(), function(a) a$hash, "")
+  was <- vapply(now, function(h) harnessr:::hash_earlier(h)[1], "")
+  expect_false(anyNA(was))
+  for (f in file.path(dir, c("experiment.json", "results.jsonl"))) {
+    text <- readLines(f)
+    for (a in names(now)) text <- gsub(now[[a]], was[[a]], text, fixed = TRUE)
+    writeLines(text, f)
+  }
+  again <- hr_experiment(arms(), tasks, run, dir, seeds = 1L)
+  expect_identical(ran, 2)
+  expect_identical(sort(again$arm_hash), sort(unname(was)))
+  # The value gone, the arm has the hash it has with it.
+  rm("out", envir = globalenv())
+  expect_identical(vapply(arms(), function(a) a$hash, ""), now)
+})

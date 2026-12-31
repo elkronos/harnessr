@@ -566,3 +566,203 @@ test_that("a saved step runs again when the client's extra_body changed, and onl
   expect_identical(c(go(effort("low")), go(effort("high")), go()), c("effort low", "effort high", "effort none"))
   expect_identical(ran, 3)
 })
+
+test_that("ctx$once() gives an arm, or a flow with changed settings, a value of its own", {
+  dir <- withr::local_tempdir()
+  made <- character(0)
+  s <- hr_step("s", build = function(p) function(input, ctx) {
+    ctx$once("outline", function() {
+      made <<- c(made, p$k)
+      paste("made with", p$k)
+    })
+  }, params = list(k = "one"), schema = hr_schema(hr_param("k", "string")))
+  uses <- hr_step("uses", function(input, ctx) {
+    if (isTRUE(fail)) stop("stopped on purpose")
+    paste(input, "and", ctx$once("outline", function() "made late"))
+  })
+  fail <- FALSE
+  fl <- hr_flow(s, name = "outlines", save_dir = dir)
+  ref <- hr_reference(list(q1 = "a"), "made with one", "x", split = "test")
+  b <- suppressWarnings(suppressMessages(
+    hr_benchmark(hr_sweep(fl, data.frame(s.k = c("one", "two"))), ref, runs = 2, client = hr_mock_client("x"))))
+  right <- tapply(b$correct, b$arm, mean)
+  expect_identical(sort(as.numeric(right)), c(0, 1))
+  expect_identical(fl$run("b", list()), "made with one")
+  expect_identical(hr_set(fl, s.k = "two")$run("b", list()), "made with two")
+
+  # A run that goes on keeps the value of a step that is as it was, though the
+  # step that asks for it again is new.
+  two <- hr_flow(s, uses, name = "goes-on", save_dir = dir)
+  fail <- TRUE
+  expect_error(two$run("c", list()), "on purpose")
+  fail <- FALSE
+  made <- character(0)
+  expect_identical(two$run("c", list()), "made with one and made with one")
+  expect_length(made, 0L)
+  expect_identical(hr_set(two, s.k = "two")$run("c", list()), "made with two and made with two")
+})
+
+test_that("ctx$once() keeps a value made before its step failed, and a shared one through a change of settings", {
+  dir <- withr::local_tempdir()
+  made <- 0
+  fail <- TRUE
+  s <- hr_step("s", build = function(p) function(input, ctx) {
+    got <- ctx$once("commit", function() {
+      made <<- made + 1
+      made
+    }, shared = p$shared)
+    if (fail) stop("stopped on purpose")
+    paste(p$k, got)
+  }, params = list(k = "one", shared = FALSE),
+  schema = hr_schema(hr_param("k", "string"), hr_param("shared", "boolean")))
+  fl <- hr_flow(s, name = "commits", save_dir = dir)
+  expect_error(fl$run(1, list()), "on purpose")
+  fail <- FALSE
+  expect_identical(fl$run(1, list()), "one 1")
+  expect_identical(hr_set(fl, s.k = "two")$run(1, list()), "two 2")
+  same <- hr_set(fl, s.shared = TRUE)
+  expect_identical(same$run(1, list()), "one 3")
+  expect_identical(hr_set(same, s.k = "two")$run(1, list()), "two 3")
+})
+
+test_that("a saved step that read a value from ctx$once() is used only in a run with that value", {
+  k_is <- list(params = list(k = "one"), schema = hr_schema(hr_param("k", "string")))
+  asks <- function(build) hr_step("s", build = build, params = k_is$params, schema = k_is$schema)
+  # The first step returns the same in both arms: only the settled value differs.
+  s <- asks(function(p) function(input, ctx) {
+    if (p$k != "none") ctx$once("outline", function() paste("made with", p$k))
+    input
+  })
+  ran <- 0
+  w <- hr_step("w", function(input, ctx) {
+    ran <<- ran + 1
+    ctx$once("outline", function() "made late")
+  })
+  fl <- hr_flow(s, w, name = "later", save_dir = withr::local_tempdir())
+  ref <- hr_reference(list(q1 = "a"), "made with one", "x", split = "test")
+  b <- suppressWarnings(suppressMessages(
+    hr_benchmark(hr_sweep(fl, data.frame(s.k = c("one", "two"))), ref, runs = 2, client = hr_mock_client("x"))))
+  expect_identical(sort(as.numeric(tapply(b$correct, b$arm, mean))), c(0, 1))
+  go <- function(f, k) hr_set(f, s.k = k)$run("b", list())
+  said <- c("made with one", "made with two", "made late")
+  ran <- 0
+  expect_identical(vapply(c("one", "two", "none"), function(k) go(fl, k), "", USE.NAMES = FALSE), said)
+  expect_identical(ran, 3)
+  # Each result is still there for the run it belongs to.
+  expect_identical(vapply(c("none", "one", "two"), function(k) go(fl, k), "", USE.NAMES = FALSE), said[c(3, 1, 2)])
+  expect_identical(ran, 3)
+
+  # So is a value made from another one, before its step failed or inside make().
+  fail <- TRUE
+  made <- 0
+  second <- function(within) hr_step("w", function(input, ctx) {
+    first <- if (!within) ctx$once("outline", function() "made late")
+    got <- ctx$once("plan", function() {
+      made <<- made + 1
+      paste("plan", first %||% ctx$once("outline", function() "made late"))
+    })
+    if (fail) stop("stopped on purpose")
+    got
+  })
+  for (within in c(FALSE, TRUE)) {
+    two <- hr_flow(s, second(within), name = "plans", save_dir = withr::local_tempdir())
+    fail <- TRUE
+    made <- 0
+    for (k in c("one", "two", "none")) expect_error(go(two, k), "on purpose")
+    fail <- FALSE
+    expect_identical(vapply(c("one", "two", "none"), function(k) go(two, k), "", USE.NAMES = FALSE),
+                     paste("plan", said))
+    expect_identical(made, 3)
+  }
+})
+
+test_that("a flow inside a step passes on what its saved steps settled with ctx$once()", {
+  dirs <- c(withr::local_tempdir(), withr::local_tempdir())
+  ran <- character(0)
+  ask <- function(n, says = n) hr_step(n, function(input, ctx) {
+    ran <<- c(ran, n)
+    ctx$once("outline", function() paste("made by", says))
+    input
+  })
+  inner <- function(says) hr_flow(ask("a", says), name = "inner", save_dir = dirs[2])
+  fail <- TRUE
+  whole <- function(says) {
+    f <- inner(says)
+    hr_flow(hr_step("holds", function(input, ctx) {
+      f$run(input, ctx)
+      if (fail) stop("stopped on purpose")
+      input
+    }), hr_step("last", function(input, ctx) {
+      ran <<- c(ran, "last")
+      ctx$once("outline", function() "made late")
+    }), name = "outer", save_dir = dirs[1])$run(1, list())
+  }
+  expect_error(whole("a"), "on purpose")
+  fail <- FALSE
+  expect_identical(whole("a"), "made by a")
+  expect_identical(ran, c("a", "last"))
+  expect_identical(whole("a"), "made by a")
+  expect_identical(ran, c("a", "last"))
+  expect_identical(whole("b"), "made by b")
+  expect_identical(ran, c("a", "last", "a", "last"))
+})
+
+test_that("a flow takes a function of two arguments as ctx$once", {
+  theirs <- function(key, make) paste("theirs", make())
+  s <- hr_step("s", function(input, ctx) ctx$once("k", function() input, shared = TRUE))
+  t <- hr_step("t", function(input, ctx) paste(input, ctx$once("j", function() "j")))
+  expect_identical(hr_flow(s, t, name = "plain")$run("a", list(once = theirs)), "theirs a theirs j")
+  fl <- hr_flow(s, t, name = "kept", save_dir = withr::local_tempdir())
+  expect_identical(fl$run("a", list(once = theirs)), "theirs a theirs j")
+})
+
+test_that("a key of ctx$once() with the value of a credential in it is not saved", {
+  dir <- withr::local_tempdir()
+  secret <- "nosuchkey-123456789"
+  withr::local_envvar(OPENAI_API_KEY = secret)
+  s <- hr_step("s", function(input, ctx) {
+    ctx$once(list("as", Sys.getenv("OPENAI_API_KEY")), function() 1)
+    ctx$once("next", function() 2)
+  })
+  fl <- hr_flow(s, name = "keys", save_dir = dir)
+  expect_warning(got <- fl$run(1, list()), "a key with", class = "hr_flow_unsaved")
+  expect_identical(got, 2)
+  for (f in list.files(dir, "rds$", recursive = TRUE, full.names = TRUE)) {
+    expect_length(grepRaw(secret, serialize(readRDS(f), NULL), fixed = TRUE), 0L)
+  }
+})
+
+test_that("ctx$once() keeps versions apart and refuses a key whose content is not in a hash", {
+  once <- harnessr:::run_once()
+  expect_identical(once(list("a", package_version("1.0")), function() "one"), "one")
+  expect_identical(once(list("a", package_version("2.0")), function() "two"), "two")
+  expect_identical(once(list("a", package_version("1.0")), function() "three"), "one")
+  setClass("hrOnceKey", representation(x = "numeric"), where = globalenv())
+  on.exit(removeClass("hrOnceKey", where = globalenv()))
+  expect_error(once(list("k", list(new("hrOnceKey", x = 1))), function() 1), "hrOnceKey", class = "gr_bad_setting")
+  expect_error(once(list2env(list(a = 1)), function() 1), class = "gr_bad_setting")
+})
+
+test_that("a flow goes on from what an earlier version saved under its own hash of the settings", {
+  dir <- tempfile("flow-")
+  on.exit(unlink(dir, recursive = TRUE, expand = FALSE))
+  ran <- 0
+  # The settings of the step hold a version, which had another hash.
+  flow <- function() {
+    step <- hr_step("one", function(x, ctx) {
+      ran <<- ran + 1
+      paste0(x, "!")
+    }, params = list(needs = package_version("1.0")))
+    hr_flow(one = step, name = "f", save_dir = dir)
+  }
+  st <- harnessr:::.hash_state
+  st$form <- 1L
+  on.exit(st$form <- 0L, add = TRUE)
+  expect_identical(flow()$run("a", list()), "a!")
+  saved <- list.files(dir, recursive = TRUE)
+  st$form <- 0L
+  expect_identical(flow()$run("a", list()), "a!")
+  expect_identical(ran, 1)
+  expect_identical(grep("^spending", basename(list.files(dir, recursive = TRUE)), value = TRUE, invert = TRUE),
+                   grep("^spending", basename(saved), value = TRUE, invert = TRUE))
+})

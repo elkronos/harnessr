@@ -96,7 +96,9 @@
 #' from `items`; nothing else is, so no model output, score, verdict or
 #' sampling detail reaches the sheet by accident. With `blind = FALSE` the
 #' other columns are copied too, each named `model_<name>` unless it already
-#' starts with `model_`. Columns about how items were sampled or assigned
+#' starts with `model_`. Two that would get one name, such as `score` and
+#' `model_score`, stop with an error of class `gr_bad_setting` that names them,
+#' unless they hold the same values. Columns about how items were sampled or assigned
 #' (`cluster`, `split`, `stratum`, `strata`, `inclusion_prob`, `weight`,
 #' `frame_n`, `screened_n`, `sampled_from`) are never written, except on a
 #' screening sheet. There a blind sheet carries the frame as the opaque key a
@@ -231,6 +233,7 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
                                     "pairwise"),
                            items, path = NULL, blind = TRUE, reviewers = 1, fields = NULL,
                            rubric = NULL, overwrite = FALSE) {
+  whole_args()
   kind <- match.arg(kind)
   rubric <- label_rubric(rubric, kind)
   if (!isTRUE(blind) && !isFALSE(blind)) {
@@ -318,10 +321,8 @@ gr_label_sheet <- function(kind = c("qa", "screening", "extraction", "calibratio
   if (!blind) {
     rest <- setdiff(names(items), c("item_id", "id", spec$context, .gr_label_design,
                                     spec$need, names(sheet)))
-    for (col in rest) {
-      nm <- if (startsWith(col, "model_")) col else paste0("model_", col)
-      if (!nm %in% names(sheet)) sheet[[nm]] <- items[[col]]
-    }
+    named <- label_model_names(items, rest, "items")
+    for (nm in setdiff(names(named), names(sheet))) sheet[[nm]] <- items[[named[[nm]]]]
   }
   if (!is.null(rubric)) {
     # Written on every row, so a row copied into another sheet still says
@@ -524,6 +525,7 @@ check_unfilled <- function(files, sheet, kind, own = character(0)) {
 #' unlink(path)
 gr_read_labels <- function(path, kind, items = NULL, fields = NULL, rubric = NULL,
                            levels = NULL, assignment = NULL) {
+  whole_args()
   kinds <- names(.gr_label_kinds)
   if (missing(kind) || !is.character(kind) || length(kind) != 1L || !kind %in% kinds) {
     gr_abort(sprintf("`kind` must be one of %s.", paste(sprintf("'%s'", kinds), collapse = ", ")),
@@ -948,6 +950,25 @@ label_spec <- function(kind, fields, blind, need_fields = TRUE) {
   spec
 }
 
+#' The columns `cols` of a table as an open sheet names them, `model_<name>`:
+#' the column behind each sheet name, by that name. Two columns that would
+#' share a name are refused, since only one of them could be on the sheet and
+#' nothing would say so; two that hold the same values lose nothing. `arg`
+#' names the table in the message.
+#' @noRd
+label_model_names <- function(tab, cols, arg) {
+  nms <- ifelse(startsWith(cols, "model_"), cols, paste0("model_", cols))
+  for (k in which(duplicated(nms))) {
+    first <- cols[match(nms[k], nms)]
+    if (identical(as.character(tab[[first]]), as.character(tab[[cols[k]]]))) next
+    gr_abort(sprintf(paste("With `blind = FALSE` the columns `%s` and `%s` of `%s` would both be",
+                           "`%s` on the sheet, which can hold only one. Rename or drop one."),
+                     first, cols[k], arg, nms[k]), class = "gr_bad_setting")
+  }
+  keep <- !duplicated(nms)
+  stats::setNames(as.list(cols[keep]), nms[keep])
+}
+
 #' Reviewer ids checked for use in a file name: each one ASCII letters, digits,
 #' `.`, `_` or `-`, starting with a letter or digit, and no two the same,
 #' ignoring case (as Windows and macOS file names do). So no id can hold a
@@ -1126,6 +1147,54 @@ whole_numbers <- function(v) {
 whole_columns <- function(df) {
   for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- whole_numbers(df[[i]])
   df
+}
+
+#' Every 64-bit integer vector in `v` as whole_numbers() gives it: `v` itself,
+#' the columns of a data frame and the entries of a plain list. An object that
+#' is neither is left as it is.
+#' @noRd
+whole_values <- function(v, depth = 0L) {
+  if (inherits(v, "integer64")) return(whole_numbers(v))
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- whole_values(parts[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' An object a registered function built, with the 64-bit integers it holds as
+#' ordinary numbers; anything else as whole_values() gives it.
+#' @noRd
+whole_object <- function(x) {
+  if (!is.list(x)) return(whole_values(x))
+  bare <- unclass(x)
+  out <- whole_values(bare)
+  if (identical(out, bare)) return(x)
+  oldClass(out) <- oldClass(x)
+  out
+}
+
+#' The first line of every export of this layer that takes data: the arguments
+#' the caller gave, with their 64-bit integers as ordinary numbers, before `[`
+#' or as.character() can read the bits of one as a tiny fraction. The core has
+#' plain_args() for its own.
+#' @noRd
+whole_args <- function(env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), "...")) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- whole_values(old)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
 }
 
 #' Read the sheets as text, every column, and stack them, with the file and

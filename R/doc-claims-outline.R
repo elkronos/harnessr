@@ -152,6 +152,7 @@ gr_outline <- function(claims, question = NULL, client = NULL, model = NULL,
                        closing = "What is missing", trace = NULL,
                        max_outline_tokens = NULL, effort = NULL, alternatives = 1L,
                        choice = c("first", "most_distinct")) {
+  whole_args()
   choice <- match.arg(choice)
   if (!is.numeric(max_sections) || length(max_sections) != 1L || !is.finite(max_sections) ||
       max_sections < 1) {

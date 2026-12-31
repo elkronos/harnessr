@@ -125,6 +125,7 @@
 #' ec$check
 hr_error_correlation <- function(bench, strata = NULL, n_strata = 3L, n_check = 10L,
                                  held_out = TRUE, seed = 1L) {
+  plain_args()
   if (!inherits(bench, "hr_bench")) {
     gr_abort("`bench` must be an hr_bench from hr_benchmark().", class = "gr_bad_setting")
   }

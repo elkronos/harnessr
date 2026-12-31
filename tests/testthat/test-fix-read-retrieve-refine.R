@@ -346,3 +346,52 @@ test_that("refine asks for citations in every request that writes the answer or 
   expect_identical(systems(refine_state = "ledger"),
                    c(rep(pr$refine_ledger_system, 3L), pr$answer_system))
 })
+
+test_that("a DROP line drops every finding it lists, or counts the part it could not read", {
+  led <- c("a", "b", "c", "d")
+  for (ln in c("DROP 1, 2, and 3", "DROP 1, 2, & 3", "DROP 1; 2; 3", "DROP 1/2/3", "DROP 1, 2; and 3.",
+               "DROP 1, finding 2 and finding 3", "DROP 1-2, and 3 (superseded)", "**DROP 1, 2, and 3**",
+               "DROP 1, 2, and 3 - superseded", "DROP 1, 2, plus 3", "DROP 1, 2 + 3", "DROP 1, 2, as well as 3",
+               "DROP 1, **2**, and **3**", "DROP 1; 2 - 3", "DROP 1, 2, and 3 because they were superseded")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(e$ledger, "d", label = ln)
+    expect_identical(c(e$applied, e$ignored, e$unparsed), c(3L, 0L, 0L), label = ln)
+  }
+  # A number that opens an explanation is not dropped, and is counted.
+  for (ln in c("DROP 2; finding 3 covers it", "DROP 2, and 3 covers it", "DROP 2; 3.5 mg was a typo",
+               "DROP 2 (superseded), 3", "DROP 2; DROP 3", "DROP 2, REPLACE 3: x", "DROP 2; ADD: x",
+               "DROP 2, or 3", "DROP 2 or 3", "DROP 2; finding 3 (newer) covers it", "DROP 2; 3 - 4 cover it",
+               "DROP 2...3")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(e$ledger, c("a", "c", "d"), label = ln)
+    expect_identical(c(e$applied, e$ignored, e$unparsed), c(1L, 1L, 0L), label = ln)
+  }
+  # An explanation that names no further finding is not counted.
+  for (ln in c("DROP 2 (superseded)", "DROP 2, superseded by the new figure", "DROP 2 because it is wrong")) {
+    expect_identical(ledger_edits(led, ln)[c("ledger", "applied", "ignored")],
+                     list(ledger = c("a", "c", "d"), applied = 1L, ignored = 0L), label = ln)
+  }
+})
+
+test_that("a range written with spaces on a DROP line is dropped whole, whatever follows it", {
+  led <- c("a", "b", "c", "d")
+  dash <- c("-", "\u2013", "\u2014", "to")
+  after <- c("", " as superseded", ", superseded by the new figures", " were superseded", " - superseded",
+             " (superseded)", ": superseded", " covers it")
+  for (d in dash) for (w in after) {
+    ln <- paste0("DROP 1 ", d, " 3", w)
+    e <- ledger_edits(led, ln)
+    expect_identical(e$ledger, "d", label = ln)
+    expect_identical(c(e$applied, e$ignored, e$unparsed), c(3L, 0L, 0L), label = ln)
+  }
+  # A list the reader always took, with words after it.
+  for (ln in c("DROP 1, 2 and 3 as superseded", "DROP 1 2 3, superseded", "DROP 1 & 2, 3 were superseded")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(list(e$ledger, e$applied, e$ignored), list("d", 3L, 0L), label = ln)
+  }
+  # Lists whose last number may open an explanation: counted, never silent.
+  for (ln in c("DROP 1, 2, or 3", "DROP 1, 2, and 3 as superseded", "DROP 1 - 2, and 3 covers it")) {
+    e <- ledger_edits(led, ln)
+    expect_identical(list(e$ledger, e$applied, e$ignored), list(c("c", "d"), 2L, 1L), label = ln)
+  }
+})

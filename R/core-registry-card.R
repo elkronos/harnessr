@@ -91,6 +91,7 @@ hr_card <- function(purpose, trigger, effect, changes_requests, extra_calls, eve
                     uses_hidden_tests = FALSE, optimizer_scope = "none",
                     revalidate_on_model_change = TRUE, evidence = NA_character_,
                     switch_values = character(0), requires = character(0)) {
+  plain_args()
   bad <- function(msg) gr_abort(msg, class = c("hr_bad_card", "gr_bad_setting"))
   one_of <- function(x, nm, set) {
     if (!is.character(x) || length(x) != 1L || is.na(x) || !x %in% set) {

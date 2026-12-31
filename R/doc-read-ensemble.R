@@ -52,7 +52,7 @@ read_ensemble <- function(chunks, question, client, spec, trace) {
     from <- length(trace$steps)
     sub <- spec; sub$reader <- m; sub$members <- NULL
     r <- registry_get("reader", m)
-    ans <- tryCatch(r$fn(chunks, question, client, sub, trace),
+    ans <- tryCatch(whole_object(r$fn(chunks, question, client, sub, trace)),
              error = function(e) {
                # A missing key fails every member the same way; recording it as
                # one member's failure would let the run carry on to the next.

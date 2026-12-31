@@ -6,7 +6,9 @@
 # see: its code and settings, the client, and the prints of what was given to
 # it. What a step returned is printed (hashed) once, when it is saved, and the
 # print is saved with it, so a key does not depend on writing the value the
-# same way twice. Each time a step runs it has a small file that says what it
+# same way twice. What it got from ctx$once() is not known before it runs, so
+# that is saved with the result, and only a run where it is the same takes it.
+# Each time a step runs it has a small file that says what it
 # spent, written as it is spent, for the limit that all attempts share. Arms of
 # a benchmark may share the folder: each counts and asks for itself. Steps
 # that run at the same time write to files of their own.
@@ -161,7 +163,7 @@ flow_env_parts <- function(env) {
 }
 
 #' The saved run of one item. `spent` is what earlier attempts spent. `file()`
-#' is where a step's result belongs, `start()` opens a ledger for a step about
+#' is where a step's result belongs, `key()` names all it could see, `start()` opens a ledger for a step about
 #' to run, `keep()` saves what it returned and gives its print, and `close()`
 #' lets another process in.
 #' @noRd
@@ -178,7 +180,11 @@ flow_saved <- function(save_dir, name, item, base) {
   }
   dir <- normalizePath(dir, "/")
   claim <- exp_claim(dir, "flow", "hr_flow_busy")
-  arm <- if (is.null(base[["arm"]])) "" else substr(hr_hash(list(base[["arm"]], base[["params"]])), 1L, 8L)
+  arm <- ""
+  if (!is.null(base[["arm"]])) {
+    key <- hr_hash(list(base[["arm"]], base[["params"]]))
+    arm <- substr(hash_known(key, function(h) length(flow_ledgers(dir, substr(h, 1L, 8L))) > 0L), 1L, 8L)
+  }
   ledgers <- flow_ledgers(dir, arm)
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
@@ -189,12 +195,16 @@ flow_saved <- function(save_dir, name, item, base) {
     key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
                           given$answer), given$gets))
     # Short, since Windows allows a whole path 260 characters.
-    paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(key, 1L, 24L))
+    stem_of <- function(h) paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(h, 1L, 24L))
+    stem_of(hash_known(key, function(h) {
+      any(file.exists(file.path(dir, paste0(c("", "ask-"), stem_of(h), ".rds"))))
+    }))
   }
   list(
     dir = dir,
     spent = sum(vapply(ledgers, flow_spent, numeric(1))),
     close = function() exp_release(claim),
+    key = stem,
     file = function(n, node, given) {
       if (!node$save || node$held) return(NULL)
       file.path(dir, paste0(stem(n, node, given), ".rds"))
@@ -235,7 +245,7 @@ flow_saved <- function(save_dir, name, item, base) {
 #' @noRd
 flow_keep <- function(job, value) {
   print <- flow_print(value)
-  if (!is.null(job$file)) flow_write(list(value = value, print = print), flow_bytes(value), job$file, job$name)
+  if (!is.null(job$file)) flow_write(list(value = value, print = print), once_reads(job$once$log), job$file, job$name)
   print
 }
 
@@ -299,24 +309,50 @@ flow_ran <- function(ledger) {
   file.exists(ledger) && any(grepl("^(spent|end) ", readLines(ledger, warn = FALSE)))
 }
 
-#' A saved step, or NULL when there is none that can be read.
+#' What is saved in a file, or NULL when there is nothing that can be read.
+#' `reads` is there when it was made from values of ctx$once().
 #' @noRd
 flow_read <- function(file) {
   if (!file.exists(file)) return(NULL)
   got <- tryCatch(suppressWarnings(readRDS(file)), error = function(e) NULL)
-  if (is.list(got) && identical(names(got), c("value", "print")) && is_nonblank(got$print)) got
+  if (is.list(got) && identical(setdiff(names(got), "reads"), c("value", "print")) && is_nonblank(got$print)) got
+}
+
+#' What was saved for `file` and may be used in this run, or NULL. There is one
+#' file for each set of values from ctx$once() that it was made from.
+#' @noRd
+flow_find <- function(file, once) {
+  like <- paste0("^", sub("[.]rds$", "", basename(file)), "(-[0-9a-f]{8})?[.]rds$")
+  for (f in list_files(dirname(file), like, full.names = TRUE)) {
+    got <- flow_read(f)
+    if (!is.null(got) && once_fits(got$reads, once)) return(got)
+  }
+  NULL
+}
+
+#' Save a result with the values from ctx$once() it was made from. `TRUE` when
+#' it is there.
+#' @noRd
+flow_put_read <- function(got, reads, file) {
+  if (length(reads)) {
+    got$reads <- reads
+    of <- sort(vapply(reads, function(read) paste(hr_hash(read$key), read$print), ""), method = "radix")
+    file <- sub("[.]rds$", paste0("-", substr(hr_hash(of), 1L, 8L), ".rds"), file)
+  }
+  flow_put(got, file)
 }
 
 #' Save a step in one move. One that cannot be saved is a warning: its result
 #' is paid for and the run goes on with it.
 #' @noRd
-flow_write <- function(got, bytes, file, n) {
-  if (flow_has_secret(bytes)) {
-    gr_warn(sprintf("Step '%s' returned the value of a credential, so its result was not saved.", n),
-            class = "hr_flow_unsaved")
+flow_write <- function(got, reads, file, n) {
+  returned <- flow_has_secret(flow_bytes(got$value))
+  if (returned || (length(reads) && flow_has_secret(flow_bytes(reads)))) {
+    gr_warn(sprintf("Step '%s' %s the value of a credential, so its result was not saved.", n,
+                    if (returned) "returned" else "gave ctx$once() a key with"), class = "hr_flow_unsaved")
     return(invisible(NULL))
   }
-  if (!flow_put(got, file)) {
+  if (!flow_put_read(got, reads, file)) {
     gr_warn(sprintf("The result of step '%s' could not be saved, so a restart runs it again.", n),
             class = "hr_flow_unsaved")
   }

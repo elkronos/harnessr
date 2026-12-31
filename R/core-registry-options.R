@@ -407,7 +407,7 @@ check_option <- function(name, value) {
     if (!usable || !is.finite(value) || value < 0) {
       gr_abort(sprintf(paste0("hr_options(%s = ) must be a single finite number of 0 or more, ",
                               "not %s."), name,
-                       if (usable) format(value) else what(value)),
+                       if (usable) plain_show(value) else what(value)),
                class = "gr_bad_option")
     }
     return(if (isTRUE(rule$whole)) floor(value) else value)
@@ -423,10 +423,10 @@ check_option <- function(name, value) {
     }
     if (value < rule$lo) {
       gr_abort(if (rule$lo == 0) {
-        sprintf("hr_options(%s = ) cannot be negative; got %s.", name, format(value))
+        sprintf("hr_options(%s = ) cannot be negative; got %s.", name, plain_show(value))
       } else {
-        sprintf("hr_options(%s = ) must be at least %s; got %s.", name, format(rule$lo),
-                format(value))
+        sprintf("hr_options(%s = ) must be at least %s; got %s.", name, plain_show(rule$lo),
+                plain_show(value))
       }, class = "gr_bad_option")
     }
     if (!is.finite(value)) return(Inf)
@@ -447,7 +447,7 @@ check_option <- function(name, value) {
     # pushes the input budget up" defect, moved into the setter.
     cur <- hr_options(name)
     gr_warn(sprintf("hr_options(%s = ) cannot be %s; keeping the current value (%s).",
-                    name, what(value), if (is.null(cur)) "NULL" else format(cur)),
+                    name, what(value), if (is.null(cur)) "NULL" else plain_show(cur)),
             class = "gr_bad_option")
     return(cur)
   }
@@ -456,8 +456,8 @@ check_option <- function(name, value) {
   # FALSE, so every integer setting (`workers = 4L`) was reported as out
   # of range.
   if (out != value) {
-    gr_warn(sprintf("hr_options(%s = %s) is outside [%s, %s]; using %s.", name, format(value),
-                    format(rule$lo), format(rule$hi), format(out)),
+    gr_warn(sprintf("hr_options(%s = %s) is outside [%s, %s]; using %s.", name, plain_show(value),
+                    plain_show(rule$lo), plain_show(rule$hi), plain_show(out)),
             class = "gr_bad_option")
   }
   if (isTRUE(rule$whole)) floor(out) else out
@@ -472,6 +472,12 @@ check_option <- function(name, value) {
 #'
 #' harnessr reads each option when a function runs, so a change mid-session
 #' applies to the next run.
+#'
+#' These are not R's own `options()`. Of those, `OutDec`, `scipen` and `digits`
+#' decide how R writes a number. Hashes and cache keys do not follow them, and
+#' neither do the sentences a gate, a monitor, an admission, the findings and
+#' the report of an experiment, and a refused retry keep. The number in another
+#' message or note may be written as they say.
 #'
 #' @param ... Nothing, a single option name, `name = value` pairs, or a named
 #'   list (the form `hr_options()` itself returns, so a saved value can be
@@ -826,7 +832,7 @@ check_option <- function(name, value) {
 #' hr_options("verbose")
 #' hr_options(old)
 hr_options <- function(...) {
-  args <- list(...)
+  args <- plain_values(list(...))
   merged <- function() {
     out <- gr_defaults
     cur <- as.list(hr_state$options %||% list())

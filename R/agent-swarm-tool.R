@@ -98,6 +98,7 @@ ag_swarm <- function(tasks, client, config = hr_config("automated"), dir, max_us
                      workers = 2L, model = NULL, sandbox = NULL,
                      deliver = c("patch", "branch"), approve_rules = NULL, planner = NULL,
                      retry = character(0), worker_setup = NULL, ...) {
+  ag_plain_args()
   deliver <- match.arg(deliver)
   if (missing(dir) || !ag_is_string(dir)) {
     ag_abort("Give `dir`, one folder path for the swarm. Nothing was sent.", "gr_bad_setting")
@@ -229,7 +230,7 @@ ag_swarm_configs <- function(config, ids, max_usd) {
     if (usd > max_usd) {
       ag_abort(sprintf(paste("One run may cost %s US dollars (budget.max_usd) and `max_usd` is %s,",
                              "so no run could start. Raise `max_usd` or lower the cap."),
-                       format(usd), format(max_usd)), "gr_bad_setting")
+                       ag_usd_text(usd), ag_usd_text(max_usd)), "gr_bad_setting")
     }
   }
   config[ids]
@@ -349,7 +350,7 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
   own <- min(cap, max_usd - cap)
   if (own <= 0) {
     ag_abort(sprintf(paste("`max_usd` leaves nothing for the planner: it must be above %s, the",
-                           "dollar cap of one run."), format(cap)), "gr_bad_setting")
+                           "dollar cap of one run."), ag_usd_text(cap)), "gr_bad_setting")
   }
   config$values[["budget.max_usd"]] <- own
   # Dividing takes no closing request, so nothing is held back for one.
@@ -510,7 +511,8 @@ ag_swarm_table <- function(dir, ids) {
   }, "")
   left <- tryCatch(ag_swarm_interrupted_usd(dir), error = function(e) NA_real_)
   structure(out, class = c("ag_swarm", "data.frame"), dir = normalizePath(dir, winslash = "/"),
-            plan = kept$division, spent_usd = sum(tries$spent_usd) + kept$plan_usd + left)
+            plan = kept$division, spent_usd = sum(tries$spent_usd) + kept$plan_usd + left,
+            tasks = length(ids))
 }
 
 #' What the attempts that were cut off cost, NA when one does not say. A line
@@ -555,8 +557,11 @@ print.ag_swarm <- function(x, ...) {
   }
   done <- x$status %in% c("passed", "submitted")
   usd <- attr(x, "spent_usd")
+  # Some rows of a swarm keep the cost of all of it, the planner's included.
+  whole <- if (nrow(x) != attr(x, "tasks") %ag||% nrow(x)) " on the whole swarm" else ""
   cat(sprintf("<ag_swarm> %d of %d task(s) finished, %s\n", sum(done), nrow(x),
-              if (is.na(usd)) "cost unknown" else paste(format(round(usd, 4)), "US dollars spent")))
+              if (is.na(usd)) "cost unknown" else
+                paste0(ag_usd_text(round(usd, 4)), " US dollars spent", whole)))
   plan <- attr(x, "plan")
   if (!is.null(plan)) {
     cat(sprintf("  planner: %s%s\n",
@@ -627,6 +632,7 @@ print.ag_swarm <- function(x, ...) {
 #' }
 ag_swarm_combine <- function(swarm, tasks = NULL, test = NULL, test_parse = c("testthat", "exit"),
                              deliver = c("patch", "branch"), sandbox = NULL, ...) {
+  ag_plain_args()
   deliver <- match.arg(deliver)
   test_parse <- ag_task_test_parse(test_parse)
   dir <- if (inherits(swarm, "ag_swarm")) attr(swarm, "dir") else swarm

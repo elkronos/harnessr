@@ -93,7 +93,8 @@ format_settings <- function(x) {
 #'     but `TRUE` is read as `FALSE`.}
 #'   \item{`enum`}{One of `choices`, matched as [match.arg()] matches, so an
 #'     unambiguous abbreviation is accepted and the whole `choices` vector
-#'     means the first choice. Anything else is an error naming the choices.}
+#'     means the first choice. `NULL` means the default, or the first choice
+#'     when there is none. Anything else is an error naming the choices.}
 #'   \item{`string`, `file`, `module_ref`}{A single non-blank string, or
 #'     `NULL` when the default is `NULL`.}
 #'   \item{`string_vector`}{A character vector, or `NULL` when the default
@@ -168,6 +169,7 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
                      depends_on = NULL, since = NULL, kind = NULL, strict = TRUE,
                      resolve = NULL, who = c("user", "llm_within_bounds", "both", "locked"),
                      tighten_only = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("A parameter's `name` must be a non-empty string.",
                                    class = "gr_bad_setting")
   # match.arg() alone stops with a bare "'arg' should be one of", which names
@@ -399,6 +401,7 @@ as.data.frame.hr_schema <- function(x, row.names = NULL, optional = FALSE, ...) 
 #' s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
 #' hr_validate(s, list(order = "doc"))$order
 hr_validate <- function(schema, values = list(), loosen = TRUE) {
+  plain_args()
   if (!inherits(schema, "hr_schema")) gr_abort("`schema` must come from hr_schema().",
                                                class = "gr_bad_setting")
   if (is.null(values)) values <- list()
@@ -422,12 +425,12 @@ hr_validate <- function(schema, values = list(), loosen = TRUE) {
     if (is.null(x) && p$required) {
       gr_abort(sprintf("`%s` is required.", p$name), class = "gr_bad_setting")
     }
-    v <- if (is.function(p$resolve)) p$resolve(x, p, out) else param_resolve(x, p, out)
+    v <- if (is.function(p$resolve)) plain_values(p$resolve(x, p, out)) else param_resolve(x, p, out)
     if (!isTRUE(loosen) && !is.null(p$tighten_only) && p$name %in% given &&
         param_looser(v, p)) {
       gr_abort(sprintf("`%s` may only be made %s than its default (%s) here.", p$name,
                        if (identical(p$tighten_only, "lower")) "lower" else "higher",
-                       format(p$default)),
+                       plain_show(p$default)),
                class = c("hr_loosened", "gr_bad_setting"))
     }
     # `out[[name]] <- NULL` would drop the element; a NULL setting is kept.
@@ -450,7 +453,7 @@ param_looser <- function(v, p) {
 #' @noRd
 param_resolve <- function(x, p, params) {
   name <- p$name
-  bound <- function(b, d) if (is.null(b)) d else if (is.function(b)) b(params) else b
+  bound <- function(b, d) if (is.null(b)) d else if (is.function(b)) int64_numbers(b(params)) else b
   switch(p$type,
     integer = , number = {
       if (is.factor(x) || (is.logical(x) && any(!is.na(x)))) {
@@ -485,7 +488,8 @@ param_resolve <- function(x, p, params) {
       }
       x
     },
-    enum = tryCatch(match.arg(x, p$choices), error = function(e) {
+    # match.arg() takes NULL for the first choice, not for the default.
+    enum = tryCatch(match.arg(if (is.null(x)) p$default else x, p$choices), error = function(e) {
       gr_abort(sprintf("`%s` must be one of %s.", name,
                        paste0("\"", p$choices, "\"", collapse = ", ")),
                class = "gr_bad_setting")
@@ -568,6 +572,7 @@ param_as_given <- function(x, p, params) x
 #' hr_cost(calls = 4, calls_max = 6)
 hr_cost <- function(calls, calls_max = calls, tokens_in_max = 0, tokens_out_max = 0,
                     embed_max = 0, sends = list(), batched = TRUE) {
+  plain_args()
   num <- function(v, what) {
     v <- suppressWarnings(as.numeric(v))
     if (length(v) != 1L || is.na(v) || v < 0) {

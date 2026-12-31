@@ -111,6 +111,7 @@ ag_task <- function(repo, prompt, test = NULL, ref = "HEAD", id = NULL, protecte
                     hidden = NULL, cluster = NULL, replaced = c("remove", "keep"),
                     family = NULL, size = NULL, tags = NULL,
                     test_parse = c("testthat", "exit")) {
+  ag_plain_args()
   replaced <- ag_task_replaced(replaced)
   test_parse <- ag_task_test_parse(test_parse)
   tags <- ag_task_tags(tags)
@@ -577,6 +578,7 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
                    sandbox = NULL, approve = NULL, keep_sandbox = FALSE,
                    allow_uncapped = FALSE, ..., approve_rules = NULL,
                    deliver = c("patch", "branch")) {
+  ag_plain_args()
   deliver <- ag_check_deliver(deliver)
   given <- list(client = client, sandbox_args = list(...))
   ag_check_flag(allow_uncapped, "allow_uncapped")
@@ -2549,10 +2551,10 @@ print.ag_result <- function(x, ...) {
   spent <- suppressWarnings(as.numeric(x$spent_usd %ag||% NA_real_))
   cat(sprintf("  %d steps, %d model calls, %s\n", as.integer(x$steps), as.integer(x$calls),
               if (length(spent) == 1L && !is.na(spent)) {
-                sprintf("%s US dollars spent", format(spent, nsmall = 2))
+                sprintf("%s US dollars spent", ag_usd_text(spent, nsmall = 2))
               } else {
                 sprintf("cost unknown (a model with no registered price; at least %s US dollars)",
-                        format(as.numeric(x$spent_known_usd %ag||% 0), nsmall = 2))
+                        ag_usd_text(as.numeric(x$spent_known_usd %ag||% 0), nsmall = 2))
               }))
   if (length(x$rounds)) {
     cat(sprintf("  test rounds: %s\n", paste(vapply(x$rounds, function(r) r$verdict, ""),
@@ -2685,6 +2687,7 @@ print.ag_result <- function(x, ...) {
 #' ag_resume(run_dir, scripted_model())$status
 ag_resume <- function(run_dir, client, config = NULL, allow_uncapped = FALSE, ...,
                       approve = NULL, keep_sandbox = FALSE, approve_rules = NULL) {
+  ag_plain_args()
   # Held for the resumes the run makes itself as well. A folder that is no run
   # is refused below.
   if (ag_is_string(run_dir) && ag_checkpoint_there(run_dir)) {
@@ -2835,7 +2838,10 @@ ag_resume_once <- function(run_dir, client, config = NULL, allow_uncapped = FALS
                                  ignored_lost = if (length(gone)) gone,
                                  traces_partial = if (length(partial)) partial),
                     segment = segment)
-  if (!is.null(approve_rules)) meta$approve_rules <- ag_approve_record(approve_rules)
+  if (!is.null(approve_rules)) {
+    meta$approve_rules <- ag_approve_record(approve_rules)
+    ag_write_json(meta, file.path(run_dir, "run.json"))
+  }
   state <- ag_state_from_checkpoint(cp, ctx)
   if (length(lost)) {
     n <- length(lost) + max(0L, (cp$left_out$n %ag||% 0L) - length(cp$left_out$files))

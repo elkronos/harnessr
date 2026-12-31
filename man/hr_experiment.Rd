@@ -33,15 +33,24 @@ your own), an \code{\link[=hr_arm]{hr_arm()}} (by its own \code{hash}) or any ot
 with its content). Names that differ only in case are refused, for arms
 and for tasks, since macOS and Windows would give them one run folder; an
 experiment that already has both warns instead (class
-\code{hr_experiment_case}).}
+\code{hr_experiment_case}). An arm or a task that is a plain list may name each
+of its fields once: \code{c(base, list(effort = "high"))} holds \code{effort} twice
+when \code{base} has it, and only the first would be read. Use
+\code{\link[utils:modifyList]{utils::modifyList()}}. In a folder that already has an experiment it
+warns instead (class \code{hr_experiment_repeats}).}
 
 \item{tasks}{A list of tasks, each passed to \code{runner} as it is. Their ids
 are the list's names or each task's \code{id}; a task's \code{cluster}, when it
-has one, groups related tasks for the report, and defaults to its id;
+has one, groups related tasks for the report, and defaults to its id. It
+is one string, or a number or factor, which is recorded as text;
 its \code{tags}, a character vector, label it for \code{\link[=hr_findings]{hr_findings()}}, which
 reports tagged tasks apart. A tag with a \verb{;} in it is refused, since the
 results join a task's tags with one; in a folder that already has an
-experiment it warns instead (class \code{hr_experiment_tags}).}
+experiment it warns instead (class \code{hr_experiment_tags}). Its \code{family},
+\code{size} and \code{split}, one value each, are recorded too. An earlier version
+left out any of these fields that was not text; when such a folder is
+resumed, \code{experiment.json} keeps the value and the earlier runs of the
+task are read with it.}
 
 \item{runner}{A function \verb{(arm, task, seed, run_dir)} that does one run
 and returns a list with at least \code{correct}. Each single value in it
@@ -203,7 +212,10 @@ strings among \code{status}, \code{stop_reason}, \code{spent_usd}, \code{steps},
 \code{tokens_in}, \code{tokens_out}, \code{tokens_cached}, \code{tokens_reasoning},
 \code{rounds}, \code{denials}, \code{patch_lines}, \code{compactions}, \code{refusals} and
 \code{cap_hit} are kept, and so is any other single value whose name is not
-one of the fields each line holds. \code{seconds} is one of those: it is the
+one of the fields each line holds. A time difference is kept in seconds, and
+a value of a class of your own without its class. A field given twice with
+different values records the run as an error, at the largest \code{spent_usd}
+given. \code{seconds} is one of those: it is the
 time the call of \code{runner} took by the clock, whatever the runner returns
 under that name. Return a time of your own under another name, such as
 \code{model_seconds}. A runner that raises an error records the run as

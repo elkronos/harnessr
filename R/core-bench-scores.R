@@ -157,6 +157,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
                       keep_status = c("submitted", "complete", "completed", "approved"),
                       started = NULL, completed = NULL, seconds = NULL, source = NULL,
                       keep = NULL, rater_key = NULL, duplicates = c("error", "last")) {
+  # A kept column stays as it was in `data`, so its class is seen to column by column.
+  plain_args(skip = "data")
   scores_make(data = data, item = item, rater = rater, value = value, scale = scale,
               status = status, keep_status = keep_status, started = started,
               completed = completed, seconds = seconds, source = source, keep = keep,
@@ -205,7 +207,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' attr(s, "source_sha256")
 #' unlink(path)
 hr_scores_read <- function(path, ...) {
-  dots <- list(...)
+  plain_args()
+  dots <- plain_values(list(...))
   nms <- names(dots) %||% rep("", length(dots))
   if (length(dots) && !all(nzchar(nms))) {
     scores_setting("Name each argument after `path`, as in hr_scores_read(path, value = \"grade\").")
@@ -994,6 +997,7 @@ hr_scores_coders <- function(scores) {
 #' hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
 hr_scores_consensus <- function(scores, rule = c("majority", "unanimous", "adjudicated"),
                                 adjudication = NULL) {
+  plain_args()
   scores_check_table(scores)
   rule <- match.arg(rule)
   if (!is.null(adjudication) && rule != "adjudicated") {
@@ -1113,6 +1117,7 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #' s <- hr_scores(long, scale = c("pass", "fail"))
 #' hr_scores_agreement(s, B = 200)
 hr_scores_agreement <- function(scores, level = NULL, ...) {
+  plain_args()
   scores_check_table(scores)
   sc <- attr(scores, "scale", exact = TRUE)
   if (is.null(level)) {
@@ -1210,6 +1215,7 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #' labels <- hr_scores_judge_labels(s, verdicts, judge_config = plain)
 #' attr(labels, "rubric_check")
 hr_scores_judge_labels <- function(scores, judged, consensus = "majority", judge_config) {
+  plain_args()
   scores_check_table(scores)
   if (missing(judge_config)) {
     scores_setting(paste("Give `judge_config`, the hr_judge_config() the verdicts were made",

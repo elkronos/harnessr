@@ -251,6 +251,7 @@ hr_drift_check <- function(frozen, arm, runs = 5, alpha = 0.05, alert = NULL, cl
                            B = 2000, seed = NULL,
                            method = c("cluster_t", "bca"),
                            mcnemar_reference = c("f", "chisq")) {
+  plain_args()
   method <- match.arg(method)
   mcnemar_reference <- match.arg(mcnemar_reference)
   if (!inherits(frozen, "hr_bench") ||
@@ -292,13 +293,13 @@ hr_drift_check <- function(frozen, arm, runs = 5, alpha = 0.05, alert = NULL, cl
              class = "hr_drift_mismatch")
   }
   if (is.data.frame(arms_tab) && arm$name %in% arms_tab$arm &&
-      !identical(arms_tab$hash[match(arm$name, arms_tab$arm)], arm$hash)) {
+      !bench_has_hash(frozen, arm$hash, arm$name, given = attr(arm, "int64_hash", exact = TRUE))) {
     gr_abort(sprintf(paste0(
       "Arm '%s' is not the arm the frozen benchmark ran: its hash differs, so its code, ",
       "settings or version changed. Compare two arms with hr_report(); a drift check reruns ",
       "the same one."), arm$name), class = "hr_drift_mismatch")
   }
-  if (!identical(attr(frozen, "reference_hash"), reference$hash)) {
+  if (!bench_has_hash(frozen, reference$hash, given = reference_int64_hash(reference))) {
     gr_abort(paste0("`reference` is not the reference the frozen benchmark scored (its hash ",
                     "differs or the benchmark records none)."), class = "hr_drift_mismatch")
   }

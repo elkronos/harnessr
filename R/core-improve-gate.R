@@ -53,6 +53,7 @@
 #' p
 hr_propose <- function(name, contrast, change, hypothesis, search_tasks = character(0),
                        max_usd, signoff_rule = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("`name` must be a non-empty string.", class = "gr_bad_setting")
   if (!inherits(contrast, "hr_contrast")) {
     gr_abort("`contrast` must come from hr_contrast().", class = "gr_bad_setting")
@@ -117,7 +118,7 @@ print.hr_proposal <- function(x, ...) {
               x$contrast$reference, format(x$contrast$margin),
               if (isTRUE(x$contrast$cost_test)) ", and cheaper" else ""))
   cat(sprintf("  %s\n  registered %s, at most %s US dollars, %d search task(s) held out\n",
-              x$hypothesis, x$registered_at, format(x$max_usd), length(x$search_tasks)))
+              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd), length(x$search_tasks)))
   if (!is.null(x$n_tasks)) {
     cat(sprintf("  planned on %d held-out task(s)%s\n", x$n_tasks,
                 if (is.null(x$seeds)) "" else sprintf(", %d seed(s) each", x$seeds)))
@@ -377,6 +378,9 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
                     unscored = c("fail", "drop", "unmatched"),
                     errors = c("fail", "drop", "count_wrong"), arms = NULL,
                     capped = NULL) {
+  plain_args()
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   if (!is.null(capped)) capped <- match.arg(capped, c("as_scored", "drop", "wrong"))
   min_width <- match.arg(min_width)
   unscored <- match.arg(unscored)
@@ -384,7 +388,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   if (!inherits(proposal, "hr_proposal")) {
     gr_abort("`proposal` must come from hr_propose().", class = "gr_bad_setting")
   }
-  if (!identical(proposal_hash(proposal), proposal$hash)) {
+  if (!hash_same(proposal_hash(proposal), proposal$hash)) {
     gr_abort("The proposal changed after it was registered; register it again.",
              class = c("hr_proposal_changed", "gr_bad_setting"))
   }
@@ -408,7 +412,7 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   }
   # The budget is the experiment's, so its other arms' spend counts as well.
   mine <- runs$arm %in% c(ct$new, ct$reference)
-  raw <- runs$spent_usd
+  raw <- int64_numbers(runs$spent_usd)
   runs <- runs[mine, , drop = FALSE]
   change_checked <- improve_check_change(proposal, arms, runs)
   unstamped <- improve_check_registered(runs[["started"]], proposal$registered_at, nrow(runs))
@@ -444,8 +448,8 @@ hr_gate <- function(proposal, experiment, conf = 0.95, min_width = c("exact", "n
   spent_all <- sum(usd, na.rm = TRUE)
   if (spent_all > proposal$max_usd + 1e-9) {
     gr_abort(sprintf("The experiment spent %s US dollars%s, more than the %s the proposal allowed.%s",
-                     format(signif(spent_all, 4)), if (all(mine)) "" else " over all its arms",
-                     format(proposal$max_usd),
+                     exp_usd_text(signif(spent_all, 4)), if (all(mine)) "" else " over all its arms",
+                     exp_usd_text(proposal$max_usd),
                      if (all(mine)) "" else paste(" Arms made for another proposal can be left out:",
                                                   "give the rows of this contrast's two arms.")),
              class = c("hr_gate_over_budget", "gr_bad_setting"))
@@ -837,7 +841,7 @@ improve_check_change <- function(proposal, arms, runs) {
   }
   if ("arm_hash" %in% names(runs)) for (a in two) {
     h <- unique(stats::na.omit(as.character(runs$arm_hash[runs$arm == a])))
-    if (length(h) && !identical(h, exp_arm_hash(arms[[a]]))) {
+    if (length(h) && !hash_same(exp_arm_hash(arms[[a]]), h)) {
       differs(sprintf("The runs of arm '%s' were not made with the configuration in `arms`.", a))
     }
   }
@@ -1040,6 +1044,7 @@ print.hr_gate <- function(x, ...) {
 #' @examples
 #' hr_signoff_rule("no-worse-by-5", by = "A. Person", max_margin = 0.05)
 hr_signoff_rule <- function(id, by, max_margin = 0.05, min_clusters = 30L, min_conf = 0.95) {
+  plain_args()
   if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.", class = "gr_bad_setting")
   if (missing(by) || (!inherits(by, "hr_decider") && !is_nonblank(by))) {
     gr_abort("`by` must name the person who sets the rule.", class = "gr_bad_setting")
@@ -1145,7 +1150,7 @@ hr_signoff <- function(gate, by, note = "", rule = NULL) {
   g <- unclass(gate)
   h <- g$hash
   g$hash <- NULL
-  if (!identical(hr_hash(g), h)) {
+  if (!hash_same(hr_hash(g), h)) {
     gr_abort("The gate changed after it was decided.", class = c("hr_gate_changed", "gr_bad_setting"))
   }
   if (!identical(gate$verdict, "pass")) {

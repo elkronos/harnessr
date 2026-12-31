@@ -341,3 +341,47 @@ test_that("a find whose pattern holds a protected name between wildcards is a wr
   expect_false(hit("find . -name '*AGENTS*' -delete", absent = "AGENTS.md"))
   expect_false(hit("find . -regex '.*AGENTS.*' -delete", absent = "AGENTS.md"))
 })
+
+test_that("a command another command is told to run is read for its name and for what it writes", {
+  protected <- c("DESCRIPTION", "tests/")
+  hit <- function(cmd) harnessr:::ag_shell_writes_protected(cmd, protected, roots = "/work")$deny
+  verbs <- function(cmd) vapply(harnessr:::ag_shell_commands(cmd), `[[`, "", "verb")
+  # One table for both readers, so that neither knows a form the other does not.
+  forms <- c("sed '1e %s' a", "sed '/x/e %s' a", "git -c alias.x='!%s' x", "git config alias.x '!%s'",
+             "git -c core.editor='%s' commit", "git bisect run %s", "git bisect run sh -c '%s'",
+             "git difftool -yx '%s'", "git grep -O'%s' x", "git rebase -x '%s' HEAD~2", "git rebase -ix '%s' HEAD~2",
+             "git submodule foreach '%s'", "git submodule foreach %s", "make SHELL='%s'",
+             "sort --compress-program='%s' a", "rg --pre '%s' x", "timeout 5 git bisect run %s",
+             "sh -c \"git -c alias.x='!%s' x\"", "awk 'BEGIN { system(\"%s\") }'", "find . -exec %s {} +",
+             "sh -c '%s'")
+  for (form in forms) {
+    for (do in c("rm", "touch", "tee")) {
+      told <- sprintf(form, paste(do, "tests/testthat/test-a.R"))
+      expect_true(do %in% verbs(told), label = told)
+      expect_true(hit(told), label = told)
+    }
+    # Reading a protected file, and writing another, are not refused.
+    for (do in c("cat tests/testthat/test-a.R", "rm R/old.R")) {
+      if (startsWith(form, "find") && startsWith(do, "rm")) next
+      expect_false(hit(sprintf(form, do)), label = sprintf(form, do))
+    }
+  }
+  for (cmd in c("cd tests && git bisect run rm testthat/test-a.R", "f=tests/a.R; git bisect run rm $f",
+                "git bisect run sh -c \"rm tests/a.R; ls\"", "git bisect run git bisect run rm tests/a.R",
+                # The paths come from the pipeline.
+                "echo tests/testthat/test-a.R | xargs git bisect run rm",
+                "ls tests/testthat/* | xargs git -c alias.z=\"!rm\" z", "ls tests/* | xargs git submodule foreach rm",
+                "ls tests/* | xargs -I{} git bisect run rm {}", "xargs git bisect run rm <<< tests/a.R")) {
+    expect_true(hit(cmd), label = cmd)
+  }
+  for (cmd in c("sed -n '1,5p' tests/testthat/test-a.R", "sed 's/e/x/' tests/testthat/test-a.R", "git diff tests/",
+                "git log tests/testthat/test-a.R", "git bisect run Rscript tests/testthat.R",
+                "git rebase -x 'make test' HEAD~2", "sort tests/testthat/x.txt", "rg foo tests/", "make test",
+                "make SHELL='/bin/bash -o pipefail' test", "git add R/a.R && git commit -m 'tests/ fixed'",
+                "git bisect run sh -c 'grep x tests/a.R > out.txt'", "git -c core.quotepath=false diff tests",
+                "d=out; git bisect run cp tests/a.R $d", "sed -i 's/a/b/' R/a.R",
+                "ls tests/* | xargs git bisect run cat", "ls tests/* | xargs git -c alias.z='!wc -l' z",
+                "ls tests/* | xargs git add", "ls R/* | xargs git bisect run rm")) {
+    expect_false(hit(cmd), label = cmd)
+  }
+})

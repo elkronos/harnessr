@@ -53,6 +53,9 @@
 #' exp <- hr_experiment(arms, tasks, runner, dir = tempfile(), seeds = 1:2)
 #' hr_findings(exp)
 hr_findings <- function(x) {
+  plain_args()
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   runs <- improve_runs(x)
   arms <- sort(unique(as.character(runs$arm)))
   per_arm <- lapply(arms, function(a) {
@@ -104,7 +107,7 @@ hr_findings <- function(x) {
     words <- c(words, sprintf("Arm %s passed %d of %d scored runs (%s)%s.", a$arm, a$passed,
                               a$scored, improve_pct(a$pass_rate),
                               if (!is.na(a$mean_usd)) sprintf(", at %s US dollars a run on average",
-                                                               format(signif(a$mean_usd, 3))) else ""))
+                                                               exp_usd_text(signif(a$mean_usd, 3))) else ""))
     unknown <- sum(!exp_known_usd(runs[runs$arm == a$arm, , drop = FALSE])$known)
     if (unknown) words <- c(words, sprintf("%d of %d run(s) of arm %s do not say what they cost.",
                                            unknown, a$runs, a$arm))

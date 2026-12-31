@@ -195,6 +195,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
   if (is.null(wide[["consensus"]]) && any(!is.na(adj))) wide$consensus <- adj
   wide$human_decision <- out
   wide$consensus_from <- from
+  # In a column too, since a file keeps no attribute.
+  wide$consensus_rule <- rep(rule, nrow(wide))
   attr(wide, "consensus_rule") <- rule
   attr(wide, "conflicts") <- sum(split_on)
   attr(wide, "decided") <- c(person = sum(split_on & from %in% "adjudicated"),
@@ -252,7 +254,8 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #'   holding the consensus and `consensus_from` how each row's was reached
 #'   (`"unanimous"`, `"one reviewer"`, `"majority"`, `"tie kept"`,
 #'   `"any include"`, `"adjudicated"` or `"no decision"`). The rule is kept in
-#'   the attribute `consensus_rule`, and the number of documents the reviewers
+#'   the column `consensus_rule`, so a sheet saved to a file still says it, and
+#'   in the attribute of that name, and the number of documents the reviewers
 #'   disagreed on in `conflicts`. `decided` counts who settled the
 #'   disagreements: a person (the adjudicator) or the rule.
 #' @seealso [gr_reference()], [gr_calibrate()]
@@ -268,6 +271,7 @@ form_consensus <- function(wide, rule, calling = "gr_reference_consensus") {
 #'                                               "consensus_from")]
 #' gr_reference_consensus(sheet, "any_include")$human_decision
 gr_reference_consensus <- function(reference, rule = c("majority", "any_include", "adjudicated")) {
+  whole_args()
   rule <- match.arg(rule)
   ref <- read_reference(reference)
   wide <- reviewer_sheet(ref)
@@ -293,12 +297,18 @@ reviewer_panel <- function(ref) {
   if (is.null(wide)) return(NULL)
   if (!is.null(wide[["consensus_from"]]) && !is.null(wide[["human_decision"]])) {
     # Formed already, by gr_reference_consensus(), and perhaps read back from
-    # a file: the rule is whatever the rows say it was.
+    # a file: the rule is the one its column names, and in a file saved before
+    # there was one, whatever the rows say it was. Where every row says the
+    # reviewers agreed, no rule was used and none can be told.
     if (is.null(attr(wide, "consensus_rule"))) {
       from <- as.character(wide[["consensus_from"]])
-      attr(wide, "consensus_rule") <- if (any(from %in% c("majority", "tie kept"))) "majority"
+      named <- intersect(.gr_consensus_rules, as.character(wide[["consensus_rule"]]))
+      attr(wide, "consensus_rule") <- if (length(named) == 1L) named
+        else if (any(from %in% c("majority", "tie kept"))) "majority"
         else if (any(from %in% "any include")) "any_include"
-        else if (any(from %in% "adjudicated")) "adjudicated" else NA_character_
+        else if (any(from %in% "adjudicated")) "adjudicated"
+        else if (all(from %in% c("unanimous", "one reviewer", "no decision"))) "agreement"
+        else NA_character_
     }
     if (is.null(attr(wide, "conflicts"))) {
       cols <- reviewer_columns(wide)

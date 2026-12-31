@@ -202,3 +202,68 @@ test_that("cache_marks = \"prefix\" leaves the conversation unmarked", {
   expect_identical(marks(cache_marks = "prefix"), c(system = TRUE, turn = FALSE))
   expect_null(hr_client(model = "gpt-4o", api = "chat")$cache_marks)
 })
+
+test_that("a whole number no double holds goes from a reply's tool call to the next request digit for digit", {
+  reply <- paste0('{"id":"m","type":"message","role":"assistant","model":"tool-model","stop_reason":"tool_use",',
+                  '"content":[{"type":"thinking","thinking":"t","signature":"s"},{"type":"tool_use","id":"u1",',
+                  '"name":"read_file","input":{"path":"1849273645182930947","post_id":1849273645182930947,',
+                  '"more":[9007199254740993,2,-12345678901234567891],"share":0.1,"round":1e20,',
+                  '"note":"say \\"9007199254740993\\", 9007199254740993"}}],',
+                  '"usage":{"input_tokens":5,"output_tokens":9}}')
+  got <- harnessr:::parse_response(msg_fake_http(reply), "messages")
+  want <- paste0('"path":"1849273645182930947","post_id":1849273645182930947,',
+                 '"more":[9007199254740993,2,-12345678901234567891],"share":0.1,"round":1e+20,',
+                 '"note":"say \\"9007199254740993\\", 9007199254740993"')
+  expect_identical(got$tool_calls[[1]]$arguments, paste0("{", want, "}"))
+  expect_match(got$thinking$json, want, fixed = TRUE)
+  # With the thinking the whole content goes back; without it, the call is built again.
+  for (thinking in list(got$thinking, NULL)) {
+    st <- local_messages_http("messages-answer.json")
+    hr_call(st$client, list(list(role = "user", content = "Go"),
+                            list(role = "assistant", content = "", tool_calls = got$tool_calls, thinking = thinking),
+                            list(role = "tool", tool_call_id = "u1", content = "x")), tools = list(msg_read_tool()))
+    expect_match(harnessr:::messages_json(st$bodies[[1]]), want, fixed = TRUE)
+  }
+  # Text that spells the mark of such a number stays text.
+  odd <- '{"a":"harnessr-integer-0:5","b":9007199254740993}'
+  expect_identical(harnessr:::wire_json(harnessr:::parse_json_exact(odd)), odd)
+  odd <- "{\"a\":\"caf\u00e9 \u4e2d\",\"b\":[9007199254740993,1.5],\"c\":\"\u00e9\"}"
+  expect_identical(harnessr:::wire_json(harnessr:::parse_json_exact(odd)), odd)
+})
+
+test_that("64-bit integers in extra body fields are sent as their digits", {
+  st <- local_messages_http(rep("messages-answer.json", 3))
+  sent <- function(...) {
+    hr_call(st$client, "q", ...)
+    harnessr:::messages_json(st$bodies[[length(st$bodies)]])
+  }
+  got <- sent(ids = as_int64(c(50256, 50257)))
+  expect_match(got, "\"ids\":[50256,50257]", fixed = TRUE)
+  got <- sent(ids = I(as_int64(7)), n = as_int64(7))
+  expect_match(got, "\"ids\":[7],\"n\":7", fixed = TRUE)
+  # One no double holds is still a number, not text.
+  got <- sent(id = as_int64("9007199254740993"), ids = as_int64(c("9007199254740993", NA, "5")),
+              deep = list(at = as_int64("1734307200123456")))
+  expect_match(got, paste0("\"id\":9007199254740993,\"ids\":[9007199254740993,null,5],",
+                           "\"deep\":{\"at\":1734307200123456}"), fixed = TRUE)
+  # Added to the client's own, whichever side holds them.
+  body <- function(client, call) {
+    cl <- hr_client("gpt-4o", api_key = "k", api = "chat", extra_body = client)
+    harnessr:::wire_json(harnessr:::merge_body(harnessr:::merge_body(list(), cl$extra_body),
+                                               harnessr:::body_values(call)))
+  }
+  small <- as_int64(c(50256, 50257))
+  big <- as_int64(c("9007199254740993", "3"))
+  expect_identical(body(list(s = c(1, 2)), list(s = small)), "{\"s\":[1,2,50256,50257]}")
+  expect_identical(body(list(s = small), list(s = c(1, 2))), "{\"s\":[50256,50257,1,2]}")
+  expect_identical(body(list(s = big), list(s = big)), "{\"s\":[9007199254740993,3,9007199254740993,3]}")
+  expect_identical(body(list(s = big), list(s = as_int64("9007199254740993"))), "{\"s\":9007199254740993}")
+})
+
+test_that("a matrix of 64-bit integers in extra body fields is sent as numbers, row by row", {
+  st <- local_messages_http("messages-answer.json")
+  at <- as_int64(c("9007199254740993", "2", "3", NA))
+  dim(at) <- c(2L, 2L)
+  hr_call(st$client, "q", at = at)
+  expect_match(harnessr:::messages_json(st$bodies[[1L]]), "\"at\":[[9007199254740993,3],[2,null]]", fixed = TRUE)
+})

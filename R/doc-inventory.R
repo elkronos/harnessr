@@ -123,6 +123,7 @@
 #' inv$files[, c("file", "folder", "ext", "status", "tokens")]
 gr_inventory <- function(sources, recursive = TRUE, model = NULL,
                          ocr_min_chars = 40L, max_pdf_pages = 3L) {
+  whole_args()
   # Both checked once, up front, rather than per file: NA or a non-number falls
   # back to the default with one warning, and Inf keeps its documented meaning.
   # A number written as text is read as a number. Compared as text, an

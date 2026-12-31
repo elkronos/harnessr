@@ -94,6 +94,7 @@
 ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), client = NULL,
                                model = NULL, max_usd = 1, name = set$name,
                                max_test_tokens = NULL, max_output = 4000L) {
+  ag_plain_args()
   if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
                                                "gr_bad_setting")
   apply <- match.arg(apply)
@@ -212,7 +213,7 @@ print.ag_task_review <- function(x, ...) {
     cat(sprintf(", %d with model findings, %s",
                 sum(nzchar(r$model_findings) & !is.na(r$model_findings)),
                 if (is.na(x$spent_usd)) "cost unknown (a model with no registered price)" else
-                  sprintf("%s US dollars spent", format(signif(x$spent_usd, 3)))))
+                  sprintf("%s US dollars spent", ag_usd_text(signif(x$spent_usd, 3)))))
   }
   cat("\n")
   if (isTRUE(x$stopped)) {

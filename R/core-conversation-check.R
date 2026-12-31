@@ -204,6 +204,7 @@
 hr_dialogue_check <- function(n_facts = 6L, n_lures = 2L, correction = TRUE, requirement = TRUE,
                               filler = 6L, n_dialogues = 1L, modes = .hr_dialogue_modes, ...,
                               budget_share = 0.6, seed = 1L, split = "test") {
+  plain_args()
   whole <- function(x, lo, hi, what) {
     ok <- is.numeric(x) && length(x) == 1L && !is.na(x) && x == round(x) && x >= lo && x <= hi
     if (!ok) gr_abort(sprintf("`%s` must be one whole number from %s to %s.", what, lo, hi),
@@ -233,7 +234,7 @@ hr_dialogue_check <- function(n_facts = 6L, n_lures = 2L, correction = TRUE, req
     gr_abort("`budget_share` must be one number above 0 and at most 1.",
              class = "gr_bad_setting")
   }
-  opts <- dialogue_options(list(...))
+  opts <- dialogue_options(plain_values(list(...)))
   dialogues <- list()
   rows <- list()
   payload <- list()
@@ -519,6 +520,7 @@ dialogue_summary_steps <- function(b, traces) {
 #' @rdname hr_dialogue_check
 #' @export
 hr_dialogue_summary <- function(check, bench) {
+  plain_args()
   if (!inherits(check, "hr_dialogue_check")) {
     gr_abort("`check` must come from hr_dialogue_check().", class = "gr_bad_setting")
   }

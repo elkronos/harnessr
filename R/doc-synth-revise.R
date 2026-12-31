@@ -71,6 +71,17 @@
                 "Fig.", "fig.", "Dr.", "Prof.", "Mr.", "Mrs.", "Ms.", "St.",
                 "Inc.", "Ltd.")
 
+#' Abbreviations whose stop ends no sentence when a lower-case word goes on:
+#' "etc. were", "Candida spp. was", "Smith Jr. and", "5 min. on average".
+#' Before a capital their stop may end one. An abbreviated month or "ref." has
+#' a digit after it as well. Shared with the quote check (abbreviation_stop()).
+#' @noRd
+.gr_abbrev_numbered <- "refs?|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec"
+
+#' @noRd
+.gr_abbrev_lower <- paste0("etc|spp?|ssp|subsp|var|jr|sr|sc|min|max|hrs?|wks?|mos?|yrs?|avg|est|incl|excl|resp|",
+                           "dept|", .gr_abbrev_numbered)
+
 #' "c." for circa, before a figure only: "enrolled c. 1,200 adults" was cut
 #' after "c.", and the figures check read 1,200 with no qualifier, in a
 #' fragment. Not in .gr_abbrev, which would also keep a sentence that ends in
@@ -107,11 +118,12 @@
                      "dose", "section", "annex", "box", "point", "item", "criterion")
 
 #' Marks that may close after a full stop and before the space: the quote
-#' marks and brackets of `"completely."` and `(completely.)`. The marks of
-#' bold and italics are not among them: "**Size.** One trial" may open with a
-#' heading or with a claim, and the marks do not say which.
+#' marks and brackets of `"completely."` and `(completely.)`, and the marks of
+#' bold and italics. "**Size.** One trial" may open with a heading or with a
+#' claim, and the marks do not say which: joined to what follows, a claim took
+#' its citation. So it is cut, and emphasis_leads() says that it stands apart.
 #' @noRd
-.gr_closers <- "[\"')\\]\u201d\u2019\u00bb\u300d\u300f\uff09\u3011]"
+.gr_closers <- "[\"'*_)\\]\u201d\u2019\u00bb\u300d\u300f\uff09\u3011]"
 
 #' A place just after one of `stops` and one to `most` closing marks. A
 #' lookbehind has to know its length, so each length is written out.
@@ -131,7 +143,7 @@ closed_stop <- function(stops, most = 4L) {
 #' '"Did it work?" asked one trial' goes on.
 #' @noRd
 .gr_new_sentence <- paste0("(?=(?:[-*+\u2013\u2014", .gr_bullets, "][ \t]+)?",
-                           "[\"'\u201c\u2018\u00ab\u00bf\u00a1(\\[]*",
+                           "[\"'\u201c\u2018\u00ab\u00bf\u00a1(\\[*_]*",
                            "[\\p{Lu}\\p{Lt}\\p{Lo}\\p{Nd}])")
 
 #' How many characters of each line are its list number, 0 for a line that is
@@ -219,6 +231,14 @@ ends_line <- function(lines) {
   grepl("[.!?:;\\]\u3002\uff01\uff1f][\"'\u201d\u2019) \t*_]*\r?$", lines, perl = TRUE)
 }
 
+#' A line that opens with a label in bold or italics and nothing else in the
+#' marks: "**a.** Bell left", "**Fig. 1.** Pain fell". Its stop, the second
+#' group, ends no sentence. "\u0001" is a stop masked already.
+#' @noRd
+.gr_label_run <- paste0("(?m)^([ \t>]*(?:", .gr_list_mark, "[ \t]+)?([*_]{1,3})(?:(?i:figs?|figures?|tab|boxes|",
+                        "step|aim|question|outcome|", paste(.gr_label_nouns, collapse = "|"), ")[.\u0001]?[ \t]*)?",
+                        "(?:[0-9]{1,3}(?:[.\u0001][0-9]{1,3})*|\\p{L}|[ivx]{2,5}|[IVX]{2,5}))\\.(?=\\2)")
+
 #' A line that only draws a rule ("---", "* * *", "====").
 #' @noRd
 .gr_rule_line <- "^[ \t]*([-*_=])(?:[ \t]*\\1){2,}[ \t]*\r?$"
@@ -299,8 +319,9 @@ mask_line_openers <- function(txt) {
 #' `.gr_abbrev`; "c." before a figure; "No. 3", "p. 12", "pp. 4", "Figs. 2",
 #' "Eq. 1", "Vol. 2", "Sec. 3" and "Ch. 4" before a digit; a dotted acronym
 #' ("U.S.", "U.K.", and "a.m." or "b.i.d." before a lower-case word); an
-#' initial before a capitalised word ("J. Smith"); and the stops of
-#' list numbers and headings (see mask_line_openers()).
+#' initial before a capitalised word ("J. Smith") or a lower-case one ("E.
+#' coli"); an abbreviation of `.gr_abbrev_lower` before a lower-case word, and
+#' "Jan. 5" and "ref. 3" before a digit; and the stops of list numbers and headings (see mask_line_openers()).
 #'
 #' "Mortality fell in the U.S. Army cohort [study 2]." was cut after "U.S.",
 #' and "In the trial of J. Smith it rose [study 1]." after "J.": the first half
@@ -309,7 +330,8 @@ mask_line_openers <- function(txt) {
 #'
 #' An acronym or initial still ends its sentence when a sentence opener
 #' follows ("in the U.S. The trial"), and a single capital after a label noun
-#' is a label, not an initial ("vitamin C. Smith reported").
+#' is a label, not an initial ("vitamin C. Smith reported"), unless a
+#' lower-case word that opens no sentence goes on ("the strain E. coli").
 #'
 #' A quote mark or a bracket may close between a stop and what follows it, here
 #' and in the cuts (closed_stop()).
@@ -362,10 +384,23 @@ mask_sentence_stops <- function(txt, word = "study") {
                      "[(\"'\u201c\u2018]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))"), "\u0001", txt,
               perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
+  txt <- gsub(.gr_label_run, "\\1\u0001", txt, perl = TRUE)
+  # "*Staphylococcus spp.* Smith", where the marks end the name.
+  txt <- gsub("(?<![\\p{L}.])((?i:spp?|ssp|subsp))\\.(?=[*_])", "\\1\u0001", txt, perl = TRUE)
+  # What a lower-case word goes on from, on this line or the next. The letter
+  # of a list item ("b) Bell left") is none.
+  goes_on <- paste0("(?=", .gr_closers, "*(?:[ \t]+|[ \t]*\r?\n[ \t]*)(?:\\[\\p{Ll}[^\\]\n]*\\][ \t]*)*",
+                    "[(\"'\u201c\u2018*_]*\\p{Ll}(?![ivx]{0,3}[.)][ \t]))")
+  txt <- gsub(paste0("(?<![\\p{L}.])((?i:", .gr_abbrev_lower, "))\\.", goes_on), "\\1\u0001", txt, perl = TRUE)
+  txt <- gsub(paste0("(?<![\\p{L}.])((?i:", .gr_abbrev_numbered, "))\\.(?=[ \t]*[0-9])"), "\\1\u0001", txt,
+              perl = TRUE)
   # A label ("vitamin C.") keeps its stop: hold it aside while initials are
   # masked.
   txt <- gsub(paste0(edge, "((?i:", paste(.gr_label_nouns, collapse = "|"),
-                     ")[ \t]+\\p{Lu})\\."), "\\1\u0002", txt, perl = TRUE)
+                     ")[ \t\u00a0\u2007\u2009\u202f]+\\p{Lu})\\.",
+                     "(?![ \t]+(?!(?i:", paste(.gr_openers, collapse = "|"), ")\\b)\\p{Ll}{3})"),
+              "\\1\u0002", txt, perl = TRUE)
+  txt <- gsub(paste0(edge, "(\\p{Lu})\\.", goes_on), "\\1\u0001", txt, perl = TRUE)
   txt <- gsub(paste0(edge, "(\\p{Lu})\\.(?=", .gr_closers, "*[ \t]+\\p{Lu})", opener), "\\1\u0001", txt,
               perl = TRUE)
   txt <- gsub("\u0002", ".", txt, fixed = TRUE)
@@ -422,8 +457,15 @@ mask_sentence_stops <- function(txt, word = "study") {
 #' figure ("Scores fell by:", and then a list).
 #' @noRd
 split_sentences <- function(txt, word = "study", blocks = TRUE) {
+  as.character(unlist(sentence_blocks(txt, word, blocks), use.names = FALSE))
+}
+
+#' The sentences of split_sentences(), as a list with one vector for each
+#' paragraph, list item or table row.
+#' @noRd
+sentence_blocks <- function(txt, word = "study", blocks = TRUE) {
   txt <- as_chr1(txt)
-  if (!nzchar(trimws(txt))) return(character(0))
+  if (!nzchar(trimws(txt))) return(list())
   txt <- gsub("(^|\n)[ \t]*#{1,6}[^\n]*", "\\1", txt, perl = TRUE)
   if (blocks) txt <- gsub(paste0("(?m)", .gr_rule_line), "", txt, perl = TRUE)
   item <- strsplit(paste0(txt, "\n"), "\n", fixed = TRUE)[[1]]
@@ -434,15 +476,39 @@ split_sentences <- function(txt, word = "study", blocks = TRUE) {
               txt, perl = TRUE)
   txt <- gsub("\u0003(?![[:space:]])", "\u0003 ", txt, perl = TRUE)
   txt <- gsub("[[:space:]]*\n[[:space:]]*\u0004", " \u0004", txt, perl = TRUE)
-  parts <- unlist(strsplit(txt, paste0("(?<=[.!?\u3002\uff01\uff1f])\\s++(?!\u0004)|",
-                                       closed_stop("[.!?\u3002\uff01\uff1f]"), "\\s++", .gr_new_sentence, "|",
-                                       "(?<=\u0003)\\s+"), perl = TRUE),
-                  use.names = FALSE)
-  parts <- gsub("\u0003", "]", gsub("\u0004", "[", parts, fixed = TRUE), fixed = TRUE)
-  parts <- trimws(gsub("\u0001", ".", parts, fixed = TRUE))
-  # The ">" of a blank line in a quoted block is no sentence.
-  parts[grepl("[^>]", parts)]
+  parts <- strsplit(txt, paste0("(?<=[.!?\u3002\uff01\uff1f])\\s++(?!\u0004)|",
+                                closed_stop("[.!?\u3002\uff01\uff1f]"), "\\s++", .gr_new_sentence, "|",
+                                "(?<=\u0003)\\s+"), perl = TRUE)
+  lapply(parts, function(p) {
+    p <- gsub("\u0003", "]", gsub("\u0004", "[", p, fixed = TRUE), fixed = TRUE)
+    p <- trimws(gsub("\u0001", ".", p, fixed = TRUE))
+    # The ">" of a blank line in a quoted block is no sentence.
+    p[grepl("[^>]", p)]
+  })
 }
+
+#' The sentences of a text that are wholly in bold or italics, cite nothing and
+#' have more of their paragraph after them: "**Main results.** One trial fell
+#' [study 1]", "**Statins save lives.** One trial fell [study 1]".
+#'
+#' Whether such a run is a heading or a claim cannot be told from its words, so
+#' it is neither joined to the next sentence, whose citation it would take, nor
+#' reported as a claim that cites nothing. A run that ends its paragraph is a
+#' sentence like any other.
+#' @noRd
+emphasis_leads <- function(text, word = "study") {
+  marker <- cite_grammar(word)$marker
+  run <- paste0("(?s)^[ \t>]*(?:", .gr_list_mark, "[ \t]+)?([*_]{1,3})(?![*_\\s])(?:(?!\\1).)+\\1$")
+  as.character(unlist(lapply(sentence_blocks(text, word), function(p) {
+    cites <- grepl(marker, p, perl = TRUE, ignore.case = TRUE)
+    words <- grepl("[\\p{L}\\p{N}]", gsub(marker, "", p, perl = TRUE, ignore.case = TRUE), perl = TRUE)
+    p[grepl(run, p, perl = TRUE) & !cites & c(words[-1L], FALSE)[seq_along(p)]]
+  }), use.names = FALSE))
+}
+
+#' The `flag` of such a sentence in `$sentences`.
+#' @noRd
+.gr_emphasis_flag <- "bold or italic text, cites no study"
 
 #' Sentences as the guard measures them: a run of citation markers standing on
 #' its own belongs to the sentence before it.

@@ -94,7 +94,7 @@ read_extract <- function(chunks, question, client, spec, trace) {
   if (!is.null(ev) && nrow(ev)) {
     backs <- vapply(seq_len(nrow(ev)), function(i) {
       nm <- as.character(ev$field[i])
-      quote_backs_value(rec$record[[nm]], ev$text[i], ev$source_text[i], fields[[nm]])
+      quote_backs_value(rec$record[[nm]], ev$text[i], ev$source_text[i], fields[[nm]], nm)
     }, logical(1))
     ev$verified <- ev$verified & backs
     # The value is there and its sign is not: an effect the other way round.
@@ -260,17 +260,17 @@ reconcile_fields <- function(got, fields, d, client, spec, trace) {
     for (g in got) {
       if (!isTRUE(g$ok) || is.null(g$value)) next
       raw <- g$value[[nm]]
-      v <- coerce_field(raw, fields[[nm]])
+      q <- as_chr1(g$value[[paste0(nm, "__quote")]], "")
+      v <- if (!scaled_in_quote(raw, q, fields[[nm]], nm, src[g$chunk])) coerce_field(raw, fields[[nm]])
       if (is.null(v)) {
         odd <- odd || unreadable_value(raw)
         next
       }
-      q <- as_chr1(g$value[[paste0(nm, "__quote")]], "")
       # What the evidence row will say: the span verifies in the chunk and
       # carries the value (see read_extract()).
       # quote_backs_value() first: it is the cheaper test, and when it passes
       # every passage is in the chunk, so span_match() takes its fast path.
-      backs <- quote_backs_value(v, q, src[g$chunk], fields[[nm]]) && verbatim(q, g$chunk)
+      backs <- quote_backs_value(v, q, src[g$chunk], fields[[nm]], nm) && verbatim(q, g$chunk)
       # "None" or "N/A" in a string field is usually the model saying it found
       # nothing (often Python's None, spelled out), and it often fills the
       # quote the same way. It is the answer only when the document itself
@@ -409,6 +409,30 @@ extract_item_usd <- function(client, model, input_tokens, max_output) {
   as_num1(quiet(hr_estimate_cost(billed, input_tokens, out)), NA_real_)
 }
 
+#' Is the letter after the number of an answer ("1.2 B", "3 T") a scale by
+#' what is around it? Then the number alone is not the value, as in
+#' numeric_token(), which sees only the answer.
+#'
+#' It is one where the field asks for money (money_field()), where the
+#' quotation has the same amount beside its currency ("$1.2 B"), and where
+#' every such amount in the chunk has one, which a quotation may have been cut
+#' from ("2.5 T in 2023" from "It was $2.5 T in 2023."). The same amount by its
+#' value: "1.20 B" is "$1.2 B".
+#' @noRd
+scaled_in_quote <- function(raw, quote, field, name = "", chunk = "") {
+  if (!isTRUE(field$type %in% c("integer", "number")) || !is.character(raw) || length(raw) != 1L) return(FALSE)
+  a <- amounts(fold_number_marks(raw))
+  if (nrow(a) != 1L || a$named) return(FALSE)
+  if (money_field(name, field)) return(a$letter != "mm" || a$scaled)
+  same <- function(s) {
+    b <- amounts(fold_number_marks(s))
+    b$scaled[which(b$value == a$value & .gr_money_scale[b$letter] == .gr_money_scale[[a$letter]])]
+  }
+  if (any(same(quote))) return(TRUE)
+  there <- same(chunk)
+  length(there) > 0L && all(there)
+}
+
 #' Does the quotation give this value with the other sign only?
 #'
 #' A quotation that is one figure and at most a unit ("- 45", "- 45 mg") is
@@ -445,9 +469,11 @@ as_grouped <- function(piece, src) {
 
 #' quote_backs_value() for one reading of the quotation: `passages`, as
 #' quote_passages() gives them (each the pieces an elision splits it into,
-#' normalised), and `src`, a match_source() of the chunk.
+#' normalised), and `src`, a match_source() of the chunk. `name` is the
+#' field's: in one that asks for money, "1.2 T" states 1.2e12 with no currency
+#' beside it (money_field()).
 #' @noRd
-pieces_back_value <- function(value, passages, src, field) {
+pieces_back_value <- function(value, passages, src, field, name = "") {
   pieces <- unlist(passages, use.names = FALSE)
   if (!length(pieces)) return(FALSE)
   # For a number the value itself is certified, so a piece that ends on a
@@ -463,8 +489,11 @@ pieces_back_value <- function(value, passages, src, field) {
   }, logical(1)))
   if (field$type %in% c("integer", "number")) {
     lang <- quote_language(paste(pieces, collapse = " "))
-    got <- unlist(lapply(pieces, function(p) quote_numbers(as_grouped(p, src), lang = lang)),
-                  use.names = FALSE)
+    money <- money_field(name, field)
+    got <- unlist(lapply(pieces, function(p) {
+      p <- as_grouped(p, src)
+      quote_numbers(if (money) money_scales(p, money = TRUE) else p, lang = lang)
+    }), use.names = FALSE)
     if (value_among(abs(as.numeric(value)), got)) return(TRUE)
     # A passage in a script whose number words nothing here reads (Cyrillic,
     # Greek, Arabic, Hangul), which states no number that can be read, is

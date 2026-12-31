@@ -97,7 +97,7 @@
 #' sb$dispose()
 ag_sandbox <- function(repo, ref = "HEAD", kind = "copy", dir = NULL, ...) {
   entry <- ag_entry("sandboxes", kind, "sandbox")
-  sb <- entry$fn(repo, ref = ref, dir = dir, ...)
+  sb <- do.call(entry$fn, c(list(repo, ref = ref, dir = dir), ag_plain_values(list(...))))
   if (!inherits(sb, "ag_sandbox")) {
     ag_abort(sprintf("Sandbox '%s' did not return an ag_sandbox.", kind), "ag_sandbox_error")
   }
@@ -203,6 +203,38 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
     ag_abort(sprintf("git %s failed: %s", args[1], msg), "ag_sandbox_error")
   }
   if (is.null(stdout_file)) out else invisible(NULL)
+}
+
+#' Run ag_git() on the files `paths`, given last and taken literally, in as many
+#' calls as their names need: system2() gives the whole line to a shell as one
+#' argument, for which Linux allows 128 KB, and Windows takes a line of 32 KB.
+#' `max` bytes of names in one call leave room for the rest of it.
+#' @noRd
+ag_git_paths <- function(args, paths, ..., max = 24000) {
+  # As the line will hold them: quoted, with a space after each.
+  size <- nchar(shQuote(ag_native_names(paths)), "bytes") + 1
+  for (part in split(paths, ag_size_groups(size, max))) {
+    ag_git(c("--literal-pathspecs", args, "--", part), ...)
+  }
+  invisible(NULL)
+}
+
+#' The number of the group each of `size` goes in, in order, so that no group
+#' is above `max` in all. One that is above it alone has a group of its own.
+#' @noRd
+ag_size_groups <- function(size, max) {
+  part <- integer(length(size))
+  at <- 1L
+  used <- 0
+  for (i in seq_along(size)) {
+    if (used > 0 && used + size[i] > max) {
+      at <- at + 1L
+      used <- 0
+    }
+    used <- used + size[i]
+    part[i] <- at
+  }
+  part
 }
 
 #' The commit a branch, a tag or `HEAD` names now. Work of several runs asks once
@@ -893,9 +925,8 @@ sandbox_add_all <- function(sb) {
       if (is.list(sb$ignored_into_diff)) sandbox_add_ignored(sb)
       return(invisible(NULL))
     }
-    ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
-             "--ignore-unmatch", "--", links),
-           git_dir = sb$base_dir, work_tree = sb$root)
+    ag_git_paths(c("-C", sb$root, "rm", "--cached", "--force", "--quiet", "--ignore-unmatch"), links,
+                 git_dir = sb$base_dir, work_tree = sb$root)
     sandbox_without_git(sb, file.path(links, ".git"), add())
   }
   ag_abort("The workspace holds git repositories inside one another, too deep to read.",
@@ -951,14 +982,13 @@ sandbox_dirs <- function(sb) {
 sandbox_drop_unreadable <- function(sb) {
   closed <- sandbox_unreadable(sb)
   if (!length(closed)) return(character(0))
-  ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--force", "--quiet",
-           "--ignore-unmatch", "--", closed), git_dir = sb$base_dir, work_tree = sb$root)
+  ag_git_paths(c("-C", sb$root, "rm", "--cached", "--force", "--quiet", "--ignore-unmatch"), closed,
+               git_dir = sb$base_dir, work_tree = sb$root)
   ag_unlink(file.path(sb$root, closed), aside = dirname(sb$root))
   based <- sandbox_git_z(c("ls-tree", "-r", "-z", "--name-only", "HEAD"), git_dir = sb$base_dir)
   kept <- intersect(closed, based)
   if (length(kept)) {
-    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
-           git_dir = sb$base_dir, work_tree = sb$root)
+    ag_git_paths(c("-C", sb$root, "checkout", "HEAD"), kept, git_dir = sb$base_dir, work_tree = sb$root)
   }
   sb$mark(closed)
   closed
@@ -1025,8 +1055,7 @@ sandbox_add_ignored <- function(sb) {
       size(c(cand, have)) > (lim$max_bytes %ag||% 262144)) {
     return(invisible(character(0)))
   }
-  ag_git(c("-C", sb$root, "--literal-pathspecs", "add", "-f", "--", cand),
-         git_dir = sb$base_dir, work_tree = sb$root)
+  ag_git_paths(c("-C", sb$root, "add", "-f"), cand, git_dir = sb$base_dir, work_tree = sb$root)
   invisible(cand)
 }
 
@@ -1269,8 +1298,8 @@ sandbox_restore <- function(sb, changes) {
   # took the place of a folder has the name the folder's files stand under
   # once they are back.
   if (length(added)) {
-    ag_git(c("-C", sb$root, "--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", added),
-           git_dir = sb$base_dir, work_tree = sb$root)
+    ag_git_paths(c("-C", sb$root, "rm", "--cached", "--quiet", "--ignore-unmatch"), added,
+                 git_dir = sb$base_dir, work_tree = sb$root)
     # git names an ignored folder that is a repository of its own, with a
     # slash at the end, and not the files in it: the folder goes whole.
     folder <- endsWith(added, "/")
@@ -1280,8 +1309,7 @@ sandbox_restore <- function(sb, changes) {
     }
   }
   if (length(kept)) {
-    ag_git(c("-C", sb$root, "--literal-pathspecs", "checkout", "HEAD", "--", kept),
-           git_dir = sb$base_dir, work_tree = sb$root)
+    ag_git_paths(c("-C", sb$root, "checkout", "HEAD"), kept, git_dir = sb$base_dir, work_tree = sb$root)
   }
   invisible(sb)
 }
@@ -1686,18 +1714,7 @@ sandbox_sync_parts <- function(sync, max = 65536) {
   if (!length(sync)) return(list())
   # As the shell line will hold them: quoted, with "; " after each.
   size <- nchar(shQuote(sandbox_sync_checks(sync), type = "sh"), "bytes") + 2
-  part <- integer(length(size))
-  at <- 1L
-  used <- 0
-  for (i in seq_along(size)) {
-    if (used > 0 && used + size[i] > max) {
-      at <- at + 1L
-      used <- 0
-    }
-    used <- used + size[i]
-    part[i] <- at
-  }
-  unname(split(sync, part))
+  unname(split(sync, ag_size_groups(size, max)))
 }
 
 #' The rules a sandbox's conformance check applies to what its run returns.

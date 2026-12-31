@@ -656,9 +656,12 @@ render_citations <- function(text, used, keys, style, leave = integer(0)) {
 #' Only cited rows. A reference list carrying studies the text never mentions
 #' claims a breadth the write-up does not have, and is the easiest kind of
 #' padding to produce by accident here, where every row is at hand.
+#'
+#' A table with no bibliographic column has a list only under numeric
+#' citations: "(2)" leads nowhere without one, so its entries are the documents.
 #' @noRd
 reference_list <- function(used, keys, cited, cols, style) {
-  if (!length(cols) || !length(cited)) return(NULL)
+  if (!length(cited) || (!length(cols) && !identical(style, "numeric"))) return(NULL)
   hit <- sort(unique(match(cited, used$study)))
   hit <- hit[!is.na(hit)]
   if (!length(hit)) return(NULL)
@@ -700,9 +703,9 @@ reference_list <- function(used, keys, cited, cols, style) {
     # A key with nothing else to say is still traced to its document.
     doc <- as_chr1(study_documents(used)[i])
     if (identical(bits, lead) && nzchar(lead) && nzchar(doc)) bits <- c(lead, doc)
-    line <- paste(bits, collapse = ". ")
-    if (!nzchar(line)) line <- as_chr1(study_documents(used)[i])
-    paste0(line, ".")
+    if (!length(bits)) bits <- doc
+    # A part that ends in a question or exclamation mark has its stop already.
+    paste0(bits, ifelse(grepl("[?!]$", bits), "", "."), collapse = " ")
   }, character(1), USE.NAMES = FALSE)
 
   # The list is labelled by whatever the prose uses to point into it. Author-year

@@ -208,6 +208,7 @@ gr_audit_report <- function(path, screening = NULL, extraction = NULL,
                             synthesis = NULL, protocol = NULL, title = NULL,
                             claims = NULL, records = NULL, calibration = NULL,
                             answer = NULL, open = interactive(), recall = NULL) {
+  whole_args()
   # `claims` and `records` are APPENDED, not slotted in where they belong
   # thematically. Inserting `claims` fourth silently rebound the fourth
   # positional argument of every existing call: gr_audit_report(p, s, x, syn)
@@ -892,7 +893,10 @@ audit_unverified <- function(cm) {
 audit_sentences <- function(synthesis) {
   sl <- synthesis[["sentences", exact = TRUE]]
   if (!is.data.frame(sl) || !nrow(sl)) return(NULL)
+  # Bold text that may be a heading is shown, and counted apart.
+  bold <- sl$flag %in% .gr_emphasis_flag
   bad <- sl[!is.na(sl$flag), , drop = FALSE]
+  n_bad <- nrow(bad) - sum(bold)
   c("<h3>Sentences and the records they rest on</h3>",
     sprintf(paste0("<p class='sub'>Each sentence of the text as published was linked to the ",
                    "studies it cites that are verified records: studies with at least one value ",
@@ -900,12 +904,16 @@ audit_sentences <- function(synthesis) {
             sum(isTRUE_vec(sl$linked)), nrow(sl),
             if (anyNA(sl$linked)) " For the rest, the table could not say which records are verified."
             else ""),
+    if (n_bad)
+      sprintf(paste0("<p class='flag'>%d sentence(s) cite no study, or only studies with no ",
+                     "verified value. Nothing is marked partial for this; read them before ",
+                     "relying on them.</p>"), n_bad),
+    if (any(bold))
+      sprintf(paste0("<p class='sub'>%d sentence(s) in bold or italics cite no study. Each may be a ",
+                     "heading or a claim, which the check cannot tell.</p>"), sum(bold)),
     if (nrow(bad))
-      c(sprintf(paste0("<p class='flag'>%d sentence(s) cite no study, or only studies with no ",
-                       "verified value. Nothing is marked partial for this; read them before ",
-                       "relying on them.</p>"), nrow(bad)),
-        html_table(bad[, c("section", "sentence", "studies", "flag"), drop = FALSE],
-                   caption = "Sentences with no verified study behind them", scope = TRUE)))
+      html_table(bad[, c("section", "sentence", "studies", "flag"), drop = FALSE],
+                 caption = "Sentences with no verified study behind them", scope = TRUE))
 }
 
 #' The studies the published text cites nowhere (`$uncited`), and whether

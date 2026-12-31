@@ -3756,6 +3756,12 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
                                            inside = inside, start = away, held = FALSE)
     }
   }
+  # Words as the text of a command, to be read again: what is left to the
+  # shell stays so.
+  as_text <- function(w, dyn) {
+    paste(ifelse(dyn, paste0("\"", gsub("([\"\\\\])", "\\\\\\1", w), "\""),
+                 paste0("'", gsub("'", "'\\\\''", w), "'")), collapse = " ")
+  }
   # A command that an option runs in another folder (`env -C tests rm a.R`)
   # is judged as after a `cd` there, and the next one is not. A folder outside
   # the workspace excuses nothing here.
@@ -4032,6 +4038,21 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
     pipe_fed <- isTRUE(cm$after_pipe) || ag_shell_reads_process(cm) ||
       (k > 1L && identical(p$cmds[[k - 1L]]$pipe, cm$pipe))
     from_file <- ag_shell_reads_file(cm, isTRUE(work$moved)) && !pipe_fed
+    # A command that git, sed and the like are told to run, as
+    # ag_shell_commands() reads it: ag_shell_told() knows the forms for both.
+    if (!d[1] && !b[1]) {
+      told <- ag_shell_told(verb, args, adyn, assigned)
+      run_told <- function(text, vars = list()) {
+        if (depth >= 3L) return(named_line())
+        nested(text, vars) ||
+          # What xargs reads comes after the words of the command.
+          (fed && (inside || piped_named()) && ag_shell_any_write(paste(text, "x"), work))
+      }
+      for (text in unique(told$cmds)) if (run_told(text)) deny <- TRUE
+      at <- told$words
+      if (length(at) && run_told(as_text(args[at], adyn[at]), assigned)) deny <- TRUE
+      if (told$opaque && named_line()) deny <- TRUE
+    }
 
     if (d[1] || b[1]) {
       # The command itself is not resolved, or the shell builds it from
@@ -4200,9 +4221,7 @@ ag_shell_writes_protected <- function(cmd, protected, inside = FALSE,
           tail_w[at] <- gsub("{}", "${found}", tail_w[at], fixed = TRUE)
           tail_d <- tail_d | at
         }
-        text <- paste(ifelse(tail_d, paste0("\"", gsub("([\"\\\\])", "\\\\\\1", tail_w), "\""),
-                             paste0("'", gsub("'", "'\\\\''", tail_w), "'")), collapse = " ")
-        if (nested(text, assigned[names(assigned) != "found"])) deny <- TRUE
+        if (nested(as_text(tail_w, tail_d), assigned[names(assigned) != "found"])) deny <- TRUE
       }
     } else if (verb %in% c("source", ".")) {
       # `source <(...)` runs what the command inside prints.

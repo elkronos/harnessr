@@ -131,6 +131,7 @@ hr_judge_registration <- function(sens_min, spec_min, swap_max = 0.10, kappa_mar
                                   claim = c("scoring", "replacement"),
                                   route = c("ceiling", "alt_test"), task = NULL,
                                   alt_epsilon = NULL, alt_q = NULL) {
+  plain_args()
   claim <- match.arg(claim)
   if (claim == "scoring" && !missing(route)) {
     gr_abort("A scoring claim has no route: leave `route` out, or set `claim = \"replacement\"`.",
@@ -478,11 +479,12 @@ print.hr_judge_registration <- function(x, ...) {
 #' hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...,
                            clustered = TRUE) {
+  plain_args()
   validation_check_intact(validation)
   if (!is.logical(clustered) || length(clustered) != 1L || is.na(clustered)) {
     gr_abort("`clustered` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  dots <- list(...)
+  dots <- plain_values(list(...))
   if (!is.null(registration)) {
     if (length(dots)) {
       gr_abort(paste("Give the thresholds in `registration` or in `...`, not both:",
@@ -715,6 +717,8 @@ admit_ceiling <- function(v, margin) {
 #' The alternative annotator test route's row.
 #' @noRd
 admit_alt <- function(v, alt_test, th = list()) {
+  old <- options(.hr_number_options)
+  on.exit(options(old), add = TRUE)
   row <- function(result, value, reason) {
     data.frame(condition = "alt_test", result = result, value = as.numeric(value),
                threshold = 0.5, reason = reason, stringsAsFactors = FALSE)

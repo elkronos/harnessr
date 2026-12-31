@@ -113,7 +113,8 @@ An \code{integer} comes back as an integer.}
 but \code{TRUE} is read as \code{FALSE}.}
 \item{\code{enum}}{One of \code{choices}, matched as \code{\link[=match.arg]{match.arg()}} matches, so an
 unambiguous abbreviation is accepted and the whole \code{choices} vector
-means the first choice. Anything else is an error naming the choices.}
+means the first choice. \code{NULL} means the default, or the first choice
+when there is none. Anything else is an error naming the choices.}
 \item{\code{string}, \code{file}, \code{module_ref}}{A single non-blank string, or
 \code{NULL} when the default is \code{NULL}.}
 \item{\code{string_vector}}{A character vector, or \code{NULL} when the default

@@ -491,3 +491,15 @@ test_that("the help of max_merge_levels counts the level past the cap", {
   p <- as.data.frame(gr_settings("read"))
   expect_match(p$help[p$name == "max_merge_levels"], "one more", fixed = TRUE)
 })
+
+test_that("a chunk id past the integer range is named in the refusal, with no warning", {
+  tools <- harnessr:::agentic_tools(fix5_chunks()$chunks, gr_read_spec("agentic"), new.env())
+  read <- Filter(function(t) identical(t$tool$name, "read_chunk"), tools)[[1]]$fn
+  expect_no_warning(expect_error(read(list(chunk_id = 3e9)), "there is no chunk 3000000000; ids run from 1 to",
+                                 fixed = TRUE))
+  expect_error(read(list(chunk_id = 999)), "there is no chunk 999;", fixed = TRUE)
+  expect_error(read(list(chunk_id = "none")), "there is no chunk NA;", fixed = TRUE)
+  expect_match(read(list(chunk_id = 2)), "^\\[chunk 2\\]")
+  # A fraction is still read as the whole number before it.
+  expect_identical(read(list(chunk_id = 2.7)), read(list(chunk_id = 2)))
+})

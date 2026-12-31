@@ -63,12 +63,18 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA, auto_unbox = TRU
   given <- list(auto_unbox = auto_unbox, null = null, na = na, force = force)
   usual <- list(auto_unbox = TRUE, null = "null", na = "null", force = TRUE)
   given <- given[!mapply(identical, given, usual)]
-  x <- json_ready(x, digits = digits, ..., given = given)
+  big <- new.env(parent = emptyenv())
+  x <- json_ready(x, digits = digits, ..., given = given, big = big)
+  if (isTRUE(big$found)) {
+    # A long id inside an object that has a method of its own.
+    return(with_json_integers(x, as_json.default, pretty = pretty, ..., digits = digits, auto_unbox = auto_unbox,
+                              null = null, na = na, force = force))
+  }
   out <- jsonlite::toJSON(x, pretty = pretty, auto_unbox = auto_unbox, null = null,
                           na = na, force = force, digits = if (exact) NA else digits, ...)
   if (!exact || !needs_more_digits(x)) return(out)
   shortest_numbers(jsonlite::toJSON(x, pretty = pretty, auto_unbox = auto_unbox, null = null,
-                                    na = na, force = force, digits = I(17), ...))
+                                    na = na, force = force, digits = I(17), ...), int64_digits(x))
 }
 
 #' `x` with everything jsonlite cannot write replaced by what can be.
@@ -95,9 +101,11 @@ as_json.default <- function(x, pretty = TRUE, ..., digits = NA, auto_unbox = TRU
 #' strings of the caller's that carry no label either.
 #'
 #' `...` goes to those methods, and so does `given`, the arguments of toJSON()
-#' that as_json() has values of its own for and was given others.
+#' that as_json() has values of its own for and was given others. `big`, an
+#' environment, gets `found = TRUE` when a whole number no double holds came
+#' back from such a method; without it that number is read as a double.
 #' @noRd
-json_ready <- function(x, ..., given = list()) {
+json_ready <- function(x, ..., given = list(), big = NULL) {
   own <- new.env(parent = emptyenv())
   has_method <- function(cls) {
     if (is.null(own[[cls]])) {
@@ -124,7 +132,9 @@ json_ready <- function(x, ..., given = list()) {
       # every JSON type (an array stays a list, so stays an array) and lets the
       # whole document be indented as one.
       own_json <- do.call(as_json, c(list(v, pretty = FALSE, ...), given))
-      return(json_as_read(jsonlite::parse_json(own_json, simplifyVector = FALSE),
+      read <- if (is.null(big)) jsonlite::parse_json(own_json, simplifyVector = FALSE) else parse_json_exact(own_json)
+      if (!is.null(big) && has_json_integer(read)) big$found <- TRUE
+      return(json_as_read(read,
                           given[["auto_unbox"]] %||% TRUE, given[["null"]] %||% "null"))
     }
     if (is.data.frame(v)) v <- json_infinite_costs(v)
@@ -251,20 +261,32 @@ json_arrays <- function(x, fields) {
 #' Does `x` hold a double that 15 significant digits do not write exactly?
 #'
 #' The common case is no, and then as_json() serialises once. Dates and times
-#' are skipped: jsonlite writes them as strings.
+#' are skipped: jsonlite writes them as strings. So are 64-bit integers, which
+#' it writes digit for digit.
 #' @noRd
 needs_more_digits <- function(x) {
   doubles <- function(el) {
     # Before the list test, and unclass() in it: a POSIXlt is a list, and
     # lapply() on one hands back more POSIXlt, which recursed until the C
     # stack ran out on any object holding a date-time of that kind.
-    if (inherits(el, c("Date", "POSIXt"))) return(NULL)
+    if (inherits(el, c("Date", "POSIXt", "integer64"))) return(NULL)
     if (is.list(el)) return(unlist(lapply(unclass(el), doubles), use.names = FALSE))
     if (is.double(el)) return(as.vector(el[is.finite(el)]))
     NULL
   }
   v <- doubles(x)
   length(v) > 0L && any(json_reads(sprintf("%.15g", v)) != v)
+}
+
+#' The digits of every 64-bit integer in `x` that is too long for a double to
+#' be sure to hold, as jsonlite writes them.
+#' @noRd
+int64_digits <- function(x) {
+  if (inherits(x, "integer64")) {
+    v <- int64_text(x)
+    return(unname(v[!is.na(v) & nchar(v) > 15L]))
+  }
+  if (is.list(x)) unlist(lapply(unclass(x), int64_digits), use.names = FALSE)
 }
 
 #' Numbers written as JSON text, read back as a JSON reader reads them.
@@ -305,15 +327,121 @@ json_in_string <- function(b) {
   cumsum(mark) %% 2L == 1L
 }
 
+#' JSON text with each whole number a double would change put in quotes, after
+#' `mark`, so that a parser gives its digits as text. Such numbers are ids. A
+#' number inside a string, one with a point or an exponent, and one a double
+#' holds exactly are left as they are. `json` that is not a string comes back
+#' as it is.
+#' @noRd
+json_quote_big <- function(json, mark = "") {
+  if (!is.character(json) || length(json) != 1L || is.na(json) ||
+      !grepl("[0-9]{16}", json, useBytes = TRUE)) return(json)
+  bare <- charToRaw(json)
+  bare[json_in_string(bare)] <- as.raw(0x22)
+  m <- gregexpr("(?<![0-9.eE+-])-?[0-9]{16,}(?![0-9.eE+-])", rawToChar(bare), perl = TRUE, useBytes = TRUE)
+  n <- regmatches(json, m)[[1]]
+  if (!length(n)) return(json)
+  # Text that is not JSON (a leading zero, say) is left for the parser to refuse.
+  lost <- grepl("^-?[1-9]", n) & sprintf("%.0f", suppressWarnings(as.numeric(n))) != n
+  n[lost] <- paste0("\"", mark, n[lost], "\"")
+  regmatches(json, m) <- list(n)
+  mark_utf8(json)
+}
+
+#' Parse JSON to be written again by wire_json(), with every whole number kept
+#' digit for digit: one a double would change is text of class
+#' `hr_json_integer`, which wire_json() writes without quotes.
+#' @noRd
+parse_json_exact <- function(json) {
+  mark <- json_free_mark(json)
+  text <- json_quote_big(json, mark)
+  out <- jsonlite::parse_json(text, simplifyVector = FALSE)
+  if (identical(text, json)) return(out)
+  walk <- function(v) {
+    if (is.list(v)) {
+      v[] <- lapply(v, walk)
+    } else if (is.character(v) && startsWith(v, mark)) {
+      v <- structure(substring(v, nchar(mark) + 1L), class = "hr_json_integer")
+    }
+    v
+  }
+  walk(out)
+}
+
+#' JSON text of a trace as plain lists, with each whole number no double holds
+#' as the text of its digits: what a reader of the trace gets, and what a store
+#' writes, whose hash a reader works out again from what it parsed.
+#' @noRd
+parse_trace_json <- function(json) {
+  jsonlite::parse_json(json_quote_big(as.character(json)), simplifyVector = FALSE)
+}
+
+#' A trace, or its list, as plain lists of the types its JSON reads back as.
+#' @noRd
+trace_as_read <- function(x) parse_trace_json(as_json.default(x, pretty = FALSE))
+
+#' Whether `x` holds a number of parse_json_exact()'s own class.
+#' @noRd
+has_json_integer <- function(x) {
+  if (is.list(x)) any(vapply(unclass(x), has_json_integer, NA)) else inherits(x, "hr_json_integer")
+}
+
+#' `x` written by `write`, a function that gives JSON, with each number of
+#' parse_json_exact()'s own class as its digits. A vector or a matrix of that
+#' class is written as one of ordinary numbers is, missing values included.
+#' @noRd
+with_json_integers <- function(x, write, ...) {
+  text <- unlist(x)
+  mark <- json_free_mark(c(as.character(text), names(text)))
+  tag <- function(v, column = FALSE) {
+    if (inherits(v, "hr_json_integer")) {
+      gone <- is.na(v)
+      oldClass(v) <- setdiff(oldClass(v), "hr_json_integer")
+      v[] <- paste0(mark, v)
+      # A missing cell of a column is left to jsonlite, which may leave it out.
+      if (column && is.null(dim(v))) v[gone] <- NA
+      return(if (length(v) == 1L && !column && !is.object(v) && is.null(dim(v))) jsonlite::unbox(v) else v)
+    }
+    if (!is.list(v)) return(v)
+    at <- attributes(v)
+    v <- lapply(unclass(v), tag, column = is.data.frame(v))
+    attributes(v) <- at
+    v
+  }
+  out <- write(tag(x), ...)
+  text <- gsub(paste0("\"", mark, "(-?[0-9]+)\""), "\\1", as.character(out), useBytes = TRUE)
+  gone <- paste0("\"", mark, "NA\"")
+  if (any(grepl(gone, text, fixed = TRUE, useBytes = TRUE))) {
+    # As `write` writes a number that is missing.
+    text <- gsub(gone, as.character(write(jsonlite::unbox(NA_real_), ...)), text, fixed = TRUE, useBytes = TRUE)
+  }
+  text <- mark_utf8(text)
+  attributes(text) <- attributes(out)
+  text
+}
+
+#' A string that is nowhere in `json`, to mark a number with.
+#' @noRd
+json_free_mark <- function(json) {
+  i <- 0L
+  repeat {
+    mark <- sprintf("harnessr-integer-%d:", i)
+    if (!any(grepl(mark, json, fixed = TRUE, useBytes = TRUE))) return(mark)
+    i <- i + 1L
+  }
+}
+
 #' Rewrite every number in JSON text with the fewest significant digits (15,
 #' 16 or 17) that read back as the same double.
 #'
 #' `json` was written with 17 significant digits, which is exact for every
 #' double but turns 0.1 into 0.10000000000000001; this shortens each number
 #' again, to exactly what 15 digits write whenever that is exact. Strings are
-#' blanked before the search, so digits inside one are never touched.
+#' blanked before the search, so digits inside one are never touched. Nor is a
+#' number whose text is in `keep`: the digits of a 64-bit integer, which a
+#' double would round (int64_digits()).
 #' @noRd
-shortest_numbers <- function(json) {
+shortest_numbers <- function(json, keep = NULL) {
   txt <- as.character(json)
   # Bytes, so any text inside a string passes through untouched whatever its
   # encoding. Strings are found by json_in_string(), not by the pattern: PCRE
@@ -321,7 +449,9 @@ shortest_numbers <- function(json) {
   bare <- charToRaw(txt)
   bare[json_in_string(bare)] <- as.raw(0x22)
   m <- gregexpr("-?[0-9][0-9.eE+-]*", rawToChar(bare), perl = TRUE, useBytes = TRUE)
-  best <- regmatches(txt, m)[[1]]
+  all <- regmatches(txt, m)[[1]]
+  own <- !all %in% keep
+  best <- all[own]
   if (length(best)) {
     v <- json_reads(best)
     # 16 first and 15 last, so the shorter form wins where both are exact.
@@ -330,7 +460,8 @@ shortest_numbers <- function(json) {
       ok <- json_reads(s) == v
       best[ok] <- s[ok]
     }
-    regmatches(txt, m) <- list(best)
+    all[own] <- best
+    regmatches(txt, m) <- list(all)
   }
   # Labelled again: jsonlite writes UTF-8, and a byte-wise replacement can
   # hand the text back without its label.

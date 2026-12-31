@@ -44,3 +44,42 @@ test_that("a kind's own setting given twice is refused", {
                class = "gr_bad_setting")
   expect_false("twice" %in% names(harnessr:::hr_kinds()))
 })
+
+test_that("every registry of a registered kind reaches a parallel worker, with the profiles, cards and prompt sets", {
+  local_registries()
+  ag <- harnessr:::ag_state
+  before <- mget(c("tools", "sandboxes", "loops", "prompt_sets"), envir = ag, ifnotfound = list(NULL))
+  withr::defer(list2env(before, envir = ag))
+  hr_register("verifier", "mine", fn = function(candidate, ctx) hr_verdict("passed", "ok"), description = "Mine.")
+  hr_register("context_strategy", "own", fn = function(messages, ctx) list(messages = messages), description = "Mine.")
+  hr_register("tool", "peek", fn = function(args, ctx) "x", description = "Mine.",
+              tool = hr_tool("peek", "Look.", hr_schema(hr_param("path", "string"))))
+  hr_register_profile("p1", list(context.strategy = "own"), objective = "cost")
+  withr::defer(hr_unregister_profile("p1"))
+
+  sent <- harnessr:::worker_state()
+  held <- c(names(sent$core), unlist(lapply(sent$layers, function(l) names(l$values)), use.names = FALSE))
+  expect_identical(setdiff(vapply(harnessr:::hr_kinds(), `[[`, "", "registry"), held), character(0))
+  expect_true(all(c("profiles", "cards", "prompt_sets") %in% held))
+
+  # As in a worker, whose own registries hold the built-in modules alone.
+  ctx <- harnessr:::new_hr_ctx(regs = unserialize(serialize(sent, NULL)))
+  st <- harnessr:::hr_state
+  st$verifiers$mine <- st$context_strategies$own <- ag$tools$peek <- NULL
+  hr_unregister_profile("p1")
+  has <- function(item, trace) {
+    c("mine" %in% hr_modules("verifier")$name, "own" %in% hr_modules("context_strategy")$name,
+      "peek" %in% hr_modules("tool")$name, "p1" %in% hr_profiles()$name)
+  }
+  expect_identical(has(), rep(FALSE, 4))
+  expect_identical(harnessr:::worker_item(has, ctx, NULL)(1)$value, rep(TRUE, 4))
+})
+
+test_that("what a registered module reads in the workspace goes along with steps, and not with other work", {
+  local_registries()
+  mine <- function(candidate, ctx) hr_verdict("passed", "ok")
+  hr_register("verifier", "mine", fn = mine, description = "Mine.")
+  of <- function(uses) harnessr:::worker_functions(hr_mock_client("x"), hr_options(), uses)$modules$verifier$mine$fn
+  expect_identical(of(list(identity)), mine)
+  expect_null(of(NULL))
+})

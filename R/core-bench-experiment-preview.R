@@ -52,6 +52,7 @@
 hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_usd = NULL,
                                   workers = 1L, reruns = NULL, pilot = NULL, p_disc = NULL,
                                   icc = NULL) {
+  plain_args()
   exp_check_arms(arms)
   exp_check_design(seeds, max_usd, run_usd, workers)
   if (!is.null(pilot) && !inherits(pilot, "hr_experiment_pilot")) {
@@ -59,6 +60,8 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   tasks <- exp_tasks(tasks)
   exp_check_run_usd(run_usd, names(tasks))
+  exp_check_repeats(arms, tasks)
+  exp_check_clusters(tasks)
   exp_check_tags(tasks)
   exp_check_case(names(arms), names(tasks))
   exp_check_reruns(vapply(arms, exp_arm_hash, character(1)), reruns)
@@ -119,7 +122,7 @@ hr_experiment_preview <- function(arms, tasks, seeds = 1:5, max_usd = NULL, run_
   }
   p <- p_disc %||% pilot$p_disc_design %||% NA_real_
   in_cluster <- vapply(names(tasks), function(id) {
-    exp_cluster_or_task(as_chr1(if (is.list(tasks[[id]])) tasks[[id]][["cluster"]], id), id)
+    exp_cluster_or_task(exp_task_field(tasks[[id]], "cluster") %||% id, id)
   }, "")
   clusters <- length(unique(in_cluster))
   k <- max(1L, length(arms) - 1L - length(unique(reruns)))
@@ -159,7 +162,7 @@ exp_cluster_cv <- function(cluster) {
 #' @export
 print.hr_experiment_preview <- function(x, ...) {
   usd <- function(v) if (is.na(v)) "not known" else if (!is.finite(v)) "no limit" else
-    paste(format(round(v, 2), nsmall = 2), "US dollars")
+    paste(exp_usd_text(round(v, 2), nsmall = 2), "US dollars")
   cat(sprintf("<hr_experiment_preview> %d run(s): %d arm(s), %d task(s), %d seed(s)\n",
               x$runs, nrow(x$arms), x$tasks, x$seeds))
   cat(sprintf("  At most:   %s%s\n", usd(x$worst_usd),
@@ -227,6 +230,8 @@ print.hr_experiment_preview <- function(x, ...) {
 #' pilot
 hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L, seeds = 1:2,
                                 run_usd = NULL, task_seed = 1L, ...) {
+  # hr_experiment() converts the tasks, and knows their earlier hashes.
+  plain_args(skip = "tasks")
   if (missing(max_usd) || is.null(max_usd)) {
     gr_abort("A pilot needs a budget: give `max_usd`.", class = "gr_bad_setting")
   }
@@ -297,8 +302,8 @@ hr_experiment_pilot <- function(arms, tasks, runner, dir, max_usd, n_tasks = 4L,
 #' @export
 print.hr_experiment_pilot <- function(x, ...) {
   cat(sprintf("<hr_experiment_pilot> %d task(s), %s US dollars spent\n", length(x$tasks),
-              format(round(x$spent_usd, 4))))
-  f <- function(v, d) ifelse(is.na(v), "-", format(round(v, d)))
+              exp_usd_text(round(x$spent_usd, 4))))
+  f <- function(v, d) ifelse(is.na(v), "-", exp_usd_text(round(v, d)))
   for (i in seq_len(nrow(x$arms))) {
     r <- x$arms[i, ]
     no_cost <- r[["usd_unknown"]] %||% 0L

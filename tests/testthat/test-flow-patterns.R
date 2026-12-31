@@ -88,3 +88,14 @@ test_that("votes and routes that differ in the case of an accented letter agree 
   expect_identical(count(), want)
   expect_identical(withr::with_locale(c(LC_CTYPE = "C"), count()), want)
 })
+
+test_that("a round number is one answer and one route, however it is held", {
+  say <- function(value) echo(function(i, c) value)
+  got <- hr_flow_vote(list(a = say(1e5), b = say("100000"), c = say(250000)), name = "v")$run("x", list())
+  expect_identical(got$answer, "100000")
+  expect_identical(got$votes, c("100000" = 2L, "250000" = 1L))
+  expect_identical(names(harnessr:::flow_count(list(100000L, 1e5, list(text = "100000")))$votes), "100000")
+  route <- hr_flow_route(say(1e5), list("100000" = say("round"), "5" = say("five")), name = "r")
+  expect_identical(route$run("x", list()), "round")
+  expect_identical(harnessr:::flow_text(0.1 + 0.2), "0.3")
+})

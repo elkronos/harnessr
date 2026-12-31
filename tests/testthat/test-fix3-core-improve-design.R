@@ -122,3 +122,31 @@ test_that("two arms with the same settings in another order are the same arm", {
   expect_true(d$runnable)
   expect_identical(names(d$reference$settings), c("q", "p"))
 })
+
+test_that("a design says when its registered comparison also needs a lower cost", {
+  study <- function(...) {
+    client <- hr_mock_client(function(messages, params) paste0(
+      '{"hypothesis":"h","new":{"name":"new","settings":{"repair.rounds":1}},',
+      '"reference":{"name":"old","settings":{"repair.rounds":3}},"margin":0.1,"rationale":"r"}'))
+    hr_design_study(client, "Q?", list(repair.rounds = list(1, 3)), p_disc = 0.2,
+                    tasks_available = 500, run_usd = 0.01, max_usd = 50,
+                    base = hr_config("laptop", budget.max_usd = 1), search_tasks = "s1", ...)
+  }
+  d <- study()
+  expect_true(d$spec$proposal$contrast$cost_test)
+  expect_match(d$note, "cost less per run")
+  expect_output(print(d), "accuracy test passes equal arms")
+  acc <- study(cost_test = FALSE)
+  expect_false(acc$spec$proposal$contrast$cost_test)
+  expect_false(acc$spec$experiment$contrasts$cost_test)
+  expect_false(grepl("cost", acc$note))
+  expect_output(print(acc), "the gate passes equal arms")
+  expect_identical(acc$n_tasks, d$n_tasks)
+  # Better by far and a little dearer: the gate passes it only on accuracy.
+  n <- d$n_tasks
+  runs <- data.frame(arm = rep(c("new", "old"), n), task = rep(paste0("h", seq_len(n)), each = 2),
+                     correct = c(rbind(TRUE, seq_len(n) %% 3 > 0)), spent_usd = rep(c(0.011, 0.01), n))
+  verdict <- function(x) suppressWarnings(hr_gate(x$spec$proposal, runs))$verdict
+  expect_false(identical(verdict(d), verdict(acc)))
+  expect_error(study(cost_test = NA), "cost_test", class = "gr_bad_setting")
+})

@@ -24,6 +24,12 @@ sets them and invisibly returns the previous values, so it composes with
 \details{
 harnessr reads each option when a function runs, so a change mid-session
 applies to the next run.
+
+These are not R's own \code{options()}. Of those, \code{OutDec}, \code{scipen} and \code{digits}
+decide how R writes a number. Hashes and cache keys do not follow them, and
+neither do the sentences a gate, a monitor, an admission, the findings and
+the report of an experiment, and a refused retry keep. The number in another
+message or note may be written as they say.
 }
 \section{Options}{
 

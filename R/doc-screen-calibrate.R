@@ -127,6 +127,7 @@
 gr_reference <- function(screening, n = 50, of = c("excluded", "kept", "all", "stacked"),
                          seed = NULL, path = NULL, blind = TRUE, frame = NULL,
                          reviewers = 1L, overwrite = FALSE) {
+  whole_args()
   if (!isTRUE(overwrite) && !isFALSE(overwrite)) {
     gr_abort("`overwrite` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -624,7 +625,9 @@ as_screening_table <- function(screening) {
 #'       `note`.}
 #'     \item{`reviewers`}{Only for a sheet with several reviewers:
 #'       `reviewers` (their labels), `n_reviewers`, `rule` (how the consensus
-#'       was formed), `conflicts` (documents they disagreed on), `consensus`
+#'       was formed: a rule of [gr_reference_consensus()]; `"agreement"` for a
+#'       sheet saved before it held its rule, in which no two reviewers
+#'       differed; or `NA`, by hand), `conflicts` (documents they disagreed on), `consensus`
 #'       (how each document's consensus was reached, counted), `weighted`,
 #'       `sensitivity` (one row per reviewer and statistic: `estimate`,
 #'       `lower`, `upper`, `n`, `method`), `agreement` (one row per pair of
@@ -679,6 +682,7 @@ as_screening_table <- function(screening) {
 gr_calibrate <- function(screening, reference, positive = "include", min_positives = 10L,
                          of = NULL, recall_target = 0.95, conf = 0.95, max_lost = NULL,
                          max_width = 0.10) {
+  whole_args()
   check_recall_target(recall_target)
   check_conf(conf)
   if (!is.numeric(max_width) || length(max_width) != 1L || is.na(max_width) ||
@@ -1321,6 +1325,7 @@ frame_pad <- function(nonce, n) {
 #' @noRd
 write_reference_csv <- function(df, path) {
   cell <- function(v) {
+    v <- whole_numbers(v)
     if (is.factor(v)) v <- as.character(v)
     if (is.character(v)) {
       out <- paste0("\"", gsub("\"", "\"\"", sheet_text(to_utf8(v)), fixed = TRUE), "\"")

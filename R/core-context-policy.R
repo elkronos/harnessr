@@ -73,6 +73,7 @@
 hr_truncate <- function(text, n, keep = c("head", "tail", "both", "scored"), scores = NULL,
                         marker = " ...[truncated]", trace = NULL, where = "truncate",
                         piece = NULL) {
+  plain_args()
   keep <- match_keep(keep)
   marker <- as_chr1(marker, "")
   if (marker_is_template(marker)) {
@@ -439,6 +440,7 @@ hr_context_policy <- function(pin = c("question", "instructions"), cut_order = c
                               keep = "head", order_merges = FALSE, marker = NULL,
                               overflow = c("marker", "stubs"), stub_tokens = 200L,
                               disclose_subset = FALSE) {
+  plain_args()
   names_ok <- function(x) is.character(x) && !anyNA(x) && all(nzchar(trimws(x)))
   if (is.null(pin)) pin <- character(0)
   if (is.null(cut_order)) cut_order <- character(0)
@@ -594,6 +596,7 @@ policy_keep <- function(policy, piece, scored = FALSE) {
 #' cat(fit$notice)
 hr_context_fit <- function(pieces, budget, policy = hr_context_policy(), scores = NULL,
                            trace = NULL, where = "context", titles = NULL) {
+  plain_args()
   if (is.list(pieces)) pieces <- vapply(pieces, function(p) as_chr1(p, ""), character(1))
   nm <- names(pieces)
   if (!is.character(pieces) || is.null(nm) || anyNA(nm) || !all(nzchar(nm)) ||

@@ -194,3 +194,21 @@ test_that("a rerun named twice is one rerun", {
   expect_identical(look("b")$comparisons, 2L)
   expect_identical(look(c("b", "b")), look("b"))
 })
+
+test_that("small and large amounts of money are printed in plain digits", {
+  runner <- function(arm, task, seed) list(score = 1, usd = 0.00005)
+  dir <- withr::local_tempdir()
+  pilot <- hr_experiment_pilot(list(a = 1, b = 2), preview_tasks(), runner, file.path(dir, "p"), max_usd = 1)
+  pilot$spent_usd <- 0.0001
+  pilot$arms$usd_per_run <- 0.0001
+  text <- paste(utils::capture.output(print(pilot)), collapse = "\n")
+  expect_match(text, ", 0.0001 US dollars spent", fixed = TRUE)
+  expect_match(text, "run(s), 0.0001 US dollars and", fixed = TRUE)
+  expect_false(grepl("e-0", text, fixed = TRUE))
+  design <- structure(list(new = list(name = "a"), reference = list(name = "b"), margin = 0.1, hypothesis = "h",
+                           n_tasks = 1L, seeds = 1L, runs = 2, cost_usd = 0.00002, max_usd = 100000,
+                           runnable = TRUE),
+                      class = "hr_study_design")
+  text <- paste(utils::capture.output(print(design)), collapse = "\n")
+  expect_match(text, "up to 0.00002 US dollars (budget 100000)", fixed = TRUE)
+})

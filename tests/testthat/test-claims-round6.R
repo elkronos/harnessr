@@ -556,3 +556,108 @@ test_that("gr_gaps() takes a declared \"not applicable\" as a value without bein
   expect_identical(got$cm$studies$blinding, rep("not stated", 4L))
   expect_identical(got$bare$kind[got$bare$dimension == "blinding"], "mostly not reported")
 })
+
+# ---------------------------------------------------------------------------
+# The direction of each claim, stated in the reconcile reply when asked for
+# ---------------------------------------------------------------------------
+
+# A reconcile reply that groups every claim together and reads each as given.
+r6c_readings <- function(effects, claims = seq_along(effects), n = length(effects)) {
+  sprintf('{"readings":[%s],"groups":[[%s]]}',
+          paste(sprintf('{"claim":%d,"effect":"%s"}', claims, effects), collapse = ","),
+          paste(seq_len(n), collapse = ","))
+}
+
+r6c_stated <- function(texts, reply, kind = "finding", stated = TRUE) {
+  claims <- do.call(r6c_rows, Map(r6c_claim, texts, seq_along(texts), kind = kind,
+                                  USE.NAMES = FALSE))
+  r6c_warns(harnessr:::claims_reconcile(claims, "Q?", hr_mock_client(reply), gr_read_spec("stuff"),
+                                       hr_trace(), stated = stated))
+}
+
+test_that("claims whose stated directions differ stay apart, in any wording", {
+  pairs <- list(
+    c("The app improved sleep.", "The app gave no additional benefit for sleep."),
+    c("The drug reduced pain.", "No between-group difference in pain was found."),
+    c("The drug improved sleep.", "The drug did not make sleep better."),
+    c("Exercise eased back pain.", "Back pain was the same whether or not people exercised."))
+  for (p in pairs) {
+    r <- r6c_stated(p, r6c_readings(c("benefit", "none")))
+    expect_identical(nrow(r$value), 2L)
+    expect_identical(lengths(r$value$.support), c(1L, 1L))
+    expect_match(r$value$note, "kept apart from", fixed = TRUE)
+    expect_true("gr_claims_kept_apart" %in% r$classes)
+  }
+  parts <- function(texts, ...) nrow(r6c_stated(texts, r6c_readings(...))$value)
+  # The same direction merges, although the words alone would part these two.
+  weight <- c("Metformin lowers weight.", "Metformin brings weight down with no change in height.")
+  expect_identical(parts(weight, c("benefit", "benefit")), 1L)
+  # A benefit and a fall can be one finding: the words decide.
+  expect_identical(parts(c("Statins lower LDL.", "LDL falls on statins."), c("benefit", "down")), 1L)
+  expect_identical(parts(c("Trackers move bedtime later.", "Trackers move bedtime earlier."),
+                         c("up", "down")), 2L)
+  expect_identical(parts(c("It improved sleep.", "It improved sleep but not mood."),
+                         c("benefit", "mixed")), 2L)
+})
+
+test_that("a direction the reply does not state clearly keeps a finding apart", {
+  two <- c("The app improved sleep.", "Sleep improved with the app.")
+  rows <- function(...) r6c_stated(two, r6c_readings(...))$value
+  expect_identical(nrow(rows(c("benefit", "benefit"))), 1L)
+  got <- rows(c("benefit", "unclear"))
+  expect_identical(nrow(got), 2L)
+  expect_match(got$note, "direction was not clear", fixed = TRUE)
+  # Left out, given twice with two readings, or given for a claim not listed.
+  expect_identical(nrow(rows("benefit", claims = 1L, n = 2L)), 2L)
+  expect_identical(nrow(rows(c("benefit", "benefit", "harm"), claims = c(1L, 2L, 2L), n = 2L)), 2L)
+  expect_identical(nrow(rows(c("benefit", "benefit"), claims = c(1L, 9L), n = 2L)), 2L)
+  expect_identical(nrow(r6c_stated(two, '{"readings":[],"groups":[[1,2]]}')$value), 2L)
+  # Given twice with one reading, or beside a claim not listed: read as given.
+  expect_identical(nrow(rows(c("benefit", "benefit", "benefit", "harm"),
+                             claims = c(1L, 2L, 2L, 9L), n = 2L)), 1L)
+  # One wording twice is one claim, whatever was read; a method has no direction.
+  expect_identical(nrow(r6c_stated(c("It works.", "It  works."),
+                                   r6c_readings(c("unclear", "unclear")))$value), 1L)
+  expect_identical(nrow(r6c_stated(c("Most studies were trials.", "Trials were the usual design."),
+                                   r6c_readings(c("unclear", "unclear")), kind = "method")$value), 1L)
+  # A reply without the readings breaks its schema, so nothing is merged.
+  r <- r6c_stated(two, '{"groups":[[1,2]]}')
+  expect_true("gr_claims_unmerged" %in% r$classes)
+})
+
+test_that("gr_claims() asks for the directions only when told to", {
+  sent <- list()
+  run <- function(...) {
+    sent <<- list()
+    cl <- hr_mock_client(function(messages, params) {
+      sys <- messages[[1]]$content
+      if (grepl("Group the ones", sys, fixed = TRUE)) {
+        sent <<- list(system = sys, params = params)
+        if (grepl("readings", sys, fixed = TRUE)) return(r6c_readings(c("benefit", "none", "benefit")))
+        return('{"groups":[[1,2,3]]}')
+      }
+      txt <- paste(vapply(messages, function(m) m$content, ""), collapse = "\n")
+      id <- as.integer(regmatches(txt, regexpr("(?<=\\[study )[0-9]+", txt, perl = TRUE)))
+      sprintf('{"claims":[%s]}', r6c_claim(c("The app improved sleep.",
+                                             "The app gave no additional benefit for sleep.",
+                                             "Sleep improved with the app.")[id], id))
+    })
+    quiet(gr_claims(r6c_table(), question = "Q?", client = cl, max_claim_tokens = 440, ...))
+  }
+  off <- run()
+  expect_identical(sent$system, harnessr:::.gr_prompts$reconcile_system)
+  expect_identical(sent$params$schema, harnessr:::.gr_reconcile_schema)
+  expect_identical(nrow(off$claims), 1L)
+  expect_false(any(grepl("direction", names(attr(off, "settings")))))
+  expect_identical(attr(run(state_direction = FALSE), "settings"), attr(off, "settings"))
+  on <- run(state_direction = TRUE)
+  expect_true(startsWith(sent$system, harnessr:::.gr_prompts$reconcile_system))
+  expect_identical(nrow(on$claims), 2L)
+  expect_identical(sort(on$claims$n_support), 1:2)
+  expect_identical(attr(on, "settings")$state_direction, "TRUE")
+  expect_error(gr_claims(r6c_table(), question = "Q?", state_direction = NA),
+               class = "gr_bad_setting")
+  # Room in the reply for a reading of every claim.
+  expect_identical(harnessr:::reconcile_reply_tokens(100L), 800L)
+  expect_gte(harnessr:::reconcile_reply_tokens(100L, TRUE), 2000L)
+})

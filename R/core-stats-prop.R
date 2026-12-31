@@ -81,6 +81,7 @@ prop_row <- function(name, hits, total, conf = 0.95) {
 #' hr_prop_ci(c(0, 5, 20), c(20, 20, 20), method = "jeffreys")
 hr_prop_ci <- function(x, n, method = c("wilson", "clopper_pearson", "jeffreys"),
                        side = c("two", "lower", "upper"), conf = 0.95) {
+  plain_args(amounts = c("x", "n"))
   method <- match.arg(method)
   side <- match.arg(side)
   check_conf(conf)

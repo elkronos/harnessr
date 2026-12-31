@@ -939,3 +939,231 @@ test_that("a field given twice in a message, a schema or a tool is refused", {
   once <- list(type = "object", properties = list(a = list(type = "string"), b = list(type = "string")))
   expect_identical(hr_tool("t", "d", once)$parameters, once)
 })
+
+test_that("the entries of an array are added to the client's however the array is written", {
+  sent <- function(client, call) {
+    body <- harnessr:::merge_body(harnessr:::merge_body(list(model = "m"), client), call)
+    as.character(jsonlite::toJSON(body$stop, auto_unbox = TRUE))
+  }
+  for (x in list(list("X", "W"), c("X", "W"), I(c("X", "W")))) {
+    for (y in list(list("Y", "Z"), c("Y", "Z"), I(c("Y", "Z")))) {
+      expect_identical(sent(list(stop = x), list(stop = y)), "[\"X\",\"W\",\"Y\",\"Z\"]")
+    }
+    expect_identical(sent(list(stop = x), list(stop = I("Y"))), "[\"X\",\"W\",\"Y\"]")
+    expect_identical(sent(list(stop = x), list(stop = character(0))), "[\"X\",\"W\"]")
+    # One bare value is not an array, so it replaces.
+    expect_identical(sent(list(stop = x), list(stop = "Y")), "\"Y\"")
+  }
+  expect_identical(sent(list(stop = "X"), list(stop = c("Y", "Z"))), "[\"Y\",\"Z\"]")
+  expect_identical(sent(list(stop = I("X")), list(stop = I("Y"))), "[\"X\",\"Y\"]")
+  expect_identical(sent(list(stop = list(a = 1)), list(stop = c("Y", "Z"))), "[\"Y\",\"Z\"]")
+})
+
+test_that("the rows of a matrix or a data frame are added to the client's array as list() of them is", {
+  sent <- function(client, call) {
+    body <- harnessr:::merge_body(harnessr:::merge_body(list(model = "m"), list(at = client)), list(at = call))
+    as.character(jsonlite::toJSON(body$at, auto_unbox = TRUE))
+  }
+  m <- matrix(1:4, 2, byrow = TRUE)
+  rows <- list(c(1L, 2L), c(3L, 4L))
+  for (x in list(m, rows)) for (y in list(m, rows)) {
+    expect_identical(sent(x, y), "[[1,2],[3,4],[1,2],[3,4]]")
+  }
+  # A row of one entry is still an array, and a matrix alone is sent as before.
+  expect_identical(sent(rows, matrix(5:6, 2)), "[[1,2],[3,4],[5],[6]]")
+  expect_identical(sent(NULL, m), "[[1,2],[3,4]]")
+  cube <- array(1:8, c(2, 2, 2))
+  one <- as.character(jsonlite::toJSON(cube))
+  expect_identical(sent(list(0L), cube), sub("^\\[", "[0,", one))
+  tools <- data.frame(name = c("a", "b"), n = 1:2)
+  listed <- list(list(name = "a", n = 1L), list(name = "b", n = 2L))
+  twice <- "[{\"name\":\"a\",\"n\":1},{\"name\":\"b\",\"n\":2},{\"name\":\"a\",\"n\":1},{\"name\":\"b\",\"n\":2}]"
+  for (x in list(tools, listed)) for (y in list(tools, listed)) expect_identical(sent(x, y), twice)
+  expect_identical(sent(list(a = 1), tools), sent(NULL, tools))
+})
+
+test_that("each row of a table added to an array is written as the table alone writes it", {
+  wire <- function(...) harnessr:::wire_json(harnessr:::merge_body(...)$at)
+  added <- function(v) {
+    alone <- wire(list(), list(at = v))
+    inner <- substr(alone, 2L, nchar(alone) - 1L)
+    expect_identical(wire(list(at = list("c")), list(at = v)), paste0("[\"c\",", inner, "]"))
+    expect_identical(wire(list(at = v), list(at = list("c"))), paste0("[", inner, ",\"c\"]"))
+    expect_identical(wire(list(at = v), list(at = v)), paste0("[", inner, ",", inner, "]"))
+    # A chat body is written by httr, with the defaults of toJSON() for NA.
+    plain <- function(x) as.character(jsonlite::toJSON(x, auto_unbox = TRUE, digits = 22))
+    expect_identical(plain(harnessr:::merge_body(list(at = list("c")), list(at = v))$at),
+                     sub("[", "[\"c\",", substr(plain(list(v)), 2L, nchar(plain(list(v))) - 1L), fixed = TRUE))
+  }
+  # What fromJSON() gives for an array of objects that hold an object.
+  json <- paste0("[{\"type\":\"function\",\"function\":{\"name\":\"a\",\"description\":\"A\"}},",
+                 "{\"type\":\"function\",\"function\":{\"name\":\"b\",\"description\":\"B\"}}]")
+  tools <- jsonlite::fromJSON(json)
+  expect_identical(wire(list(at = list(list(type = "x"))), list(at = tools)),
+                   sub("[", "[{\"type\":\"x\"},", json, fixed = TRUE))
+  added(tools)
+  # More rows than the inner table has columns, and a table two levels down.
+  deep <- data.frame(id = 1:3)
+  deep$a <- data.frame(b = c("x", NA, "z"))
+  deep$a$c <- data.frame(d = c(TRUE, FALSE, NA), e = c(0.1, 1 / 3, 2))
+  added(deep)
+  held <- data.frame(id = 1:2)
+  held$m <- matrix(1:4, 2)
+  held$one <- matrix(5:6, 2)
+  held$cube <- array(1:8, c(2, 2, 2))
+  held$tags <- list("a", c("b", "c"))
+  held$mixed <- list(NULL, list(k = 1))
+  held$at <- as.Date(c("2024-01-02", NA))
+  held$f <- factor(c("u", "v"))
+  added(held)
+  added(data.frame(n = 1:2, row.names = c("1", "b")))
+  # Matrices, one of them of a list, which is not a flat array of its cells.
+  added(matrix(1:4, 2))
+  added(matrix(c("p", NA), 2))
+  added(array(1:12, c(2, 3, 2)))
+  added(matrix(list(1, "a", 2, "b"), 2))
+  added(matrix(0, 2, 0))
+  counts <- table(c("a", "b", "b"), c("u", "v", "v"))
+  expect_identical(wire(list(at = list("c")), list(at = counts)), "[\"c\",[1,0],[0,2]]")
+  # Written by their class, as one flat array.
+  added(structure(factor(c("a", "b", "c", "d")), dim = c(2L, 2L)))
+  added(structure(as.Date(c("2024-01-02", "2024-01-03")), dim = c(1L, 2L)))
+})
+
+test_that("a nested table given to a call is sent row by row after the client's entries", {
+  seen <- NULL
+  local_mocked_bindings(POST = function(url, body, ...) {
+    seen <<- body
+    stop("no network in tests")
+  }, .package = "httr")
+  cl <- hr_client("gpt-4o", api_key = "k", api = "chat", extra_body = list(plugins = list(list(id = "c"))))
+  plugins <- data.frame(id = c("a", "b"))
+  plugins$opt <- data.frame(x = 1:2, y = 3:4)
+  try(hr_call(cl, "q", plugins = plugins, max_tries = 1), silent = TRUE)
+  # Written as httr writes a body given as a list.
+  expect_match(as.character(jsonlite::toJSON(seen, auto_unbox = TRUE, digits = 22)), fixed = TRUE,
+               paste0("\"plugins\":[{\"id\":\"c\"},{\"id\":\"a\",\"opt\":{\"x\":1,\"y\":3}},",
+                      "{\"id\":\"b\",\"opt\":{\"x\":2,\"y\":4}}]"))
+})
+
+# A table with a column of 64-bit integers.
+int64_table <- function(x) {
+  out <- data.frame(k = letters[seq_along(x)])
+  out$n <- as_int64(x)
+  out
+}
+
+test_that("a long 64-bit integer in extra body fields is sent as its digits by chat and Responses", {
+  sent <- NULL
+  # The text httr puts on the wire, from its own encoder.
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    review_response(review_reply())
+  }, .package = "httr")
+  long <- "9007199254740993"
+  rows <- as_int64(c(long, "2", "3", "4"))
+  dim(rows) <- c(2L, 2L)
+  held <- int64_table(c(long, "5"))
+  shapes <- list(list(as_int64(long), "9007199254740993"),
+                 list(as_int64(c(long, "5")), "[9007199254740993,5]"),
+                 list(rows, "[[9007199254740993,3],[2,4]]"),
+                 list(held, "[{\"k\":\"a\",\"n\":9007199254740993},{\"k\":\"b\",\"n\":5}]"),
+                 # A missing cell of a column is left out, as in a table of ordinary numbers.
+                 list(int64_table(c(long, NA)), "[{\"k\":\"a\",\"n\":9007199254740993},{\"k\":\"b\"}]"),
+                 list(int64_table(c("7", NA)), "[{\"k\":\"a\",\"n\":7},{\"k\":\"b\"}]"),
+                 # Digits, not an exponent, also where a double holds the number.
+                 list(as_int64("1152921504606846976"), "1152921504606846976"),
+                 list(as_int64(c("-1000000000000000000", long)), "[-1000000000000000000,9007199254740993]"),
+                 list(int64_table(c("123456789012345680", "3")),
+                      "[{\"k\":\"a\",\"n\":123456789012345680},{\"k\":\"b\",\"n\":3}]"),
+                 list(list(z = as_int64(long), e = NULL), "{\"z\":9007199254740993,\"e\":{}}"))
+  for (api in c("chat", "responses")) {
+    client <- function(...) hr_client("gpt-4o", api_key = "k", api = api, max_retries = 0, extra_body = list(...))
+    # The fields around the number are written as in a body without one.
+    hr_call(client(), "q", at = 0L, p = 0.1, none = character())
+    plain <- sent
+    expect_match(plain, "\"at\":0,\"p\":", fixed = TRUE)
+    for (s in shapes) {
+      want <- sub("\"at\":0", paste0("\"at\":", s[[2]]), plain, fixed = TRUE)
+      sent <- NULL
+      hr_call(client(), "q", at = s[[1]], p = 0.1, none = character())
+      expect_identical(sent, want)
+      sent <- NULL
+      hr_call(client(at = s[[1]]), "q", p = 0.1, none = character())
+      expect_identical(sent, want)
+    }
+    # Added to the client's own array.
+    hr_call(client(at = list("c")), "q", at = shapes[[2]][[1]])
+    expect_match(sent, "\"at\":[\"c\",9007199254740993,5]", fixed = TRUE)
+  }
+})
+
+test_that("a table's 64-bit integers are sent as numbers when its rows are added to an array", {
+  sent <- NULL
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    stop("no network in tests")
+  }, .package = "httr")
+  field <- function(api, client, call) {
+    model <- if (api == "messages") "claude-opus-4-1" else "gpt-4o"
+    cl <- hr_client(model, api_key = "k", api = api, max_retries = 0, extra_body = list(at = client))
+    sent <<- NULL
+    suppressWarnings(hr_call(cl, "q", at = call, max_output = 100))
+    sub("^\"at\":", "", regmatches(sent, regexpr("\"at\":.*(?=\\}$)", sent, perl = TRUE)))
+  }
+  long <- "9007199254740993"
+  nested <- function(x) {
+    out <- data.frame(id = letters[seq_along(x)])
+    out$opt <- int64_table(x)
+    out
+  }
+  # A column that is a matrix.
+  grid <- data.frame(k = "a")
+  grid$n <- structure(as_int64(c(long, "3")), dim = c(1L, 2L))
+  one <- "{\"k\":\"a\",\"n\":9007199254740993}"
+  for (api in c("chat", "responses", "messages")) {
+    gone <- if (api == "messages") "{\"k\":\"b\",\"n\":null}" else "{\"k\":\"b\"}"
+    tables <- list(list(int64_table(long), one),
+                   list(int64_table(c(long, NA)), paste0(one, ",", gone)),
+                   list(int64_table("1152921504606846976"), "{\"k\":\"a\",\"n\":1152921504606846976}"),
+                   list(grid, "{\"k\":\"a\",\"n\":[9007199254740993,3]}"),
+                   list(nested(long), paste0("{\"id\":\"a\",\"opt\":", one, "}")),
+                   list(nested(c(long, NA)),
+                        paste0("{\"id\":\"a\",\"opt\":", one, "},{\"id\":\"b\",\"opt\":", gone, "}")))
+    for (t in tables) {
+      expect_identical(field(api, NULL, t[[1]]), paste0("[", t[[2]], "]"))
+      expect_identical(field(api, list("c"), t[[1]]), paste0("[\"c\",", t[[2]], "]"))
+      expect_identical(field(api, t[[1]], list("c")), paste0("[", t[[2]], ",\"c\"]"))
+      expect_identical(field(api, t[[1]], t[[1]]), paste0("[", t[[2]], ",", t[[2]], "]"))
+    }
+  }
+})
+
+test_that("a long 64-bit integer in a schema or a tool's parameters is sent as a number", {
+  sent <- NULL
+  local_mocked_bindings(POST = function(url, ..., body, encode) {
+    config <- utils::getFromNamespace("body_config", "httr")
+    sent <<- rawToChar(config(body, encode)$options$postfields)
+    stop("no network in tests")
+  }, .package = "httr")
+  field <- list(type = "integer", minimum = as_int64(2), maximum = as_int64("9007199254740993"),
+                enum = as_int64(c("9007199254740993", "5")), default = as_int64("1152921504606846976"),
+                anyOf = list(list(const = as_int64("-1234567890123456"))))
+  schema <- list(type = "object", properties = list(n = field), required = "n")
+  want <- paste0("{\"type\":\"object\",\"properties\":{\"n\":{\"type\":\"integer\",\"minimum\":2,",
+                 "\"maximum\":9007199254740993,\"enum\":[9007199254740993,5],\"default\":1152921504606846976,",
+                 "\"anyOf\":[{\"const\":-1234567890123456}]}},\"required\":[\"n\"]}")
+  for (api in c("chat", "responses", "messages")) {
+    cl <- hr_client(if (api == "messages") "claude-opus-4-1" else "gpt-4o", api_key = "k", api = api, max_retries = 0)
+    calls <- list(function() hr_call(cl, "q", schema = schema, max_output = 100),
+                  function() harnessr:::gr_call_json(cl, "q", schema = schema, max_output = 100),
+                  function() hr_call(cl, "q", tools = hr_tool("t", "A tool.", schema), max_output = 100))
+    for (ask in calls) {
+      sent <- NULL
+      suppressWarnings(ask())
+      expect_match(sent, want, fixed = TRUE, info = api)
+    }
+  }
+})

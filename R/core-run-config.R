@@ -640,7 +640,7 @@ config_resolve_optional_whole <- function(value, param, params) {
   if (!is.numeric(value) || length(value) != 1L || !is.finite(value) || value != floor(value) ||
       value < param$min || value > param$max) {
     gr_abort(sprintf("`%s` must be NULL or one whole number from %s to %s.", param$name,
-                     format(param$min), format(param$max, scientific = FALSE)),
+                     plain_show(param$min), format(param$max, scientific = FALSE)),
              class = "gr_bad_setting")
   }
   as.integer(value)
@@ -805,12 +805,13 @@ config_caps <- function(caps) {
 #' hr_config("laptop", caps = "off")$caps_off
 hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay = NULL,
                       caps = NULL) {
+  plain_args()
   profile <- tryCatch(match.arg(profile), error = function(e) {
     gr_abort(sprintf("`profile` must be one of %s.",
                      paste0("\"", names(.hr_config_profiles), "\"", collapse = ", ")),
              class = "gr_bad_setting")
   })
-  user <- list(...)
+  user <- plain_values(list(...))
   if (length(user) && (is.null(names(user)) || any(!nzchar(names(user))))) {
     gr_abort("Settings passed to hr_config() must be named, as `budget.max_usd = 1`.",
              class = "gr_bad_setting")
@@ -853,7 +854,7 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
   for (nm in c("budget.max_steps", "budget.max_calls", "budget.max_tokens")) {
     v <- resolved[[nm]]
     if (is.finite(v) && v != round(v)) {
-      gr_abort(sprintf("`%s` must be a whole number, or Inf; got %s.", nm, format(v)),
+      gr_abort(sprintf("`%s` must be a whole number, or Inf; got %s.", nm, plain_show(v)),
                class = "gr_bad_setting")
     }
   }
@@ -868,7 +869,7 @@ hr_config <- function(profile = c("laptop", "automated", "scale"), ..., overlay 
       if (param_looser(resolved[[p$name]], floor_p)) {
         gr_abort(sprintf("`%s` may only be made %s than the %s profile sets it (%s) here.",
                          p$name, if (identical(p$tighten_only, "lower")) "lower" else "higher",
-                         profile, format(prof[[p$name]])),
+                         profile, plain_show(prof[[p$name]])),
                  class = c("hr_loosened", "gr_bad_setting"))
       }
     }
@@ -1007,8 +1008,8 @@ config_check_bounds <- function(bounds) {
         b[1] >= (x$min %||% -Inf) && b[2] <= (x$max %||% Inf)
       if (!ok) {
         gr_abort(sprintf(paste("params.model_bounds$%s must be c(low, high) inside the",
-                               "setting's range, %s to %s."), k, format(x$min %||% -Inf),
-                         format(x$max %||% Inf)), class = "gr_bad_setting")
+                               "setting's range, %s to %s."), k, plain_show(x$min %||% -Inf),
+                         plain_show(x$max %||% Inf)), class = "gr_bad_setting")
       }
       bounds[[k]] <- as.numeric(b)
     } else if (identical(x$type, "enum")) {
@@ -1220,6 +1221,16 @@ hr_config_options <- function(config) {
 #' @examples
 #' hr_config_diff(hr_config(), hr_config(budget.max_usd = 1))
 hr_config_diff <- function(a, b) {
+  d <- with_plain_numbers(config_diff(a, b))
+  d$a <- plain_digits(d$a)
+  d$b <- plain_digits(d$b)
+  d
+}
+
+#' hr_config_diff() with the values as experiment.json saves them, where a
+#' number may read 1e+05.
+#' @noRd
+config_diff <- function(a, b) {
   config_check(a, "a")
   config_check(b, "b")
   # Everything hr_config_hash() reads. A setting newer than a saved
@@ -1268,6 +1279,10 @@ config_show <- function(v) {
   paste(format(v, trim = TRUE), collapse = ", ")
 }
 
+#' config_show() for a person to read: 100000, where saved text has 1e+05.
+#' @noRd
+config_show_plain <- function(v) plain_digits(with_plain_numbers(config_show(v)))
+
 #' A setting's value as text with what config_show() leaves out: the names of
 #' a map and every digit of a number.
 #' @noRd
@@ -1293,7 +1308,7 @@ config_table <- function(config) {
   p <- config_schema()
   data.frame(
     setting = names(p),
-    value = vapply(names(p), function(n) config_show(config$values[[n]]), character(1)),
+    value = vapply(names(p), function(n) config_show_plain(config$values[[n]]), character(1)),
     basis = vapply(p, function(x) evidence_basis(x$evidence), character(1)),
     confidence = vapply(p, function(x) x$evidence$confidence %||% NA_character_, character(1)),
     who = vapply(p, function(x) x$who, character(1)),
@@ -1315,7 +1330,7 @@ format.hr_config <- function(x, ...) {
     if (length(x$caps_raised)) {
       sprintf("Caps raised by the overlay: %s",
               paste(sprintf("%s = %s", x$caps_raised,
-                            vapply(x$caps_raised, function(n) config_show(x$values[[n]]),
+                            vapply(x$caps_raised, function(n) config_show_plain(x$values[[n]]),
                                    character(1))), collapse = ", "))
     },
     if (length(x$safety_loosened)) {

@@ -287,7 +287,7 @@ test_that("a pending gate runs when a cap is used up, and nothing is sent", {
     expect_identical(res$verdict, "failed")
     expect_length(res$rounds, 1L)
     expect_match(res$patch, "x + 5", fixed = TRUE)
-    expect_error(ag_resume(res$run_dir, hr_script_client("Done.")), class = "ag_not_resumable")
+    expect_error(ag_resume(res$run_dir, hr_script_client(list("Done."))), class = "ag_not_resumable")
   }
   # Asked to stop, the run leaves the tests for a person's resume.
   dir <- tempfile("run-")

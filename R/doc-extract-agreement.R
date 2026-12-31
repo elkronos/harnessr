@@ -151,6 +151,7 @@ agreement_pair_columns <- function(nms) {
 #' subset(ag$pairs, x != y)
 gr_extract_agreement <- function(x, y, fields = NULL, levels = NULL, by = "document",
                                  B = 2000, conf = 0.95, seed = 1) {
+  whole_args()
   check_conf(conf)
   check_boot(B, seed)
   by <- as_chr1(by)

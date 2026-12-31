@@ -69,6 +69,7 @@
 #' @export
 gr_prepare_sources <- function(files, work_dir = tempdir(), max_tokens = 256L,
                                overlap_tokens = 0L) {
+  whole_args()
   keys <- names(files)
   if (!is.character(files) || !is.null(dim(files)) || !length(files) ||
       is.null(keys) || anyNA(keys) || !all(has_visible(keys)) || anyDuplicated(keys)) {
@@ -228,6 +229,7 @@ source_lookup <- function(sources, source, mode) {
 #' @rdname gr_prepare_sources
 #' @export
 gr_source_chunks <- function(sources, source, mode = c("current", "snapshot")) {
+  whole_args()
   source_lookup(sources, source, match.arg(mode))$saved$chunks
 }
 
@@ -235,6 +237,7 @@ gr_source_chunks <- function(sources, source, mode = c("current", "snapshot")) {
 #' @rdname gr_prepare_sources
 #' @export
 gr_source_projection <- function(sources, source, dir) {
+  whole_args()
   source_directory(dir)
   x <- source_lookup(sources, source, "current")
   chunks <- x$saved$chunks

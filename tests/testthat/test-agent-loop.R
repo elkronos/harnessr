@@ -790,3 +790,25 @@ test_that("a resume whose cap is used up judges the work it began from, asked ag
     expect_identical(out$final_text, "Done.")
   }
 })
+
+test_that("a call that leaves very many files under a protected path is put back and told in short", {
+  repo <- ag_toy_fix_repo(list("w.R" = paste0(
+    "dir.create('tests/testthat/_snaps')\n",
+    "for (i in 1:1600) cat('x\\n', file = sprintf('tests/testthat/_snaps/", strrep("a", 60L), "-%04d.md', i))\n")))
+  rscript <- shQuote(file.path(R.home("bin"), "Rscript"), type = "sh")
+  script <- c(list(ag_turn(ag_tc("c0", "bash", command = paste(rscript, "w.R")))), ag_fix_script())
+  asked <- list()
+  client <- hr_mock_client(function(messages, params) {
+    asked[[length(asked) + 1L]] <<- messages
+    t <- if (length(asked) <= length(script)) script[[length(asked)]] else "Done."
+    if (is.character(t)) return(t)
+    gr_result(TRUE, "", finish_reason = "tool_calls", tool_calls = t$tool_calls)
+  })
+  res <- ag_toy_run(NULL, repo = repo, client = client)
+  expect_identical(res$status, "passed")
+  expect_false(grepl("_snaps", res$patch, fixed = TRUE))
+  told <- asked[[2L]][[length(asked[[2L]])]]$content
+  expect_match(told, "were put back as they were: tests/testthat/_snaps/a", fixed = TRUE)
+  expect_match(told, "-0050.md and 1550 more.", fixed = TRUE)
+  expect_lt(nchar(told), 10000)
+})

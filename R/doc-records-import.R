@@ -251,6 +251,22 @@ tag_value <- function(tags, aliases, collapse = "; ") {
   NA_character_
 }
 
+#' The four digits read as a year, wherever they stand in a field.
+#' @noRd
+.gr_record_year <- "(?:1[6-9]|20)[0-9]{2}"
+
+#' The year field of a tag list: the first alias that holds a year, or, where
+#' none does, the first that holds anything. "in press" in one tag must not
+#' hide the date another gives.
+#' @noRd
+tag_year <- function(tags, aliases) {
+  for (a in aliases) {
+    v <- tag_value(tags, a)
+    if (grepl(.gr_record_year, v, perl = TRUE, useBytes = TRUE)) return(v)
+  }
+  tag_value(tags, aliases)
+}
+
 #' One data frame from the parsed records, each a named list of single strings.
 #'
 #' Each column is built once. A data frame per record, bound at the end, cost
@@ -308,6 +324,7 @@ records_from_ris <- function(lines, source_file) {
   rows <- lapply(recs, function(tags) {
     vals <- lapply(names(.gr_ris_map), function(f) tag_value(tags, .gr_ris_map[[f]]))
     names(vals) <- names(.gr_ris_map)
+    vals$year <- tag_year(tags, .gr_ris_map$year)
     vals$pages <- ris_page_range(vals$pages, tag_value(tags, "EP"))
     vals
   })
@@ -393,6 +410,7 @@ records_from_medline <- function(lines, source_file) {
     tags <- split(r$val, factor(r$tag, levels = unique(r$tag)))
     vals <- lapply(names(.gr_medline_map), function(f) tag_value(tags, .gr_medline_map[[f]]))
     names(vals) <- names(.gr_medline_map)
+    vals$year <- tag_year(tags, .gr_medline_map$year)
     # Authors in the order they are listed: the full names (FAU) where the
     # record has them, else the short ones (AU), with a group author (CN) where
     # it stands in the list.
@@ -855,6 +873,7 @@ records_from_bib <- function(txt, source_file) {
     names(tags) <- names(fields)
     vals <- lapply(names(.gr_bib_map), function(f) tag_value(tags, .gr_bib_map[[f]]))
     names(vals) <- names(.gr_bib_map)
+    vals$year <- tag_year(tags, .gr_bib_map$year)
     c(vals, list(type = NA_character_, accession = NA_character_))
   })
   finish_records(records_frame(rows, source_file))
@@ -873,9 +892,31 @@ records_from_bib <- function(txt, source_file) {
 #' or quote, and what follows a DOI in running text is dropped: "[doi]", a full
 #' stop, comma or semicolon, and a closing bracket that nothing opened (so the
 #' last bracket of "10.1016/0022-2836(75)" stays).
+#'
+#' In a web address the DOI also ends at a "?" or "#", or at an "&" when it is
+#' itself a value in the address's query. That is settled before the escapes
+#' are decoded, since a link writes those characters of a DOI as escapes. In a
+#' bare DOI they are part of it. So is the "#" that some older DOIs have as
+#' their check character ("...3.0.CO;2-#"), which links often leave unescaped.
 #' @noRd
 normalise_doi <- function(x) {
   x <- as.character(x)
+  link <- which(!is.na(x) & grepl("://|doi\\.org/", x, ignore.case = TRUE) & grepl("[?#]", x))
+  if (length(link)) {
+    lead <- "(?i)((?:://|\\bdoi\\.org/)[^[:space:]\"]*"
+    id <- "(?<![0-9.])10\\.[0-9]{4,9}(?:/|%2F)"
+    # The DOI up to a "?", "#" or "&", and on past what belongs to it: the check character of an
+    # older DOI (";2-#"), a "<" or ">" written as an entity, and whatever `also` names. Possessive
+    # (*+), so that a "#" once taken as part of the DOI is not given back to serve as its end.
+    body <- function(also = "") {
+      paste0("[^[:space:]\"?#&]*+(?:(?:(?<=;[12]-|%3B[12]-)#|&(?:lt|gt|#0*6[02]|#x0*3[ce]);", also,
+             ")[^[:space:]\"?#&]*+)*+")
+    }
+    x[link] <- sub(paste0(lead, "?", id, body("|&"), ")[?#][^[:space:]\"]*"), "\\1", x[link], perl = TRUE)
+    # Here the DOI is itself a value in the query, as in "?id=10.1000/x&type=pdf".
+    x[link] <- sub(paste0(lead, "[?&][^=&[:space:]\"/]+=", id, body(), ")&[^[:space:]\"]*"), "\\1", x[link],
+                   perl = TRUE)
+  }
   esc <- which(!is.na(x) & grepl("%[0-9A-Fa-f]{2}", x))
   for (i in esc) {
     x[i] <- tryCatch(mark_utf8(utils::URLdecode(x[i])), error = function(e) x[i],
@@ -912,7 +953,7 @@ finish_records <- function(df) {
   }
   # A year is whatever four digits the field contains: exporters write "2019",
   # "2019/03/12", "2019 Mar" and "c2019" for the same year.
-  df$year <- sub(".*?((?:1[6-9]|20)[0-9]{2}).*", "\\1", df$year, perl = TRUE)
+  df$year <- sub(sprintf(".*?(%s).*", .gr_record_year), "\\1", df$year, perl = TRUE)
   df$year[!grepl("^[0-9]{4}$", df$year)] <- NA_character_
   # One shape, so two records for one paper can be recognised as one paper.
   held <- df$doi
@@ -1045,6 +1086,7 @@ finish_records <- function(df) {
 #' recs$records[, c("authors", "year", "title", "doi", "retrieved")]
 gr_records <- function(exports, files = NULL, search = NULL,
                        dedupe = c("doi+title", "doi", "none")) {
+  whole_args()
   dedupe <- match.arg(dedupe)
   if (!is.null(search) && !inherits(search, "gr_search")) {
     gr_abort("`search` must come from gr_search().", class = "gr_bad_search")
@@ -1430,6 +1472,7 @@ print.gr_records <- function(x, ...) {
 #' )
 gr_search <- function(databases, dates = NULL, limits = NULL, registration = NA_character_,
                       other = NULL, notes = NULL) {
+  whole_args()
   db <- unlist(databases, use.names = TRUE)
   if (!length(db) || is.null(names(db)) || any(!nzchar(names(db)))) {
     gr_abort(paste0("`databases` must be named: the name is the source and the value is the ",

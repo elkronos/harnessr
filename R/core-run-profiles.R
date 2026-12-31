@@ -53,6 +53,7 @@
 hr_register_profile <- function(name, values, model = "*", task_family = "*",
                                 objective = c("balanced", "cost", "speed"), evidence = list(),
                                 by = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("`name` must be one non-empty string.", class = "gr_bad_setting")
   if (!is_nonblank(model)) gr_abort("`model` must be a model id or \"*\".", class = "gr_bad_setting")
   if (!is_nonblank(task_family)) {
@@ -130,7 +131,7 @@ profile_signed <- function(signoff, by) {
   s <- unclass(signoff)
   h <- s$hash
   s$hash <- NULL
-  if (!identical(hr_hash(s), h)) {
+  if (!hash_same(hr_hash(s), h)) {
     gr_abort("The sign-off changed after it was signed.", class = "gr_bad_setting")
   }
   if (!is.null(by)) {
@@ -201,6 +202,7 @@ hr_profiles <- function() {
 #' @examples
 #' hr_profile_choose("any-model", "bugfix", "cost", 0.02)
 hr_profile_choose <- function(model, task_family, objective, max_quality_loss) {
+  plain_args()
   if (identical(objective, "quality")) return(NULL)
   p <- Filter(function(x) {
     loss <- as_num1(x$evidence[["quality_loss", exact = TRUE]], NA_real_)
@@ -265,7 +267,7 @@ hr_config_profile_apply <- function(config, name) {
       gr_abort(sprintf(paste0("Profile '%s' would make `%s` %s than the configuration sets ",
                               "it (%s); a profile may not loosen a tighten-only setting."),
                        name, p$name, if (identical(p$tighten_only, "lower")) "higher" else "lower",
-                       format(config$values[[p$name]])),
+                       plain_show(config$values[[p$name]])),
                class = c("hr_loosened", "gr_bad_setting"))
     }
   }

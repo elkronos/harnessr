@@ -525,9 +525,12 @@ replay_read <- function(source) {
     if (!text && !file.exists(source)) {
       gr_abort(sprintf("No such trace file: %s", source), class = "gr_file_not_found")
     }
-    obj <- tryCatch(if (text) jsonlite::parse_json(as.character(source), simplifyVector = FALSE)
-                    else jsonlite::fromJSON(source, simplifyVector = FALSE),
-                    error = function(e) NULL)
+    obj <- tryCatch({
+      json <- if (text) source else suppressWarnings(readLines(source, warn = FALSE, encoding = "UTF-8"))
+      # The mark some editors put at the start of a file is not JSON.
+      if (!text) json <- sub("^\xef\xbb\xbf", "", paste(json, collapse = "\n"), useBytes = TRUE)
+      parse_trace_json(mark_utf8(json))
+    }, error = function(e) NULL)
     if (is.null(obj)) {
       gr_abort(if (text) "Could not parse that JSON text as a trace. Write it with as_json() or hr_trace_save()."
                else sprintf("Could not parse '%s' as a trace. Write it with hr_trace_save().", source),

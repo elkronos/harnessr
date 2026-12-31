@@ -562,3 +562,21 @@ test_that("a run whose first checkpoint could not take its place resumes", {
   expect_error(ag_resume(torn, hr_script_client(list("a"))), "not a run folder with a checkpoint", fixed = TRUE)
   expect_error(ag_result(torn), "No result.json in '[^']*'\\.$")
 })
+
+test_that("run.json holds the approval list a resume was given", {
+  skip_if_no_agent()
+  rd <- tempfile("ag-run-")
+  task <- ag_task(ag_toy_fix_repo(), "Make f add one.", test = "testthat", id = "toy")
+  first <- ag_hook_client(resume_script(), function(n) {
+    if (n == 3L) writeLines("stop", file.path(rd, "STOP"))
+  })
+  ag_run(task, first, hr_config("automated"), model = "mock-model", run_dir = rd)
+  meta <- function() jsonlite::read_json(file.path(rd, "run.json"))
+  before <- meta()
+  expect_null(before$approve_rules)
+  rules <- ag_approve_rules("make")
+  resumed <- ag_resume(rd, hr_script_client(resume_script()[4:6]), approve_rules = rules)
+  expect_identical(resumed$status, "passed")
+  expect_identical(unname(unlist(meta()$approve_rules$commands)), "make")
+  expect_identical(meta()[names(before)], before)
+})

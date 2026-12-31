@@ -315,6 +315,7 @@ restart_due <- function(conv, packed, max_output) {
 #' vapply(msgs, function(m) m$role, "")
 #' cat(msgs[[2]]$content)
 hr_restart <- function(conv, chars = NULL) {
+  plain_args()
   check_conversation(conv)
   chars <- if (is.null(chars)) conv$restart_set$chars else check_restart_chars(chars)
   rec <- restart_plan(conv, chars, "caller")

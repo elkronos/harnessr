@@ -175,6 +175,7 @@ custom_counts <- function(out, text, name) {
                      name, what, .Machine$integer.max),
              class = "hr_tokenizer_failed", tokenizer = name)
   }
+  out <- int64_numbers(out)
   # A bare NA is logical. A function that returns NA for every entry, as it
   # may for a single empty string, gave missing counts, not TRUE or FALSE.
   if (is.logical(out) && all(is.na(out))) out <- rep(NA_real_, length(out))

@@ -205,6 +205,7 @@ ag_mine_streaks <- function(x) {
 #' m$failure_streaks
 #' m$has_visible_tests
 ag_trace_mine <- function(trace, cut_actions = c("stubbed", "removed", "summarised")) {
+  ag_plain_args()
   if (!inherits(trace, "gr_trace")) {
     ag_abort("`trace` must be a trace from hr_trace() or hr_trace_read().", "gr_bad_setting")
   }

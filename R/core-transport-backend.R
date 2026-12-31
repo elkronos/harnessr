@@ -85,6 +85,7 @@
 hr_backend_client <- function(handler, embed = NULL, model = "backend-model",
                               embedding_model = "backend-embed", id = NULL,
                               max_retries = 0L, timeout = NULL) {
+  plain_args()
   if (!is.null(id) && !is_nonblank(id)) {
     gr_abort("`id` must be NULL or one non-blank string.", class = "gr_bad_setting")
   }

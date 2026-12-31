@@ -160,6 +160,7 @@
 hr_review_sample <- function(x, n, strata = NULL, allocation = c("proportional", "equal"),
                              purpose = c("estimate", "triage"), priority = NULL,
                              overlap = 0, unit = c("item", "run"), seed) {
+  plain_args(amounts = "priority")
   check_review_bench(x)
   allocation <- match.arg(allocation)
   purpose <- match.arg(purpose)
@@ -405,6 +406,7 @@ print.hr_review_sample <- function(x, ...) {
 #' s <- hr_review_sample(bench, 4, unit = "run", seed = 1)
 #' hr_bench_outputs(bench, s)
 hr_bench_outputs <- function(x, rows = NULL) {
+  plain_args()
   check_review_bench(x)
   n <- nrow(x)
   if (is.null(rows)) {

@@ -135,9 +135,11 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
                  properties = list(chunk_id = list(type = "integer")),
                  required = list("chunk_id"))),
     function(args) {
-      id <- as.integer(as_num1(args$chunk_id, NA_real_))
+      # Kept a double: an id past the integer range is one to refuse by name.
+      id <- trunc(as_num1(args$chunk_id, NA_real_))
       row <- match(id, d$chunk_id)
-      if (is.na(row)) stop(sprintf("there is no chunk %s; ids run from %d to %d", id,
+      if (is.na(row)) stop(sprintf("there is no chunk %s; ids run from %d to %d",
+                                   format(id, scientific = FALSE, digits = 15),
                                    min(d$chunk_id), max(d$chunk_id)))
       whole(row)
     })
@@ -153,7 +155,7 @@ agentic_tools <- function(d, spec, seen, max_chars = agentic_result_chars(spec))
       sec <- lower_text(ifelse(is.na(d$section), "", d$section))
       rows <- which(grepl(want, sec, fixed = TRUE))
       if (!length(rows)) {
-        names <- unique(d$section[!is.na(d$section) & nzchar(d$section)])
+        names <- agentic_sections(d)
         stop(if (length(names)) sprintf("no section matches; the sections are: %s",
                                         paste(utils::head(names, 30), collapse = "; "))
              else "the document has no named sections; search it instead")
@@ -171,11 +173,20 @@ opening_chars <- function(x, n = 200L) {
   sum(cumsum(!(space & c(FALSE, space[-length(space)]))) <= n)
 }
 
+#' The section names read_section takes, or none when no chunk has a heading:
+#' the placeholder `structural` writes for text above the first heading is a name
+#' only beside real ones.
+#' @noRd
+agentic_sections <- function(d) {
+  if (all(is.na(chunk_headings(d$section)))) return(character(0))
+  unique(d$section[!is.na(d$section) & nzchar(d$section)])
+}
+
 #' The agentic reader's opening messages: the rules, and the question with an
 #' outline of the document, never the document itself.
 #' @noRd
 agentic_messages <- function(d, question) {
-  secs <- unique(d$section[!is.na(d$section) & nzchar(d$section)])
+  secs <- agentic_sections(d)
   outline <- if (length(secs)) {
     paste0("Its sections: ", paste(utils::head(secs, 50), collapse = "; "),
            if (length(secs) > 50) sprintf("; and %d more.", length(secs) - 50) else ".")
@@ -275,7 +286,36 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   }, numeric(1), USE.NAMES = FALSE)
   brief <- !used %in% read & !used %in% part & reach < nchar(d$text[rows])
   cut_row <- used %in% part | brief
-  if (any(cut_row)) ev_text[cut_row] <- substr(ev_text[cut_row], 1L, reach[cut_row])
+  # The count is of the chunk's text, which may open with a header that is not
+  # the document's: the evidence is what was shown after it. Text that does not
+  # end with the document's was rewritten by a model, so no place in the
+  # document is known to have been shown. That row is the shown text as a
+  # passage to check against the document's, unless it is there as written.
+  source <- ev_text
+  reworded <- rep(FALSE, length(rows))
+  for (i in which(cut_row)) {
+    full <- d$text[rows[i]]
+    if (endsWith(full, source[i])) {
+      ev_text[i] <- substr(source[i], 1L, max(reach[i] - (nchar(full) - nchar(source[i])), 0))
+    } else {
+      ev_text[i] <- substr(full, 1L, reach[i])
+      reworded[i] <- !grepl(ev_text[i], source[i], fixed = TRUE)
+      # A word or number cut in two is not one the document has to hold.
+      if (reworded[i] && grepl("^\\S", substring(full, reach[i] + 1))) {
+        ev_text[i] <- sub("(?<=\\s)\\S+$", "", ev_text[i], perl = TRUE)
+      }
+    }
+  }
+  passages <- function(at, ...) {
+    evidence_table(used[at], ev_text[at], d$page[rows[at]], d$section[rows[at]], ...)
+  }
+  evidence <- passages(!reworded, kind = "verbatim")
+  if (any(reworded)) {
+    evidence <- rbind_evidence(list(evidence, passages(reworded, source_text = source[reworded],
+                                                       kind = "extracted")))
+    evidence <- evidence[order(match(evidence$chunk_id, used)), , drop = FALSE]
+    rownames(evidence) <- NULL
+  }
   why <- if (cut_off) "the answer was cut off at the output limit"
          else if (answered) NULL
          else if (identical(loop$stop, "steps")) "the tool loop reached its step limit"
@@ -300,8 +340,7 @@ read_agentic <- function(chunks, question, client, spec, trace) {
   }
   ans <- new_answer(text, "agentic", question, used, trace,
                     chunks_sent = shown,
-                    evidence = evidence_table(d$chunk_id[rows], ev_text,
-                                              d$page[rows], d$section[rows], kind = "verbatim"),
+                    evidence = evidence,
                     partial = !answered || cut_off || length(part) > 0L || any(brief) || unread,
                     notes = c(list(tool_steps = loop$steps, tool_calls = nrow(loop$calls),
                                    tool_stop = loop$stop,

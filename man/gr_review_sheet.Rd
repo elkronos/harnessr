@@ -87,7 +87,8 @@ look up. The rows are in an order drawn from \code{seed}. The reviewer grades
 before seeing any verdict a model gave.
 
 With \code{blind = FALSE} the sheet also shows \code{arm}, \code{item} and \code{run}, and
-the other columns of \code{outputs} as \verb{model_<name>}. Some columns stay off
+the other columns of \code{outputs} as \verb{model_<name>}; two that would get one
+name are refused, as in \code{\link[=gr_label_sheet]{gr_label_sheet()}}. Some columns stay off
 the sheet even then: the judge's \code{verdict}, \code{judge}, \code{score}, \code{correct}
 and \code{outcome}, the \code{row} and \code{ledger_id}, the draw's columns, and the
 design columns \code{cluster}, \code{split}, \code{strata}, \code{weight}, \code{frame_n},

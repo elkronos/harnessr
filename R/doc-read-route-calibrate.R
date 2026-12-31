@@ -117,7 +117,9 @@
 #'   `"error"` (the default) refuses with class `hr_experiment_changed`,
 #'   `"warning"` goes on with a warning of class
 #'   `hr_experiment_setup_changed`, `"allow"` goes on. New runs then stand
-#'   beside old ones under the same routes.
+#'   beside old ones under the same routes. The options a calibration sets or
+#'   proposes (`auto_routes`, `auto_threshold`, `auto_max_tokens`) may differ:
+#'   its runs do not use them.
 #' @return An object of class `gr_route_calibration`, a list with:
 #'   \describe{
 #'     \item{`table`}{One row per bucket and route: `bucket`, `route`,
@@ -175,6 +177,7 @@ gr_route_calibrate <- function(set, root, client, dir,
                                tasks_changed = c("error", "warning", "ignore"),
                                reserve_run = TRUE, apply = FALSE,
                                changed = c("error", "warning", "allow")) {
+  whole_args()
   if (!isTRUE(apply) && !isFALSE(apply)) {
     gr_abort("`apply` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
@@ -250,6 +253,9 @@ gr_route_calibrate <- function(set, root, client, dir,
   runner <- gr_experiment_runner(client, max_usd = run_usd, max_calls = max_calls)
   # Both caps follow from this call's budget and documents.
   attr(runner, "details_free") <- c("max_usd", "max_calls")
+  # What a calibration sets with `apply`, or prints for the caller to set. Each
+  # arm names its reader, so none of these runs is routed by them.
+  attr(runner, "options_free") <- c("auto_routes", "auto_threshold", "auto_max_tokens")
   res <- hr_experiment(arms, tasks, runner, dir, seeds = seeds, max_usd = max_usd,
                        run_usd = if (reserve) run_usd, tasks_changed = tasks_changed,
                        changed = changed)
@@ -298,7 +304,7 @@ gr_route_calibrate <- function(set, root, client, dir,
       "max_calls = %s and run_usd = %s). They are left out of the accuracy and counted in ",
       "`stopped`, and %s. Raise `max_calls` or `run_usd` and calibrate again with a new `dir`."),
       sum(halted$stopped), halted$route[1], halted$bucket[1], format(max_calls),
-      format(run_usd),
+      format(run_usd, scientific = FALSE),
       if (is.na(proposal$stopped_at)) "the proposal was decided below the buckets they are in"
       else sprintf("the proposal stops before %s, where the routes were not compared in full",
                    proposal$stopped_at)),

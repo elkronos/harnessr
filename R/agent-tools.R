@@ -62,6 +62,15 @@ ag_shown_names <- function(x) {
   x
 }
 
+#' File names on one line for the model: the first 50, and how many more there
+#' are, since a command can change thousands.
+#' @noRd
+ag_names_line <- function(x) {
+  more <- length(x) - 50L
+  paste0(paste(ag_shown_names(utils::head(x, 50L)), collapse = ", "),
+         if (more > 0L) sprintf(" and %d more", more))
+}
+
 #' File names from text as the file functions take them: in a C locale the
 #' bytes without their mark, since R refuses a marked name there. Windows
 #' reads the mark in every locale, so there each name gets one: R refuses a
@@ -817,11 +826,11 @@ ag_tool_run <- function(call, ctx) {
   # Arguments are checked against the definition the model was offered,
   # which a setting can extend (run_tests with tools.test_filter).
   offered <- ctx$tools[[match(call$name, vapply(ctx$tools, function(t) t$name, ""))]]
-  args <- ag_parse_args(call$arguments, offered)
-  if (inherits(args, "ag_observation")) return(args)
   # Decided by the function registered, not by the name: a function someone
   # registered under a built-in's name does not get a built-in's context.
   builtin <- ag_is_builtin_tool(entry)
+  args <- ag_parse_args(call$arguments, offered, digits = !builtin)
+  if (inherits(args, "ag_observation")) return(args)
   # A tool another layer registered sees only the workspace, never the
   # client, the policy or the sandbox, and must leave the workspace as it was.
   tool_ctx <- if (builtin) ctx else ag_extra_tool_ctx(ctx)
@@ -850,7 +859,7 @@ ag_tool_run <- function(call, ctx) {
                                  else if (failed) "error" else "ok")
   }
   if (!inherits(obs, "ag_observation")) {
-    obs <- ag_observation(paste(ag_plain_numbers(format(obs)), collapse = "\n"))
+    obs <- ag_observation(paste(ag_plain_numbers(format(ag_plain_values(obs))), collapse = "\n"))
   }
   ag_cap_observation(obs, ctx)
 }
@@ -923,9 +932,12 @@ ag_spill_rel <- ".harnessr/spill"
 
 #' The arguments of a call, parsed from JSON and checked against the tool's
 #' schema: required fields present, and each field's JSON type right. An
-#' error observation of kind "bad_args" otherwise, saying what to fix.
+#' error observation of kind "bad_args" otherwise, saying what to fix. With
+#' `digits`, an argument that holds a whole number above 2^53, which a double
+#' may round, is given with that number as text: it is an id. The tools of this
+#' package take counts and line numbers, and go without.
 #' @noRd
-ag_parse_args <- function(json, tool) {
+ag_parse_args <- function(json, tool, digits = FALSE) {
   bad <- function(msg) ag_observation(paste0("Bad arguments for ", tool$name, ": ", msg,
                                              " Call it again with valid arguments."),
                                       FALSE, "bad_args")
@@ -967,6 +979,10 @@ ag_parse_args <- function(json, tool) {
     if (length(types) && !any(vapply(types, fits, NA))) {
       return(bad(sprintf("`%s` must be a JSON %s.", nm, paste(types, collapse = " or "))))
     }
+  }
+  if (digits && isTRUE(grepl("[0-9]{16}", json, useBytes = TRUE))) {
+    exact <- jsonlite::parse_json(ag_marked(json), simplifyVector = FALSE, bigint_as_char = TRUE)
+    for (nm in names(args)) if (!identical(exact[[nm]], args[[nm]])) args[[nm]] <- exact[[nm]]
   }
   args
 }
@@ -1023,6 +1039,12 @@ tool_bash <- function(args, ctx) {
                             out$note, out$text, err$note, err$text),
                           FALSE, "timeout",
                           data = c(list(status = res$status), if (cut) list(head_dropped = TRUE))))
+  }
+  if (identical(res$status, "error") && is.na(res$exit)) {
+    return(ag_observation(c("The command did not run.", err$text,
+                            if (nchar(args$command, "bytes") > 30000L) {
+                              "Split it, or write a long file in parts, and run it again."
+                            }), FALSE, "error", data = list(exit = res$exit, status = res$status)))
   }
   ag_observation(c(sprintf("exit code %s", res$exit),
                    if (nzchar(out$text) || out$cut) c("stdout:", out$note, out$text),

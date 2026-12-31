@@ -27,6 +27,49 @@ ag_state$tools <- list()
 ag_state$sandboxes <- list()
 ag_state$loops <- list()
 
+#' Every 64-bit integer vector in `v` as ordinary numbers, or as text when one
+#' is past the 2^53 a double holds exactly: `v` itself, the columns of a data
+#' frame and the entries of a plain list. An object that is neither is left as
+#' it is. The class keeps its numbers in the bits of a double, and with 'bit64'
+#' not loaded they read as tiny fractions; 'jsonlite' writes their digits.
+#' @noRd
+ag_plain_values <- function(v, depth = 0L) {
+  if (inherits(v, "integer64")) {
+    out <- jsonlite::fromJSON(jsonlite::toJSON(structure(as.vector(unclass(v)), class = "integer64"),
+                                               digits = NA, na = "null"), bigint_as_char = TRUE)
+    if (!length(out)) out <- numeric(0)
+    if (is.logical(out) || is.list(out)) out <- rep(NA_real_, length(v))
+    return(stats::setNames(out, names(v)))
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- ag_plain_values(parts[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' The first line of every export of this layer that takes data: the arguments
+#' the caller gave, put through ag_plain_values(), but for those `skip` names,
+#' which the function converts itself.
+#' @noRd
+ag_plain_args <- function(skip = NULL, env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), c("...", skip))) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- ag_plain_values(old)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
+}
+
 #' Raise an error of the agent layer, with classes `class`, then "gr_error".
 #' The agent layer cannot use the core's internal gr_abort(); this gives the
 #' same condition shape.
@@ -73,6 +116,30 @@ ag_plain_numbers <- function(expr) {
   force(expr)
 }
 
+#' An amount of US dollars as text to show: 0.00004, never 4e-05.
+#' @noRd
+ag_usd_text <- function(x, ...) format(x, scientific = FALSE, trim = TRUE, ...)
+
+#' Text to show with each number in it in plain digits: "0.00005" for "5e-05".
+#' The text must have a point for the decimal mark, not the session's `OutDec`.
+#' For text that is saved or hashed in the short form format() gives. A number
+#' of 1e15 or more, or as small, stays as it is, since its digits would be
+#' harder to read, and so does one that is part of a longer word.
+#' @noRd
+ag_plain_digits <- function(x) {
+  number <- "(?<![[:alnum:]_.+-])-?[0-9](?:[.][0-9]+)?e[+-](?:0[0-9]|1[0-4])(?![[:alnum:]_]|[.][[:alnum:]])"
+  has <- !is.na(x) & validUTF8(x)
+  has[has] <- grepl(number, x[has], perl = TRUE)
+  if (!any(has)) return(x)
+  at <- gregexpr(number, x[has], perl = TRUE)
+  regmatches(x[has], at) <- lapply(regmatches(x[has], at), function(found) vapply(found, function(s) {
+    n <- as.numeric(s)
+    out <- ag_plain_numbers(format(n, digits = 15, scientific = FALSE))
+    if (as.numeric(out) == n) out else ag_plain_numbers(format(n, digits = 17, scientific = FALSE))
+  }, "", USE.NAMES = FALSE))
+  x
+}
+
 #' The shared checks of an entry registered with hr_register(): its name,
 #' description and calls. Returns the calls, unique.
 #' @noRd
@@ -111,7 +178,9 @@ register_agent_layer <- function() {
                    get = function() ag_state$tools, set = register_agent_tool,
                    check = check_agent_tool,
                    # Read by exp_arm_hash(), which cannot see what this layer registers.
-                   config_code = ag_config_code)
+                   config_code = ag_config_code,
+                   # Read by worker_state(), for all of this layer's registries.
+                   workers = list(snapshot = ag_worker_snapshot, restore = ag_worker_restore))
   hr_register_kind("sandbox", registry = "sandboxes",
                    get = function() ag_state$sandboxes, set = register_agent_sandbox,
                    check = check_agent_sandbox)
@@ -119,6 +188,19 @@ register_agent_layer <- function() {
                    get = function() ag_state$loops, set = register_agent_loop,
                    check = check_agent_loop)
   register_builtin_agent_modules()
+  invisible(NULL)
+}
+
+#' This layer's registries, as a parallel worker needs them, and what puts them
+#' in place there.
+#' @noRd
+ag_worker_snapshot <- function() {
+  mget(c("tools", "sandboxes", "loops", "prompt_sets"), envir = ag_state, ifnotfound = list(NULL))
+}
+
+#' @noRd
+ag_worker_restore <- function(values) {
+  for (nm in names(values)) if (!is.null(values[[nm]])) assign(nm, values[[nm]], envir = ag_state)
   invisible(NULL)
 }
 

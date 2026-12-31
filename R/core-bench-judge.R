@@ -161,6 +161,7 @@
 #' try(hr_judge_config("mock-model", r, mode = "select"))
 hr_judge_config <- function(model, rubric, mode = c("select", "grade", "pairwise"), orders = 2,
                             schema = NULL, positive = NULL) {
+  plain_args()
   mode <- match.arg(mode)
   if (!is_bench_string(model)) {
     gr_abort("`model` must be one non-blank string.", class = "gr_bad_setting")
@@ -285,7 +286,7 @@ check_judge_config <- function(cfg, arg = "judge_config") {
   if (!inherits(cfg, "hr_judge_config") || !is.character(cfg$hash)) {
     gr_abort(sprintf("`%s` must come from hr_judge_config().", arg), class = "gr_bad_setting")
   }
-  if (!identical(judge_config_hash(cfg), cfg$hash)) {
+  if (!hash_same(judge_config_hash(cfg), cfg$hash)) {
     gr_abort(sprintf(paste0("`%s` was changed after hr_judge_config() built it, so its hash ",
                             "no longer describes it. Build a new one."), arg),
              class = "gr_bad_setting")
@@ -431,6 +432,7 @@ hr_judge <- function(candidates, client, mode = c("select", "grade", "pairwise")
                      reference = NULL, model = NULL, orders = 2, rubric, schema = NULL,
                      trace = NULL, governor = NULL, draw_index = 0L, effort = NULL,
                      positive = NULL) {
+  plain_args()
   mode <- match.arg(mode)
   if (!inherits(client, "gr_client")) {
     gr_abort("`client` must come from hr_client() or hr_mock_client().", class = "gr_bad_setting")
@@ -928,6 +930,7 @@ hr_judge_validate <- function(judge_config, labels, n_pos_min = 50, n_neg_min = 
                               positive = NULL, B = 2000, conf = 0.95, seed = 1, task = NULL,
                               inclusion_prob = NULL, ceiling = NULL, registration = NULL,
                               cluster = NULL) {
+  plain_args()
   check_judge_config(judge_config)
   cluster <- plain_int64(cluster)
   if (!is.null(cluster) && (!is.data.frame(labels) || length(cluster) != nrow(labels) ||
@@ -1116,7 +1119,7 @@ validation_stats <- function(parts, labels, n_pos_min = 50, n_neg_min = 50, posi
   }
   if (!is.null(column("config_hash"))) {
     h <- as.character(column("config_hash"))
-    if (anyNA(h) || any(h != parts$hash)) {
+    if (anyNA(h) || !all(vapply(unique(h), hash_same, NA, parts$hash))) {
       gr_abort(paste0("Some rows of `labels` were judged under another configuration (their ",
                       "`config_hash` differs). A validation holds for one configuration only."),
                class = "hr_judge_config_mismatch")
@@ -1382,7 +1385,8 @@ validation_hash <- function(rec) {
                       "n_dropped", "kappa", "sensitivity", "specificity", "sens_halfwidth",
                       "swap_inconsistency", "conf", "validated_at")]
   x <- lapply(x, function(v) if (is.data.frame(v)) as.list(v) else v)
-  # Persisted validation records use the original numeric encoding.
+  # Persisted validation records use the original numeric encoding. An integer64
+  # was its raw bits in it when 'bit64' was not loaded: compare with hash_same().
   hr_hash(x, exact = FALSE)
 }
 
@@ -1395,10 +1399,10 @@ hr_judge_valid <- function(validation, judge_config) {
   intact <- validation_intact(validation)
   if (!isTRUE(intact)) return(no(intact))
   if (!inherits(judge_config, "hr_judge_config") ||
-      !identical(judge_config_hash(judge_config), judge_config$hash)) {
+      !hash_same(judge_config_hash(judge_config), judge_config$hash)) {
     return(no("`judge_config` is not an unchanged hr_judge_config()"))
   }
-  if (!identical(validation$config_hash, judge_config$hash)) {
+  if (!hash_same(judge_config$hash, validation$config_hash)) {
     now <- unclass(judge_config)[judge_key_parts(judge_config)]
     then <- validation$config
     parts <- union(names(now), names(then))
@@ -1665,6 +1669,7 @@ validation_ceiling_text <- function(x) {
 hr_scorer_judge <- function(judge_config, validation, client, governor = NULL,
                             draw_index = 0L, judge_model = judge_config$model,
                             trust = FALSE, admission = NULL) {
+  plain_args()
   check_judge_config(judge_config)
   if (length(judge_model) != 1L || !(is.character(judge_model) || is.na(judge_model)) ||
       (!is.na(judge_model) && !nzchar(trimws(judge_model)))) {
@@ -1821,7 +1826,7 @@ scorer_admission <- function(admission, judge_config, validation_sha256) {
   if (is.null(admission)) return(NA)
   admission_check_intact(admission)
   why <- c(
-    if (!identical(admission$config_hash, judge_config$hash)) {
+    if (!hash_same(judge_config$hash, admission$config_hash)) {
       sprintf("it was made for judge configuration %s, and this scorer uses %s",
               substr(as_chr1(admission$config_hash, "none"), 1, 12),
               substr(judge_config$hash, 1, 12))
@@ -1911,6 +1916,7 @@ judge_not_admitted_first <- function() {
 #' hr_judge_ppi(judge, human)
 hr_judge_ppi <- function(judge_scores, human_labels, inclusion_prob = NULL, conf = 0.95,
                          tune = TRUE, cluster = NULL) {
+  plain_args(amounts = c("judge_scores", "human_labels"))
   judge_scores <- int64_numbers(judge_scores)
   human_labels <- int64_numbers(human_labels)
   cluster <- plain_int64(cluster)

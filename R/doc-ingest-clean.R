@@ -198,6 +198,7 @@ gr_cleaners <- function() {
 #' # Every step reports what it took out.
 #' vapply(attr(out, "gr_clean_log"), function(s) s$chars_removed, integer(1))
 gr_clean <- function(text, steps = NULL, opts = list()) {
+  whole_args()
   text <- vapply(text %||% character(0), as_chr1, character(1), USE.NAMES = FALSE)
   if (!length(text)) return(text)
   opts_once(opts, "opts")
@@ -270,9 +271,11 @@ gr_clean <- function(text, steps = NULL, opts = list()) {
         as_chr1(reg[[s]]$fn(text[b], step_opts))
       }, character(1), USE.NAMES = FALSE)
     }
-    log[[s]] <- list(step = s, stage = reg[[s]]$stage, scope = reg[[s]]$scope %||% "block",
+    # One record for each run: a step may be listed twice.
+    log[[length(log) + 1L]] <- list(step = s, stage = reg[[s]]$stage, scope = reg[[s]]$scope %||% "block",
                      chars_removed = before - sum(nchar(text)))
   }
+  if (length(log)) names(log) <- steps
   attr(text, "gr_clean_log") <- log
   text
 }

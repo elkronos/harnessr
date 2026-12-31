@@ -33,7 +33,9 @@
 #' [hr_reference_add()] refuses to add items to it or to any reference built
 #' from it, with an error of class `hr_reference_locked`, so gold items
 #' cannot be chosen after the results are seen. The lock is shared by every
-#' copy of the reference. The `hash` is a SHA-256 hash of the ids, payloads,
+#' copy of the reference. What an environment or an S4 object in a payload
+#' holds is not in the hash (see [hr_hash()]): put what matters of it in a
+#' list. The `hash` is a SHA-256 hash of the ids, payloads,
 #' labels, clusters, splits, inclusion probabilities, strata and coders;
 #' [hr_benchmark()] refuses a reference whose content no longer matches it.
 #'
@@ -86,10 +88,15 @@
 hr_reference <- function(items, labels, cluster,
                          split = c("dev", "exploratory", "calibration", "test", "final"),
                          inclusion_prob = 1, strata = NULL, coders = NULL) {
+  plain_args(skip = "items")
+  given <- items
+  items <- plain_values(items)
   ref <- new_reference(items, labels, cluster, split, inclusion_prob, strata, coders,
                        missing(split))
   ref$.lock <- new.env(parent = emptyenv())
   ref$.lock$locked <- FALSE
+  # Kept for reference_int64_hash(), only when there was something to convert.
+  if (!identical(given, items)) attr(ref, "int64_items") <- as.list(given)
   structure(ref, class = "hr_reference")
 }
 
@@ -98,6 +105,7 @@ hr_reference <- function(items, labels, cluster,
 hr_reference_add <- function(reference, items, labels, cluster,
                              split = c("dev", "exploratory", "calibration", "test", "final"),
                              inclusion_prob = 1, strata = NULL, coders = NULL) {
+  plain_args(skip = "items")
   check_reference(reference)
   if (isTRUE(reference$.lock$locked)) {
     gr_abort(sprintf(paste0(
@@ -106,6 +114,8 @@ hr_reference_add <- function(reference, items, labels, cluster,
       "Build a new reference with hr_reference() and score it from the start."),
       reference$.lock$locked_at), class = "hr_reference_locked")
   }
+  given <- items
+  items <- plain_values(items)
   add <- new_reference(items, labels, cluster, split, inclusion_prob, strata, coders,
                        missing(split))
   clash <- intersect(add$ids, reference$ids)
@@ -133,6 +143,11 @@ hr_reference_add <- function(reference, items, labels, cluster,
   out$hash <- reference_hash(out)
   # The same lock: a benchmark that scores either one locks both.
   out$.lock <- reference$.lock
+  before <- attr(reference, "int64_items", exact = TRUE)
+  if (!is.null(before) || !identical(given, items)) {
+    attr(out, "int64_items") <- c(before %||% reference$items,
+                                  if (identical(given, items)) add$items else as.list(given))
+  }
   structure(out, class = "hr_reference")
 }
 
@@ -257,13 +272,27 @@ reference_hash <- function(ref) {
                          "strata", "coders")])
 }
 
+#' The hashes an earlier version gave a reference whose items held 64-bit
+#' integers, which it kept as they came. NULL for any other. A benchmark or a
+#' registration recorded under one of them is still of this reference.
+#' @noRd
+reference_int64_hash <- function(ref) {
+  items <- attr(ref, "int64_items", exact = TRUE)
+  if (is.null(items)) return(NULL)
+  ref <- unclass(ref)
+  names(items) <- ref$ids
+  ref$items <- items
+  was <- reference_hash(ref)
+  c(was, hash_earlier(was))
+}
+
 #' A reference, checked: built by hr_reference() and not changed since.
 #' @noRd
 check_reference <- function(reference) {
   if (!inherits(reference, "hr_reference") || !is.environment(reference$.lock)) {
     gr_abort("`reference` must come from hr_reference().", class = "hr_bad_reference")
   }
-  if (!identical(reference_hash(reference), reference$hash)) {
+  if (!hash_same(reference_hash(reference), reference$hash)) {
     gr_abort(paste0("The reference was changed after hr_reference() built it, so its hash ",
                     "no longer matches its content. Build it again with hr_reference()."),
              class = "hr_bad_reference")
@@ -274,8 +303,18 @@ check_reference <- function(reference) {
 # The hashes of every reference a benchmark has begun to score in this
 # session, with the time it began. A reference rebuilt from the same
 # arguments has the same hash but a fresh lock, so the lock alone cannot
-# tell hr_register_contrasts() that its content was already scored.
+# tell hr_register_contrasts() that its content was already scored. Each is
+# the hash its content has now, not the one it carries: an earlier version may
+# have made that, and the same reference built again carries another.
 .hr_locked_refs <- new.env(parent = emptyenv())
+
+#' When a benchmark began to score this reference, or one with the same content
+#' in this session; NULL when none did.
+#' @noRd
+reference_scored_at <- function(reference) {
+  if (isTRUE(reference$.lock$locked)) return(reference$.lock$locked_at)
+  .hr_locked_refs[[reference_hash(reference)]]
+}
 
 #' Lock a reference: from now on no item can be added to it.
 #' @noRd
@@ -287,10 +326,8 @@ reference_lock <- function(reference, by) {
     lock$locked_by <- by
     lock$hash <- reference$hash
   }
-  if (is.character(reference$hash) && length(reference$hash) == 1L &&
-      is.null(.hr_locked_refs[[reference$hash]])) {
-    assign(reference$hash, lock$locked_at, envir = .hr_locked_refs)
-  }
+  h <- reference_hash(reference)
+  if (is.null(.hr_locked_refs[[h]])) assign(h, lock$locked_at, envir = .hr_locked_refs)
   invisible(reference)
 }
 

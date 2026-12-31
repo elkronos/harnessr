@@ -63,6 +63,9 @@ harnessr. It reads JSON only: an R
 serialisation in a store file is refused with \code{hr_store_corrupt} and
 \code{hr_file_rds}. A uid the store does not hold is an error of class
 \code{hr_store_missing}.
+
+A whole number no double holds, such as a long 64-bit id in a run's \code{meta},
+is stored and read back as text with every digit.
 }
 \examples{
 s <- hr_store(file.path(tempdir(), "store-get"))

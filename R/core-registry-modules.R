@@ -110,6 +110,7 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #' try(hr_register("ranker", "mine", fn = identity))
 hr_register <- function(kind, name, fn, ..., description = "", calls = NULL, version = NULL,
                         card = NULL) {
+  plain_args()
   set <- kind_access(kind, "set")
   if (!is.null(version) && !is_nonblank(version)) {
     gr_abort("`version` must be one non-empty string, or NULL.", class = "gr_bad_setting")

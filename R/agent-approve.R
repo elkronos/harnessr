@@ -111,6 +111,7 @@ ag_approve_refusal <- function(cmd) {
 #' # Not something to approve in advance:
 #' try(ag_approve_rules("curl https://example.org"))
 ag_approve_rules <- function(commands, reviewer = NULL, reviewer_model = NULL) {
+  ag_plain_args()
   if (!is.character(commands) || !length(commands) || anyNA(commands) ||
       any(!nzchar(trimws(commands)))) {
     ag_abort("`commands` must be one or more command lines.", "gr_bad_setting")

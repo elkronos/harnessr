@@ -381,5 +381,22 @@ local({
     refused(gate(), mac_job(5, lost, "failure", name = "another check parts / package"))
     refused(gate(), mac_job(5, lost, "failure", name = paste(whole, "extra")))
   }
+
+  # The parts of tests.yaml are its job "source", one for each group, and "tests"
+  # requires them all. Read from the workflow, so that a new name shows here.
+  suite <- read_ci("workflows/tests.yaml")$jobs
+  part_name <- sub("${{ matrix.part }}", "2", suite$source$name, fixed = TRUE)
+  stopifnot(identical(suite$tests$needs, "source"), is.null(suite$tests$name))
+  for (prefix in c("", "tests / ")) {
+    linux_job <- function(id, steps, result, name) mac_job(id, steps, result, "ubuntu-latest", paste0(prefix, name))
+    gate <- linux_job(7, ended, "failure", "tests")
+    on_main <- function(...) replay(..., workflow = main$name)
+    replay(linux_job(5, lost, "failure", part_name), gate, workflow = main$name, expected = TRUE)
+    replay(gate, linux_job(5, lost, "failure", part_name), workflow = main$name, expected = TRUE)
+    on_main(gate)
+    on_main(linux_job(4, ended, "failure", part_name), gate)
+    on_main(linux_job(5, lost, "failure", "container"), gate)
+    on_main(linux_job(5, lost, "failure", part_name), linux_job(7, ended, "failure", "more tests"))
+  }
 })
 cat("Monday CRAN checks and Mac retry decisions verified.\n")

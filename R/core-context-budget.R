@@ -45,6 +45,7 @@
 #'          gr_budget_error = function(e) conditionMessage(e))
 hr_budget <- function(model = NULL, reserve_output = NULL, overhead = 0,
                       safety_margin = NULL) {
+  plain_args()
   info <- hr_model_info(model)
   ctx <- info$context_window
   # na_default(), not bare clamp(): clamp() maps NA to `lo`, and `lo` here is

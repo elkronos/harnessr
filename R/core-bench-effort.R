@@ -103,6 +103,7 @@ hr_effort_check <- function(bench, candidate, comparators = NULL, margin = 0.05,
                             registration = NULL, cost_test = TRUE, B = 2000, seed = 1,
                             budget_stops = c("withhold", "drop_items", "count_wrong"),
                             min_runs = 5L) {
+  plain_args()
   budget_stops <- match.arg(budget_stops)
   if (!is.data.frame(bench) || !all(c("arm", "item", "correct") %in% names(bench))) {
     gr_abort("`bench` must be an hr_benchmark() result.", class = "gr_bad_setting")

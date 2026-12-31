@@ -353,3 +353,11 @@ test_that("a schema's tables show the default an enum was given", {
   expect_match(md[1], '(default `"b"`', fixed = TRUE)
   expect_match(md[2], '(default `"a"`', fixed = TRUE)
 })
+
+test_that("an enum given as NULL takes its default, not its first choice", {
+  s <- hr_schema(hr_param("o", "enum", choices = c("a", "b"), default = "b"),
+                 hr_param("p", "enum", choices = c("a", "b")))
+  expect_identical(hr_validate(s, list(o = NULL)), list(o = "b", p = "a"))
+  expect_identical(hr_validate(s, list(o = NULL, p = NULL)), hr_validate(s, list()))
+  expect_identical(hr_validate(s, list(o = c("a", "b")))$o, "a")
+})

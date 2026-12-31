@@ -694,3 +694,73 @@ test_that("a question's field given twice is refused", {
                                                   question = "two?", answers = "a", quote = "a")),
                "'question'", class = "gr_bad_setting")
 })
+
+test_that("a reading set keeps a cluster, kind and place given as a number", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  sp <- reading_specs()
+  sp[[1]]$cluster <- 1
+  sp[[1]]$where <- 3L
+  sp[[2]]$cluster <- factor("b")
+  set <- gr_reading_set(sp, "s", root)
+  expect_identical(vapply(set$specs, function(s) s$cluster, ""), c("1", "b"))
+  expect_identical(set$specs[[1]]$where, "3")
+  expect_identical(gr_reading_tasks(set, root)$units$cluster, "1")
+  text <- sp
+  text[[1]]$cluster <- "1"
+  text[[1]]$where <- "3"
+  text[[2]]$cluster <- "b"
+  expect_identical(gr_reading_set(text, "s", root)$version, set$version)
+  sp[[1]]$cluster <- 1:2
+  expect_error(gr_reading_set(sp, "s", root), "one value", class = "gr_bad_setting")
+})
+
+test_that("an experiment on a set whose numeric cluster was left out goes on", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  d <- withr::local_tempdir()
+  sp <- reading_specs()
+  run <- function(sp, seeds) {
+    tasks <- gr_reading_tasks(gr_reading_set(sp, "s", root), root)
+    hr_experiment(list(a = list()), tasks, function(arm, task, seed, run_dir) list(correct = TRUE),
+                  d, seeds = seeds)
+  }
+  # Without a cluster is what an earlier version made of a number.
+  run(sp, 1L)
+  sp[[1]]$cluster <- 1
+  expect_equal(nrow(run(sp, 1:2)), 4L)
+  # The same cluster as text was never left out, so there it is another task.
+  sp[[1]]$cluster <- "1"
+  expect_error(run(sp, 1:2), class = "hr_experiment_changed")
+})
+
+test_that("a study whose set left out a numeric cluster keeps one cluster per task when it goes on", {
+  root <- reading_root()
+  on.exit(unlink(root, recursive = TRUE, expand = FALSE))
+  d <- withr::local_tempdir()
+  left_out <- reading_specs()
+  document <- left_out[[1]]$document
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = identical(arm$arm, "b") || seed == 1L, spent_usd = 0)
+  }
+  run <- function(sp, seeds) {
+    tasks <- gr_reading_tasks(gr_reading_set(sp, "s", root), root)
+    hr_experiment(list(a = list(arm = "a"), b = list(arm = "b")), tasks, runner, d, seeds = seeds)
+  }
+  report <- function(out) suppressWarnings(hr_experiment_report(out, "a", min_runs = 2L, B = 200))
+  of_units <- function(out) unique(out$cluster[out$task == left_out[[1]]$id])
+  # Without a cluster is what an earlier version made of a number: the document's name.
+  expect_identical(of_units(run(left_out, 1:2)), document)
+  numbered <- left_out
+  numbered[[1]]$cluster <- 1
+  out <- run(numbered, 1:3)
+  expect_equal(nrow(out), 12L)
+  expect_identical(of_units(out), "1")
+  expect_identical(of_units(hr_experiment_read(d)), "1")
+  expect_identical(unique(out$cluster[out$task == left_out[[2]]$id]), left_out[[2]]$document)
+  expect_s3_class(report(out), "hr_experiment_report")
+  # Left out again, the runs recorded under the number go back with the others.
+  out <- run(left_out, 1:4)
+  expect_identical(of_units(out), document)
+  expect_s3_class(report(out), "hr_experiment_report")
+})

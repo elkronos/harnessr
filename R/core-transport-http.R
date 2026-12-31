@@ -250,12 +250,15 @@ message_content_text <- function(content) {
 #' the field and any other value replaces the one there. But modifyList()
 #' finds no names to walk in an array and kept the old one, so a caller's
 #' `tools` vanished with no word when the request had tools of its own. The
-#' entries of an array are added after those there.
+#' entries of an array are added after those there, whether the array is
+#' written as list() or as c().
 #' @noRd
 merge_body <- function(body, extra) {
   for (nm in names(extra)[nzchar(names(extra))]) {
     old <- body[[nm, exact = TRUE]]
     new <- extra[[nm, exact = TRUE]]
+    if (json_array(old) && (json_array(new) || is.list(new))) old <- json_entries(old)
+    if (json_array(new) && is.list(old)) new <- json_entries(new)
     if (is.list(old) && is.list(new) && length(old)) {
       # An empty list adds nothing to either.
       if (!length(new)) next
@@ -265,6 +268,96 @@ merge_body <- function(body, extra) {
     body[[nm]] <- new
   }
   body
+}
+
+#' Whether `v` is sent as a JSON array without being a plain list: a vector of
+#' any length but one, which goes as a bare value unless it is in I(), and a
+#' matrix or a data frame, each an array of its rows.
+#' @noRd
+json_array <- function(v) {
+  if (json_table(v)) return(TRUE)
+  is.atomic(v) && !is.null(v) && (length(v) != 1L || inherits(v, "AsIs"))
+}
+
+#' Whether `v` is sent as an array of its rows. A factor or a vector of dates
+#' with dimensions is not: jsonlite writes it by its class, as one flat array.
+#' @noRd
+json_table <- function(v) {
+  is.data.frame(v) || (length(dim(v)) > 1L && !inherits(v, c("factor", "Date", "POSIXt")))
+}
+
+#' The values of a vector as a list without names. as.list() drops the class of
+#' digits sent as a number, so each value gets it back.
+#' @noRd
+json_values <- function(v) {
+  out <- as.list(unname(v))
+  if (inherits(v, "hr_json_integer")) lapply(out, structure, class = "hr_json_integer") else out
+}
+
+#' The entries of such an array as a list: the values of a vector, or the rows
+#' of a matrix or a data frame. A row is not taken apart: it stays a table of
+#' one row, marked as jsonlite::unbox() marks one, so that jsonlite writes it as
+#' it writes that row of the whole, whatever the columns hold.
+#' @noRd
+json_entries <- function(v) {
+  if (!json_table(v)) {
+    dim(v) <- NULL
+    return(json_values(v))
+  }
+  # Without the class of a contingency table, or I().
+  if (!is.data.frame(v)) oldClass(v) <- if (inherits(v, "hr_json_integer")) "hr_json_integer"
+  lapply(seq_len(nrow(v)), function(i) {
+    row <- json_row(v, i)
+    oldClass(row) <- c("scalar", oldClass(row))
+    row
+  })
+}
+
+#' Row `i` of a data frame, a matrix or an array, or of a column, in the shape
+#' it had. Not `[` on the data frame, which takes one cell of a column that is
+#' an array of more than two dimensions. `[` drops the class of digits sent as a
+#' number, so it is put back.
+#' @noRd
+json_row <- function(v, i) {
+  if (!is.data.frame(v)) {
+    row <- if (length(dim(v)) < 2L) v[i] else {
+      do.call(`[`, c(list(v, i), rep(list(quote(expr = )), length(dim(v)) - 1L), list(drop = FALSE)))
+    }
+    if (inherits(v, "hr_json_integer")) oldClass(row) <- oldClass(v)
+    return(row)
+  }
+  # jsonlite sends row names that are not just numbers, as a field of each row.
+  rows <- attr(v, "row.names")
+  v <- as.list(v)
+  if (is.character(rows) && !all(grepl("^[0-9]+$", rows))) v[["_row"]] <- rows
+  structure(lapply(v, json_row, i), class = "data.frame", row.names = 1L)
+}
+
+#' Extra body fields, or a JSON schema, with every 64-bit integer as a number
+#' that is sent digit for digit: ordinary numbers, or, where one has more than
+#' 15 digits, which a double may round and jsonlite may write with an exponent,
+#' digits of parse_json_exact()'s own class. The vector keeps its shape, so
+#' jsonlite still sees a column, a missing cell or a matrix. Not the text
+#' plain_values() gives, which the provider would get as a string. Done before
+#' any field is taken apart: with 'bit64' not loaded, as.list() and `[` leave
+#' the raw bits.
+#'
+#' `digits = FALSE` leaves a vector with a long one in its own class. It is for
+#' a schema that code outside the package gets, a client's handler say: jsonlite
+#' writes that class as numbers and stops at the package's own.
+#' @noRd
+body_values <- function(v, digits = TRUE, depth = 0L) {
+  if (inherits(v, "integer64")) {
+    out <- plain_int64(v)
+    if (is.character(out) && !digits) return(v)
+    oldClass(out) <- c(if (inherits(v, "AsIs")) "AsIs", if (is.character(out)) "hr_json_integer")
+    return(out)
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  for (i in which(vapply(unclass(v), function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    v[[i]] <- body_values(v[[i]], digits, depth + 1L)
+  }
+  v
 }
 
 #' @noRd
@@ -401,7 +494,7 @@ schema_arrays <- function(schema) {
     v <- schema[[i]]
     if (is.null(v)) next
     if (key %in% c("required", "enum")) {
-      if (is.atomic(v)) schema[[i]] <- as.list(unname(v))
+      if (is.atomic(v)) schema[[i]] <- json_values(v)
     } else if (identical(key, "type")) {
       if (is.atomic(v) && length(v) > 1L) schema[[i]] <- as.list(unname(v))
     } else if (identical(key, "dependentRequired")) {
@@ -575,7 +668,7 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
                     httr::content_type_json(),
                     hdr,
                     httr::timeout(wait_for),
-                    body = body, encode = "json")
+                    body = json_body(body), encode = "json")
       },
       error = function(e) e
     )
@@ -639,6 +732,17 @@ http_call <- function(client, url, body, admit = client[[".admit_retry", exact =
     return(done(gr_result(FALSE, error = sprintf("HTTP %d: %s", status, detail),
                           status = status, retryable = again)))
   }
+}
+
+#' A Chat Completions or Responses body as httr is to send it: the list, which
+#' httr writes as JSON itself, unless it holds a number of parse_json_exact()'s
+#' own class. httr's encoder stops at that class, so such a body is given as
+#' JSON text, which httr sends as it stands. It is written with httr's own
+#' settings and, as httr does, without the empty fields at the top.
+#' @noRd
+json_body <- function(body) {
+  if (!has_json_integer(body)) return(body)
+  as.character(with_json_integers(body[lengths(body) > 0L], jsonlite::toJSON, auto_unbox = TRUE, digits = 22))
 }
 
 #' POST a request that carries the client's key.
@@ -862,9 +966,10 @@ usage_from_reply <- function(ug) {
 parse_response <- function(resp, api) {
   # Parsed here, not by httr::content(as = "parsed"), so that an escaped NUL
   # does not cut a string short without a word (json_nul_marked()).
-  parsed <- tryCatch(jsonlite::parse_json(json_nul_marked(
-    httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))),
-    error = function(e) NULL)
+  parsed <- tryCatch({
+    json <- json_nul_marked(httr::content(resp, as = "text", type = "application/json", encoding = "UTF-8"))
+    jsonlite::parse_json(json)
+  }, error = function(e) NULL)
   if (is.null(parsed)) {
     # A 200 was sent and may have been billed, and its body says nothing of
     # tokens: usage unknown, not zero, so hr_call() settles it against the
@@ -930,7 +1035,10 @@ parse_response <- function(resp, api) {
   # Tool calls the model asks for. A reply that asks for some is a usable
   # reply even with no text: the calls are its answer. One whose calls cannot
   # be read (no id or name) is a failure, not calls dropped without a word.
-  calls <- tryCatch(if (identical(api, "messages")) messages_reply_calls(parsed)
+  # A Messages reply holds a call's arguments as JSON, not as text, so they
+  # are read again with every digit of a long id kept.
+  if (identical(api, "messages")) exact <- parse_json_exact(json)
+  calls <- tryCatch(if (identical(api, "messages")) messages_reply_calls(exact)
                     else reply_tool_calls(parsed), error = function(e) e)
   if (inherits(calls, "error")) {
     return(gr_result(FALSE, text = "", status = httr::status_code(resp), usage = usage,
@@ -941,7 +1049,7 @@ parse_response <- function(resp, api) {
                                     conditionMessage(calls))))
   }
   thinking <- if (identical(api, "messages")) {
-    messages_reply_thinking(parsed, usage$output, text, calls)
+    messages_reply_thinking(exact, usage$output, text, calls)
   }
   if (!is.null(calls)) {
     # The Responses API says "completed"; the call is what the reply is.

@@ -117,3 +117,20 @@ test_that("the pairing check runs every task when asked for more than there are"
   expect_identical(checked(3e9), c("t1", "t2", "t3"))
   expect_identical(checked(2), c("t1", "t2"))
 })
+
+test_that("a grid row of many settings gets a name a folder may have", {
+  name <- harnessr:::ag_calibrate_arm_name
+  vals <- stats::setNames(as.list(1:20), sprintf("budget.some_long_setting_%02d", 1:20))
+  long <- name(vals)
+  expect_lte(nchar(long), 120L)
+  expect_match(long, "^budget[.]some_long_setting_01-1__.*--[0-9a-f]{16}$")
+  expect_identical(name(vals), long)
+  # A difference in the part that was cut still tells two arms apart.
+  other <- vals
+  other[[20]] <- 21L
+  expect_false(identical(name(other), long))
+  # A name that fits is the one it always had.
+  fits <- name(list(x = strrep("a", 253)))
+  expect_identical(fits, paste0("x-", strrep("a", 253)))
+  expect_lte(nchar(name(list(x = strrep("a", 254)))), 120L)
+})

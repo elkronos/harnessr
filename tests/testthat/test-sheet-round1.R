@@ -312,3 +312,19 @@ test_that("a reviewer cannot have the name of the assignment file", {
     expect_length(list.files(dirname(path)), 0L)
   }
 })
+
+test_that("two output columns that would share a name on an open review sheet are refused", {
+  b <- rsheet_bench()
+  tq <- hr_review_sample(b$bench, 10, purpose = "triage", priority = !b$bench$correct,
+                         unit = "run", seed = 2)
+  out <- rsheet_outputs(b, tq)
+  out$reason <- "short"
+  out$model_reason <- "long"
+  path <- rsheet_path()
+  expect_error(gr_review_sheet(tq, out, path, blind = FALSE), "`reason` and `model_reason`",
+               fixed = TRUE, class = "gr_bad_setting")
+  expect_length(list.files(dirname(path)), 0L)
+  out$model_reason <- NULL
+  s <- suppressMessages(gr_review_sheet(tq, out, path, blind = FALSE))
+  expect_identical(unique(s$model_reason), "short")
+})

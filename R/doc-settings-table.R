@@ -154,6 +154,9 @@
   gr_claims.unverified = ev_untested(paste0(
     "\"exclude\", so a claim rests on what the documents were found to say; not compared ",
     "with \"include\".")),
+  gr_claims.state_direction = ev_untested(paste0(
+    "Off, so the reconcile request is the one sent before the setting existed; how well a ",
+    "model states directions has not been measured.")),
   hr_step_command.parse = ev_untested(paste0(
     "\"exit\" reads what every program reports; a choice, not a tuned value.")),
   hr_step_command.timeout = ev_untested(paste0(

@@ -374,3 +374,40 @@ test_that("a person's first message that opens like a summary or a stub is histo
   new <- harnessr:::ctx_replay_new_messages(list(said("Fix f."), said("Summary of earlier work:\nf fixed.", "Go on.")))
   expect_identical(vapply(new[[2]], `[[`, "", "content"), "Go on.")
 })
+
+test_that("a message whose words were said before a compaction is still history", {
+  # Six steps, compacted once at the fourth, with the summary the strategy writes.
+  run <- function(user, reply, kept = 1L) {
+    tr <- hr_trace()
+    msgs <- list(list(role = "system", content = "You fix bugs."), list(role = "user", content = "Fix f."))
+    for (i in 1:6) {
+      if (i == 4L) {
+        msgs <- c(msgs[1], list(list(role = "user", content = "Summary of earlier work:\nf found.")),
+                  utils::tail(msgs, kept))
+      }
+      hr_call(hr_mock_client(reply(i)), msgs, trace = tr, label = paste0("agent.step.", i))
+      msgs <- c(msgs, list(list(role = "assistant", content = reply(i)), list(role = "user", content = user(i))))
+    }
+    hr_context_replay(tr, "none", budget = 1e6)$messages
+  }
+  numbered <- function(x) function(i) paste(x, i)
+  same <- function(x) function(i) x
+  for (kept in 1:3) {
+    want <- run(numbered("Continue"), numbered("Reply"), kept)
+    # With one kept, the reply before it was in no prompt.
+    expect_identical(want, if (kept == 1L) c(2L, 4L, 6L, 7L, 9L, 11L) else seq(2L, 12L, 2L))
+    expect_identical(run(same("Continue."), numbered("Reply"), kept), want)
+    expect_identical(run(same("Continue."), same("ok"), kept), want)
+  }
+})
+
+test_that("words said again are found by their place where no reply was recorded", {
+  said <- function(...) lapply(list(...), function(x) list(role = "user", content = x))
+  added <- function(...) lapply(harnessr:::ctx_replay_new_messages(list(...)), vapply, `[[`, "", "content")
+  first <- said("Fix f.", "a", "Go on.", "b", "Go on.")
+  expect_identical(added(first, said("Fix f.", "Summary of earlier work:\nx", "b", "Go on.", "c", "Go on."))[[2]],
+                   c("c", "Go on."))
+  # A prompt sent again, a shorter one, and one of another conversation in the trace add nothing twice.
+  expect_identical(added(first, first, first[1:3], said("Other."), c(first, said("d", "a"))),
+                   list(c("Fix f.", "a", "Go on.", "b", "Go on."), character(0), character(0), "Other.", c("d", "a")))
+})

@@ -617,3 +617,14 @@ test_that("a closing heading with outer spaces or # marks meets the section the 
   expect_identical(attr(quiet(harnessr:::finish_outline(secs, cw, NULL, 8L)), "closing"),
                    NA_character_)
 })
+
+test_that("an alternative past the integer range is refused with no warning, and the others are picked", {
+  f <- oa_setup(oa_client(replies = list(oa_first, oa_by_design)))
+  o <- suppressWarnings(quiet(gr_outline(f$claims, client = f$client, alternatives = 2)))
+  for (n in c(3e9, -3e9, 1e300, Inf, NaN, 9)) {
+    expect_no_warning(expect_error(gr_outline_pick(o, n), "must be one of the numbers",
+                                   class = "gr_outline_no_alternative"))
+  }
+  expect_identical(attr(gr_outline_pick(o, 2), "alternative")$alternative, 2L)
+  expect_identical(gr_outline_pick(o, 2L), gr_outline_pick(o, 2))
+})

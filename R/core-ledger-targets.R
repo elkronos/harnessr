@@ -41,6 +41,7 @@
 #'                  trace = tr, label = "read.one")
 #' hr_trace_targets(tr, c(read = 30))
 hr_trace_targets <- function(trace, targets = NULL) {
+  plain_args()
   if (!inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
   }

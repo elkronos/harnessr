@@ -45,7 +45,7 @@
 #' @noRd
 .gr_quote_units <- c(
   "%", "percent", "per cent", "percentage points", "pp", "million", "billion", "thousand",
-  "trillion", "bn", "m", "k", "dollars", "usd", "eur", "euros", "gbp", "pounds",
+  "trillion", "bn", "mn", "tn", "m", "k", "b", "t", "dollars", "usd", "eur", "euros", "gbp", "pounds",
   "mg", "g", "kg", "mcg", "ml", "l", "mm", "cm", "km", "mmhg", "mmol", "iu",
   "s", "sec", "seconds", "min", "minutes", "h", "hours", "days", "weeks", "months", "years",
   "units", "patients", "participants", "people", "times", "fold"

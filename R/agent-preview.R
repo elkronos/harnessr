@@ -177,7 +177,7 @@ print.ag_run_preview <- function(x, ...) {
   if (!x$has_tests) cat("No test command. The task cannot pass or apply a patch automatically.\n")
   else if (x$apply_after_pass) cat("A passing run can apply a nonempty patch to the original repository.\n")
   else cat("Automatic patch application is off.\n")
-  amount <- format(x$limits$max_cost_usd, digits = 15L, trim = TRUE)
+  amount <- ag_usd_text(x$limits$max_cost_usd, digits = 15L)
   cat(sprintf("Configured budget of %s US dollars and %.0f calls. Total cost unknown.\n",
               amount, x$limits$max_calls))
   if (!x$price_known) {

@@ -578,3 +578,17 @@ test_that("a number of contrasts past the integer range is held at the largest i
   expect_no_warning(d <- sim_power_design(60, 12, icc = 0.2, p_disc = 0.3, n_contrasts = 3e9))
   expect_identical(d$n_contrasts, .Machine$integer.max)
 })
+
+test_that("a large design is printed with every digit of its counts", {
+  expect_output(print(hr_mdd(60000, 12345, p_disc = 0.2, icc = 0.1)), "60000 items in 12345 clusters (m = 4.86,",
+                fixed = TRUE)
+  expect_output(print(hr_mdd(100000, 100000, p_disc = 0.2, icc = 0)),
+                "100000 items in 100000 clusters (m = 1, 1 after cv 0), ICC_D 0: DE 1, n_eff 100000", fixed = TRUE)
+  expect_output(print(hr_mdd(200, 30, p_disc = 0.2, icc = 0.1)), "200 items in 30 clusters (m = 6.667,", fixed = TRUE)
+  expect_identical(vapply(c(1e5, 12345.678, 33.33333, 7), harnessr:::design_count, ""),
+                   c("100000", "12346", "33.33", "7"))
+  big <- hr_mdd(200000, 100000, p_disc = 0.2, icc = 0)
+  ref <- hr_reference(stats::setNames(as.list(letters[1:6]), letters[1:6]), rep("x", 6), letters[1:6], split = "test")
+  expect_error(hr_register_contrasts(ref, hr_contrast("n", "r", margin = 0.1), big),
+               "200000 items in 100000 clusters", fixed = TRUE, class = "gr_bad_setting")
+})

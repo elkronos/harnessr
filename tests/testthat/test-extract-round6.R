@@ -531,3 +531,32 @@ test_that("a quote that gives the value with the other sign is noted, and enforc
   expect_length(run(-0.41, fell, fell)$answers[[1]]$notes$sign_mismatch, 0L)
   expect_error(run(0.41, require_sign = NA), class = "gr_bad_setting")
 })
+
+test_that("an answer's record keeps the refusal of an adjudication its read recovered from", {
+  local_registries()
+  fl <- gr_fields(n = gr_field("Participants", type = "integer"))
+  doc <- r6_conflict_doc()
+  first <- quiet(gr_extract(doc, fl, client = r6_conflict_client(2), recipe = "thorough",
+                            max_tokens = 48))
+  record <- function(a) jsonlite::fromJSON(as_json(a), simplifyVector = FALSE)$trace
+  hr_options(max_calls = first$summary$chunks)
+  x <- quiet(gr_extract(doc, fl, client = r6_conflict_client(2), recipe = "thorough",
+                        max_tokens = 48, resolve = "model", keep_answers = TRUE))
+  a <- x$answers[[1]]
+  expect_length(a$trace$refusals, 1L)
+  kept <- record(a)
+  expect_length(kept$refusals, 1L)
+  expect_identical(kept$refusals[[1]]$label, "extract.resolve")
+  expect_false(kept$budget_stop)
+  # Requests refused, and a read made, on the same trace afterwards are not the answer's.
+  cl <- hr_mock_client(function(m, p) "It says so.")
+  hr_call(cl, "Another question?", trace = a$trace)
+  expect_length(a$trace$refusals, 2L)
+  a$trace$governor <- hr_governor(max_calls = 100)
+  ch <- quiet(gr_segment(doc, list(method = "fixed", max_tokens = 48)))
+  other <- quiet(gr_read(ch, "How many were enrolled?", cl, "stuff", trace = a$trace))
+  expect_identical(record(a)$refusals, kept$refusals)
+  expect_false(record(a)$budget_stop)
+  expect_length(record(other)$refusals, 0L)
+  expect_false(record(other)$budget_stop)
+})

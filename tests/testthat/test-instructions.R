@@ -151,3 +151,24 @@ test_that("an instruction file with a NUL byte is refused by name", {
   writeBin(raw(), file)
   expect_identical(nrow(hr_instructions(root)$files), 1L)
 })
+
+test_that("a heading underlined with = or - opens and ends a section", {
+  expect_identical(instruction_rules_of("Safety", "------", "- Never delete data."), "Never delete data.")
+  expect_identical(instruction_rules_of("**Hard rules:**", "===  ", "", "- a"), "a")
+  expect_identical(instruction_rules_of("## Rules", "- Never push.", "", "Layout", "------", "- R/ holds the code."),
+                   "Never push.")
+  expect_identical(instruction_rules_of("Rules", "=====", "- a", "", "Other", "-", "- b", "", "Safety", "---", "- c"),
+                   c("a", "c"))
+  # The whole paragraph is the heading, and code holds none.
+  expect_identical(instruction_rules_of("About", "Safety", "------", "- a"), character())
+  expect_identical(instruction_rules_of("## Rules", "- a", "```", "Layout", "------", "```", "- b"), c("a", "b"))
+})
+
+test_that("a line of dashes under a bullet, a quotation or nothing stays a horizontal rule", {
+  expect_identical(instruction_rules_of("## Rules", "- a", "---", "- b", "  goes on", "---", "- c", "", "---", "- d"),
+                   c("a", "b goes on", "c", "d"))
+  expect_identical(instruction_rules_of("## Rules", "- a", "more", "---", "- b", "", "  its second part", "---", "- c",
+                                        "", "> Said", "---", "- d"), c("a", "b", "c", "d"))
+  # Between the two lines of a front matter.
+  expect_identical(instruction_rules_of("---", "globs: x", "---", "## Rules", "- a"), "a")
+})

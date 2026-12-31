@@ -193,6 +193,7 @@ hr_governor <- function(max_calls = hr_options("max_calls"),
                         reserve_calls = hr_options("reserve_calls"),
                         reserve_usd = hr_options("reserve_usd"),
                         max_steps = NULL, max_wall_clock_s = NULL) {
+  plain_args()
   # The same checks as the options, so a governor cannot hold a limit the
   # options would refuse.
   gov <- structure(list(max_calls = check_option("max_calls", max_calls),

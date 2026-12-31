@@ -57,6 +57,9 @@
 #' without them, from a run with no policy or from an older harnessr, gives an
 #' empty log.
 #'
+#' A whole number no double holds, such as a long 64-bit id in the run's
+#' `meta`, is read as text with every digit.
+#'
 #' @section Fields only a trace read back has:
 #' \describe{
 #'   \item{`source`}{The file's name (its [basename()]), `"<text>"` for JSON
@@ -133,9 +136,7 @@ hr_trace_read <- function(source) {
   # Read from JSON, every field has the type a JSON reader gives it. A list
   # built in R, or a trace in this session, is passed through the same writer
   # and reader, so the checks below see one shape whatever the input.
-  if (!from_text) {
-    obj <- jsonlite::parse_json(as_json.default(obj, pretty = FALSE), simplifyVector = FALSE)
-  }
+  if (!from_text) obj <- trace_as_read(obj)
   trace_from_json(obj, label)
 }
 

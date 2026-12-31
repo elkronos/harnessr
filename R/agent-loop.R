@@ -521,13 +521,13 @@ ag_loop_react_min <- function(state, ctx) {
           state$denials <- state$denials + 1L
           obs <- ag_observation(paste0(obs$text, "\n\nThe call changed protected paths, which ",
                                        "were put back as they were: ",
-                                       paste(ag_shown_names(undone$path), collapse = ", "), ". A run may not ",
+                                       ag_names_line(undone$path), ". A run may not ",
                                        "change its tests or how it is graded."), FALSE, "denied")
         } else if (NROW(undone)) {
           # What a test run leaves behind (snapshots, plots) is put back
           # without counting against the run.
           obs$text <- paste0(obs$text, "\n\nFiles the test run wrote under protected paths ",
-                             "were put back as they were: ", paste(ag_shown_names(undone$path), collapse = ", "),
+                             "were put back as they were: ", ag_names_line(undone$path),
                              ".")
         }
       } else {

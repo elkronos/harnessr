@@ -949,3 +949,26 @@ test_that("a k past the integer range is left out with a note, as any k above th
   expect_true(any(grepl("pass^k for k = 2147483647 left out", r$notes, fixed = TRUE)))
   expect_identical(unique(r$pass_k$k), 1L)
 })
+
+test_that("arms that tie in a resample tie on the frontier and in rank", {
+  # As many correct runs of 5 in each arm, spread differently over 12 clusters of 2 items.
+  right <- list(a = c(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 4), b = c(4, 4, 5, 3, 3, 5, 6, 4, 7, 6, 3, 2))
+  expect_identical(sum(right$a), sum(right$b))
+  g <- expand.grid(run = 1:5, half = 1:2, cl = 1:12, arm = c("a", "b"), stringsAsFactors = FALSE)
+  g$correct <- (g$half - 1) * 5 + g$run <= mapply(function(arm, cl) right[[arm]][cl], g$arm, g$cl)
+  g$item <- paste0("q", g$cl, "-", g$half)
+  g$cluster <- sprintf("c%02d", g$cl)
+  g$usd <- ifelse(g$arm == "a", 0.01, 0.02)
+  r <- hr_report(g, B = 1000)
+  counts <- harnessr:::with_private_rng(r$seed, harnessr:::cluster_counts(12L, 1000))
+  won <- drop(counts %*% (right$b - right$a))
+  expect_gt(sum(won == 0), 10)
+  expect_identical(r$frontier$frontier_share, c(1, mean(won > 0)))
+
+  # The same amounts in another order over the runs cost the same.
+  g$correct <- g$run <= 3
+  g$usd <- c(0.1, 0.2, 0.3, 0.4, 0.7)[ifelse(g$arm == "a", g$run, 6 - g$run)] / 3
+  r <- hr_report(g, B = 200)
+  expect_identical(r$frontier$on_frontier, c(TRUE, TRUE))
+  expect_identical(r$frontier$frontier_share, c(1, 1))
+})

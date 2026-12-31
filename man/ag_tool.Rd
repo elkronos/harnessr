@@ -13,7 +13,8 @@ tool (\code{bash}, \code{search}, \code{view}, \code{edit}, \code{create}, \code
 an error of class \code{gr_bad_setting}: a tool of yours is offered beside
 the built-in ones, never in place of one.}
 
-\item{fn}{The function.}
+\item{fn}{The function. A whole number above 2^53, which R's numbers may
+round, reaches it as text with every digit the model wrote.}
 
 \item{description}{What the tool does, for the model.}
 

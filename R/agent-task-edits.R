@@ -135,8 +135,8 @@ print.ag_edits_arm <- function(x, ...) {
   cat(sprintf("<ag_edits_arm> %s profile, edited for each task by %s\n", x$config$profile,
               x$model %ag||% "the model that runs it"))
   cat(sprintf("  the whole arm is held to %s US dollars and %s calls a task\n",
-              format(x$config$values[["budget.max_usd"]]),
-              format(x$config$values[["budget.max_calls"]])))
+              ag_usd_text(x$config$values[["budget.max_usd"]]),
+              format(x$config$values[["budget.max_calls"]], scientific = FALSE)))
   invisible(x)
 }
 

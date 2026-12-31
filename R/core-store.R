@@ -584,8 +584,7 @@ hr_store_put <- function(store, x, name = NULL, tags = NULL) {
 #' the caller for a benchmark's run.
 #' @noRd
 store_run_parts <- function(store, trace, name = NULL, tags = NULL) {
-  obj <- jsonlite::parse_json(as_json.default(trace_save_list(trace), pretty = FALSE),
-                              simplifyVector = FALSE)
+  obj <- trace_as_read(trace_save_list(trace))
   steps <- obj[["steps"]] %||% list()
   obj[["steps"]] <- NULL
   obj[["masked"]] <- NULL
@@ -1064,6 +1063,9 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' `hr_file_rds`. A uid the store does not hold is an error of class
 #' `hr_store_missing`.
 #'
+#' A whole number no double holds, such as a long 64-bit id in a run's `meta`,
+#' is stored and read back as text with every digit.
+#'
 #' @param store An [hr_store()], or the path of one.
 #' @param uid One uid, as [hr_store_put()] returned it or a reader lists it.
 #' @return The object.
@@ -1179,7 +1181,7 @@ store_get_object <- function(store, uid, kind) {
     },
     reference = {
       ref <- store_value_in(obj$value, "value")
-      if (!is.list(ref) || !identical(reference_hash(ref), ref$hash)) {
+      if (!is.list(ref) || !hash_same(reference_hash(ref), ref$hash)) {
         store_corrupt(where, "the reference does not match its hash", path)
       }
       lock <- new.env(parent = emptyenv())

@@ -278,8 +278,7 @@ hr_ellmer_client <- function(chat, embed = NULL, model = NULL) {
         }
         one$chat(paste0(user, "\n\nReply with only a JSON object matching this JSON Schema, ",
                         "and nothing else:\n",
-                        jsonlite::toJSON(label_utf8_deep(params$schema), auto_unbox = TRUE, null = "null",
-                                         digits = NA)),
+                        ellmer_json(body_values(params$schema))),
                  echo = "none")
       } else {
         ellmer_structured_text(one, user, type)
@@ -674,7 +673,7 @@ ellmer_usage <- function(chat, params, txt) {
   pick <- function(pattern) {
     col <- grep(pattern, names(tk), ignore.case = TRUE, value = TRUE)[1]
     if (is.na(col)) return(NA_integer_)
-    v <- suppressWarnings(as.numeric(tk[[col]]))
+    v <- suppressWarnings(as.numeric(int64_numbers(tk[[col]])))
     # A column that is there but holds nothing usable (all NA, or text, which
     # is what an unfamiliar provider's get_tokens() may well give) is UNKNOWN,
     # not zero. `sum(na.rm = TRUE)` returned 0, which is finite, so the NA below
@@ -800,7 +799,14 @@ ellmer_type <- function(schema, null_in_enum = FALSE) {
       !identical(setdiff(as.character(unlist(schema$type, use.names = FALSE)), "null"), "object")) {
     return(NULL)
   }
-  tryCatch(convert(schema), error = function(e) NULL)
+  tryCatch(convert(body_values(schema)), error = function(e) NULL)
+}
+
+#' A schema, or a part of one, as the JSON text a prompt or a description holds.
+#' @noRd
+ellmer_json <- function(x) {
+  if (has_json_integer(x)) return(with_json_integers(x, ellmer_json))
+  jsonlite::toJSON(label_utf8_deep(x), auto_unbox = TRUE, null = "null", digits = NA)
 }
 
 #' The JSON Schema keywords that limit a value and that ellmer's types lack.
@@ -817,7 +823,7 @@ ellmer_limits <- function(p, kind, desc) {
   limits <- p[has]
   limits <- limits[lengths(limits) > 0L]
   if (!length(limits)) return(desc)
-  if (!is.null(limits$enum)) limits$enum <- as.list(limits$enum)
-  json <- jsonlite::toJSON(label_utf8_deep(limits), auto_unbox = TRUE, null = "null", digits = NA)
-  paste(c(desc, paste0("The value must meet this JSON Schema: ", as.character(json))), collapse = " ")
+  if (!is.null(limits$enum)) limits$enum <- json_values(limits$enum)
+  paste(c(desc, paste0("The value must meet this JSON Schema: ", as.character(ellmer_json(limits)))),
+        collapse = " ")
 }

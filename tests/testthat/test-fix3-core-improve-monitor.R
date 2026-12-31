@@ -81,3 +81,14 @@ test_that("a factor cost is read by its labels and a text outcome is refused", {
   expect_error(hr_monitor(data.frame(correct = rep(c("passed", "failed"), 20)), window = 20),
                "`correct`", class = "gr_bad_setting")
 })
+
+test_that("64-bit integer columns give the monitor and the findings what ordinary integers give", {
+  set.seed(4)
+  n <- stats::rpois(80, 8)
+  runs <- function(k) {
+    data.frame(arm = "a", arm_hash = "h", task = paste0("t", 1:80), cluster = "c", seed = 1L,
+               correct = rep(c(TRUE, FALSE), 40), status = "ok", spent_usd = k(n), denials = k(n))
+  }
+  expect_equal(hr_monitor(runs(as_int64), window = 40), hr_monitor(runs(as.numeric), window = 40))
+  expect_equal(hr_findings(runs(as_int64)), hr_findings(runs(as.numeric)))
+})

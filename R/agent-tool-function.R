@@ -39,7 +39,8 @@
 #'   `set_parameter`, `search_knowledge`, `read_knowledge`) is refused, with
 #'   an error of class `gr_bad_setting`: a tool of yours is offered beside
 #'   the built-in ones, never in place of one.
-#' @param fn The function.
+#' @param fn The function. A whole number above 2^53, which R's numbers may
+#'   round, reaches it as text with every digit the model wrote.
 #' @param description What the tool does, for the model.
 #' @param args Optional, by argument name: a type (`"string"`, `"number"`,
 #'   `"integer"`, `"boolean"`, or `"array"` of strings), or a full JSON
@@ -59,6 +60,11 @@
 #'         args = list(path = list(type = "string", description = "A file, relative to the root.")))
 #' # Then: hr_config("automated", tools.extra = "count_lines")
 ag_tool <- function(name, fn, description, args = NULL, version = NULL, example = NULL) {
+  ag_plain_args(skip = "args")
+  # The schemas as given go to hr_tool(), which sends a long 64-bit integer as a
+  # number. A call is checked against the plain ones.
+  schemas <- if (is.list(args)) Filter(is.list, args)
+  args <- ag_plain_values(args)
   if (!is.function(fn)) ag_abort("`fn` must be a function.", "gr_bad_setting")
   # Registered under a built-in's name it would be offered in that tool's
   # place for the rest of the session, to every run.
@@ -93,8 +99,10 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     if (missing_default) required <- c(required, a)
     props[[a]] <- ag_tool_arg_schema(a, if (missing_default) NULL else fmls[[a]], args[[a]])
   }
+  sent <- props
+  sent[names(schemas)] <- schemas
   params <- list(type = "object",
-                 properties = if (length(props)) props else structure(list(), names = character(0)))
+                 properties = if (length(sent)) sent else structure(list(), names = character(0)))
   if (length(required)) params$required <- as.list(required)
   tool <- hr_tool(name, description, params)
   wrapped <- function(call_args, ctx) {
@@ -129,7 +137,7 @@ ag_tool <- function(name, fn, description, args = NULL, version = NULL, example 
     }
     if (wants_ctx) call_args$.ctx <- ctx
     warned <- character(0)
-    out <- tryCatch(withCallingHandlers(do.call(fn, call_args), warning = function(w) {
+    out <- tryCatch(withCallingHandlers(ag_plain_values(do.call(fn, call_args)), warning = function(w) {
       warned <<- c(warned, conditionMessage(w))
       invokeRestart("muffleWarning")
     }), error = function(e) list(text = paste("Error:", conditionMessage(e)), ok = FALSE))

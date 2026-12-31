@@ -37,7 +37,7 @@ jobs:
         shell: bash
         run: |
           recover_run() {
-            local workflow=$1 run_id=$2 attempt=$3 jobs names id steps result hosted interrupted name note log
+            local workflow=$1 run_id=$2 attempt=$3 jobs names id steps result hosted interrupted name part note log
             jobs=$(gh api "repos/$GH_REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
               --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
                     | [.id, (.steps | length), .conclusion,
@@ -50,10 +50,13 @@ jobs:
             names=$'\n'$(cut -f 6 <<<"$jobs")
             while IFS=$'\t' read -r id steps result hosted interrupted name; do
               # The job that requires every part of a check fails when a part is
-              # lost. Its parts are called "<its name> parts / <part>". Look past
-              # it only when one of them is in this list too. Every other job in
+              # lost. Its parts are called "<its name> parts / <part>", and those of
+              # the job "tests" of tests.yaml are "source (<part>)" beside it. Look
+              # past it only when one of them is in this list too. Every other job in
               # the list, that part included, must still be shown to be lost.
-              if [[ "$result" == failure && -n "$name" && "$names" == *$'\n'"$name parts / "* ]]; then
+              part="$name parts / "
+              if [[ "$name" == tests || "$name" == *" / tests" ]]; then part="${name%tests}source ("; fi
+              if [[ "$result" == failure && -n "$name" && "$names" == *$'\n'"$part"* ]]; then
                 echo "Job $id failed because a part of it did. Looking at the parts."
                 continue
               fi

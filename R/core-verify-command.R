@@ -132,7 +132,8 @@ command_expect_pass <- function(x, p, params) {
 #' }
 #' A program stopped at `timeout` seconds is `"timeout"`, with the
 #' degradation `"command_timeout"`, and a program that cannot be found is
-#' `"error"`. No warning from [system2()] reaches the caller. Ctrl+C while the
+#' `"error"`, as is a command too long for the system to start (128 KB on
+#' Linux, 32 KB on Windows); `stderr` then says so. No warning from [system2()] reaches the caller. Ctrl+C while the
 #' program runs is an interrupt of the call, as it is anywhere else in R, and
 #' not a result of the program (on Windows it can still read as one).
 #'
@@ -335,6 +336,7 @@ command_expect_pass <- function(x, p, params) {
 #' unlink(f)
 hr_step_command <- function(name, argv, parse = c("exit", "testthat"), timeout = 60,
                             held = FALSE, wd = NULL, expect_pass = NULL) {
+  plain_args()
   if (missing(name) || !is_bench_string(name)) {
     gr_abort("`name` must be one non-blank string.", class = c("hr_bad_step", "gr_bad_setting"))
   }
@@ -553,6 +555,16 @@ command_exec <- function(name, argv, parse, timeout, wd, expect_pass = NULL) {
       invokeRestart("muffleWarning")
     })
   exit <- as.integer(exit)[1]
+  # 127 is also what R gives for a command the system did not start. The shell
+  # makes the output file as it starts, so without that file none did. Windows
+  # has no shell there, and takes no line of more than 32767 characters.
+  line <- sum(nchar(shQuote(run), "bytes") + 1)
+  if (identical(exit, 127L) && !timed_out &&
+      (if (.Platform$OS.type == "windows") line > 32767 else !file.exists(out))) {
+    return(result("error", NA_integer_, stderr = sprintf(paste(
+      "The command could not be started: it is %.0f bytes long, and a system takes only so much",
+      "(Linux 128 KB, Windows 32 KB)."), line)))
+  }
   # R ends a program at the limit with 124, and says so in the session's
   # language. A program may exit with it too, before the limit.
   over <- timed_out ||
@@ -907,6 +919,7 @@ command_no_failures <- function() {
 #' # A small limit keeps the status and the last lines of the output.
 #' cat(hr_command_digest(res, max_chars = 100))
 hr_command_digest <- function(x, max_chars = 2000) {
+  plain_args()
   if (!inherits(x, "hr_command_result")) {
     gr_abort(paste0("`x` must be a command result, such as `$check` of a step from ",
                     "hr_step_command()."), class = "gr_bad_setting")

@@ -283,6 +283,7 @@ cache_sim_times <- function(at) {
 hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
                          breakpoints = c("system", "last_tool", "last_message"),
                          tool_tokens = 0, model = NULL) {
+  plain_args()
   need <- c("step", "at_s", "tokens_out", "prompt", "tools", "model")
   if (!is.data.frame(requests) || !all(need %in% names(requests))) {
     gr_abort("`requests` must come from hr_trace_requests().", class = "gr_bad_setting")
@@ -412,6 +413,7 @@ hr_cache_sim <- function(requests, prices, ttl_s = 300, min_prefix = 1024,
 #'                cache_write_usd = 3.75)
 #' hr_cache_sim_check(tr, prices)
 hr_cache_sim_check <- function(trace, prices, ...) {
+  plain_args()
   # The same requests hr_cache_sim() keeps, so the two sides line up.
   req <- cache_sim_billed(hr_trace_requests(trace))
   sim <- hr_cache_sim(req, prices, ...)

@@ -832,3 +832,98 @@ test_that("a figure after a study described in several words is checked", {
   expect_identical(s$figures$number, c("860", "77"))
   expect_identical(s$figures$backed, c(FALSE, FALSE))
 })
+
+test_that("a money figure's B, T, M or K is its scale in a write-up", {
+  f <- function(s) harnessr:::figure_find(s)
+  for (s in c("Debt was $2.5T.", "Debt was $2.5 T.", "Debt was $2.5tn.", "Debt was 2.5 T USD.")) {
+    expect_identical(f(s)$scale, 12L, info = s)
+  }
+  expect_identical(f("It made $1.2 B.")$scale, 9L)
+  expect_identical(f("It made \u20ac1.2 M.")$scale, 6L)
+  expect_identical(f("It was a 1.5 T scanner.")$scale, 0L)
+  expect_identical(f("It was 1.2 m high.")$scale, 0L)
+  # A changed scale is seen by the check on a rewritten sentence too.
+  g <- function(s) harnessr:::repair_figures(s, readings = TRUE)$mult
+  expect_equal(g("Debt was $2.5T."), 1e12)
+  expect_equal(g("Debt was $2.5 B."), 1e9)
+  expect_equal(g("Debt was 2.5tn."), 1e12)
+  expect_equal(g("A 1.5 T scanner."), 1)
+})
+
+test_that("a number after 'study' is a citation only where the table has that study", {
+  f <- function(s, ids) harnessr:::figure_find(s, ids = ids)$written
+  for (s in c("In the breast cancer study 860 patients improved.", "In the heart failure study 860 fell.",
+              "In the type 2 diabetes study 860 fell.", "In the Smith et al. study 860 fell.",
+              "In the lung transplant study 860 recipients survived.", "Study 860 people.",
+              "As study 860 found, it fell.")) {
+    expect_identical(f(s, 1:20), "860", info = s)
+  }
+  for (s in c("As study 12 found, it fell.", "Studies 11, 12 and 14 agree.", "Studies 11 to 15 agree.",
+              "Study 12, study 13 and study 14 agree.", "The authors cite study 12.")) {
+    expect_length(f(s, 1:20), 0L)
+  }
+  expect_identical(f("As studies 12 and 99 found, it fell.", 1:20), "99")
+  # Without the ids of a table, as before.
+  expect_length(harnessr:::figure_find("As study 99 found, it fell.")$written, 0L)
+
+  tab <- data.frame(document = c("Merck Study 329.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c(120L, 300L, 410L),
+                    note = c("In the breast cancer study 860 patients improved",
+                             "As in studies 11, 12 and 14", "none"))
+  figs <- function(txt) suppressWarnings(suppressMessages(gr_synthesise(tab, question = "How large?",
+    outline = c(F = "Sizes"), client = hr_mock_client(txt))))$figures
+  got <- figs(paste("In the heart failure study 777 patients improved [study 2].",
+                    "In one, 860 patients improved [study 1]. Study 329 was large [study 1].",
+                    "The fall was 14% [study 2]. Study 329 was small [study 2]."))
+  expect_identical(got$number, c("777", "860", "329", "14", "329"))
+  expect_identical(got$backed, c(FALSE, TRUE, TRUE, FALSE, FALSE))
+
+  guard <- function(b, a) harnessr:::figure_guard(b, a)$ok
+  expect_false(guard("In the heart failure study 120 patients improved [study 1].",
+                     "In the heart failure study 860 patients improved [study 1]."))
+  expect_true(guard("As study 1 found, 120 improved [study 1].", "120 improved, as study 1 found [study 1]."))
+})
+
+test_that("a figure grouped by an apostrophe or in the Indian style is read whole", {
+  f <- function(s) harnessr:::figure_find(s)
+  for (x in c("3'500", "3\u2019500")) {
+    expect_identical(f(sprintf("It enrolled %s people.", x))$written, x)
+    expect_identical(f(sprintf("It enrolled %s people.", x))$value, "3500")
+  }
+  expect_identical(f("It enrolled 9,99,999 people.")$value, "999999")
+  expect_identical(f("It cost 1,20,00,000 rupees.")$value, "12000000")
+  # Lists, decades and decimal commas are read as before.
+  expect_identical(f("Arms 11, 12 and 120 left.")$value, c("11", "12", "120"))
+  expect_identical(f("It fell by 1,25 points.")$value, "1.25")
+  expect_length(f("In the 1990's it fell.")$value, 0L)
+  expect_false(1.2 %in% harnessr:::figure_values("1,20,000 people")$raw)
+  expect_false(harnessr:::figure_guard("It enrolled 9,99,999 people.", "It enrolled 8,88,888 people.")$ok)
+
+  tab <- data.frame(document = c("a.pdf", "b.pdf", "c.pdf"), status = "ok", n_filled = 1L,
+                    n_unverified = 0L, n = c("3'500", "1,20,000", "3500"))
+  s <- suppressWarnings(suppressMessages(gr_synthesise(tab, question = "How large?", outline = c(F = "Sizes"),
+    client = hr_mock_client(paste("It enrolled 3,500 people [study 1]. It enrolled 120,000 people [study 2].",
+                                  "It enrolled 3'500 people [study 3]. It enrolled 9,99,999 people [study 3].")))))
+  expect_identical(s$figures$number, c("3,500", "120,000", "3'500", "9,99,999"))
+  expect_identical(s$figures$backed, c(TRUE, TRUE, TRUE, FALSE))
+})
+
+test_that("both ends of a range with one percent sign are percentages", {
+  pct <- function(s) { x <- harnessr:::figure_find(s); stats::setNames(x$pct, x$written) }
+  for (s in c("Rates of 45-50% were seen.", "Rates of 45\u201350% were seen.", "Rates of 45 to 50% were seen.",
+              "Rates between 45 and 50 per cent were seen.")) {
+    expect_identical(pct(s), c("45" = TRUE, "50" = TRUE), info = s)
+  }
+  expect_identical(pct("In 2019 and 45% of sites it fell."), c("2019" = FALSE, "45" = TRUE))
+  expect_identical(pct("It rose from 45 people to 50%."), c("45" = FALSE, "50" = TRUE))
+  for (s in c("Rates of 45-50% were seen.", "Rates of 45 to 50% were seen.",
+              "Rates between 45 and 50% were seen.")) {
+    expect_true(all(c(0.45, 0.5, 45, 50) %in% harnessr:::quote_numbers(s)), info = s)
+  }
+  expect_false(0.45 %in% harnessr:::quote_numbers("There were 45 and 50% left."))
+  tab <- data.frame(document = "a.pdf", status = "ok", n_filled = 1L, n_unverified = 0L, rate = "0.45-0.50")
+  s <- suppressMessages(gr_synthesise(tab, question = "How often?", outline = c(F = "Rates"),
+    client = hr_mock_client("Rates of 45-50% were seen [study 1].")))
+  expect_identical(s$figures$number, c("45", "50"))
+  expect_identical(s$figures$backed, c(TRUE, TRUE))
+})

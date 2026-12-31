@@ -476,6 +476,7 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                       auto_bootstrap_at = c(items = 300, clusters = 30), min_runs = 5L,
                       budget_stops = c("withhold", "drop_items", "count_wrong"),
                       registered_items = c("require", "note")) {
+  plain_args()
   method <- match.arg(method)
   budget_stops <- match.arg(budget_stops)
   registered_items <- match.arg(registered_items)
@@ -508,7 +509,8 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
   }
   if (confirmatory || !is.null(registration)) check_no_dev(bench)
   if (!is.null(registration) &&
-      !identical(attr(bench, "reference_hash"), registration$reference_hash)) {
+      !bench_has_hash(bench, registration$reference_hash) &&
+      !any(registration$reference_hash %in% attr(bench, "reference_int64_hash", exact = TRUE))) {
     gr_abort(paste0("The benchmark did not score the reference the contrasts were registered ",
                     "against (its reference hash differs or is missing), so the ",
                     "registration does not apply to it."), class = "hr_registration_mismatch")
@@ -607,7 +609,10 @@ hr_report <- function(bench, contrasts = NULL, B = 2000, conf = 0.95, k = c(1, 3
                                 w = stats::rchisq(n_draws, C - 1L)))
   } else NULL
   counts <- rng$counts
-  acc_t <- if (intervals) (counts %*% S) / (counts %*% nmat) else NULL
+  # In a resample too, arms with as many correct runs tie: from the counts, or
+  # with the last digits of a sum of shares left out.
+  acc_t <- if (!intervals) NULL else if (all(nr == R)) (counts %*% Xc) / (counts %*% nmat) / R else
+    signif((counts %*% S) / (counts %*% nmat), 12)
 
   # Korn and Graubard's interval for the arms where the t intervals are not
   # defined: accuracy 0 or 1, or every cluster at the same accuracy (cluster
@@ -1116,9 +1121,12 @@ bench_correct <- function(v) {
 
 #' Which points are on the Pareto frontier of lower cost and higher accuracy:
 #' those no other point matches or beats on both with one strictly better.
-#' A point with no cost is neither on it nor considered.
+#' A point with no cost is neither on it nor considered. Past 12 digits two
+#' sums of the same amounts in another order differ, so those are left out.
 #' @noRd
 pareto_set <- function(cost, acc) {
+  cost <- signif(cost, 12)
+  acc <- signif(acc, 12)
   ok <- is.finite(cost) & is.finite(acc)
   vapply(seq_along(cost), function(i) {
     if (!ok[i]) return(NA)
@@ -1531,7 +1539,7 @@ report_registered_items <- function(bench, d, registration, mode) {
   if (!is.na(n_design) && n_scored < n_design) {
     problems <- c(problems, sprintf(paste0(
       "the report scores %d item(s) and the registered design has %s, so the design MDD ",
-      "the margin was checked against does not hold for it"), n_scored, format(n_design)))
+      "the margin was checked against does not hold for it"), n_scored, design_count(n_design)))
   }
   if (!length(problems)) return(character(0))
   what <- paste(problems, collapse = "; and ")

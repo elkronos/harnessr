@@ -775,7 +775,9 @@ trace text cut short:
 
 The file itself is written as canonical JSON on one line; the line breaks
 here are for reading, and the other attributes (`arms`, `reference_hash`,
-`split`, `scorer`) are left out.
+`split`, `scorer`) are left out. A benchmark whose reference or arms had
+another hash in an earlier version also has the attribute `hashes_before`,
+with those hashes.
 
 ### The judge validation file
 

@@ -310,8 +310,12 @@ ledger_premise <- function(reply) {
 #' emphasis around the keyword or the whole line (`**ADD:** x`, `**ADD: x**`),
 #' a dash with white space on both sides in place of the colon after REPLACE's
 #' number (`REPLACE 3 - x`), and several numbers or a range on one DROP line
-#' (`DROP 1 and 2`, `DROP 1, 2`, `DROP 1-3`, `DROP 1 to 3`). Numbers always
-#' name findings as the request showed them, whatever the order of the lines.
+#' (`DROP 1 and 2`, `DROP 1, 2`, `DROP 1-3`, `DROP 1 to 3`). A list may also be
+#' written `1, 2, and 3`, `1; 2`, `1/2`, `1 + 2` or `1 and finding 2`, when only
+#' a remark follows it: in `DROP 2; finding 3 covers it` the 3 is not in the
+#' list. A number left out so, or behind an `or`, is counted once a line as
+#' ignored. Numbers always name findings as the request
+#' showed them, whatever the order of the lines.
 #'
 #' A finding's own text is kept word for word, its markdown included. Only
 #' the markers that belong to a wrapped keyword are taken off: those directly
@@ -354,9 +358,10 @@ ledger_edits <- function(ledger, reply) {
     }
     trimws(rest)
   }
-  # The part of `ln` that `pattern` matches at its start, and what follows.
+  # The part of `ln` that `pattern` matches at its start ("" for none), and
+  # what follows.
   split_at <- function(pattern, ln) {
-    head <- regmatches(ln, regexpr(pattern, ln, perl = TRUE, ignore.case = TRUE))
+    head <- c(regmatches(ln, regexpr(pattern, ln, perl = TRUE, ignore.case = TRUE)), "")[1L]
     list(head = head, rest = substr(ln, nchar(head) + 1L, nchar(ln)))
   }
   sep_add <- paste0("^ADD", em, "\\s*:")
@@ -366,6 +371,22 @@ ledger_edits <- function(ledger, reply) {
                         "(?:\\s*:|\\s+(?:-|\u2013|\u2014)(?=", em, "(?:\\s|$)))")
   drop_item <- "#?[0-9]+(?:\\s*(?:-|\u2013|\u2014|to\\b|through\\b)\\s*#?[0-9]+)?"
   drop_nums <- paste0("^((?:\\s*(?:,|&|and\\b)?\\s*", drop_item, ")+)")
+  # What may follow such a list: more numbers behind another separator. The
+  # group is atomic, so a number or a range is taken whole or not at all, and
+  # the list has to end there: at the end of the line, a remark in brackets
+  # that closes it, a full stop, a colon, a dash with a space on both sides, or
+  # a reason. `or` is not a separator: it does not say which one goes.
+  gap <- "[*_`\\s]*"
+  drop_word <- "(?:(?:findings?|items?|numbers?|no[.]?)\\s*)*"
+  drop_sep <- paste0("(?:", gap, "(?:[,;/&+]|(?:and|plus|also|as\\s+well\\s+as)\\b))+", gap)
+  drop_tail <- paste0("^(?>(?:(?:", drop_sep, drop_word, "|\\s+)", drop_item, "(?![0-9]))+)",
+                      "(?=", gap, "(?:[.!]?", gap, "$|\\([^()]*\\)[.!]?", gap, "$|[.](?![0-9])|:|",
+                      "(?:because|since)\\b)|\\s+(?:-|\u2013|\u2014)\\s)")
+  # A further number, or another edit, in what is left of the line.
+  drop_more <- paste0("^", gap, "(?:\\([^()]*\\)", gap, ")?(?:", gap,
+                      "(?:[,;/&+]|[.]{2,}|\u2026|\u2010|\u2011|\u2012|\u2212|",
+                      "(?:and|or|plus|also|then|as\\s+well\\s+as|thru|until|up\\s+to)\\b))+", gap,
+                      "(?:(?:(?:DROP|REPLACE)", em, "\\s*:?\\s*)?", drop_word, "[(\\[]?#?[0-9]|ADD", em, "\\s*:)")
   for (ln in lines) {
     ln <- sub(lead, "", ln, perl = TRUE, ignore.case = TRUE)
     opening <- ""
@@ -389,7 +410,11 @@ ledger_edits <- function(ledger, reply) {
       } else ignored <- ignored + 1L
     } else if (grepl(paste0("^DROP", em, "\\s*:?\\s*#?[0-9]"), ln, ignore.case = TRUE)) {
       rest <- sub(paste0("^DROP", em, "\\s*:?"), "", ln, ignore.case = TRUE)
-      nums <- regmatches(rest, regexpr(drop_nums, rest, perl = TRUE, ignore.case = TRUE))
+      at <- split_at(drop_nums, rest)
+      nums <- at$head
+      tail <- split_at(drop_tail, at$rest)$head
+      if (nzchar(tail)) nums <- paste0(nums, tail)
+      else if (grepl(drop_more, at$rest, perl = TRUE, ignore.case = TRUE)) ignored <- ignored + 1L
       items <- regmatches(nums, gregexpr(drop_item, nums, perl = TRUE, ignore.case = TRUE))[[1]]
       for (item in items) {
         ks <- suppressWarnings(as.integer(regmatches(item, gregexpr("[0-9]+", item))[[1]]))

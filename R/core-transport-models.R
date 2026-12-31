@@ -269,6 +269,7 @@ hr_register_model <- function(id, context_window, max_output,
                               cached_input_usd = NA_real_, cache_write_usd = NA_real_,
                               effective_window = NA_integer_, family = NA_character_,
                               effort_levels = NA_character_, thinking_off = NA_character_) {
+  plain_args()
   if (!missing(kind)) kind <- match.arg(kind)
   if (!is_nonblank(id)) gr_abort("`id` must be a non-empty string.")
   # Only the arguments the caller gave: what is left out is either a default
@@ -576,6 +577,7 @@ hr_models <- function() {
 #' hr_estimate_cost("gpt-4o", 120000, 4000, detail = TRUE)
 hr_estimate_cost <- function(model, input_tokens, output_tokens = 0, cached_input_tokens = 0,
                              detail = FALSE, cache_write_tokens = 0) {
+  plain_args()
   if (!is.logical(detail) || length(detail) != 1L || is.na(detail)) {
     gr_abort("`detail` must be TRUE or FALSE.", class = "gr_bad_setting")
   }

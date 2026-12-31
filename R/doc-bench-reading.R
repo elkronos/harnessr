@@ -32,8 +32,8 @@
 #' document that hold the answer, copied verbatim. Optional: `kind` (such as
 #' `"number"`, `"name"`, `"phrase"`, `"unanswerable"`), `where` (a note on
 #' where in the document the answer is) and `cluster` (the document by
-#' default). The set records each document's MD5, read from `root` when it
-#' is built.
+#' default); each is one string, or a number, which is kept as text. The set
+#' records each document's MD5, read from `root` when it is built.
 #'
 #' The documents are not copied into the set: a set over private documents
 #' can be kept and shared without them, and is useful only where they are.
@@ -77,6 +77,7 @@
 #' gr_reading_set_verify(set, root)
 #' unlink(root, recursive = TRUE)
 gr_reading_set <- function(specs, name, root) {
+  whole_args()
   if (!is_nonblank(name) || !grepl("^[A-Za-z0-9_.-]+$", name)) {
     gr_abort("`name` must use only letters, digits, '.', '_' and '-'.", class = "gr_bad_setting")
   }
@@ -87,7 +88,8 @@ gr_reading_set <- function(specs, name, root) {
     gr_abort("`specs` must be a non-empty list of question specifications.",
              class = "gr_bad_setting")
   }
-  specs <- lapply(specs, reading_spec_check)
+  raw <- specs
+  specs <- lapply(raw, reading_spec_check)
   ids <- vapply(specs, function(s) s$id, character(1))
   if (anyDuplicated(ids)) {
     gr_abort(sprintf("Question ids in a set must be unique: %s.",
@@ -104,7 +106,12 @@ gr_reading_set <- function(specs, name, root) {
   }
   md5 <- stats::setNames(as.list(unname(tools::md5sum(paths))), docs)
   names(specs) <- NULL
-  reading_set_new(name, md5, specs)
+  set <- reading_set_new(name, md5, specs)
+  # An earlier version left out a `cluster`, `kind` or `where` that was not
+  # text. The set as it was goes along, so an experiment run with it goes on.
+  was <- unname(lapply(raw, reading_spec_check, text_only = TRUE))
+  if (!identical(was, specs)) attr(set, "was") <- reading_set_new(name, md5, was)
+  set
 }
 
 #' The set object with its version, from its parts.
@@ -124,9 +131,10 @@ reading_set_version <- function(documents, specs, exact = TRUE) {
 }
 
 #' Check one question specification and return it in a fixed form, so the
-#' same content always hashes the same.
+#' same content always hashes the same. A number or a factor is written as text;
+#' `text_only = TRUE` leaves it out, as earlier versions did.
 #' @noRd
-reading_spec_check <- function(s) {
+reading_spec_check <- function(s, text_only = FALSE) {
   if (!is.list(s)) gr_abort("Each question specification must be a list.", class = "gr_bad_setting")
   opts_once(s, "specs")
   str1 <- function(v, nm, id = "?") {
@@ -165,7 +173,13 @@ reading_spec_check <- function(s) {
                      id), class = "gr_bad_setting")
   }
   if (all(absent)) answers <- .NOT_FOUND
-  opt <- function(v) if (is_nonblank(v)) as.character(v) else NULL
+  if (length(field("cluster")) > 1L) {
+    gr_abort(sprintf("Question '%s': `cluster` must be one value.", id), class = "gr_bad_setting")
+  }
+  opt <- function(v) {
+    if (!text_only && is.atomic(v) && length(v) == 1L && !is.na(v)) v <- qa_answer_text(v)
+    if (is_nonblank(v)) as.character(v) else NULL
+  }
   out <- list(id = id, document = doc, question = str1(field("question"), "question", id),
               answers = answers, quote = if (nzchar(quote)) quote,
               kind = opt(field("kind")), where = opt(field("where")),
@@ -291,7 +305,7 @@ gr_reading_tasks <- function(set, root) {
   # is not. A document that is missing has no content hash (NA).
   doc_names <- unique(vapply(set$specs, function(s) as.character(s$document), character(1)))
   doc_md5 <- stats::setNames(unname(tools::md5sum(file.path(root, doc_names))), doc_names)
-  out <- lapply(set$specs, function(s) {
+  tasks_of <- function(set) lapply(set$specs, function(s) {
     task <- list(id = s$id, cluster = s$cluster, question = s$question,
                  document = file.path(root, s$document), answers = s$answers,
                  quote = s$quote, kind = s$kind, set = set$name,
@@ -304,6 +318,11 @@ gr_reading_tasks <- function(set, root) {
     structure(task, class = "gr_reading_task",
               hr_input_md5 = c(document = doc_md5[[s$document]]))
   })
+  out <- tasks_of(set)
+  was <- attr(set, "was", exact = TRUE)
+  if (!is.null(was)) {
+    out <- Map(function(t, w) structure(t, hr_hash_was = w$hash), out, tasks_of(was))
+  }
   names(out) <- vapply(set$specs, function(s) s$id, character(1))
   out
 }
@@ -438,6 +457,7 @@ reading_check_input <- function(task) {
 #' ex[, c("arm", "task", "correct", "status")]
 #' unlink(root, recursive = TRUE)
 gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
+  whole_args()
   force(client)
   for (nm in c("max_usd", "max_calls")) {
     v <- get(nm)
@@ -479,7 +499,7 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
       item <- list(question = task$question, document = task$document)
       ctx <- list(client = cl, trace = tr, params = arm$params, draw_index = as.integer(seed),
                   governor = gov)
-      out <- tryCatch(arm$run(item, ctx), hr_budget_refused = function(e) {
+      out <- tryCatch(whole_values(arm$run(item, ctx)), hr_budget_refused = function(e) {
         structure(list(answer = .NOT_FOUND, partial = TRUE,
                        notes = list(limit_refused = conditionMessage(e))), class = "gr_answer")
       })

@@ -129,6 +129,7 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
                            max_agents = 4L, max_steps = 10L, max_times = 3L, max_rounds = 3L,
                            max_usd, fallback = NULL, approve = TRUE, model = NULL, client = NULL,
                            design = NULL, save_to = NULL, name = "designed") {
+  ag_plain_args()
   if (!ag_is_string(task) && !inherits(task, "ag_task")) {
     ag_abort("`task` must be one non-empty string or come from ag_task().", "gr_bad_setting")
   }
@@ -169,7 +170,8 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
 #' @rdname ag_flow_design
 #' @export
 ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "designed") {
-  args <- list(...)
+  ag_plain_args()
+  args <- ag_plain_values(list(...))
   known <- c("about", "shapes", "conditions", "max_agents", "max_steps", "max_times", "max_rounds",
              "fallback", "model")
   if (length(args) && (is.null(names(args)) || length(setdiff(names(args), known)) ||
@@ -198,7 +200,7 @@ ag_flow_design_step <- function(parts, max_usd, ..., client = NULL, name = "desi
 #' @rdname ag_flow_design
 #' @export
 print.ag_flow_design <- function(x, ...) {
-  usd <- format(round(x$spent_usd, 4), scientific = FALSE)
+  usd <- ag_usd_text(round(x$spent_usd, 4))
   if (x$used == "fallback") {
     cat(sprintf("<ag_flow_design> no design was used, for %s US dollars: %s\n", usd, x$note))
     cat("  $flow is the fallback.\n")
@@ -380,7 +382,7 @@ ag_design_text <- function(set, task, before = NULL) {
   conds <- vapply(.ag_design_conditions, `[[`, "", "about")
   limits <- sprintf(paste("At most %d agents, with members of teams and agents that check, %d steps, and",
                           "%d for `max_times`. All of it may spend %s US dollars."), set$max_agents, set$max_steps,
-                    set$max_times, format(set$max_usd, scientific = FALSE))
+                    set$max_times, ag_usd_text(set$max_usd))
   if (length(set$shapes)) limits <- paste(limits, sprintf("Teams: %s, with at most %d rounds.",
                                                           paste(set$shapes, collapse = ", "), set$max_rounds))
   paste0("# The task\n", ag_design_task_text(task),

@@ -107,7 +107,7 @@ hr_trace_event <- function(trace, type, ...) {
                      paste0("\"", names(.hr_event_fields), "\"", collapse = ", ")),
              class = "gr_bad_setting")
   }
-  fields <- list(...)
+  fields <- plain_values(list(...))
   if (length(fields) && (is.null(names(fields)) || !all(nzchar(names(fields))))) {
     gr_abort("Give every field of an event by name.", class = "gr_bad_setting")
   }
@@ -144,11 +144,11 @@ typed_event_note <- function(label, detail) {
     cap = if (f("value") %in% c("off", .hr_cap_changed, "used up before the resume")) {
       paste(f("limit"), f("value"))
     } else {
-      sprintf("%s reached at %s", f("limit"), f("value"))
+      sprintf("%s reached at %s", f("limit"), plain_digits(f("value")))
     },
     guard = sprintf("%s: %s", f("guard"), f("outcome")),
     checkpoint = sprintf("checkpoint %s", f("ref")),
-    setup = sprintf("%s = %s (%s)", f("key"), f("value"), f("source")),
+    setup = sprintf("%s = %s (%s)", f("key"), plain_digits(f("value")), f("source")),
     repair = sprintf("round %s: %s%s", f("round"), f("outcome"),
                      if (isTRUE(detail$hidden)) ", hidden tests" else ""),
     NA_character_)

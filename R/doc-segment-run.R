@@ -42,6 +42,8 @@
 #'   cut at sentence ends, then whitespace, then characters, the same way. With
 #'   no overlap, the chunks joined end to end are the document text exactly.
 #' @param prefix_section For `method = "structural"`: prepend the heading.
+#'   A heading that leaves too little of `max_tokens` for the text is shortened
+#'   where it is repeated, and kept whole in a chunk of its own.
 #'   When the extractor supplies no sections, headings are found inline: a
 #'   markdown `#` line, or a short line that is numbered and starts with a
 #'   capital of any script (or a letter of a script without case), or is in
@@ -163,6 +165,7 @@ gr_segment_spec <- function(method = "paragraph", max_tokens = 1200L,
                             proposition_context_tokens = 0L,
                             packing = c("greedy", "balanced"),
                             runt_merge = c("backward", "both"), ...) {
+  whole_args()
   warn_near_miss(list(...), names(formals(gr_segment_spec)), "segment")
   # Out-of-range settings are clamped rather than accepted, but the clamp is
   # ANNOUNCED. Silently rewriting a user's parameter is how v1 ended up feeding
@@ -180,7 +183,7 @@ gr_segment_spec <- function(method = "paragraph", max_tokens = 1200L,
                    parallel = p$parallel),
                  # Only when not the default; see nondefault_params().
                  nondefault_params(p, .gr_segment_schema, .gr_segment_late_params),
-                 list(...)),
+                 whole_values(list(...))),
             class = "gr_segment_spec")
 }
 
@@ -325,6 +328,7 @@ segment_settings <- function(spec) {
 #' do.call(rbind, lapply(c("fixed", "paragraph", "sentence", "structural"),
 #'   function(m) gr_chunk_stats(gr_segment(doc, list(method = m, max_tokens = 120)))))
 gr_segment <- function(doc, spec = NULL, client = NULL, trace = NULL) {
+  whole_args()
   # The run's limits are counted on a trace. With none, the limit check had
   # nothing to count against and let every request through, and nothing was
   # recorded: a proposition segmentation under max_calls = 2 made nine calls
@@ -351,6 +355,7 @@ gr_segment <- function(doc, spec = NULL, client = NULL, trace = NULL) {
     gr_warning = rec$record,
     gr_segment_fallback = function(w) said_fallback <<- TRUE)
   if (!inherits(out, "gr_chunks")) gr_abort(sprintf("Segmenter '%s' did not return a gr_chunks object.", spec$method))
+  out <- whole_object(out)
   # Checked after the segmenter has run, so one fallback gives one warning. The
   # built-ins name what they fell back to, and so can a registered segmenter;
   # this generic warning is for one that stays silent. When this was decided

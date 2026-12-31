@@ -187,3 +187,18 @@ test_that("a default of T or F makes a boolean", {
   expect_identical(props$full, list(type = "boolean", default = FALSE))
   expect_identical(props$path, list(type = "string"))
 })
+
+test_that("a long 64-bit integer in an argument's schema stays a number for the model and is checked by its digits", {
+  local_ag_tool("id_fn", function(id, k = 1) paste("id", id), "Takes an id.",
+                args = list(id = list(type = "integer", enum = as_int64(c("9007199254740993", "5")))))
+  entry <- entry_of("id_fn")
+  seen <- NULL
+  cl <- hr_mock_client(function(m, p) {
+    seen <<- as.character(jsonlite::toJSON(p$tools[[1]]$parameters$properties, auto_unbox = TRUE))
+    "ok"
+  })
+  hr_call(cl, "q", tools = entry$tool)
+  expect_match(seen, "{\"id\":{\"type\":\"integer\",\"enum\":[9007199254740993,5]}", fixed = TRUE)
+  expect_identical(entry$fn(list(id = "9007199254740993"), list())$text, "id 9007199254740993")
+  expect_false(entry$fn(list(id = "9007199254740995"), list())$ok)
+})

@@ -49,6 +49,7 @@
 #' gr_gaps(cm)
 gr_gaps <- function(claims, extraction = NULL, max_cells = 40L, min_reported = 0.5,
                     bib = NULL) {
+  whole_args()
   if (!inherits(claims, "gr_claims")) {
     gr_abort("`claims` must come from gr_claims().", class = "gr_bad_claims")
   }

@@ -110,7 +110,9 @@ recall or M), \code{rule}, \code{recall_target}, \code{conf}, \code{max_lost} an
 \code{note}.}
 \item{\code{reviewers}}{Only for a sheet with several reviewers:
 \code{reviewers} (their labels), \code{n_reviewers}, \code{rule} (how the consensus
-was formed), \code{conflicts} (documents they disagreed on), \code{consensus}
+was formed: a rule of \code{\link[=gr_reference_consensus]{gr_reference_consensus()}}; \code{"agreement"} for a
+sheet saved before it held its rule, in which no two reviewers
+differed; or \code{NA}, by hand), \code{conflicts} (documents they disagreed on), \code{consensus}
 (how each document's consensus was reached, counted), \code{weighted},
 \code{sensitivity} (one row per reviewer and statistic: \code{estimate},
 \code{lower}, \code{upper}, \code{n}, \code{method}), \code{agreement} (one row per pair of

@@ -52,8 +52,10 @@
 #' @param cite_style How citations appear in the finished prose. `"auto"` (the
 #'   default) names the studies when the table can name all of them and uses
 #'   markers when it cannot. `"author-year"` asks for names and warns if they
-#'   cannot be produced; `"numeric"` gives `(1, 2)`; `"marker"` leaves
-#'   `[study 1]` as written.
+#'   cannot be produced; `"numeric"` gives `(1, 2)`, the numbers of the
+#'   studies, and needs no bibliographic column: without one the reference
+#'   list gives each number's document. `"marker"` leaves `[study 1]` as
+#'   written.
 #'
 #'   The model always writes `[study N]`, whatever this is set to, and the
 #'   rendering happens afterwards from the table. A marker can be checked
@@ -316,7 +318,10 @@
 #'       that are verified records: studies with at least one value whose
 #'       quote verified), `linked` (`TRUE` when it cites at least one verified
 #'       record; `NA` when the table cannot say) and `flag`: `"cites no
-#'       study"`, `"cites no verified record"`, or NA. When the extraction
+#'       study"`, `"cites no verified record"`, `"bold or italic text, cites no
+#'       study"` (a sentence wholly in bold or italics with more of its
+#'       paragraph after it, which may be a heading or a claim; it is not
+#'       counted as a defect), or NA. When the extraction
 #'       carried its evidence, also `document_ids`, `chunk_ids` and `pages`:
 #'       where the verified records it cites hold their verified values,
 #'       chunks and pages written `study:chunk` and `study:page`. A flag
@@ -465,7 +470,8 @@
 #' as a change from 1 ("HR 0.78, a 22% lower hazard"). It counts as a
 #' difference in points between two figures of one field of a cited row, or
 #' between two percentages of one cited row. A year a cited row carries in
-#' any column counts, and so does the number of studies the sentence cites,
+#' any column counts, and so does the number in the name of a study ("Study
+#' 329") when a cited row carries it in any column, and the number of studies the sentence cites,
 #' its section was shown or the review was written from, or how many of those
 #' rows share a field's value ("10 were randomised trials"). After "about",
 #' "more than", "fewer than" and their like, a figure counts within a tenth
@@ -478,7 +484,10 @@
 #' "IL-6"), an ordinal, a decade ("1990s", "in their 60s"), an interval's
 #' level (`95% CI`), a significance threshold (`p < .001`, "p value below
 #' 0.05") and a significance level ("at the 5% level"). Numbers written in
-#' words are not checked.
+#' words are not checked. A number straight after "study" is a citation only
+#' where the table has a study of that number: "in the heart failure study 45
+#' people died" is not checked in a review of 60 studies, since 45 is one of
+#' them. The more studies a review has, the more such figures go unread.
 #'
 #' A figure found nowhere is reported in `$figures` and counted in
 #' `$sections$n_unbacked`, and the run warns (`gr_synth_unbacked_figures`)
@@ -526,6 +535,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
                           prominence = c(top = 1/3, middle = 1/3), study_weights = NULL,
                           revision_check = c("lexicon", "judge"), context_policy = NULL,
                           context_order = c("relevance", "document", "edges")) {
+  whole_args()
   cite_style <- match.arg(cite_style)
   judge <- revision_check_spec(revision_check)
   revision_check <- if (is.null(judge)) match.arg(revision_check) else "judge"
@@ -835,7 +845,7 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   # looked newly added and every honest revision was thrown away.
   cols <- bib_columns(used, bib)   # already resolved above; cheap and pure
   keys <- bib_keys(used, cols)
-  resolved <- resolve_cite_style(cite_style, keys, cols)
+  resolved <- resolve_cite_style(cite_style, keys)
   if (!identical(resolved, cite_style) && !identical(cite_style, "auto")) {
     gr_warn(paste0("`cite_style = \"", cite_style, "\"` needs a citation key for every study, and ",
                    "the table does not carry one for all of them. Falling back to markers rather ",
@@ -967,7 +977,9 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
   if (!is.null(chosen)) out$outline_alternative <- chosen
   # A reference list that was asked for and is empty, since the text cites
   # nobody: gr_recheck() cannot tell it from one that was not wanted.
-  if (isTRUE(references) && length(cols) && !length(refs)) out$list_if_cited <- TRUE
+  if (isTRUE(references) && !length(refs) && (length(cols) || identical(resolved, "numeric"))) {
+    out$list_if_cited <- TRUE
+  }
   # `section_studies` cannot say that a batch cited a study only another batch
   # of its section was shown, and gr_recheck() rendered that citation.
   refused <- section_studies_table(rows, "unsupplied")
@@ -1004,9 +1016,10 @@ gr_synthesise <- function(extraction, protocol = NULL, outline = NULL, question 
 #' outright and not getting it is worth a warning, because the caller expected
 #' something the data cannot support.
 #' @noRd
-resolve_cite_style <- function(want, keys, cols) {
+resolve_cite_style <- function(want, keys) {
   if (identical(want, "marker")) return("marker")
-  if (identical(want, "numeric")) return(if (length(cols)) "numeric" else "marker")
+  # A number names nobody, so it needs no key and no bibliographic column.
+  if (identical(want, "numeric")) return("numeric")
   if (is.null(keys)) return("marker")
   if (identical(want, "auto")) "author-year" else want
 }
@@ -1084,6 +1097,10 @@ print.gr_synthesis <- function(x, ...) {
                          "study, %d cite%s only studies with no verified value; see $sentences\n"),
                   none + unver, nrow(sl), none, if (none == 1L) "s" else "",
                   unver, if (unver == 1L) "s" else ""))
+    }
+    bold <- sum(sl$flag %in% .gr_emphasis_flag)
+    if (bold) {
+      cat(sprintf("  %d sentence(s) in bold or italics cite no study: headings or claims, see $sentences\n", bold))
     }
   }
   # `[[` exact for a synthesis made before the fields existed.
@@ -1612,7 +1629,7 @@ study_weight <- function(used) {
 #' non-negative number per study, named by study id.
 #' @noRd
 user_study_weights <- function(fn, used) {
-  w <- fn(used)
+  w <- whole_numbers(fn(used))
   if (!is.numeric(w) || length(w) != nrow(used) || anyNA(w) || any(!is.finite(w)) ||
       any(w < 0)) {
     gr_abort(sprintf(paste0("`study_weights` must return one finite, non-negative number per ",

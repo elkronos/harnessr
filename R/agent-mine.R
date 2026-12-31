@@ -77,6 +77,7 @@
 ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_lines = 300L,
                           max_test_files = 3L, prefix = "c",
                           interface = c("tag", "state", "none")) {
+  ag_plain_args()
   interface <- match.arg(interface)
   if (!ag_is_string(repo) || !dir.exists(repo)) {
     ag_abort("`repo` must be a folder inside a git repository.", "gr_bad_setting")
@@ -190,6 +191,7 @@ ag_mine_tasks <- function(repo, name, max_tasks = 60L, max_r_files = 4L, max_r_l
 ag_task_set_verify <- function(set, repo, sandbox = "container", timeout = 900,
                                name = set$name, progress = interactive(), workers = 1L, ...,
                                run_timeout = NULL) {
+  ag_plain_args()
   if (!inherits(set, "ag_task_set")) ag_abort("`set` must come from ag_task_set().",
                                                "gr_bad_setting")
   run_timeout <- run_timeout %ag||% ag_run_test_timeout()

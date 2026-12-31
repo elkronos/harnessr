@@ -280,3 +280,66 @@ test_that("a BibTeX tie is a space after any character, and an address keeps its
   expect_identical(r$authors, "O' Neil, B.; van der Berg, A.")
   expect_identical(r$venue, "J. Mem. & Lang.")
 })
+
+test_that("a year field that holds no year leaves the year to the next field that has one", {
+  year <- function(ext, lines) {
+    f <- withr::local_tempfile(fileext = ext)
+    writeLines(lines, f)
+    suppressMessages(gr_records(f))$records$year
+  }
+  bib <- function(...) year(".bib", c("@article{k1,", "  title = {Alpha effects of sleep},", ..., "}"))
+  expect_identical(bib("  year = {in press},", "  date = {2020-01-01}"), "2020")
+  expect_identical(bib("  year = {forthcoming}"), NA_character_)
+  expect_identical(bib("  year = {2019},", "  date = {2020-01-01}"), "2019")
+  ris <- function(...) year(".ris", c("TY  - JOUR", "TI  - Alpha effects of sleep", ..., "ER  - "))
+  expect_identical(ris("PY  - in press", "DA  - 2020/05/01"), "2020")
+  expect_identical(ris("PY  - in press", "DP  - Ovid Technologies"), NA_character_)
+  expect_identical(year(".nbib", c("PMID- 1", "TI  - Alpha effects of sleep", "DP  - In Press",
+                                   "DEP - 20200501")), "2020")
+})
+
+test_that("the query or fragment of a link is not part of its DOI", {
+  doi <- harnessr:::normalise_doi
+  plain <- "10.1000/ab.1"
+  expect_identical(doi(c("https://doi.org/10.1000/ab.1?utm_source=x", "http://dx.doi.org/10.1000/ab.1#s2",
+                         "doi.org/10.1000/ab.1?a=b", "https://doi.org/10.1000%2Fab.1?a=b#c",
+                         "https://proxy.example.org/login?url=https://doi.org/10.1000/ab.1?a=b",
+                         "https://example.org/article?id=10.1000/ab.1&type=printable",
+                         "See https://doi.org/10.1000/ab.1?a=b for it")), rep(plain, 7L))
+  # In a bare DOI, or escaped in a link, the character belongs to the DOI.
+  expect_identical(doi(c("10.1000/ab?1", "doi:10.1000/ab#1", "https://doi.org/10.1000/ab%231",
+                         "https://doi.org/10.1000/a&b")),
+                   c("10.1000/ab?1", "10.1000/ab#1", "10.1000/ab#1", "10.1000/a&b"))
+  f <- withr::local_tempfile(fileext = ".ris")
+  writeLines(c("TY  - JOUR", "TI  - Alpha effects of sleep", "PY  - 2019",
+               "DO  - https://doi.org/10.1000/ab.1?utm_source=x", "ER  - ",
+               "TY  - JOUR", "TI  - Alpha effects of sleep: a trial", "PY  - 2019",
+               "DO  - 10.1000/ab.1", "ER  - "), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(sum(!is.na(r$duplicate_of)), 1L)
+})
+
+test_that("a # that is the check character of an older DOI is kept when the DOI is given as a link", {
+  doi <- harnessr:::normalise_doi
+  sici <- "10.1002/(SICI)1097-0142(19960915)78:6<1199::AID-CNCR6>3.0.CO;2-#"
+  escaped <- "10.1002/(SICI)1097-0142(19960915)78:6%3C1199::AID-CNCR6%3E3.0.CO%3B2-"
+  link <- paste0("https://doi.org/", sici)
+  expect_identical(doi(c(sici, link, paste0(link, c("?a=b", "#s2", "?a=b#s2", ".")),
+                         paste0("https://doi.org/", escaped, c("#", "%23", "#?a=b")),
+                         paste0("https://example.org/article?id=", sici, "&type=printable"),
+                         paste0("See ", link, " for it"))), rep(tolower(sici), 11L))
+  # A "<" written as an entity holds a # that starts no fragment.
+  coded <- gsub(">", "&gt;", gsub("<", "&#60;", sici, fixed = TRUE), fixed = TRUE)
+  expect_identical(doi(paste0("https://doi.org/", coded, c("", "?a=b"))), rep(tolower(coded), 2L))
+  # Any other check character, or none, leaves the # to the link.
+  other <- sub("#$", "H", sici)
+  none <- sub("-#$", "", sici)
+  expect_identical(doi(paste0("https://doi.org/", c(other, none), "#s2")), tolower(c(other, none)))
+  expect_identical(doi("https://doi.org/10.1000/ab.1#"), "10.1000/ab.1")
+  f <- withr::local_tempfile(fileext = ".ris")
+  one <- function(id) c("TY  - JOUR", "TI  - Alpha effects of sleep", "PY  - 1996", paste0("DO  - ", id), "ER  - ")
+  writeLines(c(one(link), one(sici), one(paste0(link, "?utm_source=x"))), f)
+  r <- suppressMessages(gr_records(f))$records
+  expect_identical(r$doi, rep(tolower(sici), 3L))
+  expect_identical(sum(!is.na(r$duplicate_of)), 2L)
+})

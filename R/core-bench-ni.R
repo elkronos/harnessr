@@ -152,6 +152,7 @@
 hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NULL, cv = 0,
                    power = 0.8, alpha = 0.025, n_contrasts = 1, holm = TRUE,
                    zero_floor = TRUE) {
+  plain_args(amounts = c("n_items", "n_clusters", "m", "n_contrasts"))
   check_flag(zero_floor, "zero_floor")
   n_items <- int64_numbers(n_items)
   n_clusters <- int64_numbers(n_clusters)
@@ -197,6 +198,7 @@ hr_mdd <- function(n_items, n_clusters = NULL, m = NULL, icc = NULL, p_disc = NU
 hr_n_needed <- function(delta, m = NULL, icc = NULL, p_disc = NULL, cv = 0, power = 0.8,
                         alpha = 0.025, n_contrasts = 1, holm = TRUE, true_diff = 0,
                         zero_floor = TRUE) {
+  plain_args(amounts = c("m", "n_contrasts"))
   check_flag(zero_floor, "zero_floor")
   if (!is.numeric(delta) || length(delta) != 1L || is.na(delta) || delta <= 0 || delta >= 1) {
     gr_abort("`delta` must be one number in (0, 1).", class = "gr_bad_setting")
@@ -269,7 +271,7 @@ few_discordant_note <- function(expected, unit) {
   if (expected >= 5) return("")
   sprintf(paste0("about %s discordant %s are expected, fewer than 5, so the normal closed form ",
                  "is not reliable here; check the power by simulation"),
-          format(signif(expected, 2)), unit)
+          with_plain_numbers(format(signif(expected, 2), digits = 7)), unit)
 }
 
 #' Stop unless `x` is TRUE or FALSE.
@@ -370,6 +372,13 @@ check_whole <- function(x, what) {
   invisible(x)
 }
 
+#' A size of a design for print: four digits, and every digit before the
+#' decimal point of a larger one.
+#' @noRd
+design_count <- function(x) {
+  format(x, digits = min(15L, max(4L, nchar(sprintf("%.0f", x)))), scientific = FALSE)
+}
+
 #' @rdname hr_mdd
 #' @export
 print.hr_mdd <- function(x, ...) {
@@ -379,9 +388,9 @@ print.hr_mdd <- function(x, ...) {
                 sprintf(" (%s / %d contrasts, Holm worst case)", format(x$alpha), x$n_contrasts)
               } else ""))
   cat(sprintf("  %s items in %s clusters (m = %s, %s after cv %s), ICC_D %s: DE %s, n_eff %s\n",
-              format(x$n_items), format(signif(x$n_clusters, 4)), format(signif(x$m, 4)),
-              format(signif(x$m_adj, 4)), format(x$cv), format(x$icc),
-              format(signif(x$de, 4)), format(signif(x$n_eff, 4))))
+              design_count(x$n_items), design_count(x$n_clusters), design_count(x$m),
+              design_count(x$m_adj), format(x$cv), format(x$icc),
+              format(signif(x$de, 4)), design_count(x$n_eff)))
   cat(sprintf("  p_disc %s\n", format(x$p_disc)))
   if (identical(x$set_by, "floor")) {
     cat(sprintf(paste0("  Set by the bound for no discordant item (chance %.0f%%), not the closed ",
@@ -410,7 +419,7 @@ print.hr_n_needed <- function(x, ...) {
   } else {
     cl <- ceiling(x$n_clusters)
     items <- ceiling(cl * x$m - 1e-9)
-    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m))
+    where <- sprintf(" in %.0f clusters of %s", cl, format(x$m, scientific = FALSE))
   }
   cat(sprintf("  n_eff %.0f effective items; DE %s, so %.0f items%s\n", ceiling(x$n_eff),
               format(signif(x$de, 4)), items, where))
@@ -509,6 +518,7 @@ print.hr_n_needed <- function(x, ...) {
 #' reg
 #' try(hr_register_contrasts(ref, hr_contrast("skim", "long", margin = 0.05), design))
 hr_contrast <- function(new, reference, margin, confirmatory = TRUE, cost_test = TRUE) {
+  plain_args()
   one_name <- function(x, what) {
     if (!is.character(x) || length(x) != 1L || is.na(x) || !nzchar(trimws(x))) {
       gr_abort(sprintf("`%s` must be one arm name.", what), class = "gr_bad_setting")
@@ -537,11 +547,11 @@ hr_contrast <- function(new, reference, margin, confirmatory = TRUE, cost_test =
 #' @rdname hr_contrast
 #' @export
 hr_register_contrasts <- function(plan, contrasts, mdd) {
+  plain_args()
   check_reference(plan)
   # A reference rebuilt with the same content has a fresh lock, so the
   # session record of scored hashes is checked as well.
-  scored_at <- if (isTRUE(plan$.lock$locked)) plan$.lock$locked_at else
-    .hr_locked_refs[[plan$hash]]
+  scored_at <- reference_scored_at(plan)
   if (!is.null(scored_at)) {
     gr_abort(sprintf(paste0(
       "A benchmark began scoring this reference at %s, so contrasts registered now are not ",
@@ -568,7 +578,7 @@ hr_register_contrasts <- function(plan, contrasts, mdd) {
     gr_abort(sprintf(paste0(
       "The design has %s items in %s clusters, but the reference holds %d test or final ",
       "item(s) in %d cluster(s). Give hr_mdd() the design the benchmark will score."),
-      format(mdd$n_items), format(signif(mdd$n_clusters, 4)), n_ref, c_ref),
+      design_count(mdd$n_items), design_count(mdd$n_clusters), n_ref, c_ref),
       class = "gr_bad_setting")
   }
   tab <- data.frame(

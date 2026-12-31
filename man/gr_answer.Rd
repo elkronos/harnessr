@@ -68,7 +68,9 @@ populated only for PDF sources; \code{score} only for \code{retrieve} (cosine) a
 \code{rerank} (0-10, model-judged). Model-written evidence (\code{skim}) gets
 three more columns: \code{source_text}, the chunk the span
 claims to quote, plus \code{verified} and \code{match} from checking one against
-the other; see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}. Readers whose evidence is verbatim
+the other; see \code{\link[=gr_verify_evidence]{gr_verify_evidence()}}. So does the evidence of \code{agentic}
+for a chunk a model rewrote while segmenting, when only part of the
+chunk was shown. Readers whose evidence is verbatim
 chunk text do not carry them, because the span and its source are the
 same string. \code{kind} says what that row holds (\code{"verbatim"},
 \code{"extracted"} or \code{"answer"}) per row, because an \code{ensemble} mixes them.}

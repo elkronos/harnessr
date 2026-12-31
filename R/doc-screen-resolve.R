@@ -52,6 +52,7 @@
 #' s$table[, c("document", "decision", "screener_decision", "resolved_by")]
 gr_resolve <- function(screening, document, decision, by, reason = NA_character_,
                        at = Sys.time()) {
+  whole_args()
   if (!inherits(screening, "gr_screening")) {
     gr_abort("`screening` must be a gr_screening from gr_screen().",
              class = "gr_bad_screening")
@@ -64,7 +65,7 @@ gr_resolve <- function(screening, document, decision, by, reason = NA_character_
   by <- who$id
   # The decider's own reason stands where none was given for the record.
   if (length(reason) == 1L && is.na(reason)) reason <- who$reason
-  document <- as.character(whole_numbers(document))
+  document <- label_column_text(whole_numbers(document))
   if (!length(document) || anyNA(document)) {
     gr_abort("`document` must name at least one screened record.", class = "gr_bad_setting")
   }

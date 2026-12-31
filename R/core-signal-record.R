@@ -77,6 +77,7 @@
 #' bench <- hr_benchmark(arm, ref, runs = 5)
 #' hr_signals(bench)[, c("arm", "run", "item", "signal", "value")]
 hr_signal <- function(name, value, trace = NULL, item_id = NA_character_, refs = NULL) {
+  plain_args(amounts = "value")
   if (!is.character(name) || length(name) != 1L || !is_nonblank(name)) {
     gr_abort("`name` must be one non-blank string.", class = "gr_bad_setting")
   }
@@ -302,10 +303,8 @@ signal_rows <- function(st, run_id) {
 #' @noRd
 signal_flat <- function(x) {
   if (is.null(x)) return(NULL)
-  if (!is.list(x)) return(with_plain_numbers(as.character(x)))
-  with_plain_numbers(
-    vapply(x, function(v) if (length(v)) as.character(v)[[1L]] else NA_character_,
-           character(1), USE.NAMES = FALSE))
+  if (!is.list(x)) return(split_id_text(x))
+  vapply(x, function(v) if (length(v)) split_id_text(v)[[1L]] else NA_character_, character(1), USE.NAMES = FALSE)
 }
 
 #' @export

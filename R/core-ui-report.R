@@ -316,8 +316,7 @@ report_prepare <- function(item, text, title = NULL, k = NULL) {
   }
   saved <- inherits(tr, "hr_trace_saved")
   source <- if (saved) as_chr1(tr$source, "<object>") else "<session>"
-  obj <- jsonlite::parse_json(as_json.default(trace_save_list(tr), pretty = FALSE),
-                              simplifyVector = FALSE)
+  obj <- trace_as_read(trace_save_list(tr))
   m <- mask_secrets_walk(list(trace = obj, source = source, title = title))
   opts <- if (is.list(obj$config)) obj$config$options else NULL
   actor <- if (is.list(obj$actor)) obj$actor[c("owner", "run_by", "approved_by")] else NULL
@@ -808,7 +807,12 @@ report_events <- function(rp) {
                    at_utc = ifelse(is.na(ev$at_utc), NA_character_,
                                    format(ev$at_utc, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")),
                    kind = ev$kind, label = ev$label, stringsAsFactors = FALSE)
-  if (identical(rp$text, "collapsed")) df$detail <- report_url_text(ev$detail)
+  if (identical(rp$text, "collapsed")) {
+    detail <- ev$detail
+    set <- ev$label %in% paste0("event.", .hr_report_settings)
+    detail[set] <- plain_digits(detail[set])
+    df$detail <- report_url_text(detail)
+  }
   df$note <- report_url_text(ev$note)
   c(head,
     "<p>Local steps, errors, refusals and the budget stop, in the order they happened.</p>",
@@ -828,6 +832,10 @@ report_served <- function(rp) {
     report_table(mm, paste0(rp$cap, "Requests answered by another model"),
                  numeric_cols = "step"))
 }
+
+#' The typed events that hold a setting's value or a limit.
+#' @noRd
+.hr_report_settings <- c("setup", "parameter", "cap")
 
 #' A section for each type of typed event the trace holds (hr_trace_event()),
 #' in a fixed order; nothing for a trace that holds none.
@@ -850,7 +858,9 @@ report_typed_events <- function(rp) {
     for (cl in cols) {
       df[[cl]] <- vapply(idx, function(i) {
         v <- steps[[i]]$detail[[cl]]
-        if (is.null(v)) NA_character_ else paste(format(v), collapse = ", ")
+        if (is.null(v)) return(NA_character_)
+        # A setting's value is saved as 1e+05 and shown as 100000.
+        paste(if (type %in% .hr_report_settings) plain_show(v) else format(v), collapse = ", ")
       }, character(1))
     }
     if (identical(type, "tool")) {

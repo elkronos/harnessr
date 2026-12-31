@@ -332,6 +332,7 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' gr_screen_sample_size(frame = "stacked", max_lost = 15, frame_n = 9000)
 gr_screen_sample_size <- function(recall_target = 0.95, conf = 0.95, prevalence = NULL,
                                   frame = "all", max_lost = NULL, frame_n = NULL) {
+  whole_args()
   check_recall_target(recall_target)
   check_conf(conf)
   frame <- lower_text(trimws(as_chr1(frame, "")))

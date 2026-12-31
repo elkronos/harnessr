@@ -20,7 +20,8 @@ hr_design_study(
   size_by = c("gate", "formula"),
   base = NULL,
   search_tasks = character(0),
-  signoff_rule = NULL
+  signoff_rule = NULL,
+  cost_test = TRUE
 )
 }
 \arguments{
@@ -65,6 +66,12 @@ rule's \code{min_conf} and \code{min_clusters} also set the least size of the st
 With a rule, \code{search_tasks} may not be empty and \code{settings} may list only
 what a profile may hold (see \code{\link[=hr_register_profile]{hr_register_profile()}}). Both are checked
 before the model is asked.}
+
+\item{cost_test}{Whether the comparison registered in \code{spec} also needs the
+new arm to cost less per run than the reference, as in \code{\link[=hr_contrast]{hr_contrast()}}.
+\code{TRUE} is the default; the design's \code{note} then says so. Give \code{FALSE}
+when the goal is accuracy alone: a registered comparison cannot be
+changed once there are results. Only used with \code{base}.}
 }
 \value{
 An object of class \code{hr_study_design}: a list with \code{hypothesis},
@@ -75,8 +82,9 @@ closed form, rounded up), \code{n_floor} (the tasks the gate needs for the
 margin when no task differs), \code{power} (the gate's exact power at
 \code{n_tasks} under the model above, \code{NA} when the design is too large to
 enumerate), \code{power_target}, \code{expected_discordant} and \code{note}. With
-\code{base} it also has \code{spec}, \code{NULL} when the design is not runnable: a list
-with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal, which records
+\code{base} it also has \code{cost_test}, and \code{spec}, \code{NULL} when the design is not
+runnable: a list with \code{proposal} (the registered \code{\link[=hr_propose]{hr_propose()}} proposal,
+which records
 \code{n_tasks} and \code{seeds} as its planned size: run that many and gate them
 once, since a sign-off rule refuses any other number), \code{experiment}
 (the \code{arms}, \code{seeds}, \code{max_usd}, \code{run_usd} and \code{contrasts} of
@@ -104,8 +112,11 @@ with a \code{signoff_rule} its margin may not be wider than the rule's
 \section{How the study is sized}{
 
 With \code{size_by = "gate"}, the default, the number of tasks is the fewest
-at which \code{\link[=hr_gate]{hr_gate()}} with its defaults passes equal arms with probability
-\code{power}. The search starts at the larger of two bounds: the closed form
+at which the accuracy test of \code{\link[=hr_gate]{hr_gate()}} with its defaults passes equal
+arms with probability \code{power}. When the comparison also needs the new arm to
+cost less (\code{cost_test}), that is a second condition, which \code{power} does not
+cover: arms of equal accuracy and equal cost fail it.
+The search starts at the larger of two bounds: the closed form
 of \code{\link[=hr_n_needed]{hr_n_needed()}}, and the tasks the gate needs for the margin when no
 task differs (36 for a margin of 0.10 and 72 for 0.05), since the gate
 never gives an interval narrower than that. From there the power is

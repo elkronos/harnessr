@@ -65,7 +65,10 @@ an entry; the \code{\link[=hr_replay_client]{hr_replay_client()}} key keeps it.}
 
 \item{label}{Short label for the trace entry.}
 
-\item{...}{Extra top-level body fields, each given once.}
+\item{...}{Extra top-level body fields, each given once. They are merged
+into the request as the client's \code{extra_body} is (see \code{\link[=hr_client]{hr_client()}}): the
+entries of an array are added after those there, whether you write it as
+\code{list("X")}, \code{c("X", "Y")} or \code{I("X")}, and one bare value replaces.}
 
 \item{effort}{Reasoning effort for this call, or \code{NULL} (the default) to
 send none. One string, or a character vector named by label prefix,

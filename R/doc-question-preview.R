@@ -50,6 +50,7 @@
 #' unlink(f)
 #' @export
 gr_read_preview <- function(sources, source, question, spec) {
+  whole_args()
   force(sources)
   force(source)
   force(question)
@@ -71,6 +72,7 @@ gr_read_preview <- function(sources, source, question, spec) {
 #' @rdname gr_read_preview
 #' @export
 gr_check_preview <- function(preview, sources, source, question, spec, ..., allow_local = FALSE) {
+  whole_args()
   if (...length() || !identical(allow_local, TRUE)) {
     gr_abort("Set allow_local = TRUE to check this file locally.", class = "gr_preview_denied")
   }
@@ -200,10 +202,10 @@ print.gr_read_preview <- function(x, ...) {
   else if (!x$checked) cat("Cost unknown until a local check.\n")
   else {
     cat(sprintf("Estimated cost at the output limit is %s US dollars for one request.\n",
-                format(call$estimate_usd, digits = 4L)))
+                format(call$estimate_usd, digits = 4L, scientific = FALSE)))
     if (raised) {
       cat(sprintf("At the raised limit it is %s US dollars. Plan for this one over HTTP.\n",
-                  format(call$sent_estimate_usd, digits = 4L)))
+                  format(call$sent_estimate_usd, digits = 4L, scientific = FALSE)))
     }
     if (!is.na(call$as_of)) cat(sprintf("Prices as of %s.\n", call$as_of))
   }

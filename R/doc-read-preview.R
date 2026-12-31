@@ -24,6 +24,15 @@
 # than quietly skipping the document.
 # ---------------------------------------------------------------------------
 
+#' The heading of each chunk, NA where it has none. `structural` writes a
+#' placeholder there (`.gr_no_section`), which is not a heading.
+#' @noRd
+chunk_headings <- function(section) {
+  sec <- as.character(section)
+  sec[!is.na(sec) & (!nzchar(trimws(sec)) | sec %in% .gr_no_section)] <- NA_character_
+  sec
+}
+
 #' Group chunks into the units a plan is made of.
 #'
 #' Sections when the segmenter recorded them, contiguous runs of chunks when it
@@ -31,7 +40,6 @@
 #' planner needs something to point at either way.
 #' @noRd
 preview_units <- function(d, target = 8L) {
-  sec <- as.character(d$section)
   # A placeholder is not a heading. `seg_structural()` writes the literal
   # "[no section]" where a chunk has none, so a document without headings
   # arrived here with a section column that was entirely placeholder rather
@@ -39,7 +47,7 @@ preview_units <- function(d, target = 8L) {
   # produced ONE unit spanning the document, and a plan that marked that single
   # unit "skim" sent one truncated excerpt and reported the answer complete:
   # 16% of an 18,000-token document read, `partial = FALSE`.
-  sec[!is.na(sec) & (!nzchar(trimws(sec)) | sec %in% .gr_no_section)] <- NA_character_
+  sec <- chunk_headings(d$section)
   if (!all(is.na(sec))) {
     # `rle` on the raw column would merge two same-named sections separated by a
     # third. Keying on a run id keeps them apart.
@@ -75,8 +83,8 @@ preview_unit_ids <- function(d, rows) {
 #' The label a unit is known by, in the plan and in the outline.
 #' @noRd
 preview_label <- function(d, rows) {
-  nm <- unique(as.character(d$section[rows]))
-  nm <- nm[!is.na(nm) & nzchar(nm)]
+  nm <- unique(chunk_headings(d$section[rows]))
+  nm <- nm[!is.na(nm)]
   if (length(nm)) nm[1] else paste("chunks", preview_unit_ids(d, rows))
 }
 

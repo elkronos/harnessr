@@ -74,7 +74,10 @@ hr_state$store_kinds <- list()
 #'
 #' @param name The kind, such as `"tool"`.
 #' @param ... Anything else to keep with the kind, such as `registry`, the
-#'   name of the registry its modules are kept in.
+#'   name of the registry its modules are kept in. `workers`, a list of two
+#'   functions, says what a parallel worker needs to have the same modules:
+#'   `snapshot()` returns it in the process that sends the work, and
+#'   `restore(values)` puts it in place in the worker.
 #' @param get,set,check Functions as described above, or `NULL`.
 #' @return `name`, invisibly.
 #' @seealso [hr_register()], [hr_modules()], [hr_check_module()]
@@ -94,6 +97,7 @@ hr_state$store_kinds <- list()
 #' hr_register("demo", "one", fn = identity, description = "the first")
 #' hr_modules("demo")
 hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
+  plain_args()
   if (!is_nonblank(name)) gr_abort("A kind's name must be a non-empty string.")
   if ((!is.null(get) && !is.function(get)) || (!is.null(set) && !is.function(set)) ||
       (!is.null(check) && !is.function(check))) {
@@ -101,7 +105,7 @@ hr_register_kind <- function(name, ..., get = NULL, set = NULL, check = NULL) {
   }
   refuse_repeats(list(...), "in `...`")
   kinds <- hr_state$kinds
-  kinds[[name]] <- c(list(name = name), list(...))
+  kinds[[name]] <- c(list(name = name), plain_values(list(...)))
   hr_state$kinds <- kinds
   access <- hr_state$kind_access
   access[[name]] <- list(get = get, set = set, check = check)

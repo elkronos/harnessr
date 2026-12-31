@@ -141,13 +141,13 @@ test_that("numeric scores, ids, labels and signal values are stored alike", {
   labels <- same_everywhere(function() {
     levels(harnessr:::baseline_labels(c(0.5, 100000, 0.5), 3L))
   })
-  expect_identical(labels, c("0.5", "1e+05"))
+  expect_identical(labels, c("0.5", "100000"))
   value <- same_everywhere(function() {
     tr <- hr_trace()
     hr_signal("a", c(0.25, 100000), tr)
     hr_signals(tr)$value
   })
-  expect_identical(value, c("0.25", "1e+05"))
+  expect_identical(value, c("0.25", "100000"))
   fn <- function(item, output, label) nchar(output) > 100000 * 0.35
   same_everywhere(function() harnessr:::scorer_fn_sha256(fn))
 })
@@ -502,4 +502,76 @@ test_that("a refused request names its spending limit the same in every session"
   })
   expect_match(got, "100000 prompt tokens", fixed = TRUE)
   expect_match(got, "of its $0.35 limit", fixed = TRUE)
+})
+
+# The digits option too, which format() reads where no digits are named.
+same_with_digits <- function(f) {
+  got <- same_everywhere(f)
+  withr::with_options(list(digits = 3), expect_identical(suppressMessages(suppressWarnings(f())), got))
+  got
+}
+
+test_that("a refused retry, a monitor's proposal and a cost finding are worded the same in every session", {
+  for (o in c(number_options, list(few = list(digits = 3)))) {
+    said <- withr::with_options(o, {
+      tr <- hr_trace(governor = hr_governor(max_wall_clock_s = 1500))
+      tr$started <- Sys.time() - 1234.5
+      gate <- list(model = "m", label = "x", input_tokens = 1, max_output = 1)
+      suppressWarnings(harnessr:::retry_check(tr, gate, list(), wait = 1234.5))
+    })
+    expect_match(said$message, "the pause of 1234.5 seconds", fixed = TRUE)
+    # Whole seconds have no decimals, so a slow machine does not matter.
+    expect_match(said$message, "it has lasted [0-9]+([.][0-9])? seconds")
+  }
+  said <- same_with_digits(function() {
+    runs <- data.frame(correct = rep(c(TRUE, FALSE, TRUE), c(19, 11, 10)), spent_usd = 0.0123, arm = "a",
+                       task = "t", seed = 1:40, status = "done")
+    list(hr_monitor(runs, mode = "propose")$proposals$hypothesis, hr_findings(runs)$findings)
+  })
+  expect_match(said[[1]], "the pass rate moved from 0.95 to 0.5.", fixed = TRUE)
+  expect_match(said[[2]], "at 0.0123 US dollars a run", fixed = TRUE, all = FALSE)
+})
+
+test_that("a gate's reasons and an admission's reasons are worded the same in every session", {
+  runs <- expand.grid(arm = c("new", "reference"), task = sprintf("t%02d", 1:12), stringsAsFactors = FALSE)
+  runs <- cbind(runs, cluster = runs$task, seed = 1L, status = "done", spent_usd = 0.01,
+                started = "2099-01-01T00:00:00Z",
+                correct = !(runs$arm == "new" & runs$task %in% c("t01", "t02", "t03", "t04")))
+  g <- same_with_digits(function() {
+    p <- hr_propose("p", hr_contrast("new", "reference", margin = 0.125), "c", "h", max_usd = 5)
+    hr_gate(p, runs)[c("reasons", "notes")]
+  })
+  expect_match(g$reasons, "the lower end of the interval, -0[.][0-9]{4}, is not above minus the margin, -0[.]125",
+               all = FALSE)
+  alt <- list(expertise = "skilled", epsilon = 0.1625, q = 0.05)
+  got <- same_with_digits(function() {
+    c(harnessr:::admit_alt(list(), alt)$reason,
+      harnessr:::admit_alt(list(), utils::modifyList(alt, list(epsilon = 0.1, q = 0.0725)))$reason)
+  })
+  expect_match(got[[1]], "at epsilon 0.1625, above the rule of thumb 0.15", fixed = TRUE)
+  expect_match(got[[2]], "at q = 0.0725, above its default 0.05", fixed = TRUE)
+})
+
+test_that("the notes of a design are worded the same in every session", {
+  got <- same_with_digits(function() {
+    c(harnessr:::design_size(0.3, 0.1234, 0.8, "gate", conf = 0.975)$note,
+      hr_mdd(20, 20, p_disc = 0.115, icc = 0)$note)
+  })
+  expect_match(got[[1]], "give hr_gate() conf = 0.975", fixed = TRUE)
+  expect_match(got[[2]], "about 2.3 discordant", fixed = TRUE)
+})
+
+test_that("the notes of an experiment's report are worded the same in every session", {
+  tasks <- stats::setNames(lapply(1:6, function(i) list(i = i)), paste0("t", 1:6))
+  arms <- list(a = list(usd = 0.0101), b = list(usd = 0.0202), c = list(usd = 0.0203))
+  runner <- function(arm, task, seed, run_dir) {
+    list(correct = (task$i + seed) %% 3 > 0, spent_usd = arm$usd * if (seed == 2) 3 else 1, seen = seed == 3)
+  }
+  ex <- suppressWarnings(hr_experiment(arms, tasks, runner, no_dir(), seeds = 1:3))
+  notes <- same_with_digits(function() {
+    hr_experiment_report(ex, "a", margin = 0.02125, B = 100, compare_at = "usd", accept = "seen")$notes
+  })
+  expect_match(notes, "at level 97.5%", fixed = TRUE, all = FALSE)
+  expect_match(notes, "above the 2.125-point margin", fixed = TRUE, all = FALSE)
+  expect_match(notes, "On average b spent 0[.][0-9]+ and a 0[.][0-9]+, of a budget of 0[.][0-9]+", all = FALSE)
 })

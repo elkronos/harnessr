@@ -816,3 +816,35 @@ test_that("tidying after a test run removes the empty folders it made, with or w
   expect_false(dir.exists(file.path(root, "mix")))
   expect_true(dir.exists(file.path(root, "keep", "deep")))
 })
+
+test_that("a bash call too long to start is told so, and not as an exit code", {
+  ctx <- tool_ctx()
+  obs <- run_tool(ctx, "bash", list(command = paste0("echo '", strrep("a", 1500000L), "' > long.txt")))
+  expect_false(obs$ok)
+  expect_match(obs$text, "The command did not run.", fixed = TRUE)
+  expect_match(obs$text, "could not be started", fixed = TRUE)
+  expect_match(obs$text, "Split it", fixed = TRUE)
+  expect_false(grepl("exit code", obs$text, fixed = TRUE))
+  expect_false(file.exists(file.path(ctx$sandbox$root, "long.txt")))
+})
+
+test_that("a tool of another layer gets a whole number above 2^53 as its digits", {
+  tool <- list(name = "t", parameters = list(type = "object", properties = list(
+    id = list(type = "integer"), ids = list(type = "array"), n = list(type = "integer"))))
+  json <- '{"id": 1849273645182930947, "ids": [9007199254740993, 2], "n": 3}'
+  got <- harnessr:::ag_parse_args(json, tool, digits = TRUE)
+  expect_identical(got, list(id = "1849273645182930947", ids = list("9007199254740993", 2L), n = 3L))
+  expect_type(harnessr:::ag_parse_args(json, tool)$id, "double")
+  # Text where a whole number is asked for is still refused.
+  expect_identical(harnessr:::ag_parse_args('{"id": "1849273645182930947"}', tool, digits = TRUE)$kind, "bad_args")
+})
+
+test_that("a 64-bit integer that a registered tool returns is shown as its value", {
+  local_extra_tool()
+  reg <- harnessr:::ag_state$tools
+  reg$count_lines$fn <- function(args, ctx) as_int64(41)
+  assign("tools", reg, envir = harnessr:::ag_state)
+  ctx <- tool_ctx()
+  ctx$tools <- harnessr:::ag_tool_defs(extra = "count_lines")
+  expect_identical(run_tool(ctx, "count_lines", list(path = "R/a.R"))$text, "41")
+})

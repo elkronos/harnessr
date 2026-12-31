@@ -21,7 +21,9 @@ hr_trace(
 \arguments{
 \item{run_id}{Optional identifier; generated when omitted.}
 
-\item{meta}{Named list of run-level metadata, each name given once.}
+\item{meta}{Named list of run-level metadata, each name given once. A whole
+number no double holds (a long 64-bit id) keeps every digit when the trace
+is saved, and a trace read back has it as text.}
 
 \item{system, owner, run_by, purpose, approved_by}{Who the run is for and who
 ran it: the system it belongs to, the person or team accountable for that

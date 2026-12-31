@@ -29,6 +29,7 @@
 as_chr1 <- function(x, default = "") {
   if (is.null(x)) return(default)
   if (length(x) == 0L) return(default)
+  x <- int64_text(x)
   x <- if (is.double(x) || is.list(x)) with_plain_numbers(as.character(x)) else as.character(x)
   x <- x[!is.na(x)]
   if (length(x) == 0L) return(default)
@@ -139,10 +140,12 @@ refuse_repeats <- function(x, where, deep = FALSE, path = "", class = "gr_bad_se
                      paste0("'", path, twice, "'", collapse = ", "), where),
              class = class)
   }
-  if (deep && is.list(x)) for (i in seq_along(x)) {
-    if (is.list(x[[i]])) {
-      refuse_repeats(x[[i]], where, deep = TRUE, class = class,
-                     path = if (nzchar(nms[i])) paste0(path, nms[i], ".") else path)
+  # The bare list: `[[` of a package_version gives the class back, without end.
+  bare <- if (deep && is.list(x)) unclass(x)
+  for (i in seq_along(bare)) {
+    if (is.list(bare[[i]])) {
+      refuse_repeats(bare[[i]], where, deep = TRUE, class = class,
+                     path = if (nzchar(names(bare)[i] %||% "")) paste0(path, names(bare)[i], ".") else path)
     }
   }
   invisible(x)
@@ -214,18 +217,45 @@ seq_between <- function(from, to) {
 #' setting is always reported rather than quietly replaced.
 #' @noRd
 clamp_warn <- function(x, lo, hi, what, integer = TRUE, class = "gr_clamped") {
+  x <- int64_numbers(x)
   out <- clamp(x, lo, hi)
   # Inf or a number past the integer range is NA as an integer: keep it to
   # the largest integer, so the result is a number and the warning names it.
   if (integer) out <- as.integer(clamp(out, -.Machine$integer.max, .Machine$integer.max))
   same <- tryCatch(isTRUE(all.equal(as.numeric(x), as.numeric(out))), error = function(e) FALSE)
   if (!same) {
+    # An amount such as 0.00005 US dollars is named as it is written.
+    show <- function(v) if (integer) format(v) else plain_show(v)
     gr_warn(sprintf("`%s` %s is outside [%s, %s]; using %s.",
-                    what, format(x), format(lo), format(hi), format(out)),
+                    what, show(x), show(lo), show(hi), show(out)),
             class = class)
   }
   out
 }
+
+#' Text to show with each number in it in plain digits: "0.00005" for "5e-05".
+#' The text must have a point for the decimal mark, not the session's `OutDec`.
+#' For text that is saved or hashed in the short form format() gives. A number
+#' of 1e15 or more, or as small, stays as it is, since its digits would be
+#' harder to read, and so does one that is part of a longer word.
+#' @noRd
+plain_digits <- function(x) {
+  number <- "(?<![[:alnum:]_.+-])-?[0-9](?:[.][0-9]+)?e[+-](?:0[0-9]|1[0-4])(?![[:alnum:]_]|[.][[:alnum:]])"
+  has <- !is.na(x) & validUTF8(x)
+  has[has] <- grepl(number, x[has], perl = TRUE)
+  if (!any(has)) return(x)
+  at <- gregexpr(number, x[has], perl = TRUE)
+  regmatches(x[has], at) <- lapply(regmatches(x[has], at), function(found) vapply(found, function(s) {
+    n <- as.numeric(s)
+    out <- with_plain_numbers(format(n, digits = 15, scientific = FALSE))
+    if (as.numeric(out) == n) out else with_plain_numbers(format(n, digits = 17, scientific = FALSE))
+  }, "", USE.NAMES = FALSE))
+  x
+}
+
+#' One value as text to show, in plain digits and with a point.
+#' @noRd
+plain_show <- function(v) plain_digits(with_plain_numbers(format(v)))
 
 #' Clamp a numeric into [lo, hi].
 #' @noRd
@@ -239,7 +269,7 @@ clamp <- function(x, lo = -Inf, hi = Inf) {
   # `expect_warning(suppressWarnings(...))` never firing: the inner handler is
   # established first and wins.
   force(x)
-  x <- suppressWarnings(as.numeric(x))
+  x <- suppressWarnings(as.numeric(int64_numbers(x)))
   # `||` short-circuits on a scalar, so a length-2 x reached `is.na(x)` and R
   # >= 4.3 stopped with "'length = 2' in coercion to 'logical(1)'": a message
   # naming neither the setting nor the function, from inside hr_budget(), for
@@ -633,6 +663,58 @@ int64_text <- function(v) {
 int64_columns <- function(df) {
   for (i in which(vapply(df, inherits, logical(1), "integer64"))) df[[i]] <- plain_int64(df[[i]])
   df
+}
+
+#' Arguments and columns that hold amounts, so a 64-bit integer there stays a
+#' number however large it is. Anything else may be an id, whose digits count.
+#' @noRd
+.int64_amounts <- c("spent_usd", "usd", "seconds", "tokens", "tokens_in", "tokens_out", "tokens_cached",
+                    "tokens_reasoning", "calls", "steps", "denials", "max_usd", "run_usd", "max_cost_usd",
+                    "max_calls", "max_tokens_total", "input_tokens", "output_tokens", "cached_input_tokens")
+
+#' `v` with every `bit64::integer64` vector in it as ordinary numbers: the
+#' vector itself, the columns of a data frame and the entries of a plain list,
+#' at any depth. One past 15 digits gives text, unless its name is among the
+#' amounts. An object the package or another one built is left as it is: a hash
+#' it carries is of its content. What holds no such vector comes back
+#' unchanged.
+#' @noRd
+plain_values <- function(v, amounts = NULL, name = "", depth = 0L) {
+  if (inherits(v, "integer64")) {
+    return(if (name %in% c(.int64_amounts, amounts)) int64_numbers(v) else plain_int64(v))
+  }
+  if (!is.list(v) || depth > 16L || (is.object(v) && !inherits(v, c("data.frame", "AsIs")))) return(v)
+  parts <- unclass(v)
+  nms <- names(parts) %||% rep("", length(parts))
+  hit <- FALSE
+  for (i in which(vapply(parts, function(e) is.list(e) || inherits(e, "integer64"), NA))) {
+    new <- plain_values(parts[[i]], amounts, nms[[i]], depth + 1L)
+    if (identical(new, parts[[i]])) next
+    parts[[i]] <- new
+    hit <- TRUE
+  }
+  if (!hit) return(v)
+  oldClass(parts) <- oldClass(v)
+  parts
+}
+
+#' The door of an export that takes data: called as its first line, it puts
+#' each argument the caller gave through plain_values(). With 'bit64' not
+#' loaded, `[`, unlist() and as.numeric() read a 64-bit integer as a tiny
+#' fraction, so it is made an ordinary number before any of them sees it. An
+#' argument that was left out, or that holds no such number, is not touched.
+#' `amounts` names the arguments and columns, besides the usual ones, that are
+#' quantities and not ids; `skip` those the function converts itself.
+#' @noRd
+plain_args <- function(amounts = NULL, skip = NULL, env = parent.frame()) {
+  for (k in setdiff(ls(env, all.names = TRUE, sorted = FALSE), c("...", skip))) {
+    if (eval(call("missing", as.name(k)), env)) next
+    old <- get(k, envir = env, inherits = FALSE)
+    if (!is.list(old) && !inherits(old, "integer64")) next
+    new <- plain_values(old, amounts, k)
+    if (!identical(new, old)) assign(k, new, envir = env)
+  }
+  invisible(NULL)
 }
 
 #' Whether any of these cluster names is NA or blank text. An unfilled cell of a

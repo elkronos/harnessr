@@ -105,3 +105,55 @@ test_that("overlap is cut whole from text that ends in a no-break or ideographic
     expect_false(any(grepl("^[[:space:]\u00a0]*[\"\u201d]", ch$text)))
   }
 })
+
+test_that("the recursive segmenter's overlap puts no space inside a word or number", {
+  filler <- paste(sprintf("Group %d kept a diary for the whole of the trial period", 1:12), collapse = ". ")
+  txt <- paste0(filler, ". The mean score was 45.2 points at follow-up. ", filler, ".")
+  cut <- function(txt, ...) {
+    suppressMessages(gr_segment(gr_ingest(txt, gr_ingest_spec(min_chars = 1, clean = "")),
+                                list(method = "recursive", overlap_tokens = 8, ...)))$chunks$text
+  }
+  a <- cut(txt, max_tokens = 48, separators = c("\n\n", "\n", ".", " "))
+  expect_gt(length(a), 2L)
+  expect_true(any(grepl("mean score was 45.2 points at follow-up", a, fixed = TRUE)))
+  # Every chunk is text the document holds, the overlap included.
+  held <- function(chunks, txt) vapply(chunks, function(x) grepl(trimws(x), txt, fixed = TRUE), logical(1))
+  expect_true(all(held(a, txt)))
+  url <- paste0("https://example.org/", paste(rep("abcdefghij", 60), collapse = "/"))
+  long <- paste(filler, url, filler)
+  b <- cut(long, max_tokens = 48, separators = c("\n\n", "\n", " ", ""))
+  expect_true(all(held(b, long)))
+  d <- cut(long, max_tokens = 48)
+  expect_true(all(held(d, long)))
+  # The overlap is still there, and still apart from the word after it.
+  words <- paste(rep(c("delta", "alpha", "gamma"), 60), collapse = " ")
+  w <- cut(words, max_tokens = 32)
+  expect_true(all(unlist(strsplit(trimws(w), " ", fixed = TRUE)) %in% c("delta", "alpha", "gamma")))
+  expect_gt(sum(lengths(strsplit(trimws(w), " ", fixed = TRUE))), 180L)
+  for (packing in c("greedy", "balanced")) {
+    e <- cut(txt, max_tokens = 48, packing = packing, separators = c(".", " "))
+    expect_true(all(held(e, txt)), label = packing)
+  }
+})
+
+test_that("a heading too long for the cap is shortened in each chunk and kept whole once", {
+  heading <- paste("Results of the second stage of the long running trial of the new treatment in the",
+                   "northern and southern regions during the winter and the following spring season")
+  body <- paste(sprintf("Site %d enrolled %d people.", 1:20, 30 + 1:20), collapse = " ")
+  f <- tempfile(fileext = ".md")
+  on.exit(unlink(f, expand = FALSE))
+  writeLines(c(paste("#", heading), "", body), f)
+  d <- suppressMessages(gr_segment(f, list(method = "structural", max_tokens = 48)))
+  tx <- d$chunks$text
+  expect_null(d$extra$cap_enforced)
+  expect_true(all(d$chunks$tokens <= 48))
+  has_body <- grepl("enrolled", tx)
+  expect_true(all(startsWith(tx[has_body], "## Results of")))
+  expect_identical(sum(!has_body), 1L)
+  expect_identical(sum(grepl(heading, tx, fixed = TRUE)), 1L)
+  for (i in 1:20) expect_true(any(grepl(sprintf("Site %d enrolled %d people.", i, 30 + i), tx, fixed = TRUE)))
+  expect_identical(unique(d$chunks$section), heading)
+  # A heading that leaves room is repeated whole, as before.
+  wide <- suppressMessages(gr_segment(f, list(method = "structural", max_tokens = 100)))$chunks$text
+  expect_true(all(startsWith(wide, paste0("## ", heading, "\n\n"))))
+})

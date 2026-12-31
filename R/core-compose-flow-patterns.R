@@ -62,6 +62,7 @@ NULL
 #' @export
 hr_flow_revise <- function(draft, check, revise, done, name, ..., max_times = 3L,
                            at_limit = c("stop", "go_on")) {
+  plain_args()
   if (!is.function(done)) gr_abort("`done` must be a function of what `check` returned.",
                                    class = c("hr_bad_flow", "gr_bad_setting"))
   at_limit <- match.arg(at_limit)
@@ -144,14 +145,15 @@ flow_count <- function(input) {
        share = max(votes) / length(said))
 }
 
-#' The text of what a step returned: its `text`, or the value itself.
+#' The text of what a step returned: its `text`, or the value itself. A whole
+#' number is written digit for digit, so 100000 and "100000" are one answer.
 #' @noRd
 flow_text <- function(x) {
   if (is.list(x)) x <- x[["text"]]
   if (!is.atomic(x) || length(x) != 1L || is.na(x)) {
     gr_abort("A choice or a vote must be one value, or a list with one `text`.", class = "hr_bad_flow")
   }
-  with_plain_numbers(as.character(x))
+  split_id_text(x)
 }
 
 #' Check a named list of steps against the names a pattern uses itself.

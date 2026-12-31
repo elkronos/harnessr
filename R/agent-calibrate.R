@@ -173,6 +173,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
                          adjust = c("bonferroni", "none"),
                          tasks_changed = c("error", "warning", "ignore"),
                          sandbox_args = list()) {
+  ag_plain_args()
   if (missing(max_usd) || !is.numeric(max_usd) || length(max_usd) != 1L || is.na(max_usd) ||
       max_usd <= 0) {
     ag_abort("`max_usd` must be one positive number: calibration calls the model.",
@@ -232,7 +233,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     # Two values can clean up to one name ("a/b" and "a:b"): the later arm
     # is told apart by its configuration's hash.
     if (!is.null(arms[[nm]]) && !identical(hr_config_hash(arms[[nm]]), hr_config_hash(cfg))) {
-      nm <- paste0(nm, "-", substr(hr_config_hash(cfg), 1L, 8L))
+      nm <- ag_calibrate_short(paste0(nm, "-", substr(hr_config_hash(cfg), 1L, 8L)))
     }
     arms[[nm]] <- cfg
     settings[[nm]] <- vals
@@ -300,7 +301,7 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
   if (spent_failed >= max_usd) {
     ag_abort(sprintf(paste0("Earlier pairing checks that failed in %s spent %s US dollars, ",
                             "which leaves nothing of `max_usd` = %s. Raise `max_usd`."),
-                     dir, format(round(spent_failed, 4)), format(max_usd)),
+                     dir, ag_usd_text(round(spent_failed, 4)), ag_usd_text(max_usd)),
              "ag_pairing_not_run")
   }
   pt <- tasks[seq_len(as.integer(min(pairing_tasks, length(tasks))))]
@@ -333,11 +334,11 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
     ag_abort(sprintf(paste0("The pairing check could not run: the budget admitted %d of %d ",
                             "run(s). `max_usd` = %s%s leaves too little for a run%s. Raise ",
                             "`max_usd`, or lower budget.max_usd in `base`."),
-                     length(pt) - length(not_run), length(pt), format(max_usd),
+                     length(pt) - length(not_run), length(pt), ag_usd_text(max_usd),
                      if (spent_failed > 0) sprintf(" (less %s spent by failed checks)",
-                                                   format(round(spent_failed, 4))) else "",
+                                                   ag_usd_text(round(spent_failed, 4))) else "",
                      if (is.null(run_usd)) "" else
-                       sprintf(", which may cost up to %s (budget.max_usd)", format(run_usd))),
+                       sprintf(", which may cost up to %s (budget.max_usd)", ag_usd_text(run_usd))),
              "ag_pairing_not_run")
   }
   # What the experiment's budget counted: interrupted runs too, and a run of
@@ -359,10 +360,10 @@ ag_calibrate <- function(client, model, tasks, grid, dir, max_usd, base = NULL, 
       list(message = sprintf(paste0(
         "The budget admitted no grid run: %s US dollars were left of `max_usd` = %s%s. ",
         "There are no proposals. Raise `max_usd`, or lower budget.max_usd."),
-        format(round(max(left, 0), 4)), format(max_usd),
+        ag_usd_text(round(max(left, 0), 4)), ag_usd_text(max_usd),
         if (is.null(grid_usd)) "" else
           sprintf(" and a run may cost up to %s (the largest budget.max_usd of the arms)",
-                  format(grid_usd))),
+                  ag_usd_text(grid_usd))),
         call = sys.call())))
   }
 
@@ -446,14 +447,14 @@ ag_calibrate_quiet <- function(expr) {
 #' @export
 print.ag_calibration <- function(x, ...) {
   cat(sprintf("<ag_calibration> %d arm(s), %s US dollars spent, in %s\n",
-              length(unique(x$experiment$arm)), format(round(x$spent_usd, 4)), x$dir))
+              length(unique(x$experiment$arm)), ag_usd_text(round(x$spent_usd, 4)), x$dir))
   p <- x$proposals
   if (!nrow(p)) {
     cat("  No proposals: the budget left too little to compare.\n")
   } else {
     for (i in seq_len(nrow(p))) {
-      cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], p$current[i],
-                  if (p$change[i]) p$proposed[i] else "keep", p$label[i]))
+      cat(sprintf("  %-28s %s -> %s  (%s)\n", p$setting[i], ag_plain_digits(p$current[i]),
+                  if (p$change[i]) ag_plain_digits(p$proposed[i]) else "keep", p$label[i]))
     }
   }
   if (any(p$change & !is.na(p$selected_from) & p$selected_from > 1L)) {
@@ -488,12 +489,21 @@ ag_calibrate_grid <- function(grid) {
 
 #' An arm's name from its settings, usable as a folder name:
 #' "repair.rounds-1__tools.catalog-bash_only". The same in every session, so
-#' a folder's arms are found again whatever its number options are.
+#' a folder's arms are found again whatever its number options are. The hash
+#' in a name that was cut is of the settings as they were written.
 #' @noRd
 ag_calibrate_arm_name <- function(vals) {
   one <- ag_plain_numbers(vapply(vals, function(v) paste(v, collapse = "."), character(1)))
   nm <- paste(sprintf("%s-%s", names(vals), one), collapse = "__")
-  gsub("[^A-Za-z0-9_.-]", "_", nm)
+  ag_calibrate_short(gsub("[^A-Za-z0-9_.-]", "_", nm), nm)
+}
+
+#' A name longer than a file system takes (255 bytes), cut and told apart by a
+#' hash of `text`. A shorter one is left as it is, so its folder still matches.
+#' @noRd
+ag_calibrate_short <- function(nm, text = nm) {
+  if (nchar(nm, "bytes") <= 255L) return(nm)
+  paste0(substr(nm, 1L, 100L), "--", substr(hr_hash(text), 1L, 16L))
 }
 
 #' The settings a configuration sets away from its profile, so a grid row

@@ -132,6 +132,7 @@ source_check_reference <- function(rows, reference) {
 #' @export
 gr_locate_quote <- function(sources, source, quote, chunk_id = NULL, first = NULL,
                             reference = NULL, mode = c("current", "snapshot"), answer = NULL) {
+  whole_args()
   mode <- match.arg(mode)
   x <- source_lookup(sources, source, mode)
   if (!is_nonblank(quote) || !validUTF8(enc2utf8(quote)) ||

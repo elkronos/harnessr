@@ -90,6 +90,7 @@
 #'         "longest")$answer
 gr_register_reader <- function(name, fn, signature, description = "", cost_calls = "",
                                calls = NULL, cost = NULL) {
+  whole_args()
   if (!is.function(fn)) gr_abort("`fn` must be a function of (chunks, question, client, spec, trace).")
   # answer_document(recipe = "auto") would never reach a reader of that name.
   if (identical(as_chr1(name, ""), "auto")) {
@@ -749,6 +750,7 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
                          effort_mode = c("static", "escalate"),
                          findings = c("text", "structured"), max_tool_steps = 8L,
                          auto_max_tokens = NULL, auto_above = NULL, embedder = NULL, ...) {
+  whole_args()
   warn_near_miss(list(...), names(formals(gr_read_spec)), "read")
   # Every argument but `...` is checked and resolved by the schema
   # (.gr_read_schema): ranges clamped with a warning, a missing number taken
@@ -832,7 +834,7 @@ gr_read_spec <- function(reader = "map_reduce", model = NULL, temperature = NULL
   if (isTRUE(p$verify)) list(verify = TRUE),
   # Only when not the default, for the same reason.
   nondefault_params(p, .gr_read_schema, .gr_read_late_params),
-  list(...)), class = "gr_read_spec")
+  whole_values(list(...))), class = "gr_read_spec")
   registry_get("reader", spec$reader)   # fail fast on a typo
   # Asked of a reader that answers no question, the check would silently do
   # nothing; say so once, where the spec is made.

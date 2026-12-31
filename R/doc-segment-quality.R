@@ -60,6 +60,7 @@
 #' ch <- gr_segment(doc, list(method = "sentence", max_tokens = 32))
 #' gr_seg_boundaries(ch, doc)
 gr_seg_boundaries <- function(x, doc) {
+  whole_args()
   text <- if (inherits(doc, "gr_document")) doc$text
           else if (is.character(doc) && length(doc) == 1L && !is.na(doc)) doc
           else gr_abort("`doc` must be a gr_document from gr_ingest(), or one string of text.",
@@ -275,12 +276,14 @@ seg_owner_by_text <- function(units, segs) {
 #' gr_seg_pk("0110", "0100", k = 2)
 #' gr_seg_windowdiff("0110", "0100", k = 2)
 gr_seg_pk <- function(reference, hypothesis, k = NULL) {
+  whole_args()
   seg_window_error(reference, hypothesis, k, function(r, h) (r > 0) != (h > 0))
 }
 
 #' @rdname gr_seg_pk
 #' @export
 gr_seg_windowdiff <- function(reference, hypothesis, k = NULL) {
+  whole_args()
   seg_window_error(reference, hypothesis, k, function(r, h) r != h)
 }
 
@@ -426,6 +429,7 @@ seg_boundary_vector <- function(x, what) {
 #' hr_options(old)
 gr_seg_recall <- function(reference, segmenters, k = c(1, 3, 5), client = NULL, read = list(),
                           split = "test", governor = NULL, trace = NULL) {
+  whole_args()
   check_reference(reference)
   if (!is.numeric(k) || !length(k) || anyNA(k) || any(k < 1) || any(k != round(k))) {
     gr_abort("`k` must be whole numbers of at least 1.", class = "gr_bad_setting")

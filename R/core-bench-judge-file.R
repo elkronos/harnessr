@@ -343,7 +343,7 @@ validation_intact <- function(x) {
     }
     return(TRUE)
   }
-  if (!identical(validation_hash(x), x$hash)) {
+  if (!hash_same(validation_hash(x), x$hash)) {
     return("the validation record was changed after it was made")
   }
   TRUE
@@ -596,6 +596,7 @@ validation_from_file <- function(obj) {
 #' hr_judge_validation_check(shared, labels)$ok
 #' unlink(path)
 hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
+  plain_args()
   validation_check_intact(record, "record")
   if (!is.numeric(tolerance) || length(tolerance) != 1L || is.na(tolerance) ||
       !is.finite(tolerance) || tolerance < 0) {
@@ -606,9 +607,13 @@ hr_judge_validation_check <- function(record, labels, tolerance = 0.01) {
              class = "gr_bad_setting")
   }
   cfg <- record$config
+  # Made from the configuration again where that gives the hash on record: the
+  # labels may carry the one an earlier version gave it.
+  config_hash <- judge_config_hash(cfg)
+  if (!hash_same(config_hash, record$config_hash)) config_hash <- record$config_hash
   parts <- list(mode = cfg$mode, orders = as.integer(cfg$orders), positive = cfg$positive,
                 pass_levels = cfg[["pass_levels", exact = TRUE]], levels = NULL,
-                hash = record$config_hash)
+                hash = config_hash)
   boot <- !is.null(record$B) && !is.null(record$seed)
   computed <- tryCatch(
     validation_stats(parts, labels, positive = NULL, B = if (boot) record$B else 0L,
@@ -753,7 +758,9 @@ print.hr_judge_validation_check <- function(x, ...) {
 #'   hash the record names.
 #' @param items A data frame with one row per item and the character columns
 #'   `response` (what the judge grades) and `reference` (the reference
-#'   answer).
+#'   answer). A row where either is missing or blank is refused
+#'   (`gr_bad_setting`) before any request is sent: the judge never sees such
+#'   an item, so it says nothing about the judge.
 #' @param human The human label for each row of `items`: logical (`TRUE`
 #'   where the person judged the response right), or the grades as text or
 #'   numbers on the configuration's scale. `NA` where no person labelled the
@@ -797,9 +804,10 @@ print.hr_judge_validation_check <- function(x, ...) {
 hr_judge_revalidate <- function(record, judge_config, items, human, client, governor = NULL,
                                 draw_index = 0L, cluster = NULL, inclusion_prob = NULL,
                                 ceiling = NULL) {
+  plain_args()
   validation_check_intact(record, "record")
   check_judge_config(judge_config)
-  if (!identical(record$config_hash, judge_config$hash)) {
+  if (!hash_same(judge_config$hash, record$config_hash)) {
     why <- attr(hr_judge_valid(record, judge_config), "reason")
     gr_abort(sprintf(paste0("`judge_config` is not the configuration the record was made for: ",
                             "%s. A record holds for one configuration, so rerun it with the ",
@@ -829,6 +837,16 @@ hr_judge_revalidate <- function(record, judge_config, items, human, client, gove
   if (anyNA(response) || anyNA(reference)) {
     gr_abort("`items` must have a `response` and a `reference` on every row.",
              class = "gr_bad_setting")
+  }
+  # judge_run() refuses blank text too, but only once it comes to that item.
+  for (nm in c("response", "reference")) {
+    blank <- which(!nzchar(trimws(if (nm == "response") response else reference)))
+    if (length(blank)) {
+      gr_abort(sprintf(paste0("The `%s` is blank in %d row(s) of `items` (row %s%s), which the judge cannot ",
+                              "grade. Take them out of `items` and `human`. Nothing was sent."), nm,
+                       length(blank), paste(utils::head(blank, 10L), collapse = ", "),
+                       if (length(blank) > 10L) ", ..." else ""), class = "gr_bad_setting")
+    }
   }
   cfg <- judge_config
   # Settle what the validation after the judge run would refuse, before any

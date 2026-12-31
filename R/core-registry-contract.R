@@ -68,6 +68,7 @@ hr_contract_version <- function() "0.4"
 #'   kind = "function", name = "double_it")
 hr_check_module <- function(fn, run, rules = list(), kind = "module", name = NA_character_,
                             card = NULL) {
+  plain_args()
   if (!is.null(card) && !inherits(card, "hr_card")) {
     gr_abort("`card` must come from hr_card(), or be NULL.", class = "gr_bad_setting")
   }

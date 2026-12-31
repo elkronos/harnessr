@@ -137,10 +137,13 @@ stop_if_no_credentials <- function(client) {
 #' @param extra_body Named list merged into every request body: an object is
 #'   merged field by field, the entries of an array (such as `tools`) are
 #'   added after those the request already has, and any other value replaces
-#'   the one there. A field given twice is refused. A reasoning
-#'   effort set here (`list(reasoning = list(effort = "low"))`) is the client's
-#'   default; the `effort` setting of [gr_read_spec()] replaces it for the
-#'   calls it covers. Extra fields cannot replace or remove the selected
+#'   the one there. An array is a list without names, a vector of any length
+#'   but one, a vector in `I()`, or the rows of a matrix or a data frame, so
+#'   `stop = c("X", "Y")` is added to and `stop = "X"` replaces. A field given
+#'   twice is refused. A reasoning effort set here
+#'   (`list(reasoning = list(effort = "low"))`) is the client's default; the
+#'   `effort` setting of [gr_read_spec()] replaces it for the calls it covers.
+#'   Extra fields cannot replace or remove the selected
 #'   model. Use the client's `model` argument or pass `model` to [hr_call()].
 #'   If you override the output limit, the final request must contain one
 #'   positive whole number in the field for that API. Chat accepts either
@@ -242,6 +245,8 @@ hr_client <- function(model = NULL, api = NULL, api_key = NULL, base_url = NULL,
                       retry_pause_base = NULL, timeout = NULL, extra_body = list(),
                       headers = NULL, prompt_cache = c("5m", "1h", "none"),
                       cache_marks = c("both", "prefix")) {
+  plain_args(skip = "extra_body")
+  extra_body <- body_values(extra_body)
   api <- match.arg(as_chr1(api %||% hr_options("api")), c("responses", "chat", "messages"))
   prompt_cache <- match.arg(prompt_cache)
   cache_marks <- match.arg(cache_marks)

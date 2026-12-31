@@ -70,10 +70,13 @@ ag_protected_default <- function() {
 #'   to run: by `find -exec`, `awk`, the `e` command of `sed`, a git alias
 #'   that starts with `!`, `git bisect run`, `git difftool -x`, `git grep -O`,
 #'   `git rebase -x`, `git submodule foreach`, `sort --compress-program`,
-#'   `rg --pre` and `make SHELL=`. What a script file or a makefile runs is
-#'   not seen, nor a program that another variable given to `make` names. A
-#'   usual shell given to `make` (`/bin/bash -o pipefail`, `$SHELL`,
-#'   `$(which bash)`) is not judged; one from another folder (`./bash`) is.
+#'   `rg --pre` and `make SHELL=`. Only these forms are read. What a script
+#'   file, a `sed` script held in a variable or a makefile runs is not seen,
+#'   nor a program named in another way: by `git filter-branch`, a pager or
+#'   credential setting of git, a variable such as `GIT_EDITOR` or `PAGER`,
+#'   or another variable or `--eval` given to `make`. A usual shell given to
+#'   `make` (`/bin/bash -o pipefail`, `$SHELL`, `$(which bash)`) is not judged;
+#'   one from another folder (`./bash`) is.
 #'   \item{`protected_write`}{A shell command that writes to a protected
 #'     path is denied. Each write is judged by its target: an output
 #'     redirection, or the paths given to a writing command (`rm`, `mv`,
@@ -88,12 +91,15 @@ ag_protected_default <- function() {
 #'     read inside, and a write whose target is left to a variable the
 #'     command does not set is denied when a protected name appears
 #'     anywhere in it. Writes made from code (an R or Python script), and
-#'     by other programs that write (`tar -x`, `sort -o`), are not seen here;
-#'     the loop puts those back after the call (see [ag_run()]).}
+#'     by other programs that write (`tar -x`, `sort -o`, the `w` command of
+#'     `sed`), are not seen here; the loop puts those back after the call (see
+#'     [ag_run()]).}
 #'   \item{`allowlist`}{Only when the policy has an allowlist: a shell
 #'     command not on it, or an interpreter given inline code, asks a
 #'     person, so an automated run denies it, unless it is one of the exact
-#'     commands of [ag_approve_rules()].}
+#'     commands of [ag_approve_rules()]. It limits which programs start, not
+#'     what they do: `git`, `make`, `R` and `Rscript` can run any code from a
+#'     file, so an allowlist does not take the place of a sandbox.}
 #' }
 #' Then every other call is allowed.
 #'
@@ -143,6 +149,7 @@ ag_protected_default <- function() {
 #' ag_policy_check(pol, list(name = "view", arguments = '{"path": "R/a.R"}'))
 ag_policy <- function(protected = ag_protected_default(), network = FALSE, max_denials = 5L,
                       automated = TRUE, rules = list(), allowlist = NULL, new_tests = FALSE) {
+  ag_plain_args()
   if (!is.null(allowlist) && (!is.character(allowlist) || anyNA(allowlist) ||
                               !length(allowlist))) {
     ag_abort("`allowlist` must be NULL or a character vector of command names.",

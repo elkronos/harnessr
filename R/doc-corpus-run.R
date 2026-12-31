@@ -66,7 +66,8 @@ limit_note <- function(ans) {
 #' embeddings request. FALSE when the trace does not say.
 #' @noRd
 only_embeddings_refused <- function(ans) {
-  tr <- ans[["trace", exact = TRUE]]
+  # This run's refusals only: the trace may hold other reads.
+  tr <- if (inherits(ans, "gr_answer")) answer_trace(ans) else ans[["trace", exact = TRUE]]
   refused <- if (inherits(tr, "gr_trace")) tr$refusals else NULL
   length(refused) > 0L && all(vapply(refused, function(r) {
     is.list(r) && identical(r[["label", exact = TRUE]], "embed.request")
@@ -387,6 +388,7 @@ gr_read_many <- function(sources, question, recipe = "thorough", client = NULL,
                          store = NULL, on_error = c("continue", "stop"),
                          max_total_usd = NULL, max_total_calls = NULL,
                          keep_answers = TRUE, recursive = FALSE, trace = NULL, ...) {
+  whole_args()
   on_error <- match.arg(on_error)
   read_corpus(sources, question, recipe, client, store, on_error, max_total_usd,
               max_total_calls, keep_answers, recursive, trace, overrides = list(...))
@@ -502,7 +504,7 @@ read_corpus <- function(sources, question, recipe, client, store, on_error, max_
   if (default_usd && length(sources) > 1L) {
     gr_msg(sprintf(paste0("This run stops once it has spent %s US dollars in all, the default. ",
                           "Set `max_total_usd` to change that; Inf switches it off."),
-                   format(max_total_usd)))
+                   format(max_total_usd, scientific = FALSE)))
   }
   if (is.null(max_total_calls) && (default_usd || is.null(max_total_usd)) && length(sources) > 1L) {
     # Doubles, not integers: 3L * 1000000000L overflows to NA, and the notice

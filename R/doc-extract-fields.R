@@ -34,7 +34,7 @@
 #'   present. A value that carries more than one number, such as "120 (60 per
 #'   arm)", is recorded as missing rather than run together, and so is one
 #'   that reads more than one way: a scale word or suffix ("3 million",
-#'   "12k"), a comma that is neither between groups of three digits nor after
+#'   "12k", "$1.2 B"), a comma that is neither between groups of three digits nor after
 #'   a lone zero ("1,5"; "1,204" and "0,85" are read), a superscript or a
 #'   fraction character after the number, a dash between a word and the number
 #'   with a space on each side ("change - 45"), a fraction in an
@@ -44,6 +44,14 @@
 #'   the field as not reported. Digits of other scripts (Arabic-Indic,
 #'   Persian, full-width) and a typeset minus sign are read as they are meant,
 #'   and so is a sign before a currency mark ("-$3,400").
+#'
+#'   A `T`, `K`, `m` or `M` after a number is a unit ("3 T" is 3) unless the
+#'   answer, its quotation or the document shows that it scales money, and a
+#'   `B` always scales. The text cannot always tell: "3 T" from "It was SAR 3
+#'   T in 2023" is kept as 3, since SAR is also a term of imaging. So for an amount of
+#'   money, name the currency or the kind of amount in `description`
+#'   ("Annual budget, in US dollars"). Every such letter is then a scale, and
+#'   an answer such as "3 T" is missing rather than 3.
 #' @param values For `type = "enum"`, the permitted values. A declared value
 #'   is kept as written, including one such as `"null"` or `"none"` that would
 #'   otherwise read as missing.
@@ -55,6 +63,7 @@
 #' gr_field("Overall direction of the result", type = "enum",
 #'          values = c("positive", "null", "mixed", "negative"))
 gr_field <- function(description, type = "string", values = NULL) {
+  whole_args()
   type <- match.arg(as_chr1(type), .gr_field_types)
   if (identical(type, "enum") && !length(values)) {
     gr_abort("A field of type 'enum' needs `values`.", class = "gr_bad_field")
@@ -80,6 +89,7 @@ gr_field <- function(description, type = "string", values = NULL) {
 #' method.
 #' @noRd
 number_cells <- function(v) {
+  v <- whole_numbers(v)
   if (!is.double(v) || is.object(v)) return(as.character(v))
   vapply(v, as_chr1, "", default = NA_character_, USE.NAMES = FALSE)
 }
@@ -421,8 +431,10 @@ several_values <- function(value) {
 #'   ("1,204"), and a decimal comma only after a lone zero ("0,85"); any other
 #'   ("1,5", "12,50") could be either, and is a miss rather than 15 or 1250;
 #' * a number followed by a scale word or suffix ("3 million", "12k", "2.5
-#'   bn", 3 followed by U+4E07) is a miss: 3 is not the value, and which unit
-#'   the field wants (millions, or people) is not something this can know;
+#'   bn", "$1.2B", 3 followed by U+4E07) is a miss: 3 is not the value, and which unit
+#'   the field wants (millions, or people) is not something this can know. A
+#'   letter after a space is one too where it scales money ("SAR 3 T", "5 m
+#'   dollars"), and a B always is but in a name ("40 B cells"): see amounts();
 #' * a hyphen or dash joined to a letter, a digit or a combining mark on its
 #'   left ("COVID-19", "Week-12", "pre-2010") is a miss: it is as often part of
 #'   a name as a minus, and read as a sign it made -19 participants, which the
@@ -453,8 +465,16 @@ numeric_token <- function(x, exponent = FALSE) {
     # a joined hyphen below does not take it for one once both are "-". One
     # that opens an exponent ("1.2e" U+2212 "3") stays inside its number.
     x <- gsub("(?<=[\\p{L}\\p{N}\\p{M}])(?<![\\p{N}.][eE])\u2212", " \u2212", x, perl = TRUE)
+    # A no-break or thin space, which "\\s" does not match, is a space to every
+    # test below: before a scale word, and after a sign, a bound or a currency.
+    x <- gsub("\\h", " ", x, perl = TRUE)
   }
   x <- fold_number_marks(x)
+  # An answer that is an amount of money, or whose letter is a B that is no
+  # part of a name: B is no unit, whatever currency follows it.
+  a <- amounts(x, whole = TRUE)
+  if (nrow(a) == 1L && (a$scaled || (a$letter == "b" && !a$named))) return(NULL)
+  x <- money_scales(x)
   # Every run of digits and the marks that sit inside a number, taken whole,
   # so the grammar below judges the run as written: a pattern that stopped
   # where the grammar did cut "1,5" into a plausible 1 and 5, or glued it into
@@ -538,12 +558,249 @@ numeric_token <- function(x, exponent = FALSE) {
          "\\s*(?:$|[.,;:)]))")
 })
 
+#' What says that the letter after a number scales an amount of money, as
+#' patterns that amounts() puts together, all read in any case.
+#'
+#' Codes come in three kinds, by what else they name in a paper. `strong` ones
+#' name nothing else. `mid` ones do beside a unit ("At 300 K ILs show", "At 6 m
+#' AUD patients"), and `weak` ones do before it as well ("SAR 1.5 T", "COP 5
+#' m") or are words ("try", "won"). MAD and PEN, a deviation and a device, are
+#' in none. `noun` is what follows an amount, after up to two adjectives known by
+#' their endings ("Thai baht", "New Taiwan dollars"), so that no list of
+#' countries is needed. Not "real", "mark" or "crown", words of their own.
+#' `cell` is what a B names a kind of.
+#' @noRd
+.gr_money <- local({
+  sp <- "\\h*+(?:\\r?\\n\\h*+)?"
+  gap <- "[\\s\\h]+"
+  adjective <- paste0(
+    "(?:(?:\\p{L}{3,}(?:an|ese|ish|ic|i)|thai|czech|swiss|french|US|U\\.S\\.|UK|hong", gap, "kong|",
+    "(?:new|south)", gap, "\\p{L}+)", gap, "){0,2}")
+  coin <- paste0(
+    "dollars?|euros?|sterling(?!", gap, "silver)|yen|yuan|renminbi|rupees?|rupiahs?|francs?|pesos?|reais|",
+    "kron(?:er?|or|a|ur)|koruna?s?|roubles?|rubles?|liras?|lire|zlot(?:ys?|ych)|forints?|hryvnias?|shekels?|",
+    "dirhams?|dinars?|riyals?|rials?|ringgit|bahts?|taka|naira|cedis?|shillings?|tenge")
+  list(
+    sp = sp,
+    strong = "USD|EUR|JPY|CNY|RMB|NZD|HKD|KRW|TWD|MXN|BRL|ZAR|NOK|DKK|VND|UAH|NGN|KES|CZK|HUF",
+    mid = "GBP|AUD|SGD|SEK|THB|IDR|MYR|RUB|ILS",
+    weak = paste0("CHF|CAD|INR|PLN|SAR|TRY|COP|AED|CLP|PHP|ARS|RON|BGN|ISK|EGP|PKR|LKR|BDT|GHS|QAR|KWD|",
+                  "BHD|OMR|JOD|CNH|kr\\.?|RM|won|rand|dong"),
+    coin = coin,
+    adjective = adjective,
+    noun = paste0(adjective, "(?:", coin, "|pounds?)"),
+    number = paste0("(?:[0-9]{1,3}(?:[ '\u2019\u00a0\u2007\u2009\u202f][0-9]{3}(?![0-9]))+(?:[.,][0-9]+)?|",
+                    "[0-9][0-9.,]*|\\.[0-9]+)"),
+    sign = "(?:US|AU|CA|NZ|HK|SG|NT|MX|A|C|S|R)?\\p{Sc}",
+    cell = paste0(
+      "(?:cells?|lymphocytes?|lymphoblasts?|blasts?|lineage|vitamins?|lines?|symptoms?|virus|scans?|subunits?|",
+      "chains?|domains?|mesons?|readers?|splines?|strains?|alleles?|antigens?|epitopes?|mode)(?![\\p{L}\\p{N}])"),
+    about = paste0("(?:about|around|approx\\.?|approximately|roughly|nearly|almost|circa|ca\\.?|some|over|",
+                   "a", gap, "total", gap, "of)", gap))
+})
+
+#' The word for each letter, or group of them, that scales an amount.
+#' @noRd
+.gr_money_scale <- c(
+  k = "thousand", m = "million", mn = "million", mln = "million", mm = "million", b = "billion",
+  bn = "billion", bln = "billion", bil = "billion", t = "trillion", tn = "trillion", trn = "trillion",
+  tril = "trillion")
+
+#' The currencies a sign or a bound is read across ("-SGD 45", "<EUR 5"):
+#' of the weak codes only those that are seldom a word or an abbreviation.
+#' @noRd
+.gr_currency_codes <- paste0(.gr_money$strong, "|", .gr_money$mid, "|CHF|CAD|INR|PLN")
+
 #' A currency mark or code that ends the text before a number, and what after a
 #' number is part of it: superscripts and fraction characters.
 #' @noRd
 .gr_currency_before <- paste0(
-  "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
-  "(?:USD|EUR|GBP|JPY|CNY|INR|CHF|CAD|AUD|NZD|SEK|NOK|DKK))\\s*$")
+  "(?<!\\+)(?:(?<![\\p{L}\\p{M}])(?:US|AU|CA|NZ|HK|SG|NT|MX|A|C|S|R)?\\$|\\p{Sc}|(?<![\\p{L}\\p{M}])",
+  "(?:", .gr_currency_codes, "|Rs\\.?|Rp\\.?))\\s*$")
+
+#' Every number in `x` that a letter follows which may scale it: "$1.2 B",
+#' "2.5T", "3 T", "5 MEUR", "$5-M". The one finder of them for every reader.
+#'
+#' One row each: where the number ends and the text after the letter starts
+#' (`from`, `to`), its `value`, the `letter` in lower case, whether the letter
+#' is a scale (`scaled`), and whether it is part of a name, never a scale
+#' ("40 B cells", "$20 T-shirts": `named`).
+#'
+#' T, K, m and t are units as often as scales, so the evidence they need is
+#' stronger than B's or a capital M's: a currency mark, a code that names
+#' nothing else or a currency's noun, but not "SAR" or "won" beside them, which
+#' "At 3 T SAR was higher" has. `whole = TRUE` says that `x` is an answer and
+#' not running text: "SAR 3 T" and no more is an amount. `money = TRUE` says that
+#' `x` answers a question about money, where every such letter is a scale but
+#' that of a name. "2.5 tn", "3 mln", "3 bln" and "3 trn" need no currency,
+#' though not in capitals: "45 TN" counts true negatives and "5 MLN" lymph nodes.
+#'
+#' A space may be a no-break or a thin one, as typeset text has it, or a run
+#' with one line break at most, as the text of a PDF has. Positions in long
+#' text are slow to find, so it is read in windows that overlap.
+#' @noRd
+amounts <- function(x, money = FALSE, whole = FALSE) {
+  if (is.na(x) || !grepl(.gr_amount_likely, x, perl = TRUE)) return(amounts_in(""))
+  x <- to_utf8(x)
+  cp <- utf8ToInt(x)
+  n <- length(cp)
+  if (n <= 3000L) return(amounts_in(x, money, whole))
+  size <- 2000L
+  do.call(rbind, lapply(seq.int(1L, n, by = size), function(at) {
+    first <- max(1L, at - 100L)
+    a <- amounts_in(intToUtf8(cp[first:min(n, at + size + 99L)]), money)
+    a$from <- a$from + first - 1L
+    a$to <- a$to + first - 1L
+    a[a$from >= at & a$from < at + size, ]
+  }))
+}
+
+#' A digit and, past spaces, bold marks or a hyphen, a letter that may scale
+#' it: what amounts() asks first, since most text has none.
+#' @noRd
+.gr_amount_likely <- "[0-9](?:\\*\\*)?[\\s\\h]*+[-\u2010\u2011]?[kKmMbBtT]"
+
+#' amounts() for one window of text.
+#' @noRd
+amounts_in <- function(x, money = FALSE, whole = FALSE) {
+  p <- .gr_money
+  sp <- p$sp
+  code <- paste0(p$strong, "|", p$mid)
+  end <- "(?![\\p{L}\\p{N}])"
+  # The letters alone, or glued to a code ("5 MEUR"): in capitals for those that
+  # may end a unit ("300 msek"). Not past a full stop ("It cost $5. T cells").
+  pattern <- paste0(
+    "(?<![0-9.,])(", p$number, ")(?<![.,])(?:\\*\\*)?", sp, "[-\u2010\u2011]?(",
+    "(?:(?i:mm|[mb]ln|trn|bil|tril|[mbt]n)|[kKmMbBtT])", end, "|(?:[kK]|[mMbBtT][nN]?)(?=(?:(?i:", p$strong, ")|",
+    p$mid, ")", end, "))")
+  m <- gregexpr(pattern, x, perl = TRUE)[[1L]]
+  if (m[1L] < 0L) {
+    return(data.frame(from = integer(0), to = integer(0), value = numeric(0), letter = character(0),
+                      scaled = logical(0), named = logical(0)))
+  }
+  start <- attr(m, "capture.start")
+  size <- attr(m, "capture.length")
+  number <- substring(x, start[, 1L], start[, 1L] + size[, 1L] - 1L)
+  as_written <- substring(x, start[, 2L], start[, 2L] + size[, 2L] - 1L)
+  letter <- tolower(as_written)
+  from <- as.integer(start[, 1L] + size[, 1L])
+  to <- as.integer(start[, 2L] + size[, 2L])
+  before <- substring(x, pmax(1L, m - 60L), m - 1L)
+  after <- substring(x, to, to + 60L)
+  glued <- from == start[, 2L]
+  hyphen <- grepl("[-\u2010\u2011]$", substring(x, from, start[, 2L] - 1L), perl = TRUE)
+
+  # Between a currency and the number: bold marks, a sign, "~" and the first
+  # end of a range ("$3 to 4 m").
+  up_to <- paste0("[*_(]*", sp, "[-+~\u2212\u2248]?", sp, "(?:", p$number, sp, "(?:[-\u2013]|to\\b)", sp,
+                  ")?[*_(]*$")
+  comes_before <- function(what) {
+    grepl(paste0("(?i)(?<![\\p{L}\\p{M}])(?:", what, ")", up_to), before, perl = TRUE)
+  }
+  comes_after <- function(what) {
+    grepl(paste0("(?i)^", sp, "(?:[-\u2010\u2011]?(?:", what, ")", end, "|\\((?:", what, ")\\))"), after,
+          perl = TRUE)
+  }
+  marked <- grepl(paste0("(?i)\\p{Sc}(?:US|AU|CA|NZ|HK|SG|A|C|S)?", up_to), before, perl = TRUE) |
+    comes_before(paste0(code, "|Rs\\.?|Rp\\.?"))
+  strong <- marked | comes_after(paste0(p$strong, "|", p$noun)) |
+    grepl(paste0("(?i)^", sp, "(?:", p$sign, "(?!", sp, "[0-9])|\\(", p$sign, "\\))"), after, perl = TRUE)
+
+  # A code that names something else too. Beside a letter that is a unit too
+  # it needs more: the end of the clause, or an answer that is the amount alone.
+  unit <- as_written %in% c("T", "t", "K", "k", "m") | letter == "mm"
+  closed <- "[\\s\\h]*(?:[.,;:)]|$)"
+  ends_with <- function(what) grepl(paste0("(?i)^[\\s\\h(-]*(?:", what, ")", closed), after, perl = TRUE)
+  alone <- rep(FALSE, length(from))
+  if (whole) {
+    alone <- grepl(paste0("(?i)^[\\s\\h(~\u2248+-]*(?:", p$about, ")?(?:\\p{L}+\\.?)?[\\s\\h~]*$"), before,
+                   perl = TRUE) &
+      grepl(paste0("(?i)^[\\s\\h(-]*(?:", p$adjective, "(?:", p$mid, "|", p$weak, "))?[\\s\\h).,;]*$"), after,
+            perl = TRUE)
+  }
+  joined <- grepl("^\\p{L}", after, perl = TRUE)
+  mid <- comes_after(p$mid) & (!unit | joined | alone | ends_with(p$mid))
+  weak <- (comes_before(p$weak) | comes_after(paste0(p$adjective, "(?:", p$weak, ")"))) & (!unit | alone) |
+    ends_with("won") | grepl("(?i)^[\\s\\h]*(?:south[\\s\\h]+)?korean[\\s\\h]+won\\b", after, perl = TRUE)
+
+  # "128 B-scans", "40 B cells", "$20 T-shirts": the letter is part of a name.
+  # "$1.2 B cell therapy market" is an amount: the mark stands before it.
+  hyphened <- !glued & grepl("^[-\u2010\u2011][\\p{L}\\p{N}]", after, perl = TRUE) &
+    !comes_after(paste0(code, "|", p$weak, "|", p$noun))
+  named <- (hyphened | (letter == "b" & grepl(paste0("(?i)^[\\s\\h]*", p$cell), after, perl = TRUE))) &
+    !(marked & letter == "b")
+  own <- (as_written == "tn" & !glued) | (letter %in% c("mln", "bln", "trn") & as_written != toupper(as_written))
+  asked <- money & !grepl("^[/^]", after, perl = TRUE) & as_written != "TN" & letter != "mm"
+  scaled <- (strong | mid | weak | own | asked) & !named
+
+  # As numeric_token() reads it: "1,200" is 1200, and "1.20" is 1.2.
+  value <- gsub("[ '\u2019\u00a0\u2007\u2009\u202f]", "", number, perl = TRUE)
+  grouped <- grepl("^[1-9][0-9]{0,2}(?:,[0-9]{3})+(?:\\.[0-9]+)?$", value, perl = TRUE)
+  value[grouped] <- gsub(",", "", value[grouped], fixed = TRUE)
+  value <- suppressWarnings(as.numeric(sub(",", ".", value, fixed = TRUE)))
+  # "5 TEUR" is five thousand euros, the T of the German "tausend".
+  letter[letter == "t" & joined] <- "k"
+  out <- data.frame(from = from, to = to, value = value, letter = letter, scaled = scaled, named = named)
+  # After a hyphen a letter means nothing without a currency ("3-T", "5-m").
+  out[!hyphen | scaled, ]
+}
+
+#' `x` with the letters that scale an amount of money written out: "$1.2 B" as
+#' "$1.2 billion", "$2.5T" as "$2.5 trillion", "1.2 m EUR" as "1.2 million EUR",
+#' and "$5-million" as "$5 million". The one reading of them for every reader of
+#' figures; amounts() decides which are scales, with `money` as it has it.
+#' "1.2b" and "2.5tn" with no currency are left, and are read with "k" and "bn".
+#' @noRd
+money_scales <- function(x, money = FALSE) {
+  odd <- !is.na(x) & !validUTF8(x)
+  if (any(odd)) x[odd] <- to_utf8(x[odd])
+  for (i in which(!is.na(x) & grepl(.gr_amount_likely, x, perl = TRUE))) {
+    s <- gsub("(?i)(?<=[0-9])[-\u2010\u2011](?=(?:thousand|million|billion|trillion)s?(?!\\p{L}))", " ", x[i],
+              perl = TRUE)
+    a <- amounts(s, money)
+    a <- a[a$scaled, ]
+    if (nrow(a)) {
+      cp <- utf8ToInt(to_utf8(s))
+      from <- c(1L, a$to)
+      to <- c(a$from - 1L, length(cp))
+      kept <- vapply(seq_along(from), function(k) {
+        if (to[k] < from[k]) "" else intToUtf8(cp[from[k]:to[k]])
+      }, character(1))
+      # "3 MEUR" is "3 million EUR".
+      gap <- ifelse(grepl("^\\p{L}", kept[-1L], perl = TRUE), " ", "")
+      s <- paste0(kept, c(paste0(" ", .gr_money_scale[a$letter], gap), ""), collapse = "")
+    }
+    x[i] <- s
+  }
+  x
+}
+
+#' Does a field ask for an amount of money, by its name or its description?
+#'
+#' Then a letter after a number in its answer is a scale and no unit, which
+#' the sentence itself often cannot say ("Debt was 1.2 T"). A currency settles
+#' it ("Cost of the 3 tesla scanner in US dollars"); a word such as "cost" or
+#' "loan" does unless a unit is asked for too ("Duration of the loan in
+#' months"). A field this does not know is judged by the text alone.
+#' @noRd
+money_field <- function(name, field) {
+  s <- gsub("(?<=[a-z])(?=[A-Z])", " ", as_chr1(name, ""), perl = TRUE)
+  s <- paste(gsub("[_.]", " ", s, perl = TRUE), as_chr1(field$description, ""))
+  has <- function(what, any_case = TRUE) {
+    grepl(paste0(if (any_case) "(?i)", "(?<!\\p{L})(?:", what, ")(?!\\p{L})"), s, perl = TRUE)
+  }
+  if (grepl("\\p{Sc}", s, perl = TRUE) || has("usd|eur|gbp") || has(.gr_money$coin) ||
+      has(paste0(.gr_money$strong, "|", .gr_money$mid), any_case = FALSE)) return(TRUE)
+  has(paste0(
+    "revenues?|costs?|prices?|budgets?|incomes?|sales|fund(?:s|ing)?|expenditures?|spend(?:ing)?|expenses?|debts?|",
+    "profits?|turnover|earnings|salar(?:y|ies)|wages?|gdp|loans?|payments?|valuation|assets|liabilities|cash|",
+    "grants?|investments?|fees?|tax(?:es)?|market\\s+cap(?:itali[sz]ation)?|donations?|subsid(?:y|ies)|savings|",
+    "dividends?|rents?|exports|imports|money|monetary|currency|",
+    "amount\\s+(?:paid|awarded|invested|raised|spent|owed)")) &&
+    !has(paste0(
+      "met(?:re|er)s?|tesla|kelvin|molar(?:ity)?|tonnes?|field\\s+strength|magnet(?:ic)?|temperature|distance|",
+      "concentration|height|length|width|depth|duration|follow[- ]?up|time[- ]*points?|in\\s+(?:months|minutes)"))
+}
 
 .gr_raised_after <-
   "^\\s*[\u00b2\u00b3\u00b9\u2070-\u207f\u00bc-\u00be\u2150-\u215e\u2189]"
@@ -553,9 +810,11 @@ numeric_token <- function(x, exponent = FALSE) {
 #' Does `tail`, the text straight after a number, open with a scale word or
 #' suffix: "million", "k", "bn", "Mio.", U+4E07 and the like?
 #'
-#' A space before a word and before "bn" and "mn", and none before "k" and
-#' "m", which after a space are as often a unit ("2.5 K" of potassium, "1.2 m"
-#' of height), as digit_numbers() reads them.
+#' A space before a word and before "bn" and "mn", and none before "k", "m",
+#' "b" and "tn", which after a space may be a unit ("2.5 K" of potassium, "1.2
+#' m" of height), as digit_numbers() reads them. Those that are none
+#' money_scales() has written out. The caller makes a no-break or thin space
+#' an ordinary one first.
 #' @noRd
 scaled_after <- function(tail) {
   # Every scale word read here starts with one of these letters, and the one
@@ -584,8 +843,8 @@ scale_pattern <- function() {
     words <- c("hundreds?", "thousands?", "millions?", "billions?", "trillions?", "lakhs?",
                "crores?", names(.gr_foreign_scale))
     .gr_scale_cache$pattern <- paste0(
-      "^\\s*(?:", paste(words, collapse = "|"), ")(?![a-z])|^[km](?![a-z])|",
-      "^\\s?(?:bn|mn)(?![a-z])|^\\s*[\u5343\u4e07\u842c\u4ebf\u5104]")
+      "^\\s*(?:", paste(words, collapse = "|"), ")(?![a-z])|^(?:[kmb]|tn)(?![a-z])|",
+      "^\\s*(?:bn|mn)(?![a-z])|^\\s*[\u5343\u4e07\u842c\u4ebf\u5104]")
   }
   .gr_scale_cache$pattern
 }

@@ -119,3 +119,33 @@ test_that("a ledger proposal in an upper-case JSON fence is read", {
   expect_length(want, 1L)
   expect_identical(harnessr:::conv_ledger_parse(paste0("```JSON\n", text, "\n```")), want)
 })
+
+test_that("a 64-bit integer is written digit for digit, alone and beside a number that needs 17 digits", {
+  ids <- c("9007199254740993", "12345678901234561", "9833717013100181", "-9007199254740995", "5")
+  bare <- function(x) as.character(as_json(x, pretty = FALSE))
+  expect_identical(bare(list(id = as_int64(ids[1]))), "{\"id\":9007199254740993}")
+  expect_identical(bare(list(id = as_int64(ids), p = 1 / 3)),
+                   paste0("{\"id\":[", paste(ids, collapse = ","), "],\"p\":0.3333333333333333}"))
+  expect_match(bare(data.frame(id = as_int64(ids[1:2]), p = c(0.1, 0.1 + 0.2))),
+               "\"id\":9007199254740993,\"p\":0.1.*\"id\":12345678901234561,\"p\":0.30000000000000004")
+  # An ordinary number is written as before.
+  expect_identical(bare(list(1e20, 1734307200123456, 1 / 3)), "[1e+20,1734307200123456,0.3333333333333333]")
+  path <- withr::local_tempfile(fileext = ".json")
+  hr_trace_save(hr_trace(meta = list(ticket = as_int64(ids[3]), share = 1 / 3)), path)
+  expect_match(paste(readLines(path), collapse = ""), "\"ticket\": *9833717013100181[^0-9]")
+  expect_identical(harnessr:::wire_json(list(id = as_int64(ids[1]), p = 1 / 3)),
+                   "{\"id\":9007199254740993,\"p\":0.3333333333333333}")
+  # Inside an object that is written by its own method, at any depth.
+  tr <- hr_trace(meta = list(ticket = as_int64(ids[1]), share = 1 / 3))
+  inside <- as_json(list(a = list(tr), b = "\u00e9", when = as.POSIXlt("2024-01-02", tz = "UTC")))
+  expect_s3_class(inside, "json")
+  expect_match(inside, "\"ticket\": *9007199254740993,\\s*\"share\": *0.3333333333333333\\s")
+  expect_match(as_json(list(tr), auto_unbox = FALSE), "\"ticket\": *\\[9007199254740993\\],")
+})
+
+test_that("two calls whose long ids round to one number are two calls", {
+  sig <- function(id) harnessr:::context_call_key(list(name = "look", arguments = sprintf('{"id":%s}', id)))$sig
+  expect_false(sig("9007199254740993") == sig("9007199254740992"))
+  expect_false(sig("9007199254740993") == sig('"9007199254740993"'))
+  expect_identical(sig("9007199254740993"), sig(" 9007199254740993 "))
+})

@@ -101,7 +101,9 @@ With \code{blind = TRUE} only the columns listed above for the kind are copied
 from \code{items}; nothing else is, so no model output, score, verdict or
 sampling detail reaches the sheet by accident. With \code{blind = FALSE} the
 other columns are copied too, each named \verb{model_<name>} unless it already
-starts with \code{model_}. Columns about how items were sampled or assigned
+starts with \code{model_}. Two that would get one name, such as \code{score} and
+\code{model_score}, stop with an error of class \code{gr_bad_setting} that names them,
+unless they hold the same values. Columns about how items were sampled or assigned
 (\code{cluster}, \code{split}, \code{stratum}, \code{strata}, \code{inclusion_prob}, \code{weight},
 \code{frame_n}, \code{screened_n}, \code{sampled_from}) are never written, except on a
 screening sheet. There a blind sheet carries the frame as the opaque key a

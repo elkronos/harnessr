@@ -105,6 +105,7 @@
 ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_usd = 1,
                     max_steps = 8L, client = NULL, task = NULL, run_dir = NULL,
                     max_input_chars = 50000L, start = c("commit", "patch"), version = "0.0.1") {
+  ag_plain_args()
   start <- tryCatch(match.arg(start), error = function(e) {
     ag_abort("`start` must be \"commit\" or \"patch\".", "gr_bad_setting")
   })
@@ -197,7 +198,7 @@ ag_step <- function(name, job, model = NULL, config = NULL, tools = NULL, max_us
 #' @export
 print.ag_step_result <- function(x, ...) {
   cat(sprintf("<ag_step_result> %s: %s, %s US dollars\n", x$name, x$status,
-              if (is.na(x$spent_usd)) "unknown" else format(round(x$spent_usd, 4), scientific = FALSE)))
+              if (is.na(x$spent_usd)) "unknown" else ag_usd_text(round(x$spent_usd, 4))))
   if (nzchar(x$text)) cat(strtrim(x$text, 500L), "\n", sep = "")
   if (nzchar(x$patch %ag||% "")) {
     # As bytes: a changed file need not be UTF-8.
@@ -427,12 +428,16 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
 
 #' The commit a task starts from: what its `ref` named when a step of this run
 #' first asked. A branch that moves between two steps must not give them different
-#' code.
+#' code, and neither must a change of one step's settings between two attempts.
 #' @noRd
 ag_step_ref <- function(task, ctx) {
   if (grepl("^[0-9a-f]{40}$", task$ref)) return(task$ref)
   make <- function() ag_commit_of(task$repo, task$ref)
-  if (is.function(ctx$once)) ctx$once(list("ag_task commit", task$repo, task$ref), make) else make()
+  once <- ctx$once
+  if (!is.function(once)) return(make())
+  key <- list("ag_task commit", task$repo, task$ref)
+  # A caller's own may take the two alone.
+  if (any(c("shared", "...") %in% names(formals(once)))) once(key, make, shared = TRUE) else once(key, make)
 }
 
 #' The one result with a patch among what a step was given, or NULL.

@@ -492,3 +492,24 @@ test_that("as_json() writes an infinite cost per solved task the same in both ta
   expect_true("usd_per_solved" %in% names(got))
   expect_null(got$usd_per_solved)
 })
+
+test_that("at equal spend an arm whose runs are free gets all of its runs", {
+  tasks <- stats::setNames(lapply(1:6, function(i) {
+    list(a = rep(TRUE, 5), b = c(rep(FALSE, 4), TRUE))
+  }), paste0("t", 1:6))
+  match_at <- function(usd, ...) {
+    ex <- scripted_study(tasks, usd = usd, seeds = 1:5)
+    quiet_report(ex, "a", compare_at = "usd", accept = "correct", ...)
+  }
+  free <- match_at(c(a = 1, b = 0))
+  expect_equal(free$matched$runs, 5)
+  expect_equal(free$matched$reference_runs, 1)
+  expect_equal(free$matched$solved, 1)
+  expect_equal(free$matched[c("solved", "estimate")],
+               match_at(c(a = 1, b = 1e-6))$matched[c("solved", "estimate")])
+  expect_false(any(grepl("fewer seeds", free$notes)))
+  # Two free arms have no budget to compare at, so it is one run each.
+  both <- match_at(c(a = 0, b = 0))$matched
+  expect_equal(c(both$runs, both$reference_runs), c(1, 1))
+  expect_equal(match_at(c(a = 0, b = 0), at = 1)$matched$runs, 5)
+})

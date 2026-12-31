@@ -183,6 +183,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
                              trace = NULL, summary_model = NULL, summary_max_output = NULL,
                              test_tools = "run_tests", write_tools = c("edit", "create"),
                              summary_effort = NULL, summary_prompt = NULL) {
+  plain_args()
   if (!is_nonblank(strategy)) {
     gr_abort("`strategy` must be a context strategy's name.", class = "gr_bad_setting")
   }
@@ -232,7 +233,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
                    choices = vapply(out$events, function(e) e$choice, character(1)),
                    sources = context_sources_text(out$messages),
                    changes = out$changes, changed = length(out$changes),
-                   tokens_changed = sum(vapply(out$changes, function(ch) ch$tokens, integer(1))),
+                   tokens_changed = sum(vapply(out$changes, function(ch) as_int1(ch$tokens, NA_integer_), 1L)),
                    request_ref = req$label, request_step = req$step)
   }
   out
@@ -282,6 +283,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
 #' gone[, c("step", "request_ref", "call_id", "action", "found")]
 #' nchar(gone$text)
 hr_context_removed <- function(trace, event = NULL) {
+  plain_args()
   if (!inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
   }
@@ -404,7 +406,7 @@ context_run <- function(fn, name, messages, ctx) {
   stale <- context_is_constraints(messages, ctx$constraints)
   base <- messages[!stale]
   before <- context_tokens(base, ctx$model, ctx$counts)
-  out <- fn(base, ctx)
+  out <- plain_values(fn(base, ctx))
   if (!is.list(out) || !is.list(out$messages)) {
     gr_abort(sprintf("Context strategy '%s' did not return a list with `messages`.", name),
              class = "gr_bad_setting")
@@ -654,7 +656,9 @@ context_call_key <- function(call, test_tools = "run_tests", write_tools = c("ed
   # Marked first: in a C locale parse_json() reads a path with no encoding
   # mark as codes such as <c3>.
   raw <- mark_utf8(as_chr1(call$arguments, "{}"))
-  args <- tryCatch(jsonlite::parse_json(raw, simplifyVector = FALSE), error = function(e) NULL)
+  # Two long ids that one double stands for are two different calls.
+  args <- tryCatch(jsonlite::parse_json(json_quote_big(raw, "number "), simplifyVector = FALSE),
+                   error = function(e) NULL)
   p <- if (is.list(args)) args[["path", exact = TRUE]] else NULL
   path <- if (is.character(p) && length(p) == 1L && !is.na(p) && nzchar(p)) p else NA_character_
   # Arguments that do not parse are compared as the text they came as.

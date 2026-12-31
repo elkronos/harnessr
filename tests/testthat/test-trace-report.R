@@ -722,3 +722,20 @@ test_that("a review report still has its search and caveats, and can carry an an
   expect_match(h, "Stages run: extracted, answered.", fixed = TRUE)
   expect_match(h, "<td>answer</td>", fixed = TRUE)
 })
+
+test_that("a setting or a limit in a trace is shown in plain digits", {
+  tr <- hr_trace()
+  hr_trace_event(tr, "setup", key = "budget.max_usd", value = "1e+05", source = "config")
+  hr_trace_event(tr, "parameter", key = "k", old = 0.00005, new = 1e5, bound = "b", by = "model")
+  hr_trace_event(tr, "cap", limit = "max_usd", value = 1e5)
+  expect_identical(hr_trace_events(tr)$note[c(1, 3)],
+                   c("budget.max_usd = 100000 (config)", "max_usd reached at 100000"))
+  expect_identical(hr_decisions(tr)$choice[1:2], c("budget.max_usd = 100000", "k from 0.00005 to 100000"))
+  for (text in c("none", "collapsed")) {
+    path <- hr_trace_html(tr, withr::local_tempfile(fileext = ".html"), text = text)
+    html <- paste(readLines(path, warn = FALSE), collapse = "\n")
+    expect_match(html, ">100000<", fixed = TRUE)
+    expect_false(grepl("[0-9]e[+-]0[0-9]", html))
+  }
+  expect_identical(tr$steps[[1]]$detail$value, "1e+05")
+})
