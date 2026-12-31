@@ -78,11 +78,10 @@ with_plain_numbers <- function(expr) {
 #' expression goes in as its code too, the same in every locale and whether
 #' or not `options(keep.source)` is on.
 #'
-#' A 64-bit integer (class `integer64`) goes in as `as.character()` prints it,
-#' which needs bit64 loaded to be its digits: turn it into text or an ordinary
-#' number first for a hash that every session gives. The functions that take
-#' data do this themselves. A value of that class that an arm's function finds
-#' in its own surroundings is not given to any of them, so convert it there.
+#' The functions that take data turn 64-bit integers into ordinary numbers, or
+#' into text when a number could not hold every digit. A value of that class
+#' that an arm's function finds in its own surroundings is left as it is, so
+#' convert it there.
 #'
 #' @param x Any R value.
 #' @param exact `TRUE`, the default, tells apart the values described above.

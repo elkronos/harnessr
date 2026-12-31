@@ -326,10 +326,13 @@
   report could call a difference detected when it was not. A study that an
   earlier version started goes on with the corrected values, so its report may
   change.
-* A task's `cluster` with several values, and a task, a plain-list arm or a
-  runner's result that gives one field twice with different values, is refused
-  or recorded as an error. In a folder that has started, `hr_experiment()`
-  warns instead.
+* `hr_experiment()` refuses a task's `cluster` with several values, and a task
+  or a plain-list arm that gives a field twice, as `c(base, list(effort =
+  "high"))` does when `base` has `effort`. In a folder that has started it
+  warns instead. A runner's result that gives a field twice with different
+  values is recorded as an error, and a scorer's result that does so for
+  `correct`, `failure_kind` or `outcome` stops the benchmark. The first value
+  was used without a message.
 * A runner of `hr_experiment()` may return a time difference, recorded in
   seconds, or a value of another class. A run whose result cannot be written
   is recorded as an error with its cost, and the experiment goes on. Both
@@ -348,7 +351,9 @@
   the hash of the same content has changed.
 * A value left in the workspace with the name of a local variable no longer
   changes the hash of an arm, a step or a chain. A leftover function of that
-  name still can.
+  name still can, and so can a value when the code uses `eval()`, `with()`,
+  `do.call()` or another function that may look past its own variables (see
+  `hr_arm()`).
 * `hr_sweep()` gives settings that differ only in a time zone, a type, an
   attribute or the values of a closure names and `param.<name>` values of
   their own, where it stopped with an error. The column of a date-time has its
@@ -877,9 +882,11 @@
 * `gr_field(type = "enum")` accepts 64-bit integers as its values.
 * Replaying a context strategy over a trace counts a message whose words were
   already said before a compaction as the new message it is.
-* Parallel workers know the verifiers, context strategies, profiles, model
-  cards, store kinds and coding-agent modules registered in the session. A
-  layer can send its own with the `workers` field of `hr_register_kind()`.
+* The workers of a parallel batch and of `hr_flow(workers = )` know the
+  verifiers, context strategies, profiles, model cards, store kinds and
+  coding-agent modules registered in the session. A layer can send its own
+  with the `workers` field of `hr_register_kind()`. The workers of
+  `hr_experiment()` still need them registered in `worker_setup`.
 * With `save_dir`, a flow keeps a value from `ctx$once()` for the step that
   made it, and makes it again once that step's settings, code or input
   changed, so an arm of a benchmark no longer gets another arm's value. A

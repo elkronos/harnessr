@@ -838,11 +838,16 @@ only from the settings and values you list. The code then sizes the study
 by the gate's own rule, from the margin and your measured `p_disc` (such
 as the rerun's flip rate): it starts at the larger of the closed form of
 `hr_n_needed()` and the tasks the gate needs when no task differs, and
-adds tasks until the gate passes equal arms with probability `power`
-(0.8). `size_by = "formula"` keeps the closed form alone. It prices the
+adds tasks until the gate's accuracy test passes equal arms with
+probability `power` (0.8). `size_by = "formula"` keeps the closed form alone. It prices the
 study at `run_usd` a run, and checks it against the held-out tasks you
 have and the budget you fixed. The model chooses what to test, never the
 size or the budget. It runs nothing.
+
+By default the registered comparison also needs the new arm to cost less
+than the reference, which `power` does not cover. Give `cost_test = FALSE`
+when the goal is accuracy alone: the comparison cannot be changed once
+there are results.
 
 ```{r}
 designer <- hr_mock_client(function(messages, params) {
