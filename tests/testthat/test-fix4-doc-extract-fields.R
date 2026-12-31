@@ -354,8 +354,9 @@ test_that("the full value of an amount of money is backed by its letter", {
   # A letter nothing explains may be the scale the model read, but not where the field names a unit.
   fix4_kept(1.2e12, 1.2e12, "The peak was 1.2 T in 2023.")
   fix4_missed(1.2e12, "The peak was 1.2 T in 2023.", field = "Peak field strength")
-  # The field may be asked in billions.
-  fix4_kept(1.2, 1.2, "The figure was $1.2 B in 2023.")
+  # Only a field that asks for billions is given them.
+  fix4_kept(1.2, 1.2, "The figure was $1.2 B in 2023.", field = "The value, in billions of dollars")
+  fix4_missed(1.2, "The figure was $1.2 B in 2023.")
 })
 
 test_that("a letter that is a unit or a name keeps its number, beside a word that is also a currency's code", {
@@ -490,8 +491,9 @@ test_that("the letter after a number is refused unless the field or the quotatio
     text <- paste(q, "The report says no more of it.")
     if (is.na(x[[1]])) fix4_missed(a, q, text, field = x[[4]]) else fix4_kept(x[[1]], a, q, text, field = x[[4]])
   }
-  # A bare JSON number has no letter to judge.
-  fix4_kept(1.2, 1.2, "Revenue was $1.2B in 2023.", field = "Revenue in US dollars")
+  # A bare JSON number is judged by the letter beside it in the quotation.
+  fix4_missed(1.2, "Revenue was $1.2B in 2023.", field = "Revenue in US dollars")
+  fix4_kept(18, 18, "The sample was 18 M and 28 F.", field = "Male respondents, by the code M")
 })
 
 test_that("the letters of amounts are written out wherever they stand in a long text", {

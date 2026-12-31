@@ -1446,7 +1446,9 @@ value_among <- function(x, got) {
 #'   numeric_token() describes: a figure certified that the paper never gives.
 #'   The one exception is a quotation in a script whose number words nothing
 #'   here reads, that states no number that can be read (see
-#'   pieces_back_value()); ?gr_extract says so.
+#'   pieces_back_value()); ?gr_extract says so. A number a scale follows
+#'   ("$1.2B") backs the value only at the scale the field asks for
+#'   (at_field_scale()).
 #' * Anything else cannot be looked for in its quote (TRUE is not written in
 #'   "funded by Pfizer"), so the quote has to be a passage rather than a word
 #'   that occurs anywhere: two words at least, or long enough to be specific in
@@ -1478,7 +1480,9 @@ quote_backs_value <- function(value, quote, source, field, name = "") {
   signed <- opens_with_sign(quote) &&
     !(isTRUE(field$type %in% c("integer", "number")) && isTRUE(as_num1(value, NA_real_) > 0))
   src$signed <- signed
-  full <- letter_value(value, quote, name, field)
+  at_scale <- at_field_scale(value, quote, name, field)
+  if (isFALSE(at_scale)) return(FALSE)
+  full <- if (isTRUE(at_scale)) abs(as.numeric(value))
   # Bold is emphasis, in the quotation or the source: try the quotation as
   # written and, failing that, with bold taken out of both sides, as
   # span_match() does. Never out of one side only.

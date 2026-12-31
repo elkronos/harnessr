@@ -4,7 +4,7 @@
 \alias{gr_field}
 \title{Describe one field of an extraction schema}
 \usage{
-gr_field(description, type = "string", values = NULL)
+gr_field(description, type = "string", values = NULL, scale = NULL)
 }
 \arguments{
 \item{description}{What to look for, in the words you would use to a research
@@ -38,12 +38,23 @@ asks for money or a count, overrules a unit. So name the quantity in
 \code{description}, with its unit or currency ("Tower height, in metres",
 "Annual budget, in US dollars"): a field that names none has more such
 answers missing. The letter is never converted, the words are looked for in
-English only, and a plain JSON number, such as 1.2 beside "$1.2B", has no
-letter to judge and is kept.}
+English only.}
 
 \item{values}{For \code{type = "enum"}, the permitted values. A declared value
 is kept as written, including one such as \code{"null"} or \code{"none"} that would
 otherwise read as missing.}
+
+\item{scale}{For a number or integer field, the scale you want the number
+in: \code{"one"} (in full), \code{"thousand"}, \code{"million"}, \code{"billion"} or
+\code{"trillion"}. It is added to the instruction the model gets ("Give the
+number in millions."), and \code{\link[=gr_extract]{gr_extract()}} verifies a value beside
+"$1.2B" only at that scale: 1200 for \code{"million"}, 1.2 for \code{"billion"}.
+\code{NULL} (default) goes by what \code{description} or the field's name says
+("Revenue in billions", "(USD bn)", "thousands of members"), and where
+that names no scale, or more than one, wants the number in full:
+1200000000. No value is converted: one at another scale is kept and is not
+verified. Without \code{scale} the instruction is unchanged, so set \code{"one"} to
+have the model asked for every zero.}
 }
 \value{
 A \code{gr_field}.
@@ -55,6 +66,7 @@ Describe one field of an extraction schema
 gr_field("Number of participants randomised", type = "integer")
 gr_field("Overall direction of the result", type = "enum",
          values = c("positive", "null", "mixed", "negative"))
+gr_field("Annual revenue, in US dollars", type = "number", scale = "million")
 }
 \seealso{
 \code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_extract]{gr_extract()}}
