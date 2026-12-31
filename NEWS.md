@@ -921,6 +921,8 @@
   OpenAI's, is refused before it is sent (class `hr_provider_mismatch`), also when
   the model is the default one that `hr_client(api = "messages")` was left with.
   Name a model in `hr_client()` or in the call. A gateway is not checked.
+* `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
+  error came only when a user of the module left the parameter out.
 
 ## Reading, checking and writing
 

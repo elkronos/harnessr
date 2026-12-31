@@ -361,3 +361,18 @@ test_that("an enum given as NULL takes its default, not its first choice", {
   expect_identical(hr_validate(s, list(o = NULL, p = NULL)), hr_validate(s, list()))
   expect_identical(hr_validate(s, list(o = c("a", "b")))$o, "a")
 })
+
+test_that("an enum whose default is not one of its choices is refused where it is made", {
+  one <- function(...) hr_param("order", "enum", choices = c("relevance", "document"), ...)
+  for (bad in list("size", NA_character_, "", 1L, c("relevance", "size"))) {
+    expect_error(one(default = bad), "`default` of 'order'", class = "gr_bad_setting")
+  }
+  used <- function(...) hr_validate(hr_schema(one(...)), list())$order
+  expect_identical(used(), "relevance")
+  expect_identical(used(default = "document"), "document")
+  expect_identical(used(default = "doc"), "document")
+  expect_identical(used(default = c("relevance", "document")), "relevance")
+  # A default that is never used, or that `resolve` reads, is left alone.
+  expect_s3_class(one(default = NA_character_, required = TRUE), "hr_param")
+  expect_identical(used(default = "auto", resolve = function(value, param, params) "document"), "document")
+})
