@@ -322,9 +322,12 @@ Four rules hold for every price:
 - Set `cached_input_usd` for input read from the provider's prompt cache
   and `cache_write_usd` for input written to it. A missing cached rate
   defaults to the ordinary input price, and a missing write rate to 1.25
-  times it. Before a request, the governor uses the
-  highest of the three rates for the whole prompt. The trace uses each
-  rate for the tokens the provider reports in that category.
+  times it, the rate of the five-minute cache. With
+  `hr_client(prompt_cache = "1h")`, set `cache_write_usd` to the one-hour rate, 2
+  times the input price. A lower or missing rate makes the recorded cost too
+  low, and harnessr warns with class `hr_cache_write_price`. Before a request,
+  the governor uses the highest of the three rates for the whole prompt. The
+  trace uses each rate for the tokens the provider reports in that category.
 - A local model costs nothing: give it `input_usd = 0` and `output_usd = 0`.
   Its cost is then 0, not `NA`, and the spending limit counts it at zero with
   no warning.
@@ -412,6 +415,8 @@ blank cell, or `NA`, means the value is not given:
 | `dimensions` | how many dimensions an embedding model's vectors have |
 | `effective_window` | the tokens of the window the model recalls from, no more than `context_window` |
 | `family` | the model's maker, one lower-case name |
+| `effort_levels` | the reasoning efforts the model takes, joined by a bar, such as <code>low&#124;medium&#124;high</code> |
+| `thinking_off` | how the model turns thinking off: `disabled`, `between_tools` or `none` |
 
 `?hr_load_models` documents the format in full. A row that leaves a limit
 blank changes the model's current entry, as `hr_register_model()` does without

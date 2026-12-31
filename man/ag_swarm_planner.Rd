@@ -52,7 +52,7 @@ ref <- hr_config("automated")
 ag_swarm_arm(ref, parts = ag_swarm_planner(max_agents = 3))
 }
 \seealso{
-\code{\link[=ag_swarm]{ag_swarm()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}
+\code{\link[=ag_swarm]{ag_swarm()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}}, \code{vignette("swarms")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

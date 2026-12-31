@@ -42,8 +42,10 @@ old <- hr_options(verbose = FALSE)
 
 `ag_policy()` builds the rules every tool call passes before it runs. The
 rules are checked in order, and the first that denies decides. A person is
-asked only when some rule asks and none denies. Each check gives `"allow"`,
-`"deny"` or `"ask"`:
+asked only when some rule asks and none denies. Each rule says `"allow"`,
+`"deny"` or `"ask"`. `ag_policy_check()` returns `"allow"` or `"deny"`: an
+`"ask"` that nobody approves is a denial. A call that gives one argument twice
+is denied before any rule is read, as `repeated_argument`. The rules are:
 
 | Rule | What it stops |
 |---|---|
@@ -126,7 +128,7 @@ each call it allowed. The kept list is a record only: give `approve_rules` to
 `ag_resume()` again.
 
 ```{r}
-rules <- ag_approve_rules(c(lint = "make lint"))
+rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
 rules
 tryCatch(ag_approve_rules("curl https://example.org"),
          error = function(e) class(e)[1])
@@ -244,12 +246,12 @@ files and 256 KB together) and lists the ones left out as `ignored_files`;
 | Reads outside the workspace | not stopped | not stopped, except files that usually hold credentials | the image and the workspace only |
 | Serves a real model | no | no | yes |
 
-`ag_run()` checks this before anything starts. A sandbox is registered
-with `isolates`, whether it stops network use and writes outside the
-workspace. `"copy"` and `"seatbelt"` are registered with
-`isolates = FALSE`, so a run with a client that calls a real model refuses
-them with an error of class `ag_unsafe`; only mock, script and replay
-clients run there. `safety.sandbox = "auto"` (the default) picks the
+`ag_run()` checks this before anything starts. A sandbox is registered with
+`isolates`: whether it stops network use, and both writes and reads outside the
+workspace. `"copy"` stops none of these and `"seatbelt"` does not stop reads, so
+both are registered with `isolates = FALSE`, and a run with a client that calls
+a real model refuses them with an error of class `ag_unsafe`; only mock, script
+and replay clients run there. `safety.sandbox = "auto"` (the default) picks the
 container for a real model and the copy for an offline client.
 
 ```{r}
@@ -282,6 +284,9 @@ memory.
 
 ```{r eval = FALSE}
 ag_sandbox_image()
+# Illustrative prices, in US dollars per million tokens: use your provider's.
+# Without a registered price the run is refused.
+hr_register_model("claude-sonnet-5-5", input_usd = 2, output_usd = 10)
 res <- ag_run(task, hr_client(model = "claude-sonnet-5-5", api = "messages"),
               hr_config("automated"), model = "claude-sonnet-5-5",
               sandbox = "container", memory = "8g",
@@ -370,7 +375,8 @@ each run gets only what is left of them. When you let a model divide a task
 set, and cannot raise a cap.
 
 `ag_swarm()` holds each run to its own caps and the whole swarm to `max_usd`,
-which you must give. A run starts only when its full dollar cap still fits.
+which you must give. "What it may cost" in `vignette("swarms")` says how the two
+work together.
 
 Denials stop a run too: `safety.max_denials` (5) of them, counting
 policy denials and reverted changes to protected paths. The setting is

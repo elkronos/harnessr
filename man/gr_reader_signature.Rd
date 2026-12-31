@@ -33,8 +33,8 @@ gr_reader_signature("map_reduce")
 gr_reader_signature(gr_read_spec("ensemble", members = c("retrieve", "refine")))
 }
 \seealso{
-\code{\link[=gr_readers]{gr_readers()}} for every signature at once, \code{\link[=gr_compare]{gr_compare()}} which
-uses this to detect duplicate recipes, \code{\link[=gr_register_reader]{gr_register_reader()}}
+\code{\link[=gr_readers]{gr_readers()}} for every signature at once, \code{\link[=gr_compare]{gr_compare()}},
+\code{\link[=gr_register_reader]{gr_register_reader()}}
 
 Other reading functions: 
 \code{\link{gr_answer}},

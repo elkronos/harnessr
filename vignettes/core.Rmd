@@ -74,10 +74,11 @@ Before it sends anything, `hr_call()` does three things:
   [Limits and refusals](#refusals) below). A request that would pass one is not
   sent.
 
-Two options can stop a request before these steps, with an error:
-`secret_guard` refuses one that carries a credential's value, and
-`offline_only` refuses any request that would reach a model ([Guards on what
-leaves the session](#set-guards) below).
+Two options can also stop a request with an error. `secret_guard` refuses one
+that carries a credential's value, before these steps. `offline_only` refuses
+one that would reach a model, after `hr_call()` has looked in the cache, so you
+still get a cached reply ([Guards on what leaves the session](#set-guards)
+below).
 
 The diagram follows one request from `hr_call()` to its result, with the four
 places it can end early: no room for a reply, a refusal at either governor
@@ -146,7 +147,8 @@ str(unclass(res), give.attr = FALSE)
 | `attempts` | Requests sent for this reply, retries included. 0 for a reply from a cache or a recording, `NA` when the transport does not say. |
 
 A request the run's limits stopped also has `refused = TRUE` and the condition
-in `refusal`. A reply that asks for tools has `tool_calls` ([Tool
+in `refusal`. A reply that is not whole has `incomplete = TRUE` ([Failed
+calls](#when-a-call-fails) below). A reply that asks for tools has `tool_calls` ([Tool
 calls](#tools)). A provider that reports its prompt cache apart from the
 input, as Anthropic's API does, adds `cache_write` to `usage`, the input
 tokens written to the cache, with `convention = "cache_apart"`; harnessr
@@ -179,18 +181,22 @@ c(ok = r$ok, finish_reason = r$finish_reason, error = r$error)
 ```
 
 A reply cut off at the output cap keeps `ok = TRUE`, because its text is what
-the model wrote, but its `finish_reason` is `"length"`. Check for it wherever
-you need the whole reply. `mode = "at_cap"` marks every reply as cut off:
+the model wrote, but its `finish_reason` is `"length"`. A provider can also end
+a reply early for another reason, such as `"content_filter"`. That reply keeps
+`ok = TRUE` too, and the first one for each model and reason warns with class
+`hr_reply_incomplete`. In both cases the result has `incomplete = TRUE`, and a
+cache does not store it. Where you need the whole reply, check
+`isTRUE(r$incomplete)`. `mode = "at_cap"` marks every reply as cut off:
 
 ```{r}
 capped <- hr_mock_client(function(messages, params) "Revenue was", mode = "at_cap")
 r <- hr_call(capped, "What was revenue in 2024?", max_output = 20)
 r
-r$finish_reason
+c(finish_reason = r$finish_reason, incomplete = r$incomplete)
 ```
 
-Check a result in this order: `ok` first, then `finish_reason`, then the text
-itself.
+Check a result in this order: `ok` first, then `incomplete`, then the text
+itself. `finish_reason` says why a reply stopped.
 
 A mock given a vector of HTTP status codes answers call `i` with the `i`-th
 status. Here the provider is rate limited (429), then fails (500), then
@@ -328,9 +334,11 @@ client you already built. Build it again, or pass the value as an argument.
 For a gateway that needs its own headers, pass `headers =`;
 `vignette("harnessr")` covers gateways and keys.
 
-`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1`, sends
-the key in an `x-api-key` header and reads it from `ANTHROPIC_API_KEY` when
-you give none. It marks the end of the system prompt, the tools and the
+`api = "messages"` talks to Anthropic at `https://api.anthropic.com/v1` and sends
+the key in an `x-api-key` header. It takes the key from `api_key`, then from the
+`harnessr.api_key` option, then from `ANTHROPIC_API_KEY`. The option wins over
+the variable, so do not keep an OpenAI key in it if you also use this API. The
+client marks the end of the system prompt, the tools and the
 conversation for the provider's prompt cache, so a request that repeats an
 earlier one's beginning pays a reduced rate for that part. `prompt_cache` sets
 how long the provider keeps it: `"5m"` (the default), `"1h"` or `"none"`.
@@ -880,7 +888,7 @@ a policy (`vignette("agent")`).
 
 ## Checking a reply
 
-The checks in R come first: `ok`, then `finish_reason`, then whether the text
+The checks in R come first: `ok`, then `incomplete`, then whether the text
 parses or says what it should. For a check that needs a program, such as running
 code a model wrote, `hr_step_command()` builds a step that runs a command you
 name and reads its result as `"passed"` or `"failed"`. Here a model writes R
@@ -1096,8 +1104,9 @@ tryCatch(hr_call(cl, "What was revenue?", draw_index = -1),
 
 A failed request raises no error: it comes back as a result with `ok = FALSE`.
 A request refused before it is built for what it carries does raise one:
-tools sent to a client that cannot send them, a credential under
-`secret_guard`, and a request that would reach a model under `offline_only`.
+tools sent to a client that cannot send them, a message part with no text, a
+credential under `secret_guard`, and a request that would reach a model under
+`offline_only`.
 The classes below are the ones raised by the functions this guide covers: a
 call, its clients, a trace, a schema and a check. Benchmarks, chains and skills
 raise classes of their own, such as `hr_bad_arm` and `hr_unknown_setting`;
@@ -1113,6 +1122,7 @@ Errors:
   default under `hr_validate(loosen = FALSE)`.
 - `hr_tools_unsupported`: a request with tools or tool messages to a client
   that cannot send them.
+- `hr_bad_content`: a message with a part that has no text, such as an image.
 - `hr_secret_outbound`: under `secret_guard`, a request that carries the value
   of a credential variable. The message names the variable, never the value.
 - `hr_offline_only`: under `offline_only`, a request that would reach a model.
@@ -1129,7 +1139,9 @@ Errors:
   `gr_replay_empty`: a replay that diverged from its recording, ran past it, or
   could not read it.
 - `gr_bad_trace`: something that is not a trace where one is needed.
-- `gr_budget_error`: a prompt that cannot fit the model's context window.
+- `gr_budget_error`: `hr_budget()` found no room for a prompt in the model's
+  context window. `hr_call()` does not raise it: a prompt that leaves no room
+  for a reply comes back as a failed result with `status` 0.
 - `gr_call_cap` and `gr_cost_cap`: limits that leave a benchmark's reader, or
   an embedding request, too little before it starts. Both are also warnings when
   a batch of requests cannot all fit under the limits.
@@ -1153,6 +1165,11 @@ Warnings:
   the run went on.
 - `hr_unpriced_model` and `hr_stale_price`: a request to a model with no price,
   and a cost computed from old prices.
+- `hr_cache_write_price`: a request to the Messages API writes to the prompt
+  cache, and the model has no `cache_write_usd`, or one below the one-hour rate
+  under `prompt_cache = "1h"`.
+- `hr_reply_incomplete`: the provider ended a reply before it was finished, for a
+  reason other than the output cap.
 - `hr_legacy_key`: a cache or a replay that matched a reply by an older key.
 - `gr_ellmer_model`, `gr_ellmer_temperature`, `gr_effort_unsupported`,
   `gr_ellmer_max_output` and `gr_ellmer_schema`: a setting an ellmer chat

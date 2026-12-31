@@ -1,5 +1,7 @@
 # harnessr 0.9.0.9001
 
+* The guides are corrected against the code, and `vignette("swarms")` is a new
+  guide to running several agents at once.
 * `hr_flow()` runs steps as a graph and returns an arm, as `hr_chain()` does.
   `hr_node()` says which steps a step follows, when it runs, and whether it goes
   back to an earlier step. A loop needs `max_times`, and a flow with one needs

@@ -682,7 +682,7 @@ arms <- hr_sweep(gr_arm("thorough", list(method = "paragraph")),
                  list(table_packing = c("rows", "grouped")))
 bench <- hr_benchmark(arms, my_tables, runs = 5, client = my_client, split = "dev",
                       scorer = gr_scorer_answer())
-hr_report(bench)
+aggregate(correct ~ param.table_packing, bench, mean)
 ```
 
 ### Context lines and propositions: `contextual` and `proposition` {#set-contextual}
@@ -727,7 +727,7 @@ bench <- sweep(hr_sweep(gr_arm("needle", list(max_tokens = 100)),
 aggregate(tokens_in ~ param.method, bench, mean)
 ```
 
-`contextual` sent 78 fewer prompt tokens here. The room it holds back for its
+`contextual` sent 94 fewer prompt tokens here. The room it holds back for its
 lines makes its chunks smaller, 73 tokens on average against 79, so the eight
 chunks the recipe sends hold less text.
 

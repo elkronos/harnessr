@@ -190,12 +190,12 @@ corpus_models_have <- function(models) {
 #' @param on_error `"continue"` (default) records the failure and moves on;
 #'   `"stop"` aborts. With `"continue"`, one unreadable file does not stop the
 #'   run.
-#' @param max_total_usd Stop once the run has spent this much, in US dollars.
-#'   `NULL`, the default, is 25: five times the default limit for one
-#'   document. The run says so before it starts. `Inf` switches the ceiling
-#'   off, and the result and its printout record that. It marks the
-#'   remaining documents `"skipped"`, except any restored from `store`, which
-#'   costs nothing. This is a *corpus* ceiling and is separate
+#' @param max_total_usd Stop once the run has spent this much, in US dollars:
+#'   25 when `NULL`, the default, and no limit when `Inf`. The 25 is five times
+#'   the default limit for one document. The run says so before it starts, and
+#'   with `Inf` the result and its printout record that the ceiling is off. At
+#'   the ceiling the run marks the remaining documents `"skipped"`, except any
+#'   restored from `store`, which costs nothing. This is a *corpus* ceiling and is separate
 #'   from `hr_options(max_cost_usd =)`, which is a limit per document.
 #'   It needs a model with a registered price: against one without, cost is
 #'   *unknown* rather than zero, the ceiling cannot be enforced, and you get a

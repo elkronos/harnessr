@@ -28,6 +28,9 @@ do it:
    and `gr_gaps()`.
 5. Count and report the whole run with `gr_flow()` and `gr_audit_report()`.
 
+The last section goes through the settings of each stage. Look one up when you
+need it.
+
 A review builds on four pieces of the core:
 
 - the spending limits every request is checked against ("Limits" in
@@ -81,8 +84,13 @@ out$summary[, c("document", "not_found", "chunks_used", "calls", "status")]
 ```
 
 `gr_read_many()` expands a directory through the extractor registry, so
-registering an extractor changes which files it reads. Each document keeps the
-folder it came from, so `2019/report.txt` and `2020/report.txt` stay two names.
+registering an extractor changes which files it reads. By default it reads only
+the files directly in the folder, and it does not warn about files in
+subfolders. Pass `recursive = TRUE` to read those too, as `gr_inventory()` does
+by default. `gr_screen()` and `gr_extract()` work the same way. Each document
+keeps the folder it came from, so `2019/report.txt` and `2020/report.txt` stay
+two names.
+
 The full summary also carries `answer`, `partial`, `reader`, `chunks`, `cached`,
 `tokens_in`, `tokens_out`, `cost_usd`, `seconds`, `error` and `warnings`, with
 `priced`, `as_of` and `certain` saying where the prices behind `cost_usd`
@@ -1062,7 +1070,7 @@ with a reference list built from the studies the finished text cites.
 A protocol for that adds the bibliographic fields:
 
 ```{r eval = FALSE}
-protocol <- gr_protocol(
+spacing_protocol <- gr_protocol(
   "spacing-review",
   question = "Does spaced practice improve retention in adult learners?",
   include  = "A primary study comparing spaced with massed practice",
@@ -1364,6 +1372,80 @@ variable that describes what distinguishes the sides of a disagreement. No stage
 asks a model to judge which of its own inputs are stale or wrong either. If two
 studies conflict, the write-up reports both and names the conflict, because
 nobody can check "the model decided this one was wrong".
+
+## Counting and reporting the run
+
+`gr_flow()` returns the numbers a flow diagram is made of, from what the run
+already recorded. `gr_flow()` accounts for every source at every stage it
+reached, so no source leaves the count without a row saying why:
+
+```{r}
+gr_flow(screened, table)[, c("stage", "n")]
+```
+
+The records screened split into rows that sum to "screened": include, exclude,
+unclear, could not be read (no screening call was made, because the file could
+not be read or a spending limit came first) and screening call failed (a call
+was made and its reply failed or was not the form asked for). When `stop_rule
+= "act"` stopped the screening, a "not screened" row counts the records it
+left. "resolved by a person" counts the decisions a person made with
+`gr_resolve()`; "resolved by a rule" and "resolved by a model" appear when
+`unclear = "redraw"` or `"second_model"` settled some records; "kept for full
+text" is `$forward`, and "deferred to full text" is the unclear part of it,
+`$deferred`. Pass `records =` to start the counts at identification, and
+`claims =` to add the claim-level counts.
+
+`gr_audit_report()` writes the whole chain to one self-contained HTML file, for
+the reviewer or co-author who asks "how do you know?". It holds:
+
+- the protocol as fixed in advance;
+- every setting each stage ran with, and an id for each prompt's text (also on
+  each result, as `attr(screened, "settings")`);
+- what happened to every document: the screener's decision, and who resolved
+  each record, when and why;
+- every value with its quote and page, and whether the quote is there;
+- what was written, and which rows each claim rests on;
+- every claim with the studies for and against it, and where each one ended
+  up;
+- what it cost.
+
+It takes the objects the run already produced:
+
+```{r eval = FALSE}
+gr_audit_report("audit.html", screening = screened, extraction = table,
+                synthesis = from_claims, claims = cm, protocol = protocol,
+                calibration = cal)
+```
+
+`records =` takes the search when the run had one, `recall =` a
+`gr_search_recall()` result, and every argument is optional except the path and
+at least one stage to report on.
+
+The report's header gives the time it was written and the harnessr version that
+wrote it. Below them, for each stage, it gives when that stage ran and the
+version that ran it, read from the stage's own trace. The times sit side by side
+without comparison, so a report written months after the run shows both times
+and nothing more. The report checks only the version, and flags a stage run on a
+version other than its own:
+
+```{r}
+page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
+                        extraction = table, open = FALSE)
+grep("UTC</td>", readLines(page), value = TRUE)
+```
+
+The report puts the failures near the top and counts them there: unverified
+quotes, documents that could not be read, screening calls that failed or came
+back in the wrong form, and citations pointing at rows that do not exist. It
+also states the limits of the checks. A quoted sentence that occurs in the
+document is not evidence that it supports the value taken from it. Each check
+looks at one thing: a quote is in the chunk it was credited to, a number is one
+its quote states, a citation names a row the section was given, and a figure
+in the write-up is in what the writer was shown for that sentence. None of
+them confirms that a value or a sentence is right. The `"entailment"`
+verifier asks a model whether a passage supports a claim and backs its
+verdict with a verbatim quote (`?hr_verify`). Use it as advice, beside these
+checks, never in place of a person.
 
 ## Choosing the settings
 
@@ -1850,80 +1932,6 @@ arms <- hr_sweep(function(order) {
 bench <- hr_benchmark(arms, review_ref, runs = 5, client = my_client, scorer = my_scorer)
 hr_report(bench)
 ```
-
-## Counting and reporting the run
-
-`gr_flow()` returns the numbers a flow diagram is made of, from what the run
-already recorded. `gr_flow()` accounts for every source at every stage it
-reached, so no source leaves the count without a row saying why:
-
-```{r}
-gr_flow(screened, table)[, c("stage", "n")]
-```
-
-The records screened split into rows that sum to "screened": include, exclude,
-unclear, could not be read (no screening call was made, because the file could
-not be read or a spending limit came first) and screening call failed (a call
-was made and its reply failed or was not the form asked for). When `stop_rule
-= "act"` stopped the screening, a "not screened" row counts the records it
-left. "resolved by a person" counts the decisions a person made with
-`gr_resolve()`; "resolved by a rule" and "resolved by a model" appear when
-`unclear = "redraw"` or `"second_model"` settled some records; "kept for full
-text" is `$forward`, and "deferred to full text" is the unclear part of it,
-`$deferred`. Pass `records =` to start the counts at identification, and
-`claims =` to add the claim-level counts.
-
-`gr_audit_report()` writes the whole chain to one self-contained HTML file, for
-the reviewer or co-author who asks "how do you know?". It holds:
-
-- the protocol as fixed in advance;
-- every setting each stage ran with, and an id for each prompt's text (also on
-  each result, as `attr(screened, "settings")`);
-- what happened to every document: the screener's decision, and who resolved
-  each record, when and why;
-- every value with its quote and page, and whether the quote is there;
-- what was written, and which rows each claim rests on;
-- every claim with the studies for and against it, and where each one ended
-  up;
-- what it cost.
-
-It takes the objects the run already produced:
-
-```{r eval = FALSE}
-gr_audit_report("audit.html", screening = screened, extraction = table,
-                synthesis = from_claims, claims = cm, protocol = protocol,
-                calibration = cal)
-```
-
-`records =` takes the search when the run had one, `recall =` a
-`gr_search_recall()` result, and every argument is optional except the path and
-at least one stage to report on.
-
-The report's header gives the time it was written and the harnessr version that
-wrote it. Below them, for each stage, it gives when that stage ran and the
-version that ran it, read from the stage's own trace. The times sit side by side
-without comparison, so a report written months after the run shows both times
-and nothing more. The report checks only the version, and flags a stage run on a
-version other than its own:
-
-```{r}
-page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
-                        extraction = table, open = FALSE)
-grep("UTC</td>", readLines(page), value = TRUE)
-```
-
-The report puts the failures near the top and counts them there: unverified
-quotes, documents that could not be read, screening calls that failed or came
-back in the wrong form, and citations pointing at rows that do not exist. It
-also states the limits of the checks. A quoted sentence that occurs in the
-document is not evidence that it supports the value taken from it. Each check
-looks at one thing: a quote is in the chunk it was credited to, a number is one
-its quote states, a citation names a row the section was given, and a figure
-in the write-up is in what the writer was shown for that sentence. None of
-them confirms that a value or a sentence is right. The `"entailment"`
-verifier asks a model whether a passage supports a claim and backs its
-verdict with a verbatim quote (`?hr_verify`). Use it as advice, beside these
-checks, never in place of a person.
 
 ```{r include = FALSE}
 hr_options(old)

@@ -59,6 +59,10 @@ that a person was there.
 | Choose between outlines | you call `gr_outline_pick()` | `gr_outline(choice = "most_distinct")` | a rule: the outline that groups the claims most differently |
 | Check a revised synthesis | a word-counting check, then you | `gr_synthesise(revision_check = "judge")` | a model |
 | Sign a change that passed its gate | you call `hr_signoff(by = )` | `hr_signoff(rule = )` | a rule you registered before the runs |
+| Put a passed change in your working tree | you apply `patch.diff` | `safety.apply_patch = TRUE` in `hr_config("laptop")`; `"automated"` and `"scale"` refuse it | the tests |
+| Accept a note for later runs | you call `ag_notes_accept()` | `ag_notes(accept = "tests_passed")` | a rule: the run the note came from passed its tests, which does not show that the note is true |
+| Divide a task among agents | you write the list of tasks | `ag_swarm(planner = ag_swarm_planner())` | a model, up to the number of agents you set |
+| Run a workflow a model designed | you read the design, then run it | `ag_flow_design(approve = FALSE)` | a model, within the parts and limits you set |
 
 ## How to choose
 
@@ -89,7 +93,7 @@ beforehand answers for exact command lines, and for the allowlist only. A comman
 that is unsafe for another reason cannot be put on the list at all.
 
 ```{r}
-rules <- ag_approve_rules(c(lint = "make lint"))
+rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
 rules
 tryCatch(ag_approve_rules("curl https://example.org"),
          error = function(e) class(e)[1])

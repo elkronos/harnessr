@@ -258,8 +258,8 @@ register_agent_tool <- function(name, fn, ..., description = "", calls = NULL, v
 
 #' The `set` of the sandbox kind. `fn` is a function of (repo, ...) that
 #' prepares a sandbox and returns it (an object of class ag_sandbox).
-#' `isolates` says whether it stops network use and writes outside the
-#' workspace, which a real-model run requires.
+#' `isolates` says whether it stops network use, and both writes and reads
+#' outside the workspace, which a real-model run requires.
 #' @noRd
 register_agent_sandbox <- function(name, fn, ..., description = "", calls = NULL,
                                    version = NULL, contract = NA_character_,

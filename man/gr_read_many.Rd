@@ -64,12 +64,12 @@ directory could be, is ignored and the document read again.}
 \code{"stop"} aborts. With \code{"continue"}, one unreadable file does not stop the
 run.}
 
-\item{max_total_usd}{Stop once the run has spent this much, in US dollars.
-\code{NULL}, the default, is 25: five times the default limit for one
-document. The run says so before it starts. \code{Inf} switches the ceiling
-off, and the result and its printout record that. It marks the
-remaining documents \code{"skipped"}, except any restored from \code{store}, which
-costs nothing. This is a \emph{corpus} ceiling and is separate
+\item{max_total_usd}{Stop once the run has spent this much, in US dollars:
+25 when \code{NULL}, the default, and no limit when \code{Inf}. The 25 is five times
+the default limit for one document. The run says so before it starts, and
+with \code{Inf} the result and its printout record that the ceiling is off. At
+the ceiling the run marks the remaining documents \code{"skipped"}, except any
+restored from \code{store}, which costs nothing. This is a \emph{corpus} ceiling and is separate
 from \code{hr_options(max_cost_usd =)}, which is a limit per document.
 It needs a model with a registered price: against one without, cost is
 \emph{unknown} rather than zero, the ceiling cannot be enforced, and you get a

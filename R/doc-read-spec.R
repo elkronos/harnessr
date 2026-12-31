@@ -12,10 +12,10 @@
 #' @param fn Function of `(chunks, question, client, spec, trace)` returning a
 #'   `gr_answer`. See the section below.
 #' @param signature Traversal signature, `"select|calls|state"`. Two readers with
-#'   the same signature are the same methodology under two names; [gr_compare()]
-#'   uses it, together with the ingest and segment specs, to decide whether two
-#'   recipes are the same experiment, and `ensemble` refuses members that share
-#'   one. A `select` of `"all"` says the reader sends every chunk, so a run
+#'   the same signature are the same methodology under two names, and `ensemble`
+#'   refuses members that share one. [gr_compare()] still runs both: it drops a
+#'   recipe only when its ingest, segment and read settings all match another's.
+#'   A `select` of `"all"` says the reader sends every chunk, so a run
 #'   whose chunks alone would cost more than `max_cost_usd` is refused before
 #'   its first request.
 #' @param description One-line description, shown by [gr_readers()].
@@ -80,7 +80,8 @@
 #'     i <- which.max(d$tokens)
 #'     res <- hr_call(client, list(
 #'       list(role = "user", content = paste0(d$text[i], "\n\nQuestion: ", question))),
-#'       model = spec$model, effort = spec$effort, trace = trace,
+#'       model = spec$model, max_output = spec$max_answer_tokens,
+#'       temperature = spec$temperature, effort = spec$effort, trace = trace,
 #'       label = "longest.answer")
 #'     new_answer(res$text, "longest", question, d$chunk_id[i], trace)
 #'   })
@@ -173,8 +174,8 @@ with_calls <- function(df, reg) {
 #'   appended in braces
 #'   (`"ensemble|sum+1|none{map_reduce+retrieve}"`), so [gr_compare()] treats
 #'   two ensembles with different members as different experiments.
-#' @seealso [gr_readers()] for every signature at once, [gr_compare()] which
-#'   uses this to detect duplicate recipes, [gr_register_reader()]
+#' @seealso [gr_readers()] for every signature at once, [gr_compare()],
+#'   [gr_register_reader()]
 #' @family reading functions
 #' @export
 #' @examples

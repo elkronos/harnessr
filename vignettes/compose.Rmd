@@ -1,8 +1,8 @@
 ---
-title: "Composing steps into chains"
+title: "Composing steps, flows and agents"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Composing steps into chains}
+  %\VignetteIndexEntry{Composing steps, flows and agents}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -19,6 +19,10 @@ does for recipes. A recipe such as `needle` runs a fixed sequence of stages:
 segment the document, rank the chunks, read the best. A chain can add what a
 recipe lacks, such as a check after the answer or a step that rewrites the
 question.
+
+`hr_flow()` adds branches and loops. A step can also be an agent (`ag_step()`)
+or a team of agents that send each other messages (`ag_team()`), and a model can
+design the workflow (`ag_flow_design()`).
 
 Steps and chains are part of the core. Most examples below chain the document
 layer's stages over the example report, because a short document makes each
@@ -336,7 +340,8 @@ got$messages
 A team is a step, so a flow can hold one or several. Its coding agents each keep a
 sandbox and go on from their own earlier patch; git merges the patches after a
 round and the task's test is run on the result. `got$status` says why the team
-stopped and `got$log` who worked when, and what it cost.
+stopped and `got$log` who worked when, and what it cost. "How a team differs"
+in `vignette("swarms")` sets a team beside a swarm.
 
 ### A workflow a model designs
 
@@ -626,9 +631,10 @@ Steps do not have to read documents. This chain drafts code with a model, runs
 the tests on the draft, and asks the model once to fix a draft that failed.
 `hr_step_command()` (see `vignette("evaluate")`) runs the tests: it runs one
 program you name and reads its result as `"passed"` or `"failed"`. You write
-each step and their order: no model picks the next step, and a chain does not
-start agents that work together. To run several coding agents at once, see
-"Several tasks at once" in `vignette("agent")`.
+each step and their order. This chain has no agents, and no model picks its next
+step. For those, see "Agents as steps", "Agents that work together" and "A
+workflow a model designs" above. To run several coding agents at once, see
+`vignette("swarms")`.
 
 The chain has two checks:
 
@@ -863,8 +869,9 @@ aggregate(correct ~ arm, bench, mean)
 hr_sweep_check(bench)
 ```
 
-The first table covers only the swept arms. Your arm has no `param.*`
-settings, so `aggregate()` leaves its rows out. The second table has one row
+The first table covers only the swept arms. Your chain records its settings by
+step, as `param.retrieve.top_k` and `param.read.reader`. Its `param.top_k` and
+`param.max_tokens` are `NA`, so `aggregate()` leaves its rows out. The second table has one row
 per arm, yours included, so it compares the grid with your arm.
 
 The example document is short. In chunks of 200 tokens, a `top_k` of 4 keeps
@@ -880,6 +887,12 @@ The judge step grades the answer against a rubric with `ctx$judge()` and
 records the verdict with `ctx$note()`:
 
 ```{r}
+cl <- hr_mock_client(function(messages, params) {
+  if (grepl("You grade one response", messages[[1]]$content, fixed = TRUE)) {
+    return('{"verdict": "pass", "reason": "It gives the figure."}')
+  }
+  "Revenue was 45.2 million dollars."
+})
 checked <- hr_chain(segment = gr_step("segment"), retrieve = gr_step_retrieve(top_k = 4),
                     read = gr_step("read", reader = "stuff"),
                     judge = hr_step("judge", function(a, ctx) {
@@ -894,7 +907,8 @@ bench <- hr_benchmark(c(list(checked, hr_chain(checked, judge = NULL, name = "no
                       ref, runs = 5, client = hr_cache_client(cl, hr_cache(tempfile())),
                       scorer = gr_scorer_answer())
 aggregate(correct ~ arm, bench, mean)
-table(hr_signals(bench, "ok")$arm)
+verdicts <- hr_signals(bench, "ok")
+table(verdicts$arm, verdicts$value, useNA = "ifany")
 ```
 
 You build a draft, check and revise chain the same way, as in the section

@@ -152,7 +152,8 @@ spends:
 
 A reader is a function of `(chunks, question, client, spec, trace)` that
 returns a `gr_answer`, built with `new_answer()`. This one answers from the
-longest chunk only:
+longest chunk only. To stay short it does not budget its prompt, which your own
+reader should do (the last rule below):
 
 ```{r}
 gr_register_reader("longest", signature = "one|1|none", cost_calls = "1",
@@ -164,7 +165,8 @@ gr_register_reader("longest", signature = "one|1|none", cost_calls = "1",
     i <- which.max(d$tokens)
     res <- hr_call(client, list(list(role = "user",
              content = paste0(d$text[i], "\n\nQuestion: ", question))),
-           model = spec$model, effort = spec$effort, trace = trace,
+           model = spec$model, max_output = spec$max_answer_tokens,
+           temperature = spec$temperature, effort = spec$effort, trace = trace,
            label = "longest.answer")
     new_answer(res$text, "longest", question, d$chunk_id[i], trace,
                partial = !isTRUE(res$ok))
@@ -193,8 +195,10 @@ follow four rules:
 
 The `signature`, `"select|calls|state"`, describes how the reader traverses
 the chunks. Two readers with the same signature are the same method under two
-names. `gr_compare()` uses the signature to decide whether two recipes are the
-same experiment, and `ensemble` refuses members that share one.
+names. `ensemble` refuses members that share one. `gr_compare()` does not go by
+the signature alone. It drops a recipe as a duplicate only when its ingest,
+segment and read settings are all the same as another's, so two readers with one
+signature both run.
 
 A `select` of `"all"` declares that the reader sends every chunk. harnessr then
 refuses a run whose chunks alone would cost more than `max_cost_usd` before its
@@ -259,12 +263,14 @@ gr_register_reader("each", signature = "all|N+1|none", cost_calls = "N + 1",
     notes <- vapply(seq_len(nrow(d)), function(i) {
       hr_call(client, list(list(role = "user",
                 content = paste0(d$text[i], "\n\nQuestion: ", question))),
-              model = spec$model, effort = spec$effort, trace = trace,
+              model = spec$model, max_output = spec$max_answer_tokens,
+              temperature = spec$temperature, effort = spec$effort, trace = trace,
               label = "each.chunk")$text
     }, character(1))
     res <- hr_call(client, list(list(role = "user",
              content = paste(c(notes, question), collapse = "\n\n"))),
-           model = spec$model, effort = spec$effort, trace = trace,
+           model = spec$model, max_output = spec$max_answer_tokens,
+           temperature = spec$temperature, effort = spec$effort, trace = trace,
            label = "each.merge")
     new_answer(res$text, "each", question, d$chunk_id, trace,
                partial = !isTRUE(res$ok))
@@ -301,8 +307,10 @@ Declare `cost` for any reader that makes a different number of requests.
 - `sends` lists input every run must send, as `list(tokens =, model =)`, so
   the pre-flight check refuses a run that cannot finish under the spending
   limit before it starts.
-- `batched = TRUE` declares requests that go out in parallel batches. A
-  batch cannot stop part way, so the check holds it to its worst case.
+- `batched`, `TRUE` by default, says the requests can go out in parallel
+  batches. A batch cannot stop part way, so under `parallel = TRUE` the check
+  holds the run to its worst case. Set `batched = FALSE` for a reader that
+  sends its requests one at a time.
 
 ```{r}
 hr_cost(calls = 4, calls_max = 6)$calls_max
@@ -403,7 +411,8 @@ shortest <- function(chunks, question, client, spec, trace) {
   i <- which.min(d$tokens)
   res <- hr_call(client, list(
     list(role = "user", content = paste0(d$text[i], "\n\nQuestion: ", question))),
-    model = spec$model, effort = spec$effort, trace = trace,
+    model = spec$model, max_output = spec$max_answer_tokens,
+    temperature = spec$temperature, effort = spec$effort, trace = trace,
     label = "shortest.answer")
   new_answer(res$text, "shortest", question, d$chunk_id[i], trace)
 }
@@ -597,8 +606,8 @@ uses them under tighter conditions.
 A sandbox is a function of `(repo, ref, dir, ...)` that prepares a workspace
 and returns an object of class `ag_sandbox`, with the fields and functions
 `?ag_sandbox` lists. Register it with `isolates = TRUE` only when it stops
-network use and writes outside the workspace: `ag_run()` lets a real model run
-only in a sandbox that isolates. The sandbox's conformance rules
+network use, and both writes and reads outside the workspace: `ag_run()` lets a
+real model run only in a sandbox that isolates. The sandbox's conformance rules
 (`is_sandbox`, `fresh_from_base`, `refuses_escape`, `write_shows_in_diff`,
 `exec_runs`) do not test network isolation, so harnessr takes `isolates` at
 its word. `ag_sandbox(kind = )` and `ag_run(sandbox = )` take the name of a
