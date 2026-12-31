@@ -142,6 +142,57 @@ test_that("gr_extract() keeps a value at another scale, counts it and says why",
   }
 })
 
+# Does gr_extract() warn that `value` is at another scale than the field asks
+# for? The value is kept and counted wherever it does.
+scale_warns <- function(value, quote, field = "Net sales", scale = NULL) {
+  got <- scale_run(value, quote, gr_field(field, type = "number", scale = scale))
+  warned <- grepl("not at the scale the field asks for", paste(unlist(got$x$summary$warnings), collapse = " "),
+                  fixed = TRUE)
+  expect_equal(got$table$rev, value, info = quote)
+  if (warned) expect_identical(got$table$n_unverified, 1L, info = quote)
+  warned
+}
+
+test_that("a value converted to a scale the field does not ask for is warned about", {
+  sales <- "Net sales reached $4.7 billion in fiscal 2022."
+  people <- "The city has 68.3 million people."
+  loss <- "The net result was -$4.7 billion that year."
+  at_another <- list(
+    list(4.7, sales), list(4700, sales), list(4.7e6, sales), list(0.0047, sales), list(4700, sales, scale = "one"),
+    list(4700, sales, scale = "billion"), list(4.7e6, sales, scale = "million"),
+    list(4700, sales, "Net sales in billions"), list(4.7e9, sales, scale = "million"),
+    list(68300, people, "Population in millions"), list(68300, people, "Population"),
+    list(0.0683, people, "Population"), list(-4700, loss), list(-4.7e6, loss),
+    list(-4700, loss, scale = "billion"), list(3300, "Sales were $3.1-3.3B this year."),
+    list(2500, "It had two and a half million users.", "Users"),
+    list(4.7e6, "Its 4700 shops sold for $4.7 billion."))
+  for (x in at_another) expect_true(do.call(scale_warns, x), info = paste(x, collapse = " | "))
+})
+
+test_that("a value that is right, or wrong at every scale, has no warning of the scale", {
+  sales <- "Net sales reached $4.7 billion in fiscal 2022."
+  people <- "The city has 68.3 million people."
+  loss <- "The net result was -$4.7 billion that year."
+  quiet_at <- list(
+    list(4.7e9, sales), list(4.7e9, sales, scale = "one"), list(4700, sales, scale = "million"),
+    list(4.7e6, sales, scale = "thousand"), list(4.7, sales, "Net sales in billions"),
+    list(68300, people, "Population", "thousand"), list(68.3, people, "Population in millions"),
+    list(68.3e6, people, "Population"), list(-4.7e9, loss), list(-4700, loss, scale = "million"),
+    # Another number of the quotation, as it stands or at the field's scale.
+    list(4700, "Its 4700 shops sold for $4.7 billion.", "Shops"), list(2022, sales, "Year"),
+    list(4700, "It sold 4,700,000 cars for $4.7 billion.", "Cars sold", "thousand"),
+    # The number beside one scale is also an amount in full, or is zero.
+    list(1000, "It rose from 1 thousand to 1000 thousand.", "Users"),
+    list(1, "It rose from 1 thousand to 1000 thousand.", "Users", "thousand"),
+    list(0, "There were 0 million users.", "Users"),
+    list(470, sales), list(47, sales), list(470, sales, scale = "million"), list(6830, people, "Population"),
+    list(-470, loss))
+  for (x in quiet_at) expect_false(do.call(scale_warns, x), info = paste(x, collapse = " | "))
+  expect_true(scale_backs(1000, "It rose from 1 thousand to 1000 thousand."))
+  expect_true(scale_backs(0, "There were 0 million users.", scale = "million"))
+  expect_false(scale_backs(4700, "It sold 4,700,000 cars for $4.7 billion.", scale = "thousand"))
+})
+
 test_that("a protocol keeps the scale of a field, and one without is written as before", {
   p <- gr_protocol("p", "What was earned?", fields = gr_fields(
     a = gr_field("Revenue", type = "number", scale = "million"), b = gr_field("Staff", type = "integer")))

@@ -248,8 +248,13 @@ test_that("64-bit integers given in `...` are read as their values", {
   expect_identical(nrow(hr_store_runs(store, n_steps = as_int64(1))), 1L)
   path <- withr::local_tempfile(fileext = ".csv")
   utils::write.csv(data.frame(item_id = 1:3, rater_id = "a", value = 1:3), path, row.names = FALSE)
-  expect_equal(attributes(hr_scores_read(path, scale = as_int64(1:5))),
-               attributes(hr_scores_read(path, scale = 1:5)))
+  # All but the time of the reading, which is another second for the later one.
+  read <- function(scale) {
+    a <- attributes(hr_scores_read(path, scale = scale))
+    expect_true("imported_utc" %in% names(a))
+    a[names(a) != "imported_utc"]
+  }
+  expect_equal(read(as_int64(1:5)), read(1:5))
   got <- NULL
   local_mocked_bindings(ag_entry = function(...) list(fn = function(repo, ref, dir, ...) {
     got <<- list(...)
