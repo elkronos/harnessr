@@ -121,13 +121,30 @@ node_line <- function(name, node) {
 #' `ctx$once(key, make)` settles a value for the whole run: the first step to ask
 #' for `key` gets what the function `make()` returns, and every later one gets that
 #' value. A run that goes on from `save_dir` gets it too, as long as the step that
-#' made it is as it was. Once the settings, the code or the input of that step
-#' changed, as in another arm of a benchmark, the value is made again, and a saved
-#' step that had read the old one runs again. For a value that depends on none of
-#' them, `ctx$once(key, make, shared = TRUE)` keeps one for every run of the item in
-#' that folder. [ag_step()] keeps the commit its coding agents start from that way.
+#' made it is as it was. The value is made again when the settings, the code or the
+#' input of that step changed, in another arm or under another `ctx$item_id` of a
+#' benchmark, and each time a step with `save = FALSE` that makes it runs. A saved
+#' step that had read another value runs again.
+#'
+#' For a value that depends on none of these, `ctx$once(key, make, shared = TRUE)`
+#' keeps one for every run of the item in that folder. [ag_step()] keeps the commit
+#' its coding agents start from that way. The same `key` without `shared` is another
+#' value, and the `make` of a shared value cannot ask for one that is not shared.
 #' A `key` that holds an environment, an S4 object or an external pointer is
 #' refused, since its content is no part of a hash (see [hr_hash()]).
+#'
+#' Two limits hold for a value that is not shared, in a flow with `save_dir`:
+#' \itemize{
+#'   \item A finished step that only read the value can run again, and be paid for
+#'     again within `max_usd`, when a step beside it failed or `workers` changed.
+#'     The value can then be a new one, the same for every step of that run. Steps
+#'     that ask for such a value are not shared between the arms of a benchmark. To
+#'     avoid both, make the value in a step of its own, as its output, and have the
+#'     steps that need it follow that one.
+#'   \item A value stays when its step fails after `make()` returned. So `make()`
+#'     should depend only on the item, the settings and the step's input, and not on
+#'     something random or a model's reply from earlier in the step.
+#' }
 #'
 #' @section Branches:
 #' A step whose `when` is `FALSE` is skipped, and so is a step all of whose
@@ -570,19 +587,19 @@ trace_shares <- function(trace) {
 
 #' A function that answers a question once for a whole run: the first call with a
 #' key makes the value, and every later one gets that value, from another step or
-#' another process too. The answers are files in `dir`, which is this run's own,
-#' so `shared` changes nothing here (see run_once_saved()).
+#' another process too. The answers are files in `dir`, which is this run's own.
+#' A key asked with `shared` is another question than the same key without it.
 #' @noRd
 run_once <- function(dir = tempfile("once-")) {
   force(dir)
-  function(key, make, shared = FALSE) {
+  once_apart(function(key, make, shared) {
     blind <- hash_blind(key)
     if (!is.null(blind)) {
       gr_abort(sprintf(paste("`key` of ctx$once() holds an object of class \"%s\", whose content is not part of a",
                              "key, so another one would get its answer. Put what matters of it in a list."), blind),
                class = "gr_bad_setting")
     }
-    file <- once_file(dir, key)
+    file <- once_file(dir, list(key, shared))
     if (!is.null(got <- once_read(file))) return(got$value)
     value <- make()
     if (flow_has_secret(flow_bytes(value))) return(value)
@@ -595,6 +612,30 @@ run_once <- function(dir = tempfile("once-")) {
     suppressWarnings(file.link(tmp, file))
     if (is.null(once_read(file))) flow_put(list(value = value), file)
     (once_read(file) %||% list(value = value))$value
+  })
+}
+
+#' `once` with an error for a value of one step or arm asked for while a shared
+#' one is made: every arm would then get what was made from it.
+#' @noRd
+once_apart <- function(once) {
+  force(once)
+  sharing <- FALSE
+  function(key, make, shared = FALSE) {
+    if (!isTRUE(shared)) {
+      if (sharing) {
+        gr_abort(paste("The `make` of a shared value called ctx$once() without `shared = TRUE`. A shared value is",
+                       "for every arm and setting, so it cannot be made from one that is not."),
+                 class = "gr_bad_setting")
+      }
+      return(once(key, make, FALSE))
+    }
+    once(key, function() {
+      was <- sharing
+      on.exit(sharing <<- was, add = TRUE)
+      sharing <<- TRUE
+      make()
+    }, TRUE)
   }
 }
 
@@ -603,31 +644,34 @@ run_once <- function(dir = tempfile("once-")) {
 #'
 #' Arms and changed settings share the folder, and a value may depend on them. So
 #' a value is kept under the step that made it, by that step's key (see
-#' flow_saved()), with what the step had read by then. A `shared` value is kept
-#' under the question alone.
+#' flow_saved()) and by `arm`, what a benchmark told it, with what the step had
+#' read by then. A `shared` value is kept under the question alone. With `kept`
+#' FALSE the step runs each time, and so does the `make` of its own values.
 #'
 #' Each value the step gets is noted in the folder `log`, for its saved result: a
 #' file, since a flow within the step may ask from another process. `first` says
 #' that the step made the value itself, so a run where none is settled yet may
 #' take the result and settle the value from it.
 #' @noRd
-run_once_saved <- function(dir, step, log, outer) {
+run_once_saved <- function(dir, step, arm, kept, log, outer) {
   force(dir)
   force(step)
+  force(arm)
+  force(kept)
   force(log)
   force(outer)
   note <- function(read) {
-    file <- once_file(log, read$key)
+    file <- once_file(log, read[c("key", "shared")])
     if (file.exists(file)) return(invisible(NULL))
     dir.create(log, recursive = TRUE, showWarnings = FALSE, mode = "0700")
     flow_put(read, file)
   }
   function(key, make, shared = FALSE) {
     shared <- isTRUE(shared)
-    file <- once_file(dir, if (shared) key else list("once by step", step, key))
+    file <- once_file(dir, if (shared) list("shared", key) else list("by step", step, arm, key))
     made <- NULL
     value <- outer(key, function() {
-      got <- if (shared) once_read(file) else flow_find(file, outer)
+      got <- if (shared || kept) flow_find(file, outer, arm)
       once_settle(got$reads, outer)
       for (read in got$reads) note(read)
       made <<- list(if (is.null(got)) make() else got$value)
@@ -637,13 +681,13 @@ run_once_saved <- function(dir, step, log, outer) {
     # Of two steps that ask at the same moment, one gets what the other made.
     first <- shared || (!is.null(made) && identical(flow_print(made[[1]]), print))
     keep <- first && !flow_has_secret(flow_bytes(value))
-    reads <- if (keep && !shared) once_reads(log)
+    reads <- if (shared) list() else once_reads(log)
     # The keys of what it read before are in the file as well.
-    if (keep && !shared && !flow_has_secret(flow_bytes(reads))) {
+    if (keep && (if (shared) is.null(flow_read(file)) else kept && !flow_has_secret(flow_bytes(reads)))) {
       flow_put_read(list(value = value, print = print), reads, file)
     }
-    if (keep && shared && is.null(once_read(file))) flow_put(list(value = value), file)
-    note(list(key = key, shared = shared, first = first, print = print, value = if (keep) list(value)))
+    note(list(key = key, shared = shared, arm = if (shared) "" else arm, first = first, print = print,
+              value = if (keep) list(value)))
     value
   }
 }
@@ -654,11 +698,14 @@ once_reads <- function(log) {
   if (!is.null(log)) lapply(list_files(log, "^once-[0-9a-f]+[.]rds$", full.names = TRUE), readRDS)
 }
 
-#' Whether a run may take a result that was made from these values: each is
-#' settled as it was, or not settled yet and the step was the one to make it.
+#' Whether a run may take a result that was made from these values: each is of
+#' this arm or shared, and is settled as it was, or not settled yet and the step
+#' was the one to make it. A step that only read a value nobody settled yet runs
+#' again: what its maker sees in this run is not known before it is reached.
 #' @noRd
-once_fits <- function(reads, once) {
+once_fits <- function(reads, once, arm) {
   for (read in reads) {
+    if (!identical(read$arm, if (read$shared) "" else arm)) return(FALSE)
     # Asked with a `make` that leaves at once, so that asking settles nothing.
     got <- callCC(function(leave) list(once(read$key, function() leave(NULL), read$shared)))
     if (if (is.null(got)) !read$first else !identical(flow_print(got[[1]]), read$print)) return(FALSE)
@@ -692,7 +739,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
   once <- base[["once"]]
   if (is.null(once)) base[["once"]] <- run_once() else
     if (is.function(once) && !any(c("shared", "...") %in% names(formals(once)))) {
-      base[["once"]] <- function(key, make, shared = FALSE) once(key, make)
+      base[["once"]] <- once_apart(function(key, make, shared) once(key, make))
     }
   # Where each step that runs notes what it asked.
   logs <- character(0)
@@ -771,7 +818,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
   }
   # Whether a step was done before, in a run that had settled the same values.
   reuse <- function(job) {
-    got <- if (!is.null(job$file)) flow_find(job$file, base[["once"]])
+    got <- if (!is.null(job$file)) flow_find(job$file, base[["once"]], saved$arm)
     if (is.null(got)) return(FALSE)
     once_settle(got$reads, base[["once"]])
     prints[[job$name]] <<- got$print
@@ -800,7 +847,8 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (!is.null(saved)) for (n in names(jobs)) {
       jobs[[n]]$most <- nodes[[n]]$most
       jobs[[n]]$ledger <- saved$start(nodes[[n]])
-      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key, log = tempfile("asked-"))
+      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key, arm = saved$arm,
+                             kept = !is.null(jobs[[n]]$file), log = tempfile("asked-"))
       logs <- c(logs, jobs[[n]]$once$log)
     }
     if (!is.null(saved) && length(jobs) > 1L) {
@@ -845,7 +893,7 @@ flow_do <- function(job, ctx) {
   ctx["step_params"] <- list(job$params)
   ctx[["results"]] <- job$results
   if (!is.null(job$once)) {
-    ctx[["once"]] <- run_once_saved(job$once$dir, job$once$step, job$once$log, ctx[["once"]])
+    ctx[["once"]] <- do.call(run_once_saved, c(job$once, list(outer = ctx[["once"]])))
   }
   trace <- ctx[["trace"]]
   if (!is.null(job$ledger)) {

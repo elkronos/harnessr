@@ -118,7 +118,7 @@ quotation checks use `hr_verify()`.
 | `hr_calibrate_signal()` | test-core-signals.R, test-labels.R | Calibrates a self-signal against graded items, for any module. |
 | `hr_calibration_valid()` | test-core-signals.R | Says whether a calibration record is valid for a run. |
 | `hr_chain()` | test-compose.R | Runs any steps in order as one arm, and derives a chain by dropping or replacing a step. |
-| `hr_flow()` | test-flow.R, test-flow-save.R, test-flow-workers.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
+| `hr_flow()` | test-flow.R, test-flow-save.R, test-flow-once.R, test-flow-workers.R | Runs any steps as a graph with branches, joins and limited loops as one arm. |
 | `hr_flow_revise()` | test-flow-patterns.R | Wires any three steps as draft, check and revise, up to a limit. |
 | `hr_flow_route()` | test-flow-patterns.R | Sends any item to the one step a choice names. |
 | `hr_flow_split()` | test-flow-patterns.R | Gives any parts of a job to steps of their own and merges what they return. |
