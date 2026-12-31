@@ -20,7 +20,10 @@ hr_client(
 )
 }
 \arguments{
-\item{model}{Default chat model id.}
+\item{model}{Default chat model id. Left out, it is the \code{model} option, which
+starts as an OpenAI model: with \code{api = "messages"} name a Claude model here
+or in each call. A request for a model of the other provider is refused
+before it is sent.}
 
 \item{api}{\code{"responses"} (default), \code{"chat"}, or \code{"messages"} for
 Anthropic's Messages API (see the section below).}

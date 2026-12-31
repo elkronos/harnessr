@@ -33,7 +33,8 @@ hr_param(
 \item{type}{One of \code{"integer"}, \code{"number"}, \code{"string"}, \code{"boolean"},
 \code{"enum"}, \code{"string_vector"}, \code{"named_map"}, \code{"module_ref"} or \code{"file"}.}
 
-\item{default}{The value used when none is given.}
+\item{default}{The value used when none is given. For an \code{enum}, one of
+\code{choices}, or \code{NULL} for the first.}
 
 \item{min, max}{Bounds for \code{integer} and \code{number}. Either may be a function
 of the parameters resolved before this one, for a bound that depends on
