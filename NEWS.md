@@ -319,6 +319,61 @@
 * `hr_experiment()` records a hash of the `extra_body` of a client in the
   runner's details, and refuses a restart in which it changed, as it does for
   another model or host.
+* A task's `cluster`, `family`, `size`, `split` and `tags` in
+  `hr_experiment()`, and a question's `cluster`, `kind` and `where` in
+  `gr_reading_set()`, may be numbers or factors and are recorded as text. They
+  were left out without a word, so related tasks counted as independent and a
+  report could call a difference detected when it was not. A study that an
+  earlier version started goes on with the corrected values, so its report may
+  change.
+* A task's `cluster` with several values, and a task, a plain-list arm or a
+  runner's result that gives one field twice with different values, is refused
+  or recorded as an error. In a folder that has started, `hr_experiment()`
+  warns instead.
+* A runner of `hr_experiment()` may return a time difference, recorded in
+  seconds, or a value of another class. A run whose result cannot be written
+  is recorded as an error with its cost, and the experiment goes on. Both
+  stopped it and lost the paid run.
+* `hr_experiment()` refuses an arm name or task id over 255 characters before
+  any run, and `ag_calibrate()` shortens the name of an arm that sets many
+  settings, which could be too long for a folder.
+* Functions that take data read 64-bit integers (class `integer64`) as their
+  values whether or not 'bit64' is loaded, and so are the results of a runner,
+  a scorer, an arm or a function of yours. A `sens_min` of 1 in
+  `hr_judge_admit()` was read as almost 0. References, benchmarks and
+  experiments saved with such integers are still accepted.
+* `hr_hash()` gives a 64-bit integer one hash whether or not 'bit64' is
+  loaded. References, experiments, proposals, gates, sign-offs, judge
+  validations and flows saved by an earlier version are still accepted where
+  the hash of the same content has changed.
+* A value left in the workspace with the name of a local variable no longer
+  changes the hash of an arm, a step or a chain. A leftover function of that
+  name still can.
+* `hr_sweep()` gives settings that differ only in a time zone, a type, an
+  attribute or the values of a closure names and `param.<name>` values of
+  their own, where it stopped with an error. The column of a date-time has its
+  offset and time zone, and one that mixes numbers and text writes 100000 as
+  the arm's name does.
+* `hr_report()` counts arms with as many correct runs in a resample as tied,
+  so the frontier share and the ranks no longer turn on the last digit of a
+  sum.
+* `hr_experiment_report(compare_at = )` gives an arm whose runs cost nothing,
+  or nearly nothing, all of its recorded runs, not one.
+* `hr_design_study()` gains `cost_test`. A design made with `base` says when
+  its registered comparison also needs the new arm to cost less, and
+  `cost_test = FALSE` leaves that out.
+* `hr_judge_revalidate()` refuses blank responses and references before it
+  sends a request, and names the rows.
+* `hr_validate()` gives an enum parameter set to `NULL` its default, not its
+  first choice.
+* A round number such as 100000 is read as its digits, not as 1e+05, in flow
+  votes and routes, baseline labels, signals and calibration keys. A
+  calibration saved with the old form is still accepted.
+* The printed forms of `hr_mdd()` and `hr_n_needed()`, and the messages about
+  a design, show large counts with every digit. The sentences kept by a gate,
+  a monitor, an admission, an experiment's findings and report, a study design
+  and a refused retry are the same whatever the `OutDec`, `scipen` and
+  `digits` options say.
 
 ## Screening and records
 
@@ -485,6 +540,17 @@
   passed to a recipe (as in `answer_document()` and `gr_arm()`) and a recipe
   given as a list refuse an option, level, role, setting or field given twice.
   The first was used and the second ignored.
+* `gr_records()` takes a record's year from the next field that has one when
+  the first holds text such as "in press". It reads a DOI given as a web
+  address without the query or fragment after it, so the record matches a copy
+  with the plain DOI, and keeps the `#` that ends an older DOI.
+* `gr_label_sheet()` and `gr_review_sheet()` with `blind = FALSE` stop when
+  two columns would share a name on the sheet, such as `score` and
+  `model_score`. One was left out without a message.
+* `gr_reference_consensus()` writes its rule in a `consensus_rule` column, so
+  `gr_calibrate()` no longer reports a sheet saved to a file and read back as
+  "consensus by hand" when the reviewers agreed.
+* `gr_resolve()` matches a document id such as 100000 that R prints as 1e+05.
 
 ## Requests, replies and cost
 
@@ -803,6 +869,27 @@
 * A saved step of `hr_flow()` runs again when the `extra_body` of the client
   changed, for example another reasoning effort. The saved reply of the other
   setting was returned.
+* A whole number above 2^53, such as a long post id, keeps every digit in a
+  model's tool call, in `gr_extract()` and other schema replies, in
+  `as_json()`, in saved traces and in the HTML report. It reaches your tool
+  function as text. It came out as a neighbouring number, and the
+  "state_snapshot" context strategy could take two tool calls for one.
+* `gr_field(type = "enum")` accepts 64-bit integers as its values.
+* Replaying a context strategy over a trace counts a message whose words were
+  already said before a compaction as the new message it is.
+* Parallel workers know the verifiers, context strategies, profiles, model
+  cards, store kinds and coding-agent modules registered in the session. A
+  layer can send its own with the `workers` field of `hr_register_kind()`.
+* With `save_dir`, a flow keeps a value from `ctx$once()` for the step that
+  made it, and makes it again once that step's settings, code or input
+  changed, so an arm of a benchmark no longer gets another arm's value. A
+  saved step that read such a value is used only in a run where the value is
+  the same. `ctx$once(key, make, shared = TRUE)` keeps one value for the whole
+  folder.
+* `ctx$once()` refuses a key that holds an environment, an S4 object or an
+  external pointer, since another one of that class would have got its answer.
+  A step whose key has the value of a credential in it is not saved, with a
+  warning of class `hr_flow_unsaved`.
 
 ## Reading, checking and writing
 
@@ -1042,6 +1129,50 @@
   ingestion settings fail and runs the others.
 * The scorer of `gr_condensation_check()` no longer reads a chunk citation such
   as "[chunk 248]" as a value.
+* `gr_claims()` gains `state_direction`: with `TRUE`, the model states each
+  claim's direction of effect when claims from several batches are merged, and
+  findings that differ in it are kept apart in any wording. It is off by
+  default, and its accuracy has not been measured.
+* `gr_synthesise(cite_style = "numeric")` gives numeric citations for a table
+  with no bibliographic column too, with a reference list of the documents. It
+  fell back to `[study N]` markers.
+* A reference whose title ends in a question or exclamation mark is printed
+  without a full stop after it.
+* A species name such as "E. coli" or an abbreviation such as "etc." within a
+  sentence no longer cuts the sentence in `gr_synthesise()`, `gr_recheck()`
+  and `gr_repair()`. A sentence that ends inside bold or italic marks is one
+  of its own, so an uncited claim no longer takes the citation of the next.
+  One that may be a heading has the flag "bold or italic text, cites no study"
+  and is not repaired.
+* A quotation with an elision verifies when the words left out hold an
+  initial, a species name such as "S. aureus" or a titled name within one
+  sentence.
+* The figures check takes a number after the word "study" for a citation only
+  where the table has that study, so an invented count there is reported. It
+  reads numbers grouped with an apostrophe ("3'500") or in the Indian style
+  ("1,20,000") whole, and both numbers of "45-50%" as percentages.
+* A minus sign, a bound such as "<" or a currency mark is read with its number
+  across a no-break or thin space, as typeset PDFs write it.
+* With `refine_state = "ledger"`, a DROP line drops every finding it lists, as
+  in `DROP 1, 2, and 3` or `DROP 1; 3`, and a part it could not read is
+  counted as an ignored edit.
+* `gr_route_calibrate(apply = TRUE)` can be run again with the same `dir`: the
+  options it sets itself no longer count as a changed setup.
+* The saved record of an answer read on a shared trace has the limit, the
+  refusals and the cost of that answer's own run only.
+* The recursive segmenter with `overlap_tokens` no longer puts spaces inside
+  words, numbers and addresses, so quotations copied from the document are
+  found in its chunks. The structural one keeps a heading too long for
+  `max_tokens` whole once and shortens it where it repeats.
+* The `agentic` reader's evidence for a chunk it saw only in part ends where
+  the text it was shown ends. For a chunk a model rewrote while segmenting,
+  that evidence is an "extracted" row checked against the document.
+* A document without headings is planned by ranges such as `chunks 1-4`, and
+  no longer listed as one section called `[no section]`.
+* The cleaning log of `gr_clean()` and `gr_ingest()` has an entry for each run
+  of a step that is listed twice.
+* `gr_outline_pick()` and the agentic reader's `read_chunk` tool refuse a
+  number past the integer range by name.
 
 ## Coding agent
 
@@ -1356,6 +1487,25 @@
 * `ag_task_set_review()` says which limit held a review back, instead of always
   naming the spending cap. With `apply = "state"` it takes the `unstated_names`
   tag off a task once its names are stated in the prompt.
+* A run puts back any number of protected files a command changed. A few
+  thousand of them ended the run in an error and left them changed. The
+  message to the model names the first 50.
+* The `protected_write` rule of `ag_policy()` also reads the commands that
+  git, sed, make, sort and rg are told to run, such as `git bisect run rm
+  tests/a.R`. The help says which forms the shell rules do not read.
+* A command too long for the system to start is reported as an error that says
+  so, by `hr_step_command()` and by the bash tool. It read as exit code 127
+  with no reason.
+* `ag_notes_propose()` skips a folder whose result.json is not of a run, where
+  it stopped with an error.
+* `ag_resume()` records in run.json the approval list it was given.
+* Amounts of money, and the values of a configuration in its print,
+  `hr_config_diff()`, refusals and reports, are shown in plain digits, such as
+  0.00004 and 100000 and not 4e-05 and 1e+05.
+* Printing some rows of an `ag_swarm()` says that the cost is of the whole
+  swarm.
+* A Markdown heading underlined with `=` or `-` in an instruction file is read
+  as a heading.
 
 # harnessr 0.9.0
 
