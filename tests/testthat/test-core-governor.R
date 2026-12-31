@@ -618,7 +618,7 @@ test_that("a limit an argument set is named by the argument, in a read of many a
   expect_match(seen$refusals[[1]]$message, "raise `max_usd` of gr_experiment_runner()", fixed = TRUE)
 })
 
-test_that("a team, a designed flow and a request for notes name their own limit", {
+test_that("a team, a step that designs a flow and a request for notes name their own limit", {
   local_registries()
   hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
   old <- hr_options(max_cost_usd = 50, max_calls = 400L)
@@ -636,14 +636,10 @@ test_that("a team, a designed flow and a request for notes name their own limit"
   expect_identical(refused(team(0.9), 9), "`max_usd` of the team 'pair'")
   expect_identical(refused(team(9), 0.9), "`max_usd` of the flow 'fl'")
   design <- function(usd) ag_flow_design_step(list(work = agent("w")), max_usd = usd, client = cl)
-  expect_identical(refused(design(0.01), 9), "`max_usd` of ag_flow_design_step()")
+  # The request for the design, then the flow made from it.
+  expect_identical(refused(design(0.01), 9),
+                   c("`max_usd` of ag_flow_design_step()", "`max_usd` of the flow 'designed'"))
   expect_identical(refused(design(9), 0.01), "`max_usd` of the flow 'fl'")
-  # The flow that ag_flow_design() returns is one the person did not write.
-  made <- ag_flow_design(ag_task(withr::local_tempdir(), "x", test = "testthat", id = "x"), list(work = agent("w")),
-                         max_usd = 0.01, client = cl)
-  tr <- hr_trace()
-  try(made$flow$run("x", list(client = cl, trace = tr)), silent = TRUE)
-  expect_match(tr$refusals[[1]]$message, "raise `max_usd` of ag_flow_design()", fixed = TRUE)
 
   # What asks for notes, and what divides a swarm's task, makes a configuration of its own.
   st <- list2env(list(config = hr_config("automated", budget.max_usd = 1), runs = list(),
@@ -673,4 +669,27 @@ test_that("a limit that no setting raises is said to be fixed", {
   tr <- hr_trace(governor = hr_governor(max_cost_usd = 0.01))
   expect_match(hr_call(cl, "hi", trace = tr)$error,
                "whose default is hr_options(max_cost_usd =), or ask for a smaller max_output", fixed = TRUE)
+})
+
+test_that("a calibration names the argument that made the cap of a run", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 5e6, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 50, max_calls = 400L)
+  withr::defer(hr_options(old))
+  root <- withr::local_tempdir()
+  line <- "Sheffield produced 12,400 units in 2024."
+  writeLines(rep(line, 30), file.path(root, "r.txt"))
+  set <- gr_reading_set(list(list(id = "u1", document = "r.txt", question = "How many units?",
+                                  answers = "12,400", quote = line)), name = "ex", root = root)
+  said <- function(...) {
+    dir <- withr::local_tempdir()
+    suppressWarnings(suppressMessages(
+      gr_route_calibrate(set, root, hr_mock_client(function(m, p) "ok"), file.path(dir, "cal"),
+                         routes = c("stuff", "retrieve"), ...)))
+    files <- list.files(dir, "trace.json$", recursive = TRUE, full.names = TRUE)
+    text <- unlist(lapply(files, readLines, warn = FALSE))
+    unique(regmatches(text, regexpr("raise `[a-z_]+` of gr_route_calibrate[(][)]", text)))
+  }
+  expect_identical(said(max_usd = 0.3), "raise `max_usd` of gr_route_calibrate()")
+  expect_identical(said(max_usd = 5, run_usd = 0.3), "raise `run_usd` of gr_route_calibrate()")
 })

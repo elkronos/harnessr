@@ -940,7 +940,7 @@
   error came only when a user of the module left the parameter out.
 * A request or a read refused by a limit names what set it: `max_usd` or
   `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step, a team,
-  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design()`,
+  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design_step()`,
   `ag_notes_propose()`, the planner of `ag_swarm()` or `hr_probe_window()`, a cap of
   `hr_config()`, or a governor on the trace. It always named `hr_options()`, which
   then changed nothing. A limit that no setting raises, as the 5 US dollars of the

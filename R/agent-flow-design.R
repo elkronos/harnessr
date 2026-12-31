@@ -155,7 +155,7 @@ ag_flow_design <- function(task, parts, about = NULL, shapes = character(0), con
   if (!is.null(design) && !is.null(got$problem)) {
     ag_abort(paste0("The design cannot be used: ", got$problem, "."), "ag_bad_design")
   }
-  flow <- ag_design_limit(got$flow(max(set$max_usd - spent, 0)), "`max_usd` of ag_flow_design()")
+  flow <- got$flow(max(set$max_usd - spent, 0))
   if (!is.null(save_to) && !is.null(got$design)) {
     con <- file(save_to, "wb")
     writeBin(charToRaw(enc2utf8(paste0(ag_design_json(got$design), "\n"))), con)
@@ -780,16 +780,7 @@ ag_design_run <- function(set, p, client, input, ctx) {
   if (is.function(ctx$note)) ctx$note("design_used", as.numeric(is.null(got$problem)))
   left <- p$max_usd - (own$spent_usd %ag||% 0)
   if (left <= 0) ag_step_fail(set$name, "the design's request left nothing to spend", "ag_step_budget")
-  ag_design_limit(got$flow(left), "`max_usd` of ag_flow_design_step()")$run(input, ctx)
-}
-
-#' A flow made here, with what set its limit for the message of a refusal: the
-#' person wrote no hr_flow(). Its hash is as before.
-#' @noRd
-ag_design_limit <- function(flow, by) {
-  run <- environment(flow$run)
-  attr(run$max_usd, "set_by") <- by
-  flow
+  got$flow(left)$run(input, ctx)
 }
 
 #' @noRd

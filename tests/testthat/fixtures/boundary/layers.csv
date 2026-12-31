@@ -128,7 +128,6 @@
 "ag_design_given","agent","function"
 "ag_design_json","agent","function"
 "ag_design_key","agent","function"
-"ag_design_limit","agent","function"
 "ag_design_line","agent","function"
 "ag_design_loop","agent","function"
 "ag_design_or_fallback","agent","function"
