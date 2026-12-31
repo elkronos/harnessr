@@ -1163,6 +1163,14 @@
   where the table has that study, so an invented count there is reported. It
   reads numbers grouped with an apostrophe ("3'500") or in the Indian style
   ("1,20,000") whole, and both numbers of "45-50%" as percentages.
+* A letter that scales an amount of money, as in `$1.2 B`, `1.2 M USD` or `2.5
+  tn`, is read as its scale by `gr_extract()`, the quotation checks and the
+  figures check. `gr_extract()` stored such an answer as a verified 1.2. It is
+  now missing and counted, as "1.2 billion" is, and a value of 1200000000 is
+  verified by `$1.2 B`. A T, K or M that may be a unit, as in "3 T", stays one
+  unless the text or the field's description shows an amount of money, so name
+  the currency in the description. Counts such as "1.4T tokens" and some
+  ranges are still read as the bare number.
 * A minus sign, a bound such as "<" or a currency mark is read with its number
   across a no-break or thin space, as typeset PDFs write it.
 * With `refine_state = "ledger"`, a DROP line drops every finding it lists, as

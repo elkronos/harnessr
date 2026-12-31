@@ -55,11 +55,10 @@ locale when the code holds text that is not ASCII. A call, a formula or an
 expression goes in as its code too, the same in every locale and whether
 or not \code{options(keep.source)} is on.
 
-A 64-bit integer (class \code{integer64}) goes in as \code{as.character()} prints it,
-which needs bit64 loaded to be its digits: turn it into text or an ordinary
-number first for a hash that every session gives. The functions that take
-data do this themselves. A value of that class that an arm's function finds
-in its own surroundings is not given to any of them, so convert it there.
+The functions that take data turn 64-bit integers into ordinary numbers, or
+into text when a number could not hold every digit. A value of that class
+that an arm's function finds in its own surroundings is left as it is, so
+convert it there.
 }
 \examples{
 hr_hash(list(a = 1, b = "x"))
