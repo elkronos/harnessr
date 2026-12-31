@@ -1207,6 +1207,12 @@
   of a step that is listed twice.
 * `gr_outline_pick()` and the agentic reader's `read_chunk` tool refuse a
   number past the integer range by name.
+* `gr_field()` refuses an unknown `type` with class `gr_bad_field`, as it does
+  the other mistakes in a field.
+* `answer_document(max_cost_usd = )` and the like are still refused, now with
+  where to set the limit.
+* A `max_tokens` below the overlap of the recipe is what the warning names, not
+  an `overlap_tokens` you did not set.
 
 ## Coding agent
 

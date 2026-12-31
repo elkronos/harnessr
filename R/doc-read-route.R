@@ -411,6 +411,12 @@ apply_overrides <- function(rec, overrides) {
                                  rd <- set1(rd, "parallel", v)
                                  ing <- set1(ing, "parallel", v) }
     else if (nm == "method")    seg <- set1(seg, "method", v)
+    else if (nm %in% names(formals(hr_governor))) {
+      gr_abort(sprintf(paste0("Unknown override '%s': it is a limit on a run, not a setting of a ",
+                              "recipe. Set it with %shr_governor(%s = ) on the trace of a single read."),
+                       nm, if (nm %in% names(gr_defaults)) sprintf("hr_options(%s = ), or with ", nm)
+                       else "", nm), class = "gr_unknown_override")
+    }
     else {
       gr_abort(sprintf(paste0("Unknown override '%s'. Ingest fields: %s. Segment fields: %s. ",
                               "Read fields: %s."),
@@ -418,7 +424,27 @@ apply_overrides <- function(rec, overrides) {
                        paste(rd_f, collapse = ", ")), class = "gr_unknown_override")
     }
   }
-  gr_recipe(rec$name, ingest = ing, segment = seg, read = rd)
+  gr_recipe(rec$name, ingest = ing, segment = lower_to_cap(seg, overrides), read = rd)
+}
+
+#' A smaller `max_tokens` given as an override can leave the recipe's own
+#' `overlap_tokens` or `min_tokens` above what fits. They are lowered here to the
+#' value the spec would lower them to, with a warning that names the setting that
+#' was given; the spec's own named one the caller never set.
+#' @noRd
+lower_to_cap <- function(seg, overrides) {
+  if (!"max_tokens" %in% names(overrides)) return(seg)
+  cap <- suppressWarnings(gr_segment_spec(max_tokens = seg$max_tokens))$max_tokens
+  most <- c(overlap_tokens = cap - 1L, min_tokens = cap)
+  for (nm in setdiff(names(most), names(overrides))) {
+    held <- seg[[nm]]
+    if (is.null(held) || held <= most[[nm]]) next
+    gr_warn(sprintf(paste0("With `max_tokens = %d`, the recipe's `%s` (%d) does not fit, so %d is ",
+                           "used. Give `%s` too to choose another."),
+                    cap, nm, as.integer(held), most[[nm]], nm), class = "gr_clamped")
+    seg[[nm]] <- most[[nm]]
+  }
+  seg
 }
 
 #' A short, safe label for whatever the user passed as `source`.

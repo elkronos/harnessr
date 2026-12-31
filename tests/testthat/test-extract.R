@@ -590,3 +590,30 @@ test_that("print() counts a document that contradicted itself once when it has a
   out <- capture.output(print(x))
   expect_true(any(grepl("1 document(s) contradicted themselves", out, fixed = TRUE)))
 })
+
+test_that("a field type that does not exist is refused as the other field errors are", {
+  expect_error(gr_field("x", type = "date"), "\"boolean\"", class = "gr_bad_field")
+  expect_error(gr_field("x", type = NULL), class = "gr_bad_field")
+  expect_identical(gr_field("x", type = "int")$type, "integer")
+})
+
+test_that("a smaller max_tokens names itself, not the recipe's overlap the caller never set", {
+  heard <- function(...) {
+    said <- character(0)
+    rec <- withCallingHandlers(harnessr:::apply_overrides(harnessr:::as_recipe("research"), list(...)),
+                               gr_clamped = function(w) {
+                                 said <<- c(said, conditionMessage(w))
+                                 invokeRestart("muffleWarning")
+                               })
+    list(said = said, overlap = rec$segment$overlap_tokens)
+  }
+  low <- heard(max_tokens = 60)
+  expect_identical(low$overlap, 59L)
+  expect_length(low$said, 1L)
+  expect_match(low$said, "With `max_tokens = 60`, the recipe's `overlap_tokens` (90)", fixed = TRUE)
+  # One the caller did set is named as before.
+  own <- heard(max_tokens = 60, overlap_tokens = 80)
+  expect_identical(own$overlap, 59L)
+  expect_match(own$said, "`overlap_tokens` 80 is outside", fixed = TRUE)
+  expect_length(heard(max_tokens = 400)$said, 0L)
+})

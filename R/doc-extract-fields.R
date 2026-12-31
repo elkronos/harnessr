@@ -68,7 +68,10 @@
 #'          values = c("positive", "null", "mixed", "negative"))
 gr_field <- function(description, type = "string", values = NULL) {
   whole_args()
-  type <- match.arg(as_chr1(type), .gr_field_types)
+  type <- tryCatch(match.arg(as_chr1(type), .gr_field_types), error = function(e) {
+    gr_abort(sprintf("`type` must be one of %s.",
+                     paste0("\"", .gr_field_types, "\"", collapse = ", ")), class = "gr_bad_field")
+  })
   if (identical(type, "enum") && !length(values)) {
     gr_abort("A field of type 'enum' needs `values`.", class = "gr_bad_field")
   }
