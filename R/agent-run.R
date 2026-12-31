@@ -3130,6 +3130,9 @@ ag_governor_left <- function(config, cp) {
                    max_wall_clock_s = left$budget.max_wall_clock_s,
                    max_tokens_total = whole(left$budget.max_tokens))
   attr(g, "exhausted") <- done
+  # What set the caps is as for the whole run.
+  config$reserve <- list(usd = 0, calls = 0)
+  attr(g, "set_by") <- attr(hr_config_governor(config), "set_by", exact = TRUE)
   g
 }
 

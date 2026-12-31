@@ -1170,11 +1170,19 @@ hr_config_governor <- function(config) {
   # above its caps is refused.
   most <- config[["reserve"]]
   hold <- function(k) min(hr_options(paste0("reserve_", k)), most[[k]] %||% Inf)
-  hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
-              reserve_calls = hold("calls"), reserve_usd = hold("usd"),
-              max_steps = lim(v$budget.max_steps),
-              max_wall_clock_s = lim(v$budget.max_wall_clock_s),
-              max_tokens_total = lim(v$budget.max_tokens %||% Inf))
+  # What a refusal names. What lowered a cap may say in `set_by` what did, or NA
+  # for the limits of the run around it.
+  by <- c(max_calls = "budget.max_calls of the run's hr_config()",
+          max_cost_usd = "budget.max_usd of the run's hr_config()",
+          max_tokens_total = "budget.max_tokens of the run's hr_config()",
+          max_output_tokens = "hr_options(max_output_tokens =)")
+  by[names(config[["set_by"]])] <- config[["set_by"]]
+  gov <- hr_governor(max_calls = lim(v$budget.max_calls), max_cost_usd = lim(v$budget.max_usd),
+                     reserve_calls = hold("calls"), reserve_usd = hold("usd"),
+                     max_steps = lim(v$budget.max_steps),
+                     max_wall_clock_s = lim(v$budget.max_wall_clock_s),
+                     max_tokens_total = lim(v$budget.max_tokens %||% Inf))
+  governor_set_by(gov, by[!is.na(by)])
 }
 
 #' The options a run configuration sets

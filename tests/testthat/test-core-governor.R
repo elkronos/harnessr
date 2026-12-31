@@ -565,3 +565,55 @@ test_that("a read refused before it starts names what set the limit", {
   expect_match(read(hr_governor(max_cost_usd = 0)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
   expect_match(read(hr_governor(max_cost_usd = 1e-4)), "Raise max_cost_usd in the run's hr_governor()", fixed = TRUE)
 })
+
+test_that("a limit an argument set is named by the argument, in a read of many and in a run of one's own", {
+  local_registries()
+  hr_register_model("mock-model", context_window = 50000, max_output = 1000, input_usd = 10, output_usd = 1000)
+  old <- hr_options(max_cost_usd = 5, max_calls = 400L)
+  withr::defer(hr_options(old))
+  cl <- hr_mock_client(function(m, p) "ok")
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, c("a.txt", "b.txt"))
+  for (one in f) writeLines(rep("A plain sentence of text.", 50), one)
+  warned <- function(code) {
+    said <- NULL
+    withCallingHandlers(suppressMessages(code), warning = function(w) {
+      said <<- c(said, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    expect_gt(length(said), 0L)
+    said
+  }
+  many <- function(tr) gr_read_many(f, "q?", client = cl, trace = tr)
+  fl <- hr_flow(hr_step("m", function(input, ctx) length(many(ctx$trace))), name = "small", max_usd = 0.5)
+  expect_match(warned(fl$run("x", list(client = cl, trace = hr_trace()))), "raise `max_usd` of the flow 'small'",
+               fixed = TRUE)
+  expect_match(warned(many(hr_trace(governor = hr_governor(max_cost_usd = 0.5)))),
+               "raise max_cost_usd in the hr_governor() of `trace`", fixed = TRUE)
+
+  said <- function(gov) hr_call(cl, "hi", trace = hr_trace(governor = gov))$error
+  config <- function(...) hr_config_governor(hr_config(...))
+  expect_match(said(config(budget.max_usd = 0.01)), "raise budget.max_usd of the run's hr_config() or", fixed = TRUE)
+  expect_match(said(config(budget.max_tokens = 5)), "raise budget.max_tokens of the run's hr_config() or", fixed = TRUE)
+
+  # An agent step names its own limit, or that of the flow when it is lower.
+  asks <- function(own, flow) {
+    fl <- hr_flow(ag_step("ag", "Work.", max_usd = own, client = cl), name = "small", max_usd = flow)
+    conditionMessage(expect_error(fl$run("x", list(client = cl, trace = hr_trace()))))
+  }
+  expect_match(asks(0.01, 3), "raise `max_usd` of the agent step 'ag'", fixed = TRUE)
+  expect_match(asks(2, 0.02), "raise `max_usd` of the flow 'small'", fixed = TRUE)
+
+  # The runner of a reading experiment makes its own governor.
+  seen <- NULL
+  arm <- hr_arm("asks", function(item, ctx) {
+    seen <<- ctx$trace
+    hr_call(ctx$client, "hi", trace = ctx$trace)
+  })
+  writeLines("Sheffield produced 12,400 units in 2024.", file.path(dir, "r.txt"))
+  set <- gr_reading_set(list(list(id = "u", document = "r.txt", question = "How many units?", answers = "12,400",
+                                  quote = "Sheffield produced 12,400 units in 2024.")), name = "ex", root = dir)
+  task <- gr_reading_tasks(set, dir)[[1]]
+  suppressWarnings(gr_experiment_runner(cl, max_usd = 0.01)(arm, task, 1L, withr::local_tempdir()))
+  expect_match(seen$refusals[[1]]$message, "raise `max_usd` of gr_experiment_runner()", fixed = TRUE)
+})

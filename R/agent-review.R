@@ -117,8 +117,9 @@ ag_task_set_review <- function(set, repo, apply = c("none", "tag", "state"), cli
     ag_abort("`max_output` must be a whole number of tokens, 1 or more.", "gr_bad_setting")
   }
   # No request here is a closing one, so none of the limit is held back for one.
-  trace <- if (!is.null(client)) hr_trace(governor = hr_governor(max_cost_usd = max_usd, reserve_usd = 0),
-                                          purpose = "task prompt review")
+  gov <- hr_governor(max_cost_usd = max_usd, reserve_usd = 0)
+  attr(gov, "set_by") <- c(max_cost_usd = "`max_usd` of ag_task_set_review()")
+  trace <- if (!is.null(client)) hr_trace(governor = gov, purpose = "task prompt review")
   rows <- list()
   specs <- set$specs
   stopped <- FALSE

@@ -1667,6 +1667,7 @@
 "governor_hold","core","function"
 "governor_input_tokens","core","function"
 "governor_late","core","function"
+"governor_of_options","core","function"
 "governor_refuse","core","function"
 "governor_request","core","function"
 "governor_run_check","core","function"

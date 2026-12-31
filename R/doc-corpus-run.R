@@ -37,9 +37,14 @@ limit_note <- function(ans) {
   cost <- n[["cost_cap_reached", exact = TRUE]]
   calls <- n[["call_cap_reached", exact = TRUE]]
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
-  # A governor on the trace is read in place of the options.
-  own <- inherits(ans[["trace", exact = TRUE]], "gr_trace") && !is.null(ans[["trace"]][["governor"]])
-  raise <- function(o) sprintf(if (own) "raise %s in the hr_governor() of `trace`" else "raise hr_options(%s =)", o)
+  # A governor on the trace is read in place of the options. One that an
+  # argument made says so (governor_set_by()).
+  gov <- if (inherits(ans[["trace", exact = TRUE]], "gr_trace")) ans[["trace"]][["governor"]]
+  by <- attr(gov, "set_by", exact = TRUE)
+  raise <- function(o) {
+    if (o %in% names(by)) return(paste("raise", by[[o]]))
+    sprintf(if (is.null(gov)) "raise hr_options(%s =)" else "raise %s in the hr_governor() of `trace`", o)
+  }
   if (!is.null(cost)) {
     return(list(limit = sprintf("$%s spending limit",
                                 doc_plain_numbers(format(cost, scientific = FALSE))),

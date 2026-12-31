@@ -480,6 +480,11 @@ gr_experiment_runner <- function(client, max_usd = 0.5, max_calls = 50) {
     hold <- function(name, cap) if (hr_options(name) < cap) hr_options(name) else 0
     gov <- hr_governor(max_cost_usd = max_usd, max_calls = max_calls,
                        reserve_usd = hold("reserve_usd", max_usd), reserve_calls = hold("reserve_calls", max_calls))
+    # For the message of a refusal (governor_set_by()).
+    attr(gov, "set_by") <- c(max_cost_usd = "`max_usd` of gr_experiment_runner()",
+                             max_calls = "`max_calls` of gr_experiment_runner()",
+                             max_tokens_total = "hr_options(max_tokens_total =)",
+                             max_output_tokens = "hr_options(max_output_tokens =)")
     tr <- hr_trace(purpose = "reading run", governor = gov,
                    meta = list(task = task$id, arm = arm$name, seed = seed))
     # Each seed is a draw of its own on every request, so a response cache

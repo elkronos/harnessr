@@ -290,13 +290,20 @@ print.hr_governor <- function(x, ...) {
 trace_governor <- function(trace) {
   gov <- if (inherits(trace, "gr_trace")) trace[["governor"]]
   if (inherits(gov, "hr_governor")) return(gov)
+  governor_of_options()
+}
+
+#' A governor whose limits are all those of the options, and that says so.
+#' @noRd
+governor_of_options <- function() {
   capped <- c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")
   governor_set_by(hr_governor(), stats::setNames(sprintf("hr_options(%s =)", capped), capped))
 }
 
 #' Note on a governor what set its limits, `by`, named by limit, for the
 #' message of a refusal. An attribute, as `run_wall_clock_s` is, so that the
-#' fields of a saved governor are unchanged.
+#' fields of a saved governor are unchanged. The other layers set the attribute
+#' on the governors they make from an argument of their own.
 #' @noRd
 governor_set_by <- function(gov, by) {
   was <- attr(gov, "set_by", exact = TRUE)
