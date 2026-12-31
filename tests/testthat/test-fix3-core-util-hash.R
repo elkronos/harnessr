@@ -247,7 +247,7 @@ test_that("hr_hash() tells apart lists at any depth and values whose class gives
   old <- function(x) {
     st <- harnessr:::.hash_state
     st$form <- 1L
-    on.exit(st$form <- 0L)
+    on.exit(st$form <- 0L, add = TRUE)
     hr_hash(x)
   }
   same <- list(list(), list(a = 1, b = list("x", NA)), mtcars, matrix(list(1, 2, 3, 4), 2), list(`1` = 2, 3),
@@ -262,7 +262,7 @@ test_that("what an earlier version saved with a version value or a deep list is 
   st <- harnessr:::.hash_state
   earlier <- function(expr) {
     st$form <- 1L
-    on.exit(st$form <- 0L)
+    on.exit(st$form <- 0L, add = TRUE)
     force(expr)
   }
   item <- list(a = list(q = "x", needs = package_version("1.0")))
@@ -316,7 +316,7 @@ hashed_earlier <- function(expr, form = 1L) {
   local_mocked_bindings(plain_values = function(v, ...) v, .package = "harnessr")
   st <- harnessr:::.hash_state
   st$form <- form
-  on.exit(st$form <- 0L)
+  on.exit(st$form <- 0L, add = TRUE)
   force(expr)
 }
 
