@@ -212,10 +212,17 @@ The check establishes that the sentence states the number. It does not
 establish that the number counts what the field describes: "The dose was 240 mg daily."
 verifies \code{n = 240} as readily as "240 patients were randomised." does, and
 so does a quotation that joins such a sentence to another with "\link{...}".
-If that matters, read the \code{quote} as well as \code{verified}. Nor does it know the
-scale a field is meant in: 1.2 is verified by "$1.2 B" as well as 1.2e9 is,
-since the field may ask for billions. Say which in the field's
-description, with the currency (see \code{\link[=gr_field]{gr_field()}}).
+If that matters, read the \code{quote} as well as \code{verified}.
+
+A number that a scale follows ("$1.2 B", "3.4 million", "12k") supports a
+value only at the scale the field asks for, by \code{scale} of \code{\link[=gr_field]{gr_field()}} or in
+its description: 1.2 for a field in billions, 1200 for one in millions, and
+1200000000 for one that names no scale. Any other value stays, unverified,
+and a warning (in the row's \code{summary$warnings}, class
+\code{gr_extract_scale_mismatch}) names the field. A letter that nothing shows to
+be a unit counts as a scale here too. The check sees only a scale at the
+number: where it stands elsewhere, as "USD millions" above a column of a
+table does, a quote of "1.2" supports 1.2 whatever scale the field asks for.
 
 \code{n_unverified} counts the cells in that row whose value could not be tied to a
 verbatim span, either because no quote was given, or because the quote is

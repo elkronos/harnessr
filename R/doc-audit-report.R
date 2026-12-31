@@ -445,15 +445,14 @@ protocol_criteria <- function(label, v) {
 #' @noRd
 protocol_schema <- function(fields, label = "Extraction schema") {
   if (is.null(fields)) return(NULL)
+  part <- function(key, none) vapply(fields, function(f) as_chr1(f[[key]], none), character(1))
+  shown <- data.frame(field = names(fields), type = part("type", NA_character_), stringsAsFactors = FALSE)
+  # Only where a field has one: most schemas have none.
+  scale <- part("scale", "")
+  if (any(nzchar(scale))) shown$scale <- scale
+  shown$description <- part("description", NA_character_)
   c(sprintf("<p><strong>%s</strong></p>", esc(label)),
-    html_table(data.frame(field = names(fields),
-                          type = vapply(fields, function(f) as_chr1(f$type, NA_character_),
-                                        character(1)),
-                          description = vapply(fields, function(f) as_chr1(f$description,
-                                                                           NA_character_),
-                                               character(1)),
-                          stringsAsFactors = FALSE),
-               caption = label %||% "Extraction schema", scope = TRUE))
+    html_table(shown, caption = label %||% "Extraction schema", scope = TRUE))
 }
 
 #' @noRd
@@ -529,8 +528,8 @@ protocol_drift <- function(protocol, screening = NULL, extraction = NULL, synthe
   list(checked = checked, differ = differ, shown = shown)
 }
 
-#' Two schemas define the same fields: names, types, descriptions and allowed
-#' values alike, in any order.
+#' Two schemas define the same fields: names, types, descriptions, allowed
+#' values and scales alike, in any order.
 #' @noRd
 same_fields <- function(a, b) {
   key <- function(f) {
@@ -539,7 +538,7 @@ same_fields <- function(a, b) {
       g <- f[[i]]
       paste(names(f)[i], as_chr1(g$type, ""), trimws(as_chr1(g$description, "")),
             paste(sort(as.character(g$values %||% character(0))), collapse = "\u001f"),
-            sep = "\u001e")
+            as_chr1(g$scale, ""), sep = "\u001e")
     }, character(1))
   }
   ka <- key(a); kb <- key(b)

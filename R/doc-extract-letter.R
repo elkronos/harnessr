@@ -84,6 +84,13 @@ letter_reading <- function(a, name, field) {
   "unknown"
 }
 
+#' Which rows of amounts() are "5 MLN" or "45 TN" in a field that asks for no
+#' money: lymph nodes and true negatives as often as a scale.
+#' @noRd
+counted_letters <- function(a, name, field) {
+  a$token %in% c("MLN", "TN") & !a$scaled & !money_field(name, field)
+}
+
 #' An answer without the letter after its number where that is a unit or part
 #' of a name, NULL where the answer is refused, and as it is where it has no
 #' such letter. The letter is judged where the quotation has the same amount,
@@ -92,8 +99,8 @@ letter_reading <- function(a, name, field) {
 letter_answer <- function(raw, quote, name, field) {
   if (!isTRUE(field$type %in% c("integer", "number")) || !is.character(raw) || length(raw) != 1L) return(raw)
   own <- amounts(fold_number_marks(to_utf8(raw)))
-  # "5 MLN" and "45 TN" are left to numeric_token().
-  if (nrow(own) != 1L || (own$token %in% c("MLN", "TN") && !own$scaled && !money_field(name, field))) return(raw)
+  # Those are left to numeric_token().
+  if (nrow(own) != 1L || counted_letters(own, name, field)) return(raw)
   at <- amounts(fold_number_marks(to_utf8(as_chr1(quote, ""))))
   at <- at[which(at$value == own$value & at$letter == own$letter), ]
   if (!nrow(at)) at <- own
@@ -101,17 +108,4 @@ letter_answer <- function(raw, quote, name, field) {
   if (any(read == "scale") || !any(read == "unit")) return(NULL)
   raw <- fold_number_marks(to_utf8(raw))
   paste(substr(raw, 1L, own$from - 1L), substring(raw, own$to))
-}
-
-#' `value` where a number of the quotation gives it in full, by a letter that is
-#' no unit there: 1.2e12 for "1.2 T" in a field that asks for money. Else NULL.
-#' @noRd
-letter_value <- function(value, quote, name, field) {
-  if (!isTRUE(field$type %in% c("integer", "number"))) return(NULL)
-  v <- abs(suppressWarnings(as.numeric(value)))
-  a <- amounts(fold_number_marks(to_utf8(as_chr1(quote, ""))))
-  full <- a$value * .gr_digit_scale[.gr_money_scale[a$letter]]
-  a <- a[which(abs(full - v) <= 8 * .Machine$double.eps * v), ]
-  for (i in seq_len(nrow(a))) if (letter_reading(a[i, ], name, field) != "unit") return(v)
-  NULL
 }

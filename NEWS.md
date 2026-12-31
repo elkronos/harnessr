@@ -1176,8 +1176,22 @@
   unit or part of a name ("3 T" for a field strength, "5 M NaCl", "40 B
   cells", "Zone 2B"). Name the quantity in the field's description, with its
   unit or currency: a field that names none has more such answers missing. The
-  words are looked for in English only, and a plain JSON number, such as 1.2
-  beside `$1.2B`, is stored as before.
+  words are looked for in English only.
+* `gr_field()` has a new last argument, `scale`: "one", "thousand", "million",
+  "billion" or "trillion", for a number or integer field. The model is then
+  told how to write the number, and `gr_extract()` verifies it only at that
+  scale. A plain 1.2 beside a quotation of `$1.2B` was stored as verified in
+  every field. It is now verified only in a field in billions, by `scale` or by
+  a description such as "in billions" or "(USD bn)", and 1200 only in one in
+  millions. In a field that names no scale only the full 1200000000 is
+  verified. Any other value is kept, not verified and counted, with a warning
+  of class `gr_extract_scale_mismatch`, and `require_quote = TRUE` drops it. A
+  number with a K, M, B or T that nothing shows to be a unit, such as 18 beside
+  "18 M, 28 F", is not verified either: name the unit in the description. A
+  scale that is not at the number, as in the heading of a table, is not seen.
+  Fields without `scale` send the same requests as before. `gr_audit_report()`
+  shows the scale of a field, and says so where the extraction used another
+  than the protocol gives.
 * A minus sign, a bound such as "<" or a currency mark is read with its number
   across a no-break or thin space, as typeset PDFs write it.
 * With `refine_state = "ledger"`, a DROP line drops every finding it lists, as

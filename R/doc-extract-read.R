@@ -110,6 +110,18 @@ read_extract <- function(chunks, question, client, spec, trace) {
                       if (strict) ", so it is not verified" else ""),
               class = "gr_extract_sign_mismatch")
     }
+    unscaled <- unique(as.character(ev$field)[vapply(seq_len(nrow(ev)), function(i) {
+      nm <- as.character(ev$field[i])
+      isFALSE(at_field_scale(rec$record[[nm]], ev$text[i], nm, fields[[nm]]))
+    }, logical(1))])
+    if (length(unscaled)) {
+      gr_warn(sprintf(paste0("The quote for %s has a scale at the number (such as \"million\" or \"bn\") and the ",
+                             "value is not at the scale the field asks for, so it is not verified. Set `scale` in ",
+                             "gr_field() to say which scale you want, or name the unit in the description if the ",
+                             "letter there is one."),
+                      paste0("'", unscaled, "'", collapse = ", ")),
+              class = "gr_extract_scale_mismatch")
+    }
     # A value the adjudicating call judged unsupported (it chose none of the
     # values the document gave) is kept, as the first value, and is not
     # verified, whatever its quote says. Left verified, the cell read as
@@ -446,8 +458,8 @@ as_grouped <- function(piece, src) {
 #' quote_backs_value() for one reading of the quotation: `passages`, as
 #' quote_passages() gives them (each the pieces an elision splits it into,
 #' normalised), and `src`, a match_source() of the chunk. `full` is the
-#' value where a letter of the quotation may scale a number to it
-#' (letter_value()).
+#' value where a number of the quotation with its scale gives it
+#' (at_field_scale()).
 #' @noRd
 pieces_back_value <- function(value, passages, src, field, full = NULL) {
   pieces <- unlist(passages, use.names = FALSE)
@@ -599,6 +611,7 @@ resolve_conflict <- function(nm, field, hits, client, spec, trace) {
     sprintf("%d. %s   (from chunk %s: \"%s\")", i, value_key(hits[[i]]$value),
             hits[[i]]$chunk, substr(hits[[i]]$quote, 1, 200)),
     character(1))
+  field$description <- field_instruction(field)
   before <- if (inherits(trace, "gr_trace")) length(trace$errors) else 0L
   was <- if (inherits(trace, "gr_trace")) list(stop = trace$budget_stop, why = trace$stop_reason)
   out <- gr_call_json(client, list(

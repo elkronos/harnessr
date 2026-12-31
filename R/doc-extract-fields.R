@@ -54,11 +54,21 @@
 #'   `description`, with its unit or currency ("Tower height, in metres",
 #'   "Annual budget, in US dollars"): a field that names none has more such
 #'   answers missing. The letter is never converted, the words are looked for in
-#'   English only, and a plain JSON number, such as 1.2 beside "$1.2B", has no
-#'   letter to judge and is kept.
+#'   English only.
 #' @param values For `type = "enum"`, the permitted values. A declared value
 #'   is kept as written, including one such as `"null"` or `"none"` that would
 #'   otherwise read as missing.
+#' @param scale For a number or integer field, the scale you want the number
+#'   in: `"one"` (in full), `"thousand"`, `"million"`, `"billion"` or
+#'   `"trillion"`. It is added to the instruction the model gets ("Give the
+#'   number in millions."), and [gr_extract()] verifies a value beside
+#'   "$1.2B" only at that scale: 1200 for `"million"`, 1.2 for `"billion"`.
+#'   `NULL` (default) goes by what `description` or the field's name says
+#'   ("Revenue in billions", "(USD bn)", "thousands of members"), and where
+#'   that names no scale, or more than one, wants the number in full:
+#'   1200000000. No value is converted: one at another scale is kept and is not
+#'   verified. Without `scale` the instruction is unchanged, so set `"one"` to
+#'   have the model asked for every zero.
 #' @return A `gr_field`.
 #' @seealso [gr_fields()], [gr_extract()]
 #' @export
@@ -66,7 +76,8 @@
 #' gr_field("Number of participants randomised", type = "integer")
 #' gr_field("Overall direction of the result", type = "enum",
 #'          values = c("positive", "null", "mixed", "negative"))
-gr_field <- function(description, type = "string", values = NULL) {
+#' gr_field("Annual revenue, in US dollars", type = "number", scale = "million")
+gr_field <- function(description, type = "string", values = NULL, scale = NULL) {
   whole_args()
   type <- match.arg(as_chr1(type), .gr_field_types)
   if (identical(type, "enum") && !length(values)) {
@@ -77,14 +88,27 @@ gr_field <- function(description, type = "string", values = NULL) {
                     "gets for that field, so a bare name is not enough."),
              class = "gr_bad_field")
   }
+  if (!is.null(scale)) {
+    if (!type %in% c("number", "integer")) {
+      gr_abort("`scale` is for a field of type 'number' or 'integer'.", class = "gr_bad_field")
+    }
+    if (!is.character(scale) || length(scale) != 1L || !scale %in% names(.gr_field_scales)) {
+      gr_abort(sprintf("`scale` must be one of %s.",
+                       paste(dQuote(names(.gr_field_scales), q = FALSE), collapse = ", ")),
+               class = "gr_bad_field")
+    }
+  }
   # Labelled UTF-8, as a message is. Under a non-UTF-8 locale a description or
   # value typed in a script is UTF-8 bytes marked "unknown": the schema then
   # went out with "r<c3><a9>duit" as the permitted value, and a reply that
   # gave the value as declared did not match it and was recorded as unreadable.
-  structure(list(description = mark_utf8(as_chr1(description)), type = type,
-                 values = if (length(values)) {
-                   mark_utf8(number_cells(values))
-                 }),
+  # Without a scale there is no entry for it: a field then has the hash it had
+  # before there was one.
+  structure(c(list(description = mark_utf8(as_chr1(description)), type = type,
+                   values = if (length(values)) {
+                     mark_utf8(number_cells(values))
+                   }),
+              if (!is.null(scale)) list(scale = scale)),
             class = "gr_field")
 }
 
@@ -101,7 +125,8 @@ number_cells <- function(v) {
 #' @export
 print.gr_field <- function(x, ...) {
   cat(sprintf("<gr_field %s%s> %s\n", x$type,
-              if (length(x$values)) sprintf("(%s)", paste(x$values, collapse = "/")) else "",
+              if (length(x$values)) sprintf("(%s)", paste(x$values, collapse = "/")) else
+                if (is.null(x$scale)) "" else sprintf(" (scale %s)", x$scale),
               substr(x$description, 1, 90)))
   invisible(x)
 }
@@ -215,7 +240,7 @@ fields_schema <- function(fields) {
                    number  = list(type = c("number", "null")),
                    boolean = list(type = c("boolean", "null")),
                    enum    = list(type = c("string", "null"), enum = as.list(c(f$values, NA))))
-    base$description <- f$description
+    base$description <- field_instruction(f)
     base
   })
   # A quoted span per field, so a filled value can be checked against the chunk
@@ -234,7 +259,7 @@ fields_prompt <- function(fields) {
     f <- fields[[nm]]
     sprintf("- %s (%s%s): %s", nm, f$type,
             if (length(f$values)) sprintf("; one of %s", paste(f$values, collapse = ", ")) else "",
-            f$description)
+            field_instruction(f))
   }, character(1), USE.NAMES = FALSE)
   paste(lines, collapse = "\n")
 }
@@ -762,21 +787,25 @@ money_scales <- function(x) {
               perl = TRUE)
     a <- amounts(s)
     a <- a[a$scaled, ]
-    if (nrow(a)) {
-      cp <- utf8ToInt(to_utf8(s))
-      from <- c(1L, a$to)
-      to <- c(a$from - 1L, length(cp))
-      kept <- vapply(seq_along(from), function(k) {
-        if (to[k] < from[k]) "" else intToUtf8(cp[from[k]:to[k]])
-      }, character(1))
-      # "3 MEUR" is "3 million EUR".
-      gap <- ifelse(grepl("^\\p{L}", kept[-1L], perl = TRUE), " ", "")
-      shut <- ifelse(cp[a$from] == 41L, ")", "")
-      s <- paste0(kept, c(paste0(shut, " ", .gr_money_scale[a$letter], gap), ""), collapse = "")
-    }
-    x[i] <- s
+    x[i] <- write_scales(s, a)
   }
   x
+}
+
+#' `s` with the letter of each row of its amounts() written out as its word.
+#' @noRd
+write_scales <- function(s, a) {
+  if (!nrow(a)) return(s)
+  cp <- utf8ToInt(to_utf8(s))
+  from <- c(1L, a$to)
+  to <- c(a$from - 1L, length(cp))
+  kept <- vapply(seq_along(from), function(k) {
+    if (to[k] < from[k]) "" else intToUtf8(cp[from[k]:to[k]])
+  }, character(1))
+  # "3 MEUR" is "3 million EUR".
+  gap <- ifelse(grepl("^\\p{L}", kept[-1L], perl = TRUE), " ", "")
+  shut <- ifelse(cp[a$from] == 41L, ")", "")
+  paste0(kept, c(paste0(shut, " ", .gr_money_scale[a$letter], gap), ""), collapse = "")
 }
 
 #' A field's name, as words, and its description.

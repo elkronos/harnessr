@@ -451,7 +451,7 @@ test_that("a duplicate document's values and spans are not counted twice", {
   f <- r6_files(list(a.txt = "Revenue was 45.2 million. Staff was 12.",
                      b.txt = "Revenue was 45.2 million. Staff was 12.",
                      c.txt = "Revenue was 51.8 million. Staff was 30."))
-  fields <- gr_fields(revenue = gr_field("Revenue", type = "number"),
+  fields <- gr_fields(revenue = gr_field("Revenue", type = "number", scale = "million"),
                       staff = gr_field("Staff", type = "integer"))
   cl <- hr_mock_client(function(m, p) {
     u <- paste(vapply(m, `[[`, "", "content"), collapse = " ")

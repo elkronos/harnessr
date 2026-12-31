@@ -296,7 +296,7 @@ gr_protocol_read <- function(path) {
 # What gr_protocol_save() writes, for a protocol and for the parts of one.
 .gr_protocol_keys <- c("name", "question", "description", "include", "exclude", "fields",
                        "outline", "recipe", "search")
-.gr_protocol_field_keys <- c("description", "type", "values")
+.gr_protocol_field_keys <- c("description", "type", "values", "scale")
 .gr_protocol_search_keys <- c("databases", "limits", "registration", "other", "notes")
 .gr_protocol_database_keys <- c("source", "query", "date")
 
@@ -380,6 +380,7 @@ protocol_as_list <- function(p) {
     fields = if (is.null(p$fields)) NULL else lapply(p$fields, function(f) {
       out <- list(description = f$description, type = f$type)
       if (length(f$values)) out$values <- as.list(f$values)
+      out$scale <- f$scale
       out
     }),
     # A `gr_recipe` is written as its NAME. Pinning every clean and segmentation
@@ -439,11 +440,12 @@ as_protocol <- function(x) {
       if (is.character(f) && length(f) == 1L) return(gr_field(f))
       if (!is.list(f)) {
         gr_abort(sprintf(paste0("Field '%s' of the protocol must be a description, or an object ",
-                                "with 'description', 'type' and 'values'."),
+                                "with 'description', 'type', 'values' and 'scale'."),
                          as_chr1(names(x$fields)[i], i)), class = "gr_bad_protocol")
       }
       gr_field(as_chr1(f$description), type = as_chr1(f$type, "string"),
-               values = if (length(f$values)) unlist(f$values, use.names = FALSE) else NULL)
+               values = if (length(f$values)) unlist(f$values, use.names = FALSE) else NULL,
+               scale = f$scale)
     }))
   }
   outline <- if (!length(x$outline)) NULL else {
