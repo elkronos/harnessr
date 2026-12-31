@@ -98,7 +98,8 @@ unlink(prices)
 }
 \seealso{
 \code{\link[=hr_register_model]{hr_register_model()}} for one model, \code{\link[=hr_models]{hr_models()}} to check the
-result, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}
+result, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}},
+\code{vignette("models")}, section "Setting many prices from a file: \code{hr_load_models()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

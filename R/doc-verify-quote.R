@@ -2353,7 +2353,8 @@ cited_chunks <- function(text) cited_ids(text, "chunk")
 #' that opens like a citation but cannot be read, such as `[chunk nine]`, is
 #' listed in `ans$notes$cited_unparsed` and makes the answer `partial` too.
 #'
-#' @seealso [gr_answer], [gr_read()], [is_not_found()]
+#' @seealso [gr_answer], [gr_read()], [is_not_found()],
+#'   `vignette("readers")`, section "Checking what an answer rests on"
 #' @export
 #' @examples
 #' # A model that quotes faithfully.

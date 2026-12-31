@@ -329,6 +329,7 @@ tfidf_apply <- function(tokens, idf) {
 #' @return A numeric matrix with one row per text (named by `names(texts)`
 #'   when present) and one column per term, in C-locale order. The idf
 #'   weights are attached as the named vector `attr(, "idf")`.
+#' @seealso `vignette("evaluate")`, section "Baselines without a model"
 #' @family baselines
 #' @export
 #' @examples
@@ -546,6 +547,7 @@ baseline_folds <- function(labels, cluster, folds, seed) {
 #'   * `train_items`: the training item positions of each fold.
 #'   * `accuracy`: the [hr_prop_ci()] row for the out-of-fold accuracy.
 #'   * `classes`, `settings` and `note`.
+#' @seealso `vignette("evaluate")`, section "Baselines without a model"
 #' @family baselines
 #' @export
 #' @examples
@@ -756,6 +758,7 @@ wss_at <- function(relevant_in_order, r = 0.95) {
 #' workload in systematic review preparation using automated citation
 #' classification. *Journal of the American Medical Informatics Association*,
 #' 13(2), 206-219. \doi{10.1197/jamia.M1929}
+#' @seealso `vignette("evaluate")`, section "Baselines without a model"
 #' @family baselines
 #' @export
 #' @examples

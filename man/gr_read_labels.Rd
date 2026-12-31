@@ -151,7 +151,8 @@ unlink(path)
 \seealso{
 \code{\link[=gr_label_sheet]{gr_label_sheet()}}, \code{\link[=gr_review_sheet]{gr_review_sheet()}}, \code{\link[=gr_labels_scores]{gr_labels_scores()}},
 \code{\link[=gr_calibrate]{gr_calibrate()}}, \code{\link[=gr_extract_agreement]{gr_extract_agreement()}}, \code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}},
-\code{\link[=hr_agreement]{hr_agreement()}}
+\code{\link[=hr_agreement]{hr_agreement()}},
+\code{vignette("evaluate")}, section "Label sheets"
 
 Other reference sets: 
 \code{\link{gr_label_sheet}()},

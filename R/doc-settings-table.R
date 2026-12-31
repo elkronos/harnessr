@@ -462,7 +462,8 @@
 #'   how to choose it, as `"readers#set-top-k"` (the article, then the
 #'   section's id), or `NA`.
 #' @seealso [gr_settings()] for one spec's schema, [hr_sweep()] to test a
-#'   setting, `vignette("settings")`
+#'   setting,
+#'   `vignette("settings")`, section "Reading the tables"
 #' @export
 #' @examples
 #' s <- gr_settings_table()

@@ -118,7 +118,8 @@
 #'   governor's message for that request, or `NA`) and `registered_as` (the
 #'   id of the registry entry the effective window was stored in, or `NA`
 #'   when it was not stored).
-#' @seealso [hr_model_info()], [hr_register_model()]
+#' @seealso [hr_model_info()], [hr_register_model()],
+#'   `vignette("models")`, section "The window a model uses: `hr_probe_window()`"
 #' @family cost and token functions
 #' @export
 #' @examples

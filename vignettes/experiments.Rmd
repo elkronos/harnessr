@@ -1,5 +1,7 @@
 ---
 title: "Experiments, calibration and proposals"
+description: >
+  Compare settings over tasks and seeds, resume a study, and take a result to a signed change.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Experiments, calibration and proposals}
@@ -173,26 +175,6 @@ ex
   moment the arms have done the same work, give or take one run. `arm_order =
   "rotate"` starts each task and seed with the next arm, so a slow spell at
   the provider does not always meet the same arm first.
-- **Resuming.** Call it again with the same folder and it skips the runs
-  already written. The first call writes `experiment.json` with a hash of each
-  arm and of each task (`task_hashes`). An arm whose configuration changed
-  under the same name is refused (`hr_experiment_changed`), and so is a task
-  whose content changed under the same id, since arms run before and after the
-  change would be paired as if they had done the same work; `tasks_changed =
-  "warning"` or `"ignore"` relaxes the task check. The file also records the
-  runner's details, such as its model and host, the harnessr version and the
-  session options that are not at their defaults. If one of these differs when
-  you resume, the call stops with the same class. `changed = "warning"` or
-  `"allow"` goes on, and the report then notes the change. A runner of your
-  own is checked only if it has a `details` attribute. New arms, tasks and
-  seeds are allowed.
-- **What makes an arm or a task the same.** A plain list is hashed by its
-  content and an `hr_config()` by its configuration. An `hr_arm()` is hashed
-  by its code and the values that code reads, in the environments around it
-  and through helper functions of yours, so an arm that reads a global prompt
-  has a new hash when the prompt changes. A task with a `hash` field of its
-  own is recorded under that: `ag_task()` sets one that leaves out where the
-  repository sits, so an experiment resumes after the repository moved.
 - **Reruns.** Two arms with the same content run the same configuration, so
   `hr_experiment()` refuses the second (`hr_experiment_duplicate_arm`) unless
   `reruns` names it, as here.
@@ -210,8 +192,34 @@ ex
   The functions and values of your workspace that the runner names go with it.
   `worker_setup` runs once in each to set up what a new session lacks, such as
   a model registered with `hr_register_model()`. A session with
-  `hr_options(offline_only = TRUE)` keeps its workers offline too, and
+  `offline_only = TRUE` in `hr_options()` keeps its workers offline too, and
   spending limits stricter than the defaults reach them.
+
+### Resuming an experiment {#resuming}
+
+After a stop or a crash, call `hr_experiment()` again with the same folder. It skips the runs
+already written and makes the others. You can also add arms, tasks and seeds this way. A run
+that ended in an error counts as finished and is not made again.
+
+harnessr refuses to go on when something changed under the same name, because runs from before
+and after the change would be compared as if they had done the same work. The error has the class
+`hr_experiment_changed`:
+
+| What changed | How to go on |
+|---|---|
+| an arm | give the new version a name of its own, or use a new folder |
+| a task | the same, or set `tasks_changed = "warning"` or `"ignore"` |
+| the harnessr version, a session option, or what the runner says about itself, such as its model and host | use a new folder, or set `changed = "warning"` or `"allow"`; the report then notes the change |
+
+An arm from `hr_config()` has changed when a setting has. An arm from `hr_arm()` has changed
+when its code has, or a value that code reads. So an arm that reads a global prompt changes when
+you edit the prompt. An `ag_task()` stays the same when you move its repository. A runner of your
+own is checked only if it has a `details` attribute.
+
+`experiment.json` in the folder holds the hashes that harnessr compares. `?hr_experiment` has the
+rules in full.
+
+### The results as a table
 
 `hr_experiment_read()` reads the folder back, and `hr_experiment_bench()`
 gives the table `hr_report()` reads, on the task and seed pairs every arm
@@ -311,7 +319,7 @@ see its own result.
 
 `outcome = "steps"` compares another logged column, `by = "family"` breaks the
 result down by a field of the tasks, and `capped` says what to do with runs a
-cap stopped. `hr_experiment(contrasts = )` registers the comparisons a study
+cap stopped. `hr_experiment()` with `contrasts` registers the comparisons a study
 is run for, and the report marks those that were not. A registered comparison
 is read at its registered margin unless you give another `margin`; the report
 then says that the row is not the registered test.
@@ -522,7 +530,7 @@ ag_task_set_write(r$set, "dev/agent-tasks")
 A fix that changed an existing test file leaves an old version that checks
 the behaviour the task asks to change. A run takes that file out before the
 model starts, so the visible tests are the rest of the suite;
-`ag_task(replaced = "keep")` leaves it in.
+`ag_task()` with `replaced = "keep"` leaves it in.
 
 ## Calibration {#calibrate}
 
@@ -838,7 +846,7 @@ A rule can sign only a change to a setting of `hr_config()` that a profile may h
 A prompt or a chain of your own is not such a setting, and
 `hr_propose(signoff_rule = )` refuses it. A person signs those.
 
-`hr_register_profile("name", signoff)` turns such a signature into a profile
+`hr_register_profile()` turns such a signature into a profile
 for the session, marked as a rule's. A rule never covers caps, safety,
 acceptance, code, tests or graders. A change
 to a package default always needs a person, and its NEWS entry, which names the proposal,
@@ -931,3 +939,11 @@ set.
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+## Next
+
+- `vignette("judges")`: when no rule can say whether an output is right, a model grades it and
+  you check the grades against people.
+- `vignette("observe")`: why a run failed, and which modules did anything in it.
+- `vignette("extending")`: a part of your own to test here.
+- `vignette("automate")`: which steps between a result and a change a rule may take over from you.

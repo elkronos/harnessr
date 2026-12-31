@@ -1,0 +1,37 @@
+/* Added to pkgdown's own style sheet. */
+
+/* The Articles menu lists over 30 pages. Show most of the window's height of it, and a
+   shadow at an edge while more entries follow there. */
+.navbar .dropdown-menu {
+  max-height: 80vh;
+  overflow-y: auto;
+  background:
+    linear-gradient(#fff 40%, rgba(255, 255, 255, 0)) top / 100% 2.5rem no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), #fff 60%) bottom / 100% 2.5rem no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0)) top / 100% 0.75rem no-repeat scroll,
+    linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.3)) bottom / 100% 0.75rem no-repeat scroll,
+    #fff;
+}
+
+/* Long code in a table cell wraps, so that no column is cut off. */
+td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* On a narrow screen a diagram keeps a size that can be read, and scrolls sideways. */
+@media (max-width: 767.98px) {
+  main p:has(> img[src*="/figures/"]) {
+    overflow-x: auto;
+  }
+  main p > img[src*="/figures/"] {
+    width: 700px !important;
+    min-width: 700px;
+    max-width: none;
+  }
+}
+
+/* The word FAIL in the output of a test run comes with a yellow too light to read. */
+pre span[style*="FFAF00"] {
+  color: #8a5a00 !important;
+}

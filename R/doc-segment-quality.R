@@ -49,7 +49,8 @@
 #' @return An integer vector of 0 and 1 with one element per pair of
 #'   neighbouring sentences (the number of sentences less one), with
 #'   attributes `units` (the number of sentences) and `unplaced`.
-#' @seealso [gr_seg_pk()], [gr_seg_windowdiff()], [gr_seg_recall()]
+#' @seealso [gr_seg_pk()], [gr_seg_windowdiff()], [gr_seg_recall()],
+#'   `vignette("compare")`, section "Boundaries against the topics"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -265,7 +266,8 @@ seg_owner_by_text <- function(units, segs) {
 #' Pevzner, L. and Hearst, M. A. (2002). A critique and improvement of an
 #' evaluation metric for text segmentation. *Computational Linguistics*,
 #' 28(1), 19-36. \doi{10.1162/089120102317341756}
-#' @seealso [gr_seg_boundaries()], [gr_seg_recall()]
+#' @seealso [gr_seg_boundaries()], [gr_seg_recall()],
+#'   `vignette("compare")`, section "Boundaries against the topics"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -413,7 +415,8 @@ seg_boundary_vector <- function(x, what) {
 #' Robertson, S. and Zaragoza, H. (2009). The probabilistic relevance
 #' framework: BM25 and beyond. *Foundations and Trends in Information
 #' Retrieval*, 4(1-2), 1-174. \doi{10.1561/1500000019}
-#' @seealso [gr_seg_pk()], [gr_chunk_stats()], [hr_benchmark()]
+#' @seealso [gr_seg_pk()], [gr_chunk_stats()], [hr_benchmark()],
+#'   `vignette("compare")`, section "Recall of the answer in retrieved chunks"
 #' @family segmentation functions
 #' @export
 #' @examples

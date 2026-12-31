@@ -76,7 +76,8 @@ tasks <- list(a = list(p = 0.5), b = list(p = 0.9))
 hr_experiment_preview(arms, tasks, seeds = 1:3)
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_design_study]{hr_design_study()}}, \code{\link[=hr_mdd]{hr_mdd()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_design_study]{hr_design_study()}}, \code{\link[=hr_mdd]{hr_mdd()}},
+\code{vignette("experiments")}, section "Before you spend"
 
 Other harness: 
 \code{\link{gr_arm}()},

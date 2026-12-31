@@ -140,7 +140,8 @@
 #' the configuration, the statistics, `conf` and `validated_at`. `B`, `seed`, the minimums,
 #' `positive`, `labels_sha256` and `task` are not checked until the record
 #' is saved, and `record_sha256` then covers them as they are at save time.
-#' @seealso [hr_judge_validate()], [hr_judge_valid()]
+#' @seealso [hr_judge_validate()], [hr_judge_valid()],
+#'   `vignette("judges")`, section "Sharing a validation record"
 #' @family judges
 #' @export
 #' @examples
@@ -576,7 +577,8 @@ validation_from_file <- function(obj) {
 #' `hr_judge_validation_hash_mismatch`. A label table with too few labels per
 #' class is not an error: the result has `ok = FALSE` and says why in
 #' `note`.
-#' @seealso [hr_judge_validation_read()], [hr_judge_revalidate()]
+#' @seealso [hr_judge_validation_read()], [hr_judge_revalidate()],
+#'   `vignette("judges")`, section "Sharing a validation record"
 #' @family judges
 #' @export
 #' @examples
@@ -778,7 +780,8 @@ print.hr_judge_validation_check <- function(x, ...) {
 #'   `attr(, "trace")`. Its label table holds the new verdicts in `judge`,
 #'   the outcomes in `outcome` and `human`.
 #' @seealso [hr_judge_validation_read()], [hr_judge_validation_check()],
-#'   [hr_scorer_judge()]
+#'   [hr_scorer_judge()],
+#'   `vignette("judges")`, section "Sharing a validation record"
 #' @family judges
 #' @export
 #' @examples

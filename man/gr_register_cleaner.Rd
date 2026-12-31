@@ -57,7 +57,8 @@ gr_clean("CONFIDENTIAL - DRAFT\n\nThe real content of the document.",
          steps = c("drop_confidential", "collapse_whitespace"))
 }
 \seealso{
-\code{\link[=gr_cleaners]{gr_cleaners()}}, \code{\link[=gr_clean]{gr_clean()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}
+\code{\link[=gr_cleaners]{gr_cleaners()}}, \code{\link[=gr_clean]{gr_clean()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}},
+\code{vignette("extending")}, section "Getting text in: extractors and cleaners"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

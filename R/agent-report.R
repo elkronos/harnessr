@@ -45,8 +45,8 @@
 #'   `TRUE` by default.
 #' @return `path`, invisibly.
 #' @seealso [ag_run()], [ag_result()], [ag_diagnose()] for what went wrong
-#'   across runs, [ag_trace_mine()], [hr_trace_html()], and
-#'   `vignette("observe")`
+#'   across runs, [ag_trace_mine()], [hr_trace_html()],
+#'   `vignette("agent")`, section "What a run did", and `vignette("observe")`
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)

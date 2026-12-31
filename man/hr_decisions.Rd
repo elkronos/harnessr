@@ -49,7 +49,8 @@ invisible(hr_call(cl, "two", trace = tr))
 hr_decisions(tr)[, c("point", "choice", "reason", "actor")]
 }
 \seealso{
-\code{\link[=hr_effort_log]{hr_effort_log()}}, \code{\link[=hr_config]{hr_config()}}
+\code{\link[=hr_effort_log]{hr_effort_log()}}, \code{\link[=hr_config]{hr_config()}},
+\code{vignette("observe")}, section "Which recipe did the reader use?"
 
 Other harness: 
 \code{\link{gr_arm}()},

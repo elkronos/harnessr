@@ -111,7 +111,8 @@
 #' `hr_judge_registration_hash_mismatch` (and `hr_file_corrupt`). Saving a
 #' registration changed after it was made stops with
 #' `hr_judge_registration_hash_mismatch`.
-#' @seealso [hr_judge_admit()], [hr_judge_validate()]
+#' @seealso [hr_judge_admit()], [hr_judge_validate()],
+#'   `vignette("judges")`, section "Registering the claim"
 #' @family judges
 #' @export
 #' @examples
@@ -458,7 +459,8 @@ print.hr_judge_registration <- function(x, ...) {
 #' and `...`, in neither, or an unknown name in `...` stop with class
 #' `gr_bad_setting`. An `alt_test` whose figures no longer agree with each
 #' other stops with class `hr_alt_test_inconsistent`.
-#' @seealso [hr_judge_registration()], [hr_judge_validate()], [hr_alt_test()]
+#' @seealso [hr_judge_registration()], [hr_judge_validate()], [hr_alt_test()],
+#'   `vignette("judges")`, section "Admission"
 #' @family judges
 #' @export
 #' @examples

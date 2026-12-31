@@ -1,5 +1,7 @@
 ---
 title: "Judges and human review"
+description: >
+  Let a model grade answers, and check its grades against people before you rely on them.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Judges and human review}
@@ -149,7 +151,7 @@ scores with the admission.
 A judge grading its own model's answers is a weaker check. `hr_benchmark()`
 marks each run `self_judged = TRUE` when the scorer's `judge_model` equals a
 model the run called, and `hr_report()` adds a note about such runs. A model
-registered with `hr_register_model(family = )` belongs to a family, and a
+registered with `family` in `hr_register_model()` belongs to a family, and a
 judge from the family of a model it judges makes `hr_benchmark()` warn once,
 with class `hr_judge_same_family`. Choose a judge from another family, or
 report the judge's family with its validation.
@@ -178,7 +180,7 @@ approximation and runs narrow with few labels at small inclusion probabilities.
 
 Items from one document share its quirks, as `vignette("evaluate")` explains.
 Give `cluster`, one value per item, and `hr_judge_ppi()` takes a
-cluster-robust interval. `hr_judge_validate(cluster = )` adds a `clustered`
+cluster-robust interval. `hr_judge_validate()` with `cluster` adds a `clustered`
 part to the record: kappa, sensitivity and specificity with intervals from a
 bootstrap that resamples whole clusters. The record's other figures and its
 `hash` stay as they are without it. `hr_judge_validation_save()` writes
@@ -232,7 +234,7 @@ people. `hr_judge_admit()` checks that claim later; the route says which
 evidence the sample can hold. The ceiling route compares the judge's kappa
 with people against the kappa between one fixed pair of people on the double-labelled
 runs, and needs 30 of them; under 50 the kappa interval is about plus or
-minus 0.2. For arms that call a model, `hr_bench_outputs(bench, to_label)`
+minus 0.2. For arms that call a model, `hr_bench_outputs()`
 returns
 the reply each sampled run got, read from the run's trace, and
 `gr_review_sheet()` writes those replies as blind sheets for people to grade.

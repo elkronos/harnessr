@@ -74,7 +74,8 @@ unlink(c(repo, drafts), recursive = TRUE)
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}
+\code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}},
+\code{vignette("experiments")}, section "Draft patches"
 
 Other harness: 
 \code{\link{gr_arm}()},

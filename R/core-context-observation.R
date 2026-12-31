@@ -32,7 +32,8 @@
 #' @return The text to send, a string with the attributes `truncated`
 #'   (`TRUE` or `FALSE`), `tokens` (the tokens of the full output) and
 #'   `spill` (the path of the full copy, or `NA`).
-#' @seealso [hr_truncate()], [hr_context_apply()]
+#' @seealso [hr_truncate()], [hr_context_apply()],
+#'   `vignette("context")`, section "Context strategies"
 #' @family harness
 #' @export
 #' @examples

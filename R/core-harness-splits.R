@@ -89,6 +89,7 @@
 #'   It has a `print()` method.
 #' @seealso [gr_label_sheet()] to write sheets for people to label the
 #'   items, [hr_calibrate_signal()].
+#'   See `vignette("evaluate")`, section "References and splits".
 #' @family reference sets
 #' @export
 #' @examples

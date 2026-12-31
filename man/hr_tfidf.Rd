@@ -52,6 +52,8 @@ round(m, 3)
 attr(m, "idf")
 }
 \seealso{
+\code{vignette("evaluate")}, section "Baselines without a model"
+
 Other baselines: 
 \code{\link{hr_baseline_classifier}()},
 \code{\link{hr_baseline_ranker}()}

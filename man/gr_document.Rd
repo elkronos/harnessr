@@ -52,7 +52,8 @@ vapply(doc$stats$clean_log, function(s) s$chars_removed, integer(1))
 \seealso{
 \code{\link[=gr_ingest]{gr_ingest()}} which returns one, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}},
 \code{\link[=gr_extractors]{gr_extractors()}}, \code{\link[=gr_cleaners]{gr_cleaners()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=gr_segment]{gr_segment()}} for the
-next axis
+next axis,
+\code{vignette("ingest")}, section "What ingestion produces"
 
 \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}, \code{\link[=gr_cleaners]{gr_cleaners()}}
 

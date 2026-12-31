@@ -68,7 +68,8 @@
 #' functions need one fixed recipe and refuse `"auto"`.
 #' @seealso [gr_recipes()] for the built-in pipelines, [gr_compare()] to run
 #'   several, [gr_answer] for the returned object, [hr_options()] for the cost
-#'   and call caps
+#'   and call caps,
+#'   `vignette("harnessr")`, section "Your first question"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "The answer is 42.")

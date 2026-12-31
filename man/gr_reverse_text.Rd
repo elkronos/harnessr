@@ -27,7 +27,8 @@ gr_reverse_text("First part.\n\nSecond part.\n\nThird part.")
 gr_reverse_text("One. Two. Three.", unit = "sentence")
 }
 \seealso{
-\code{\link[=gr_condensation_check]{gr_condensation_check()}}
+\code{\link[=gr_condensation_check]{gr_condensation_check()}},
+\code{vignette("readers")}, section "What a request keeps: \code{context_policy} and \code{refine_state}"
 
 Other harness: 
 \code{\link{gr_arm}()},

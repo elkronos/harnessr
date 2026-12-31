@@ -29,7 +29,8 @@ hr_watch({
 }, listener = function(e) cat(e$event, e$label, e$note, "\n"))
 }
 \seealso{
-\code{\link[=hr_watch]{hr_watch()}}
+\code{\link[=hr_watch]{hr_watch()}},
+\code{vignette("runs")}, section "Following and stopping a run"
 
 Other harness: 
 \code{\link{gr_arm}()},

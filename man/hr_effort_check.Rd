@@ -125,7 +125,8 @@ chk <- hr_effort_check(bench, "escalate", margin = 0.1, cost_test = FALSE, B = 2
 chk
 }
 \seealso{
-\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_register_contrasts]{hr_register_contrasts()}}
+\code{\link[=hr_effort_escalate]{hr_effort_escalate()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_register_contrasts]{hr_register_contrasts()}},
+\code{vignette("effort")}, section "Testing whether more effort pays: \code{hr_effort_check()}"
 
 Other harness: 
 \code{\link{gr_arm}()},

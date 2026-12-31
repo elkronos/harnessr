@@ -85,7 +85,7 @@
 #'   Printing shows first what needs attention.
 #' @seealso [ag_swarm_combine()], [ag_swarm_planner()], [ag_run()];
 #'   [ag_swarm_arm()] to measure a swarm against one agent;
-#'   `vignette("swarms")`
+#'   `vignette("swarms")`, section "A first swarm, offline"
 #' @family agent
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))
@@ -631,7 +631,8 @@ print.ag_swarm <- function(x, ...) {
 #'   merged. It can be `"passed"` with a task missing, so read `left_out` too.
 #'   Its `patch` holds everything that merged, and its run folder is under
 #'   `combined` in the swarm's folder.
-#' @seealso [ag_swarm()], `vignette("swarms")`
+#' @seealso [ag_swarm()],
+#'   `vignette("swarms")`, section "Putting the patches together"
 #' @family agent
 #' @export
 #' @examples

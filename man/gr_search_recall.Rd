@@ -149,7 +149,8 @@ standard: validating methodological search filters using relative recall.
 \emph{BMC Medical Research Methodology}, 6, 33. \doi{10.1186/1471-2288-6-33}
 }
 \seealso{
-\code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_audit_report]{gr_audit_report()}}, \code{\link[=hr_prop_ci]{hr_prop_ci()}}
+\code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_search]{gr_search()}}, \code{\link[=gr_audit_report]{gr_audit_report()}}, \code{\link[=hr_prop_ci]{hr_prop_ci()}},
+\code{vignette("review")}, section "Testing the search against papers you know"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

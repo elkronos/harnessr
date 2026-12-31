@@ -33,7 +33,8 @@ hr_scores_coders(s)
 }
 \seealso{
 \code{\link[=hr_scores_consensus]{hr_scores_consensus()}}, \code{\link[=hr_scores_agreement]{hr_scores_agreement()}},
-\code{\link[=hr_alt_test]{hr_alt_test()}}
+\code{\link[=hr_alt_test]{hr_alt_test()}},
+\code{vignette("judges")}, section "Views of the scores"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

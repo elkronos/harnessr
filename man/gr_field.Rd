@@ -57,5 +57,6 @@ gr_field("Overall direction of the result", type = "enum",
          values = c("positive", "null", "mixed", "negative"))
 }
 \seealso{
-\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_extract]{gr_extract()}}
+\code{\link[=gr_fields]{gr_fields()}}, \code{\link[=gr_extract]{gr_extract()}},
+\code{vignette("review")}, section "The protocol"
 }

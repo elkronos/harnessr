@@ -239,7 +239,8 @@ head(bench[, c("item", "run", "correct", "failure_kind", "draw_index")])
 }
 \seealso{
 \code{\link[=hr_arm]{hr_arm()}}, \code{\link[=hr_reference]{hr_reference()}}, \code{\link[=hr_scorer]{hr_scorer()}}, \code{\link[=hr_governor]{hr_governor()}},
-\code{\link[=hr_bench_save]{hr_bench_save()}}
+\code{\link[=hr_bench_save]{hr_bench_save()}},
+\code{vignette("evaluate")}, section "Running a benchmark"
 
 Other harness: 
 \code{\link{gr_arm}()},

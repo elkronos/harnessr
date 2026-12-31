@@ -1,5 +1,21 @@
 # harnessr 0.9.0.9001
 
+## In short
+
+* New: workflows (`hr_flow()`), agents as steps (`ag_step()`), teams and swarms of agents
+  (`ag_team()`, `ag_swarm()`), notes between coding runs (`ag_notes()`), and five guides:
+  `first-harness`, `workflows`, `swarms`, `conditions` and `review-check`.
+* No argument, option or run setting of 0.9.0 has another default value. Many faults are
+  fixed, so some results differ from 0.9.0's. The entries below say which.
+* When you upgrade: finish a running experiment first, since `hr_experiment()` refuses to
+  go on under another version of harnessr unless you pass `changed = "allow"`. Give a client
+  the address your provider answers at, since it no longer follows a redirect to another
+  host. Register a price for the model that writes a coding run's summaries, if it is
+  another one than the run's own.
+* Coming from an older version? `vignette("migrate")` says what to change in your code.
+
+## Guides, workflows and teams
+
 * The documentation is arranged by what you want to do: get started, build your own
   harness, test what works, then the parts of each layer and the appendices.
   `vignette("first-harness")` is a new guide that builds a small harness, changes a part
@@ -1555,6 +1571,18 @@
 
 # harnessr 0.9.0
 
+## In short
+
+* New: follow or stop a run from outside (`hr_watch()`, `hr_request_stop()`), the cost of a
+  study before you run it (`hr_experiment_preview()`), screening by title and abstract, and
+  options that let a rule or a model take a step that waits for a person. All of those
+  options are off until you turn them on.
+* Four defaults changed: `gr_extract()` reads unclear records too, a batch of documents stops
+  at 25 US dollars, `ag_run()` needs a `run_dir`, and two sentences of the coding agent's
+  prompt are new. "Changed defaults" below has each with how to get the old behaviour.
+* When you upgrade: "From harnessr 0.8.0" in `vignette("migrate")` lists what to change in
+  your code.
+
 ## Corrections
 
 * When a parallel read loses a worker, it closes the socket of a replacement
@@ -2780,6 +2808,18 @@ person.
   its items: change those ids to plain digits in the sheet before reading it.
 
 # harnessr 0.8.0
+
+## In short
+
+* New: the coding-agent layer (`ag_run()`), run configurations with caps (`hr_config()`),
+  experiments over tasks and seeds (`hr_experiment()`), conversations
+  (`hr_conversation()`), a store for many runs (`hr_store()`), and Anthropic's Messages
+  API in `hr_client()`.
+* Changed for code that ran on 0.7.0: `hr_client()` refuses one provider's model at another
+  provider's address, and a command step hides more credential variables from its program.
+* Many fixes change results. The entries that do say "Default results change".
+* When you upgrade: "From harnessr 0.7.0" in `vignette("migrate")` lists what to change in
+  your code.
 
 ## A model's reasoning goes back to it
 

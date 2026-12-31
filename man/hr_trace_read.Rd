@@ -118,5 +118,6 @@ tryCatch(hr_call(cl, "And costs?", trace = back),
 }
 \seealso{
 \code{\link[=hr_trace_save]{hr_trace_save()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=hr_trace_summary]{hr_trace_summary()}},
-\code{\link[=hr_trace]{hr_trace()}}
+\code{\link[=hr_trace]{hr_trace()}},
+\code{vignette("sharing")}, section "Reading a saved trace"
 }

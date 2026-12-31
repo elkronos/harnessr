@@ -296,7 +296,8 @@
 #'   `interrupted` (the interrupted attempts the budget counted, as `arm`,
 #'   `task`, `seed` and `spent_usd`).
 #' @seealso [hr_experiment_read()], [hr_experiment_bench()],
-#'   [hr_experiment_metrics()], [hr_experiment_report()]
+#'   [hr_experiment_metrics()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "Running an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -857,7 +858,8 @@ exp_cluster_stop <- function(cl) {
 #'
 #'   A folder with no results, or one that does not exist, gives a result with
 #'   no rows and no error, so check `nrow()` when you expected runs.
-#' @seealso [hr_experiment()]
+#' @seealso [hr_experiment()],
+#'   `vignette("experiments")`, section "The rules the driver keeps"
 #' @family harness
 #' @export
 #' @examples
@@ -1018,7 +1020,8 @@ print.hr_experiment <- function(x, ...) {
 #'   `"tasks"` the tasks that lack some seed. See above.
 #' @return A data frame with the columns above, `split = "test"` and
 #'   `reportable = TRUE`, and the attribute `notes`.
-#' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()]
+#' @seealso [hr_experiment()], [hr_report()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "The rules the driver keeps"
 #' @family harness
 #' @export
 #' @examples
@@ -1213,7 +1216,8 @@ hr_experiment_bench <- function(x, arms = NULL, balance = c("seeds", "tasks")) {
 #'   "budget"`), `usd` (total), `usd_per_run`, `usd_per_solved` (total
 #'   over the runs solved; `NA` when none was) and `usd_unknown` (the count
 #'   of runs of unknown cost). See above for how those runs are counted.
-#' @seealso [hr_experiment()], [hr_experiment_report()]
+#' @seealso [hr_experiment()], [hr_experiment_report()],
+#'   `vignette("experiments")`, section "Reading an experiment"
 #' @family harness
 #' @export
 #' @examples

@@ -47,7 +47,8 @@ hr_sweep_check(bench)
 hr_options(old)
 }
 \seealso{
-\code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_benchmark]{hr_benchmark()}}
+\code{\link[=hr_sweep]{hr_sweep()}}, \code{\link[=hr_benchmark]{hr_benchmark()}},
+\code{vignette("compose")}, section "Settings and sweeps"
 
 Other harness: 
 \code{\link{gr_arm}()},

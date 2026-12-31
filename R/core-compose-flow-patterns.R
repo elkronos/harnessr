@@ -41,7 +41,8 @@
 #'   needs `max_usd`, the most one run may spend in US dollars. The others need
 #'   it when a step is an agent or `workers` is above 1.
 #' @return An [hr_arm()], as [hr_flow()] returns.
-#' @seealso [hr_flow()], [ag_step()], `vignette("workflows")`
+#' @seealso [hr_flow()], [ag_step()],
+#'   `vignette("workflows")`, section "Start from a ready-made shape"
 #' @family harness
 #' @name hr_flow_patterns
 #' @examples

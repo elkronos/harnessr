@@ -60,7 +60,8 @@
 #'   [hr_experiment()] records a task under it, so an experiment, or a
 #'   [gr_route_calibrate()], resumes after the document folder moved and
 #'   refuses a question or a document that changed.
-#' @seealso [gr_experiment_runner()], [hr_experiment()], [gr_qa_reference()]
+#' @seealso [gr_experiment_runner()], [hr_experiment()], [gr_qa_reference()],
+#'   `vignette("compare")`, section "The same comparison as an experiment"
 #' @family harness
 #' @export
 #' @examples
@@ -439,7 +440,8 @@ reading_check_input <- function(task) {
 #'   `failure_kind`, `spent_usd`, `calls`, `tokens_in`, `tokens_out`,
 #'   `tokens_cached`, `seconds`, `evidence_spans`, `evidence_checked` and
 #'   `evidence_verified`, plus the partial flag and coverage fields above.
-#' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()]
+#' @seealso [gr_reading_set()], [hr_experiment()], [gr_arm()],
+#'   `vignette("compare")`, section "The same comparison as an experiment"
 #' @family harness
 #' @export
 #' @examples

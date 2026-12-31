@@ -128,7 +128,8 @@
 #'   `attr(, "alternatives")` (the other kept outlines, each shaped like this
 #'   one) and `attr(, "alternative")`, which says which outline of the
 #'   comparison it is.
-#' @seealso [gr_claims()], [gr_synthesise()], [gr_gaps()], [gr_outline_pick()]
+#' @seealso [gr_claims()], [gr_synthesise()], [gr_gaps()], [gr_outline_pick()],
+#'   `vignette("review")`, section "Writing from claims instead of from rows"
 #' @export
 #' @examples
 #' tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

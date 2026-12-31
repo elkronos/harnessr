@@ -216,7 +216,8 @@ cal$proposals[, c("setting", "current", "proposed", "label")]
 }
 \seealso{
 \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=hr_experiment_report]{hr_experiment_report()}},
-\code{\link[=ag_reference_config]{ag_reference_config()}}
+\code{\link[=ag_reference_config]{ag_reference_config()}},
+\code{vignette("experiments")}, section "Calibration"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

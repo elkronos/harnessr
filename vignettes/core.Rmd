@@ -1,5 +1,7 @@
 ---
 title: "The core: calls, clients and results"
+description: >
+  Make calls through any kind of client, and read the result, the trace, structured replies and tool calls.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{The core: calls, clients and results}
@@ -222,7 +224,13 @@ so two clients with two keys can work side by side in one R session. Every
 client works with a trace, the run's limits, a cache and a replay; the
 sections below say where one kind differs. Four kinds of client send the request
 to a model or a function, one answers from a recording, and a cache can be
-attached to any of them.
+attached to any of them. A reply arrives whole: harnessr waits until the model has
+finished and does not stream the text as it is written.
+
+To look at a request before you send it, use `hr_preview_call()`. It takes a model, an
+output cap and your messages, and needs no client. It gives the size of the prompt and, for
+a model with a price, what the call costs if the reply fills the cap. `hr_preview_config()`
+shows the model and the limits a coding-agent configuration gives a run.
 
 ### A stand-in: `hr_mock_client()`
 
@@ -278,7 +286,7 @@ hr_call(bk, "What was revenue in 2024?", max_output = 100)
 `params` carries `model`, `max_output`, `temperature`, `schema`, `schema_name`
 and `prompt_tokens`, and `effort` and `draw_index` when the call has them. The
 temperature is the one an `hr_client()` request would carry: the call's, else
-`hr_options("temperature")`, and `NULL` for a model that takes none. The
+`temperature` in `hr_options()`, and `NULL` for a model that takes none. The
 handler can use or ignore any of them. A backend client sends no tools, so
 `hr_call()` refuses a request with `tools` to it, with an error of class
 `hr_tools_unsupported`; a mock's handler gets them in `params$tools`.
@@ -447,7 +455,7 @@ and the call misses.
 
 A failed reply is never stored, and neither is a reply cut off at its cap, so
 running again asks again. `hr_cache()` keeps its entries under `tempdir()`
-unless you give it a directory or set `hr_options(cache_dir =)`, so by default
+unless you give it a directory or set `cache_dir` in `hr_options()`, so by default
 a cache lasts only for the session. `hr_cache_clear()` empties one and returns
 the number of entries it removed, invisibly, so `hr_cache_stats()` shows the
 result:
@@ -593,7 +601,7 @@ a run".
 
 A trace records five fields about who ran it and why: `system`, `owner`,
 `run_by`, `purpose` and `approved_by`. Give them to `hr_trace()`, or set them
-once for every trace with `hr_options(actor =)`; a field set in neither place
+once for every trace with `actor` in `hr_options()`; a field set in neither place
 is `NA`:
 
 ```{r}
@@ -1193,7 +1201,7 @@ gateway requires its own headers in `api_headers`.
 
 **Where the defaults came from.** `"gpt-5.6-terra"`, the Responses API and
 OpenAI's address are the package's choice of a default provider. No
-measurement backs them, and `gr_settings_table("options")` declares no evidence
+measurement backs them, and `gr_settings_table()` with `"options"` declares no evidence
 for them.
 
 **How to test them.** Two clients for two models are two values, so you can
@@ -1282,7 +1290,7 @@ transport error after `request_timeout` seconds, on a long reply, needs a larger
 timeout.
 
 **Where the defaults came from.** The package set them when it gained its
-HTTP client and has not tuned them since; `gr_settings_table("options")` lists
+HTTP client and has not tuned them since; `gr_settings_table()` with `"options"` lists
 them as untested.
 
 **How to test them.** The mock reproduces a sequence of statuses, so you can
@@ -1318,7 +1326,7 @@ re-run gets the same text. A cache key includes the temperature, so changing it
 misses every cached reply.
 
 **Where the default came from.** `NULL` leaves the choice to the model;
-`gr_settings_table("options")` lists it as untested.
+`gr_settings_table()` with `"options"` lists it as untested.
 
 **How to test it.** Send the same request as several draws, with `draw_index`
 1 to N, and compare the replies. Each draw is its own cache entry and its own
@@ -1402,3 +1410,6 @@ hr_options(prev)
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+From here, `vignette("runs")` holds these calls to your limits, and `vignette("compose")` joins
+them into a chain.

@@ -52,7 +52,8 @@ hr_register("demo", "one", fn = identity, description = "the first")
 hr_modules("demo")
 }
 \seealso{
-\code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_check_module]{hr_check_module()}}
+\code{\link[=hr_register]{hr_register()}}, \code{\link[=hr_modules]{hr_modules()}}, \code{\link[=hr_check_module]{hr_check_module()}},
+\code{vignette("extending")}, section "A kind of module of your own"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -1,5 +1,7 @@
 ---
 title: "Choosing how the model reads"
+description: >
+  Choose how the model works through a long document, and check what its answer rests on.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Choosing how the model reads}
@@ -25,13 +27,9 @@ one of your own (`vignette("extending")`). `gr_extract()` and `gr_screen()` are 
 exception: they always use the readers `extract` and `screen`, and what you can change
 there is how the document is cut and what the protocol asks for.
 
-The readers build on three pieces of the core. Each one sizes its prompts to
-the model's window with `hr_budget()` ("How much room a prompt has:
-`hr_budget()`" in `vignette("context")`). Each takes a reasoning effort, one
-for the whole read or one per stage (`vignette("effort")`). Each sends its
-requests with `hr_call()`, under the run's limits and into the run's trace
-("The trace" in `vignette("core")`). `vignette("harnessr")` introduces the
-package.
+For a first job, read up to [Choosing and placing chunks](#choosing-and-placing-chunks): the
+readers, how to choose one, and the recipes. The rest is for when a reader misses something
+or costs too much.
 
 ## Setting up
 
@@ -422,7 +420,7 @@ room on every model of the run. `hr_options(auto_threshold =
 "effective_window")` replaces the fixed number with the smallest effective
 window recorded for the run's models: the length up to which
 `hr_probe_window()` measured that a model still recalls a fact, or that
-`hr_register_model(effective_window = )` records. A model with none recorded
+`effective_window` in `hr_register_model()` records. A model with none recorded
 falls back to `auto_max_tokens`, and the trace note says so. The default is
 `"fixed"`.
 
@@ -475,8 +473,8 @@ defaults are provisional; see "Where defaults come from" in `vignette("settings"
 reads whole, and `auto_above` what reads a longer one: `"thorough"`, or the
 readers `"retrieve"` and `"agentic"`. Given in the call they are part of the
 recipe, so two arms of a study can differ in them.
-`hr_options(auto_routes = )` sets both for one model, and
-`gr_route_calibrate(apply = TRUE)` fills it for the session from what it
+`hr_options()` with `auto_routes` sets both for one model, and
+`gr_route_calibrate()` with `apply = TRUE` fills it for the session from what it
 measured. `embedder` names the registered embedder a recipe ranks and cuts
 with.
 
@@ -555,7 +553,7 @@ on others, so test them on yours.
 `retrieve`, `iterative` and the `semantic` way of cutting chunks
 (`vignette("segment")`) need *embeddings*. By default harnessr asks the model
 provider for them, which costs a little and needs an internet connection.
-`hr_options(embedder = "lexical")` computes word-matching vectors on your
+`hr_options()` with `embedder = "lexical"` computes word-matching vectors on your
 machine instead. They are free and exactly repeatable, but they match words,
 so "turnover" will not find "revenue". Use lexical vectors for practice and
 testing, and real embeddings for real work. `embedder` in `gr_read_spec()`
@@ -1026,21 +1024,21 @@ causes from the most common to the least:
 | `NOT_IN_DOCUMENT`, but you can see the answer in the file | `nrow(ans$evidence)`, then `gr_chunk_stats()` | the chunk holding it never reached the model. Lower `max_tokens`, raise `top_k`, or switch to a reader whose `signature` starts `all\|` |
 | the answer is right but thin | `ans$notes$chunks` against `length(ans$chunks_used)` | most chunks answered `NOT_IN_DOCUMENT`. That is usually correct; if not, the chunk boundaries are cutting the evidence in half, so add `overlap_tokens` (`vignette("segment")`) |
 | `ans$partial` is `TRUE` | `print(ans)`, then `ans$notes` and `print(ans$trace)` | `failed_calls` (transport), `dropped_chunks` (did not fit), `call_cap_reached` or `cost_cap_reached` (`vignette("runs")`), `unread_pages` (no text layer and no OCR), a merge that fell back to joining the answers, or `reason` (no chunks to read, or an `agentic` reply made without reading) |
-| `ans$notes$unverified_evidence` is set | `gr_verify_evidence(ans)` | the model wrote a quotation that is not in the chunk it is attributed to. `match` says how far off: near 1 is a typo, near 0 is invention |
+| `ans$notes$unverified_evidence` is set | `gr_verify_evidence()` | the model wrote a quotation that is not in the chunk it is attributed to. `match` says how far off: near 1 is a typo, near 0 is invention |
 | `ans$notes$cited_unknown` is set | that value against `ans$chunks_used` | the answer cited a chunk that was never sent to it |
 | figures, dates or percentages are missing | `doc$stats$clean_log` | a cleaning step removed them. `remove_numbers` is off by default; the `legacy` preset turns it on (`vignette("ingest")`) |
-| a scanned PDF comes back nearly empty | `doc$stats$chars` and `doc$stats$unread_pages`, and any `gr_ocr_unavailable` warning | OCR did not run or is not installed. Force it with `gr_ingest_spec(ocr = "always")`, and check `tesseract` and `magick` are present |
+| a scanned PDF comes back nearly empty | `doc$stats$chars` and `doc$stats$unread_pages`, and any `gr_ocr_unavailable` warning | OCR did not run or is not installed. Force it with `ocr = "always"` in `gr_ingest_spec()`, and check `tesseract` and `magick` are present |
 | the whole document is one chunk | `doc$stats$tokens` against the segmentation's `max_tokens` | the document fits under the cap, so `paragraph`, `sentence` and `fixed` all give one chunk. Lower `max_tokens` |
-| the run costs far more than expected | `gr_readers()$cost_calls` | the reader makes one request per chunk and `max_tokens` is small. Run `gr_chunk_stats()` first; it is free |
-| answers change between identical runs | the `temperature` setting, unset by default | set `temperature = 0`. Reasoning models ignore it (`hr_model_info(m)$supports_temperature`) |
+| the run costs far more than expected | `cost_calls` in `gr_readers()` | the reader makes one request per chunk and `max_tokens` is small. Run `gr_chunk_stats()` first; it is free |
+| answers change between identical runs | the `temperature` setting, unset by default | set `temperature = 0`. Reasoning models ignore it (`supports_temperature` in `hr_model_info()`) |
 | `NOT_IN_DOCUMENT` for a question that assumes something the document contradicts | `ans$premise`, with `premise = TRUE` | without the check a reader can only answer or say the excerpts are silent; see "Questions that assume something false" above |
 
-Test for the marker with `is_not_found(ans$answer)` rather than
+Test for the marker with `is_not_found()` on `ans$answer` rather than
 `grepl("NOT_IN_DOCUMENT", ...)`: a real answer can quote the marker, and models
 decorate it (`**NOT_IN_DOCUMENT.**`).
 
 Two habits keep this cheap: run `gr_chunk_stats()` before you spend anything,
-and keep `hr_options(max_cost_usd = ...)` set to an amount you would not mind
+and keep `max_cost_usd` in `hr_options()` set to an amount you would not mind
 paying by accident.
 
 ## Next
@@ -1063,7 +1061,7 @@ paying by accident.
 Each walkthrough gives what a reading setting controls, the signs that point to
 changing it, where its default came from and how to test it.
 `vignette("settings")` lists every reading setting with its default, and
-`gr_settings("read")` gives each one's evidence.
+`gr_settings()` with `"read"` gives each one's evidence.
 
 The tests use `hr_sweep()`, which builds one arm per value of a setting, and
 `hr_benchmark()`, which runs the arms on a reference. Here they run on one
@@ -1194,8 +1192,8 @@ values sent the same requests.
 
 ### Word matching: `lexical_blend`, `bm25_k1`, `bm25_b` and `fusion` {#set-lexical}
 
-**What they control.** With lexical embeddings (`hr_options(embedder =
-"lexical")`), `retrieve` scores chunks by a blend of cosine similarity and
+**What they control.** With lexical embeddings (`embedder = "lexical"` in
+`hr_options()`), `retrieve` scores chunks by a blend of cosine similarity and
 BM25, with `lexical_blend` the weight on cosine. `bm25_k1` sets how fast
 repeated words stop adding to a chunk's score, and `bm25_b` how much long
 chunks are penalised; `rerank` uses BM25 to choose its candidates.
@@ -1355,7 +1353,7 @@ verifies.
 ### Outcomes: `answer_format` {#set-answer-format}
 
 **What it controls.** Every answer carries `ans$outcome`, and
-`is_not_found(ans)` reads it. The outcome is one of `"answered"`,
+`is_not_found()` reads it. The outcome is one of `"answered"`,
 `"partial"`, `"not_found"`, `"refused"` (a limit stopped the run) or
 `"failed"` (every model request the run made failed, whichever reader made
 it).
@@ -1764,3 +1762,4 @@ hr_options(old)
 unlink(cal_dir, recursive = TRUE)
 ```
 
+To find out which reader does best on your documents, go on to `vignette("compare")`.

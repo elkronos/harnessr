@@ -77,7 +77,8 @@ gr_cleaners()
 subset(gr_cleaners(), default_on)$name
 }
 \seealso{
-\code{\link[=gr_clean]{gr_clean()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}}
+\code{\link[=gr_clean]{gr_clean()}}, \code{\link[=gr_register_cleaner]{gr_register_cleaner()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}},
+\code{vignette("ingest")}, section "Cleaning"
 
 Other ingest functions: 
 \code{\link{gr_clean}()},

@@ -1,5 +1,7 @@
 ---
 title: "Composing steps into chains"
+description: >
+  Join your own and built-in steps into a chain, and make versions of it with other settings.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Composing steps into chains}
@@ -119,7 +121,7 @@ nojudge$run(question, list(client = cl, trace = hr_trace()))$answer
 ```
 
 The read step needs the question, so give it in the input beside the document. A chain
-that begins with `gr_step("ingest")` takes the same list. Given a path alone, it stops
+that begins with `gr_step()` for `"ingest"` takes the same list. Given a path alone, it stops
 with "The read step needs a `question` in its input."
 
 ### Derive one chain from another {#derive}
@@ -139,8 +141,8 @@ names(attr(wider, "hr_steps"))
 
 The three chains run side by side like any other arms. Each run sends its
 requests at its own draw, so a cache does not hand one run's reply to the next
-("Repeated draws" in `vignette("runs")`). With
-`client = hr_cache_client(cl, hr_cache("cache"))`, chains that send the same request
+("Repeated draws" in `vignette("runs")`). With `hr_cache_client()`
+and `hr_cache()`, as in `client = hr_cache_client(cl, hr_cache("cache"))`, chains that send the same request
 in the same run share one reply, so you pay for it once:
 
 ```{r}
@@ -333,7 +335,7 @@ units
 harnessr puts the skill's text into the prompt as it is written. A skill from
 someone else can carry instructions you did not mean to send (prompt
 injection), so read a skill before you use it. harnessr lists the scripts and
-never runs them. To run one, wrap it in a command step yourself, as in
+never runs them. To run one, wrap it in a command step yourself, with `hr_step_command()`, as in
 `hr_step_command("lint", c(rscript, units$scripts[["check.R"]]))`.
 
 Give a skill to a step of your own with `hr_step(skill = )`. Inside a chain,
@@ -623,7 +625,7 @@ file, so a draft that writes the file itself, then quits, still passes.
 If you saved the result of `answer_document()` as `answer`, use
 `gr_arm(answer$recipe)` to compare that base recipe with others. If
 you changed settings such as `max_tokens`, pass the same overrides in
-`gr_arm()`'s `settings` list. Use `hr_decisions(answer$trace)` to see
+`gr_arm()`'s `settings` list. Use `hr_decisions()` on `answer$trace` to see
 why the reader chose a recipe for each question on a shared trace.
 
 Here you sweep a recipe over a grid of its settings and run your own arm
@@ -707,7 +709,7 @@ table(as.data.frame(trace)$stage)
 
 The minutes were screened out, so `gr_extract()` sent no request for them. A step
 between the two can hold what a person should see first: the documents marked
-`"unclear"`, for example, with `hr_node(wait_for = "person")` in a workflow
+`"unclear"`, for example, with `hr_node()` and `wait_for = "person"` in a workflow
 (`vignette("workflows")`). `vignette("review")` covers both functions, their checks and
 what a full review costs.
 

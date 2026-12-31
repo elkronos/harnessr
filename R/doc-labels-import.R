@@ -95,7 +95,8 @@
 #' - class `gr_rater_email`: a rater named by email without `rater_key`;
 #' - class `hr_bad_scores`: annotations that break a rule above or a rule of
 #'   [hr_scores()]. Its `problems` table lists each, with `row` as above.
-#' @seealso [hr_scores()], [hr_rubric()], [gr_read_labels()]
+#' @seealso [hr_scores()], [hr_rubric()], [gr_read_labels()],
+#'   `vignette("judges")`, section "Label Studio exports"
 #' @family judges
 #' @export
 #' @examples

@@ -87,6 +87,7 @@ steps[[2]]
 \seealso{
 \code{\link[=hr_chain]{hr_chain()}}, which runs steps as one arm; \code{\link[=hr_step]{hr_step()}} for a
 step of your own; \code{\link[=gr_arm]{gr_arm()}} for a whole recipe as one arm.
+See \code{vignette("compose")}, section "Steps".
 
 Other reading functions: 
 \code{\link{gr_answer}},

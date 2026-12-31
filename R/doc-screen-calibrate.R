@@ -110,7 +110,8 @@
 #'   The `human_decision` column is empty and is yours to fill with `include` or
 #'   `exclude` (with several reviewers, each `human_decision_<reviewer>`
 #'   column is).
-#' @seealso [gr_calibrate()], [gr_reference_consensus()], [gr_screen()]
+#' @seealso [gr_calibrate()], [gr_reference_consensus()], [gr_screen()],
+#'   `vignette("review")`, section "Knowing how good the screening is"
 #' @family corpus functions
 #' @export
 #' @examples
@@ -664,7 +665,8 @@ as_screening_table <- function(screening) {
 #' standard reliability measure for coding data. *Communication Methods and
 #' Measures*, 1(1), 77-89. \doi{10.1080/19312450709336664}
 #' @seealso [gr_reference()], [gr_reference_consensus()], [gr_screen_sample_size()], [gr_screen()],
-#'   [gr_audit_report()]
+#'   [gr_audit_report()],
+#'   `vignette("review-check")`, section "What a sample can tell you"
 #' @family corpus functions
 #' @export
 #' @examples

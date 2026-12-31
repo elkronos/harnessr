@@ -76,7 +76,8 @@
 #' that is not one column of `labels`, are refused with class
 #' `gr_bad_setting`. A value off the scale is refused by [hr_scores()] with
 #' class `hr_bad_scores`.
-#' @seealso [gr_read_labels()], [gr_label_sheet()], [hr_scores()]
+#' @seealso [gr_read_labels()], [gr_label_sheet()], [hr_scores()],
+#'   `vignette("judges")`, section "Scores from label sheets"
 #' @family reference sets
 #' @export
 #' @examples

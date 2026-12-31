@@ -136,7 +136,8 @@ short <- hr_arm("short", function(item, ctx) {
 short
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_reference]{hr_reference()}}, \code{\link[=hr_scorer]{hr_scorer()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_reference]{hr_reference()}}, \code{\link[=hr_scorer]{hr_scorer()}},
+\code{vignette("experiments")}, section "A runner for any arm"
 
 Other harness: 
 \code{\link{gr_arm}()},

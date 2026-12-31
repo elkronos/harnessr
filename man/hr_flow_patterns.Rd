@@ -91,7 +91,8 @@ hr_flow_revise(draft = hr_step("draft", function(input, ctx) input),
                done = function(x) nchar(x) >= 8, name = "longer", max_usd = 1)$run("hello", list())
 }
 \seealso{
-\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_step]{ag_step()}}, \code{vignette("workflows")}
+\code{\link[=hr_flow]{hr_flow()}}, \code{\link[=ag_step]{ag_step()}},
+\code{vignette("workflows")}, section "Start from a ready-made shape"
 
 Other harness: 
 \code{\link{gr_arm}()},

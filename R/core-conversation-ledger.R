@@ -436,7 +436,8 @@ conv_ledger_log_frame <- function(log) {
 #'   names), `new_id` (the item it added), `applied`, `why` (the reason it
 #'   was rejected, or `NA`), `turns` (the turn ids it cites, comma
 #'   separated) and `text`.
-#' @seealso [hr_ledger_add()], [hr_ledger_propose()], [hr_conversation()]
+#' @seealso [hr_ledger_add()], [hr_ledger_propose()], [hr_conversation()],
+#'   `vignette("context")`, section "A decisions ledger"
 #' @family conversation functions
 #' @export
 #' @examples
@@ -508,7 +509,8 @@ hr_ledger <- function(conv, what = c("items", "deltas")) {
 #' @param id The id of the item to change, as `hr_ledger(conv)$id` shows it.
 #' @return The id of the item added (by `hr_ledger_add()` and
 #'   `hr_ledger_supersede()`) or changed (by `hr_ledger_edit()`), invisibly.
-#' @seealso [hr_ledger()], [hr_ledger_propose()], [hr_conversation()]
+#' @seealso [hr_ledger()], [hr_ledger_propose()], [hr_conversation()],
+#'   `vignette("context")`, section "A decisions ledger"
 #' @family conversation functions
 #' @export
 #' @examples
@@ -622,7 +624,8 @@ hr_ledger_supersede <- function(conv, id, text, turns, status = "active", reason
 #' @return The rows of `hr_ledger(conv, "deltas")` this proposal added, a
 #'   data frame with no rows when there were no new turns to show and no
 #'   request went out.
-#' @seealso [hr_ledger()], [hr_ledger_add()], [hr_conversation()]
+#' @seealso [hr_ledger()], [hr_ledger_add()], [hr_conversation()],
+#'   `vignette("context")`, section "A decisions ledger"
 #' @family conversation functions
 #' @export
 #' @examples

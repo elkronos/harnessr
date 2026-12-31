@@ -50,7 +50,8 @@
 #'     \item{`"stated as a gap"`}{Studies behind a claim that itself states a
 #'       gap.}
 #'   }
-#' @seealso [gr_claims()], [gr_outline()], [gr_synthesise()]
+#' @seealso [gr_claims()], [gr_outline()], [gr_synthesise()],
+#'   `vignette("review")`, section "Writing from claims instead of from rows"
 #' @export
 #' @examples
 #' tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

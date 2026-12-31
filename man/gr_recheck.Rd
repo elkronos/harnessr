@@ -70,5 +70,6 @@ r$recheck$unknown
 r$uncited
 }
 \seealso{
-\code{\link[=gr_synthesise]{gr_synthesise()}}
+\code{\link[=gr_synthesise]{gr_synthesise()}},
+\code{vignette("review")}, section "The write-up"
 }

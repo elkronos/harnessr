@@ -25,7 +25,8 @@ on) and \code{version} (of the settings' schema).
 hr_config_diff(hr_config(), hr_config(budget.max_usd = 1))
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}
+\code{\link[=hr_config]{hr_config()}},
+\code{vignette("configuration")}, section "Hashes, differences and options"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -53,5 +53,6 @@ txt <- as_json(ans)
 names(jsonlite::fromJSON(txt))
 }
 \seealso{
-\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \link{gr_answer}, \code{\link[=hr_bench_save]{hr_bench_save()}}
+\code{\link[=hr_trace_summary]{hr_trace_summary()}}, \link{gr_answer}, \code{\link[=hr_bench_save]{hr_bench_save()}},
+\code{vignette("sharing")}, section "Trace files"
 }

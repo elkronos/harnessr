@@ -318,5 +318,6 @@ s$table[, c("document", "decision", "reason")]
 \code{\link[=gr_resolve]{gr_resolve()}} to decide the unclear records, \code{\link[=gr_reference]{gr_reference()}} and
 \code{\link[=gr_calibrate]{gr_calibrate()}} to check the screener against a person, \code{\link[=gr_flow]{gr_flow()}} for
 the counts, \code{\link[=gr_stop_test]{gr_stop_test()}} for the stopping rule, \code{\link[=gr_extract]{gr_extract()}} for the
-next stage, \code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_read_many]{gr_read_many()}}
+next stage, \code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_read_many]{gr_read_many()}},
+\code{vignette("review")}, section "Screening"
 }

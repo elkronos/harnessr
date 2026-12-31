@@ -99,7 +99,8 @@ gr_reading_set_verify(set, root)
 unlink(root, recursive = TRUE)
 }
 \seealso{
-\code{\link[=gr_experiment_runner]{gr_experiment_runner()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=gr_qa_reference]{gr_qa_reference()}}
+\code{\link[=gr_experiment_runner]{gr_experiment_runner()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=gr_qa_reference]{gr_qa_reference()}},
+\code{vignette("compare")}, section "The same comparison as an experiment"
 
 Other harness: 
 \code{\link{gr_arm}()},

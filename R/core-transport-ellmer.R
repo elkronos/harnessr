@@ -130,7 +130,8 @@
 #' tool calls, which returns them unrun. Tools you register on the chat
 #' yourself are carried onto each call's copy as before, and ellmer runs them.
 #'
-#' @seealso [hr_backend_client()], [hr_client()], [hr_register_model()]
+#' @seealso [hr_backend_client()], [hr_client()], [hr_register_model()],
+#'   `vignette("core")`, section "Any provider ellmer supports: `hr_ellmer_client()`"
 #' @export
 #' @examples
 #' \dontrun{

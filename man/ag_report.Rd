@@ -68,8 +68,8 @@ if (interactive()) browseURL(timeline)
 }
 \seealso{
 \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_result]{ag_result()}}, \code{\link[=ag_diagnose]{ag_diagnose()}} for what went wrong
-across runs, \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=hr_trace_html]{hr_trace_html()}}, and
-\code{vignette("observe")}
+across runs, \code{\link[=ag_trace_mine]{ag_trace_mine()}}, \code{\link[=hr_trace_html]{hr_trace_html()}},
+\code{vignette("agent")}, section "What a run did", and \code{vignette("observe")}
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

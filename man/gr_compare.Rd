@@ -149,5 +149,6 @@ cmp$summary[, c("recipe", "calls", "usd", "correct", "usd_per_correct")]
 }
 \seealso{
 \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_recipes]{gr_recipes()}}, \code{\link[=gr_recipe]{gr_recipe()}}, \link{gr_answer},
-\code{\link[=hr_benchmark]{hr_benchmark()}} for the comparison with intervals
+\code{\link[=hr_benchmark]{hr_benchmark()}} for the comparison with intervals,
+\code{vignette("readers")}, section "Trying readers on your own documents"
 }

@@ -76,6 +76,7 @@
 #' annotators with LLMs. *Proceedings of the 63rd Annual Meeting of the
 #' Association for Computational Linguistics*, 16051-16081.
 #' \doi{10.18653/v1/2025.acl-long.782}
+#' @seealso `vignette("evaluate")`, section "Appendix: the statistics underneath"
 #' @family statistics
 #' @export
 #' @examples

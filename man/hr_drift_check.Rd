@@ -282,7 +282,8 @@ Medicine}, 17(8), 891-908.
 \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}}, \code{\link[=hr_report]{hr_report()}}, \code{\link[=hr_n_needed]{hr_n_needed()}}, \code{\link[=hr_bench_read]{hr_bench_read()}},
+\code{vignette("evaluate")}, section "Drift"
 
 Other harness: 
 \code{\link{gr_arm}()},

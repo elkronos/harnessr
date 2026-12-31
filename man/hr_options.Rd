@@ -387,5 +387,6 @@ hr_options(old)
 }
 \seealso{
 \code{\link[=hr_register_model]{hr_register_model()}} to correct a model's limits,
-\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_cache]{hr_cache()}}
+\code{\link[=hr_set_tokenizer]{hr_set_tokenizer()}}, \code{\link[=hr_budget]{hr_budget()}}, \code{\link[=hr_cache]{hr_cache()}},
+\code{vignette("runs")}, section "Limits"
 }

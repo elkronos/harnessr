@@ -796,7 +796,8 @@ config_caps <- function(caps) {
 #' @seealso [hr_config_hash()], [hr_config_diff()], [hr_config_profile()];
 #'   [hr_module_graph()] and [hr_card()] for the modules a configuration
 #'   switches on, [hr_decisions()] for the choices a run made, and
-#'   [ag_run()], which takes one
+#'   [ag_run()], which takes one;
+#'   `vignette("configuration")`, section "Building a configuration"
 #' @family harness
 #' @export
 #' @examples
@@ -1083,7 +1084,8 @@ config_renamed <- function(values) {
 #'   settings and marks the run as automated (see [hr_config()] for what that
 #'   changes). `"scale"` is marked as automated too, and sets `safety.sandbox`
 #'   to `"container"`.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Profiles"
 #' @family harness
 #' @export
 #' @examples
@@ -1109,7 +1111,8 @@ hr_config_profile <- function(profile = c("laptop", "automated", "scale")) {
 #'
 #' @param config An `hr_config`.
 #' @return A string of 64 hexadecimal characters.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples
@@ -1172,7 +1175,8 @@ config_late_defaults <- function() {
 #'
 #' @param config An `hr_config`.
 #' @return An `hr_governor`.
-#' @seealso [hr_config()], [hr_governor_tick()]
+#' @seealso [hr_config()], [hr_governor_tick()],
+#'   `vignette("configuration")`, section "Caps"
 #' @family harness
 #' @export
 #' @examples
@@ -1204,7 +1208,8 @@ hr_config_governor <- function(config) {
 #' @param config An `hr_config`.
 #' @return A named list: `mask_secrets` and `secret_guard`, each `TRUE` or
 #'   `FALSE`.
-#' @seealso [hr_config()], [hr_config_governor()], [hr_options()]
+#' @seealso [hr_config()], [hr_config_governor()], [hr_options()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples
@@ -1231,7 +1236,8 @@ hr_config_options <- function(config) {
 #' @return A data frame with columns `setting`, `a` and `b`, one row per
 #'   setting whose value differs, values shown as text. No rows when they
 #'   agree.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Hashes, differences and options"
 #' @family harness
 #' @export
 #' @examples

@@ -398,7 +398,8 @@ check_calls <- function(calls, name) {
 #' @param module `"read"`, `"segment"` or `"ingest"`.
 #' @return An [hr_schema()].
 #' @seealso [gr_read_spec()], [gr_segment_spec()], [gr_ingest_spec()],
-#'   [hr_param()], [gr_arm()]
+#'   [hr_param()], [gr_arm()],
+#'   `vignette("compare")`, section "The settings you can compare"
 #' @export
 #' @examples
 #' gr_settings("segment")

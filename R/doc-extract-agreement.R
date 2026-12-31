@@ -132,7 +132,8 @@ agreement_pair_columns <- function(nms) {
 #' Agreement between a model and a person measures how far the model's table
 #' could stand in for a person's. It does not say which of the two is right.
 #'
-#' @seealso [gr_extract()], [hr_agreement()], [gr_fields()]
+#' @seealso [gr_extract()], [hr_agreement()], [gr_fields()],
+#'   `vignette("review-check")`, section "Agreement on extracted fields"
 #' @export
 #' @examples
 #' fields <- gr_fields(

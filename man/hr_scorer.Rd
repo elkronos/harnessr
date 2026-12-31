@@ -75,7 +75,8 @@ near <- hr_scorer(function(item, output, label) {
 near$fn(NULL, "45.3", 45.2)
 }
 \seealso{
-\code{\link[=hr_benchmark]{hr_benchmark()}}
+\code{\link[=hr_benchmark]{hr_benchmark()}},
+\code{vignette("evaluate")}, section "Arms and scorers"
 
 Other harness: 
 \code{\link{gr_arm}()},

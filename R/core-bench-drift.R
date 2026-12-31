@@ -224,7 +224,8 @@
 #' difference in proportions for the paired-sample design. *Statistics in
 #' Medicine*, 17(8), 891-908.
 #' \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
-#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()]
+#' @seealso [hr_benchmark()], [hr_report()], [hr_n_needed()], [hr_bench_read()],
+#'   `vignette("evaluate")`, section "Drift"
 #' @family harness
 #' @export
 #' @examples

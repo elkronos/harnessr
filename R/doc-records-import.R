@@ -1078,7 +1078,8 @@ finish_records <- function(df) {
 #' Page, M. J. and others (2021). The PRISMA 2020 statement: an updated
 #' guideline for reporting systematic reviews. *BMJ*, n71.
 #' \doi{10.1136/bmj.n71}
-#' @seealso [gr_search()], [gr_screen()], [gr_flow()], [gr_inventory()]
+#' @seealso [gr_search()], [gr_screen()], [gr_flow()], [gr_inventory()],
+#'   `vignette("review")`, section "From a search to a review"
 #' @family corpus functions
 #' @export
 #' @examples
@@ -1462,7 +1463,8 @@ print.gr_records <- function(x, ...) {
 #'   in `limits`.
 #' @param notes Anything else the methods section has to say.
 #' @return An object of class `gr_search`.
-#' @seealso [gr_records()], [gr_protocol()], [gr_flow()]
+#' @seealso [gr_records()], [gr_protocol()], [gr_flow()],
+#'   `vignette("review")`, section "From a search to a review"
 #' @family corpus functions
 #' @export
 #' @examples

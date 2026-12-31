@@ -43,5 +43,6 @@ gr_flush_caches()
 }
 \seealso{
 \code{\link[=hr_cache_clear]{hr_cache_clear()}} for the on-disk response cache, \code{\link[=hr_options]{hr_options()}}
-for \code{cache_documents} and \code{cache_embeddings}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=hr_embed]{hr_embed()}}
+for \code{cache_documents} and \code{cache_embeddings}, \code{\link[=gr_ingest]{gr_ingest()}}, \code{\link[=hr_embed]{hr_embed()}},
+\code{vignette("ingest")}, section "Reading the same file twice"
 }

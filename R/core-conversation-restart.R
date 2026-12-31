@@ -296,7 +296,8 @@ restart_due <- function(conv, packed, max_output) {
 #'   carried, and `cut`) and `left_out` (the ids of the covered turns it
 #'   does not carry). `NULL`, invisibly, when there is no turn to cover
 #'   beyond the last restart; nothing changes then.
-#' @seealso [hr_conversation()], [hr_say()], [hr_turn()], [hr_ledger()]
+#' @seealso [hr_conversation()], [hr_say()], [hr_turn()], [hr_ledger()],
+#'   `vignette("context")`, section "Restarting from one message"
 #' @family conversation functions
 #' @export
 #' @examples

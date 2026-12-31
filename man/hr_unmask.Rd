@@ -44,7 +44,8 @@ hr_unmask(conv, 1)
 as.data.frame(conv)$masked
 }
 \seealso{
-\code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_conversation]{hr_conversation()}}
+\code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_conversation]{hr_conversation()}},
+\code{vignette("context")}, section "Masking old turns"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

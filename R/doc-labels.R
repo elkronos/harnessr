@@ -216,7 +216,8 @@
 #' @return The sheet as a data frame (several reviewers' sheets stacked, with
 #'   their `reviewer` column), invisibly when written; then its `paths`
 #'   attribute holds the files written.
-#' @seealso [gr_read_labels()], [hr_assign_splits()], [gr_reference()]
+#' @seealso [gr_read_labels()], [hr_assign_splits()], [gr_reference()],
+#'   `vignette("evaluate")`, section "Label sheets"
 #' @family reference sets
 #' @export
 #' @examples
@@ -505,7 +506,8 @@ check_unfilled <- function(files, sheet, kind, own = character(0)) {
 #'   all three.
 #' @seealso [gr_label_sheet()], [gr_review_sheet()], [gr_labels_scores()],
 #'   [gr_calibrate()], [gr_extract_agreement()], [hr_calibrate_signal()],
-#'   [hr_agreement()]
+#'   [hr_agreement()],
+#'   `vignette("evaluate")`, section "Label sheets"
 #' @family reference sets
 #' @export
 #' @examples

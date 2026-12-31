@@ -198,7 +198,8 @@ Medicine}, 17(8), 891-908.
 \doi{10.1002/(SICI)1097-0258(19980430)17:8<891::AID-SIM780>3.0.CO;2-B}
 }
 \seealso{
-\code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}}
+\code{\link[=hr_register_contrasts]{hr_register_contrasts()}}, \code{\link[=hr_report]{hr_report()}},
+\code{vignette("evaluate")}, section "Planning the size"
 
 Other harness: 
 \code{\link{gr_arm}()},

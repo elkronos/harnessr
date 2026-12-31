@@ -55,6 +55,7 @@
 #' @param x The object to check.
 #' @return `x`, invisibly: for a screening, extraction, claims or
 #'   synthesis object, after the fields it lacks are filled.
+#' @seealso `vignette("review")`, section "What each stage checks, and one trace for all"
 #' @family corpus functions
 #' @export
 #' @examples

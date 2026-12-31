@@ -55,7 +55,8 @@
 #' @return `gr_arm()` returns an [hr_arm()]. `gr_arms()` returns a list of
 #'   them, named by arm.
 #' @seealso [gr_qa_reference()], [gr_scorer_answer()], [hr_benchmark()],
-#'   [hr_report()], [gr_compare()] for a single descriptive comparison
+#'   [hr_report()], [gr_compare()] for a single descriptive comparison,
+#'   `vignette("evaluate")`, section "Arms and scorers"
 #' @family harness
 #' @export
 #' @examples

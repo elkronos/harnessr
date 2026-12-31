@@ -54,7 +54,8 @@
 #' reason, which is the part anyone auditing the review will ask for.
 #'
 #' @seealso [gr_protocols()] for the built-ins, [gr_register_protocol()],
-#'   [gr_protocol_save()], [gr_extract()], [gr_fields()]
+#'   [gr_protocol_save()], [gr_extract()], [gr_fields()],
+#'   `vignette("review")`, section "The protocol"
 #' @export
 #' @examples
 #' p <- gr_protocol(
@@ -136,7 +137,8 @@ print.gr_protocol <- function(x, ...) {
 #' @param name Registry key.
 #' @param protocol A [gr_protocol()].
 #' @return The name, invisibly.
-#' @seealso [gr_protocols()], [gr_protocol()]
+#' @seealso [gr_protocols()], [gr_protocol()],
+#'   `vignette("review")`, section "The protocol"
 #' @export
 #' @examples
 #' p <- gr_protocol("mine", question = "What did each report conclude?",
@@ -178,7 +180,8 @@ gr_register_protocol <- function(name, protocol) {
 #'   `question`, `description`, `version` and `contract`; the last two are
 #'   `NA` for a protocol registered with [gr_register_protocol()] and filled
 #'   for one registered with [hr_register()].
-#' @seealso [gr_protocol()], [gr_register_protocol()], [gr_extract()]
+#' @seealso [gr_protocol()], [gr_register_protocol()], [gr_extract()],
+#'   `vignette("review")`, section "The protocol"
 #' @export
 #' @examples
 #' gr_protocols()
@@ -226,7 +229,8 @@ gr_protocols <- function(name = NULL) {
 #'   `gr_protocol_read()` also accepts a JSON string.
 #' @return `gr_protocol_save()` returns `path` invisibly;
 #'   `gr_protocol_read()` returns a `gr_protocol`.
-#' @seealso [gr_protocol()], [gr_protocols()]
+#' @seealso [gr_protocol()], [gr_protocols()],
+#'   `vignette("review")`, section "The protocol"
 #' @export
 #' @examples
 #' p <- gr_protocols("bibliography")

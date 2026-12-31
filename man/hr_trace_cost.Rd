@@ -58,5 +58,6 @@ hr_trace_cost(twice$trace)[c("calls", "paid_calls", "usd")]
 }
 \seealso{
 \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\link[=hr_estimate_cost]{hr_estimate_cost()}}, \code{\link[=hr_cache]{hr_cache()}},
-\code{\link[=gr_read_many]{gr_read_many()}}
+\code{\link[=gr_read_many]{gr_read_many()}},
+\code{vignette("observe")}, section "What did it cost?"
 }

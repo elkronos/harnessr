@@ -60,5 +60,6 @@ hr_trace_save(ans$trace, f)
 file.exists(f)
 }
 \seealso{
-\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}}
+\code{\link[=hr_trace_read]{hr_trace_read()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=hr_trace]{hr_trace()}},
+\code{vignette("sharing")}, section "Trace files"
 }

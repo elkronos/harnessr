@@ -317,7 +317,8 @@ worst_case_recall <- function(of, kept, eligible, rows, tab, recall_target, conf
 #' Clopper, C. J. and Pearson, E. S. (1934). The use of confidence or
 #' fiducial limits illustrated in the case of the binomial. *Biometrika*,
 #' 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
-#' @seealso [gr_reference()], [gr_calibrate()]
+#' @seealso [gr_reference()], [gr_calibrate()],
+#'   `vignette("review-check")`, section "Recall against a target"
 #' @family corpus functions
 #' @export
 #' @examples

@@ -29,5 +29,6 @@ s[s$tier == "basic", c("name", "default", "status")]
 }
 \seealso{
 \code{\link[=gr_read_spec]{gr_read_spec()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_ingest_spec]{gr_ingest_spec()}},
-\code{\link[=hr_param]{hr_param()}}, \code{\link[=gr_arm]{gr_arm()}}
+\code{\link[=hr_param]{hr_param()}}, \code{\link[=gr_arm]{gr_arm()}},
+\code{vignette("compare")}, section "The settings you can compare"
 }

@@ -55,7 +55,8 @@ covered by a stem the segmenter declared in \code{calls}, by the rule an
 gr_check_segmenter("paragraph")
 }
 \seealso{
-\code{\link[=hr_check_module]{hr_check_module()}}, \code{\link[=gr_check_reader]{gr_check_reader()}}, \code{\link[=gr_register_segmenter]{gr_register_segmenter()}}
+\code{\link[=hr_check_module]{hr_check_module()}}, \code{\link[=gr_check_reader]{gr_check_reader()}}, \code{\link[=gr_register_segmenter]{gr_register_segmenter()}},
+\code{vignette("extending")}, section "Checking a module against the contract"
 
 Other segmentation functions: 
 \code{\link{gr_chunk_stats}()},

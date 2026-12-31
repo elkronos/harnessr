@@ -34,6 +34,7 @@
 #'     replies with a count and a target, `excess` is the number of tokens
 #'     over target, zero at or below it. Otherwise `excess` is `NA`.
 #' @seealso [hr_governor()] for enforceable limits.
+#'   See `vignette("observe")`, section "Which replies ran over target?".
 #' @export
 #' @examples
 #' tr <- hr_trace()

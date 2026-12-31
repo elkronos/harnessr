@@ -33,7 +33,8 @@ hr_tool("read_file", "Read a file of the repository.",
              required = list("path")))
 }
 \seealso{
-\code{\link[=hr_tool_fn]{hr_tool_fn()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}}, \code{\link[=hr_call]{hr_call()}}
+\code{\link[=hr_tool_fn]{hr_tool_fn()}}, \code{\link[=hr_tool_loop]{hr_tool_loop()}}, \code{\link[=hr_call]{hr_call()}},
+\code{vignette("core")}, section "Tool calls"
 
 Other harness: 
 \code{\link{gr_arm}()},

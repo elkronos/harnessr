@@ -61,7 +61,8 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 }
 \seealso{
-\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=hr_findings]{hr_findings()}}
+\code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_signoff]{hr_signoff()}}, \code{\link[=hr_findings]{hr_findings()}},
+\code{vignette("experiments")}, section "Proposals"
 
 Other harness: 
 \code{\link{gr_arm}()},

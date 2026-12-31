@@ -128,7 +128,8 @@
 #' @param x The path of a file `hr_bench_save()` wrote, or its JSON text.
 #' @return `hr_bench_save()` returns `path`, invisibly. `hr_bench_read()`
 #'   returns an `hr_bench`.
-#' @seealso [hr_benchmark()], [hr_trace_read()], [hr_drift_check()]
+#' @seealso [hr_benchmark()], [hr_trace_read()], [hr_drift_check()],
+#'   `vignette("sharing")`, section "Keeping a benchmark"
 #' @family harness
 #' @export
 #' @examples

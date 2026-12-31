@@ -74,7 +74,8 @@ ag_swarm_combine(s, test = "testthat", deliver = "branch")
 }
 }
 \seealso{
-\code{\link[=ag_swarm]{ag_swarm()}}, \code{vignette("swarms")}
+\code{\link[=ag_swarm]{ag_swarm()}},
+\code{vignette("swarms")}, section "Putting the patches together"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

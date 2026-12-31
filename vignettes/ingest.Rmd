@@ -1,5 +1,7 @@
 ---
 title: "Getting text out of files"
+description: >
+  Get text out of PDFs, Word files, web pages and scans, clean it, and check what was lost.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Getting text out of files}
@@ -17,12 +19,7 @@ file. This step is *ingestion*. Text that ingestion loses, or that a cleaner
 removes, is gone: no later step restores it. Check what ingestion kept, and
 check a whole folder with `gr_inventory()`, before you spend anything on it.
 
-Ingestion makes no model calls, so it rests on only two pieces of the core.
-The token counts in `doc$stats` and in `gr_inventory()` come from the counter
-that "Counting tokens" in `vignette("models")` describes. The cost floor that
-`gr_inventory()` reports uses the prices you set, as "Prices" in
-`vignette("models")` shows. `vignette("core")` covers the model calls that
-later steps make, and `vignette("harnessr")` introduces the package.
+Ingestion makes no model calls, so you can try everything on this page for nothing.
 
 ```{r message = FALSE}
 library(harnessr)
@@ -160,7 +157,8 @@ In a folder of documents, problems that a single file makes obvious are easy to
 miss: a few old `.doc` files nobody can read, scanned PDFs without text, an
 empty file, or a subfolder you forgot about. `gr_inventory()` finds all of these
 in seconds, without calling a model and without an API key. "Scanned pages and OCR"
-below says what to do about scans. The cost floor needs your model's price, which
+below says what to do about scans. harnessr counts the tokens itself ("Counting tokens" in
+`vignette("models")`). The cost floor needs your model's price, which
 harnessr does not ship ("Prices" in `vignette("models")`), so the example sets one
 first:
 
@@ -280,7 +278,7 @@ order a person reads in. harnessr puts it back in reading order:
   "2. Methods", "Results") counts. That is how harnessr found "Summary"
   above; "Outlook" is not a standard name, so it stayed text.
 
-`gr_ingest_spec(layout = "raw")` turns all three off and keeps each page as it
+`gr_ingest_spec()` with `layout = "raw"` turns all three off and keeps each page as it
 is laid out. Footnotes, tables and pages in three or more columns can still come
 out in an order that reads oddly, so check a few pages of `report$text` before
 relying on a new kind of PDF.
@@ -458,7 +456,7 @@ size and modification time and every ingestion setting, so harnessr reads the
 file again when any of them changes. The cache holds about 256 MB of
 documents; past that, harnessr drops the ones used least recently and reads
 them again when next asked for. Turn the cache off with
-`hr_options(cache_documents = FALSE)`, or empty it with `gr_flush_caches()`,
+`cache_documents = FALSE` in `hr_options()`, or empty it with `gr_flush_caches()`,
 which also empties the cache of embedding vectors; the next ingestion of each
 file reads and cleans it again.
 
@@ -537,7 +535,7 @@ document, the reference list was cut. A document whose table of contents has a
 **Where the defaults came from.** `"standard"` is the preset meant for
 born-digital text and has not been compared with the others.
 `references_after` is 0.4, the value set when the cleaner was written. Both are
-`untested` in `gr_settings_table("ingest")`.
+`untested` in `gr_settings_table()` with `"ingest"`.
 
 **How to test it.** Sweep the presets and look at what was sent:
 
@@ -653,3 +651,4 @@ arms <- hr_sweep(gr_arm("scanned"), list(ocr_confidence = c(FALSE, TRUE)))
 hr_options(old)
 ```
 
+Next, cut the text into chunks: `vignette("segment")`.

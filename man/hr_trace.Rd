@@ -219,4 +219,5 @@ To read a trace: \code{\link[=hr_trace_summary]{hr_trace_summary()}}, \code{\lin
 add to one: \code{\link[=hr_trace_event]{hr_trace_event()}}. To keep one: \code{\link[=hr_trace_save]{hr_trace_save()}},
 \code{\link[=hr_trace_read]{hr_trace_read()}} and \code{\link[=as_json]{as_json()}}. \code{\link[=hr_cache]{hr_cache()}}; \link{gr_answer} and
 \code{\link[=ag_run]{ag_run()}}, whose results carry a trace; \code{vignette("observe")}.
+See \code{vignette("core")}, section "The trace".
 }

@@ -118,6 +118,8 @@ Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 \doi{10.1126/science.adi6000}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Appendix: the statistics underneath"
+
 Other statistics: 
 \code{\link{hr_agreement}()},
 \code{\link{hr_alt_test}()},

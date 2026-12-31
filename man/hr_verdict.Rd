@@ -27,7 +27,8 @@ passed, failed, or could not be checked, with a line saying why.
 hr_verdict("failed", "2 tests failed")
 }
 \seealso{
-\code{\link[=hr_verify]{hr_verify()}}
+\code{\link[=hr_verify]{hr_verify()}},
+\code{vignette("extending")}, section "A verifier"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -553,7 +553,8 @@ model_family_check <- function(family) {
 #' @param file Path to the CSV file.
 #' @return Invisibly, the ids registered, in file order.
 #' @seealso [hr_register_model()] for one model, [hr_models()] to check the
-#'   result, [hr_estimate_cost()]
+#'   result, [hr_estimate_cost()],
+#'   `vignette("models")`, section "Setting many prices from a file: `hr_load_models()`"
 #' @family cost and token functions
 #' @export
 #' @examples

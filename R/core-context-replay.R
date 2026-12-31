@@ -268,7 +268,8 @@ ctx_replay_grown <- function(prompt, key, before, reply) {
 #'   (what the strategy's own requests cost, `NA` without `prices`). With
 #'   `prices`, the attribute `cache` holds the [hr_cache_sim()] result for
 #'   the replayed requests.
-#' @seealso [hr_context_compare()], [hr_context_apply()], [hr_cache_sim()]
+#' @seealso [hr_context_compare()], [hr_context_apply()], [hr_cache_sim()],
+#'   `vignette("observe")`, section "Another context strategy, offline"
 #' @family harness
 #' @export
 #' @examples
@@ -484,7 +485,8 @@ hr_context_replay <- function(trace, strategy, budget, trigger = 0.7, constraint
 #'   without `prices`), `summary_requests` (the requests the strategy made
 #'   of its own) and `summary_tokens` (the tokens of their prompts, counted
 #'   in `total_tokens`).
-#' @seealso [hr_context_replay()]
+#' @seealso [hr_context_replay()],
+#'   `vignette("observe")`, section "Another context strategy, offline"
 #' @family harness
 #' @export
 #' @examples

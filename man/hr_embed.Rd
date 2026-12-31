@@ -108,5 +108,6 @@ gr_segment(gr_example(), list(method = "semantic", max_tokens = 200),
 \code{\link[=gr_embedders]{gr_embedders()}} for what is registered, \code{\link[=gr_register_embedder]{gr_register_embedder()}}
 to add one, \code{\link[=hr_client]{hr_client()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}} for \code{method = "semantic"},
 \code{\link[=gr_read_spec]{gr_read_spec()}} for \code{reader = "retrieve"}, \code{\link[=hr_models]{hr_models()}} for the
-embedding models in the registry
+embedding models in the registry,
+\code{vignette("core")}, section "Model and endpoint: \code{model}, \code{api}, \code{api_base}, \code{api_headers} and \code{embedding_model}"
 }

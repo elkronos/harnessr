@@ -31,5 +31,6 @@ s <- hr_schema(hr_param("order", "enum", choices = c("relevance", "document")))
 hr_validate(s, list(order = "doc"))$order
 }
 \seealso{
-\code{\link[=hr_param]{hr_param()}}, \code{\link[=hr_schema]{hr_schema()}}
+\code{\link[=hr_param]{hr_param()}}, \code{\link[=hr_schema]{hr_schema()}},
+\code{vignette("extending")}, section "Parameter schemas"
 }

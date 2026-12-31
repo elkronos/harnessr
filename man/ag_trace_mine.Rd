@@ -83,7 +83,8 @@ m$has_visible_tests
 \seealso{
 \code{\link[=ag_diagnose]{ag_diagnose()}} for a folder of runs, \code{\link[=ag_report]{ag_report()}} and
 \code{\link[=hr_trace_html]{hr_trace_html()}} for the page of one run, \code{\link[=hr_context_removed]{hr_context_removed()}},
-\code{\link[=hr_context_replay]{hr_context_replay()}}
+\code{\link[=hr_context_replay]{hr_context_replay()}},
+\code{vignette("agent")}, section "One run in detail"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

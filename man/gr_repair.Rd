@@ -151,7 +151,8 @@ if (identical(proposed$changes$status, "suggested")) {
 }
 }
 \seealso{
-\code{\link[=gr_synthesise]{gr_synthesise()}}, \code{\link[=gr_recheck]{gr_recheck()}}
+\code{\link[=gr_synthesise]{gr_synthesise()}}, \code{\link[=gr_recheck]{gr_recheck()}},
+\code{vignette("review")}, section "The write-up"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

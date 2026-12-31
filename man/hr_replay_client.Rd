@@ -188,5 +188,6 @@ answer_document(gr_example(), "What was revenue?", "fast",
 }
 \seealso{
 \code{\link[=hr_trace_save]{hr_trace_save()}}, \code{\link[=hr_cache]{hr_cache()}} for making future runs cheap,
-\code{\link[=hr_mock_client]{hr_mock_client()}} for invented answers rather than recorded ones
+\code{\link[=hr_mock_client]{hr_mock_client()}} for invented answers rather than recorded ones,
+\code{vignette("runs")}, section "Replaying a run"
 }

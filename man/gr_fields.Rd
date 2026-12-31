@@ -45,5 +45,6 @@ fields
 names(fields)
 }
 \seealso{
-\code{\link[=gr_field]{gr_field()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_protocol]{gr_protocol()}}
+\code{\link[=gr_field]{gr_field()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_protocol]{gr_protocol()}},
+\code{vignette("review")}, section "Extraction: \code{resolve}, \code{agreement_columns}, \code{require_quote} and \code{require_sign}"
 }

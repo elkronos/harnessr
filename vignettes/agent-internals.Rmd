@@ -1,5 +1,7 @@
 ---
 title: "How the coding agent works"
+description: >
+  Follow one coding run stage by stage, with a diagram of each and the settings that change it.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{How the coding agent works}
@@ -143,7 +145,7 @@ knitr::include_graphics("../man/figures/agent-prepare.svg")
 it, and only when its price is known, since a cap in dollars cannot act on an
 unknown price. A run that fails either check stops with an error, before it
 makes a run folder or sends anything. You can lift the second check for one run
-with `ag_run(allow_uncapped = TRUE)`, and the run records that you did. An
+with `allow_uncapped = TRUE` in `ag_run()`, and the run records that you did. An
 offline client, like the one here, is exempt from both.
 
 **The sandbox holds one commit.** `ag_sandbox()` lays out the files of the
@@ -379,7 +381,7 @@ list.files(run_dir)
 The patch holds the model's change and nothing else. The hidden test was in the
 workspace for a moment and is not in it. Your repository is as it was. To take
 the change, apply `patch.diff`, or ask for it as a branch with
-`ag_run(deliver = "branch")`.
+`deliver = "branch"` in `ag_run()`.
 
 The decisions of the run are on its trace. `hr_decisions()` lists them, each
 with its reason:

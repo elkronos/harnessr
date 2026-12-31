@@ -29,7 +29,8 @@
 #'   integer vector of token counts. Supplying it registers a custom tokenizer
 #'   under `name`.
 #' @return Invisibly, the name of the newly active tokenizer.
-#' @seealso [hr_tokenizer()], [hr_count_tokens()], [hr_budget()]
+#' @seealso [hr_tokenizer()], [hr_count_tokens()], [hr_budget()],
+#'   `vignette("models")`, section "Plugging in a real tokenizer"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -70,7 +71,8 @@ hr_set_tokenizer <- function(name, fn = NULL) {
 #'   this name. A registered function can replace a built-in name.
 #' @return The active tokenizer's name. With `details = TRUE`, a list
 #'   with `name` and the logical `custom` flag. No tokenizer runs.
-#' @seealso [hr_set_tokenizer()], [hr_count_tokens()]
+#' @seealso [hr_set_tokenizer()], [hr_count_tokens()],
+#'   `vignette("models")`, section "Accuracy of the default count"
 #' @family cost and token functions
 #' @export
 #' @examples
@@ -120,7 +122,8 @@ hr_tokenizer <- function(details = FALSE) {
 #' @return Integer vector of token counts: under the default tokenizer, an
 #'   estimate built to err high (Details names the one kind of text where it
 #'   can fall short).
-#' @seealso [hr_set_tokenizer()], [hr_truncate_tokens()], [hr_budget()]
+#' @seealso [hr_set_tokenizer()], [hr_truncate_tokens()], [hr_budget()],
+#'   `vignette("models")`, section "Counting tokens"
 #' @family cost and token functions
 #' @export
 #' @examples

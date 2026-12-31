@@ -345,7 +345,8 @@ print.gr_result <- function(x, ...) {
 #'   smaller prompt your own function makes; see [hr_options()]. A replay
 #'   retries a recorded refusal only where the recorded run did.
 #' @seealso [hr_client()], [hr_mock_client()], [gr_result], [hr_budget()],
-#'   [hr_cache_client()], [hr_replay_client()]
+#'   [hr_cache_client()], [hr_replay_client()],
+#'   `vignette("core")`, section "A first call"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) "The answer is 42.")

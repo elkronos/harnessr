@@ -1,0 +1,8 @@
+bibentry(
+  "Manual",
+  title  = "harnessr: Compose, Budget, Cache, Record and Check Model Calls",
+  author = person("Justin", "Chase"),
+  year   = "2026",
+  note   = paste("R package version", meta$Version),
+  url    = "https://elkronos.github.io/harnessr/"
+)

@@ -61,6 +61,7 @@
 #' @seealso [gr_screen()], which runs this test during a screening under
 #'   `stop_rule = "act"`, and [hr_baseline_ranker()] for a simulated screening
 #'   order.
+#'   See `vignette("review-check")`, section "Stopping prioritised screening early".
 #' @export
 #' @examples
 #' # 1,000 records: 100 relevant found first, then 400 irrelevant in a row.

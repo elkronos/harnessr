@@ -111,7 +111,8 @@
 #' directory stays readable by the version that wrote it.
 #'
 #' @seealso [hr_cache_client()] to attach one, [hr_cache_stats()],
-#'   [hr_cache_clear()], [hr_replay_client()] for reproducing a recorded run
+#'   [hr_cache_clear()], [hr_replay_client()] for reproducing a recorded run,
+#'   `vignette("core")`, section "A cache: `hr_cache_client()`"
 #' @export
 #' @examples
 #' cache <- hr_cache(dir = file.path(tempdir(), "harnessr-example-cache"))
@@ -170,7 +171,8 @@ print.gr_cache <- function(x, ...) {
 #' @param client An [hr_client()] or [hr_mock_client()].
 #' @param cache An [hr_cache()]. Pass `NULL` to detach.
 #' @return The client, with the cache attached.
-#' @seealso [hr_cache()], [hr_cache_stats()]
+#' @seealso [hr_cache()], [hr_cache_stats()],
+#'   `vignette("core")`, section "A cache: `hr_cache_client()`"
 #' @export
 #' @examples
 #' calls <- 0
@@ -202,7 +204,8 @@ hr_cache_client <- function(client, cache = hr_cache()) {
 #'   they include entries written by earlier sessions; the counters cover this
 #'   session only. `legacy_hits` is how many of the hits were found under the
 #'   old `readgpt-cache-v2` key (see [hr_cache()]).
-#' @seealso [hr_cache()], [hr_cache_clear()]
+#' @seealso [hr_cache()], [hr_cache_clear()],
+#'   `vignette("core")`, section "A cache: `hr_cache_client()`"
 #' @export
 #' @examples
 #' cache <- hr_cache(file.path(tempdir(), "harnessr-stats-cache"))
@@ -236,7 +239,8 @@ hr_cache_stats <- function(cache) {
 #'
 #' @param cache An [hr_cache()].
 #' @return The number of entries removed, invisibly.
-#' @seealso [hr_cache()], [hr_cache_stats()]
+#' @seealso [hr_cache()], [hr_cache_stats()],
+#'   `vignette("core")`, section "A cache: `hr_cache_client()`"
 #' @export
 #' @examples
 #' cache <- hr_cache(file.path(tempdir(), "harnessr-clear-cache"))

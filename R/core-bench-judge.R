@@ -138,7 +138,8 @@
 #'   object, `positive` is `NULL` and the list also holds `rubric_sha256`
 #'   and `pass_levels`, both in the hash, and `rubric_object`, the
 #'   [hr_rubric()] itself.
-#' @seealso [hr_judge()], [hr_judge_validate()], [hr_scorer_judge()]
+#' @seealso [hr_judge()], [hr_judge_validate()], [hr_scorer_judge()],
+#'   `vignette("judges")`, section "Validating a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -422,7 +423,8 @@ print.hr_judge_config <- function(x, ...) {
 #'     candidates and the configuration used.}
 #'   \item{`trace`}{The judge's own `gr_trace`.}
 #' }
-#' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()]
+#' @seealso [hr_judge_config()], [hr_judge_validate()], [hr_scorer_judge()],
+#'   `vignette("judges")`, section "Asking a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -923,7 +925,8 @@ print.hr_judgement <- function(x, ...) {
 #' Wilson, E. B. (1927). Probable inference, the law of succession, and
 #' statistical inference. *Journal of the American Statistical Association*,
 #' 22(158), 209-212. \doi{10.1080/01621459.1927.10502953}
-#' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()]
+#' @seealso [hr_judge()], [hr_scorer_judge()], [hr_judge_ppi()],
+#'   `vignette("judges")`, section "Validating a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -1645,7 +1648,8 @@ validation_ceiling_text <- function(x) {
 #'   `admission_sha256` (the admission's `record_sha256`, `NA` without one)
 #'   and `admitted` (`TRUE` or `FALSE`, `NA` without an admission).
 #'   [hr_benchmark()] records these in its `scorer_provenance` attribute.
-#' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()]
+#' @seealso [hr_judge_validate()], [hr_benchmark()], [hr_judge_ppi()],
+#'   `vignette("judges")`, section "Scoring with a judge"
 #' @family judges
 #' @export
 #' @examples
@@ -1915,7 +1919,8 @@ judge_not_admitted_first <- function() {
 #' Angelopoulos, A. N., Bates, S., Fannjiang, C., Jordan, M. I. and Zrnic, T.
 #' (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 #' \doi{10.1126/science.adi6000}
-#' @seealso [hr_ppi()], [hr_judge_validate()]
+#' @seealso [hr_ppi()], [hr_judge_validate()],
+#'   `vignette("judges")`, section "Scoring with a judge"
 #' @family judges
 #' @export
 #' @examples

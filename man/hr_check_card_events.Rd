@@ -42,7 +42,8 @@ hr_check_card_events("context_strategy", "clear_tool_outputs",
                      run("clear_tool_outputs"), run("none"))
 }
 \seealso{
-\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_check_module]{hr_check_module()}}
+\code{\link[=hr_card]{hr_card()}}, \code{\link[=hr_check_module]{hr_check_module()}},
+\code{vignette("extending")}, section "Module cards"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -143,7 +143,8 @@
 #'   directory that holds other files and no `store.json` one of class
 #'   `hr_store_not_store`, and a `store.json` written by a newer harnessr one
 #'   of class `hr_store_newer`.
-#' @seealso [hr_store_put()], [hr_store_get()], [hr_store_runs()]
+#' @seealso [hr_store_put()], [hr_store_get()], [hr_store_runs()],
+#'   `vignette("sharing")`, section "A run store"
 #' @family store
 #' @export
 #' @examples
@@ -523,7 +524,8 @@ store_side_check <- function(store, kind) {
 #' @return The uid, invisibly: 64 lowercase hex digits. For a rubric put into
 #'   a heldout store, the uids of its validation records.
 #' @seealso [hr_store()], [hr_store_get()], [hr_store_runs()],
-#'   [hr_store_bench()]
+#'   [hr_store_bench()],
+#'   `vignette("sharing")`, section "A run store"
 #' @family store
 #' @export
 #' @examples
@@ -1069,7 +1071,8 @@ registration_record_sha256 <- function(reg) registration_envelope(reg)[["record_
 #' @param store An [hr_store()], or the path of one.
 #' @param uid One uid, as [hr_store_put()] returned it or a reader lists it.
 #' @return The object.
-#' @seealso [hr_store_put()], [hr_store_bench()], [hr_store_runs()]
+#' @seealso [hr_store_put()], [hr_store_bench()], [hr_store_runs()],
+#'   `vignette("sharing")`, section "Reading a run back"
 #' @family store
 #' @export
 #' @examples

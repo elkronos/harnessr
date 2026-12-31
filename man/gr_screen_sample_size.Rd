@@ -107,7 +107,8 @@ fiducial limits illustrated in the case of the binomial. \emph{Biometrika},
 26(4), 404-413. \doi{10.1093/biomet/26.4.404}
 }
 \seealso{
-\code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}}
+\code{\link[=gr_reference]{gr_reference()}}, \code{\link[=gr_calibrate]{gr_calibrate()}},
+\code{vignette("review-check")}, section "Recall against a target"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

@@ -26,7 +26,8 @@
 #'   files, runs commands or sends anything, so that no loop runs it.
 #' @return An object of class `hr_tool_fn`: a list with `tool`, `fn` and
 #'   `read_only`.
-#' @seealso [hr_tool_loop()], [hr_tool()]
+#' @seealso [hr_tool_loop()], [hr_tool()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples
@@ -131,7 +132,8 @@ print.hr_tool_fn <- function(x, ...) {
 #'     \item{`error`}{The failed request's error, or `NA`.}
 #'     \item{`trace`}{The trace.}
 #'   }
-#' @seealso [hr_tool_fn()], [hr_tool()], [hr_call()], [hr_governor()]
+#' @seealso [hr_tool_fn()], [hr_tool()], [hr_call()], [hr_governor()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples

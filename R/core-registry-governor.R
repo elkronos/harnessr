@@ -163,7 +163,8 @@
 #'   `reserve_calls` and `reserve_usd` when either is above 0, and
 #'   `max_steps` and `max_wall_clock_s` when set.
 #' @seealso [hr_options()] for the session defaults, [hr_trace()],
-#'   [hr_register_model()] to give a model its prices
+#'   [hr_register_model()] to give a model its prices,
+#'   `vignette("runs")`, section "A governor for one run"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "ok")
@@ -669,7 +670,8 @@ governor_late <- function(trace, gov) {
 #' @return `NULL`, invisibly, when the step may run; otherwise the refusal
 #'   condition, invisibly.
 #' @seealso [hr_governor()] for `max_steps` and `max_wall_clock_s`,
-#'   [hr_config_governor()] to set them from a run configuration
+#'   [hr_config_governor()] to set them from a run configuration,
+#'   `vignette("core")`, section "Limits and refusals"
 #' @export
 #' @examples
 #' tr <- hr_trace(governor = hr_governor(max_steps = 2))

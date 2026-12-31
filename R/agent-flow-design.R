@@ -109,7 +109,8 @@
 #'
 #'   `ag_flow_design_step()` returns a step that returns what the designed flow
 #'   does.
-#' @seealso [ag_team()], [ag_step()], [hr_flow()], `vignette("workflows")`
+#' @seealso [ag_team()], [ag_step()], [hr_flow()],
+#'   `vignette("workflows")`, section "Let a model design it"
 #' @family agent
 #' @export
 #' @examples

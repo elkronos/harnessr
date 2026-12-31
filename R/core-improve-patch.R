@@ -41,7 +41,8 @@
 #'   given.
 #' @return The path of the patch, invisibly. The record holds `name`, `why`,
 #'   `kind`, the files, the proposal's hash when given, and the patch's hash.
-#' @seealso [hr_propose()], [hr_gate()]
+#' @seealso [hr_propose()], [hr_gate()],
+#'   `vignette("experiments")`, section "Draft patches"
 #' @family harness
 #' @export
 #' @examplesIf nzchar(Sys.which("git"))

@@ -196,5 +196,6 @@ vapply(1:3, function(k) hr_call(sampler, "Pick one.", draw_index = k)$text, "") 
 }
 \seealso{
 \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_mock_client]{hr_mock_client()}}, \link{gr_result}, \code{\link[=hr_budget]{hr_budget()}},
-\code{\link[=hr_cache_client]{hr_cache_client()}}, \code{\link[=hr_replay_client]{hr_replay_client()}}
+\code{\link[=hr_cache_client]{hr_cache_client()}}, \code{\link[=hr_replay_client]{hr_replay_client()}},
+\code{vignette("core")}, section "A first call"
 }

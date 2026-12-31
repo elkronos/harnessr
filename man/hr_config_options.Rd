@@ -27,7 +27,8 @@ old <- hr_options(hr_config_options(hr_config("automated")))
 hr_options(old)
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}, \code{\link[=hr_config_governor]{hr_config_governor()}}, \code{\link[=hr_options]{hr_options()}}
+\code{\link[=hr_config]{hr_config()}}, \code{\link[=hr_config_governor]{hr_config_governor()}}, \code{\link[=hr_options]{hr_options()}},
+\code{vignette("configuration")}, section "Hashes, differences and options"
 
 Other harness: 
 \code{\link{gr_arm}()},

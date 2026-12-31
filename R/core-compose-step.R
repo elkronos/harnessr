@@ -73,7 +73,8 @@
 #'   finds them, except that nothing in an environment is seen: steps pass
 #'   things to each other there. Give a setting in `params`, or change
 #'   `version`.
-#' @seealso [hr_chain()], [gr_step()], [hr_arm()], [hr_set()]
+#' @seealso [hr_chain()], [gr_step()], [hr_arm()], [hr_set()],
+#'   `vignette("compose")`, section "Steps"
 #' @family harness
 #' @export
 #' @examples
@@ -245,7 +246,7 @@ print.hr_step <- function(x, ...) {
 #' @return An [hr_arm()] with the attribute `hr_steps`, the named list of its
 #'   steps in order.
 #' @seealso [hr_step()], [gr_step()], [hr_settings()], [hr_set()], [hr_benchmark()],
-#'   `vignette("compose")`
+#'   `vignette("compose")`, section "Chains"
 #' @family harness
 #' @export
 #' @examples
@@ -437,7 +438,8 @@ chain_rebuild <- function(arm) {
 #'   default), and from the schema `default`, `range`, `type`, `tier`,
 #'   `status` and `source` (the evidence for the default, `NA` when none is
 #'   declared).
-#' @seealso [hr_set()], [hr_sweep()], [hr_chain()], [gr_settings_table()]
+#' @seealso [hr_set()], [hr_sweep()], [hr_chain()], [gr_settings_table()],
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples
@@ -513,7 +515,8 @@ hr_settings <- function(x) {
 #' @return `x` built again with the settings changed: a step of the same
 #'   class, or an arm from [hr_chain()] with the same name and version. With
 #'   no settings given, `x` as it is.
-#' @seealso [hr_settings()], [hr_sweep()], [hr_chain()], [hr_validate()]
+#' @seealso [hr_settings()], [hr_sweep()], [hr_chain()], [hr_validate()],
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples

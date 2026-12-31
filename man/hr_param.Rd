@@ -135,5 +135,6 @@ hr_validate(hr_schema(p), list(top_k = 8))$top_k
 suppressWarnings(hr_validate(hr_schema(p), list(top_k = 0))$top_k)
 }
 \seealso{
-\code{\link[=hr_schema]{hr_schema()}}, \code{\link[=hr_validate]{hr_validate()}}
+\code{\link[=hr_schema]{hr_schema()}}, \code{\link[=hr_validate]{hr_validate()}},
+\code{vignette("extending")}, section "Parameter schemas"
 }

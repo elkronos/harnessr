@@ -105,6 +105,8 @@ classification. \emph{Journal of the American Medical Informatics Association},
 13(2), 206-219. \doi{10.1197/jamia.M1929}
 }
 \seealso{
+\code{vignette("evaluate")}, section "Baselines without a model"
+
 Other baselines: 
 \code{\link{hr_baseline_classifier}()},
 \code{\link{hr_tfidf}()}

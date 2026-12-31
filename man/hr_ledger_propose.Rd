@@ -77,7 +77,8 @@ hr_ledger_propose(conv)[, c("op", "id", "applied", "why")]
 hr_ledger(conv)[, c("id", "text", "by")]
 }
 \seealso{
-\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_ledger_add]{hr_ledger_add()}}, \code{\link[=hr_conversation]{hr_conversation()}}
+\code{\link[=hr_ledger]{hr_ledger()}}, \code{\link[=hr_ledger_add]{hr_ledger_add()}}, \code{\link[=hr_conversation]{hr_conversation()}},
+\code{vignette("context")}, section "A decisions ledger"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

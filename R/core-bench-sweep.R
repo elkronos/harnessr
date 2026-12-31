@@ -84,7 +84,8 @@
 #' @return A list of [hr_arm()] objects named by arm, one per distinct row,
 #'   each with its row's settings recorded.
 #' @seealso [hr_benchmark()], [hr_sweep_check()], [gr_arm()], [hr_chain()],
-#'   [hr_set()], [gr_settings_table()], `vignette("compare")`
+#'   [hr_set()], [gr_settings_table()], `vignette("compare")`,
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples
@@ -231,7 +232,8 @@ hr_sweep <- function(base, grid, name = NULL) {
 #'   recorded settings (`param.*` columns) that differ between the two, as
 #'   `"top_k: 2 vs 8"`, which are the settings that changed nothing. No
 #'   rows when every pair of arms sent different requests.
-#' @seealso [hr_sweep()], [hr_benchmark()]
+#' @seealso [hr_sweep()], [hr_benchmark()],
+#'   `vignette("compose")`, section "Settings and sweeps"
 #' @family harness
 #' @export
 #' @examples

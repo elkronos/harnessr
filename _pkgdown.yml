@@ -4,6 +4,10 @@ template:
   bootstrap: 5
 
 home:
+  title: An R package to build and test your own language model harness
+  description: >
+    An R package that gives you the parts to build your own harness around a language model,
+    and the experiments to find out which version works best for your work.
   links:
   - text: Try the reviewr examples
     href: https://elkronos.github.io/reviewr/
@@ -90,6 +94,10 @@ navbar:
         href: articles/conditions.html
       - text: Upgrading from older versions
         href: articles/migrate.html
+
+# A page for each version: the changelog is too long to read as one.
+news:
+  one_page: false
 
 articles:
 - title: Get started

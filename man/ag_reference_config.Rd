@@ -29,7 +29,8 @@ attr(ref, "pinned")
 hr_config_hash(ref)
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}, \code{\link[=ag_task_set]{ag_task_set()}}, \code{\link[=hr_experiment]{hr_experiment()}}
+\code{\link[=hr_config]{hr_config()}}, \code{\link[=ag_task_set]{ag_task_set()}}, \code{\link[=hr_experiment]{hr_experiment()}},
+\code{vignette("experiments")}, section "Coding-agent runs as experiment runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

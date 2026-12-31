@@ -64,7 +64,8 @@ head(ch$chunks[, c("chunk_id", "tokens", "section")])
 \seealso{
 \code{\link[=gr_segment]{gr_segment()}} which returns one, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}},
 \code{\link[=gr_segmenters]{gr_segmenters()}}, \code{\link[=as_json]{as_json()}}, \code{\link[=new_chunks]{new_chunks()}} to build one in a custom
-segmenter
+segmenter,
+\code{vignette("segment")}, section "What segmentation produces"
 
 \code{\link[=gr_segment]{gr_segment()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \code{\link[=gr_segmenters]{gr_segmenters()}}
 

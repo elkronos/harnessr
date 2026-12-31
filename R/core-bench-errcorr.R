@@ -109,7 +109,8 @@
 #' @references
 #' Kim, E., Garg, A., Peng, K. and Garg, N. (2025). Correlated errors in
 #' large language models. <https://arxiv.org/abs/2506.07962>
-#' @seealso [hr_benchmark()], [hr_report()], `vignette("evaluate")`
+#' @seealso [hr_benchmark()], [hr_report()],
+#'   `vignette("evaluate")`, section "Errors the arms share"
 #' @export
 #' @examples
 #' ref <- hr_reference(sprintf("q%02d", 1:12), labels = rep("yes", 12),

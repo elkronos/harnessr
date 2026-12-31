@@ -186,7 +186,8 @@ unlink(s$path, recursive = TRUE)
 }
 \seealso{
 \code{\link[=hr_store]{hr_store()}}, \code{\link[=hr_store_get]{hr_store_get()}}, \code{\link[=hr_store_runs]{hr_store_runs()}},
-\code{\link[=hr_store_bench]{hr_store_bench()}}
+\code{\link[=hr_store_bench]{hr_store_bench()}},
+\code{vignette("sharing")}, section "A run store"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

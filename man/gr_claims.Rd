@@ -308,5 +308,6 @@ Association Journal}, 192(32), E901-E906. \doi{10.1503/cmaj.200077}
 \seealso{
 \code{\link[=gr_outline]{gr_outline()}} to derive sections from these claims,
 \code{\link[=gr_synthesise]{gr_synthesise()}} to write from them, \code{\link[=gr_gaps]{gr_gaps()}} for what they do not
-cover, \code{\link[=gr_protocols]{gr_protocols()}} for the \code{claims} schema they want as input
+cover, \code{\link[=gr_protocols]{gr_protocols()}} for the \code{claims} schema they want as input,
+\code{vignette("review")}, section "Writing from claims instead of from rows"
 }

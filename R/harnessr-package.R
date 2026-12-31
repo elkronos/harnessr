@@ -303,7 +303,8 @@
 #' [gr_compare()], its recipe's read alone; see `trace` above).
 #' @seealso [answer_document()] and [gr_read()] which return one, [gr_compare()]
 #'   to compare several, [is_not_found()] to test the sentinel, [as_json()],
-#'   [new_answer()] to build one in a custom reader
+#'   [new_answer()] to build one in a custom reader,
+#'   `vignette("harnessr")`, section "Checking the answer"
 #' @family reading functions
 #' @name gr_answer
 #' @seealso [gr_read()], [answer_document()], [as_json()]
@@ -366,7 +367,8 @@ NULL
 #' [as_json()] serialises the spec, the stats and every chunk.
 #' @seealso [gr_segment()] which returns one, [gr_chunk_stats()],
 #'   [gr_segmenters()], [as_json()], [new_chunks()] to build one in a custom
-#'   segmenter
+#'   segmenter,
+#'   `vignette("segment")`, section "What segmentation produces"
 #' @family segmentation functions
 #' @name gr_chunks
 #' @seealso [gr_segment()], [gr_chunk_stats()], [gr_segmenters()]
@@ -416,7 +418,8 @@ NULL
 #' serialises the stats and every block with its provenance.
 #' @seealso [gr_ingest()] which returns one, [gr_ingest_spec()],
 #'   [gr_extractors()], [gr_cleaners()], [as_json()], [gr_segment()] for the
-#'   next axis
+#'   next axis,
+#'   `vignette("ingest")`, section "What ingestion produces"
 #' @family ingest functions
 #' @name gr_document
 #' @seealso [gr_ingest()], [gr_ingest_spec()], [gr_cleaners()]
@@ -472,7 +475,8 @@ NULL
 #' @section Methods:
 #' `print()` shows `ok`, the model, the token usage and either the text or the
 #' error.
-#' @seealso [hr_call()] which returns one, [hr_client()], [hr_mock_client()]
+#' @seealso [hr_call()] which returns one, [hr_client()], [hr_mock_client()],
+#'   `vignette("core")`, section "The result"
 #' @name gr_result
 #' @seealso [hr_call()], [hr_client()], [hr_mock_client()]
 #' @examples

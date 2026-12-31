@@ -33,7 +33,8 @@
 #'   written as a scalar, except in the fields of a trace that list things (a
 #'   comparison's `recipes`, the scores a ranking kept, the cleaning steps an
 #'   ingest ran), which are arrays at every length.
-#' @seealso [hr_trace_summary()], [gr_answer], [hr_bench_save()]
+#' @seealso [hr_trace_summary()], [gr_answer], [hr_bench_save()],
+#'   `vignette("sharing")`, section "Trace files"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "45.2 million dollars")

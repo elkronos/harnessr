@@ -101,7 +101,8 @@ basename(ag_task_set_write(kept, tempfile("tasks-")))
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_mine_tasks]{ag_mine_tasks()}}
+\code{\link[=ag_mine_tasks]{ag_mine_tasks()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

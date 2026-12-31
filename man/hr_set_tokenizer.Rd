@@ -36,7 +36,8 @@ hr_count_tokens("the quick brown fox")
 hr_set_tokenizer(old)
 }
 \seealso{
-\code{\link[=hr_tokenizer]{hr_tokenizer()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=hr_tokenizer]{hr_tokenizer()}}, \code{\link[=hr_count_tokens]{hr_count_tokens()}}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("models")}, section "Plugging in a real tokenizer"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

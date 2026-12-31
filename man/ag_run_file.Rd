@@ -70,7 +70,8 @@ ag_run_file("run.json")
 }
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_config]{hr_config()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=hr_config]{hr_config()}},
+\code{vignette("agent")}, section "The command-line runner"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

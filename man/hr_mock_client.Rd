@@ -88,5 +88,6 @@ vapply(1:3, function(i) hr_call(flaky, "hi")$ok, logical(1))
 \seealso{
 \code{\link[=hr_client]{hr_client()}}, \code{\link[=hr_call]{hr_call()}}, \link{gr_result}, \code{\link[=gr_example]{gr_example()}} for a
 document to run against, \code{\link[=hr_script_client]{hr_script_client()}} for a script of replies
-checked request by request
+checked request by request,
+\code{vignette("core")}, section "A stand-in: \code{hr_mock_client()}"
 }

@@ -65,7 +65,8 @@
 #'   `progress.jsonl` in it.
 #' @return The value of `expr`.
 #' @seealso [hr_request_stop()], [hr_progress()] to report from your own code,
-#'   [hr_trace_events()] for the full record afterwards
+#'   [hr_trace_events()] for the full record afterwards,
+#'   `vignette("runs")`, section "Following and stopping a run"
 #' @family harness
 #' @export
 #' @examples
@@ -143,7 +144,8 @@ hr_watch <- function(expr, listener = NULL, dir = NULL) {
 #' @param event `"note"`, `"start"`, `"end"` or `"ask"` (a question waits for
 #'   an answer).
 #' @return `NULL`, invisibly.
-#' @seealso [hr_watch()]
+#' @seealso [hr_watch()],
+#'   `vignette("runs")`, section "Following and stopping a run"
 #' @family harness
 #' @export
 #' @examples
@@ -181,7 +183,8 @@ hr_progress <- function(label, note = NULL, event = c("note", "start", "end", "a
 #' @param dir The run's folder, which must exist.
 #' @return `hr_request_stop()`: the path of the file, invisibly.
 #'   `hr_stop_requested()`: `TRUE` or `FALSE`.
-#' @seealso [hr_watch()], [ag_resume()]
+#' @seealso [hr_watch()], [ag_resume()],
+#'   `vignette("runs")`, section "Following and stopping a run"
 #' @family harness
 #' @export
 #' @examples

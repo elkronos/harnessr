@@ -37,7 +37,8 @@ hr_unregister_store_kind("word_tally")
 hr_unregister_store_kind("word_tally")
 }
 \seealso{
-\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, \code{\link[=hr_store_objects]{hr_store_objects()}}
+\code{\link[=hr_register_store_kind]{hr_register_store_kind()}}, \code{\link[=hr_store_objects]{hr_store_objects()}},
+\code{vignette("extending")}, section "A kind of object in the run store"
 
 Other store: 
 \code{\link{hr_register_store_kind}()},

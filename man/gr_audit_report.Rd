@@ -235,5 +235,6 @@ guideline for reporting systematic reviews. \emph{BMJ}, n71.
 }
 \seealso{
 \code{\link[=gr_flow]{gr_flow()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_synthesise]{gr_synthesise()}},
-\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_read_many]{gr_read_many()}}
+\code{\link[=gr_verify_evidence]{gr_verify_evidence()}}, \code{\link[=answer_document]{answer_document()}}, \code{\link[=gr_read_many]{gr_read_many()}},
+\code{vignette("review")}, section "Counting and reporting the run"
 }

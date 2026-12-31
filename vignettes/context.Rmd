@@ -1,5 +1,7 @@
 ---
 title: "Context: budgets, fitting and cutting"
+description: >
+  Fit a long prompt or a long conversation into the model's window, and see what was cut.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Context: budgets, fitting and cutting}
@@ -27,23 +29,8 @@ for a chat or an agent loop.
 Give `hr_context_fit()` or `hr_truncate()` a trace and it records each cut,
 so you can see what a run left out.
 
-Each `hr_call()` is one request with the messages you pass it, and nothing
-carries over from the call before. `hr_conversation()` keeps the turns of a
-chat for you and sends the whole history with each new turn. If you ask it
-to, it masks old turns: each goes out as a short stub that names it, and the
-stored turn stays whole (see [Conversations](#conversation)).
-`hr_context_apply()` does the same for any list of messages, tool calls
-included, through a context strategy (see [Context
-strategies](#strategies)).
-
-Two opt-in settings have a model rewrite text in fewer words: a
-conversation's summaries of old turns, written by a summariser you choose
-(see [Summarising old turns](#summary)), and the `"clear_then_summary"`
-strategy. Without them, a prompt that is too long is cut by the rules below,
-and the cut is recorded; nothing is rewritten unless you build a step that
-does it (see [Summarising is a step you build](#summarise)).
-`hr_dialogue_check()` measures what each way of condensing a conversation
-loses (see [Checking what condensing loses](#dialogue-check)).
+Nothing is rewritten unless you ask for it. A prompt that is too long is cut by the rules
+below, and the cut is recorded.
 
 Every example runs offline with no API key.
 
@@ -631,14 +618,15 @@ stage is the `"truncated"` trigger that raises the next stage's effort;
 
 ## Summarising is a step you build {#summarise}
 
-Outside a conversation's summary modes and the `"clear_then_summary"`
-strategy, the core does not ask a model to shorten a prompt for you. Each
+With two exceptions, the core does not ask a model to shorten a prompt for you. Each
 call is one request, and the core makes text shorter only by a cut you can
 see in the trace. (The `hierarchical` reader of the document layer
 summarises chunks as its way of reading; each summary is a request of its own
 in the trace.) To use a summary in place of a cut, such as a long set of notes
 condensed before the next request, make it a step of its own: a call whose
-reply becomes a piece of the next prompt.
+reply becomes a piece of the next prompt. The two exceptions are off until you turn them on:
+[summaries of old turns](#summary) in a conversation, and the `"clear_then_summary"`
+[context strategy](#strategies).
 
 ```{r}
 condense <- hr_step("condense", function(notes, ctx) {
@@ -717,6 +705,7 @@ retries a refusal only where the recorded run did, so set the same
 
 ## Conversations {#conversation}
 
+Each `hr_call()` is one request, and nothing carries over from the call before.
 `hr_conversation()` keeps the turns of a chat with a model. `hr_say()` adds
 your next turn, sends the history through `hr_call()` and adds the reply. The
 conversation stores every turn. Each request sends a view of that history,
@@ -1271,7 +1260,7 @@ summariser's under `"conversation.summarise"`, and the notes say where each
 mode changed the requests.
 
 To see what each request carried, write the conversation as a page with
-`hr_trace_html(conv$trace, conversation = conv)`. It lists the turns, then for
+`hr_trace_html()`: `hr_trace_html(conv$trace, conversation = conv)`. It lists the turns, then for
 each request the turns it sent whole, as a stub, inside a summary or quoted in
 a restart's message, and the ledger when the conversation keeps one. Turn
 text appears only with `text = "collapsed"`. "A report of a run" in
@@ -1469,7 +1458,7 @@ attributes(capped)[c("truncated", "tokens")]
 
 A conversation's condense modes run through the same kind of module, each as
 a strategy's conversation method, and send the requests described in
-[Conversations](#conversation). `hr_modules("context_strategy")` therefore
+[Conversations](#conversation). `hr_modules()` with `"context_strategy"` therefore
 lists a fifth, `"summary"`, a conversation's summary mode. `hr_register()`
 adds a strategy of your own (see `vignette("extending")`).
 
@@ -1524,8 +1513,8 @@ the synthesis settings in `vignette("review")` cover it.
 Four options decide how much room `hr_budget()` leaves for a prompt and what
 happens when a provider refuses one. Five more walkthroughs cover a
 conversation: the tags of its turns, masking, summaries, the decisions ledger
-and restarts. `gr_settings_table("options")` and
-`gr_settings_table("conversation")` list these settings as untested.
+and restarts. `gr_settings_table()` with `"options"` and
+`gr_settings_table()` with `"conversation"` list these settings as untested.
 
 These defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
 
@@ -1550,7 +1539,7 @@ the window to text.
 **Where the default came from.** harnessr sets a tenth of the window to absorb
 the error of counting tokens locally; nobody has measured that error against
 it.
-`gr_settings_table("options")` lists it as untested.
+`gr_settings_table()` with `"options"` lists it as untested.
 
 **How to test it.** Compare the input room at each margin you consider, and
 the local count of your prompts with the prompt tokens your provider reports:
@@ -1582,7 +1571,7 @@ the difference.
 
 **Where the defaults came from.** A quarter of the window and a floor of 256
 tokens are a guess at the room a short reply needs. Nobody has measured them.
-`gr_settings_table("options")` lists both as untested.
+`gr_settings_table()` with `"options"` lists both as untested.
 
 **How to test them.** See how the input room moves with the share, on the
 model you use:
@@ -1616,7 +1605,7 @@ the window means the local count is off, and a larger `safety_margin` or a
 matching tokenizer fixes the cause where a retry only treats it.
 
 **Where the default came from.** A retry is an extra paid request, so it is
-yours to ask for. `gr_settings_table("options")` lists the setting as
+yours to ask for. `gr_settings_table()` with `"options"` lists the setting as
 untested.
 
 **How to test it.** Run the requests that overflowed with your function set,
@@ -1645,7 +1634,7 @@ agreed requirements, can be pinned.
 **Where the defaults came from.** Three rules: keep your requirements whole,
 carry figures, quotes and IDs as written, and condense first what can be
 fetched again. None of them has been compared in harnessr.
-`gr_settings_table("conversation")` lists all three as untested.
+`gr_settings_table()` with `"conversation"` lists all three as untested.
 
 **How to test them.** Check the tags `as.data.frame()` shows for each turn
 against what you meant to keep. Under masking, the `masked` column and the
@@ -1674,7 +1663,7 @@ you would build by hand. Only refetchable turns are masked, since you can
 send them again. The trigger of 0.85, the keep share and the four recent
 turns are choices, not measurements. The newest batch is never masked, since
 a model that cannot see what it was last given asks for it again.
-`gr_settings_table("conversation")` lists all six as untested.
+`gr_settings_table()` with `"conversation"` lists all six as untested.
 
 **How to test them.** Run `hr_dialogue_check()` with the settings you
 consider, such as `hr_dialogue_check(mask_recent = 8)`, against your model,
@@ -1709,7 +1698,7 @@ the two can be compared, and stay off by default: a summary costs a request
 and lets a model decide what later requests keep. The trigger, keep share and
 recent turns follow masking's; `"refetchable"` keeps the model's replies
 whole unless you add `"verbatim"`.
-`gr_settings_table("conversation")` lists all nine as untested.
+`gr_settings_table()` with `"conversation"` lists all nine as untested.
 
 **How to test them.** `hr_dialogue_check()` plays one scripted dialogue
 with requirements and facts planted in early turns under `"none"`,
@@ -1731,15 +1720,14 @@ more request per turn, each change checked in code before it applies.
 **Signs they need changing.** Replies that drift from a requirement stated
 many turns back, or that mix an old value with the one that replaced it,
 point to a ledger. A long chat where you cannot keep the ledger by hand
-points to `ledger_propose`. Many rejected rows in `hr_ledger(conv,
-"deltas")` mean the proposals cost more than they bring: turn proposals off
-and write the ledger yourself.
+points to `ledger_propose`. Many rejected rows in `hr_ledger()` with `"deltas"` mean the
+proposals cost more than they bring: turn proposals off and write the ledger yourself.
 
 **Where the defaults came from.** A ledger adds a message to every request
 and moves the point where the prompt cache stops matching, so it is off until
 you ask for it. The model only proposes changes, code checks each one, and a
 proposal costs a request, so proposals are off too.
-`gr_settings_table("conversation")` lists both as untested.
+`gr_settings_table()` with `"conversation"` lists both as untested.
 
 **How to test them.** Run `hr_dialogue_check()` twice against your model,
 once as it is and once with `ledger = TRUE, ledger_propose = TRUE`, and
@@ -1767,7 +1755,7 @@ every tool output from the requests, so it stays off until you ask for it.
 The 8,000 characters are about 2,000 tokens, room for many short
 requirements, and were not measured; the 400-character floor for a cut was
 not measured either.
-`gr_settings_table("conversation")` lists both as untested.
+`gr_settings_table()` with `"conversation"` lists both as untested.
 
 **How to test them.** The `"restart"` arm of `hr_dialogue_check()` plays a
 scripted dialogue with a rule and a correction planted across its turns and
@@ -1779,3 +1767,5 @@ and the `tokens_in` of the requests after it give the saving.
 ```{r include = FALSE}
 hr_options(old)
 ```
+
+To see what was cut or condensed in a run you have made, go on to `vignette("observe")`.

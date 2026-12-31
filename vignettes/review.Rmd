@@ -1,5 +1,7 @@
 ---
 title: "Many documents and literature reviews"
+description: >
+  Search, screen, extract from and write up a folder of documents, and report how it was done.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Many documents and literature reviews}
@@ -27,20 +29,12 @@ Each stage is a function of its own, so you can leave one out, put your own in i
 The appendix goes through the settings of each stage and shows how to test a change.
 `vignette("review-check")` covers the two checks against people in full.
 
-A review builds on four pieces of the core:
+For one question asked of a folder, read up to [From a search to a review](#from-a-search-to-a-review).
+For a first review, read up to [Writing from claims instead of from rows](#writing-from-claims-instead-of-from-rows).
 
-- the spending limits every request is checked against ("Limits" in
-  `vignette("runs")`);
-- the cache that makes a repeated request free ("Paying once" in
-  `vignette("runs")`);
-- the replay that reruns a recorded review with no key and no spend
-  ("Replaying a run" in `vignette("runs")`);
-- the trace that records every request ("The trace" in `vignette("core")`).
-
-If you have not set spending limits or a cache, read those sections first.
-`vignette("harnessr")` introduces the package, and `vignette("readers")` shows
-how one document is read. To compare whole configurations on a labelled set of
-questions, with intervals, see `vignette("evaluate")`.
+Before you pay for a review, set your spending limits and a cache: "Limits" and "Paying
+once" in `vignette("runs")`. With a cache, a request you have already paid for is free when
+you run the review again. To choose how each document is read, see `vignette("readers")`.
 
 ## Setting up
 
@@ -76,7 +70,7 @@ No extractor reads a `.doc` file, so a run would skip it. Save such a file as
 `.docx` or PDF first. "Before reading a whole folder" in `vignette("ingest")`
 explains each status. Files gathered from many sources can also carry text a person reading
 them would not see, such as zero-width characters or HTML hidden by its
-style. `gr_ingest_spec(hidden_text = "flag")` finds it, and "Text a reader
+style. `gr_ingest_spec()` with `hidden_text = "flag"` finds it, and "Text a reader
 would not see" in `vignette("ingest")` shows how.
 
 `gr_compare()` runs several recipes over one document. `gr_read_many()` runs one
@@ -118,7 +112,7 @@ and its error in the `error` column, and the other hundred and ninety-nine
 answers survive. Pass `on_error = "stop"` to abort instead.
 
 **Each document has a budget, and so does the run.** Each document gets its
-own trace, so `hr_options(max_calls =)` and `hr_options(max_cost_usd =)` apply
+own trace, so `max_calls` and `max_cost_usd` in `hr_options()` apply
 to it as if you had read it alone, and one enormous document cannot starve the
 rest. The run as a whole has a limit too. `gr_read_many()` stops once it has
 spent 25 US dollars in all, and says so before it starts. Set `max_total_usd`
@@ -333,7 +327,7 @@ find, so recall over every relevant paper is likely lower.
 a title too short to tell papers apart or one shared by records with different
 DOIs, counts as missed and is listed in `$refused`; check those by hand.
 `tier =` also gives the figure for each group of seeds, and
-`gr_audit_report(recall = known)` adds it to the report.
+`gr_audit_report()` with `recall = known` adds it to the report.
 
 ### Is each file the paper its record names?
 
@@ -434,7 +428,7 @@ field. `gr_validate_stage()` runs the same check on any stage's object.
 Pass the same `trace =` to `gr_screen()`, `gr_extract()`, `gr_claims()`,
 `gr_outline()` and `gr_synthesise()` to collect the whole review in one place.
 The shared trace is a parent. Each stage still records on a trace of its own,
-which its `$trace` returns and which `hr_options(max_calls =)` is measured
+which its `$trace` returns and which `max_calls` in `hr_options()` is measured
 against, and adds its calls to the parent when it finishes. The screening
 therefore cannot spend the write-up's ceiling, the parent's totals are the sum
 of the stages', and each request is counted once.
@@ -557,7 +551,7 @@ again <- gr_screen(one, question = "Did revenue change?", include = "Reports act
 again$table[, c("decision", "screener_decision", "resolved_by", "resolved_kind")]
 ```
 
-Settle the unclear records before you extract: `gr_extract(screened)` reads them
+Settle the unclear records before you extract: `gr_extract()` reads them
 too. It takes `$forward`, the included and the unclear records, and says how many
 unclear ones it reads. A record you have not settled with `gr_resolve()` is then
 extracted and can reach the write-up. Pass `screened` itself and not a part of it.
@@ -677,7 +671,7 @@ The gap between them is the reading you still have to do.
 `$missed` lists the studies the screener discarded and a person did not. Read it
 before any rate: each row is a study the review would have lost.
 
-Pass the result to `gr_audit_report(calibration = )` to add it to the report as
+Pass the result to `calibration` in `gr_audit_report()` to add it to the report as
 a section, with every statistic it holds. The report then shows
 the figure a reviewer asks for next to the run it describes, so you do not copy
 it into a methods section by hand.
@@ -1168,7 +1162,7 @@ backwards: a section handed a claim that it does not write up is marked partial
 and names the claim it left out. `cite_style = "author-year"` and
 `coherence = TRUE` work here as they do above.
 
-The input schema for this is the `claims` protocol (`gr_protocols("claims")`).
+The input schema for this is the `claims` protocol (`"claims"` in `gr_protocols()`).
 It codes `design` and `finding` as enums so studies can be compared
 mechanically, and pairs each with the paper's own wording so you can check the
 coding. `finding` is coded relative to your question. Coding relative to the
@@ -1608,7 +1602,7 @@ bench <- hr_benchmark(arms, revenue_ref, runs = 5, client = my_client)
 hr_report(bench)
 ```
 
-`"first"` and `"vote"` send the same requests, so `hr_sweep_check(bench)`
+`"first"` and `"vote"` send the same requests, so `hr_sweep_check()`
 lists the `"vote"` arm as sending what `"first"` sent: only the value kept
 differs. `agreement_columns` changes no request either, so one run shows it:
 
@@ -1821,3 +1815,4 @@ hr_options(old)
 unlink(trials, recursive = TRUE)
 ```
 
+Next, check the review against people with `vignette("review-check")`.

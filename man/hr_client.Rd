@@ -172,5 +172,6 @@ hr_call(cl, list(list(role = "user", content = "Say hi.")), max_output = 20)
 \code{\link[=hr_call]{hr_call()}} to use it, \code{\link[=hr_mock_client]{hr_mock_client()}} to work offline,
 \code{\link[=hr_cache_client]{hr_cache_client()}} to make repeat calls free, \code{\link[=hr_replay_client]{hr_replay_client()}} to
 re-run a recorded run, \code{\link[=hr_api_key]{hr_api_key()}} to look up an OpenAI-style key,
-\code{\link[=hr_options]{hr_options()}} for the defaults, \link{gr_result} for what a call returns
+\code{\link[=hr_options]{hr_options()}} for the defaults, \link{gr_result} for what a call returns,
+\code{vignette("core")}, section "An HTTP provider: \code{hr_client()}"
 }

@@ -75,7 +75,8 @@
 #' @param ... Ignored.
 #' @return An object of class `hr_effort_escalate`.
 #' @seealso [hr_effort_event()], [hr_effort_log()], [hr_effort_check()],
-#'   [gr_read_spec()] for `effort_mode`
+#'   [gr_read_spec()] for `effort_mode`,
+#'   `vignette("effort")`, section "Effort that rises only when needed"
 #' @family harness
 #' @export
 #' @examples
@@ -493,7 +494,8 @@ effort_boundary <- function(st, policy, stage, trace) {
 #' @param event The trigger's name, one string.
 #' @param ... Further detail for the step, each name given once.
 #' @return `TRUE` when the event was recorded, invisibly.
-#' @seealso [hr_effort_escalate()], [hr_effort_log()]
+#' @seealso [hr_effort_escalate()], [hr_effort_log()],
+#'   `vignette("effort")`, section "Reporting a trigger: `hr_effort_event()`"
 #' @family harness
 #' @export
 #' @examples
@@ -532,7 +534,8 @@ hr_effort_event <- function(trace, event, ...) {
 #'
 #' @param trace A `gr_trace`.
 #' @return A data frame, with no rows when nothing was raised.
-#' @seealso [hr_effort_escalate()], [hr_effort_check()]
+#' @seealso [hr_effort_escalate()], [hr_effort_check()],
+#'   `vignette("effort")`, section "The log: `hr_effort_log()`"
 #' @family harness
 #' @export
 #' @examples

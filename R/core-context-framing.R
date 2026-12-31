@@ -24,7 +24,8 @@
 #'   alone.
 #' @param on Whether to add it. `FALSE` returns `system` unchanged.
 #' @return A string.
-#' @seealso [hr_config()]
+#' @seealso [hr_config()],
+#'   `vignette("configuration")`, section "Settings for requests, search and instructions"
 #' @family harness
 #' @export
 #' @examples

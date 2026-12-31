@@ -107,7 +107,8 @@ bench <- hr_benchmark(arm, ref, runs = 5)
 hr_signals(bench)[, c("arm", "run", "item", "signal", "value")]
 }
 \seealso{
-\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_signal_policy]{hr_signal_policy()}}
+\code{\link[=hr_calibrate_signal]{hr_calibrate_signal()}}, \code{\link[=hr_signal_policy]{hr_signal_policy()}},
+\code{vignette("core")}, section "Signals"
 
 Other signals: 
 \code{\link{hr_calibrate_signal}()},

@@ -40,7 +40,8 @@
 #'       otherwise.}
 #'     \item{`findings`}{A character vector of findings in words.}
 #'   }
-#' @seealso [hr_experiment_metrics()], [hr_propose()], [hr_gate()]
+#' @seealso [hr_experiment_metrics()], [hr_propose()], [hr_gate()],
+#'   `vignette("experiments")`, section "Findings"
 #' @family harness
 #' @export
 #' @examples

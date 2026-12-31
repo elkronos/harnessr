@@ -62,7 +62,8 @@ gr_search(
 )
 }
 \seealso{
-\code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_flow]{gr_flow()}}
+\code{\link[=gr_records]{gr_records()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_flow]{gr_flow()}},
+\code{vignette("review")}, section "From a search to a review"
 
 Other corpus functions: 
 \code{\link{gr_calibrate}()},

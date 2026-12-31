@@ -132,7 +132,8 @@ unlink(path)
 }
 \seealso{
 \code{\link[=hr_judge_validation_read]{hr_judge_validation_read()}}, \code{\link[=hr_judge_validation_check]{hr_judge_validation_check()}},
-\code{\link[=hr_scorer_judge]{hr_scorer_judge()}}
+\code{\link[=hr_scorer_judge]{hr_scorer_judge()}},
+\code{vignette("judges")}, section "Sharing a validation record"
 
 Other judges: 
 \code{\link{gr_read_label_studio}()},

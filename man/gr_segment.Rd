@@ -42,7 +42,8 @@ do.call(rbind, lapply(c("fixed", "paragraph", "sentence", "structural"),
   function(m) gr_chunk_stats(gr_segment(doc, list(method = m, max_tokens = 120)))))
 }
 \seealso{
-\code{\link[=gr_segmenters]{gr_segmenters()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \link{gr_chunks}
+\code{\link[=gr_segmenters]{gr_segmenters()}}, \code{\link[=gr_segment_spec]{gr_segment_spec()}}, \code{\link[=gr_chunk_stats]{gr_chunk_stats()}}, \link{gr_chunks},
+\code{vignette("segment")}, section "What segmentation produces"
 
 Other segmentation functions: 
 \code{\link{gr_check_segmenter}()},

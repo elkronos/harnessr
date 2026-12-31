@@ -209,6 +209,11 @@ test_that("the page prints the code of build.R and offers the choices that run i
                    paste0("#build-", goals))
   expect_identical(xml2::xml_attr(xml2::xml_find_all(doc, "//article[@class='build-panel']"), "id"),
                    paste0("build-", goals))
+  # pkgdown highlights a <pre> anew and drops the marks the menus write to, and
+  # leaves one of the class "downlit" as it is.
+  marked <- xml2::xml_find_all(doc, "//pre[.//mark[@data-build-slot]]")
+  expect_gt(length(marked), 0L)
+  expect_identical(unique(xml2::xml_attr(marked, "class")), "downlit")
   for (g in goals) {
     shown <- xml2::xml_text(xml2::xml_find_all(
       doc, sprintf("//article[@id='build-%s']//div[@class='build-code']/pre", g)))

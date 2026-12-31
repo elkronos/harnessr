@@ -82,7 +82,8 @@ said
 }
 \seealso{
 \code{\link[=hr_request_stop]{hr_request_stop()}}, \code{\link[=hr_progress]{hr_progress()}} to report from your own code,
-\code{\link[=hr_trace_events]{hr_trace_events()}} for the full record afterwards
+\code{\link[=hr_trace_events]{hr_trace_events()}} for the full record afterwards,
+\code{vignette("runs")}, section "Following and stopping a run"
 
 Other harness: 
 \code{\link{gr_arm}()},

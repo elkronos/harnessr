@@ -21,7 +21,8 @@ A two-field convenience wrapper over \code{\link[=hr_model_info]{hr_model_info()
 hr_model_limits("gpt-4o")
 }
 \seealso{
-\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_budget]{hr_budget()}}
+\code{\link[=hr_model_info]{hr_model_info()}}, \code{\link[=hr_budget]{hr_budget()}},
+\code{vignette("models")}, section "Two limits: \code{hr_model_limits()}"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

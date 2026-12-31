@@ -56,7 +56,8 @@ cat(hr_command_digest(res))
 cat(hr_command_digest(res, max_chars = 100))
 }
 \seealso{
-\code{\link[=hr_step_command]{hr_step_command()}}
+\code{\link[=hr_step_command]{hr_step_command()}},
+\code{vignette("core")}, section "A check that runs a program"
 
 Other harness: 
 \code{\link{gr_arm}()},

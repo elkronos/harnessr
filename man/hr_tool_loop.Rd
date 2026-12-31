@@ -136,7 +136,8 @@ out$text
 out$calls
 }
 \seealso{
-\code{\link[=hr_tool_fn]{hr_tool_fn()}}, \code{\link[=hr_tool]{hr_tool()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}}
+\code{\link[=hr_tool_fn]{hr_tool_fn()}}, \code{\link[=hr_tool]{hr_tool()}}, \code{\link[=hr_call]{hr_call()}}, \code{\link[=hr_governor]{hr_governor()}},
+\code{vignette("core")}, section "Tool calls"
 
 Other harness: 
 \code{\link{gr_arm}()},

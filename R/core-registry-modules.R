@@ -88,7 +88,8 @@ kind_access <- function(kind, need = c("get", "set", "check")) {
 #'   [hr_check_module()] holds the module to its rules. Registering a name
 #'   again without a card drops the old one.
 #' @return Invisibly, `name`.
-#' @seealso [hr_modules()], `vignette("compose")`, `vignette("extending")`
+#' @seealso [hr_modules()], `vignette("compose")`,
+#'   `vignette("extending")`, section "Registering any kind with hr_register()"
 #' @family harness
 #' @export
 #' @examples
@@ -174,7 +175,8 @@ module_code <- function(fns, contract) {
 #'   a sandbox and a loop also have `code`, a hash of the code registered with
 #'   [hr_register()] and of the values it reads, which differs when other code
 #'   is registered under the same name; it is `NA` for a built-in one.
-#' @seealso [hr_register()], `vignette("compose")`, `vignette("extending")`
+#' @seealso [hr_register()], `vignette("compose")`,
+#'   `vignette("extending")`, section "Registering any kind with hr_register()"
 #' @family harness
 #' @export
 #' @examples

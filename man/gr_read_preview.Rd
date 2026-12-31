@@ -81,5 +81,6 @@ unlink(f)
 \seealso{
 \code{\link[=gr_prepare_sources]{gr_prepare_sources()}} for the sources, \code{\link[=gr_read]{gr_read()}} with the chunks
 of \code{\link[=gr_source_chunks]{gr_source_chunks()}} to send the question, \code{\link[=gr_read_spec]{gr_read_spec()}},
-\code{\link[=hr_preview_call]{hr_preview_call()}}
+\code{\link[=hr_preview_call]{hr_preview_call()}},
+\code{vignette("readers")}, section "Check a question before sending any text"
 }

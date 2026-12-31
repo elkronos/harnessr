@@ -95,7 +95,8 @@ vapply(msgs, function(m) m$role, "")
 cat(msgs[[2]]$content)
 }
 \seealso{
-\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_ledger]{hr_ledger()}}
+\code{\link[=hr_conversation]{hr_conversation()}}, \code{\link[=hr_say]{hr_say()}}, \code{\link[=hr_turn]{hr_turn()}}, \code{\link[=hr_ledger]{hr_ledger()}},
+\code{vignette("context")}, section "Restarting from one message"
 
 Other conversation functions: 
 \code{\link{hr_add_turn}()},

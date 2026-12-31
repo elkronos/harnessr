@@ -1,5 +1,7 @@
 ---
 title: "Run configuration: profiles, caps and who sets what"
+description: >
+  Choose a profile for a coding run, change its settings and caps, and see who may change what.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Run configuration: profiles, caps and who sets what}
@@ -37,7 +39,7 @@ config <- hr_config("automated", repair.rounds = 2, caps = list(usd = 1, minutes
 config$values[c("repair.rounds", "budget.max_usd", "budget.max_wall_clock_s")]
 ```
 
-Pass it to `ag_run(task, client, config)`. `"automated"` is the profile for a run
+Pass it to `ag_run()`. `"automated"` is the profile for a run
 you do not watch. These are the settings to look at first:
 
 | Setting | Default | Change it when |
@@ -401,7 +403,7 @@ and suggest changes (`vignette("experiments")`):
   `hr_monitor(config = cfg)` when you give no `mode`. No value applies a
   change, and the monitor refuses `"apply"`.
 - `improve.propose_tools` (locked) sets `allow_tools` of
-  `hr_draft_patch(config = cfg)` when you give no `allow_tools`; it drafts
+  `hr_draft_patch()` when you give no `allow_tools`; it drafts
   a new tool only with it on. A model's overlay cannot turn it on.
 
 A run does not read them: they take effect when you hand the
@@ -465,9 +467,9 @@ and the basis of its default (`tested`, `practice`, `inferred` or
 marks a value the profile or you gave. Above them, the "Modules on:" line
 names every module with a card that these settings switch on: the tools
 the model is offered, the context strategy, the verifier and the loop.
-`hr_module_graph(config)` draws the same thing, with the modules that are
-off beside them. `hr_module_card(kind, name)` shows what one of them may
-do, and after a run `hr_module_indicators(trace)` says how often each
+`hr_module_graph()` draws the same thing, with the modules that are
+off beside them. `hr_module_card()` shows what one of them may
+do, and after a run `hr_module_indicators()` says how often each
 fired; see "What did each module change?" in `vignette("observe")`.
 
 ```{r}

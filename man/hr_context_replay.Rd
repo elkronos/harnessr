@@ -163,7 +163,8 @@ rp[, c("step", "tokens", "compacted", "plant_key", "plant_first")]
 attr(rp, "summary")$plants
 }
 \seealso{
-\code{\link[=hr_context_compare]{hr_context_compare()}}, \code{\link[=hr_context_apply]{hr_context_apply()}}, \code{\link[=hr_cache_sim]{hr_cache_sim()}}
+\code{\link[=hr_context_compare]{hr_context_compare()}}, \code{\link[=hr_context_apply]{hr_context_apply()}}, \code{\link[=hr_cache_sim]{hr_cache_sim()}},
+\code{vignette("observe")}, section "Another context strategy, offline"
 
 Other harness: 
 \code{\link{gr_arm}()},

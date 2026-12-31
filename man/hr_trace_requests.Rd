@@ -34,7 +34,8 @@ invisible(hr_call(cl, "Second question.", trace = tr, label = "q2"))
 hr_trace_requests(tr)[, c("step", "label", "tokens_in", "tokens_out")]
 }
 \seealso{
-\code{\link[=hr_cache_sim]{hr_cache_sim()}}, \code{\link[=hr_cache_sim_check]{hr_cache_sim_check()}}
+\code{\link[=hr_cache_sim]{hr_cache_sim()}}, \code{\link[=hr_cache_sim_check]{hr_cache_sim_check()}},
+\code{vignette("observe")}, section "What did it cost?"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -26,7 +26,8 @@
 #'   default) is an object with no properties.
 #' @return An object of class `hr_tool`: a list with `name`, `description`
 #'   and `parameters`.
-#' @seealso [hr_tool_fn()], [hr_tool_loop()], [hr_call()]
+#' @seealso [hr_tool_fn()], [hr_tool_loop()], [hr_call()],
+#'   `vignette("core")`, section "Tool calls"
 #' @family harness
 #' @export
 #' @examples

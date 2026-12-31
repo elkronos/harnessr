@@ -32,7 +32,8 @@ cfg$values$context.strategy
 hr_unregister_profile("cheap-summaries")
 }
 \seealso{
-\code{\link[=hr_profile_choose]{hr_profile_choose()}}, \code{\link[=hr_register_profile]{hr_register_profile()}}
+\code{\link[=hr_profile_choose]{hr_profile_choose()}}, \code{\link[=hr_register_profile]{hr_register_profile()}},
+\code{vignette("configuration")}, section "Objectives and measured profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

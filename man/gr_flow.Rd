@@ -49,5 +49,6 @@ s <- gr_screen(f, question = "What was revenue?",
 gr_flow(s)
 }
 \seealso{
-\code{\link[=gr_audit_report]{gr_audit_report()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_extract]{gr_extract()}}
+\code{\link[=gr_audit_report]{gr_audit_report()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_extract]{gr_extract()}},
+\code{vignette("review")}, section "Counting and reporting the run"
 }

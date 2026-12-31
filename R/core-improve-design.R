@@ -114,7 +114,8 @@
 #'   [hr_experiment()]) and `n_tasks`. Making it runs and spends nothing. Add
 #'   your tasks, runner and folder:
 #'   `do.call(hr_experiment, c(d$spec$experiment, list(tasks = , runner = , dir = )))`.
-#' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()]
+#' @seealso [hr_n_needed()], [hr_propose()], [hr_gate()], [hr_experiment()],
+#'   `vignette("experiments")`, section "Designing a study"
 #' @family harness
 #' @export
 #' @examples

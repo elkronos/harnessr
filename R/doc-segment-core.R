@@ -61,7 +61,8 @@
 #'   document's own.
 #' @return A [gr_chunks].
 #' @seealso [gr_register_segmenter()], [gr_chunks], [gr_segment()],
-#'   [gr_chunk_stats()], [new_answer()]
+#'   [gr_chunk_stats()], [new_answer()],
+#'   `vignette("extending")`, section "Cutting text up: segmenters"
 #' @family segmentation functions
 #' @export
 #' @examples
@@ -815,7 +816,8 @@ print.gr_chunks <- function(x, ...) {
 #'   `mean`, `max`, `over_cap`. `method` reports any fallback that occurred.
 #'   `total_tokens` exceeds the document's own token count when overlap is on;
 #'   the difference is the text overlap repeats.
-#' @seealso [gr_segment()], [gr_segmenters()]
+#' @seealso [gr_segment()], [gr_segmenters()],
+#'   `vignette("segment")`, section "Comparing segmentations"
 #' @family segmentation functions
 #' @export
 #' @examples

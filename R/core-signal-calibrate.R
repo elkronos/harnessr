@@ -205,7 +205,8 @@
 #' accurate multiclass probability estimates. *Proceedings of the Eighth ACM
 #' SIGKDD International Conference on Knowledge Discovery and Data Mining*,
 #' 694-699. \doi{10.1145/775047.775151}
-#' @seealso [hr_gate_threshold()], [hr_calibration_valid()], [hr_signals()]
+#' @seealso [hr_gate_threshold()], [hr_calibration_valid()], [hr_signals()],
+#'   `vignette("evaluate")`, section "Signals, calibration and gate thresholds"
 #' @family signals
 #' @export
 #' @examples
@@ -687,6 +688,7 @@ signal_boot <- function(cal, nb, B) {
 #'   [hr_calibrate_signal()], for the run the record would be used in.
 #' @return `TRUE` or `FALSE`, with attribute `differs` naming the fields that
 #'   did not match.
+#' @seealso `vignette("evaluate")`, section "Signals, calibration and gate thresholds"
 #' @family signals
 #' @export
 #' @examples

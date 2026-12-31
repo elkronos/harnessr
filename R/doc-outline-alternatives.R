@@ -371,7 +371,8 @@ outline_decided <- function(outline) {
 #' @return The outline chosen, shaped like any [gr_outline()] result, without
 #'   the alternatives and comparison attached. `attr(, "decided")` holds who
 #'   chose it.
-#' @seealso [gr_outline()], [gr_synthesise()]
+#' @seealso [gr_outline()], [gr_synthesise()],
+#'   `vignette("review")`, section "Writing from claims instead of from rows"
 #' @export
 #' @examples
 #' tab <- data.frame(document = c("a.pdf", "b.pdf"), status = "ok",

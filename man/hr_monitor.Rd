@@ -129,7 +129,8 @@ Medicine}, 17(8), 873-890.
 }
 \seealso{
 \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}, \code{\link[=hr_drift_check]{hr_drift_check()}} for drift of a
-frozen benchmark
+frozen benchmark,
+\code{vignette("experiments")}, section "Watching for drift"
 
 Other harness: 
 \code{\link{gr_arm}()},

@@ -48,7 +48,8 @@ ag_notes_review(notes)
 }
 }
 \seealso{
-\code{\link[=ag_notes]{ag_notes()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}}
+\code{\link[=ag_notes]{ag_notes()}}, \code{\link[=ag_notes_folder]{ag_notes_folder()}},
+\code{vignette("agent")}, section "Notes from earlier runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -90,7 +90,8 @@ ex[, c("arm", "task", "correct", "status")]
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_task_set]{ag_task_set()}}
+\code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_task_set]{ag_task_set()}},
+\code{vignette("experiments")}, section "Coding-agent runs as experiment runs"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

@@ -1,5 +1,7 @@
 ---
 title: "Errors and warnings by class"
+description: >
+  Look up common error and warning classes, and catch the one you expect.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Errors and warnings by class}
@@ -39,9 +41,13 @@ that fits, so put the narrow class first.
 A failed request raises no error. It comes back as a result with `ok = FALSE`
 (["Failed calls"](core.html#when-a-call-fails) in `vignette("core")`).
 
-## Errors {#errors}
+## Error classes {#errors}
+
+Each table holds the classes from one part of harnessr.
 
 ### Settings and arguments
+
+The usual one is `gr_bad_setting`: an argument has a value that is not allowed.
 
 | Class | Raised when |
 |---|---|
@@ -55,6 +61,8 @@ A failed request raises no error. It comes back as a result with `ok = FALSE`
 | `gr_missing_dep` | an optional package that a feature needs is not installed |
 
 ### Clients, keys and requests
+
+The usual one is `gr_auth_error`: harnessr found no API key.
 
 | Class | Raised when |
 |---|---|
@@ -71,6 +79,8 @@ A failed request raises no error. It comes back as a result with `ok = FALSE`
 
 ### Limits, prices and models
 
+A run too large for its limits stops with `gr_call_cap` or `gr_cost_cap`.
+
 | Class | Raised when |
 |---|---|
 | `gr_call_cap`, `gr_cost_cap` | a run could not finish under `max_calls` or `max_cost_usd`, found before its first request ([limits](runs.html#limits)) |
@@ -81,6 +91,9 @@ A failed request raises no error. It comes back as a result with `ok = FALSE`
 | `hr_bad_models_file` | `hr_load_models()` cannot use the file |
 
 ### Traces and replays
+
+The usual ones are `gr_file_not_found` for a wrong path and `gr_replay_miss` for a request
+that was never recorded.
 
 | Class | Raised when |
 |---|---|
@@ -93,20 +106,28 @@ A failed request raises no error. It comes back as a result with `ok = FALSE`
 
 ### Documents
 
+The usual ones are `gr_unsupported_format` and `gr_empty_document`: harnessr cannot read the
+file, or found almost no text in it.
+
 | Class | Raised when |
 |---|---|
 | `gr_unsupported_format` | no extractor claims the file's extension, or the file is too large for its extractor ([extractors](extending.html#getting-text-in-extractors-and-cleaners)) |
 | `gr_empty_document` | too little text was left after reading and cleaning |
+| `gr_url_error` | a web address could not be downloaded, is too large or may not be read ([what harnessr can read](ingest.html#what-harnessr-can-read)) |
 | `gr_overflow` | the `stuff` reader under `on_overflow = "error"` met a document that does not fit in one prompt. The `hierarchical` reader gives it as a warning |
 | `gr_no_recipes` | `gr_compare()` was given an empty list of recipes |
 | `gr_bad_ensemble` | an ensemble has fewer than two members, holds another ensemble, or has two members that read in the same way |
 
 ### Steps, workflows and the coding agent
 
+A coding run that is not safe to start stops with `ag_unsafe`, and a workflow that is put
+together wrongly with `hr_bad_flow`.
+
 | Class | Raised when |
 |---|---|
 | `hr_bad_step` | `hr_step()` or `hr_step_command()` got a bad argument, or a command step an input it cannot take |
 | `hr_bad_arm` | `hr_arm()` got a bad argument (`?hr_arm`) |
+| `hr_experiment_changed` | you resumed an experiment and an arm, a task or the way it runs is no longer the same ([resuming](experiments.html#resuming)) |
 | `hr_held_not_last` | a step that is not held follows one that is ([a draft, check and revise chain](compose.html#a-draft-check-and-revise-chain)) |
 | `hr_bad_skill` | a skill folder cannot be used ([skills](compose.html#skills)) |
 | `hr_bad_flow`, `hr_flow_limit`, `hr_flow_waits` and others | a workflow cannot be built or go on. ["What goes wrong"](workflows.html#problems) in `vignette("workflows")` lists them with what to do |
@@ -153,6 +174,7 @@ The run goes on after each of these.
 
 | Class | Given when |
 |---|---|
+| `gr_path_as_text` | a string that looks like a path to a file was read as the text of the document ([your first question](harnessr.html#your-first-question)), or some lines of a vector are files |
 | `gr_segment_fallback` | a segmenter could not work as asked, so some or all of its chunks were made in a simpler way: it needs a client and had none, the file has no pages, or replies of the model could not be used |
 | `gr_rerank_degraded` | no rerank score was usable, so the ranking before it was kept |
 | `gr_iterative_degraded` | the `iterative` reader's first step failed, so it answered from the first retrieval |

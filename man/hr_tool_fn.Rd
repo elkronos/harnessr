@@ -32,7 +32,8 @@ raises is handed back to the model as the call's result, not raised.
 hr_tool_fn(hr_tool("clock", "The current time."), function(args) format(Sys.time()))
 }
 \seealso{
-\code{\link[=hr_tool_loop]{hr_tool_loop()}}, \code{\link[=hr_tool]{hr_tool()}}
+\code{\link[=hr_tool_loop]{hr_tool_loop()}}, \code{\link[=hr_tool]{hr_tool()}},
+\code{vignette("core")}, section "Tool calls"
 
 Other harness: 
 \code{\link{gr_arm}()},

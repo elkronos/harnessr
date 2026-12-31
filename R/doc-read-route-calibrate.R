@@ -151,7 +151,8 @@
 #'     \item{`set`}{The set's name and version.}
 #'   }
 #' @seealso [gr_reading_set()], [hr_options()] (`auto_max_tokens`,
-#'   `auto_threshold`), [hr_probe_window()]
+#'   `auto_threshold`), [hr_probe_window()],
+#'   `vignette("readers")`, section "Calibrating the automatic choice"
 #' @family reading functions
 #' @export
 #' @examples

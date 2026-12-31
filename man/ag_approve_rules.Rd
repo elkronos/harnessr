@@ -59,7 +59,8 @@ rules
 try(ag_approve_rules("curl https://example.org"))
 }
 \seealso{
-\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_policy]{ag_policy()}}, \code{\link[=ag_command_allowlist]{ag_command_allowlist()}}
+\code{\link[=ag_run]{ag_run()}}, \code{\link[=ag_policy]{ag_policy()}}, \code{\link[=ag_command_allowlist]{ag_command_allowlist()}},
+\code{vignette("agent-safety")}, section "Commands approved before the run"
 
 Other agent: 
 \code{\link{ag_audit}()},

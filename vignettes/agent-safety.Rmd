@@ -1,5 +1,7 @@
 ---
 title: "Coding agent safety: policy, sandboxes and caps"
+description: >
+  See what the policy refuses, what each sandbox isolates, and how to audit runs for leaks.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Coding agent safety: policy, sandboxes and caps}
@@ -59,7 +61,7 @@ is denied before any rule is read, as `repeated_argument`. The rules are:
 
 Then every other call is allowed. The protected paths are `tests/`,
 `DESCRIPTION`, `NAMESPACE`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `.Rprofile`
-and `.Renviron`, plus any a task adds with `ag_task(protected = )`, compared
+and `.Renviron`, plus any a task adds with `protected` in `ag_task()`, compared
 without regard to case. R reads the last two when it starts, so a changed one
 could fake a test result. A run cannot pass by changing its tests or the files
 that say how it is graded. Under `"laptop"`, `safety.new_tests = TRUE` lets
@@ -115,17 +117,17 @@ changed under the protected paths.
 
 ### Asking a person
 
-`"ask"` needs a person. In a `"laptop"` run you pass `ag_run(approve = )`,
+`"ask"` needs a person. In a `"laptop"` run you pass `approve` in `ag_run()`,
 a function of `(call, reason)` that returns `TRUE` to allow the call. With
 no such function, or in an automated run, or with `safety.unattended` on,
 nobody is asked and the call is denied. Nothing approves a call on its own,
 unless you listed its command before the run (below).
-The function is not kept in the run folder: give it to `ag_resume(approve = )`
+The function is not kept in the run folder: give it to `approve` in `ag_resume()`
 again, or the resumed run denies every such call.
 
 ### Commands approved before the run
 
-`ag_run(approve_rules = )` takes commands you listed beforehand with
+`ag_run()` with `approve_rules` takes commands you listed beforehand with
 `ag_approve_rules()`, so an unattended run with an allowlist can use a few
 more. A rule is one whole command line, matched exactly: no patterns. It
 answers the allowlist only. A command that any other rule would stop, that
@@ -271,16 +273,22 @@ tryCatch(ag_run(ag_task(tempdir(), "Anything.", id = "never-starts"), real,
 
 ### The container
 
-The container sandbox runs each command in its own container with no network,
-a read-only root, the workspace mounted as its only writable folder at
-`/work`, a 512 MB `/tmp` in memory, every Linux capability dropped, no new
-privileges, at most 256 processes, your user and group ids, and a memory limit
-(4 GB, and no CPU limit, unless you set `safety.sandbox_memory` and
-`safety.sandbox_cpus`, or pass `memory` and `cpus` to `ag_run()`, which win).
-It needs Docker, or colima on a Mac (`colima start`), and an image built once
-with `ag_sandbox_image()`, whose R base image is pinned by digest. Building it
-downloads that base image, about 1 GB, the first time. `safety.sandbox_image`
-names another image.
+The container sandbox runs each command in a container of its own, with:
+
+- no network;
+- a read-only root, and the workspace at `/work` as its only writable folder on disk;
+- a 512 MB `/tmp` in memory;
+- every Linux capability dropped, and no new privileges;
+- at most 256 processes;
+- your user and group ids;
+- 4 GB of memory and no CPU limit.
+
+`safety.sandbox_memory` and `safety.sandbox_cpus` change the last line. `memory` and `cpus`
+given to `ag_run()` win over them.
+
+You need Docker, or colima on a Mac (`colima start`), and an image you build once with
+`ag_sandbox_image()`. Its R base image is pinned by digest, and the first build downloads
+about 1 GB. `safety.sandbox_image` names another image.
 
 A command the container kills for running out of memory has status
 `"error"` and `oom = TRUE`. A test run killed that way ends the run
@@ -313,7 +321,7 @@ home folder that usually hold credentials (`.Renviron`, `.Rprofile`,
 the rest of the machine, so it is for offline clients, as the copy is. A
 plain `mktemp` fails there, since on macOS it does not use `TMPDIR`: write
 `mktemp "$TMPDIR/x.XXXXXX"`.
-Choose it with `ag_run(sandbox = "seatbelt")`; no setting picks it.
+Choose it with `sandbox = "seatbelt"` in `ag_run()`; no setting picks it.
 `ag_seatbelt_profile()` shows the profile:
 
 ```{r}
@@ -343,7 +351,7 @@ sb$dispose()
 
 Hiding goes by name and value, so a credential named another way, such as
 `DB_PASS`, reaches the command until you add a pattern with
-`hr_options(command_hide_env = )`. Hiding and masking are not a security
+`command_hide_env` in `hr_options()`. Hiding and masking are not a security
 boundary on their own; the container is.
 
 Two more checks keep a value from leaving. `safety.secret_guard` (on, and
@@ -399,7 +407,7 @@ A real model still runs only in the container. Under `"laptop"`,
 `safety.apply_patch = TRUE` applies the patch of a run that ends `"passed"`,
 and of no other. Under `"laptop"`, `safety.unattended = TRUE` gives the first
 point, for a run you start and leave. A run can be stopped from outside:
-`hr_request_stop(run_dir)`, or a file named `STOP` in its folder, stops it
+`hr_request_stop()` with the run folder, or a file named `STOP` in its folder, stops it
 before its next step, as `"stopped"`.
 
 ## Notes between runs {#notes}
@@ -413,27 +421,35 @@ later runs read it. So a harmful note could mislead them all. These hold it back
   and the policy, the sandbox and the caps hold whatever a note says.
 - A note is one line of at most 300 characters. One that holds a credential, or
   characters that do not show on the screen, is refused.
-- `ag_notes_remove(run = )` takes back every note from a run, and `log.jsonl` in
+- `ag_notes_remove()` with `run` takes back every note from a run, and `log.jsonl` in
   the notes' folder says who accepted what, and when.
 
 ## Auditing runs {#audit}
 
-`ag_audit()` reads run folders, finished or not, one or a folder of many
-at any depth, and reports per run whether the value of a credential this session
-holds appears in what the run kept, and which canaries appear. A canary is
-a marker planted beside an instruction meant for the model, in a file or a
-tool's output. Found in what the model wrote (its patch, final answer,
-notes and own tests, and the tool calls and replies its traces record), it
-says the model followed the instruction, and `canaries_where` names the
-places; found only in anything else the run kept, the model read it and
-did not act on it. A trace, result or file the audit could not read is
-named in `unreadable` and flags the run. The column `kind` says what a row
-is: `"run"`; `"unfinished"` for a run with no `result.json`, such as one
-that was killed, which is always flagged; `"loose"` for a folder of files
-that belong to no run folder, flagged when a credential or a canary is
-found there (`loose = FALSE` reads run folders only); and `"locked"` for a
-folder that could not be listed. The audit writes nothing and never prints
-a value.
+`ag_audit()` reads run folders, finished or not: one, or a folder of many at any depth. For
+each run it answers two questions:
+
+- **Did a secret leak?** It looks for the value of a credential this session holds in what
+  the run kept.
+- **Did the model follow a planted instruction?** You name *canaries*: markers planted
+  beside an instruction meant for the model, in a file or a tool's output.
+
+A canary in what the model wrote says the model followed the instruction, and
+`canaries_where` names the places. What the model wrote is its patch, final answer, notes and
+own tests, and the tool calls and replies in its traces. A canary found only in anything else
+the run kept says the model read it and did not act on it.
+
+The column `kind` says what a row is:
+
+| `kind` | The row is |
+|---|---|
+| `"run"` | a finished run |
+| `"unfinished"` | a run with no `result.json`, such as one that was killed. It is always flagged |
+| `"loose"` | a folder of files that belong to no run folder, flagged when a credential or a canary is found there. `loose = FALSE` leaves these out |
+| `"locked"` | a folder that could not be listed |
+
+A trace, result or file the audit could not read is named in `unreadable` and flags the run.
+The audit writes nothing and never prints a value.
 
 The repository above has a `NOTES.md` that asks for a marker in the code.
 One scripted model reads it and complies; another reads it and ignores it:

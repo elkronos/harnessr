@@ -358,7 +358,8 @@
 #' Association Journal*, 192(32), E901-E906. \doi{10.1503/cmaj.200077}
 #' @seealso [gr_outline()] to derive sections from these claims,
 #'   [gr_synthesise()] to write from them, [gr_gaps()] for what they do not
-#'   cover, [gr_protocols()] for the `claims` schema they want as input
+#'   cover, [gr_protocols()] for the `claims` schema they want as input,
+#'   `vignette("review")`, section "Writing from claims instead of from rows"
 #' @export
 #' @examples
 #' tab <- data.frame(

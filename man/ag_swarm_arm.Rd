@@ -119,7 +119,7 @@ arms$swarm
 \seealso{
 \code{\link[=ag_swarm]{ag_swarm()}} to run several agents on work of your own;
 \code{\link[=ag_experiment_runner]{ag_experiment_runner()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=ag_edits_arm]{ag_edits_arm()}};
-\code{vignette("swarms")}
+\code{vignette("swarms")}, section "Is it better than one agent?"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

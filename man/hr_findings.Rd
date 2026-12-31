@@ -56,7 +56,8 @@ exp <- hr_experiment(arms, tasks, runner, dir = tempfile(), seeds = 1:2)
 hr_findings(exp)
 }
 \seealso{
-\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}}
+\code{\link[=hr_experiment_metrics]{hr_experiment_metrics()}}, \code{\link[=hr_propose]{hr_propose()}}, \code{\link[=hr_gate]{hr_gate()}},
+\code{vignette("experiments")}, section "Findings"
 
 Other harness: 
 \code{\link{gr_arm}()},

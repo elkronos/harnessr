@@ -24,5 +24,6 @@ gr_register_protocol("mine", p)
 gr_protocols("mine")$question
 }
 \seealso{
-\code{\link[=gr_protocols]{gr_protocols()}}, \code{\link[=gr_protocol]{gr_protocol()}}
+\code{\link[=gr_protocols]{gr_protocols()}}, \code{\link[=gr_protocol]{gr_protocol()}},
+\code{vignette("review")}, section "The protocol"
 }

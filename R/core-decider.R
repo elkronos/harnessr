@@ -24,7 +24,8 @@
 #' @param reason Why, in a sentence, or `NA`.
 #' @return An object of class `hr_decider`: a list with `decided_by` (the
 #'   kind), `id` and `reason`.
-#' @seealso [hr_signoff()], [gr_resolve()]
+#' @seealso [hr_signoff()], [gr_resolve()],
+#'   `vignette("automate")`, section "Who can decide"
 #' @family harness
 #' @export
 #' @examples

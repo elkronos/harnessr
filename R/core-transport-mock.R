@@ -60,7 +60,8 @@
 #'   and `model`. `$reset()` clears both, and starts a `mode` sequence again.
 #' @seealso [hr_client()], [hr_call()], [gr_result], [gr_example()] for a
 #'   document to run against, [hr_script_client()] for a script of replies
-#'   checked request by request
+#'   checked request by request,
+#'   `vignette("core")`, section "A stand-in: `hr_mock_client()`"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) "mock answer")

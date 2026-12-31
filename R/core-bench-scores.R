@@ -123,7 +123,8 @@
 #' `gr_bad_setting`.
 #' @seealso [hr_scores_read()], [hr_rubric()], and the views built from the
 #'   table: [hr_scores_coders()], [hr_scores_consensus()],
-#'   [hr_scores_agreement()], [hr_scores_judge_labels()]
+#'   [hr_scores_agreement()], [hr_scores_judge_labels()],
+#'   `vignette("judges")`, section "Human scores"
 #' @family judges
 #' @export
 #' @examples
@@ -191,7 +192,8 @@ hr_scores <- function(data, item = "item_id", rater = "rater_id", value = "value
 #' listed), a quote left open, a quote mark that neither opens nor closes a
 #' cell (each such row is listed), and scores that break a rule of
 #' [hr_scores()].
-#' @seealso [hr_scores()]
+#' @seealso [hr_scores()],
+#'   `vignette("judges")`, section "Human scores"
 #' @family judges
 #' @export
 #' @examples
@@ -908,7 +910,8 @@ scores_list <- function(v) {
 #' @return A matrix with item ids as row names and rater ids as column
 #'   names: numbers for scores on the `"numeric"` scale, text otherwise.
 #' @seealso [hr_scores_consensus()], [hr_scores_agreement()],
-#'   [hr_alt_test()]
+#'   [hr_alt_test()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -988,7 +991,8 @@ hr_scores_coders <- function(scores) {
 #' naming an item twice or an item `scores` does not hold, or holding a value
 #' off the scale is refused with class `gr_bad_setting`.
 #' @seealso [hr_scores_coders()], [hr_scores_judge_labels()],
-#'   [hr_reference()]
+#'   [hr_reference()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -1111,7 +1115,8 @@ print.hr_scores_consensus <- function(x, n = 6L, ...) {
 #'   `seed`.
 #' @return An `hr_agreement` object of type `"coders"`, as [hr_agreement()]
 #'   returns.
-#' @seealso [hr_agreement()], [hr_scores_coders()]
+#' @seealso [hr_agreement()], [hr_scores_coders()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples
@@ -1200,7 +1205,8 @@ hr_scores_agreement <- function(scores, level = NULL, ...) {
 #' configuration's are refused with class `hr_scores_rubric_mismatch`.
 #' `judged` of the wrong form, or naming an item twice, and a consensus table
 #' built from other scores are refused with class `gr_bad_setting`.
-#' @seealso [hr_judge_validate()], [hr_scores_consensus()]
+#' @seealso [hr_judge_validate()], [hr_scores_consensus()],
+#'   `vignette("judges")`, section "Views of the scores"
 #' @family judges
 #' @export
 #' @examples

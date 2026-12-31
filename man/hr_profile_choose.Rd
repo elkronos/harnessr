@@ -41,7 +41,8 @@ hr_profile_choose("any-model", "bugfix", "cost", 0.005)
 hr_unregister_profile("cheap")
 }
 \seealso{
-\code{\link[=hr_register_profile]{hr_register_profile()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}}
+\code{\link[=hr_register_profile]{hr_register_profile()}}, \code{\link[=hr_config_profile_apply]{hr_config_profile_apply()}},
+\code{vignette("configuration")}, section "Objectives and measured profiles"
 
 Other harness: 
 \code{\link{gr_arm}()},

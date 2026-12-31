@@ -71,7 +71,8 @@
 #'   `mode` identifies the revision check used. A stale reference raises
 #'   `gr_stale_source`.
 #' @seealso [gr_read()] to read the chunks, [gr_read_preview()] to check a
-#'   question before you send it, [gr_verify_evidence()]
+#'   question before you send it, [gr_verify_evidence()],
+#'   `vignette("readers")`, section "Find the passage behind an answer"
 #' @examples
 #' f <- tempfile(fileext = ".txt")
 #' writeLines("Keep invoice numbers like 0017 unchanged.", f)

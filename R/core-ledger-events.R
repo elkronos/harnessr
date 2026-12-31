@@ -86,8 +86,8 @@
 #' @param ... The event's fields, by name, each given once.
 #' @return The trace, invisibly.
 #' @seealso [hr_trace_events()], [hr_trace_html()], [hr_decisions()],
-#'   [hr_module_indicators()] to count the events by module, and
-#'   `vignette("observe")`
+#'   [hr_module_indicators()] to count the events by module,
+#'   `vignette("core")`, section "Events of a run", and `vignette("observe")`
 #' @family harness
 #' @export
 #' @examples

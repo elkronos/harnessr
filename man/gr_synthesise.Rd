@@ -562,5 +562,6 @@ s$figures[, c("number", "studies", "backed", "basis")]
 }
 \seealso{
 \code{\link[=gr_extract]{gr_extract()}}, \code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_screen]{gr_screen()}}, \code{\link[=gr_recheck]{gr_recheck()}} to
-check and render an edited \code{text_marked} again
+check and render an edited \code{text_marked} again,
+\code{vignette("review")}, section "The write-up"
 }

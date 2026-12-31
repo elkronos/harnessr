@@ -32,7 +32,8 @@
 #'   each model with no price; a total over models of which some have no
 #'   price says it covers only the priced ones.
 #' @seealso [hr_trace_summary()], [hr_estimate_cost()], [hr_cache()],
-#'   [gr_read_many()]
+#'   [gr_read_many()],
+#'   `vignette("observe")`, section "What did it cost?"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(m, p) "Revenue was 45.2 million dollars.")

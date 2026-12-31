@@ -26,7 +26,8 @@ you when it is not automated and has an \code{approve} function.
 head(ag_command_allowlist())
 }
 \seealso{
-\code{\link[=ag_policy]{ag_policy()}}, \code{\link[=ag_approve_rules]{ag_approve_rules()}}, \code{\link[=hr_config]{hr_config()}}
+\code{\link[=ag_policy]{ag_policy()}}, \code{\link[=ag_approve_rules]{ag_approve_rules()}}, \code{\link[=hr_config]{hr_config()}},
+\code{vignette("agent-safety")}, section "An allowlist"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

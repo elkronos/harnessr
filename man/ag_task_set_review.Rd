@@ -112,7 +112,8 @@ fixed <- ag_task_set_review(set, repo, apply = "state")$set
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_mine_tasks]{ag_mine_tasks()}}, \code{\link[=hr_findings]{hr_findings()}}
+\code{\link[=ag_mine_tasks]{ag_mine_tasks()}}, \code{\link[=hr_findings]{hr_findings()}},
+\code{vignette("experiments")}, section "Task sets"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},

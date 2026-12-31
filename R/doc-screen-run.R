@@ -503,7 +503,8 @@ combine_draws <- function(js, rule = "include_if_any", k = 1L) {
 #' @seealso [gr_resolve()] to decide the unclear records, [gr_reference()] and
 #'   [gr_calibrate()] to check the screener against a person, [gr_flow()] for
 #'   the counts, [gr_stop_test()] for the stopping rule, [gr_extract()] for the
-#'   next stage, [gr_records()], [gr_protocol()], [gr_read_many()]
+#'   next stage, [gr_records()], [gr_protocol()], [gr_read_many()],
+#'   `vignette("review")`, section "Screening"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) {

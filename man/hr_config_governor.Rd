@@ -26,7 +26,8 @@ than that part can cover.
 hr_config_governor(hr_config(budget.max_usd = 1))
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}, \code{\link[=hr_governor_tick]{hr_governor_tick()}}
+\code{\link[=hr_config]{hr_config()}}, \code{\link[=hr_governor_tick]{hr_governor_tick()}},
+\code{vignette("configuration")}, section "Caps"
 
 Other harness: 
 \code{\link{gr_arm}()},

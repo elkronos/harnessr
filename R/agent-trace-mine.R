@@ -192,7 +192,8 @@ ag_mine_streaks <- function(x) {
 #' }
 #' @seealso [ag_diagnose()] for a folder of runs, [ag_report()] and
 #'   [hr_trace_html()] for the page of one run, [hr_context_removed()],
-#'   [hr_context_replay()]
+#'   [hr_context_replay()],
+#'   `vignette("agent")`, section "One run in detail"
 #' @family agent
 #' @export
 #' @examples

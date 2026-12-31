@@ -692,7 +692,8 @@ Retrieval}, 4(1-2), 1-174. \doi{10.1561/1500000019}
 }
 \seealso{
 \code{\link[=gr_readers]{gr_readers()}} for the available readers and their call costs,
-\code{\link[=gr_read]{gr_read()}}, \code{\link[=gr_recipe]{gr_recipe()}}
+\code{\link[=gr_read]{gr_read()}}, \code{\link[=gr_recipe]{gr_recipe()}},
+\code{vignette("readers")}, section "Appendix: choosing the settings"
 
 Other reading functions: 
 \code{\link{gr_answer}},

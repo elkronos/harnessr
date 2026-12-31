@@ -1,5 +1,7 @@
 ---
 title: "Building workflows"
+description: >
+  Join steps with checks, loops, limits, agents and a person's approval, and go on after a stop.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Building workflows}
@@ -32,7 +34,7 @@ more to check.
 | one question, one reply | `hr_call()` | `vignette("core")` |
 | the same steps in the same order each time | `hr_chain()` | `vignette("compose")` |
 | steps that depend on a result, repeat, wait for a person or must go on after a stop | `hr_flow()` | this guide |
-| agents that need each other's answers | `ag_team()` | "Agents that work together" below |
+| agents that need each other's answers | `ag_team()` | "Ways to arrange agents" below |
 | several separate changes to one repository | `ag_swarm()` | `vignette("swarms")` |
 | steps you cannot name before you see the task | `ag_flow_design()` | "Let a model design it" below |
 
@@ -357,37 +359,240 @@ Your repository has not changed. Give the path of `accepted.diff` to `git apply`
 to make the change. A real model also needs a price and the container sandbox ("Running with a
 real model" in `vignette("agent")`).
 
+## Ways to arrange agents {#arrange}
+
+Take the plainest arrangement that does your work. "Does it pay?" below shows how to
+compare it with one agent.
+
+| You want | Arrangement | Example |
+|---|---|---|
+| a fixed order, with checks and loops | agents as steps | "Use agents as steps" above |
+| one agent to give out jobs and use the answers | [a lead with subagents](#teams) | below |
+| agents that weigh each other's points | [peers](#peers) | below |
+| messages only between those you link | [a network](#network) | below |
+| a manager between the lead and the workers | [layers](#layers) | below |
+| one team to go on from what another found | [several teams](#several-teams) | below |
+| a workflow you have, as a part of a larger one | [a workflow in a step](#nested) | below |
+| a cheaper model for some of the agents | [a model for each agent](#model-each) | below |
+| several separate changes to one repository | a swarm, divided by you or by a model | "Dividing the work" in `vignette("swarms")` |
+| other settings for some of those changes | a configuration for each task | "Settings for each task" in `vignette("swarms")` |
+| a swarm, and then a review of its work | a swarm in a step | "A swarm in a step" in `vignette("swarms")` |
+
 ### Agents that work together {#teams}
 
 In a workflow you decide what each agent is given. In a team, from `ag_team()`,
-agents send each other messages, in rounds. `shape` says who may write to whom:
+agents send each other messages, in rounds. In a round, each agent with something new
+to read works once. `shape` says who may write to whom. With `"subagents"`, a lead
+gives jobs and the others answer it:
 
-| Shape | Who sends to whom | Try it for |
-|---|---|---|
-| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
-| `"peers"` | everyone to everyone | reviewing, weighing options |
-| `"network"` | only along the `links` you give | a known order, such as design, build, test |
+::: {role="img" aria-label="A lead sends jobs to two agents, revenue and costs. Both answer the lead."}
+```text
+           lead
+          ^    ^
+    jobs  |    |  answers
+          v    v
+    revenue    costs
+```
+:::
+
+In the examples each agent has a stand-in of its own as `client`. `reply()` makes one
+that changes its answer once it has read a certain text. For real work leave `client`
+out, and each agent uses the one you give `run()`.
 
 ```{r}
-lead_cl <- hr_mock_client(function(messages, params) {
-  if (grepl("Plan", messages[[1]]$content)) {
-    if (grepl("45.2", messages[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
-    return("TO: reader\nFind the revenue for 2024.")
-  }
-  "It was 45.2 million."
-})
-team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
-                reader = ag_step("reader", "Look things up."),
-                shape = "subagents", rounds = 3, max_usd = 1)
-got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
-  "What was the revenue in 2024?", list(client = lead_cl, trace = hr_trace()))
+reply <- function(first, then, after = "<message") {
+  hr_mock_client(function(messages, params) {
+    if (grepl(after, messages[[2]]$content, fixed = TRUE)) then else first
+  })
+}
+research <- ag_team(
+  lead = ag_step("lead", "Plan the work and answer.", client = reply(
+    first = "TO: revenue\nFind the revenue for 2024.\nTO: costs\nFind the costs for 2024.",
+    then = "The profit was 5 million.\nDONE")),
+  revenue = ag_step("revenue", "Look up revenue.", client = hr_mock_client("It was 45 million.")),
+  costs = ag_step("costs", "Look up costs.", client = hr_mock_client("They were 40 million.")),
+  shape = "subagents", rounds = 3, max_usd = 1)
+got <- hr_flow(team = research, name = "ask-a-team", max_usd = 1)$run(
+  "What was the profit in 2024?", list(trace = hr_trace()))
 got
 got$messages
 ```
 
-A team is a step, so a workflow can hold one or several. `got$status` says why the
-team stopped, and `got$log` who worked when and what it cost. For coding agents in a
-team, see "How a team differs" in `vignette("swarms")`.
+A team is a step, so it needs a workflow around it. `got$status` says why the team
+stopped, and `got$log` who worked when and what it cost. For coding agents in a team,
+see "How a team differs" in `vignette("swarms")`.
+
+### Peers {#peers}
+
+Everyone works in the first round, and everyone writes to everyone:
+
+::: {role="img" aria-label="Two agents, tester and user, send messages to each other."}
+```text
+    tester <---> user
+```
+:::
+
+```{r}
+review <- ag_team(
+  tester = ag_step("tester", "Say what could fail.",
+                   client = reply("The year is missing.", "Name the year first.\nDONE")),
+  user = ag_step("user", "Say what is hard to read.",
+                 client = reply("Whose profit?", "Name the company, then the year.\nDONE")),
+  shape = "peers", rounds = 2, max_usd = 1)
+hr_flow(review = review, name = "peers", max_usd = 1)$run(
+  "The profit was 5 million.", list(trace = hr_trace()))
+```
+
+A team without a lead returns the last reply of each agent. To get one answer, add a
+step after the team that joins them.
+
+### A network {#network}
+
+`links` says who writes to whom. Here the tester can send work back to the builder:
+
+::: {role="img" aria-label="The designer writes to the builder. Builder and tester write to each other."}
+```text
+    designer ---> builder <---> tester
+```
+:::
+
+```{r}
+links <- data.frame(from = c("designer", "builder", "tester"),
+                    to = c("builder", "tester", "builder"))
+network <- ag_team(
+  designer = ag_step("designer", "Design it.", client = hr_mock_client("One total a month.")),
+  builder = ag_step("builder", "Write the formula.",
+                    client = reply("sum(x)", "sum(x, na.rm = TRUE)", after = "from=\"tester\"")),
+  tester = ag_step("tester", "Look for faults.",
+                   client = reply("It fails on a missing value.", "DONE", after = "na.rm")),
+  shape = "network", links = links, rounds = 5, max_usd = 1)
+got <- hr_flow(team = network, name = "network", max_usd = 1)$run(
+  "Add up the sales.", list(trace = hr_trace()))
+got$messages
+got$replies$builder$text
+```
+
+The designer starts, since no link leads to it. An agent cannot choose among its
+links: what it writes goes to all of them.
+
+### Layers {#layers}
+
+A manager between a lead and the workers is a network too, with links both ways:
+
+::: {role="img" aria-label="Lead and manager write to each other, as do the manager and two workers."}
+```text
+          lead
+            ^
+            v
+         manager
+         ^     ^
+         v     v
+      text     table
+```
+:::
+
+```{r}
+links <- data.frame(from = c("lead", "manager", "manager", "manager", "text", "table"),
+                    to = c("manager", "text", "table", "lead", "manager", "manager"))
+layers <- ag_team(
+  lead = ag_step("lead", "Say what the report needs.",
+                 client = reply("A summary and a table.", "The report is ready.",
+                                after = "both parts are ready")),
+  manager = ag_step("manager", "Divide the work, then say when it is ready.",
+                    client = reply("Text: write the summary. Table: list the figures.",
+                                   "Lead: both parts are ready.", after = "from=\"table\"")),
+  text = ag_step("text", "Write.", client = hr_mock_client("Profit rose in 2024.")),
+  table = ag_step("table", "Make tables.", client = hr_mock_client("2023: 4. 2024: 5.")),
+  shape = "network", links = links, rounds = 5, max_usd = 1)
+got <- hr_flow(team = layers, name = "layers", max_usd = 1)$run(
+  "Write the report on profit.", list(trace = hr_trace()))
+got$messages
+```
+
+Name first the agent that is to start: in a circle of links such as this one, the first
+in the call does. The manager's words reach the lead and both workers, so have it say
+whom each part is for.
+
+### Several teams in one workflow {#several-teams}
+
+A team can follow another. It is given what the first one answered:
+
+::: {role="img" aria-label="The research team answers a question, and the review team reviews the answer."}
+```text
+    question ---> [ research ] ---> [ review ] ---> result
+```
+:::
+
+```{r}
+hr_flow(research = research, review = review, name = "two-teams", max_usd = 2)$run(
+  "What was the profit in 2024?", list(trace = hr_trace()))
+```
+
+Each team keeps its own `max_usd`, and that of the workflow covers both.
+
+### A workflow in a step {#nested}
+
+A step can run a workflow you have already. This one runs `checked`, from "Add a check
+and a loop", once for each question in a list:
+
+::: {role="img" aria-label="Steps split and answer. For each question, answer runs draft, check and send."}
+```text
+    split ---> answer
+                 |
+                 +---> draft ---> check ---> send     (for each question)
+```
+:::
+
+```{r}
+split <- hr_step("split", function(input, ctx) strsplit(input, "\n")[[1]])
+answer <- hr_step("answer", function(input, ctx) {
+  vapply(input, function(question) checked$run(question, ctx), "", USE.NAMES = FALSE)
+})
+hr_flow(split, answer, name = "each-question", max_usd = 0.50)$run(
+  "Where is order 118?\nWhen does order 118 ship?", list(client = cl, trace = hr_trace()))
+```
+
+Give the inner workflow `ctx`, as here. Its requests then count toward the `max_usd` of
+the outer one as well as its own.
+
+### A model for each agent {#model-each}
+
+`model` in `ag_step()` sets the model of one agent, in a workflow or in a team:
+
+::: {role="img" aria-label="A writer with a small model hands its text to an editor with a large model."}
+```text
+    writer (small-model) ---> editor (large-model)
+```
+:::
+
+```{r}
+# Made-up names and prices, in US dollars per million tokens.
+hr_register_model("small-model", context_window = 1e5, max_output = 4000,
+                  input_usd = 1, output_usd = 2)
+hr_register_model("large-model", context_window = 1e5, max_output = 4000,
+                  input_usd = 5, output_usd = 20)
+names_model <- hr_mock_client(function(messages, params) paste("Written by", params$model))
+hr_flow(
+  writer = ag_step("writer", "Write a draft.", model = "small-model"),
+  editor = ag_step("editor", "Improve the draft.", model = "large-model"),
+  both = hr_step("both", function(input, ctx) c(ctx$results$writer$text, input$text)),
+  name = "two-models", max_usd = 1)$run(
+  "Profit in 2024", list(client = names_model, trace = hr_trace()))
+```
+
+When the models are at different providers, give each agent its own `client` too.
+
+### What is not possible {#not-possible}
+
+- **A team cannot be a member of a team.** Each member must come from `ag_step()`, and
+  `ag_team()` refuses anything else. Use layers, or let one team follow another.
+- **An agent cannot start new agents while it works.** harnessr has no tool for it. A
+  lead gives jobs only to the agents you named. A model can choose the agents before the
+  work begins, from parts and limits you give: see the next section.
+
+```{r}
+try(ag_team(inner = review, extra = ag_step("extra", "Look."), shape = "peers", max_usd = 2))
+```
 
 ## Let a model design it {#design}
 

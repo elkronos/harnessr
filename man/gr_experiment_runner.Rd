@@ -112,7 +112,8 @@ ex[, c("arm", "task", "correct", "status")]
 unlink(root, recursive = TRUE)
 }
 \seealso{
-\code{\link[=gr_reading_set]{gr_reading_set()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=gr_arm]{gr_arm()}}
+\code{\link[=gr_reading_set]{gr_reading_set()}}, \code{\link[=hr_experiment]{hr_experiment()}}, \code{\link[=gr_arm]{gr_arm()}},
+\code{vignette("compare")}, section "The same comparison as an experiment"
 
 Other harness: 
 \code{\link{gr_arm}()},

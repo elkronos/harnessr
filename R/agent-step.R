@@ -83,7 +83,7 @@
 #'   stop. Ctrl+C in a coding agent's run stays an interrupt: it ends the flow,
 #'   and a benchmark or an experiment that runs it.
 #' @seealso [hr_flow()], [hr_node()], [ag_run()], [hr_tool_loop()],
-#'   `vignette("workflows")`
+#'   `vignette("workflows")`, section "Use agents as steps"
 #' @family agent
 #' @export
 #' @examples

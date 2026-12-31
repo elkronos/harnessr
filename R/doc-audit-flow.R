@@ -25,7 +25,8 @@
 #'   screening of abstracts, give the set the full texts were matched to
 #'   (`gr_records(screened$forward, files = )`): the reports sought and
 #'   retrieved then follow the screening.
-#' @seealso [gr_audit_report()], [gr_screen()], [gr_extract()]
+#' @seealso [gr_audit_report()], [gr_screen()], [gr_extract()],
+#'   `vignette("review")`, section "Counting and reporting the run"
 #' @export
 #' @examples
 #' cl <- hr_mock_client(function(messages, params) {

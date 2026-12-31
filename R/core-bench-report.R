@@ -456,7 +456,8 @@
 #' Standards for Proportions. *The Stata Journal*, 19(3), 510-522.
 #' \doi{10.1177/1536867X19874221}
 #' @seealso [hr_benchmark()], [hr_prop_ci()], [hr_register_contrasts()],
-#'   [hr_mdd()]
+#'   [hr_mdd()],
+#'   `vignette("evaluate")`, section "Reading the report"
 #' @family harness
 #' @export
 #' @examples

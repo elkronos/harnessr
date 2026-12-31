@@ -27,7 +27,8 @@
 #'   `"embeddings"`.
 #' @return Invisibly, the caches cleared: `"documents"`, `"embeddings"` or both.
 #' @seealso [hr_cache_clear()] for the on-disk response cache, [hr_options()]
-#'   for `cache_documents` and `cache_embeddings`, [gr_ingest()], [hr_embed()]
+#'   for `cache_documents` and `cache_embeddings`, [gr_ingest()], [hr_embed()],
+#'   `vignette("ingest")`, section "Reading the same file twice"
 #' @export
 #' @examples
 #' doc <- gr_ingest(gr_example())

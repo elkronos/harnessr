@@ -33,7 +33,8 @@ hr_data_framing("You fix bugs in R packages.")
 hr_data_framing("You fix bugs in R packages.", on = FALSE)
 }
 \seealso{
-\code{\link[=hr_config]{hr_config()}}
+\code{\link[=hr_config]{hr_config()}},
+\code{vignette("configuration")}, section "Settings for requests, search and instructions"
 
 Other harness: 
 \code{\link{gr_arm}()},

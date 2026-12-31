@@ -933,7 +933,8 @@ outbound_secret_values <- function() {
 #'
 #' @param text A character vector.
 #' @return The names of the variables found, sorted; `character(0)` when none.
-#' @seealso [hr_options()] (`secret_guard`, `mask_secrets`)
+#' @seealso [hr_options()] (`secret_guard`, `mask_secrets`),
+#'   `vignette("agent-safety")`, section "Secrets"
 #' @family harness
 #' @export
 #' @examples

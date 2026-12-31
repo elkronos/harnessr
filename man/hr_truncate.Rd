@@ -82,7 +82,8 @@ invisible(hr_truncate(txt, 20, keep = "tail", trace = tr, where = "demo", piece 
 tr$steps[[1]]$detail[c("where", "piece", "dropped_part", "tokens_dropped")]
 }
 \seealso{
-\code{\link[=hr_context_policy]{hr_context_policy()}}, \code{\link[=hr_context_fit]{hr_context_fit()}}, \code{\link[=hr_truncate_tokens]{hr_truncate_tokens()}}
+\code{\link[=hr_context_policy]{hr_context_policy()}}, \code{\link[=hr_context_fit]{hr_context_fit()}}, \code{\link[=hr_truncate_tokens]{hr_truncate_tokens()}},
+\code{vignette("context")}, section "\code{hr_truncate()}: keep the part you choose"
 
 Other cost and token functions: 
 \code{\link{hr_budget}()},

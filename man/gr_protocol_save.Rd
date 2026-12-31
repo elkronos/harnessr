@@ -52,5 +52,6 @@ gr_protocol_save(p, f)
 identical(gr_protocol_read(f)$question, p$question)
 }
 \seealso{
-\code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_protocols]{gr_protocols()}}
+\code{\link[=gr_protocol]{gr_protocol()}}, \code{\link[=gr_protocols]{gr_protocols()}},
+\code{vignette("review")}, section "The protocol"
 }

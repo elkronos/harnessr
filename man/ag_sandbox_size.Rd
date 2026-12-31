@@ -76,7 +76,8 @@ ag_sandbox_size(task, sandbox = "copy")$runs
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}}
+\code{\link[=ag_sandbox]{ag_sandbox()}}, \code{\link[=ag_run]{ag_run()}},
+\code{vignette("agent-safety")}, section "The container"
 
 Other agent: 
 \code{\link{ag_approve_rules}()},
