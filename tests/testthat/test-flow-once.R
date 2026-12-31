@@ -355,7 +355,8 @@ test_that("a saved step that reads what a benchmark tells it, without ctx$once()
       right <- switch(what, arm = one[1], item = one[2], if (grepl("two", one[1])) "two" else "one")
       expect_identical(one[3], paste("from", right))
     }
-    expect_identical(sum(log$ran == "m"), 2L)
+    # With `ctx` given to with() or to a function found in a list, any part may be read.
+    expect_identical(sum(log$ran == "m"), if (what == "list") 4L else 2L)
     log$ran <- NULL
     expect_identical(bench_said(fl, grid, items), got)
     expect_null(log$ran)
@@ -384,9 +385,133 @@ test_that("what an earlier version saved of such a step is used for the only arm
 })
 
 test_that("code of any form can be looked through for what it reads", {
-  reads <- harnessr:::flow_reads_told
+  reads <- function(f) as.vector(harnessr:::flow_reads_told(f))
+  told <- c("arm", "item_id", "params")
   expect_identical(reads(function(x, ctx) x[1, ][ctx[["item_id"]]]), "item_id")
   expect_identical(reads(function(x, ctx, id = ctx$arm) switch(x, a = , b = id)), "arm")
   expect_identical(reads(function(params, ctx) params + 1), character(0))
-  expect_identical(reads(sum), character(0))
+  expect_setequal(reads(sum), told)
+})
+
+test_that("a step that may read what a benchmark tells it without naming it counts as one that does", {
+  reads <- function(f) as.vector(harnessr:::flow_reads_told(f))
+  told <- c("arm", "item_id", "params")
+  nm <- "params"
+  one <- function(cx, k = 1) cx$client
+  begins <- function(cx) cx$para
+  above <- function() parent.frame()$ctx
+  held <- list(f = function(cx) cx$client)
+  for (f in list(function(input, ctx) ctx[[nm]], function(input, ctx) ctx[[paste0("par", "ams")]],
+                 function(input, ctx) Filter(is.character, ctx), function(input, ctx) unlist(ctx["client"]),
+                 function(input, ctx) with(ctx, client), function(input, ctx) above(), function(input, ctx) held$f(ctx),
+                 function(input, ctx) get("ctx")$client, function(input, ctx) lapply(1, one, ctx),
+                 function(input, ctx) ctx[["par", exact = FALSE]], function(input, ...) list(...)[[1]]$client,
+                 function(input, ctx) {
+                   y <- ctx
+                   y$client
+                 }, function(input, ctx) {
+                   one <- function(z) z
+                   one(ctx)
+                 })) {
+    expect_identical(reads(f), told)
+  }
+  expect_identical(reads(function(input, ctx) ctx$param$s.k), "params")
+  expect_identical(reads(function(input, ctx) ctx$item_i), "item_id")
+  expect_identical(reads(function(input, ctx) begins(ctx)), "params")
+  # What names other parts only is shared by the arms.
+  for (f in list(function(input, ctx) ctx$client, function(a, b) b[["results"]]$x, function(input, ctx) one(k = 2, ctx),
+                 function(input, ctx) if (is.null(ctx)) input else ctx$item, function(input, ...) input)) {
+    expect_identical(reads(f), character(0))
+  }
+  # So are this package's own steps, but for a function they were given.
+  own <- function(s) reads(harnessr:::step_runner(s))
+  expect_identical(own(gr_step("segment", method = "paragraph")), character(0))
+  expect_identical(own(ag_step("a", "Work.", client = hr_mock_client("x"))), character(0))
+  expect_identical(own(hr_step_command("c", "true")), character(0))
+  expect_identical(own(hr_step_command("c", function(input, ctx) c("echo", ctx$arm))), "arm")
+})
+
+test_that("steps that read a part by another way than its name give each arm and item its own result", {
+  log <- once_log()
+  s <- once_step(log, "s", function(input, ctx, k) input, k = "one")
+  nm <- "params"
+  made <- list(params = function(ctx) ctx$param$s.k, params = function(ctx) ctx[[nm]]$s.k,
+               item = function(ctx) ctx$item_i,
+               item = function(ctx) unlist(Filter(is.character, ctx)["item_id"]))
+  for (i in seq_along(made)) {
+    from <- made[[i]]
+    m <- once_step(log, "m", function(input, ctx, k) paste("from", from(ctx)))
+    fl <- hr_flow(s, m, name = "told", save_dir = withr::local_tempdir())
+    for (one in bench_said(fl, data.frame(s.k = c("one", "two")), list(q1 = "a", q2 = "a"))) {
+      right <- if (names(made)[i] == "item") one[2] else if (grepl("two", one[1])) "two" else "one"
+      expect_identical(one[3], paste("from", right))
+    }
+  }
+})
+
+test_that("what an earlier version saved is used for the arm and item it was made for", {
+  # As that version wrote it: no name of a file says what a step was told, and
+  # no ledger that it does.
+  as_before <- function(code) {
+    testthat::local_mocked_bindings(flow_reads_told = function(fn) character(0), .package = "harnessr")
+    code
+    for (f in list.files(dir, "^spending-", recursive = TRUE, full.names = TRUE)) {
+      writeLines(setdiff(readLines(f, warn = FALSE), "form 2"), f)
+    }
+    log$ran <- log$made <- NULL
+  }
+  log <- once_log()
+  s <- once_step(log, "s", function(input, ctx, k) input, k = "one")
+  bench <- function(m, k, items = list(q1 = "a", q2 = "a")) {
+    bench_said(hr_flow(s, m, name = "told", save_dir = dir), data.frame(s.k = k), items)
+  }
+  said <- function(got) vapply(got, `[`, "", 3L)
+  both <- c("one", "two")
+
+  # A value of ctx$once() says whose the result is, with several arms too.
+  m <- once_step(log, "m", asks(function(input, ctx, k) {
+    log$made <- c(log$made, "m")
+    paste("from", ctx$params$s.k, ctx$item_id)
+  }))
+  dir <- withr::local_tempdir()
+  as_before(got <- bench(m, both))
+  expect_identical(bench(m, both), got)
+  expect_null(log$ran)
+
+  # Nor is the value made again for a step that stopped after it.
+  dir <- withr::local_tempdir()
+  log$fail <- "m"
+  run <- function() {
+    hr_flow(s, m, name = "told", save_dir = dir)$run("a", list(arm = "x", params = list(s.k = "one")))
+  }
+  as_before(expect_error(run(), "on purpose"))
+  log$fail <- NULL
+  expect_match(run(), "from one")
+  expect_null(log$made)
+
+  # Without one, the only arm that ran has it, also after another arm has run.
+  m <- once_step(log, "m", function(input, ctx, k) paste("from", ctx$params$s.k))
+  dir <- withr::local_tempdir()
+  as_before(bench(m, "one"))
+  expect_identical(said(bench(m, rev(both))), rep(c("from two", "from one"), 2))
+  expect_identical(sum(log$ran == "m"), 1L)
+
+  # The first item that asks has what may be of any of them.
+  m <- once_step(log, "m", function(input, ctx, k) paste("from", ctx[[paste0("item", "_id")]]))
+  dir <- withr::local_tempdir()
+  as_before(bench(m, "one"))
+  expect_identical(said(bench(m, "one")), c("from q1", "from q2"))
+  expect_identical(log$ran, "m")
+  expect_identical(said(bench(m, "one")), c("from q1", "from q2"))
+  expect_identical(log$ran, "m")
+
+  # A person's answer to a question of the arm.
+  m <- hr_node(once_step(log, "m", function(input, ctx, k) paste("from", ctx$params$s.k)), wait_for = "person")
+  dir <- withr::local_tempdir()
+  as_before({
+    bench(m, "one", list(q1 = "a"))
+    hr_flow_answer(dir, "m")
+  })
+  expect_identical(said(bench(m, "one", list(q1 = "a"))), "from one")
+  expect_identical(nrow(hr_flow_waiting(dir)), 0L)
 })

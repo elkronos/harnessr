@@ -136,11 +136,12 @@ With \code{save_dir}, what each step returned is saved there as it finishes. Run
 the flow on the same item again, after an error, an interrupt or a crash, and
 it goes on from there. A saved step runs again when its code, its settings,
 what it was given, what it got from \code{ctx$once()}, or the address, model or
-\code{extra_body} of the client changed. In a benchmark, a step whose code names
+\code{extra_body} of the client changed. In a benchmark, a step that reads
 \code{ctx$params}, \code{ctx$arm} or \code{ctx$item_id} has a saved result for each value of
-it, also when a function of yours that it calls names it. One read by a function
-of another package is not noticed, and neither is a change to anything else you
-put in \code{ctx}. A step that
+it. A step of yours that uses \code{ctx} in another way than \code{ctx$name}, such as in
+\code{arm$run(input, ctx)}, may read any of them, so it has one for each arm and item.
+Give a function only the parts of \code{ctx} it needs, and the arms share the step.
+A change to anything else you put in \code{ctx} is not noticed. A step that
 did not finish, a held one and one with \code{save = FALSE} always run again. For a
 fresh run, give another folder.
 

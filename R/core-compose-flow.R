@@ -201,11 +201,12 @@ flow_lines <- function(flow, name) {
 #' the flow on the same item again, after an error, an interrupt or a crash, and
 #' it goes on from there. A saved step runs again when its code, its settings,
 #' what it was given, what it got from `ctx$once()`, or the address, model or
-#' `extra_body` of the client changed. In a benchmark, a step whose code names
+#' `extra_body` of the client changed. In a benchmark, a step that reads
 #' `ctx$params`, `ctx$arm` or `ctx$item_id` has a saved result for each value of
-#' it, also when a function of yours that it calls names it. One read by a function
-#' of another package is not noticed, and neither is a change to anything else you
-#' put in `ctx`. A step that
+#' it. A step of yours that uses `ctx` in another way than `ctx$name`, such as in
+#' `arm$run(input, ctx)`, may read any of them, so it has one for each arm and item.
+#' Give a function only the parts of `ctx` it needs, and the arms share the step.
+#' A change to anything else you put in `ctx` is not noticed. A step that
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'
@@ -708,8 +709,8 @@ once_apart <- function(once) {
 #' process. `outer` is the one of the run, which settles what its steps agree on.
 #'
 #' Arms and changed settings share the folder, and a value may depend on them. So
-#' a value is kept under the step that made it, by that step's key (see
-#' flow_saved()) and by `arm`, what a benchmark told it, with what the step had
+#' a value is kept under the step that made it, by that step's key (the first of
+#' `step`; the others are those it had in an earlier version, see flow_saved()) and by `arm`, what a benchmark told it, with what the step had
 #' read by then. A `shared` value is kept under the question alone. With `kept`
 #' FALSE the step runs each time, and so does the `make` of its own values.
 #'
@@ -733,10 +734,14 @@ run_once_saved <- function(dir, step, arm, kept, log, outer) {
   }
   function(key, make, shared = FALSE) {
     shared <- isTRUE(shared)
-    file <- once_file(dir, if (shared) list("shared", key) else list("by step", step, arm, key))
+    files <- if (shared) once_file(dir, list("shared", key)) else {
+      vapply(step, function(one) once_file(dir, list("by step", one, arm, key)), "", USE.NAMES = FALSE)
+    }
+    file <- files[1]
     made <- NULL
     value <- outer(key, function() {
-      got <- if (shared || kept) flow_find(file, outer, arm)
+      got <- NULL
+      if (shared || kept) for (f in files) if (is.null(got)) got <- flow_find(f, outer, arm)
       once_settle(got$reads, outer)
       for (read in got$reads) note(read)
       made <<- list(if (is.null(got)) make() else got$value)
@@ -893,6 +898,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
   # Whether a step was done before, in a run that had settled the same values.
   reuse <- function(job) {
     got <- if (!is.null(job$file)) flow_find(job$file, base[["once"]], saved$arm)
+    if (is.null(got)) got <- saved$earlier(job, base[["once"]])
     if (is.null(got)) return(FALSE)
     once_settle(got$reads, base[["once"]])
     prints[[job$name]] <<- got$print
@@ -910,7 +916,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       if (is.null(job)) next
       if (!is.null(saved)) {
         job$key <- saved$key(n, nodes[[n]], job$given)
-        job$file <- saved$file(n, nodes[[n]], job$given)
+        job$file <- saved$file(nodes[[n]], job$key)
         if (reuse(job)) next
       }
       jobs[[n]] <- job
@@ -921,7 +927,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (!is.null(saved)) for (n in names(jobs)) {
       jobs[[n]]$most <- nodes[[n]]$most
       jobs[[n]]$ledger <- saved$start(nodes[[n]])
-      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key, arm = saved$arm,
+      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key$all, arm = saved$arm,
                              kept = !is.null(jobs[[n]]$file), log = tempfile("asked-"))
       logs <- c(logs, jobs[[n]]$once$log)
     }

@@ -922,9 +922,13 @@
   external pointer, since another one of that class would have got its answer.
   A step whose key has the value of a credential in it is not saved, with a
   warning of class `hr_flow_unsaved`.
-* In a benchmark, a step of `hr_flow(save_dir = )` whose code names `ctx$params`,
-  `ctx$arm` or `ctx$item_id` has a saved result for each arm or item. It got what
-  the first arm had saved.
+* In a benchmark, a step of `hr_flow(save_dir = )` that reads `ctx$params`, `ctx$arm`
+  or `ctx$item_id` has a saved result for each arm or item. It got what the first arm
+  had saved. A step of yours that uses `ctx` in another way than `ctx$name`, as in
+  `arm$run(input, ctx)`, may read any of them, so it now runs once for each arm and
+  item. What an earlier version saved for such a step is used when it can be told
+  whose it is: a value of `ctx$once()` in it says so, or only one arm ran in the
+  folder. It then belongs to the first item that asks for it.
 * Without a key, a client with `api = "messages"` names `ANTHROPIC_API_KEY`, the
   variable it reads, and no longer `OPENAI_API_KEY`.
 * A request for an OpenAI model to Anthropic's address, or a Claude model to
