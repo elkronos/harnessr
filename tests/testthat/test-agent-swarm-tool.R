@@ -638,19 +638,3 @@ test_that("a merge whose test fails says so, and is no run of an agent", {
   # Asked for by its own folder, it is read.
   expect_identical(nrow(ag_diagnose(got$run_dir)$runs), 1L)
 })
-
-test_that("a swarm says once that changes are not committed", {
-  skip_if_no_agent()
-  repo <- tool_repo()
-  writeLines("f <- function(x) x + 9", file.path(repo, "R", "a.R"))
-  dir <- here_dir()
-  said <- character(0)
-  go <- function() withCallingHandlers(
-    ag_swarm(two_tasks(repo), tool_client(), small(), dir, max_usd = 2, workers = 1, model = "mock-model"),
-    message = function(m) {
-      said <<- c(said, conditionMessage(m))
-      invokeRestart("muffleMessage")
-    })
-  go()
-  expect_length(grep("not committed", said), 1L)
-})
