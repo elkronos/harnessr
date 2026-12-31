@@ -318,8 +318,8 @@ test_that("a step's own trace is held to what the session has left when no gover
 })
 
 test_that("an error of a step's own code names the flow and the step, and stays what it was", {
-  flow <- function(f, ...) hr_flow(hr_step("first", function(input, ctx) input), hr_step("second", f, ...), name = "mine")
-  failed <- function(f, ...) tryCatch(flow(f, ...)$run("x", list()), error = identity)
+  flow <- function(f) hr_flow(hr_step("first", function(input, ctx) input), hr_step("second", f), name = "mine")
+  failed <- function(f) tryCatch(flow(f)$run("x", list()), error = identity)
   e <- failed(function(input, ctx) stop("no luck"))
   expect_identical(conditionMessage(e), "Flow 'mine', step 'second': no luck")
   expect_null(conditionCall(e))

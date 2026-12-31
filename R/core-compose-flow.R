@@ -103,7 +103,9 @@ flow_lines <- function(flow, name) {
   order <- flow_plan(nodes, sprintf("Flow '%s'", name))$order
   c("  steps:", vapply(order, function(n) paste0("    ", node_line(n, nodes[[n]])), ""),
     if (!is.null(flow$max_usd)) sprintf("  at most %s US dollars a run", limit_text(flow$max_usd)),
-    if (!identical(as.integer(flow$workers), 1L)) sprintf("  up to %d steps at the same time", as.integer(flow$workers)),
+    if (!identical(as.integer(flow$workers), 1L)) {
+      sprintf("  up to %d steps at the same time", as.integer(flow$workers))
+    },
     if (!is.null(flow$save_dir)) sprintf("  saved in %s", flow$save_dir))
 }
 
