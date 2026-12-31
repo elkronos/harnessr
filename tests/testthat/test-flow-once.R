@@ -424,7 +424,8 @@ test_that("a step that may read what a benchmark tells it without naming it coun
   expect_identical(reads(function(input, ctx) ctx$item_i), "item_id")
   expect_identical(reads(function(input, ctx) begins(ctx)), "params")
   # What names other parts only is shared by the arms.
-  for (f in list(function(input, ctx) generic(1, ctx$client), function(input, ctx) ctx$client, function(a, b) b[["results"]]$x, function(input, ctx) one(k = 2, ctx),
+  for (f in list(function(input, ctx) ctx$client, function(a, b) b[["results"]]$x, function(input, ctx) one(k = 2, ctx),
+                 function(input, ctx) generic(1, ctx$client),
                  function(input, ctx) if (is.null(ctx)) input else ctx$item, function(input, ...) input)) {
     expect_identical(reads(f), character(0))
   }
