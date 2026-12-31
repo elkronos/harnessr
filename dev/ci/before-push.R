@@ -387,19 +387,6 @@ check_oldest <- function(rscript = Sys.getenv("HARNESSR_R_OLDEST"), want = oldes
   TRUE
 }
 
-# GitHub's own runs of a branch, started by hand before the pull request is
-# touched (CONTRIBUTING.md, "A trial on GitHub"). They cover real Windows and
-# macOS, CRAN's rules and GitHub's packages, so when HARNESSR_TRIAL names the
-# commit they ran on, those runs are not made here. The newest and the oldest R
-# stay: they find a fault long before GitHub does.
-trial_flows <- c("R-CMD-check", "R-CMD-check-macos", "cran-check", "cran-macos-devel",
-                 "cran-macos-release", "tests", "wider-checks")
-trial_covers <- c("windows", "bare", "cran")
-
-# Whether a test asks for a package that GitHub's machines may not have. The
-# trial leaves such a test out, so its file keeps its `plain` run.
-needs_more <- function(path) any(grepl("skip_if_not_installed|requireNamespace", readLines(path, warn = FALSE)))
-
 # What a test file's result depends on in a commit: every file but notes, the
 # checks themselves and the other test files.
 tree_for <- function(path, tree) {
@@ -408,37 +395,24 @@ tree_for <- function(path, tree) {
   tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)]
 }
 
-# The files among `paths` that the trial ran as they are now.
-on_trial <- function(paths, trial = Sys.getenv("HARNESSR_TRIAL")) {
-  if (!nzchar(trial) || !length(paths)) return(character(0))
-  then <- git("ls-tree", "-r", trial)
-  now <- git("ls-tree", "-r", "HEAD")
-  if (!length(then)) return(character(0))
-  Filter(function(path) identical(tree_for(path, then), tree_for(path, now)), paths)
+# The files that ask for a package no check on GitHub installs. Such a test is
+# left out there, so it is run here.
+only_here <- function(paths) {
+  flows <- c(file.path(".github/workflows", c("tests.yaml", "wider-checks.yaml")),
+             ".github/actions/check-r-package/action.yaml")
+  there <- sub("^ *any::", "", grep("^ *any::[A-Za-z0-9.]+ *$", unlist(lapply(flows, readLines)), value = TRUE))
+  asks <- "(?<=skip_if_not_installed\\([\"'])[A-Za-z0-9.]+"
+  Filter(function(path) {
+    text <- readLines(path, warn = FALSE)
+    length(setdiff(unlist(regmatches(text, gregexpr(asks, text, perl = TRUE))), trimws(there))) > 0L
+  }, paths)
 }
 
-# The state of the newest run of each workflow at that commit. All must have
-# succeeded: a run that is missing, still going or cancelled has not passed.
-trial_runs <- function(trial) {
-  repo <- sub("[.]git$", "", sub("^.*[:/]([^/]+/[^/]+)$", "\\1", git("remote", "get-url", "origin")))
-  out <- suppressWarnings(system2("gh", c("api", shQuote(paste0("repos/", repo, "/actions/runs?per_page=100&head_sha=",
-                                                                git("rev-parse", trial))),
-    "--jq", shQuote(".workflow_runs[]|[.path,.status,(.conclusion//\"-\")]|@tsv")), stdout = TRUE, stderr = FALSE))
-  if (length(attr(out, "status"))) character(0) else out
-}
-
-check_trial <- function(trial = Sys.getenv("HARNESSR_TRIAL"), runs = trial_runs(trial)) {
-  if (!nzchar(trial)) return(FALSE)
-  part <- strsplit(runs, "\t", fixed = TRUE)
-  flow <- sub("[.]ya?ml$", "", basename(vapply(part, `[`, "", 1L)))
-  state <- vapply(part, function(x) paste(x[-1L], collapse = " "), "")
-  # The newest comes first in GitHub's list.
-  got <- state[match(trial_flows, flow)]
-  got[is.na(got)] <- "not started"
-  bad <- got != "completed success"
-  if (any(bad)) cat(sprintf("FAIL the trial on GitHub: %s is %s\n", trial_flows[bad], got[bad]), sep = "")
-  else cat("ok   every check of the trial on GitHub succeeded\n")
-  any(bad)
+# The commit the branch has on GitHub, or the base when it is not there yet.
+last_push <- function(base) {
+  on_github <- paste0("origin/", git("rev-parse", "--abbrev-ref", "HEAD"))
+  found <- suppressWarnings(git("rev-parse", "--verify", "--quiet", on_github))
+  if (length(found) == 1L && grepl("^[0-9a-f]{40}$", found)) found else base
 }
 
 library_for <- function(rscript) {
@@ -606,36 +580,36 @@ check_own_tests <- function() {
 
 test_files <- function() grep("/test-[^/]*[.]R$", git("ls-files", "tests/testthat"), value = TRUE)
 
-check_changed_tests <- function(base, head) {
-  files <- git("diff", "--name-only", "--diff-filter=d", paste0(base, "...", head), "--", "tests/testthat")
-  files <- grep("/test-[^/]*[.]R$", files, value = TRUE)
-  # A change to the package can break a test nobody touched, so the other files
-  # run too, once each. The rule tests have run by now.
+changed_tests <- function(since, head) {
+  files <- git("diff", "--name-only", "--diff-filter=d", paste0(since, "...", head), "--", "tests/testthat")
+  grep("/test-[^/]*[.]R$", files, value = TRUE)
+}
+
+# What is quick and finds a fault before GitHub does: the test files changed since
+# the last push, on the newest and the oldest R, and those GitHub leaves out.
+# GitHub runs the whole suite on seven machines in the time a few files take here,
+# so the rest is left to it. `full` makes every run, for a case it cannot show.
+check_changed_tests <- function(base, head, full = FALSE) {
+  files <- changed_tests(if (full) base else last_push(base), head)
   code <- git("diff", "--name-only", paste0(base, "...", head), "--", "R", "inst", "DESCRIPTION", "NAMESPACE")
-  rest <- if (length(code)) setdiff(test_files(), c(files, rule_tests)) else character(0)
+  rest <- if (!length(code)) character(0) else if (full) test_files() else only_here(test_files())
+  rest <- setdiff(rest, c(files, rule_tests))
+  other <- names(other_r)[nzchar(Sys.getenv(other_r))]
   # Every file runs on the newest R in the odd folder. A run on this R in that
   # folder would show no more. `bare` stays: that R has packages GitHub has not.
-  own <- if (nzchar(Sys.getenv(other_r[["newest"]]))) setdiff(conditions, "awkward") else conditions
+  own <- if (!full) "plain" else if ("newest" %in% other) setdiff(conditions, "awkward") else conditions
   jobs <- rbind(expand.grid(path = files, condition = own, stringsAsFactors = FALSE),
                 data.frame(path = rest, condition = rep("plain", length(rest))))
-  bare <- if (length(files)) bare_library()
+  bare <- if (full && length(files)) bare_library()
   cran <- intersect(files, cran_files())
+  if (length(cran) && is.null(bare)) bare <- bare_library()
   jobs <- rbind(jobs, data.frame(path = cran, condition = rep("cran", length(cran))))
   libs <- list()
-  for (which in names(other_r)) {
-    rscript <- Sys.getenv(other_r[[which]])
-    if (!nzchar(rscript)) next
+  for (which in other) {
     if (!length(files)) next
-    libs[[which]] <- library_for(rscript)
+    libs[[which]] <- library_for(Sys.getenv(other_r[[which]]))
     jobs <- rbind(jobs, data.frame(path = files, condition = which))
   }
-  # What the trial on GitHub runs is not run here. check_trial() stops the push
-  # until it has succeeded there.
-  ran <- on_trial(c(files, rest))
-  twice <- jobs$path %in% ran & jobs$condition %in% trial_covers |
-    jobs$condition == "plain" & jobs$path %in% Filter(function(path) !needs_more(path), setdiff(ran, rule_tests))
-  if (any(twice)) cat(sum(twice), "test runs are left to the trial on GitHub.\n")
-  jobs <- jobs[!twice, , drop = FALSE]
   # What finds most comes first, so that it is known early.
   first <- c("newest", "oldest", "cran")
   jobs <- jobs[order(match(jobs$condition, first, nomatch = 4L)), , drop = FALSE]
@@ -687,7 +661,9 @@ check_current <- function(base, head) {
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) != 2L) stop("Usage: Rscript dev/ci/before-push.R <base> <head>", call. = FALSE)
+  if (!length(args) %in% 2:3 || length(args) == 3L && args[3] != "full") {
+    stop("Usage: Rscript dev/ci/before-push.R <base> <head> [full]", call. = FALSE)
+  }
   if (length(git("status", "--porcelain"))) stop("Commit or stash your changes first.", call. = FALSE)
   if (!identical(git("rev-parse", args[2]), git("rev-parse", "HEAD"))) {
     stop("Check out <head> first: its files are installed and tested.", call. = FALSE)
@@ -705,16 +681,14 @@ if (sys.nframe() == 0L) {
            layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")
-    bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L
+    bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args[1:2])) != 0L
   }
   # The test runs take long, so they start only when all that is quick has passed.
   if (!any(bad)) bad["tests of the checks"] <- check_own_tests()
   if (any(bad)) {
     cat("The test runs were not started.\n")
   } else {
-    bad["changed tests"] <- check_changed_tests(args[1], args[2])
-    # Last, as it can still be going when the runs here start.
-    bad["trial on GitHub"] <- check_trial()
+    bad["changed tests"] <- check_changed_tests(args[1], args[2], full = length(args) == 3L)
   }
   if (any(bad)) {
     cat("Do not push. Failed:", paste(names(bad)[bad], collapse = ", "), "\n")

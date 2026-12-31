@@ -105,8 +105,8 @@ are what has been seen so far.
 
 | Cause | Seen as | How it is looked for |
 |---|---|---|
-| Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | the script runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
-| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: the same Windows run, a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
+| Another system writes files differently | a test compared the git hash of a file written with `writeLines()`, which ends lines with `\r\n` on Windows | GitHub's Windows jobs; the script with `full` runs each changed test file with base R acting as on Windows, for the tests and the package; use `writeBin(charToRaw(...))` where bytes matter |
+| Another system reads paths differently | `Sys.glob()` on a folder with `[` in its name; a name with `*`, which Windows refuses; `dirname(normalizePath(x))` compared with `normalizePath(y)`, whose slashes differ | the script: with `full` the same Windows run; always a run in a temporary folder with an awkward path, and a scan of the added lines; use `list.files()`, and `normalizePath()` round the whole of each path you compare |
 | Several processes share a file or a folder | two workers' lines mixed in a log written by a `cat()` of several pieces; a folder left behind because a worker still held it | the script scans for the first; by eye: `paste0()` a line before writing it, and let a deletion try again for a moment in its own `on.exit()` |
 | A test depends on speed, order, the clock or the time zone | a run given 0.2 seconds, which a busy machine used up before the first request | the script runs the files side by side, once in another time zone, and reads every test for a limit of under 5 real seconds; move `tr$started` in place of waiting, and hold speed to `cpu_time()`; by eye: any other wait or time limit |
 | A test leaves something behind for the next file | an `on.exit()` without `add = TRUE` dropped the clean-up set before it, and a registered extractor then read the documents of 7 later files, each of which passed alone | the script reads every test file for such an `on.exit()`; the whole suite, whose files share a process; by eye: options, registries and environment variables |
@@ -114,22 +114,22 @@ are what has been seen so far.
 | `R CMD check --as-cran` | a test that ran `Rscript` by its bare name, which that check answers with one that only refuses | the script runs each changed file of `tests/cran-tests.txt` with such an `R` and `Rscript` first on the path; use `file.path(R.home("bin"), "Rscript")` |
 | A newer R on GitHub than here | R 4.5 and 4.6 refused every command with an accented letter in a C locale, which R 4.3 ran | the script runs each changed test file, in the oddly named folder, with the R that `HARNESSR_R_NEWEST` names (the path of its `Rscript`) and stops when neither that nor the R in use is the newest release; the release for Ubuntu unpacks beside the installed one |
 | An older R on GitHub than here | R 4.1 made no table from a 64-bit integer column of a test and kept names on dates, which R 4.3 does not | the script runs each changed test file with the R that `HARNESSR_R_OLDEST` names, and stops when that is not the oldest one `DESCRIPTION` allows; conda-forge has R 4.1 built with its packages |
-| R for Windows itself | in a C locale it garbled or refused a file name that is not ASCII in `list.files()`, `tempfile(tmpdir = )`, `untar()` and `system2()`; `unlink()` removed no link; the other runs of a batch were lost with a worker that died | the trial on GitHub, below; a copy of Windows here took hours and failed for reasons of its own. By eye: a file name that is not ASCII, and what a test does with a link |
-| Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | the script runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
+| R for Windows itself | in a C locale it garbled or refused a file name that is not ASCII in `list.files()`, `tempfile(tmpdir = )`, `untar()` and `system2()`; `unlink()` removed no link; the other runs of a batch were lost with a worker that died | GitHub, whose Windows is real; a copy of Windows here took hours and failed for reasons of its own. By eye: a file name that is not ASCII, and what a test does with a link |
+| Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | GitHub, and the script with `full`, which runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
 | A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules, before the long runs |
-| A test nobody touched | a rule test read `unlink()` calls that a change to other lines of the same function had made look unsafe | the script runs every other test file once when the package changed, here or in the trial on GitHub |
+| A test nobody touched | a rule test read `unlink()` calls that a change to other lines of the same function had made look unsafe | the script runs the tests of the rules before the rest; GitHub runs every other file |
 | Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
 | A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
 
-A trial on GitHub: a large change is tried on GitHub's machines before its pull
-request is touched. Push the commit to a branch named `trial-...`, start the
-seven workflows by hand on it (`gh api -X POST
-repos/<owner/repo>/actions/workflows/<name>.yaml/dispatches -f ref=<branch>` for
-each name in `trial_flows` of the script), and run the script at the same time with
-`HARNESSR_TRIAL=<commit>`. It then leaves out what the trial runs on the same files,
-and fails until every workflow of the trial has succeeded. Without a trial it runs
-everything it can. The hook refuses the trial branch too, as it has not passed:
-only a person may allow that push. Delete the branch afterwards.
+What runs where: the script is meant to take about a quarter of an hour. It keeps
+what is quick and finds a fault before GitHub does: the rules, their tests, the
+test files changed since the last push on the oldest and the newest R, and the tests
+that need a package GitHub does not install. The pull request's own round is the one
+full test: every file, on Windows, macOS, Linux and as CRAN runs them. When it
+fails, wait until the Linux and Windows jobs have ended, about an hour, fix all they
+found, and push once. A new kind of failure gets a quick rule in the script, not a
+long run. `before-push.R origin/main HEAD full` still makes every run here, for a
+fault GitHub's log does not explain. Keep a pull request to about 50 fixes.
 
 For each cause, ask of the diff: does anything here do this in another way? The
 script cannot answer that.
