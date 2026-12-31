@@ -111,33 +111,19 @@ ag_list_files <- function(..., list = list.files) { # checked: the one place
 #' `x` quoted for the shell, for system2(). In a C locale each byte that is not
 #' ASCII is written as a code that `printf` in the shell turns back into the byte:
 #' R refuses a command that holds the byte itself, with a mark or, from R 4.5 on,
-#' without one. An argument that is not valid text is written so in every locale:
-#' shQuote() finds no single quote in one, and the shell would run what follows it.
-#' Everywhere else this is shQuote().
+#' without one. Everywhere else this is shQuote().
 #' @noRd
 ag_shell_arg <- function(x) {
-  if (.Platform$OS.type == "windows") return(shQuote(x))
-  if (!ag_c_locale()) {
-    odd <- !validUTF8(x) & Encoding(x) != "latin1"
-    if (!any(odd)) return(shQuote(x))
-    x[!odd] <- shQuote(x[!odd])
-    x[odd] <- ag_shell_arg_bytes(x[odd])
-    return(x)
-  }
+  if (.Platform$OS.type == "windows" || !ag_c_locale()) return(shQuote(x))
   latin <- Encoding(x) == "latin1"
   if (any(latin)) x[latin] <- enc2utf8(x[latin])
-  ag_shell_arg_bytes(x)
-}
-
-#' `x` quoted for the shell with each byte that is not ASCII written as its code.
-#' @noRd
-ag_shell_arg_bytes <- function(x) {
   Encoding(x) <- "unknown"
-  # Not shQuote() for the others: it does not see a single quote in what is not valid text.
+  plain <- shQuote(x)
+  # Not shQuote() for the others: it puts all in double quotes once one has a single one.
   vapply(seq_along(x), function(k) {
     b <- charToRaw(paste0("'", gsub("'", "'\\''", x[k], fixed = TRUE, useBytes = TRUE), "'"))
     high <- b > as.raw(0x7fL)
-    if (!any(high)) return(shQuote(x[k]))
+    if (!any(high)) return(plain[k])
     run <- rle(high)
     end <- cumsum(run$lengths)
     paste(vapply(seq_along(end), function(i) {

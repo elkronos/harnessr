@@ -728,7 +728,7 @@ ag_say_uncommitted <- function(repo, ref) {
   if (!identical(ref, "HEAD")) return(invisible(NULL))
   files <- tryCatch(ag_uncommitted(repo), error = function(e) character(0))
   if (!length(files)) return(invisible(NULL))
-  shown <- paste(ag_valid_text(utils::head(files, 3L)), collapse = ", ")
+  shown <- paste(utils::head(files, 3L), collapse = ", ")
   if (length(files) > 3L) shown <- paste0(shown, ", ...")
   message(sprintf(paste("%d tracked file(s) have changes that are not committed (%s). An agent starts",
                         "from the last commit and does not see them."), length(files), shown))
@@ -755,9 +755,9 @@ ag_uncommitted <- function(repo) {
                                 "--untracked-files=no", "--ignore-submodules=all"),
                               machine_attributes = TRUE))
   if (!length(got)) return(character(0))
-  # The first letter is of the index, the second of the checkout.
-  files <- ag_status_names(got)
-  known <- grepl("^([^ ]|.D)", got, useBytes = TRUE)
+  # Two letters, of the index and of the checkout, a space and the name.
+  files <- substring(got, 4L)
+  known <- substr(got, 1L, 1L) != " " | substr(got, 2L, 2L) == "D"
   files[known | !ag_have_filter(pre, files)]
 }
 
@@ -782,7 +782,7 @@ ag_filters_off <- function(top) {
 #' attribute. `pre` are the options for git that say which checkout.
 #' @noRd
 ag_have_filter <- function(pre, files) {
-  size <- nchar(ag_shell_arg(ag_native_names(files)), "bytes") + 1
+  size <- nchar(shQuote(ag_native_names(files)), "bytes") + 1
   value <- lapply(split(files, ag_size_groups(size, 24000)), function(part) {
     # Three parts for each file: its name, "filter" and the value.
     got <- ag_git_z(c(pre, "check-attr", "-z", "filter", "--", part), machine_attributes = TRUE)

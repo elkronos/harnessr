@@ -212,7 +212,7 @@ ag_git <- function(args, git_dir = NULL, work_tree = NULL, input = NULL, stdout_
 #' @noRd
 ag_git_paths <- function(args, paths, ..., max = 24000) {
   # As the line will hold them: quoted, with a space after each.
-  size <- nchar(ag_shell_arg(ag_native_names(paths)), "bytes") + 1
+  size <- nchar(shQuote(ag_native_names(paths)), "bytes") + 1
   for (part in split(paths, ag_size_groups(size, max))) {
     ag_git(c("--literal-pathspecs", args, "--", part), ...)
   }
@@ -1075,16 +1075,6 @@ ag_git_z <- function(args, git_dir = NULL, work_tree = NULL, machine_attributes 
   out <- vapply(seq_along(ends), function(i) {
     if (ends[i] <= starts[i]) "" else rawToChar(raw[starts[i]:(ends[i] - 1L)])
   }, character(1))
-  Encoding(out) <- "UTF-8"
-  out
-}
-
-#' The names in entries of `git status --porcelain -z`: what follows the two
-#' letters of the status and a space. Taken by bytes, since a name on disk need
-#' not be valid UTF-8 and substring() stops at one that is not.
-#' @noRd
-ag_status_names <- function(entries) {
-  out <- sub("^...", "", entries, useBytes = TRUE)
   Encoding(out) <- "UTF-8"
   out
 }
