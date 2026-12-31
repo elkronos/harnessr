@@ -124,6 +124,7 @@ are what has been seen so far.
 | Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | GitHub, and the script with `full`, which runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
 | A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules, before the long runs |
 | A test nobody touched | a rule test read `unlink()` calls that a change to other lines of the same function had made look unsafe | the script runs the tests of the rules before the rest; GitHub runs every other file |
+| A saved record nobody updated | the description of a reader and of a segmenter was reworded, and `test-registry-snapshot.R` compares each with `listings.rds` | the script runs the tests that compare the package with a record, on every push |
 | Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
 | A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
 

@@ -277,9 +277,11 @@ check_layers <- function() {
   stale
 }
 
-# The tests of rules that hold for the whole repository, run on every push.
+# The tests of rules that hold for the whole repository, and those that compare
+# the package with a saved record of it, run on every push.
 rule_tests <- file.path("tests/testthat", c(
-  "test-boundary.R", "test-unlink-literal.R", "test-map.R", "test-cran-rules.R"))
+  "test-boundary.R", "test-unlink-literal.R", "test-map.R", "test-cran-rules.R",
+  "test-registry-snapshot.R", "test-golden.R", "test-doc-internal.R"))
 
 # Packages whose older versions fail tests that pass on GitHub.
 needed <- c(future = "1.40.0", testthat = "3.3.0", jsonlite = "2.0.0")
