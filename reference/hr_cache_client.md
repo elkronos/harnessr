@@ -32,7 +32,9 @@ The client, with the cache attached.
 ## See also
 
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
-[`hr_cache_stats()`](https://elkronos.github.io/harnessr/reference/hr_cache_stats.md)
+[`hr_cache_stats()`](https://elkronos.github.io/harnessr/reference/hr_cache_stats.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A cache: `hr_cache_client()`"
 
 ## Examples
 

@@ -354,7 +354,9 @@ and the caller's random state is left as it was.
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
 [`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
-[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Running a benchmark"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

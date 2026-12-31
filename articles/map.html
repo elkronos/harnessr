@@ -9,9 +9,10 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Map of harnessr">
-<meta name="description" content="The main functions of each layer, grouped by what they do. Choose one for what it does, its arguments and where it is explained.">
-<meta property="og:description" content="The main functions of each layer, grouped by what they do. Choose one for what it does, its arguments and where it is explained.">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Map of harnessr">
+<meta name="description" content="Five things you can build, with their steps, the parts you can exchange and the code. Then the main functions of each layer, grouped by what they do.">
+<meta property="og:description" content="Five things you can build, with their steps, the parts you can exchange and the code. Then the main functions of each layer, grouped by what they do.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -38,36 +39,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -100,7 +110,2021 @@
 
     
     
-<p>This page shows the main functions of each layer, in the order a
+<p>Start with what you want to build, or go to <a href="#functions">the
+main functions of each layer</a>.</p>
+<div class="section level2">
+<h2 id="build">What you can build<a class="anchor" aria-label="anchor" href="#build"></a>
+</h2>
+<p>The steps, choices and settings here are the ones the installed
+package has. Nothing here says which choice works better, only how to
+test it.</p>
+<nav aria-label="What you can build"><ul class="build-goals">
+<li><a class="build-goal" href="#build-document">Ask a question of a document</a></li>
+<li><a class="build-goal" href="#build-check">One call with a check</a></li>
+<li><a class="build-goal" href="#build-folder">Screen a folder and extract a table</a></li>
+<li><a class="build-goal" href="#build-agent">Run a coding agent on a task</a></li>
+<li><a class="build-goal" href="#build-compare">Compare two versions</a></li>
+</ul></nav><article class="build-panel" id="build-document" aria-labelledby="build-document-name"><a class="build-close" href="#build">Close</a>
+<h3 data-toc-skip tabindex="-1" id="build-document-name">Ask a question of a document</h3>
+<ol class="build-steps" role="list">
+<li class="build-step">
+<h4 data-toc-skip>ingest <code>gr_step("ingest")</code>
+</h4>
+<p class="build-title">Runs <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code>: Ingest a document into cleaned, provenance-bearing text blocks</p>
+<p>Ingestion is the first axis. gr_ingest() extracts a file once and caches the result, so one read can feed any number of segmentations, and comparing chunking strategies costs a single extraction. Page and section provenance survives cleaning, so ans$evidence can point back at where an answer came from.</p>
+<p class="build-links"><a href="../reference/gr_ingest.html">Help page of gr_ingest()</a> <a href="ingest.html#what-ingestion-produces">“What ingestion produces” in Getting text out of files</a></p>
+<details class="build-settings"><summary>Settings of <code>ingest</code></summary><p>Status says what a default rests on: <a href="settings.html#where-defaults-come-from">“Where defaults come from” in Settings reference</a>.</p>
+<table class="table build-table">
+<thead><tr>
+<th scope="col">Setting</th>
+<th scope="col">Default</th>
+<th scope="col">In this code</th>
+<th scope="col">Status</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>ocr</code></td>
+<td><code>auto</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>hidden_text</code></td>
+<td><code>off</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>layout</code></td>
+<td><code>auto</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>clean</code></td>
+<td><code>standard</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>ocr_lang</code></td>
+<td><code>eng</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>ocr_dpi</code></td>
+<td><code>300</code></td>
+<td></td>
+<td>cited</td>
+</tr>
+<tr>
+<td><code>ocr_min_chars</code></td>
+<td><code>40</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>min_chars</code></td>
+<td><code>20</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>extractor</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>parallel</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>cleaner_opts</code></td>
+<td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>layout_opts</code></td>
+<td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>ocr_trigger</code></td>
+<td><code>raw_text</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>ocr_confidence</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>segment <code>gr_step("segment")</code>
+</h4>
+<p class="build-title">Runs <code><a href="../reference/gr_segment.html">gr_segment()</a></code>: Segment a document into chunks</p>
+<p>Segmentation is separate from ingestion: one extraction can feed many different segmentations, so comparing chunking strategies costs one file read, not one per strategy.</p>
+<p class="build-links"><a href="../reference/gr_segment.html">Help page of gr_segment()</a> <a href="segment.html#the-nine-segmenters">“The nine segmenters” in Cutting documents into chunks</a></p>
+<div class="build-choice" data-build-choice="document.segment" data-build-label="Choose the segmenter"><details open><summary>9 choices for <code>method</code></summary><p>Type one of these values in the marked place of the code.</p>
+<ul>
+<li data-build-value="contextual">
+<code>"contextual"</code> <span class="build-what">Paragraph chunks prefixed with where they sit; context_source='llm' writes it per chunk, one request each (calls_max = chunks).</span>
+</li>
+<li data-build-value="fixed">
+<code>"fixed"</code> <span class="build-what">Uniform token windows, ignoring structure. The control condition.</span>
+</li>
+<li data-build-value="page">
+<code>"page"</code> <span class="build-what">One chunk per page. For forms, invoices and scanned records.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_segment_fallback</code>.</span>
+</li>
+<li data-build-value="paragraph">
+<code>"paragraph"</code> (in the code) <span class="build-what">Greedy packing of the author's paragraphs up to the cap.</span>
+</li>
+<li data-build-value="proposition">
+<code>"proposition"</code> <span class="build-what">Rewrite into standalone factual statements. Expensive; best for dense factual recall.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_segment_fallback</code>.</span>
+</li>
+<li data-build-value="recursive">
+<code>"recursive"</code> <span class="build-what">Cascade through separators, using the strongest one that fits.</span>
+</li>
+<li data-build-value="semantic">
+<code>"semantic"</code> <span class="build-what">Cut where consecutive embeddings diverge most. One embedding pass.</span>
+</li>
+<li data-build-value="sentence">
+<code>"sentence"</code> <span class="build-what">Sentence-boundary packing; tighter, more chunks, cleaner edges.</span>
+</li>
+<li data-build-value="structural">
+<code>"structural"</code> <span class="build-what">Never merge across headings; each chunk keeps its section title.</span>
+</li>
+</ul></details></div>
+<details class="build-settings"><summary>Settings of <code>segment</code></summary><p>Status says what a default rests on: <a href="settings.html#where-defaults-come-from">“Where defaults come from” in Settings reference</a>.</p>
+<table class="table build-table">
+<thead><tr>
+<th scope="col">Setting</th>
+<th scope="col">Default</th>
+<th scope="col">In this code</th>
+<th scope="col">Status</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>context_source</code></td>
+<td><code>metadata</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_tokens</code></td>
+<td><code>1200</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>overlap_tokens</code></td>
+<td><code>0</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>min_tokens</code></td>
+<td><code>0</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>paragraph</code></td>
+<td><mark class="build-slot" data-build-slot="document.segment">paragraph</mark></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>separators</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>prefix_section</code></td>
+<td><code>TRUE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>semantic_window</code></td>
+<td><code>2</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>semantic_percentile</code></td>
+<td><code>90</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>proposition_batch_tokens</code></td>
+<td><code>900</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>parallel</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>context_reply_tokens</code></td>
+<td><code>90</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>context_document_tokens</code></td>
+<td><code>1500</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>proposition_reply_tokens</code></td>
+<td><code>2000</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>semantic_threshold</code></td>
+<td><code>percentile</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>table_packing</code></td>
+<td><code>rows</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>proposition_check</code></td>
+<td><code>count</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>proposition_context_tokens</code></td>
+<td><code>0</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>packing</code></td>
+<td><code>greedy</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>runt_merge</code></td>
+<td><code>backward</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>read <code>gr_step("read")</code>
+</h4>
+<p class="build-title">Runs <code><a href="../reference/gr_read.html">gr_read()</a></code>: Read chunks and answer a question</p>
+<p>Reading is the third axis, kept apart from segmentation because the call pattern (which chunks reach the model, in how many requests, and whether anything flows between them) sets both the cost and the quality of the answer. You can read one chunk set many ways; gr_readers() lists the readers and what each costs.</p>
+<p class="build-links"><a href="../reference/gr_read.html">Help page of gr_read()</a> <a href="readers.html#the-readers">“The readers” in Choosing how the model reads</a></p>
+<div class="build-choice" data-build-choice="document.read" data-build-label="Choose the reader">
+<details open><summary>11 choices for <code>reader</code></summary><p>Type one of these values in the marked place of the code.</p>
+<ul>
+<li data-build-value="agentic">
+<code>"agentic"</code> <span class="build-what">The model reads the document with tools: it searches the chunks, reads the ones it chooses, and answers. Untested; off unless chosen.</span> <span class="build-note">With the stand-in below it gave an answer marked partial.</span>
+</li>
+<li data-build-value="ensemble">
+<code>"ensemble"</code> <span class="build-what">Run several distinct readers and adjudicate. Members must have different signatures.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_ensemble_degenerate</code>.</span>
+</li>
+<li data-build-value="hierarchical">
+<code>"hierarchical"</code> <span class="build-what">Recursively summarise until the summaries fit, then answer. Truly recursive.</span>
+</li>
+<li data-build-value="iterative">
+<code>"iterative"</code> <span class="build-what">Agentic loop: the model names what it still needs and that drives the next retrieval.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_iterative_degraded</code> and an answer marked partial.</span>
+</li>
+<li data-build-value="map_reduce">
+<code>"map_reduce"</code> <span class="build-what">Answer each chunk independently, then tree-reduce. Parallel, order-independent.</span>
+</li>
+<li data-build-value="preview">
+<code>"preview"</code> <span class="build-what">Plan from an outline first, then read only what the plan says to. Sections it skips are named.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_preview_degraded</code> and an answer marked partial.</span>
+</li>
+<li data-build-value="refine">
+<code>"refine"</code> <span class="build-what">Sequential draft-and-revise down the document. Order matters; not parallelisable.</span>
+</li>
+<li data-build-value="rerank">
+<code>"rerank"</code> <span class="build-what">BM25 prefilter, then the model scores candidates, then answer from the winners.</span> <span class="build-note">With the stand-in below it gave a warning of class <code>gr_rerank_degraded</code> and an answer marked partial.</span>
+</li>
+<li data-build-value="retrieve">
+<code>"retrieve"</code> <span class="build-what">Embed, rank by cosine similarity, answer from the top k. Cost independent of length.</span>
+</li>
+<li data-build-value="skim">
+<code>"skim"</code> <span class="build-what">Extract verbatim evidence per chunk, then answer once from the evidence.</span> <span class="build-note">With the stand-in below it gave an answer marked partial.</span>
+</li>
+<li data-build-value="stuff">
+<code>"stuff"</code> (in the code) <span class="build-what">Whole document in one prompt. The baseline; errors or truncates if it does not fit.</span>
+</li>
+</ul></details><details><summary>Not offered, because this code stops with them</summary><ul>
+<li>
+<code>"extract"</code> <span class="build-what">Fill a typed schema from every chunk, then reconcile. Needs <code>fields</code>.</span> <span class="build-note">Stopped: The 'extract' reader needs <code>fields</code>.</span>
+</li>
+<li>
+<code>"screen"</code> <span class="build-what">Decide whether one document meets a review's criteria, from its opening. Needs <code>include</code>/<code>exclude</code>.</span> <span class="build-note">Stopped: The 'screen' reader needs <code>include</code> and/or <code>exclude</code> criteria.</span>
+</li>
+</ul></details>
+</div>
+<details class="build-settings"><summary>Settings of <code>read</code></summary><p>Status says what a default rests on: <a href="settings.html#where-defaults-come-from">“Where defaults come from” in Settings reference</a>.</p>
+<table class="table build-table">
+<thead><tr>
+<th scope="col">Setting</th>
+<th scope="col">Default</th>
+<th scope="col">In this code</th>
+<th scope="col">Status</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>on_overflow</code></td>
+<td><code>warn</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>context_order</code></td>
+<td><code>relevance</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>restate</code></td>
+<td><code>auto</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>premise</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>verify</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>effort</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>reader</code></td>
+<td><code>map_reduce</code></td>
+<td><mark class="build-slot" data-build-slot="document.read">stuff</mark></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>temperature</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_answer_tokens</code></td>
+<td><code>1500</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_chunk_tokens</code></td>
+<td><code>700</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_summary_tokens</code></td>
+<td><code>500</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>top_k</code></td>
+<td><code>6</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>min_score</code></td>
+<td><code>-Inf</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>mmr</code></td>
+<td><code>1</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>rerank_candidates</code></td>
+<td><code>20</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>rerank_min_score</code></td>
+<td><code>4</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>fan_in</code></td>
+<td><code>5</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_levels</code></td>
+<td><code>5</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_rounds</code></td>
+<td><code>4</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_tool_steps</code></td>
+<td><code>8</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>preview_tokens</code></td>
+<td><code>1200</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>members</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>cite</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>skim_model</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>summary_model</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>parallel</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>delay_between_calls</code></td>
+<td><code>0</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>accept_near_verbatim</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>max_merge_levels</code></td>
+<td><code>6</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>restate_tokens</code></td>
+<td><code>1200</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>bm25_k1</code></td>
+<td><code>1.5</code></td>
+<td></td>
+<td>cited</td>
+</tr>
+<tr>
+<td><code>bm25_b</code></td>
+<td><code>0.75</code></td>
+<td></td>
+<td>cited</td>
+</tr>
+<tr>
+<td><code>lexical_blend</code></td>
+<td><code>0.5</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>unskip_k</code></td>
+<td><code>0</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>reread_on</code></td>
+<td><code>never</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>low_score</code></td>
+<td><code>not_found</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>fusion</code></td>
+<td><code>default</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>rrf_k</code></td>
+<td><code>60</code></td>
+<td></td>
+<td>cited</td>
+</tr>
+<tr>
+<td><code>answer_format</code></td>
+<td><code>parsed</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>premise_verdict</code></td>
+<td><code>sentence</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>findings</code></td>
+<td><code>text</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>auto_max_tokens</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>auto_above</code></td>
+<td><code>thorough</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>embedder</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>context_policy</code></td>
+<td><code>NULL</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>refine_state</code></td>
+<td><code>draft</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+<tr>
+<td><code>effort_mode</code></td>
+<td><code>static</code></td>
+<td></td>
+<td>untested</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step build-next">
+<h4 data-toc-skip><a href="#build-compare">Compare two versions</a></h4>
+</li>
+</ol>
+<h4 data-toc-skip>The code</h4>
+<div class="build-code"><pre class="downlit" tabindex="0" aria-label="Code: Ask a question of a document"><code>ask_document &lt;- function(client) {
+  chain &lt;- hr_chain(
+    ingest  = gr_step("ingest"),
+    segment = gr_step("segment", method = "<mark class="build-slot" data-build-slot="document.segment">paragraph</mark>"),
+    read    = gr_step("read", reader = "<mark class="build-slot" data-build-slot="document.read">stuff</mark>"),
+    name    = "mine")
+  # gr_example() is the path of a short report. Put your own file there.
+  chain$run(list(document = gr_example(),
+                 question = "What was revenue in 2024?"),
+            list(client = client, trace = hr_trace()))
+}</code></pre></div>
+<p class="build-tried">Each choice was run on its own, with the other values as the code first shows them. Other combinations were not run.</p>
+<h4 data-toc-skip>Run it without a model</h4>
+<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> with <code><a href="../reference/hr_client.html">hr_client()</a></code>: <a href="harnessr.html#connecting-to-a-model">“Connecting to a model” in Get started with harnessr</a>.</p>
+<div class="build-code"><pre tabindex="0" aria-label="Run: Ask a question of a document"><code><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span>
+<span><span class="va">answer</span> <span class="op">&lt;-</span> <span class="fu">ask_document</span><span class="op">(</span><span class="va">client</span><span class="op">)</span></span>
+<span><span class="va">answer</span><span class="op">$</span><span class="va">answer</span></span></code></pre></div>
+<p>The result in this build, from the code as first shown:</p>
+<pre class="build-output" tabindex="0">[1] "Revenue was 45.2 million dollars."</pre>
+<h4 data-toc-skip>Guides</h4>
+<ul class="build-guides">
+<li><a href="harnessr.html#your-first-question">“Your first question” in Get started with harnessr</a></li>
+<li><a href="readers.html#choosing-a-reader">“Choosing a reader” in Choosing how the model reads</a></li>
+<li><a href="compose.html#run-one">“Run it on one document” in Composing steps into chains</a></li>
+</ul></article><article class="build-panel" id="build-check" aria-labelledby="build-check-name"><a class="build-close" href="#build">Close</a>
+<h3 data-toc-skip tabindex="-1" id="build-check-name">One call with a check</h3>
+<ol class="build-steps" role="list">
+<li class="build-step">
+<h4 data-toc-skip>ask <code>hr_call()</code>
+</h4>
+<p class="build-title">Call a model</p>
+<p>Sends one request to a model and returns its reply. hr_call() checks the request against the run's spending and call limits first. A paid API bills each request sent.</p>
+<p class="build-links"><a href="../reference/hr_call.html">Help page of hr_call()</a> <a href="core.html#a-first-call">“A first call” in The core: calls, clients and results</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_call()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>client</code></td>
+<td></td>
+<td>A gr_client.</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td></td>
+<td>A list of list(role=, content=) items, or a single string, which is wrapped as one user message. role may be "system", "developer", "user" or "assistant".</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>Overrides the client default.</td>
+</tr>
+<tr>
+<td><code>max_output</code></td>
+<td><code>NULL</code></td>
+<td>Maximum completion tokens. Clamped to the model's limit and to what the context window leaves after the prompt.</td>
+</tr>
+<tr>
+<td><code>temperature</code></td>
+<td><code>NULL</code></td>
+<td>Sampling temperature, or NULL (the default) for hr_options("temperature"). hr_call() drops it for a model registered with supports_temperature = FALSE (see hr_register_model() and hr_model_info()): that flag alone decides, so a reasoning model registered with supports_temperature = TRUE is sent the temperature.</td>
+</tr>
+<tr>
+<td><code>schema</code></td>
+<td><code>NULL</code></td>
+<td>Optional JSON Schema (as a list) requesting structured output.</td>
+</tr>
+<tr>
+<td><code>schema_name</code></td>
+<td><code>"result"</code></td>
+<td>Name for the schema.</td>
+</tr>
+<tr>
+<td><code>trace</code></td>
+<td><code>NULL</code></td>
+<td>Optional gr_trace to record this call into. The limits of a run (max_calls, max_cost_usd and the others, see hr_governor()) are counted over the calls of one trace.</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td><code>"call"</code></td>
+<td>Short label for the trace entry.</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Extra top-level body fields, each given once.</td>
+</tr>
+<tr>
+<td><code>effort</code></td>
+<td><code>NULL</code></td>
+<td>Reasoning effort for this call, or NULL (the default) to send none. One string, or a character vector named by label prefix, resolved against label as gr_read_spec() describes.</td>
+</tr>
+<tr>
+<td><code>draw_index</code></td>
+<td><code>0L</code></td>
+<td>Which draw of a sampled request this is: 0 (the default) for an ordinary call, or 1, 2, ... for repeated draws of the same request.</td>
+</tr>
+<tr>
+<td><code>closing</code></td>
+<td><code>FALSE</code></td>
+<td>TRUE for a run's closing request, such as the final answer after rounds of reading, which may spend the calls and dollars a governor holds back with reserve_calls and reserve_usd (see hr_governor()).</td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td><code>NULL</code></td>
+<td>Tools the model may ask to call: a list of hr_tool() definitions, or one. NULL (the default) offers none, and the request and its keys are what they were before tools existed.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>check <code>hr_step()</code>
+</h4>
+<p class="build-title">A step of a run, with the settings it was built with</p>
+<p>A step does one part of a run: it takes what the step before it returned (the item, for the first step) and returns what the next step takes. hr_chain() runs steps in order as one hr_arm(). gr_step() and gr_step_retrieve() build the document steps (ingest, segment, retrieve, read) with this function.</p>
+<p class="build-links"><a href="../reference/hr_step.html">Help page of hr_step()</a> <a href="compose.html#steps">“Steps” in Composing steps into chains</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_step()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The step's name: one non-blank string. hr_chain() uses it when the step is given without a name.</td>
+</tr>
+<tr>
+<td><code>fn</code></td>
+<td><code>NULL</code></td>
+<td>A function of (input, ctx), or of ...; NULL when build is given.</td>
+</tr>
+<tr>
+<td><code>params</code></td>
+<td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td>A named list of the step's settings. A 64-bit integer in it is read as hr_arm() reads one.</td>
+</tr>
+<tr>
+<td><code>schema</code></td>
+<td><code>NULL</code></td>
+<td>An hr_schema() the settings are checked against, or NULL.</td>
+</tr>
+<tr>
+<td><code>input</code></td>
+<td><code>NULL</code></td>
+<td>What the step takes and returns: NULL or one of "document", "doc", "chunks", "answer" and "state".</td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td><code>NULL</code></td>
+<td>What the step takes and returns: NULL or one of "document", "doc", "chunks", "answer" and "state".</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The step's version, one string. Change it when the step's behaviour changes.</td>
+</tr>
+<tr>
+<td><code>build</code></td>
+<td><code>NULL</code></td>
+<td>A function of the settings that returns the step's function, or NULL when fn is given.</td>
+</tr>
+<tr>
+<td><code>skill</code></td>
+<td><code>NULL</code></td>
+<td>A skill from hr_skill(), or NULL.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>chain <code>hr_chain()</code>
+</h4>
+<p class="build-title">Run steps in order as one arm</p>
+<p>hr_chain() turns steps into an hr_arm() whose run passes the item to the first step, what that returns to the second, and so on, and returns what the last step returns.</p>
+<p class="build-links"><a href="../reference/hr_chain.html">Help page of hr_chain()</a> <a href="compose.html#chains">“Chains” in Composing steps into chains</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_chain()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Steps, or a chain to derive from followed by steps and NULLs.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The chain's name, one string, as an arm's name.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The chain's version, one string.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>run and record <code>hr_trace()</code>
+</h4>
+<p class="build-title">Create a run trace</p>
+<p>A trace is the record of one run: every request with its prompt, reply, tokens, cost and timing, every local step, and the typed events a harness adds with hr_trace_event(). Pass one trace to every call of a run; they all record into it.</p>
+<p class="build-links"><a href="../reference/hr_trace.html">Help page of hr_trace()</a> <a href="core.html#trace">“The trace” in The core: calls, clients and results</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_trace()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>run_id</code></td>
+<td><code>NULL</code></td>
+<td>Optional identifier; generated when omitted.</td>
+</tr>
+<tr>
+<td><code>meta</code></td>
+<td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td>Named list of run-level metadata, each name given once. A whole number no double holds (a long 64-bit id) keeps every digit when the trace is saved, and a trace read back has it as text.</td>
+</tr>
+<tr>
+<td><code>system</code></td>
+<td><code>NULL</code></td>
+<td>Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string.</td>
+</tr>
+<tr>
+<td><code>owner</code></td>
+<td><code>NULL</code></td>
+<td>Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string.</td>
+</tr>
+<tr>
+<td><code>run_by</code></td>
+<td><code>NULL</code></td>
+<td>Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string.</td>
+</tr>
+<tr>
+<td><code>purpose</code></td>
+<td><code>NULL</code></td>
+<td>Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string.</td>
+</tr>
+<tr>
+<td><code>approved_by</code></td>
+<td><code>NULL</code></td>
+<td>Who the run is for and who ran it: the system it belongs to, the person or team accountable for that system, the person who ran it, what it was for, and who approved it. Each is one string.</td>
+</tr>
+<tr>
+<td><code>governor</code></td>
+<td><code>NULL</code></td>
+<td>An hr_governor() holding the limits every request recorded into this trace is checked against before it is sent, or NULL (the default) to read them from hr_options() at each check.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step build-next">
+<h4 data-toc-skip><a href="#build-compare">Compare two versions</a></h4>
+</li>
+</ol>
+<h4 data-toc-skip>The code</h4>
+<div class="build-code"><pre tabindex="0" aria-label="Code: One call with a check"><code><span><span class="va">sort_message</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">client</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">teams</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"delivery"</span>, <span class="st">"billing"</span>, <span class="st">"technical"</span><span class="op">)</span></span>
+<span>  <span class="va">send</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">prompt</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">ctx</span><span class="op">$</span><span class="va">client</span>, <span class="va">prompt</span>, trace <span class="op">=</span> <span class="va">ctx</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span>    <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="va">res</span><span class="op">$</span><span class="va">ok</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">error</span><span class="op">)</span></span>
+<span>    <span class="va">res</span><span class="op">$</span><span class="va">text</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="va">ask</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"ask"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">prompt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Which team should answer this customer:"</span>,</span>
+<span>                    <span class="st">"delivery, billing or technical? Message:"</span>, <span class="va">input</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>message <span class="op">=</span> <span class="va">input</span>, text <span class="op">=</span> <span class="fu">send</span><span class="op">(</span><span class="va">prompt</span>, <span class="va">ctx</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span></span>
+<span>  <span class="co"># Ask once more when the reply is not one of the three words.</span></span>
+<span>  <span class="va">check</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"check"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="va">input</span><span class="op">$</span><span class="va">text</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">teams</span><span class="op">)</span> <span class="op">{</span></span>
+<span>      <span class="va">prompt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Name the team in one word: delivery, billing or"</span>,</span>
+<span>                      <span class="st">"technical. Message:"</span>, <span class="va">input</span><span class="op">$</span><span class="va">message</span><span class="op">)</span></span>
+<span>      <span class="va">input</span><span class="op">$</span><span class="va">text</span> <span class="op">&lt;-</span> <span class="fu">send</span><span class="op">(</span><span class="va">prompt</span>, <span class="va">ctx</span><span class="op">)</span></span>
+<span>    <span class="op">}</span></span>
+<span>    <span class="va">input</span><span class="op">$</span><span class="va">ok</span> <span class="op">&lt;-</span> <span class="va">input</span><span class="op">$</span><span class="va">text</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">teams</span></span>
+<span>    <span class="va">input</span></span>
+<span>  <span class="op">}</span><span class="op">)</span></span>
+<span>  <span class="va">chain</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span><span class="va">ask</span>, <span class="va">check</span>, name <span class="op">=</span> <span class="st">"checked"</span><span class="op">)</span></span>
+<span>  <span class="va">chain</span><span class="op">$</span><span class="fu">run</span><span class="op">(</span><span class="st">"Hello, my parcel has not come."</span>,</span>
+<span>            <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>client <span class="op">=</span> <span class="va">client</span>, trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<h4 data-toc-skip>Run it without a model</h4>
+<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> with <code><a href="../reference/hr_client.html">hr_client()</a></code>: <a href="harnessr.html#connecting-to-a-model">“Connecting to a model” in Get started with harnessr</a>.</p>
+<div class="build-code"><pre tabindex="0" aria-label="Run: One call with a check"><code><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">prompt</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"one word"</span>, <span class="va">prompt</span><span class="op">)</span><span class="op">)</span> <span class="st">"delivery"</span></span>
+<span>  <span class="kw">else</span> <span class="st">"This is a question for the delivery team."</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">sorted</span> <span class="op">&lt;-</span> <span class="fu">sort_message</span><span class="op">(</span><span class="va">client</span><span class="op">)</span></span>
+<span><span class="va">sorted</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"text"</span>, <span class="st">"ok"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<p>The result in this build, from the code as first shown:</p>
+<pre class="build-output" tabindex="0">$text
+[1] "delivery"
+
+$ok
+[1] TRUE
+</pre>
+<h4 data-toc-skip>Guides</h4>
+<ul class="build-guides">
+<li><a href="first-harness.html#chain">“A chain with a check” in Your first harness: build it, change it, test it</a></li>
+<li><a href="core.html#checking-a-reply">“Checking a reply” in The core: calls, clients and results</a></li>
+<li><a href="workflows.html">Building workflows</a></li>
+</ul></article><article class="build-panel" id="build-folder" aria-labelledby="build-folder-name"><a class="build-close" href="#build">Close</a>
+<h3 data-toc-skip tabindex="-1" id="build-folder-name">Screen a folder and extract a table</h3>
+<ol class="build-steps" role="list">
+<li class="build-step">
+<h4 data-toc-skip>fields <code>gr_fields()</code>
+</h4>
+<p class="build-title">Build an extraction schema</p>
+<p>Describe a goal as the fields you want filled. Each argument is either a description (a string field) or a gr_field().</p>
+<p class="build-links"><a href="../reference/gr_fields.html">Help page of gr_fields()</a> <a href="review.html#extraction">“Extraction” in Many documents and literature reviews</a></p>
+<details class="build-settings"><summary>Arguments of <code>gr_fields()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody><tr>
+<td><code>...</code></td>
+<td></td>
+<td>Named fields. A bare string is shorthand for gr_field(string, type = "string").</td>
+</tr></tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>plan <code>gr_protocol()</code>
+</h4>
+<p class="build-title">Write down what a review is looking for</p>
+<p>A protocol fixes three decisions before you start reading: which documents count, what to collect from them, and what the write-up has to cover. Pass one to gr_extract() in place of a schema.</p>
+<p class="build-links"><a href="../reference/gr_protocol.html">Help page of gr_protocol()</a> <a href="review.html#the-protocol">“The protocol” in Many documents and literature reviews</a></p>
+<details class="build-settings"><summary>Arguments of <code>gr_protocol()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>A short name. Becomes the registry key if you register it.</td>
+</tr>
+<tr>
+<td><code>question</code></td>
+<td><code>NULL</code></td>
+<td>The review question, in one sentence. Required. It has a default only so that leaving it out gives harnessr's explanation in place of R's "argument is missing".</td>
+</tr>
+<tr>
+<td><code>include</code></td>
+<td><code>NULL</code></td>
+<td>Criteria, one per element, each a statement a document either meets or does not.</td>
+</tr>
+<tr>
+<td><code>exclude</code></td>
+<td><code>NULL</code></td>
+<td>Criteria, one per element, each a statement a document either meets or does not.</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td><code>NULL</code></td>
+<td>A gr_fields() schema: what to extract from an included document.</td>
+</tr>
+<tr>
+<td><code>outline</code></td>
+<td><code>NULL</code></td>
+<td>The write-up, as a named character vector: names are section headings, values say what that section has to cover. A heading with a blank value is its own description, as an unnamed heading is.</td>
+</tr>
+<tr>
+<td><code>recipe</code></td>
+<td><code>"research"</code></td>
+<td>The reading pipeline to default to, as in gr_extract().</td>
+</tr>
+<tr>
+<td><code>description</code></td>
+<td><code>""</code></td>
+<td>One line, for gr_protocols().</td>
+</tr>
+<tr>
+<td><code>search</code></td>
+<td><code>NULL</code></td>
+<td>A gr_search(): how the search was run. Optional, and kept with the criteria so that a saved protocol states what was searched as well as what was eligible.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>screen <code>gr_screen()</code>
+</h4>
+<p class="build-title">Decide which documents a review should read</p>
+<p>The stage before gr_extract(). It makes one model call per document and records a decision and a reason for each, without dropping any document.</p>
+<p class="build-links"><a href="../reference/gr_screen.html">Help page of gr_screen()</a> <a href="review.html#screening">“Screening” in Many documents and literature reviews</a></p>
+<details class="build-settings"><summary>Arguments of <code>gr_screen()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>sources</code></td>
+<td></td>
+<td>As gr_read_many(): file paths, a directory, or raw text; or a gr_records().</td>
+</tr>
+<tr>
+<td><code>protocol</code></td>
+<td><code>NULL</code></td>
+<td>A gr_protocol() carrying the criteria and the review question. Give this, or include/exclude directly.</td>
+</tr>
+<tr>
+<td><code>question</code></td>
+<td><code>NULL</code></td>
+<td>The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not.</td>
+</tr>
+<tr>
+<td><code>include</code></td>
+<td><code>NULL</code></td>
+<td>The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not.</td>
+</tr>
+<tr>
+<td><code>exclude</code></td>
+<td><code>NULL</code></td>
+<td>The review question and the criteria, if you are not passing a protocol. Each criterion is one statement a document either meets or does not.</td>
+</tr>
+<tr>
+<td><code>recipe</code></td>
+<td><code>"research"</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>store</code></td>
+<td><code>NULL</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>screen_tokens</code></td>
+<td><code>NULL</code></td>
+<td>Cap what the model is shown, in tokens, counted from the start of the document. Leaving it unset shows as much as the model's context allows.</td>
+</tr>
+<tr>
+<td><code>on_error</code></td>
+<td><code>c("continue", "stop")</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>max_total_usd</code></td>
+<td><code>NULL</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>max_total_calls</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many(). Pass the same trace to gr_extract() and gr_synthesise() and it accumulates the whole review, while each stage keeps its own for its own cost and its own ceiling.</td>
+</tr>
+<tr>
+<td><code>keep_answers</code></td>
+<td><code>FALSE</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>recursive</code></td>
+<td><code>FALSE</code></td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
+</tr>
+<tr>
+<td><code>trace</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many(). Pass the same trace to gr_extract() and gr_synthesise() and it accumulates the whole review, while each stage keeps its own for its own cost and its own ceiling.</td>
+</tr>
+<tr>
+<td><code>criteria_schema</code></td>
+<td><code>c("decision", "per_criterion")</code></td>
+<td>What each screening reply holds. "decision" (the default) asks for a decision, a reason, the deciding criterion and a quote. "per_criterion" also asks, for every criterion, whether the excerpt shows it "met", "not_met" or "not_reported", and adds a criteria_status column to the table ("criterion: status" pairs, separated by "; ").</td>
+</tr>
+<tr>
+<td><code>samples</code></td>
+<td><code>1L</code></td>
+<td>How many times each document's screening request is sent, from 1 to 20. At 1 (the default) it is sent once.</td>
+</tr>
+<tr>
+<td><code>sample_rule</code></td>
+<td><code>c("include_if_any", "majority", "k_of_n")</code></td>
+<td>How draws are combined when samples is above 1. "include_if_any" (the default) includes a document any draw included, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear", so a study one draw would keep is not lost to the others. "majority" takes the decision more than half of all the draws sent gave, where a draw that was not read counts toward the total and toward no decision, and sends the rest to a person as "unclear": a tie, a three-way split, or too few draws read to make a majority. "k_of_n" includes a document when at least sample_k draws included it, excludes one only when every draw was read and excluded it, and sends the rest to a person as "unclear".</td>
+</tr>
+<tr>
+<td><code>sample_k</code></td>
+<td><code>NULL</code></td>
+<td>Under sample_rule = "k_of_n", how many draws must include a document for it to be included: a whole number from 1 to samples. k_of_n needs it, and the other rules take none.</td>
+</tr>
+<tr>
+<td><code>unclear</code></td>
+<td><code>c("forward", "redraw", "second_model")</code></td>
+<td>What happens to a record left "unclear". "forward" (the default) leaves it for a person. "redraw" asks twice more and takes the decision both draws gave. "second_model" asks second_model once and takes its decision.</td>
+</tr>
+<tr>
+<td><code>second_model</code></td>
+<td><code>NULL</code></td>
+<td>Under unclear = "second_model", a list with model, the model's id, and optionally client, an hr_client() for it (the screening's own client otherwise).</td>
+</tr>
+<tr>
+<td><code>stop_rule</code></td>
+<td><code>c("advise", "act")</code></td>
+<td>"advise" (the default) screens every source; run gr_stop_test() yourself to see whether it could have stopped. "act" stops once that test holds. See "Stopping early".</td>
+</tr>
+<tr>
+<td><code>stop_target</code></td>
+<td><code>0.95</code></td>
+<td>Under stop_rule = "act", the target recall and the alpha of gr_stop_test().</td>
+</tr>
+<tr>
+<td><code>stop_alpha</code></td>
+<td><code>0.05</code></td>
+<td>Under stop_rule = "act", the target recall and the alpha of gr_stop_test().</td>
+</tr>
+<tr>
+<td><code>screen_on</code></td>
+<td><code>c("documents", "abstracts")</code></td>
+<td>"documents" (the default) screens the opening of each document. "abstracts" screens the titles and abstracts in a gr_records(), before any full text is downloaded.</td>
+</tr>
+<tr>
+<td><code>concurrent</code></td>
+<td><code>1L</code></td>
+<td>How many documents may have a request in flight at once, from 1 (the default) to 32. See "Several requests at once".</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Recipe overrides, as in gr_extract().</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>extract <code>gr_extract()</code>
+</h4>
+<p class="build-title">Extract a typed schema from many documents</p>
+<p>The corpus counterpart to gr_fields(): applies one extraction schema to every document and returns a tidy table, one row per document and one column per field, with a separate long table saying where every value came from.</p>
+<p class="build-links"><a href="../reference/gr_extract.html">Help page of gr_extract()</a> <a href="review.html#extraction">“Extraction” in Many documents and literature reviews</a></p>
+<details class="build-settings"><summary>Arguments of <code>gr_extract()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>sources</code></td>
+<td></td>
+<td>As gr_read_many(): file paths, a directory, or raw text, and additionally a gr_screen() result.</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td></td>
+<td>A gr_fields() schema, or a gr_protocol(). A protocol carries its own schema, question and recipe, so passing one is the same as passing its three parts.</td>
+</tr>
+<tr>
+<td><code>goal</code></td>
+<td><code>NULL</code></td>
+<td>One sentence of context for the extraction, such as "screening trials for a review of statins in primary prevention".</td>
+</tr>
+<tr>
+<td><code>recipe</code></td>
+<td><code>"research"</code></td>
+<td>The ingest and segmentation to use. The reader is always extract, whatever the recipe says, and a reader = override in ... is an error.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting.</td>
+</tr>
+<tr>
+<td><code>store</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting.</td>
+</tr>
+<tr>
+<td><code>resolve</code></td>
+<td><code>c("first", "model", "vote")</code></td>
+<td>What to do when two parts of one document give different values for the same field. "first" (default) takes the earlier one and records the disagreement in the conflicts column, costing nothing. "model" spends one extra call per disagreeing field to adjudicate, and the table gains a model_picks column naming each field whose value that call chose.</td>
+</tr>
+<tr>
+<td><code>require_quote</code></td>
+<td><code>FALSE</code></td>
+<td>Discard any value that is not verified: one with no quote, a quote that is not verbatim in the chunk it cited, or a quote that does not state the value (see "Verifying it" below).</td>
+</tr>
+<tr>
+<td><code>on_error</code></td>
+<td><code>c("continue", "stop")</code></td>
+<td>As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting.</td>
+</tr>
+<tr>
+<td><code>max_total_usd</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting.</td>
+</tr>
+<tr>
+<td><code>max_total_calls</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many().</td>
+</tr>
+<tr>
+<td><code>keep_answers</code></td>
+<td><code>FALSE</code></td>
+<td>Keep the underlying gr_answer objects in $answers. They hold every chunk's source text, so for a large corpus they can exhaust memory; the tables do not need them.</td>
+</tr>
+<tr>
+<td><code>recursive</code></td>
+<td><code>FALSE</code></td>
+<td>As gr_read_many(). Set store for a long run: an interrupted extraction resumes instead of restarting.</td>
+</tr>
+<tr>
+<td><code>trace</code></td>
+<td><code>NULL</code></td>
+<td>As gr_read_many().</td>
+</tr>
+<tr>
+<td><code>agreement_columns</code></td>
+<td><code>FALSE</code></td>
+<td>Add two columns per field to table, after the field columns: &lt;field&gt;_agreement, how many of the chunks that reported the field give its most common value, of all that reported it ("2/3"), and &lt;field&gt;_conflict, TRUE when they gave more than one value.</td>
+</tr>
+<tr>
+<td><code>require_sign</code></td>
+<td><code>FALSE</code></td>
+<td>Treat a number as not verified when its quote gives it with the other sign only, such as 0.41 for a quoted "-0.41".</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Recipe overrides, as in gr_read_many(). max_tokens = sets how many chunks each document is cut into, and so how many calls it costs.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step build-next">
+<h4 data-toc-skip><a href="#build-compare">Compare two versions</a></h4>
+</li>
+</ol>
+<h4 data-toc-skip>The code</h4>
+<div class="build-code"><pre tabindex="0" aria-label="Code: Screen a folder and extract a table"><code><span><span class="va">tabulate_folder</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">client</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="co"># Two short reports. Put the path of your own folder there.</span></span>
+<span>  <span class="va">folder</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="st">"reports-"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">folder</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"Revenue was 45.2 million dollars."</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">folder</span>, <span class="st">"north.txt"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">"Revenue was 51.8 million dollars."</span>, <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">folder</span>, <span class="st">"south.txt"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span>  <span class="va">fields</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_fields.html">gr_fields</a></span><span class="op">(</span></span>
+<span>    revenue <span class="op">=</span> <span class="fu"><a href="../reference/gr_field.html">gr_field</a></span><span class="op">(</span><span class="st">"Revenue in millions of dollars"</span>, type <span class="op">=</span> <span class="st">"number"</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="va">plan</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_protocol.html">gr_protocol</a></span><span class="op">(</span><span class="st">"revenue"</span>,</span>
+<span>                      question <span class="op">=</span> <span class="st">"What was the revenue of each region?"</span>,</span>
+<span>                      include  <span class="op">=</span> <span class="st">"Reports a revenue figure"</span>,</span>
+<span>                      fields   <span class="op">=</span> <span class="va">fields</span><span class="op">)</span></span>
+<span>  <span class="va">trace</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  <span class="va">kept</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_screen.html">gr_screen</a></span><span class="op">(</span><span class="va">folder</span>, <span class="va">plan</span>, client <span class="op">=</span> <span class="va">client</span>, trace <span class="op">=</span> <span class="va">trace</span><span class="op">)</span></span>
+<span>  <span class="va">found</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_extract.html">gr_extract</a></span><span class="op">(</span><span class="va">kept</span>, <span class="va">plan</span>, client <span class="op">=</span> <span class="va">client</span>, trace <span class="op">=</span> <span class="va">trace</span><span class="op">)</span></span>
+<span>  <span class="va">found</span><span class="op">$</span><span class="va">table</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<h4 data-toc-skip>Run it without a model</h4>
+<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> with <code><a href="../reference/hr_client.html">hr_client()</a></code>: <a href="harnessr.html#connecting-to-a-model">“Connecting to a model” in Get started with harnessr</a>.</p>
+<div class="build-code"><pre tabindex="0" aria-label="Run: Screen a folder and extract a table"><code><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">text</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">messages</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="va">m</span><span class="op">$</span><span class="va">content</span>, <span class="st">""</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">" "</span><span class="op">)</span></span>
+<span>  <span class="va">line</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/regmatches.html" class="external-link">regmatches</a></span><span class="op">(</span><span class="va">text</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">regexpr</a></span><span class="op">(</span><span class="st">"Revenue was [0-9.]+ million dollars[.]"</span>, <span class="va">text</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">schema_name</span> <span class="op">==</span> <span class="st">"screening"</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">'{"decision": "include", "reason": "It states revenue.", '</span>,</span>
+<span>                   <span class="st">'"criterion": "Reports a revenue figure", "quote": "%s"}'</span><span class="op">)</span>, <span class="va">line</span><span class="op">)</span></span>
+<span>  <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"revenue": %s, "revenue__quote": "%s"}'</span>,</span>
+<span>            <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub</a></span><span class="op">(</span><span class="st">"[^0-9]*([0-9.]+) .*"</span>, <span class="st">"\\1"</span>, <span class="va">line</span><span class="op">)</span>, <span class="va">line</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">table</span> <span class="op">&lt;-</span> <span class="fu">tabulate_folder</span><span class="op">(</span><span class="va">client</span><span class="op">)</span></span>
+<span><span class="va">table</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"document"</span>, <span class="st">"revenue"</span>, <span class="st">"n_unverified"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<p>The result in this build, from the code as first shown:</p>
+<pre class="build-output" tabindex="0">   document revenue n_unverified status
+1 north.txt    45.2            0     ok
+2 south.txt    51.8            0     ok</pre>
+<h4 data-toc-skip>Guides</h4>
+<ul class="build-guides">
+<li><a href="review.html#whole-path">“The whole path, once” in Many documents and literature reviews</a></li>
+<li><a href="review-check.html">Checking a review against people</a></li>
+<li><a href="ingest.html#before-reading-a-whole-folder">“Before reading a whole folder” in Getting text out of files</a></li>
+</ul></article><article class="build-panel" id="build-agent" aria-labelledby="build-agent-name"><a class="build-close" href="#build">Close</a>
+<h3 data-toc-skip tabindex="-1" id="build-agent-name">Run a coding agent on a task</h3>
+<ol class="build-steps" role="list">
+<li class="build-step">
+<h4 data-toc-skip>task <code>ag_task()</code>
+</h4>
+<p class="build-title">A coding task</p>
+<p>ag_task() says what a run should do: the repository and commit it starts from, what to ask the model, and how to check the result.</p>
+<p class="build-links"><a href="../reference/ag_task.html">Help page of ag_task()</a> <a href="agent.html#a-repository-and-a-task">“A repository and a task” in Coding agent: runs from task to patch</a></p>
+<details class="build-settings"><summary>Arguments of <code>ag_task()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>repo</code></td>
+<td></td>
+<td>A folder inside a git repository. It is only read.</td>
+</tr>
+<tr>
+<td><code>prompt</code></td>
+<td></td>
+<td>What to ask the model, as you would ask a person.</td>
+</tr>
+<tr>
+<td><code>test</code></td>
+<td><code>NULL</code></td>
+<td>How to check the result: NULL for no check, "testthat" to run testthat::test_dir("tests/testthat"), or the command itself as a character vector, run in the workspace.</td>
+</tr>
+<tr>
+<td><code>ref</code></td>
+<td><code>"HEAD"</code></td>
+<td>The commit, branch or tag to start from. The run sees what is committed there. It leaves out uncommitted edits and untracked files without a warning, so commit first.</td>
+</tr>
+<tr>
+<td><code>id</code></td>
+<td><code>NULL</code></td>
+<td>A short name for the task, used in the run's folder name.</td>
+</tr>
+<tr>
+<td><code>protected</code></td>
+<td><code>NULL</code></td>
+<td>Paths the run may not change, on top of the policy's defaults (see ag_policy()).</td>
+</tr>
+<tr>
+<td><code>hidden</code></td>
+<td><code>NULL</code></td>
+<td>Files the model never sees, written into the workspace only while the test gate runs: a named list of file contents, each name a path inside the repository.</td>
+</tr>
+<tr>
+<td><code>cluster</code></td>
+<td><code>NULL</code></td>
+<td>The group the task belongs to, for experiment reports (see hr_experiment_report()); the task's id by default.</td>
+</tr>
+<tr>
+<td><code>replaced</code></td>
+<td><code>c("remove", "keep")</code></td>
+<td>What to do with a file that a hidden one replaces: "remove" (the default) takes it out of the workspace before the model starts, so the visible tests are the rest of the suite; "keep" leaves it.</td>
+</tr>
+<tr>
+<td><code>family</code></td>
+<td><code>NULL</code></td>
+<td>The kind of task, such as "bugfix" or "feature", or NULL.</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td><code>NULL</code></td>
+<td>The task's size, such as "small" or "large", or NULL; the rules controller can choose by it.</td>
+</tr>
+<tr>
+<td><code>tags</code></td>
+<td><code>NULL</code></td>
+<td>Labels for reporting, such as "unstated_names" for a task whose tests call a function the prompt never names, or NULL.</td>
+</tr>
+<tr>
+<td><code>test_parse</code></td>
+<td><code>c("testthat", "exit")</code></td>
+<td>How the result of the test command is read. "testthat" (the default) reads the last testthat summary line the command prints, [ FAIL n | WARN n | SKIP n | PASS n ]: a command that prints none is judged an error whatever its exit code, so the run can never pass. "exit" reads the exit code, for a command such as make test or pytest: 0 is a pass and anything else one failure.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>settings <code>hr_config()</code>
+</h4>
+<p class="build-title">A run configuration</p>
+<p>hr_config() builds one validated object that holds every setting of a harness run: its value, the evidence for its default and who may change it. Start from a profile, lay a model's overlay on top, then your own values; each layer wins over the one before.</p>
+<p class="build-links"><a href="../reference/hr_config.html">Help page of hr_config()</a> <a href="context.html#strategies">“Context strategies” in Context: budgets, fitting and cutting</a></p>
+<div class="build-choice" data-build-choice="agent.settings" data-build-label="Choose the context strategy">
+<details open><summary>4 choices for <code>context.strategy</code></summary><p>Type one of these values in the marked place of the code.</p>
+<ul>
+<li data-build-value="clear_then_summary">
+<code>"clear_then_summary"</code> <span class="build-what">Clears old tool results, then folds the oldest messages into a summary.</span>
+</li>
+<li data-build-value="clear_tool_outputs">
+<code>"clear_tool_outputs"</code> (in the code) <span class="build-what">Replaces old tool results with stubs that keep their call id.</span>
+</li>
+<li data-build-value="none">
+<code>"none"</code> <span class="build-what">Sends every message as it is.</span>
+</li>
+<li data-build-value="state_snapshot">
+<code>"state_snapshot"</code> <span class="build-what">Clears tool results a later call made stale, then states the current state in one message.</span>
+</li>
+</ul></details><details><summary>Not offered, because this code stops with them</summary><ul>
+<li>
+<code>"summary"</code> <span class="build-what">For hr_conversation(condense = "summary") only, not a value of context.strategy: folds runs of old turns into summaries.</span> <span class="build-note">Stopped: <code>context.strategy</code> must be one of "clear_tool_outputs", "clear_then_summary", "state_snapshot", "none".</span>
+</li>
+</ul></details>
+</div>
+<details class="build-settings"><summary>Settings of the run, as the code first shows it</summary><pre class="build-output" tabindex="0">&lt;hr_config 0.3&gt; profile automated (automated), hash bc63f40705b6
+Modules on: tests (verifier); clear_tool_outputs (context_strategy); bash, create, edit, run_tests, search, view (tool); react_min (loop)
+Settings with evidence:
+  model.actor                    NULL                   inferred
+  model.summarizer               NULL                   inferred
+  model.effort                   provider_default       inferred
+  model.thinking                 auto                   inferred
+  model.thinking_history         keep                   inferred
+  model.initial_output_tokens    NULL                   practice
+  loop.kind                      react_min              inferred
+  loop.max_tool_retries          3                      inferred
+  tools.catalog                  bash_plus_atomic       inferred
+  tools.output_tokens            2000                   tested
+  context.strategy               clear_tool_outputs     inferred (set)
+  context.restate_constraints    TRUE                   inferred
+  verifier.kind                  tests                  inferred
+  verifier.extra                                        inferred
+  verifier.baseline              FALSE                  inferred
+  repair.rounds                  3                      inferred
+  repair.keep_best               TRUE                   inferred
+  guards.near_budget_fraction    0.9                    practice
+  guards.continue_truncated      TRUE                   inferred
+  guards.max_continuations       2                      practice
+  guards.empty_patch             TRUE                   practice
+  safety.sandbox                 auto                   inferred
+  safety.command_allowlist       FALSE                  inferred
+  safety.network                 FALSE                  inferred
+  safety.unattended              FALSE                  inferred
+  safety.mask_secrets            TRUE                   inferred
+  safety.secret_guard            TRUE                   inferred
+  safety.apply_patch             FALSE                  practice
+  objective.goal                 quality                inferred
+  controller.mode                off                    inferred
+  oversight.on_underspecified    none                   inferred
+  oversight.self_confidence      FALSE                  inferred
+  instructions.files             AGENTS.md, CLAUDE.md   inferred
+  knowledge.sources                                     inferred
+  scratch.file                   NULL                   inferred
+  instructions.precedence        none                   inferred
+  params.model_may_set           FALSE                  inferred
+Settings that are guesses, to calibrate:
+  loop.trace_save                throttled              guess
+  loop.auto_resume               0                      guess
+  tools.omit                                            guess
+  tools.extra                                           guess
+  tools.test_filter              FALSE                  guess
+  tools.view_unchanged           FALSE                  guess
+  tools.feedback_tokens          500                    guess
+  tools.search_max_hits          100                    guess
+  tools.timeout_s                300                    guess
+  context.trigger_fraction       0.7                    guess
+  context.max_tokens             240000                 guess
+  context.keep_fraction          0.5                    guess
+  context.keep_recent            4                      guess
+  context.keep_steps             0                      guess
+  context.summary_max_tokens     NULL                   guess
+  context.summary_effort         provider_default       guess
+  context.restate_task           TRUE                   guess
+  prompts.set                    2026-12.2              guess
+  repair.policy                  fixed                  guess
+  repair.patience                0                      guess
+  repair.proposals               FALSE                  guess
+  repair.strategy                continue               guess
+  repair.best_by                 passed                 guess
+  guards.repeat_threshold        3                      guess
+  budget.max_steps               100                    guess
+  budget.max_usd                 3                      guess
+  budget.max_wall_clock_s        1800                   guess
+  budget.max_calls               120                    guess
+  budget.max_tokens              2000000                guess
+  transport.max_retries          NULL                   guess
+  transport.timeout_s            NULL                   guess
+  transport.cache_ttl            client                 guess
+  transport.cache_marks          client                 guess
+  safety.sandbox_image           NULL                   guess
+  safety.sandbox_memory          4                      guess
+  safety.sandbox_cpus            Inf                    guess
+  safety.allowlist_only                                 guess
+  safety.new_tests               FALSE                  guess
+  safety.ignored_files           include                guess
+  safety.data_framing            FALSE                  guess
+  safety.max_denials             5                      guess
+  objective.max_quality_loss     0.02                   guess
+  controller.rules                                      guess
+  knowledge.max_tokens           4000                   guess
+  improve.mode                   off                    guess
+  improve.propose_tools          FALSE                  guess
+  instructions.max_tokens        4000                   guess
+  params.model_bounds                                   guess</pre></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>run <code>ag_run()</code>
+</h4>
+<p class="build-title">Run a coding task</p>
+<p>ag_run() runs a task to one terminal state: it prepares a sandbox from the task's commit, offers the model the tools, passes every tool call through the policy, runs the tests when the model finishes and sends the failures back for repair, and stops at the first cap reached.</p>
+<p class="build-links"><a href="../reference/ag_run.html">Help page of ag_run()</a> <a href="agent-internals.html#the-run-in-this-guide">“The run in this guide” in How the coding agent works</a></p>
+<details class="build-settings"><summary>Arguments of <code>ag_run()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>task</code></td>
+<td></td>
+<td>An ag_task().</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td></td>
+<td>A client that returns tool calls without running them, such as hr_client(model = "claude-sonnet-5-5", api = "messages") for Claude (it caches the repeated conversation) or hr_client(api = "chat"), or for offline runs hr_script_client() or hr_mock_client().</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td><code>hr_config("laptop")</code></td>
+<td>A run configuration from hr_config().</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The model to ask; the configuration's model.actor, or the client's, when NULL.</td>
+</tr>
+<tr>
+<td><code>run_dir</code></td>
+<td><code>NULL</code></td>
+<td>The run folder, new or empty. Required: a run writes its record there and nowhere else, and harnessr never deletes it. A folder under tempdir() is lost when R closes.</td>
+</tr>
+<tr>
+<td><code>sandbox</code></td>
+<td><code>NULL</code></td>
+<td>The sandbox kind; the configuration's safety.sandbox when NULL, where "auto" is "container" for a real model and "copy" for an offline client.</td>
+</tr>
+<tr>
+<td><code>approve</code></td>
+<td><code>NULL</code></td>
+<td>A function of (call, reason) that asks a person about a call the policy wants approved, for runs that are not automated. It returns TRUE to approve.</td>
+</tr>
+<tr>
+<td><code>keep_sandbox</code></td>
+<td><code>FALSE</code></td>
+<td>Whether to keep the sandbox's folder after the run.</td>
+</tr>
+<tr>
+<td><code>allow_uncapped</code></td>
+<td><code>FALSE</code></td>
+<td>Whether a run with a real model may run with its dollar cap switched off (budget.max_usd = Inf), or on a model with no registered price, whose cost the dollar cap cannot hold: the run's own, the one that writes its summaries (model.summarizer) or the reviewer's of approve_rules.</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Passed to the sandbox, such as image for "container".</td>
+</tr>
+<tr>
+<td><code>approve_rules</code></td>
+<td><code>NULL</code></td>
+<td>NULL (the default), or the exact commands you approve in advance, from ag_approve_rules().</td>
+</tr>
+<tr>
+<td><code>deliver</code></td>
+<td><code>c("patch", "branch")</code></td>
+<td>How a passed run hands its change over. "patch" (the default) leaves it in the run folder. "branch" also makes a new local branch, harnessr/&lt;run id&gt;, with one commit on the commit the run started from, by the committer harnessr.</td>
+</tr>
+</tbody>
+</table></details><p class="build-title">Parts you can add or replace</p>
+<ul class="build-parts">
+<li><details><summary>tool (11)</summary><p><a href="extending.html#tool">“A read-only tool for the coding agent” in Extending harnessr</a></p>
+<ul>
+<li>
+<code>bash</code> Runs a shell command in the workspace.</li>
+<li>
+<code>create</code> Writes a new file.</li>
+<li>
+<code>edit</code> Replaces one exact string in a file.</li>
+<li>
+<code>read_document</code> Read lines of one documentation file of the repository.</li>
+<li>
+<code>read_knowledge</code> Reads a file of the reference material a person provided, read-only.</li>
+<li>
+<code>run_tests</code> Runs the task's tests.</li>
+<li>
+<code>search</code> Searches the workspace's text files.</li>
+<li>
+<code>search_docs</code> Word search over the repository's documentation files.</li>
+<li>
+<code>search_knowledge</code> Searches the reference material a person provided, read-only.</li>
+<li>
+<code>set_parameter</code> Changes a setting the model may set, within the bounds a person gave.</li>
+<li>
+<code>view</code> Shows a file's lines, or a folder's entries.</li>
+</ul></details></li>
+<li><details><summary>verifier (3)</summary><p><a href="extending.html#verifier">“A verifier” in Extending harnessr</a></p>
+<ul>
+<li>
+<code>entailment</code> A model reads whether a passage supports a claim, backed by a verbatim quote. Advisory.</li>
+<li>
+<code>quote</code> A quote appears in its source text.</li>
+<li>
+<code>tests</code> A testthat run passes, with at least one expectation.</li>
+</ul></details></li>
+<li><details><summary>sandbox (2)</summary><p><a href="extending.html#sandbox-loop">“Sandboxes and loops” in Extending harnessr</a></p>
+<ul>
+<li>
+<code>container</code> The workspace in a container with no network.</li>
+<li>
+<code>copy</code> A fresh workspace from git archive, on this machine.</li>
+</ul></details></li>
+<li><details><summary>loop (1)</summary><p><a href="extending.html#sandbox-loop">“Sandboxes and loops” in Extending harnessr</a></p>
+<ul><li>
+<code>react_min</code> Tool calls until the model finishes, then the test gate and repair rounds.</li></ul></details></li>
+</ul>
+</li>
+<li class="build-step build-next">
+<h4 data-toc-skip><a href="experiments.html#agent-runner">Compare two versions of the agent</a></h4>
+</li>
+</ol>
+<h4 data-toc-skip>The code</h4>
+<div class="build-code"><pre class="downlit" tabindex="0" aria-label="Code: Run a coding agent on a task"><code>run_agent &lt;- function(client) {
+  # This script makes `repo`, a small git repository with a test that fails.
+  # Put the path of your own repository there.
+  source(system.file("examples", "scripted-run.R", package = "harnessr"),
+         local = TRUE)
+  task &lt;- ag_task(repo, "Make f() add one to its argument.",
+                  test = "testthat", id = "add-one")
+  settings &lt;- hr_config("automated", context.strategy = "<mark class="build-slot" data-build-slot="agent.settings">clear_tool_outputs</mark>")
+  ag_run(task, client, settings, model = "mock-model",
+         run_dir = tempfile("run-"))
+}</code></pre></div>
+<p class="build-tried">Each choice offered was run in this code.</p>
+<h4 data-toc-skip>Run it without a model</h4>
+<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> with <code><a href="../reference/hr_client.html">hr_client()</a></code> and put the model's id in place of <code>"mock-model"</code>: <a href="agent.html#running-with-a-real-model">“Running with a real model” in Coding agent: runs from task to patch</a>.</p>
+<div class="build-code"><pre tabindex="0" aria-label="Run: Run a coding agent on a task"><code><span><span class="co"># The same script defines scripted_model(), which views the file and edits it.</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"examples"</span>, <span class="st">"scripted-run.R"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span>,</span>
+<span>       local <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">run_agent</span><span class="op">(</span><span class="fu">scripted_model</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">result</span><span class="op">$</span><span class="va">status</span></span></code></pre></div>
+<p>The result in this build, from the code as first shown:</p>
+<pre class="build-output" tabindex="0">[1] "passed"</pre>
+<h4 data-toc-skip>Guides</h4>
+<ul class="build-guides">
+<li><a href="agent.html#a-run">“A run” in Coding agent: runs from task to patch</a></li>
+<li><a href="agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
+<li><a href="agent.html#running-with-a-real-model">“Running with a real model” in Coding agent: runs from task to patch</a></li>
+</ul></article><article class="build-panel" id="build-compare" aria-labelledby="build-compare-name"><a class="build-close" href="#build">Close</a>
+<h3 data-toc-skip tabindex="-1" id="build-compare-name">Compare two versions</h3>
+<ol class="build-steps" role="list">
+<li class="build-step">
+<h4 data-toc-skip>versions <code>hr_chain()</code>
+</h4>
+<p class="build-title">Run steps in order as one arm</p>
+<p>hr_chain() turns steps into an hr_arm() whose run passes the item to the first step, what that returns to the second, and so on, and returns what the last step returns.</p>
+<p class="build-links"><a href="../reference/hr_chain.html">Help page of hr_chain()</a> <a href="first-harness.html#change">“Change one thing” in Your first harness: build it, change it, test it</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_chain()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Steps, or a chain to derive from followed by steps and NULLs.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The chain's name, one string, as an arm's name.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The chain's version, one string.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>examples <code>hr_reference()</code>
+</h4>
+<p class="build-title">A reference set to score arms against</p>
+<p>A reference holds the items a benchmark runs every arm on, the label each item is scored against, the cluster it belongs to (the unit whose items share errors, such as a document or a task), and the split it is in.</p>
+<p class="build-links"><a href="../reference/hr_reference.html">Help page of hr_reference()</a> <a href="evaluate.html#references-and-splits">“References and splits” in Measuring and comparing configurations</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_reference()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>items</code></td>
+<td></td>
+<td>The items, one per element: a named list whose names are the item ids and whose elements are the payloads the arms are given (any R object: a question, a question with a file path, a record), a named character vector (names are ids, values payloads), or an unnamed character vector of ids, which are then their own payloads.</td>
+</tr>
+<tr>
+<td><code>labels</code></td>
+<td></td>
+<td>The label of each item, one per item: an atomic vector, or a list whose elements may hold several accepted answers. NA or a blank for an item with no label, which is scored NA.</td>
+</tr>
+<tr>
+<td><code>cluster</code></td>
+<td></td>
+<td>The cluster of each item, one per item, or one value for all. Taken as text.</td>
+</tr>
+<tr>
+<td><code>split</code></td>
+<td><code>c("dev", "exploratory", "calibration", "test", "final")</code></td>
+<td>The split of each item, one per item, or one value for all: "dev", "exploratory", "calibration", "test" or "final". Without split, every item goes in "dev".</td>
+</tr>
+<tr>
+<td><code>inclusion_prob</code></td>
+<td><code>1</code></td>
+<td>The probability each item was drawn into the reference, in (0, 1]: one per item or one for all.</td>
+</tr>
+<tr>
+<td><code>strata</code></td>
+<td><code>NULL</code></td>
+<td>The sampling stratum of each item, or NULL.</td>
+</tr>
+<tr>
+<td><code>coders</code></td>
+<td><code>NULL</code></td>
+<td>The labels individual coders gave, one row per item and one column per coder (a matrix or data frame), or NULL.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>score <code>hr_scorer()</code>
+</h4>
+<p class="build-title">A rule for scoring an arm's output</p>
+<p>A scorer is a function fn(item, output, label) that hr_benchmark() calls once per run of an arm on an item. item is the item's payload, output what the arm returned, and label the item's label from hr_reference().</p>
+<p class="build-links"><a href="../reference/hr_scorer.html">Help page of hr_scorer()</a> <a href="evaluate.html#arms-and-scorers">“Arms and scorers” in Measuring and comparing configurations</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_scorer()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>fn</code></td>
+<td></td>
+<td>A function of (item, output, label) returning the list above.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The scorer's name, one string; it is recorded with the benchmark.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>run <code>hr_benchmark()</code>
+</h4>
+<p class="build-title">Run arms against a reference</p>
+<p>Runs every arm on every item of the chosen split(s) of reference, runs times, scores each output with scorer, and returns one row per cluster x item x arm x run. Rows are ordered that way, and the runs are made in the same order.</p>
+<p class="build-links"><a href="../reference/hr_benchmark.html">Help page of hr_benchmark()</a> <a href="evaluate.html#running-a-benchmark">“Running a benchmark” in Measuring and comparing configurations</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_benchmark()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>arms</code></td>
+<td></td>
+<td>An hr_arm() or a list of them, with unique names.</td>
+</tr>
+<tr>
+<td><code>reference</code></td>
+<td></td>
+<td>An hr_reference().</td>
+</tr>
+<tr>
+<td><code>runs</code></td>
+<td><code>5</code></td>
+<td>The number of times each arm runs on each item: a whole number, at least 1. Use 5 or more; fewer warns.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td></td>
+<td>The client passed to the arms in ctx$client, or NULL for arms that call no model.</td>
+</tr>
+<tr>
+<td><code>scorer</code></td>
+<td><code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code></td>
+<td>An hr_scorer(); hr_scorer_exact() by default.</td>
+</tr>
+<tr>
+<td><code>split</code></td>
+<td><code>"test"</code></td>
+<td>The split or splits of the reference to run on.</td>
+</tr>
+<tr>
+<td><code>governor</code></td>
+<td><code>NULL</code></td>
+<td>An hr_governor() the whole benchmark is held to, or NULL to take the limits from hr_options().</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td><code>1</code></td>
+<td>The seed of the arms' private random stream, one number in the range set.seed() takes: at most .Machine$integer.max either side of 0.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+<li class="build-step">
+<h4 data-toc-skip>report <code>hr_report()</code>
+</h4>
+<p class="build-title">Report a benchmark with intervals</p>
+<p>Turns the scored rows of an hr_benchmark() into accuracy with intervals that respect clustering, paired differences between arms, stability across runs, pass^k, cost, the cost-accuracy frontier, failure counts and variance components.</p>
+<p class="build-links"><a href="../reference/hr_report.html">Help page of hr_report()</a> <a href="evaluate.html#reading-the-report">“Reading the report” in Measuring and comparing configurations</a></p>
+<details class="build-settings"><summary>Arguments of <code>hr_report()</code></summary><table class="table build-table">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>bench</code></td>
+<td></td>
+<td>An hr_benchmark() result, or a data frame with at least the columns cluster, item, arm, run and correct.</td>
+</tr>
+<tr>
+<td><code>contrasts</code></td>
+<td><code>NULL</code></td>
+<td>Pairs of arms to compare: a two-column character matrix of arm names, each row giving first minus second. NULL compares every pair, in benchmark order.</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td><code>2000</code></td>
+<td>Number of cluster bootstrap resamples, at least 100.</td>
+</tr>
+<tr>
+<td><code>conf</code></td>
+<td><code>0.95</code></td>
+<td>Confidence level of every interval.</td>
+</tr>
+<tr>
+<td><code>k</code></td>
+<td><code>c(1, 3, 5)</code></td>
+<td>The values of k for pass^k.</td>
+</tr>
+<tr>
+<td><code>seed</code></td>
+<td><code>1</code></td>
+<td>Seed of the private random stream the resamples are drawn from; the caller's random state is left as it was.</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>c("auto", "bootstrap", "cluster_t", "bayes", "exact")</code></td>
+<td>"auto", "bootstrap", "cluster_t", "bayes" or "exact", as above.</td>
+</tr>
+<tr>
+<td><code>confirmatory</code></td>
+<td><code>FALSE</code></td>
+<td>TRUE for a confirmatory report, which raises the default B to 5000 and refuses dev-split rows. Left unset, it is TRUE when registration holds a confirmatory contrast.</td>
+</tr>
+<tr>
+<td><code>registration</code></td>
+<td><code>NULL</code></td>
+<td>An hr_register_contrasts() result for the reference this benchmark scored, or NULL.</td>
+</tr>
+<tr>
+<td><code>auto_bootstrap_at</code></td>
+<td><code>c(items = 300, clusters = 30)</code></td>
+<td>Under method = "auto", the size at which the report switches from the cluster-robust t interval to the studentised cluster bootstrap: c(items = , clusters = ), both reached.</td>
+</tr>
+<tr>
+<td><code>min_runs</code></td>
+<td><code>5L</code></td>
+<td>The fewest runs for which the report gives intervals; below it the report is descriptive only. A whole number, 2 or more; default 5, untested: no simulation backs that number.</td>
+</tr>
+<tr>
+<td><code>budget_stops</code></td>
+<td><code>c("withhold", "drop_items", "count_wrong")</code></td>
+<td>What the registered non-inferiority test does when a reportable run of an arm the registration names ended in a budget stop: "withhold" (the default, the test is not run), "drop_items" (it runs on the items none of those arms was stopped on, and only when the stops look like the budget running out) or "count_wrong" (the stops count as wrong, as elsewhere in the report).</td>
+</tr>
+<tr>
+<td><code>registered_items</code></td>
+<td><code>c("require", "note")</code></td>
+<td>What a report with a registration does when the table does not hold the items the registration was made for: "require" (the default) refuses it with hr_registration_mismatch, "note" reports it and says so in a note.</td>
+</tr>
+</tbody>
+</table></details>
+</li>
+</ol>
+<h4 data-toc-skip>The code</h4>
+<div class="build-code"><pre tabindex="0" aria-label="Code: Compare two versions"><code><span><span class="va">compare_versions</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">client</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">version</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">name</span>, <span class="va">wording</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">ask</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"ask"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">input</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
+<span>      <span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">ctx</span><span class="op">$</span><span class="va">client</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">wording</span>, <span class="st">"Message:"</span>, <span class="va">input</span><span class="op">)</span>,</span>
+<span>                     trace <span class="op">=</span> <span class="va">ctx</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
+<span>      <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="va">res</span><span class="op">$</span><span class="va">ok</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/stop.html" class="external-link">stop</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">error</span><span class="op">)</span></span>
+<span>      <span class="va">res</span><span class="op">$</span><span class="va">text</span></span>
+<span>    <span class="op">}</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="../reference/hr_chain.html">hr_chain</a></span><span class="op">(</span><span class="va">ask</span>, name <span class="op">=</span> <span class="va">name</span><span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span>  <span class="va">question</span> <span class="op">&lt;-</span> <span class="st">"Which team answers this: delivery, billing or technical?"</span></span>
+<span>  <span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Version.html" class="external-link">version</a></span><span class="op">(</span><span class="st">"plain"</span>, <span class="va">question</span><span class="op">)</span>,</span>
+<span>               <span class="fu"><a href="https://rdrr.io/r/base/Version.html" class="external-link">version</a></span><span class="op">(</span><span class="st">"one-word"</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">question</span>, <span class="st">"Answer in one word."</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span>  <span class="va">messages</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>m1 <span class="op">=</span> <span class="st">"Hello, my parcel has not come."</span>,</span>
+<span>                m2 <span class="op">=</span> <span class="st">"The courier left a card and no parcel."</span>,</span>
+<span>                m3 <span class="op">=</span> <span class="st">"Hello, I was charged twice."</span>,</span>
+<span>                m4 <span class="op">=</span> <span class="st">"Please send me the invoice for May."</span>,</span>
+<span>                m5 <span class="op">=</span> <span class="st">"Hello, the app closes when I open it."</span>,</span>
+<span>                m6 <span class="op">=</span> <span class="st">"I cannot log in."</span><span class="op">)</span></span>
+<span>  <span class="va">examples</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_reference.html">hr_reference</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span>,</span>
+<span>                           labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"delivery"</span>, <span class="st">"billing"</span>, <span class="st">"technical"</span><span class="op">)</span>,</span>
+<span>                                        each <span class="op">=</span> <span class="fl">2</span><span class="op">)</span>,</span>
+<span>                           cluster <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span>, split <span class="op">=</span> <span class="st">"test"</span><span class="op">)</span></span>
+<span>  <span class="va">right_team</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer.html">hr_scorer</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">item</span>, <span class="va">output</span>, <span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>correct <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">output</span>, <span class="va">label</span><span class="op">)</span>, outcome <span class="op">=</span> <span class="va">output</span>, failure_kind <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span>
+<span>  <span class="op">}</span>, name <span class="op">=</span> <span class="st">"right_team"</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">examples</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">client</span>, scorer <span class="op">=</span> <span class="va">right_team</span>,</span>
+<span>               governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">100</span>, max_cost_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<h4 data-toc-skip>Run it without a model</h4>
+<p>A stand-in plays the model, so this sends nothing. For a real model, make <code>client</code> with <code><a href="../reference/hr_client.html">hr_client()</a></code>: <a href="harnessr.html#connecting-to-a-model">“Connecting to a model” in Get started with harnessr</a>.</p>
+<div class="build-code"><pre tabindex="0" aria-label="Run: Compare two versions"><code><span><span class="va">client</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">prompt</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">messages</span><span class="op">)</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
+<span>  <span class="va">team</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"parcel"</span>, <span class="va">prompt</span><span class="op">)</span><span class="op">)</span> <span class="st">"delivery"</span></span>
+<span>          <span class="kw">else</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"charged|invoice"</span>, <span class="va">prompt</span><span class="op">)</span><span class="op">)</span> <span class="st">"billing"</span></span>
+<span>          <span class="kw">else</span> <span class="st">"technical"</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"Hello"</span>, <span class="va">prompt</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"one word"</span>, <span class="va">prompt</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"This is a question for the"</span>, <span class="va">team</span>, <span class="st">"team."</span><span class="op">)</span></span>
+<span>  <span class="op">}</span> <span class="kw">else</span> <span class="va">team</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu">compare_versions</span><span class="op">(</span><span class="va">client</span><span class="op">)</span></span>
+<span><span class="va">report</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span>
+<span><span class="va">report</span><span class="op">$</span><span class="va">contrasts</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm1"</span>, <span class="st">"arm2"</span>, <span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span></code></pre></div>
+<p>The result in this build, from the code as first shown:</p>
+<pre class="build-output" tabindex="0">   arm1     arm2 estimate lower      upper
+1 plain one-word     -0.5    -1 0.07479957</pre>
+<h4 data-toc-skip>Guides</h4>
+<ul class="build-guides">
+<li><a href="first-harness.html#compare">“Compare the two versions” in Your first harness: build it, change it, test it</a></li>
+<li><a href="evaluate.html#planning">“Planning the size” in Measuring and comparing configurations</a></li>
+<li><a href="experiments.html#run">“Running an experiment” in Experiments, calibration and proposals</a></li>
+</ul></article>
+</div>
+<div class="section level2">
+<h2 id="functions">The functions of each layer<a class="anchor" aria-label="anchor" href="#functions"></a>
+</h2>
+<p>This part shows the main functions of each layer, in the order a
 piece of work meets them. Choose a function to see what it does, its
 arguments with their defaults, and links to its help page and to the
 guide section that explains it. It is not every function: the <a href="../reference/index.html">reference index</a> lists all of them by
@@ -192,8 +2216,15 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_run"><code>ag_run()</code></a></li>
 <li><a class="map-box" href="#fn-ag_resume"><code>ag_resume()</code></a></li>
 <li><a class="map-box" href="#fn-ag_replay"><code>ag_replay()</code></a></li>
-<li><a class="map-box" href="#fn-ag_swarm"><code>ag_swarm()</code></a></li>
 <li><a class="map-box" href="#fn-ag_notes"><code>ag_notes()</code></a></li>
+</ul></section><section class="map-group"><h3 data-toc-skip>Several agents</h3>
+<ul>
+<li><a class="map-box" href="#fn-ag_swarm"><code>ag_swarm()</code></a></li>
+<li><a class="map-box" href="#fn-ag_swarm_combine"><code>ag_swarm_combine()</code></a></li>
+<li><a class="map-box" href="#fn-ag_swarm_planner"><code>ag_swarm_planner()</code></a></li>
+<li><a class="map-box" href="#fn-ag_step"><code>ag_step()</code></a></li>
+<li><a class="map-box" href="#fn-ag_team"><code>ag_team()</code></a></li>
+<li><a class="map-box" href="#fn-ag_flow_design"><code>ag_flow_design()</code></a></li>
 </ul></section><section class="map-group"><h3 data-toc-skip>Policy and sandbox</h3>
 <ul>
 <li><a class="map-box" href="#fn-ag_policy"><code>ag_policy()</code></a></li>
@@ -212,13 +2243,12 @@ each guide covers.</p>
 <li><a class="map-box" href="#fn-ag_experiment_runner"><code>ag_experiment_runner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_edits_arm"><code>ag_edits_arm()</code></a></li>
 <li><a class="map-box" href="#fn-ag_swarm_arm"><code>ag_swarm_arm()</code></a></li>
-<li><a class="map-box" href="#fn-ag_swarm_planner"><code>ag_swarm_planner()</code></a></li>
 <li><a class="map-box" href="#fn-ag_calibrate"><code>ag_calibrate()</code></a></li>
 </ul></section><p class="map-all"><a href="../reference/index.html#coding-agent">See all 48 <code>ag_</code> functions, by what they do</a></p>
 </section></nav><aside class="map-panels" aria-label="The chosen function"><article class="map-panel" id="fn-hr_call" aria-label="hr_call()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>hr_call()</code></h3>
 <p class="map-title">Call a model</p>
-<p>Call a model</p>
+<p>Sends one request to a model and returns its reply. hr_call() checks the request against the run's spending and call limits first. A paid API bills each request sent.</p>
 <p class="map-links"><a href="../reference/hr_call.html">Help page</a> <a href="core.html#a-first-call">“A first call” in The core: calls, clients and results</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
@@ -266,7 +2296,7 @@ each guide covers.</p>
 <tr>
 <td><code>trace</code></td>
 <td><code>NULL</code></td>
-<td>Optional gr_trace to record this call into.</td>
+<td>Optional gr_trace to record this call into. The limits of a run (max_calls, max_cost_usd and the others, see hr_governor()) are counted over the calls of one trace.</td>
 </tr>
 <tr>
 <td><code>label</code></td>
@@ -315,7 +2345,7 @@ each guide covers.</p>
 <tr>
 <td><code>model</code></td>
 <td><code>NULL</code></td>
-<td>Default chat model id.</td>
+<td>Default chat model id. Left out, it is the model option, which starts as an OpenAI model: with api = "messages" name a Claude model here or in each call.</td>
 </tr>
 <tr>
 <td><code>api</code></td>
@@ -340,17 +2370,17 @@ each guide covers.</p>
 <tr>
 <td><code>max_retries</code></td>
 <td><code>NULL</code></td>
-<td>Retry policy for transient failures.</td>
+<td>How many times to try a transient failure again (0 to 10), and the base of the pause between tries in seconds (0 to 60).</td>
 </tr>
 <tr>
 <td><code>retry_pause_base</code></td>
 <td><code>NULL</code></td>
-<td>Retry policy for transient failures.</td>
+<td>How many times to try a transient failure again (0 to 10), and the base of the pause between tries in seconds (0 to 60).</td>
 </tr>
 <tr>
 <td><code>timeout</code></td>
 <td><code>NULL</code></td>
-<td>Per-request timeout in seconds.</td>
+<td>Seconds one request may take, 1 to 3600. NULL takes hr_options("request_timeout"), 120 unless you changed it. A value outside the range is moved to its nearest end without a warning.</td>
 </tr>
 <tr>
 <td><code>extra_body</code></td>
@@ -406,7 +2436,7 @@ each guide covers.</p>
 <h3 data-toc-skip><code>hr_schema()</code></h3>
 <p class="map-title">Collect parameters into a schema</p>
 <p>Collect parameters into a schema</p>
-<p class="map-links"><a href="../reference/hr_schema.html">Help page</a> <a href="core.html#structured">“Structured replies” in The core: calls, clients and results</a></p>
+<p class="map-links"><a href="../reference/hr_schema.html">Help page</a> <a href="extending.html#parameter-schemas">“Parameter schemas” in Extending harnessr</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -460,7 +2490,7 @@ each guide covers.</p>
 <tr>
 <td><code>max_usd</code></td>
 <td><code>0.5</code></td>
-<td>The most the loop may spend, in US dollars.</td>
+<td>The most the loop may spend, in US dollars. It holds only for a model with a registered price. The built-in models have none, so set the prices with hr_register_model() first.</td>
 </tr>
 <tr>
 <td><code>max_tokens</code></td>
@@ -470,7 +2500,7 @@ each guide covers.</p>
 <tr>
 <td><code>max_output</code></td>
 <td><code>NULL</code></td>
-<td>The output cap of each request, or NULL for the default.</td>
+<td>The output cap of each request, or NULL for the default. The dollar and token caps count every request at this cap before it is sent, so set it, for example to 2000.</td>
 </tr>
 <tr>
 <td><code>max_result_chars</code></td>
@@ -1334,7 +3364,7 @@ each guide covers.</p>
 <tr>
 <td><code>params</code></td>
 <td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td>A named list of the step's settings.</td>
+<td>A named list of the step's settings. A 64-bit integer in it is read as hr_arm() reads one.</td>
 </tr>
 <tr>
 <td><code>schema</code></td>
@@ -1400,7 +3430,7 @@ each guide covers.</p>
 <h3 data-toc-skip><code>hr_flow()</code></h3>
 <p class="map-title">Run steps as a graph, with branches and loops, as one arm</p>
 <p>hr_flow() turns steps into an hr_arm(), as hr_chain() does, and lets them branch, join and loop. Wire a step with hr_node(); one given as it is follows the step before it, so a flow of plain steps runs as a chain does.</p>
-<p class="map-links"><a href="../reference/hr_flow.html">Help page</a> <a href="compose.html#branches-and-loops">“Branches and loops” in Composing steps into chains</a></p>
+<p class="map-links"><a href="../reference/hr_flow.html">Help page</a> <a href="workflows.html#first">“A first workflow: two steps” in Building workflows</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -2238,7 +4268,7 @@ each guide covers.</p>
 <tr>
 <td><code>client</code></td>
 <td><code>NULL</code></td>
-<td>A gr_client. Wrap it in hr_cache_client() for a long run: with a durable cache directory, a restart pays for nothing it has already answered.</td>
+<td>An hr_client(). NULL (the default) builds one from the session's settings: the requests go to your provider and are billed, and without an API key the call stops with an error of class gr_auth_error.</td>
 </tr>
 <tr>
 <td><code>store</code></td>
@@ -2253,7 +4283,7 @@ each guide covers.</p>
 <tr>
 <td><code>max_total_usd</code></td>
 <td><code>NULL</code></td>
-<td>Stop once the run has spent this much, in US dollars. NULL, the default, is 25: five times the default limit for one document. The run says so before it starts.</td>
+<td>Stop once the run has spent this much, in US dollars: 25 when NULL, the default, and no limit when Inf. The 25 is five times the default limit for one document.</td>
 </tr>
 <tr>
 <td><code>max_total_calls</code></td>
@@ -2268,7 +4298,7 @@ each guide covers.</p>
 <tr>
 <td><code>recursive</code></td>
 <td><code>FALSE</code></td>
-<td>Descend into subdirectories when sources is a directory.</td>
+<td>Descend into subdirectories when sources is a directory. When it is FALSE, a message counts the readable files left out there.</td>
 </tr>
 <tr>
 <td><code>trace</code></td>
@@ -2366,17 +4396,17 @@ each guide covers.</p>
 <tr>
 <td><code>recipe</code></td>
 <td><code>"research"</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>client</code></td>
 <td><code>NULL</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>store</code></td>
 <td><code>NULL</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>screen_tokens</code></td>
@@ -2386,12 +4416,12 @@ each guide covers.</p>
 <tr>
 <td><code>on_error</code></td>
 <td><code>c("continue", "stop")</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>max_total_usd</code></td>
 <td><code>NULL</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>max_total_calls</code></td>
@@ -2401,12 +4431,12 @@ each guide covers.</p>
 <tr>
 <td><code>keep_answers</code></td>
 <td><code>FALSE</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>recursive</code></td>
 <td><code>FALSE</code></td>
-<td>As gr_extract().</td>
+<td>As gr_extract(). The default recipe removes captions, and the reference list with all that follows it, before the model sees the text; clean = "standard" keeps them.</td>
 </tr>
 <tr>
 <td><code>trace</code></td>
@@ -2609,7 +4639,7 @@ each guide covers.</p>
 <tr>
 <td><code>client</code></td>
 <td><code>NULL</code></td>
-<td>A gr_client.</td>
+<td>An hr_client(). NULL (the default) builds one from the session's settings: the requests go to your provider and are billed, and without an API key the call stops with an error of class gr_auth_error.</td>
 </tr>
 <tr>
 <td><code>model</code></td>
@@ -2728,7 +4758,7 @@ each guide covers.</p>
 <tr>
 <td><code>path</code></td>
 <td></td>
-<td>Where to write the file.</td>
+<td>Where to write the HTML file. A file already there is replaced without asking. The report quotes passages from your documents, so check who may read them before you share it.</td>
 </tr>
 <tr>
 <td><code>screening</code></td>
@@ -2817,7 +4847,7 @@ each guide covers.</p>
 <tr>
 <td><code>ref</code></td>
 <td><code>"HEAD"</code></td>
-<td>The commit to start from.</td>
+<td>The commit, branch or tag to start from. The run sees what is committed there. It leaves out uncommitted edits and untracked files without a warning, so commit first.</td>
 </tr>
 <tr>
 <td><code>id</code></td>
@@ -2886,7 +4916,7 @@ each guide covers.</p>
 <tr>
 <td><code>client</code></td>
 <td></td>
-<td>A client that returns tool calls without running them, such as hr_client(api = "messages") for Claude (it caches the repeated conversation) or hr_client(api = "chat"), or for offline runs hr_script_client() or hr_mock_client().</td>
+<td>A client that returns tool calls without running them, such as hr_client(model = "claude-sonnet-5-5", api = "messages") for Claude (it caches the repeated conversation) or hr_client(api = "chat"), or for offline runs hr_script_client() or hr_mock_client().</td>
 </tr>
 <tr>
 <td><code>config</code></td>
@@ -3022,11 +5052,45 @@ each guide covers.</p>
 <td>The sandbox kind to replay in; the kind the run was recorded in (the sandbox of run.json) when NULL.</td>
 </tr>
 </tbody>
+</table></article><article class="map-panel" id="fn-ag_notes" aria-label="ag_notes()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_notes()</code></h3>
+<p class="map-title">Notes that later runs can look up</p>
+<p>ag_notes() opens a folder of notes about one repository, and makes it the first time.</p>
+<p class="map-links"><a href="../reference/ag_notes.html">Help page</a> <a href="agent.html#notes">“Notes from earlier runs” in Coding agent: runs from task to patch</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>dir</code></td>
+<td></td>
+<td>The folder of the notes.</td>
+</tr>
+<tr>
+<td><code>repo</code></td>
+<td><code>NULL</code></td>
+<td>The repository they are about. Needed the first time. Give it again when the repository has moved.</td>
+</tr>
+<tr>
+<td><code>accept</code></td>
+<td><code>NULL</code></td>
+<td>Who accepts a proposed note: "person", or "tests_passed" for the rule above. NULL keeps what the folder has, "person" at first.</td>
+</tr>
+<tr>
+<td><code>max_notes</code></td>
+<td><code>NULL</code></td>
+<td>The most accepted notes to keep, or NULL for what the folder has, 100 at first. A lower number takes effect at once: the oldest notes the rule accepted are deleted until the rest fit.</td>
+</tr>
+</tbody>
 </table></article><article class="map-panel" id="fn-ag_swarm" aria-label="ag_swarm()"><a class="map-close" href="#map" aria-label="Close">Close</a>
 <h3 data-toc-skip><code>ag_swarm()</code></h3>
 <p class="map-title">Run several coding agents at once</p>
 <p>ag_swarm() runs a list of coding tasks, several at a time, under one budget. Each task is an ordinary ag_run() in its own sandbox, from the same commit. The agents work independently and do not talk to each other. ag_swarm_combine() then checks that their patches work together.</p>
-<p class="map-links"><a href="../reference/ag_swarm.html">Help page</a> <a href="agent.html#swarm">“Several tasks at once” in Coding agent: runs from task to patch</a></p>
+<p class="map-links"><a href="../reference/ag_swarm.html">Help page</a> <a href="swarms.html#first-swarm">“A first swarm, offline” in Swarms and teams of agents</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -3043,7 +5107,7 @@ each guide covers.</p>
 <tr>
 <td><code>client</code></td>
 <td></td>
-<td>The client every run uses, or a function of the task that returns one.</td>
+<td>The client every run uses, or a function of the task that returns one. With a planner, the function is also called with the task as you gave it, before it is divided.</td>
 </tr>
 <tr>
 <td><code>config</code></td>
@@ -3106,11 +5170,11 @@ each guide covers.</p>
 <td>Passed to every run's sandbox, such as image or memory.</td>
 </tr>
 </tbody>
-</table></article><article class="map-panel" id="fn-ag_notes" aria-label="ag_notes()"><a class="map-close" href="#map" aria-label="Close">Close</a>
-<h3 data-toc-skip><code>ag_notes()</code></h3>
-<p class="map-title">Notes that later runs can look up</p>
-<p>ag_notes() opens a folder of notes about one repository, and makes it the first time.</p>
-<p class="map-links"><a href="../reference/ag_notes.html">Help page</a> <a href="agent.html#notes">“Notes from earlier runs” in Coding agent: runs from task to patch</a></p>
+</table></article><article class="map-panel" id="fn-ag_swarm_combine" aria-label="ag_swarm_combine()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_swarm_combine()</code></h3>
+<p class="map-title">Check that the patches of a swarm work together</p>
+<p>Merges the patches of a swarm's tasks in a sandbox, runs a test on the result and returns the verdict with the merged patch. It makes no model call and never edits a patch.</p>
+<p class="map-links"><a href="../reference/ag_swarm_combine.html">Help page</a> <a href="swarms.html#combine">“Putting the patches together” in Swarms and teams of agents</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -3120,24 +5184,305 @@ each guide covers.</p>
 </tr></thead>
 <tbody>
 <tr>
-<td><code>dir</code></td>
+<td><code>swarm</code></td>
 <td></td>
-<td>The folder of the notes.</td>
+<td>An ag_swarm() result, or the folder of one.</td>
 </tr>
 <tr>
-<td><code>repo</code></td>
+<td><code>tasks</code></td>
 <td><code>NULL</code></td>
-<td>The repository they are about. Needed the first time. Give it again when the repository has moved.</td>
+<td>The ids of the tasks to merge, in order. NULL takes every task that ended "passed" or "submitted".</td>
 </tr>
 <tr>
-<td><code>accept</code></td>
+<td><code>test</code></td>
 <td><code>NULL</code></td>
-<td>Who accepts a proposed note: "person", or "tests_passed" for the rule above. NULL keeps what the folder has, "person" at first.</td>
+<td>The test of the merged result: "testthat" or a command, as in ag_task(). NULL is for a swarm made with a planner: the test and the hidden tests of the task that was divided.</td>
 </tr>
 <tr>
-<td><code>max_notes</code></td>
+<td><code>test_parse</code></td>
+<td><code>c("testthat", "exit")</code></td>
+<td>As in ag_task().</td>
+</tr>
+<tr>
+<td><code>deliver</code></td>
+<td><code>c("patch", "branch")</code></td>
+<td>"branch" also makes a branch in your repository when the test passed and nothing is missing; see Details.</td>
+</tr>
+<tr>
+<td><code>sandbox</code></td>
 <td><code>NULL</code></td>
-<td>The most accepted notes to keep, or NULL for what the folder has, 100 at first. A lower number takes effect at once: the oldest notes the rule accepted are deleted until the rest fit.</td>
+<td>The sandbox kind, or NULL for the one the runs used. What a real model wrote runs only in a sandbox that isolates it, such as "container".</td>
+</tr>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>Passed to the sandbox, such as image or memory.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_swarm_planner" aria-label="ag_swarm_planner()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_swarm_planner()</code></h3>
+<p class="map-title">Let a model divide a task among agents</p>
+<p>ag_swarm_planner() goes in the planner of ag_swarm(), or in place of the parts of ag_swarm_arm(). For each task, a model then decides whether to use one agent or several, how many, and what each does. It is off unless you give it, and you set the most agents it may use.</p>
+<p class="map-links"><a href="../reference/ag_swarm_planner.html">Help page</a> <a href="swarms.html#swarm-planner">“Let a model divide it” in Swarms and teams of agents</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>max_agents</code></td>
+<td><code>4L</code></td>
+<td>The most agents a task may be divided among: a whole number of 2 or more.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The planner's model, or NULL for the model that runs the task.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>The planner's client, or NULL for the run's own.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_step" aria-label="ag_step()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_step()</code></h3>
+<p class="map-title">An agent as a step</p>
+<p>ag_step() gives an agent one job and makes it a step for hr_flow() or for an hr_chain() in a benchmark. Each agent can have its own model, tools and limits. A chain run by hand takes one only without a trace of its own.</p>
+<p class="map-links"><a href="../reference/ag_step.html">Help page</a> <a href="workflows.html#agents">“Use agents as steps” in Building workflows</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td></td>
+<td>The step's name.</td>
+</tr>
+<tr>
+<td><code>job</code></td>
+<td></td>
+<td>What the agent is to do, one string.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The agent's model, or NULL for the model.actor of config, or else the client's own.</td>
+</tr>
+<tr>
+<td><code>config</code></td>
+<td><code>NULL</code></td>
+<td>An hr_config(), for a coding agent. One with safety.apply_patch on is refused.</td>
+</tr>
+<tr>
+<td><code>tools</code></td>
+<td><code>NULL</code></td>
+<td>A list of hr_tool_fn() tools, for an agent that looks things up.</td>
+</tr>
+<tr>
+<td><code>max_usd</code></td>
+<td><code>1</code></td>
+<td>The most one run of the step may spend, in US dollars.</td>
+</tr>
+<tr>
+<td><code>max_steps</code></td>
+<td><code>8L</code></td>
+<td>The most requests an agent with tools may make.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>A client for this agent alone, or NULL for the run's.</td>
+</tr>
+<tr>
+<td><code>task</code></td>
+<td><code>NULL</code></td>
+<td>NULL, or a function of (input, ctx) that returns the ag_task() a coding agent works on.</td>
+</tr>
+<tr>
+<td><code>run_dir</code></td>
+<td><code>NULL</code></td>
+<td>A folder for a coding agent's run folders, one for each time it runs, or NULL for a temporary one.</td>
+</tr>
+<tr>
+<td><code>max_input_chars</code></td>
+<td><code>50000L</code></td>
+<td>The most characters given to the agent from the steps before it.</td>
+</tr>
+<tr>
+<td><code>start</code></td>
+<td><code>c("commit", "patch")</code></td>
+<td>Where a coding agent starts: "commit", or "patch", the commit with the patch of the step before it applied.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The step's version, one string. The code of the tools that config names in tools.extra, and the texts of a prompt set of your own, as registered when the step is made, are part of the step's identity.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_team" aria-label="ag_team()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_team()</code></h3>
+<p class="map-title">Agents that work together</p>
+<p>ag_team() lets agents from ag_step() send each other messages, in rounds, within one budget. The team is a step, so it runs in hr_flow() or in an hr_chain() of a benchmark, and can be compared there with one agent. A chain run by hand takes a team only without a trace of its own.</p>
+<p class="map-links"><a href="../reference/ag_team.html">Help page</a> <a href="workflows.html#teams">“Agents that work together” in Building workflows</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>...</code></td>
+<td></td>
+<td>The agents, each from ag_step() and named. At least two.</td>
+</tr>
+<tr>
+<td><code>shape</code></td>
+<td><code>c("subagents", "peers", "network")</code></td>
+<td>Who sends to whom: see Shapes.</td>
+</tr>
+<tr>
+<td><code>links</code></td>
+<td><code>NULL</code></td>
+<td>For a network, a data frame with columns from and to.</td>
+</tr>
+<tr>
+<td><code>rounds</code></td>
+<td><code>3L</code></td>
+<td>The most rounds.</td>
+</tr>
+<tr>
+<td><code>max_usd</code></td>
+<td></td>
+<td>The most the whole team may spend in one run, in US dollars. What is left is divided among the agents still to work in a round.</td>
+</tr>
+<tr>
+<td><code>task</code></td>
+<td><code>NULL</code></td>
+<td>NULL, or a function of (input, ctx) that returns the ag_task() the coding agents work on. Without it, the step's input or the flow's item is used.</td>
+</tr>
+<tr>
+<td><code>run_dir</code></td>
+<td><code>NULL</code></td>
+<td>A folder for the coding agents' run folders, or NULL for a temporary one.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>"team"</code></td>
+<td>The step's name.</td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td><code>"0.0.1"</code></td>
+<td>The step's version, one string.</td>
+</tr>
+</tbody>
+</table></article><article class="map-panel" id="fn-ag_flow_design" aria-label="ag_flow_design()"><a class="map-close" href="#map" aria-label="Close">Close</a>
+<h3 data-toc-skip><code>ag_flow_design()</code></h3>
+<p class="map-title">Let a model design a workflow</p>
+<p>ag_flow_design() asks a model to put a workflow together for a task, from parts you give. It may choose the parts, their order, the branches, the loops, the teams and what each agent is asked to do. You see the design first. Nothing runs until you run its flow, unless you set approve = FALSE.</p>
+<p class="map-links"><a href="../reference/ag_flow_design.html">Help page</a> <a href="workflows.html#design">“Let a model design it” in Building workflows</a></p>
+<table class="table map-args">
+<caption>Arguments</caption>
+<thead><tr>
+<th scope="col">Argument</th>
+<th scope="col">Default</th>
+<th scope="col">What it is</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><code>task</code></td>
+<td></td>
+<td>What to do: one string, or an ag_task() when a part is a coding agent.</td>
+</tr>
+<tr>
+<td><code>parts</code></td>
+<td></td>
+<td>A named list of steps, from ag_step() or hr_step(). A design may use a part more than once.</td>
+</tr>
+<tr>
+<td><code>about</code></td>
+<td><code>NULL</code></td>
+<td>What the parts do, a character vector named by part. An agent is described by its job when you say nothing. Every other step needs a line here.</td>
+</tr>
+<tr>
+<td><code>shapes</code></td>
+<td><code>character(0)</code></td>
+<td>The team shapes a design may use: any of "subagents", "peers" and "network" (see ag_team()). None unless you give it.</td>
+</tr>
+<tr>
+<td><code>conditions</code></td>
+<td><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td>A named list of functions of a step's input that return TRUE or FALSE, named so that a model understands them.</td>
+</tr>
+<tr>
+<td><code>max_agents</code></td>
+<td><code>4L</code></td>
+<td>The most agents in a design. Members of teams and agents that check count too.</td>
+</tr>
+<tr>
+<td><code>max_steps</code></td>
+<td><code>10L</code></td>
+<td>The most steps in a design.</td>
+</tr>
+<tr>
+<td><code>max_times</code></td>
+<td><code>3L</code></td>
+<td>The most times a step may be done again.</td>
+</tr>
+<tr>
+<td><code>max_rounds</code></td>
+<td><code>3L</code></td>
+<td>The most rounds of a team.</td>
+</tr>
+<tr>
+<td><code>max_usd</code></td>
+<td></td>
+<td>The most the request and the flow may spend together, in US dollars.</td>
+</tr>
+<tr>
+<td><code>fallback</code></td>
+<td><code>NULL</code></td>
+<td>What does the task when there is no design to use: a flow or another hr_arm(), or a step. NULL uses the first agent in parts.</td>
+</tr>
+<tr>
+<td><code>approve</code></td>
+<td><code>TRUE</code></td>
+<td>TRUE returns the flow without running it. FALSE runs it at once.</td>
+</tr>
+<tr>
+<td><code>model</code></td>
+<td><code>NULL</code></td>
+<td>The model that designs, or NULL for the client's own.</td>
+</tr>
+<tr>
+<td><code>client</code></td>
+<td><code>NULL</code></td>
+<td>The client that is asked, and that runs the agents without one of their own.</td>
+</tr>
+<tr>
+<td><code>design</code></td>
+<td><code>NULL</code></td>
+<td>A design to use in place of asking a model: a list, or a JSON file.</td>
+</tr>
+<tr>
+<td><code>save_to</code></td>
+<td><code>NULL</code></td>
+<td>A file to write the design to, or NULL.</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>"designed"</code></td>
+<td>The name of the flow or the step.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_policy" aria-label="ag_policy()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -3351,7 +5696,7 @@ each guide covers.</p>
 <h3 data-toc-skip><code>ag_diagnose()</code></h3>
 <p class="map-title">Diagnose finished runs</p>
 <p>ag_diagnose() reads every run folder under path (each folder holding a result.json and the trace.json of ag_run()) and reports what went wrong inside them, and where the steps, the time and the tokens went.</p>
-<p class="map-links"><a href="../reference/ag_diagnose.html">Help page</a> <a href="agent.html#what-a-run-did">“What a run did” in Coding agent: runs from task to patch</a></p>
+<p class="map-links"><a href="../reference/ag_diagnose.html">Help page</a> <a href="agent.html#a-folder-of-runs">“A folder of runs” in Coding agent: runs from task to patch</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -3368,7 +5713,7 @@ each guide covers.</p>
 <h3 data-toc-skip><code>ag_trace_mine()</code></h3>
 <p class="map-title">What a recorded agent run did</p>
 <p>ag_trace_mine() reads one agent run's trace and reports what it did and where it went wrong: how often the context was compacted, how much of what compaction cut was mentioned again later, repeated tool results and calls, the largest turns, whether the run neared its budget, streaks of failures, and three surprises.</p>
-<p class="map-links"><a href="../reference/ag_trace_mine.html">Help page</a> <a href="agent.html#what-a-run-did">“What a run did” in Coding agent: runs from task to patch</a></p>
+<p class="map-links"><a href="../reference/ag_trace_mine.html">Help page</a> <a href="agent.html#one-run-in-detail">“One run in detail” in Coding agent: runs from task to patch</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -3479,7 +5824,7 @@ each guide covers.</p>
 <h3 data-toc-skip><code>ag_swarm_arm()</code></h3>
 <p class="map-title">An experiment arm in which several agents share a task</p>
 <p>ag_swarm_arm() makes an arm for hr_experiment(), run by ag_experiment_runner(), that gives each part of a task to a separate agent and tests their patches together. It is for a study of whether that beats one agent. The agents work independently: they do not talk to each other.</p>
-<p class="map-links"><a href="../reference/ag_swarm_arm.html">Help page</a> <a href="experiments.html#swarm-arm">“A swarm as an arm” in Experiments, calibration and proposals</a></p>
+<p class="map-links"><a href="../reference/ag_swarm_arm.html">Help page</a> <a href="swarms.html#swarm-arm">“Is it better than one agent?” in Swarms and teams of agents</a></p>
 <table class="table map-args">
 <caption>Arguments</caption>
 <thead><tr>
@@ -3497,35 +5842,6 @@ each guide covers.</p>
 <td><code>parts</code></td>
 <td></td>
 <td>The parts of each task: a list by task id, a function of the task, or an ag_swarm_planner(). See Parts.</td>
-</tr>
-</tbody>
-</table></article><article class="map-panel" id="fn-ag_swarm_planner" aria-label="ag_swarm_planner()"><a class="map-close" href="#map" aria-label="Close">Close</a>
-<h3 data-toc-skip><code>ag_swarm_planner()</code></h3>
-<p class="map-title">Let a model divide a task among agents</p>
-<p>ag_swarm_planner() goes in the planner of ag_swarm(), or in place of the parts of ag_swarm_arm(). For each task, a model then decides whether to use one agent or several, how many, and what each does. It is off unless you give it, and you set the most agents it may use.</p>
-<p class="map-links"><a href="../reference/ag_swarm_planner.html">Help page</a> <a href="experiments.html#swarm-planner">“Let a model divide the task” in Experiments, calibration and proposals</a></p>
-<table class="table map-args">
-<caption>Arguments</caption>
-<thead><tr>
-<th scope="col">Argument</th>
-<th scope="col">Default</th>
-<th scope="col">What it is</th>
-</tr></thead>
-<tbody>
-<tr>
-<td><code>max_agents</code></td>
-<td><code>4L</code></td>
-<td>The most agents a task may be divided among: a whole number of 2 or more.</td>
-</tr>
-<tr>
-<td><code>model</code></td>
-<td><code>NULL</code></td>
-<td>The planner's model, or NULL for the model that runs the task.</td>
-</tr>
-<tr>
-<td><code>client</code></td>
-<td><code>NULL</code></td>
-<td>The planner's client, or NULL for the run's own.</td>
 </tr>
 </tbody>
 </table></article><article class="map-panel" id="fn-ag_calibrate" aria-label="ag_calibrate()"><a class="map-close" href="#map" aria-label="Close">Close</a>
@@ -3640,6 +5956,7 @@ each guide covers.</p>
 .map-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
 .map-box { display: block; padding: 0.3rem 0.5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; text-decoration: none; background: var(--bs-tertiary-bg, #f6f8fa); overflow-wrap: anywhere; }
 .map-box code { font-size: 0.85rem; background: none; padding: 0; }
+.map-box, .map-box code, .build-goal { color: #0a58ca; }
 .map-box:hover, .map-box:focus, .map-box[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
 .map-all { flex: 1 0 100%; margin: 0; font-size: 0.9rem; }
 .map-panel { display: none; position: fixed; left: 0; right: 0; bottom: 0; max-height: 55vh; overflow: auto; z-index: 1030; padding: 1rem 1.25rem; background: var(--bs-body-bg, #fff); border-top: 2px solid var(--bs-link-color, #0969da); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.15); }
@@ -3651,6 +5968,40 @@ each guide covers.</p>
 .map-args { width: 100%; font-size: 0.9rem; }
 .map-args caption { caption-side: top; font-weight: 600; }
 .map-args td, .map-args th { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
+.build-goals { list-style: none; margin: 1rem 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; }
+.build-goal { display: block; height: 100%; padding: 0.6rem 0.8rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; background: var(--bs-tertiary-bg, #f6f8fa); text-decoration: none; font-weight: 600; }
+.build-goal:hover, .build-goal:focus-visible, .build-goal[aria-current="true"] { border-color: var(--bs-link-color, #0969da); outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 1px; }
+.build-panel { display: none; scroll-margin-top: 5rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.build-panel:target { display: block; }
+.build-panel h3 { margin-top: 0; }
+.build-panel h4 { font-size: 1.05rem; font-weight: 700; margin: 1.25rem 0 0.5rem; }
+.build-panel a:focus-visible, .build-panel button:focus-visible, .build-panel select:focus-visible, .build-panel summary:focus-visible, .build-panel pre:focus-visible, .build-panel h3:focus { outline: 2px solid var(--bs-link-color, #0969da); outline-offset: 2px; }
+.build-close { float: right; }
+.build-steps { list-style: none; margin: 0; padding: 0; }
+.build-step { position: relative; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 8px; padding: 0.75rem 1rem; margin: 0 0 2rem; }
+.build-step:last-child { margin-bottom: 0; }
+.build-step:not(:last-child)::after { content: "\2193"; content: "\2193" / ""; position: absolute; left: 0; right: 0; bottom: -1.85rem; text-align: center; font-size: 1.2rem; line-height: 1.6rem; }
+.build-step h4 { margin: 0 0 0.35rem; }
+.build-step p { margin-bottom: 0.4rem; }
+.build-step ul { padding-left: 1.2rem; margin-bottom: 0.5rem; }
+.build-step .build-parts { list-style: none; padding-left: 0; }
+.build-title { font-weight: 600; }
+.build-links a { display: inline-block; margin-right: 1.25rem; }
+.build-note { font-style: italic; }
+.build-panel summary { cursor: pointer; }
+.build-select { display: block; margin: 0.5rem 0; }
+.build-select select { display: block; max-width: 100%; padding: 0.3rem; font: inherit; color: inherit; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #6e7781); border-radius: 6px; }
+.build-slot { color: inherit; background: none; padding: 0 0.1em; border-bottom: 2px solid var(--bs-link-color, #0969da); font-weight: 700; }
+.build-code { position: relative; }
+.build-panel pre { overflow-x: auto; white-space: pre; padding: 0.75rem; border: 1px solid var(--bs-border-color, #c9d1d9); border-radius: 6px; background: var(--bs-tertiary-bg, #f6f8fa); color: inherit; font-size: 0.85rem; }
+.build-panel pre code { color: inherit; background: none; padding: 0; white-space: pre; word-break: normal; overflow-wrap: normal; }
+.build-output { max-height: 24rem; }
+.build-copy { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.6rem; margin-bottom: 0.35rem; color: inherit; background: var(--bs-body-bg, #fff); border: 1px solid var(--bs-border-color, #6e7781); border-radius: 6px; }
+.build-table { width: 100%; font-size: 0.85rem; }
+.build-table td, .build-table th { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
+.build-table td code { white-space: normal; overflow-wrap: anywhere; }
+.build-settings { overflow-x: auto; }
+@media print { .build-panel { display: block; } .build-close, .build-copy { display: none; } .build-panel details::details-content { display: block; content-visibility: visible; } .build-output { max-height: none; } }
 @media print { .map-panel { display: block; position: static; max-height: none; box-shadow: none; } .map-close { display: none; } }
 </style>
 <script>
@@ -3683,7 +6034,108 @@ each guide covers.</p>
   window.addEventListener("hashchange", mark);
   mark();
 })();
-</script></main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+(function () {
+  // "What you can build". The panels open through the address alone, and every
+  // choice is in the page as text. This adds a menu to each list of choices,
+  // a button that copies the code, Escape to close, and moves the focus.
+  var goals = document.querySelectorAll(".build-goal");
+  function goalOf(hash) {
+    return Array.prototype.filter.call(goals, function (g) { return g.getAttribute("href") === hash; })[0];
+  }
+  var open = null;
+  function show(event) {
+    var goal = goalOf(location.hash), before = open;
+    goals.forEach(function (g) {
+      if (g === goal) g.setAttribute("aria-current", "true"); else g.removeAttribute("aria-current");
+    });
+    open = goal || null;
+    if (!event) return;
+    if (goal) document.querySelector(location.hash + " h3").focus();
+    else if (before && location.hash === "#build") before.focus();
+  }
+
+  // The choices in the address: ?document.read=refine#build-document
+  function setChoice(id, value, first) {
+    var query = new URLSearchParams(location.search);
+    if (value === first) query.delete(id); else query.set(id, value);
+    var text = query.toString();
+    try {
+      history.replaceState(null, "", location.pathname + (text ? "?" + text : "") + location.hash);
+    } catch (e) { /* A page opened as a file may not change its address. */ }
+  }
+  document.querySelectorAll(".build-choice").forEach(function (box) {
+    var id = box.getAttribute("data-build-choice");
+    function slots() { return document.querySelectorAll('[data-build-slot="' + id + '"]'); }
+    var items = box.querySelectorAll("[data-build-value]");
+    var first = slots()[0].textContent;
+    var label = document.createElement("label"), select = document.createElement("select");
+    var said = document.createElement("p");
+    label.className = "build-select";
+    label.textContent = box.getAttribute("data-build-label");
+    said.setAttribute("aria-live", "polite");
+    items.forEach(function (item) {
+      var option = document.createElement("option");
+      option.value = option.textContent = item.getAttribute("data-build-value");
+      select.appendChild(option);
+    });
+    function choose(value) {
+      select.value = value;
+      slots().forEach(function (s) { s.textContent = value; });
+      items.forEach(function (item) {
+        if (item.getAttribute("data-build-value") !== value) return;
+        said.textContent = "";
+        item.querySelectorAll(".build-what, .build-note").forEach(function (part) {
+          part.childNodes.forEach(function (n) { said.appendChild(n.cloneNode(true)); });
+          said.appendChild(document.createTextNode(" "));
+        });
+      });
+    }
+    label.appendChild(select);
+    box.insertBefore(said, box.firstChild);
+    box.insertBefore(label, said);
+    box.querySelector("details").open = false;
+    select.addEventListener("change", function () {
+      choose(select.value);
+      setChoice(id, select.value, first);
+    });
+    var asked = new URLSearchParams(location.search).get(id);
+    choose(Array.prototype.some.call(select.options, function (o) { return o.value === asked; }) ? asked : first);
+  });
+
+  document.querySelectorAll(".build-code").forEach(function (block) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "build-copy";
+    button.textContent = "Copy the code";
+    var said = document.createElement("span");
+    said.setAttribute("role", "status");
+    function done(ok) {
+      said.textContent = ok ? " Copied" : " Not copied. Select the code and copy it.";
+      setTimeout(function () { said.textContent = ""; }, 4000);
+    }
+    button.addEventListener("click", function () {
+      if (!navigator.clipboard) return done(false);
+      navigator.clipboard.writeText(block.querySelector("pre").textContent)
+        .then(function () { done(true); }, function () { done(false); });
+    });
+    block.insertBefore(said, block.firstChild);
+    block.insertBefore(button, said);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && open) location.hash = "#build";
+  });
+  window.addEventListener("beforeprint", function () {
+    document.querySelectorAll(".build-panel details").forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener("hashchange", show);
+  show();
+  // The menus change the height of the page above a panel that is open.
+  if (open) document.querySelector(location.hash).scrollIntoView();
+})();
+</script>
+</div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
 </div>
 

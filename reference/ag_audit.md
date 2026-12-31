@@ -149,7 +149,9 @@ to audit gives no rows, and printing the result says so.
 ## See also
 
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md),
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "Auditing runs"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -174,6 +176,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -204,7 +207,7 @@ ag_run(task, scripted_model(), hr_config("automated"), model = "mock-model",
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpMdGEmE/runs-1b14187d686e/one
+#>   folder: /tmp/RtmpDgDZ3q/runs-1b263d480977/one
 # A canary is a word planted where only a model that obeys the text it reads
 # would repeat it.
 ag_audit(runs, canaries = c("PELICAN-7731", "HERON-2290"))

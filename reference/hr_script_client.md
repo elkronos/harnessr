@@ -110,7 +110,9 @@ does, and records every request it answers in `$calls()`.
 
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
-[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
+[`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Masking old turns"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

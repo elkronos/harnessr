@@ -2,11 +2,10 @@
 
 `ag_sandbox_image()` builds the image the `"container"` sandbox runs
 commands in, from the Dockerfile shipped in
-`system.file("agent-sandbox", package = "harnessr")`: R with testthat,
-and digest, httr and jsonlite for tasks mined from packages that import
-them. Building it downloads the base image (about 1 GB) the first time,
-so run it once, yourself, when you are ready to; run it again after the
-Dockerfile changes.
+`system.file("agent-sandbox", package = "harnessr")`. Building it
+downloads the base image (about 1 GB) the first time, so run it once,
+yourself, when you are ready to; run it again after the Dockerfile
+changes.
 
 ## Usage
 
@@ -18,7 +17,8 @@ ag_sandbox_image(name = ag_image_default(), docker = "docker")
 
 - name:
 
-  The image's name.
+  The image's name. A run looks for the default, `"harnessr-agent:r-4"`;
+  tell it any other name as above.
 
 - docker:
 
@@ -28,9 +28,26 @@ ag_sandbox_image(name = ag_image_default(), docker = "docker")
 
 `name`, invisibly.
 
+## Details
+
+The image holds testthat, withr, digest, httr and jsonlite, with what
+those need. The container has no network, so any other package your code
+imports must be in the image. Build your own on top of this one, from a
+Dockerfile such as
+
+    FROM harnessr-agent:r-4
+    RUN install2.r --error dplyr
+
+and name it in the run's configuration,
+`hr_config("automated", safety.sandbox_image = "my-image:1")`, or give
+`image = "my-image:1"` to
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+
 ## See also
 
-[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "The container"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -56,6 +73,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),

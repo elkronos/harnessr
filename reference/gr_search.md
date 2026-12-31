@@ -74,7 +74,9 @@ one artifact.
 
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
-[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "From a search to a review"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),

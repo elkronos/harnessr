@@ -192,7 +192,10 @@ and per stage for the others. A trace made without one, including those
 the package makes for itself, reads the limits from
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 each time it checks, so changing an option affects runs that are already
-going, as it always has.
+going, as it always has. Limits are counted over one trace. An
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+made with `trace = NULL` is checked by itself, as if it were the whole
+run, so calls without a shared trace have no total limit.
 
 ## A reserve for the closing call
 
@@ -235,7 +238,9 @@ closing request to the lower of the two limits.
 for the session defaults,
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
-to give a model its prices
+to give a model its prices,
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+section "A governor for one run"
 
 ## Examples
 
@@ -259,7 +264,7 @@ res <- hr_call(cl, "hi", model = "my-priced-model", trace = tr)
 res$refused
 #> [1] TRUE
 res$error
-#> [1] "spending limit reached: the 'call' request could cost up to $0.04 (up to 13 prompt tokens, and 4096 reply tokens at its cap), and the run has spent $0 of its $0.001 limit, so it was not sent; raise hr_options(max_cost_usd =) or ask for a smaller max_output"
+#> [1] "spending limit reached: the 'call' request could cost up to $0.04 (up to 13 prompt tokens, and 4096 reply tokens at its cap), and the run has spent $0 of its $0.001 limit, so it was not sent; raise max_cost_usd in the run's hr_governor(), whose default is hr_options(max_cost_usd =), or ask for a smaller max_output"
 
 # A reserve keeps one call for the closing request.
 tr <- hr_trace(governor = hr_governor(max_calls = 3, reserve_calls = 1))

@@ -26,7 +26,9 @@ with an old date against the provider's figures.
 
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
-[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
+[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "The registry's entry for a model"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

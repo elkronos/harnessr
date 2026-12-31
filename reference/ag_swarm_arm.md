@@ -137,7 +137,9 @@ finished sooner.
 to run several agents on work of your own;
 [`ag_experiment_runner()`](https://elkronos.github.io/harnessr/reference/ag_experiment_runner.md),
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md)
+[`ag_edits_arm()`](https://elkronos.github.io/harnessr/reference/ag_edits_arm.md);
+[`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md),
+section "Is it better than one agent?"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -163,6 +165,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

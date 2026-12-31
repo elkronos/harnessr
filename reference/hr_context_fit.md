@@ -87,7 +87,9 @@ pieces all the same. The caller places the notice in the request.
 ## See also
 
 [`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md),
-[`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)
+[`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Fitting pieces into a budget: `hr_context_fit()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

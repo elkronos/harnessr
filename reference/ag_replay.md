@@ -66,7 +66,9 @@ against fresh visible test results. A difference raises
 and
 [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
 to replay a recorded trace under another context strategy or cache
-price, and
+price,
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "Stopping, resuming and replaying", and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
@@ -92,6 +94,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

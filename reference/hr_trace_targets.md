@@ -63,7 +63,9 @@ model call.
 ## See also
 
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
-for enforceable limits.
+for enforceable limits. See
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "Which replies ran over target?".
 
 ## Examples
 

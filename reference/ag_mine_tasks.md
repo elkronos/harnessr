@@ -75,7 +75,10 @@ An
 [`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
 of specifications with `repo = TRUE`, each with `source` holding the
 commit and its subject. Run its tasks with
-`ag_task_set_tasks(set, repo)`.
+`ag_task_set_tasks(set, repo)`. When no commit fits, the call stops with
+an error of class `ag_no_tasks`. Raise `max_r_files`, `max_r_lines` or
+`max_test_files`, or use a repository whose commits change code and its
+tests together.
 
 ## Details
 
@@ -111,7 +114,9 @@ reports it apart, `"state"` writes the names into its prompt, and
 ## See also
 
 [`ag_task_set_verify()`](https://elkronos.github.io/harnessr/reference/ag_task_set_verify.md),
-[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Task sets"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -136,6 +141,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -165,6 +171,6 @@ writeLines("test_that('g doubles', expect_equal(g(2), 4))",
 git("add", "-A")
 git("commit", "--quiet", "--no-verify", "-m", "Add g(), which doubles its argument")
 ag_mine_tasks(repo, "mine")
-#> <ag_task_set> mine, version 8f083efacb51, 1 task(s)
-#>   c9679ab27ff              Add g(), which doubles its argument Make this change in the 
+#> <ag_task_set> mine, version 9a2fcb5a6081, 1 task(s)
+#>   c4fb5ee5c52              Add g(), which doubles its argument Make this change in the 
 ```

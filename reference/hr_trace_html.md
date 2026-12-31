@@ -199,7 +199,8 @@ for a folder of runs,
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
 and
-[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "The report and the timeline"
 
 ## Examples
 

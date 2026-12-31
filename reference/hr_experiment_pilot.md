@@ -96,7 +96,9 @@ can have cost; without `run_usd` the maximum is `NA`.
 ## See also
 
 [`hr_experiment_preview()`](https://elkronos.github.io/harnessr/reference/hr_experiment_preview.md),
-[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md)
+[`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Before you spend"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

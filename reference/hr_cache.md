@@ -125,14 +125,17 @@ to attach one,
 [`hr_cache_stats()`](https://elkronos.github.io/harnessr/reference/hr_cache_stats.md),
 [`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md),
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
-for reproducing a recorded run
+for reproducing a recorded run,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A cache:
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)"
 
 ## Examples
 
 ``` r
 cache <- hr_cache(dir = file.path(tempdir(), "harnessr-example-cache"))
 cache
-#> <gr_cache> /tmp/RtmpMdGEmE/harnessr-example-cache
+#> <gr_cache> /tmp/RtmpDgDZ3q/harnessr-example-cache
 #>   0 entries, 0.0 B on disk; 0 hit(s), 0 miss(es), 0 write(s)
 
 # Nothing is written until a call is cached.

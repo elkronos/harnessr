@@ -100,7 +100,9 @@ to run several,
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)
 for the returned object,
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-for the cost and call caps
+for the cost and call caps,
+[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md),
+section "Your first question"
 
 ## Examples
 

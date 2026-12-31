@@ -52,9 +52,10 @@ A list:
 
 - `duplicates`:
 
-  A data frame with a row for `view` and one for other tools: `results`,
-  `duplicates` (results whose text, with white space made one space, an
-  earlier result had), `tokens`, `duplicate_tokens` and `share`.
+  A data frame with two rows, told apart by `tools` (`"view"` and
+  `"other"`): `results`, `duplicates` (results whose text, with white
+  space made one space, an earlier result had), `tokens`,
+  `duplicate_tokens` and `share`.
 
 - `repeated_steps`:
 
@@ -115,7 +116,9 @@ and
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
 for the page of one run,
 [`hr_context_removed()`](https://elkronos.github.io/harnessr/reference/hr_context_removed.md),
-[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "One run in detail"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -141,6 +144,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

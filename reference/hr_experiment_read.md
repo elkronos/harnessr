@@ -30,9 +30,15 @@ other values the runner returned. The `manifest` attribute holds
 `experiment.json` (the arms' hashes, the tasks and the seeds), and `dir`
 the folder.
 
+A folder with no results, or one that does not exist, gives a result
+with no rows and no error, so check
+[`nrow()`](https://rdrr.io/r/base/nrow.html) when you expected runs.
+
 ## See also
 
-[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "The results as a table"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -130,6 +136,17 @@ Other harness:
 ## Examples
 
 ``` r
-hr_experiment_read(tempfile("none-"))
-#> <hr_experiment> 0 run(s) in /tmp/RtmpMdGEmE/none-1b14618f31d9
+runner <- function(arm, task, seed, run_dir) list(correct = seed > 1, spent_usd = 0.01)
+dir <- tempfile("exp-")
+invisible(hr_experiment(list(a = list()), list(t1 = list(), t2 = list()), runner, dir, seeds = 1:2))
+runs <- hr_experiment_read(dir)
+runs
+#> <hr_experiment> 4 run(s) in /tmp/RtmpDgDZ3q/exp-1b263f768e91
+#>   a                      4 run(s), 2 of 4 scored solved (50%), 0.04 US dollars
+as.data.frame(runs)[, c("arm", "task", "seed", "correct", "spent_usd")]
+#>   arm task seed correct spent_usd
+#> 1   a   t1    1   FALSE      0.01
+#> 2   a   t2    1   FALSE      0.01
+#> 3   a   t1    2    TRUE      0.01
+#> 4   a   t2    2    TRUE      0.01
 ```

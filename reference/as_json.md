@@ -67,7 +67,9 @@ cleaning steps an ingest ran), which are arrays at every length.
 
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
-[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+[`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Trace files"
 
 ## Examples
 

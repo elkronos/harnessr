@@ -473,21 +473,31 @@ as they say.
   reserve, so it does not change how much of a document they fit in one
   request. Untested.
 
-- `near_verbatim_sim` (0.90), `near_verbatim_sim_short` (0.95),
-  `near_verbatim_short_chars` (40):
+- `near_verbatim_sim` (0.90):
 
-  The least similarity a quotation of at least
-  `near_verbatim_short_chars` characters (after normalising), and one
-  shorter than that, needs for the edit-distance matcher to score it
+  The least similarity a quotation of `near_verbatim_short_chars`
+  characters or more needs for the edit-distance matcher to score it
   `near_verbatim` (see
   [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)).
-  The values come from practitioner sources and were not tuned; the
-  matcher's error rates at them were measured on a labelled set of 343
-  true and 162 false quotations (see NEWS). The status is recorded only,
-  unless `accept_near_verbatim = TRUE` (see
+  The values of this setting and the next two come from practitioner
+  sources and were not tuned; the matcher's error rates at them were
+  measured on a labelled set of 343 true and 162 false quotations (see
+  NEWS). The status is recorded only, unless
+  `accept_near_verbatim = TRUE` (see
   [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)).
-  A value other than the default joins the store key of
+  A value of any of the three other than the default joins the store key
+  of
   [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md).
+
+- `near_verbatim_sim_short` (0.95):
+
+  The least similarity a quotation shorter than
+  `near_verbatim_short_chars` needs to be scored `near_verbatim`.
+
+- `near_verbatim_short_chars` (40):
+
+  The length in characters, after normalising, below which a quotation
+  is held to `near_verbatim_sim_short` instead of `near_verbatim_sim`.
 
 ## Where the defaults come from
 
@@ -547,7 +557,9 @@ takes `NULL` to turn its warning off.
 to correct a model's limits,
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
-[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+section "Limits"
 
 ## Examples
 

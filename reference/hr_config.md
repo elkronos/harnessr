@@ -84,6 +84,19 @@ A run configuration wins over
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 for the run it is handed to.
 
+`names(hr_config()$values)` lists every setting, and printing a
+configuration shows each with its value. The default caps are the same
+in every profile: 100 steps (`budget.max_steps`), 120 calls
+(`budget.max_calls`), 3 US dollars (`budget.max_usd`), 1800 seconds
+(`budget.max_wall_clock_s`; `caps` takes it as `minutes`) and 2 million
+tokens (`budget.max_tokens`).
+
+`"automated"` has the settings of `"laptop"` and marks the run as one
+nobody watches: you cannot loosen a tighten-only setting, and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+denies an action that needs a person's approval without asking.
+`"scale"` is the same with `safety.sandbox = "container"`.
+
 A name in `tools.extra` must be a registered tool (see
 `hr_modules("tool")`): an unknown name is an error of class
 `gr_unknown_method`, as it is when a run starts.
@@ -100,7 +113,9 @@ for the modules a configuration switches on,
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
 for the choices a run made, and
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-which takes one
+which takes one;
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Building a configuration"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

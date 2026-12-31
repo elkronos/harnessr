@@ -75,7 +75,9 @@ counts the resolved records in a row of their own.
 
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
 [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md),
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Screening"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
@@ -100,16 +102,16 @@ f <- tempfile(fileext = ".txt")
 writeLines("Participants were adults.", f)
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1b142528b9b3.txt
-#> Extracting 'file1b142528b9b3.txt' with the 'txt' extractor.
+#> [1/1] file1b265b85949e.txt
+#> Extracting 'file1b265b85949e.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~9 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$deferred
-#> [1] "/tmp/RtmpMdGEmE/file1b142528b9b3.txt"
+#> [1] "/tmp/RtmpDgDZ3q/file1b265b85949e.txt"
 s <- gr_resolve(s, basename(f), "include", by = "A. Reviewer",
                 reason = "Methods section describes randomisation.")
 s$table[, c("document", "decision", "screener_decision", "resolved_by")]
 #>               document decision screener_decision resolved_by
-#> 1 file1b142528b9b3.txt  include           unclear A. Reviewer
+#> 1 file1b265b85949e.txt  include           unclear A. Reviewer
 ```

@@ -96,7 +96,9 @@ they need: `extract` one field, `screen` one inclusion criterion, and
 
 [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md),
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),
-[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md)
+[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Checking a module against the contract"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

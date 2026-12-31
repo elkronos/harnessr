@@ -28,7 +28,9 @@ A string of 64 hexadecimal characters.
 
 ## See also
 
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Hashes, differences and options"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

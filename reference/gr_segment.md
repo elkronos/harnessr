@@ -55,7 +55,9 @@ own with page `NA`, and warns.
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),
-[gr_chunks](https://elkronos.github.io/harnessr/reference/gr_chunks.md)
+[gr_chunks](https://elkronos.github.io/harnessr/reference/gr_chunks.md),
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md),
+section "What segmentation produces"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

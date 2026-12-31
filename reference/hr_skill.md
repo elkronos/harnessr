@@ -80,7 +80,8 @@ column naming the skill and the start of its hash.
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Skills"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

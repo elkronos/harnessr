@@ -34,7 +34,9 @@ of class `gr_bad_setting`.
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md),
-[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did each module change?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -138,7 +140,7 @@ hr_module_card("context_strategy", "clear_tool_outputs")
 #>   not for:   Summarising what the cleared results said.
 #>   acts:      condition (the messages pass context.trigger_fraction of the context budget)
 #>   switch:    context.strategy, on by default
-#>   effect:    changes_state; changes requests: no; extra calls: no
+#>   effect:    changes_state; against the defaults, changes requests: no; extra calls: no
 #>   events:    compaction
 #>   watch:     tokens_before, tokens_after, changed, tokens_changed
 #>   egress:    none; untrusted input: no; hidden tests: no

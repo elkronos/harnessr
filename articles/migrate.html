@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Upgrading from older versions">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Upgrading from older versions">
+<meta name="description" content="See which names and behaviour changed since your version, and what to change in your code.
+">
+<meta property="og:description" content="See which names and behaviour changed since your version, and what to change in your code.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -98,19 +112,28 @@
 
     
     
-<p>Read this page if you have code written for readgpt, the package’s
-name up to version 0.6.0, or for its first version (v1), and want it to
-run on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the changes
-in 0.8.0 most likely to stop code written for 0.7.0, and “From harnessr
-0.8.0” those in 0.9.0. Each table lists an old name, the name that
-replaced it and what to change in your code. None of the old names has
-an alias: calling an old function stops with “could not find function”.
-One section has no table: from 0.7.0 built-in models carry no prices, so
-you set the prices you pay. <code>NEWS.md</code> lists every change
+<div class="section level2">
+<h2 id="upgrade">How to upgrade<a class="anchor" aria-label="anchor" href="#upgrade"></a>
+</h2>
+<p>Find the version your code was written for, and work through its
+section and those of the versions after it:</p>
+<ul>
+<li>readgpt 0.6.0: the three sections “From readgpt 0.6.0”. The core
+functions have new names, and built-in models carry no prices.</li>
+<li>harnessr 0.7.0: <a href="#from-0-7-0">“From harnessr 0.7.0”</a>, the
+changes in 0.8.0 most likely to stop your code.</li>
+<li>harnessr 0.8.0: <a href="#from-0-8-0">“From harnessr 0.8.0”</a>,
+those in 0.9.0.</li>
+<li>readgpt’s first version (v1): <a href="#from-v1">“From v1”</a>.</li>
+</ul>
+<p>A table lists the old name or behaviour, the new one and what to
+change. No old name still works: calling an old function stops with
+“could not find function”. <code>NEWS.md</code> lists every change,
 release by release.</p>
-<p>“What still loads”, at the end of this page, lists the old files
-harnessr still reads. harnessr does not read a response cache that
-readgpt 0.5.1 or earlier wrote.</p>
+<p>Upgrading keeps your saved work. <a href="#what-still-loads">“What
+still loads”</a> lists the old files harnessr reads. It does not read a
+response cache that readgpt 0.5.1 or earlier wrote.</p>
+</div>
 <div class="section level2">
 <h2 id="from-readgpt-0-6-0-core-functions-now-start-with-hr_">From readgpt 0.6.0: core functions now start with hr_<a class="anchor" aria-label="anchor" href="#from-readgpt-0-6-0-core-functions-now-start-with-hr_"></a>
 </h2>
@@ -662,6 +685,20 @@ classes, so an object saved before the rename still dispatches. Tests:
 “the renamed constructors still make gr_ classes” and “a gr_result saved
 before the rename prints with its method”, in
 <code>test-core-names.R</code>.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>: the package from the start, when
+your code is old enough to write again.</li>
+<li>
+<code><a href="../articles/first-harness.html">vignette("first-harness")</a></code>: a small harness built from
+one call to a chain with a check.</li>
+<li>The <a href="https://elkronos.github.io/harnessr/news/index.html">changelog</a>:
+every change of each version.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

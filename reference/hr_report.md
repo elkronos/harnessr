@@ -219,8 +219,9 @@ An object of class `hr_bench_report`, a list with
 
 - `failures`:
 
-  Per arm: counts by failure kind, `accuracy` and
-  `accuracy_without_parse_refusal`.
+  Per `arm`: the counts `wrong`, `parse_failure`, `refusal`,
+  `not_in_document`, `budget_stop` and `error`, then `accuracy`,
+  `accuracy_without_parse_refusal` and `runs_dropped`.
 
 - `variance`:
 
@@ -612,7 +613,9 @@ Standards for Proportions. *The Stata Journal*, 19(3), 510-522.
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md),
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
-[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Reading the report"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -86,7 +86,9 @@ and one it must fail, and its conformance check runs both.
 
 [`hr_verdict()`](https://elkronos.github.io/harnessr/reference/hr_verdict.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
-[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A verifier"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

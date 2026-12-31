@@ -149,7 +149,9 @@ found: `"answer"`, `"lure"`, `"superseded"`, `"answer+lure"`,
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-for `refine_state` and `context_policy`
+for `refine_state` and `context_policy`,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "What a request keeps: `context_policy` and `refine_state`"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

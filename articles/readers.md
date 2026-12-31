@@ -8,24 +8,20 @@ strategies *readers*. The reader sets most of a run’s cost and much of
 its answer’s quality: the same chunks read two ways can take one request
 or dozens, and can find a fact or miss it.
 
-Below, every reader runs on one document, and a table matches readers to
-questions.
+You can name another reader in any recipe, change its settings, or
+register one of your own
+([`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)).
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+and
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+are the exception: they always use the readers `extract` and `screen`,
+and what you can change there is how the document is cut and what the
+protocol asks for.
 
-The readers build on three pieces of the core. Each one sizes its
-prompts to the model’s window with
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
-(“How much room a prompt has:
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)”
-in
-[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
-Each takes a reasoning effort, one for the whole read or one per stage
-([`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)).
-Each sends its requests with
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
-under the run’s limits and into the run’s trace (“The trace” in
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
-introduces the package.
+For a first job, read up to [Choosing and placing
+chunks](#choosing-and-placing-chunks): the readers, how to choose one,
+and the recipes. The rest is for when a reader misses something or costs
+too much.
 
 ## Setting up
 
@@ -303,9 +299,10 @@ to skim and which to skip. Then it reads accordingly. It reads every
 section the plan does not mention, so a plan’s silence cannot lose part
 of the document. `ans$notes$plan` records the plan, so you can see that
 “sections 3 and 5 were not read”. If no usable plan comes back,
-`preview` reads everything and marks the answer partial. A skimmed
-section gives one row of evidence per passage the model copied out,
-under the chunk that holds it. A passage no single chunk holds (a
+`preview` reads everything and marks the answer partial.
+
+A skimmed section gives one row of evidence per passage the model copied
+out, under the chunk that holds it. A passage no single chunk holds (a
 paraphrase, or one that runs across two chunks) is shown under its
 section’s chunks, and `ans$notes$skim_unlocated` counts those when there
 are any.
@@ -340,14 +337,17 @@ the steps, searches, reads and answer together. The run’s own limits
 still hold (its trace’s, or the session’s from
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 when the trace has none), and the reader adds a backstop of 5 US dollars
-and 2 million tokens. A loop that reaches its step cap before an answer
-returns `NOT_IN_DOCUMENT`, marked partial. A reply made before any tool
-call ran is marked partial too, whether it answers or says
-`NOT_IN_DOCUMENT`, with `notes$reason` “the model answered without
-reading the document”; so is an answer after searches that matched
-nothing. A tool call that fails, such as a chunk id that does not exist,
-returns the error to the model, which can try again;
-`notes$failed_tool_calls` counts them.
+and 2 million tokens.
+
+A loop that reaches its step cap before an answer returns
+`NOT_IN_DOCUMENT`, marked partial. A reply made before any tool call ran
+is marked partial too, whether it answers or says `NOT_IN_DOCUMENT`,
+with `notes$reason` “the model answered without reading the document”;
+so is an answer after searches that matched nothing.
+
+A tool call that fails, such as a chunk id that does not exist, returns
+the error to the model, which can try again; `notes$failed_tool_calls`
+counts them.
 
 One tool result holds 8,000 characters. A section longer than that is
 shown up to the last chunk that fits, and the result ends with a line
@@ -411,14 +411,19 @@ How well `agentic` reads depends on the model: one that searches badly,
 or answers without reading, does worse than a reader that sends every
 chunk. `agentic` runs only when you name it, as the reader or as what
 `"auto"` uses for a long document (`auto_above`, or
-`hr_options(auto_routes = )`). No built-in recipe uses it. The spec’s
-`effort` and `temperature` reach each of its requests, which match the
-label `agentic`. It always asks for `[chunk N]` citations, whatever
-`cite` says, and `verify = TRUE` checks its evidence as for any reader;
-`premise = TRUE` has no effect on it, and the spec warns. The tool loop
-is
+`hr_options(auto_routes = )`). No built-in recipe uses it.
+
+How it treats the settings of the spec:
+
+- `effort` and `temperature` reach each of its requests, which match the
+  label `agentic`.
+- `cite` has no effect: it always asks for `[chunk N]` citations.
+- `verify = TRUE` checks its evidence as for any reader.
+- `premise = TRUE` has no effect, and the spec warns.
+
+The tool loop is
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
-which any layer can use with tools of its own; it takes an `effort` and
+which any layer can use with tools of its own. It takes an `effort` and
 a `temperature` too, and refuses a tool that is not read-only.
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
 covers the coding agent, which reads a repository with tools in the same
@@ -433,6 +438,16 @@ part answers, on a model you have measured with it. **Recipe:** none.
 `screen` decides whether a document meets a set of criteria. Both belong
 to the literature-review workflow in
 [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md).
+
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+and
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+always read with these two, whatever reader the recipe names. What you
+can change is the segmentation (`recipe =` and `max_tokens =`) and the
+protocol: its fields, their descriptions and its criteria. “Two wordings
+of one field” in
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+tests a description.
 
 ## Choosing a reader
 
@@ -521,29 +536,32 @@ The cut-off of `"auto"` is `auto_max_tokens` in
 number with the smallest effective window recorded for the run’s models:
 the length up to which
 [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
-measured that a model still recalls a fact, or that
-`hr_register_model(effective_window = )` records. A model with none
-recorded falls back to `auto_max_tokens`, and the trace note says so.
-The default is `"fixed"`.
+measured that a model still recalls a fact, or that `effective_window`
+in
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+records. A model with none recorded falls back to `auto_max_tokens`, and
+the trace note says so. The default is `"fixed"`.
 
 [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
 measures the cut-off instead of assuming it. It runs `stuff`, `retrieve`
 and `map_reduce` over a reading set
 ([`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
 see “The same comparison as an experiment” in
-[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)),
-groups the documents by length, and proposes the longest length at which
-`stuff` is, in every bucket up to it, within `tolerance` (0.05) of the
-best reader that reads in pieces. By default it changes nothing. The
-proposal carries an
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md))
+and groups the documents by length. It proposes the longest length at
+which `stuff` is, in every bucket up to it, within `tolerance` (0.05) of
+the best reader that reads in pieces.
+
+By default it changes nothing. The proposal carries an
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 call that sets the cut-off for every model in the session.
 `apply = TRUE` instead sets the cut-off for the model it measured, and
 what reads a longer document, in `hr_options("auto_routes")` (see
-“Routing by recipe or by model” below). The runs are paid requests,
-capped by `max_usd` (5 US dollars) for the whole calibration and
-`run_usd` (0.5) for each run. Here it runs offline on a two-question set
-over the example report:
+“Routing by recipe or by model” below).
+
+The runs are paid requests, capped by `max_usd` (5 US dollars) for the
+whole calibration and `run_usd` (0.5) for each run. Here it runs offline
+on a two-question set over the example report:
 
 ``` r
 
@@ -580,16 +598,17 @@ gr_route_calibrate(example_set, dirname(gr_example()), units_reader, dir = cal_d
 One document can only propose its own length. A useful set holds
 documents across the buckets (`buckets` defaults to 0, 4,000, 16,000 and
 64,000 tokens), with at least 10 scored runs in each cell: a cell with
-fewer warns with class `gr_route_small_sample`. A bucket that no
-document falls in was not measured, and when longer buckets were, the
-proposal does not step across it: the cut-off is the last bucket
-measured below the gap (0 when the empty bucket is the shortest),
+fewer warns with class `gr_route_small_sample`.
+
+A bucket that no document falls in was not measured. When longer buckets
+were, the proposal does not step across the gap: the cut-off is the last
+bucket measured below it, or 0 when the empty bucket is the shortest.
 `proposal$gap_at` names the empty bucket, and a warning of class
 `gr_route_bucket_gap` says so. Empty buckets past the longest document
-are not a gap. Run with the same `dir`, a calibration stopped part way
-resumes. These defaults are provisional: a measurement study now under
-way will inform them, and any change will be announced in NEWS. See
-“Where defaults come from” in
+are not a gap.
+
+Run with the same `dir`, a calibration stopped part way resumes. These
+defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Routing by recipe or by model
@@ -598,10 +617,12 @@ way will inform them, and any change will be announced in NEWS. See
 `"auto"` reads whole, and `auto_above` what reads a longer one:
 `"thorough"`, or the readers `"retrieve"` and `"agentic"`. Given in the
 call they are part of the recipe, so two arms of a study can differ in
-them. `hr_options(auto_routes = )` sets both for one model, and
-`gr_route_calibrate(apply = TRUE)` fills it for the session from what it
-measured. `embedder` names the registered embedder a recipe ranks and
-cuts with.
+them.
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+with `auto_routes` sets both for one model, and
+[`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
+with `apply = TRUE` fills it for the session from what it measured.
+`embedder` names the registered embedder a recipe ranks and cuts with.
 
 **Signs they need changing.** A calibration whose best reader above the
 cut-off is not `map_reduce`, or models of one session whose cut-offs
@@ -675,11 +696,11 @@ document, which reads more naturally when chunks are consecutive; the
 default `"relevance"` puts the best first. `context_order` moves the
 chosen chunks and leaves the choice alone.
 
-**`restate`** (every reader but `extract` and `screen`) repeats the
-question before the excerpts as well as after them, because a question
-asked once, after several thousand tokens of text, is a long way from
-the start of the prompt. `"auto"` does this when the text is long,
-`"always"` and `"never"` override.
+**`restate`** (every reader but `agentic`, `extract` and `screen`)
+repeats the question before the excerpts as well as after them, because
+a question asked once, after several thousand tokens of text, is a long
+way from the start of the prompt. `"auto"` does this when the text is
+long, `"always"` and `"never"` override.
 
 `mmr`, `context_order` and `restate` help on some documents and models
 and not on others, so test them on yours.
@@ -690,11 +711,11 @@ and not on others, so test them on yours.
 ([`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md))
 need *embeddings*. By default harnessr asks the model provider for them,
 which costs a little and needs an internet connection.
-`hr_options(embedder = "lexical")` computes word-matching vectors on
-your machine instead. They are free and exactly repeatable, but they
-match words, so “turnover” will not find “revenue”. Use lexical vectors
-for practice and testing, and real embeddings for real work. `embedder`
-in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+with `embedder = "lexical"` computes word-matching vectors on your
+machine instead. They are free and exactly repeatable, but they match
+words, so “turnover” will not find “revenue”. Use lexical vectors for
+practice and testing, and real embeddings for real work. `embedder` in
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
 sets it for one recipe instead of the session, so two arms of a
 comparison can differ in it.
@@ -962,9 +983,7 @@ gr_verify_evidence(found, chunks)[, c("chunk_id", "kind", "verified", "match")]
 `notes$findings_unverified` the ones dropped because their quote was not
 found. Only `map_reduce` reads the setting, and it cannot yet be
 combined with `premise = TRUE`. The default, `"text"`, reads as before.
-These defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in
+These defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Does the passage support the claim?
@@ -1009,6 +1028,127 @@ that is wrong. Call one yourself on chunks or an answer you built,
 edited or loaded from a file;
 [`?gr_validate_stage`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
 lists the checks.
+
+## Find the passage behind an answer
+
+Suppose an invoice reader turns `0017` into `17`. You want to know what
+the current instructions say and whether the reader saw that rule. Give
+each source a short name. Keep the same name when the file changes. The
+name can differ from the filename.
+
+``` r
+
+instructions <- tempfile(fileext = ".md")
+rule <- "Preserve leading zeros in invoice identifiers."
+writeLines(c("# Invoices", "", rule), instructions)
+sources <- gr_prepare_sources(c(invoices = instructions))
+summary(sources)[c("source", "state", "reason", "passages")]
+#>     source    state reason passages
+#> 1 invoices prepared   <NA>        1
+```
+
+Preparation makes no model requests. It accepts local Markdown and plain
+text. Check the summary before reading. A missing or unsupported file
+has an exclusion reason. Keep the prepared object private because it
+holds both paths and text.
+
+### Check a question before sending any text
+
+For a short document, the `stuff` reader puts the question and every
+prepared passage in one request. Choose a model and ask the reader to
+stop if the passages do not fit. This example uses an offline client and
+its model, whose price is zero.
+
+``` r
+
+offline <- hr_mock_client()
+question <- "What happens to leading zeros?"
+direct <- gr_read_spec("stuff", model = "mock-model", on_overflow = "error")
+plan <- gr_read_preview(sources, "invoices", question, direct)
+print(plan)
+#> One question and one prepared passage. Stop if they do not fit.
+#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
+#> File and fit unchecked. Use gr_check_preview() to check locally.
+#> Cost unknown until a local check.
+#> Local only. Nothing sent. No spending approved.
+```
+
+The preview uses the saved metadata. To check the file and count the
+prompt, allow a local read for this check. If the file changed, prepare
+it again and review the new preview.
+
+``` r
+
+plan_check <- gr_check_preview(plan, sources, "invoices", question, direct,
+                               allow_local = TRUE)
+print(plan_check)
+#> One question and one prepared passage. Stop if they do not fit.
+#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
+#> Checked locally. About 108 input tokens.
+#> Estimated cost at the output limit is 0 US dollars for one request.
+#> Prices as of 2026-12.
+#> Local only. Nothing sent. No spending approved.
+length(offline$calls())
+#> [1] 0
+```
+
+The estimate assumes one request at the output limit. An unknown price
+leaves the cost unknown. For a reasoning model with a low output limit,
+the print adds the higher limit an HTTP client sends and the cost at
+that limit, since the provider can bill all of it. The check sends
+nothing and gives no permission to make a later request. Keep the record
+private if someone could guess your question from its hash.
+
+### Check which passages a reader saw
+
+Here a scripted reader asks for the first chunk and cites it. You can
+use this read on its own to answer a question in a chat application. It
+has no editing tools.
+
+``` r
+
+invoice_chunks <- gr_source_chunks(sources, "invoices")
+request <- list(id = "one", name = "read_chunk", arguments = list(chunk_id = 1L))
+scripted <- hr_script_client(list(
+  list(reply = "", tool_calls = list(request)),
+  list(expect = rule, reply = paste(rule, "[chunk 1]"))
+))
+invoice_answer <- gr_read(invoice_chunks, "What happens to leading zeros?", scripted,
+                          "agentic")
+invoice_answer$answer
+#> [1] "Preserve leading zeros in invoice identifiers. [chunk 1]"
+where <- gr_locate_quote(sources, "invoices", rule, answer = invoice_answer)
+attr(where, "status")
+#> [1] "located"
+where[c("chunk_id", "first", "last", "overlap")]
+#>   chunk_id first last overlap
+#> 1        1    13   58   FALSE
+```
+
+The positions count UTF-8 bytes from one in the extracted text. Both
+ends count. One occurrence can appear in two overlapping chunks. If the
+same words appear at two different positions, the status can be
+`"ambiguous"`. Inspect the surrounding text before choosing a row. An
+incomplete view can hide another occurrence. Search snippets and results
+that never reached a subsequent successful request do not establish a
+location for the answer.
+
+To check a saved citation, pass a single row back as `reference`. By
+default, a changed or missing file stops the lookup. Use
+`mode = "snapshot"` to inspect what the earlier preparation held. This
+cannot tell you what a newer file says.
+
+``` r
+
+stopifnot(identical(attr(where, "status"), "located"), nrow(where) == 1L)
+saved <- where[1, , drop = FALSE]
+unlink(instructions)
+old_view <- gr_locate_quote(sources, "invoices", rule, reference = saved,
+                            mode = "snapshot")
+old_view[c("first", "last")]
+#>   first last
+#> 1    13   58
+```
 
 ## Questions that assume something false
 
@@ -1100,6 +1240,50 @@ so you can tell apart rows that differ only in a number.
 runs two configurations that would do the same work only once, with a
 warning, so you do not pay twice.
 
+## Composing a run from steps
+
+[`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
+builds one stage of a run (ingest, segment or read) as a step, a
+function of `(input, ctx)`.
+[`gr_step_retrieve()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
+ranks the chunks and keeps the best, as `retrieve` does, without asking
+for an answer. Both check a step’s settings when they build it. Inside
+an
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+the steps use the run’s client and trace, so a benchmark counts and
+limits their requests:
+
+``` r
+
+steps <- list(gr_step("segment", method = "structural", max_tokens = 120,
+                      overlap_tokens = 0),
+              gr_step_retrieve(top_k = 2),
+              gr_step("read", reader = "stuff"))
+steps[[2]]
+#> <gr_step> retrieve (retrieve): top_k=2
+by_hand <- hr_arm("rank-then-stuff",
+                  function(item, ctx) Reduce(function(x, step) step(x, ctx), steps, item))
+by_recipe <- gr_arm("needle", list(method = "structural", max_tokens = 120), name = "needle")
+one <- gr_qa_reference(questions = c(revenue = "What was revenue in 2024?"),
+                       documents = gr_example(), answers = list("45.2 million"), split = "dev")
+bench <- hr_benchmark(list(by_hand, by_recipe), one, runs = 5, client = hr_mock_client(stand_in),
+                      split = "dev", scorer = gr_scorer_answer())
+aggregate(cbind(tokens_in, correct) ~ arm, bench, mean)
+#>               arm tokens_in correct
+#> 1          needle       797       1
+#> 2 rank-then-stuff       267       1
+```
+
+The hand-built arm ranks with `retrieve`’s ranking and then reads the
+two chunks it kept with `stuff`, so it sent 267 prompt tokens to the
+`"needle"` recipe’s 797.
+[`?gr_step`](https://elkronos.github.io/harnessr/reference/gr_step.md)
+says what passes between the steps.
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
+runs steps like these in order as one arm and checks their order, and
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+covers it.
+
 ## When a provider cannot do structured replies
 
 `rerank`, `iterative` and `preview` ask the model to reply in a fixed
@@ -1134,31 +1318,59 @@ lists causes from the most common to the least:
 | `NOT_IN_DOCUMENT`, but you can see the answer in the file | `nrow(ans$evidence)`, then [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md) | the chunk holding it never reached the model. Lower `max_tokens`, raise `top_k`, or switch to a reader whose `signature` starts `all\|` |
 | the answer is right but thin | `ans$notes$chunks` against `length(ans$chunks_used)` | most chunks answered `NOT_IN_DOCUMENT`. That is usually correct; if not, the chunk boundaries are cutting the evidence in half, so add `overlap_tokens` ([`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md)) |
 | `ans$partial` is `TRUE` | `print(ans)`, then `ans$notes` and `print(ans$trace)` | `failed_calls` (transport), `dropped_chunks` (did not fit), `call_cap_reached` or `cost_cap_reached` ([`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)), `unread_pages` (no text layer and no OCR), a merge that fell back to joining the answers, or `reason` (no chunks to read, or an `agentic` reply made without reading) |
-| `ans$notes$unverified_evidence` is set | `gr_verify_evidence(ans)` | the model wrote a quotation that is not in the chunk it is attributed to. `match` says how far off: near 1 is a typo, near 0 is invention |
+| `ans$notes$unverified_evidence` is set | [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md) | the model wrote a quotation that is not in the chunk it is attributed to. `match` says how far off: near 1 is a typo, near 0 is invention |
 | `ans$notes$cited_unknown` is set | that value against `ans$chunks_used` | the answer cited a chunk that was never sent to it |
 | figures, dates or percentages are missing | `doc$stats$clean_log` | a cleaning step removed them. `remove_numbers` is off by default; the `legacy` preset turns it on ([`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)) |
-| a scanned PDF comes back nearly empty | `doc$stats$chars` and `doc$stats$unread_pages`, and any `gr_ocr_unavailable` warning | OCR did not run or is not installed. Force it with `gr_ingest_spec(ocr = "always")`, and check `tesseract` and `magick` are present |
-| every chunk is the whole document | `nrow(doc$blocks)` | the file has no blank lines between paragraphs, so there is nothing to split on. Use `method = "sentence"` or `"fixed"` |
-| the run costs far more than expected | `gr_readers()$cost_calls` | the reader makes one request per chunk and `max_tokens` is small. Run [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md) first; it is free |
-| answers change between identical runs | the `temperature` setting, unset by default | set `temperature = 0`. Reasoning models ignore it (`hr_model_info(m)$supports_temperature`) |
+| a scanned PDF comes back nearly empty | `doc$stats$chars` and `doc$stats$unread_pages`, and any `gr_ocr_unavailable` warning | OCR did not run or is not installed. Force it with `ocr = "always"` in [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md), and check `tesseract` and `magick` are present |
+| the whole document is one chunk | `doc$stats$tokens` against the segmentation’s `max_tokens` | the document fits under the cap, so `paragraph`, `sentence` and `fixed` all give one chunk. Lower `max_tokens` |
+| the run costs far more than expected | `cost_calls` in [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md) | the reader makes one request per chunk and `max_tokens` is small. Run [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md) first; it is free |
+| answers change between identical runs | the `temperature` setting, unset by default | set `temperature = 0`. Reasoning models ignore it (`supports_temperature` in [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)) |
 | `NOT_IN_DOCUMENT` for a question that assumes something the document contradicts | `ans$premise`, with `premise = TRUE` | without the check a reader can only answer or say the excerpts are silent; see “Questions that assume something false” above |
 
-Test for the marker with `is_not_found(ans$answer)` rather than
-`grepl("NOT_IN_DOCUMENT", ...)`: a real answer can quote the marker, and
-models decorate it (`**NOT_IN_DOCUMENT.**`).
+Test for the marker with
+[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
+on `ans$answer` rather than `grepl("NOT_IN_DOCUMENT", ...)`: a real
+answer can quote the marker, and models decorate it
+(`**NOT_IN_DOCUMENT.**`).
 
 Two habits keep this cheap: run
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
-before you spend anything, and keep `hr_options(max_cost_usd = ...)` set
-to an amount you would not mind paying by accident.
+before you spend anything, and keep `max_cost_usd` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+set to an amount you would not mind paying by accident.
 
-## Choosing the settings
+## Next
+
+- [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
+  cutting documents into chunks, and comparing chunkings for nothing
+  before you read.
+- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
+  reading many documents, and literature reviews with `extract` and
+  `screen`.
+- [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
+  comparing readers and settings on labelled questions, and experiments
+  over reading sets.
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  the calls every reader makes, the trace and refusals.
+- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+  and
+  [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
+  the budgets and the reasoning effort the readers build on.
+- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
+  limits, caching and replaying a run.
+- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
+  registering a reader of your own.
+- [`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md):
+  every reading setting, with its default and allowed range.
+
+## Appendix: choosing the settings
 
 Each walkthrough gives what a reading setting controls, the signs that
 point to changing it, where its default came from and how to test it.
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
-lists every reading setting with its default, and `gr_settings("read")`
-gives each one’s evidence.
+lists every reading setting with its default, and
+[`gr_settings()`](https://elkronos.github.io/harnessr/reference/gr_settings.md)
+with `"read"` gives each one’s evidence.
 
 The tests use
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
@@ -1224,9 +1436,8 @@ chooses `"fast"` or `"thorough"` by length (`auto_max_tokens` and
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md);
 [`gr_route_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_route_calibrate.md)
 measures the cut-off, see “Calibrating the automatic choice”). `agentic`
-is never a default. These defaults are provisional: a measurement study
-now under way will inform them, and any change will be announced in
-NEWS. See “Where defaults come from” in
+is never a default. These defaults are provisional; see “Where defaults
+come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** Sweep the reader on one segmentation:
@@ -1328,12 +1539,13 @@ tell you which values sent the same requests.
 
 ### Word matching: `lexical_blend`, `bm25_k1`, `bm25_b` and `fusion`
 
-**What they control.** With lexical embeddings
-(`hr_options(embedder = "lexical")`), `retrieve` scores chunks by a
-blend of cosine similarity and BM25, with `lexical_blend` the weight on
-cosine. `bm25_k1` sets how fast repeated words stop adding to a chunk’s
-score, and `bm25_b` how much long chunks are penalised; `rerank` uses
-BM25 to choose its candidates.
+**What they control.** With lexical embeddings (`embedder = "lexical"`
+in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
+`retrieve` scores chunks by a blend of cosine similarity and BM25, with
+`lexical_blend` the weight on cosine. `bm25_k1` sets how fast repeated
+words stop adding to a chunk’s score, and `bm25_b` how much long chunks
+are penalised; `rerank` uses BM25 to choose its candidates.
 
 **Signs they need changing.** Retrieval that picks long chunks which
 mention the question’s words once each, over a short chunk that answers
@@ -1545,10 +1757,10 @@ answers whose evidence verifies.
 ### Outcomes: `answer_format`
 
 **What it controls.** Every answer carries `ans$outcome`, and
-`is_not_found(ans)` reads it. The outcome is one of `"answered"`,
-`"partial"`, `"not_found"`, `"refused"` (a limit stopped the run) or
-`"failed"` (every model request the run made failed, whichever reader
-made it).
+[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
+reads it. The outcome is one of `"answered"`, `"partial"`,
+`"not_found"`, `"refused"` (a limit stopped the run) or `"failed"`
+(every model request the run made failed, whichever reader made it).
 
 `answer_format` decides how the answering request reports the found or
 not-found part. `"parsed"` sends the free-text request and looks for
@@ -1766,9 +1978,7 @@ fact stated early in a long document and missing from `refine`’s answer,
 or a figure that a later correction should have replaced, points to
 `refine_state = "ledger"`.
 [`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
-(see
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md))
-builds a test of exactly that.
+builds a test of exactly that (“Facts a reader keeps” below).
 
 **Where the defaults came from.** `context_policy = NULL` keeps the cuts
 every reader made before the setting existed, and
@@ -1822,6 +2032,93 @@ The example report fits every request whole, so nothing is cut here. On
 your own long documents, run the arms with
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
 as above.
+
+#### Facts a reader keeps: `gr_condensation_check()`
+
+A reader that carries a running draft through a document, as `refine`
+does, condenses as it goes. It can lose an early fact, take a value from
+a near-namesake, or keep a figure the document later corrected.
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
+builds a benchmark that measures each of these without a model judge. In
+a document (synthetic filler, or a text of your own) it:
+
+- plants facts, each with a question whose answer is the planted value;
+- plants lures, the same measure for a near-namesake with another value;
+- states one fact wrongly near the start and corrects it near the end.
+
+Each document is given forwards and reversed by paragraph
+([`gr_reverse_text()`](https://elkronos.github.io/harnessr/reference/gr_reverse_text.md)),
+so the reverse reader meets first the fact the forward reader meets
+last.
+
+``` r
+
+chk <- gr_condensation_check(n_facts = 4, n_lures = 1, paragraphs = 8)
+chk
+#> <gr_condensation_check> 1 document(s), forward and reversed, 8 item(s)
+#>   per order: 2 fact, 1 lure, 1 correction
+chk$items[chk$items$order == "forward", c("kind", "question", "answer", "lure", "superseded")]
+#>         kind                                              question answer  lure
+#> 1       lure      What was the floor area of the Northgate clinic?  3,565 4,120
+#> 2       fact How many yearly visits did the Riverside school have? 10,237  <NA>
+#> 3       fact        What was the budget of the Elm Street library?   42.5  <NA>
+#> 4 correction       What was the staff count of the Westfield mill?    321  <NA>
+#>   superseded
+#> 1       <NA>
+#> 2       <NA>
+#> 3       <NA>
+#> 4        264
+```
+
+The two arms below differ in how they carry the document: a running
+draft or a ledger of findings. Here a stand-in model plays a reader
+whose draft takes the lure’s value and keeps the superseded figure,
+while a ledger of findings does neither. On a real model the same code
+measures what each one does.
+
+``` r
+
+facts <- chk$items
+condenser <- hr_mock_client(function(messages, params) {
+  text <- vapply(messages, function(m) m$content, "")
+  if (grepl("Reply with the edits", text[length(text)], fixed = TRUE)) return("ADD: noted.")
+  asks <- text[startsWith(text, "Question: ")]
+  row <- facts[facts$question == sub("^Question: ", "", asks[length(asks)]), ][1, ]
+  ledger <- any(grepl("<findings>", text, fixed = TRUE))
+  if (!ledger && row$kind == "lure") return(paste("It was", row$lure))
+  if (!ledger && row$kind == "correction") return(paste("It was", row$superseded))
+  paste("It was", row$answer)
+})
+keep_arms <- hr_sweep(gr_arm("thorough", list(reader = "refine", method = "paragraph")),
+                      list(refine_state = c("draft", "ledger")))
+cb <- hr_benchmark(keep_arms, chk$reference, runs = 5, client = condenser, scorer = chk$scorer)
+gr_condensation_summary(chk, cb)
+#>                            arm    order fact_recall lure_rate correction_won
+#> 1  thorough:refine_state=draft  forward         0.5         1              0
+#> 2  thorough:refine_state=draft reversed         0.5         1              0
+#> 3 thorough:refine_state=ledger  forward         1.0         0              1
+#> 4 thorough:refine_state=ledger reversed         1.0         0              1
+#>   late_recall runs
+#> 1         0.5   20
+#> 2         0.5   20
+#> 3         1.0   20
+#> 4         1.0   20
+```
+
+In the summary:
+
+- `fact_recall` is the share of runs whose answer holds the planted
+  value;
+- `lure_rate` is the share of runs on lure items whose answer holds the
+  lure’s;
+- `correction_won` is the share of runs on the corrected fact that give
+  the new figure and not the old;
+- `late_recall` is fact recall over the facts in the last third of the
+  document as it was read.
+
+The check’s `reference` and `scorer` are ordinary ones, so
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+reads the same benchmark with intervals.
 
 ### Preview safeguards: `unskip_k` and `reread_on`
 
@@ -1953,70 +2250,10 @@ runs on your own reference with a real client, as in
 looks_up <- gr_arm("thorough", list(method = "structural", max_tokens = 400,
                                     reader = "agentic"))
 bench <- hr_benchmark(hr_sweep(looks_up, list(max_tool_steps = c(4, 8, 16))), my_reference,
-                      runs = 5, client = hr_client(), scorer = gr_scorer_answer())
+                      runs = 5, client = hr_client(), split = "dev",
+                      scorer = gr_scorer_answer())
 aggregate(cbind(usd, correct) ~ param.max_tool_steps, bench, mean)
 ```
 
-## Composing a run from steps
-
-[`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
-builds one stage of a run (ingest, segment or read) as a step, a
-function of `(input, ctx)`.
-[`gr_step_retrieve()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
-ranks the chunks and keeps the best, as `retrieve` does, without asking
-for an answer. Both check a step’s settings when they build it. Inside
-an
-[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
-the steps use the run’s client and trace, so a benchmark counts and
-limits their requests:
-
-``` r
-
-steps <- list(gr_step("segment", method = "structural", max_tokens = 120,
-                      overlap_tokens = 0),
-              gr_step_retrieve(top_k = 2),
-              gr_step("read", reader = "stuff"))
-steps[[2]]
-#> <gr_step> retrieve (retrieve): top_k=2
-by_hand <- hr_arm("rank-then-stuff",
-                  function(item, ctx) Reduce(function(x, step) step(x, ctx), steps, item))
-bench <- sweep(list(by_hand, needle))
-aggregate(cbind(tokens_in, correct) ~ arm, bench, mean)
-#>               arm tokens_in correct
-#> 1          needle       797       1
-#> 2 rank-then-stuff       267       1
-```
-
-The hand-built arm ranks with `retrieve`’s ranking and then reads the
-two chunks it kept with `stuff`, so it sent 267 prompt tokens to the
-`"needle"` recipe’s 797.
-[`?gr_step`](https://elkronos.github.io/harnessr/reference/gr_step.md)
-says what passes between the steps.
-[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
-runs steps like these in order as one arm and checks their order, and
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
-covers it.
-
-## Next
-
-- [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
-  cutting documents into chunks, and comparing chunkings for nothing
-  before you read.
-- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
-  reading many documents, and literature reviews with `extract` and
-  `screen`.
-- [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
-  comparing readers and settings on labelled questions, and experiments
-  over reading sets.
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls every reader makes, the trace and refusals.
-- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
-  and
-  [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
-  the budgets and the reasoning effort the readers build on.
-- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
-  limits, caching and replaying a run.
-- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
-  registering a reader of your own.
-- [`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md):
-  every reading setting, with its default and allowed range.
+To find out which reader does best on your documents, go on to
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md).

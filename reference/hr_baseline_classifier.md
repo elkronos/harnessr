@@ -118,6 +118,9 @@ benchmark report for a clustered interval.
 
 ## See also
 
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Baselines without a model"
+
 Other baselines:
 [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md),
 [`hr_tfidf()`](https://elkronos.github.io/harnessr/reference/hr_tfidf.md)

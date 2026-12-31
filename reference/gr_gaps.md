@@ -61,7 +61,37 @@ gr_gaps(
 
 ## Value
 
-A data frame of class `gr_gaps`: `kind`, `dimension`, `detail`, `n`.
+A data frame of class `gr_gaps` with one row per gap: `kind`,
+`dimension` (the field, the pair of fields, or the claim, as `claim 3`),
+`detail` (the gap in words) and `n`. The kinds, and what `n` counts:
+
+- `"declared but unstudied"`:
+
+  Categories of an enum field that no study has. Needs `extraction`.
+
+- `"no variation"`:
+
+  Studies that report the field, all with one value.
+
+- `"mostly not reported"`:
+
+  Studies that do not report the field.
+
+- `"combination unstudied"`:
+
+  Always 0. Compares pairs of enum fields, so it needs `extraction` too.
+
+- `"unreplicated"`:
+
+  Always 1: the one study behind the claim.
+
+- `"disagreement unexplained"`:
+
+  Studies on both sides of the claim.
+
+- `"stated as a gap"`:
+
+  Studies behind a claim that itself states a gap.
 
 ## Details
 
@@ -75,7 +105,9 @@ matches the table.
 
 [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md),
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Writing from claims instead of from rows"
 
 ## Examples
 

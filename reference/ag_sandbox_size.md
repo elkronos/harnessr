@@ -49,7 +49,11 @@ ag_sandbox_size(
 
 - sandbox:
 
-  The sandbox kind.
+  The sandbox kind. `"container"`, the default, needs Docker running and
+  the image of
+  [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md);
+  without them the call stops with an error of class `ag_no_container`.
+  `"copy"` runs the tests on this machine and gives times only.
 
 - timeout:
 
@@ -92,7 +96,9 @@ never as a failure of the change.
 ## See also
 
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "The container"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -118,6 +124,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_seatbelt_profile()`](https://elkronos.github.io/harnessr/reference/ag_seatbelt_profile.md),
@@ -143,5 +150,5 @@ source(system.file("examples", "scripted-run.R", package = "harnessr"), local = 
 # measures memory and can suggest a size.
 ag_sandbox_size(task, sandbox = "copy")$runs
 #>      task repeat_n status seconds memory_mb   oom
-#> 1 add-one        1 failed   0.802        NA FALSE
+#> 1 add-one        1 failed   0.757        NA FALSE
 ```

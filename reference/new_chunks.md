@@ -80,7 +80,9 @@ correct chunks rather than an HTTP 400.
 [gr_chunks](https://elkronos.github.io/harnessr/reference/gr_chunks.md),
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),
-[`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)
+[`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Cutting text up: segmenters"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

@@ -147,7 +147,9 @@ four dollars from four hundred.
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
 [`gr_extractors()`](https://elkronos.github.io/harnessr/reference/gr_extractors.md),
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
-for the OCR settings this predicts
+for the OCR settings this predicts,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "Before reading a whole folder"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
@@ -170,7 +172,7 @@ writeLines("notes", file.path(d, "notes.doc"))   # no extractor claims .doc
 
 inv <- gr_inventory(d)
 inv
-#> <gr_inventory> /tmp/RtmpMdGEmE/file1b14661c3f2b
+#> <gr_inventory> /tmp/RtmpDgDZ3q/file1b263eb8430a
 #>   2 file(s), 44.0 B; 1 readable
 #>   1 ready, 1 no_extractor
 #>   tokens: 16   cost floor: unknown: no price set for gpt-5.6-terra (set one with hr_register_model() or hr_load_models())

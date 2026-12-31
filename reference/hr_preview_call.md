@@ -49,7 +49,15 @@ hr_preview_call(
 
 ## Value
 
-A list with the settings, estimated input tokens, cost estimate in US
+A list with `format`, `model`, `effort`, `temperature`, `max_output`,
+`context_window`, `tokenizer`, `settings` (a hash), `priced`, `as_of`,
+`prompt_tokens`, `estimate_usd`, `request_hash`, `sent_max_output` and
+`sent_estimate_usd`. `estimate_usd` is `NA` without `messages`, and for
+a model with no registered price. The built-in models have none until
+you set one with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
+
+The list holds the settings, estimated input tokens, cost estimate in US
 dollars at the full output limit, and a hash of the messages and handler
 parameters. Missing counts, prices and hashes give `NA`. `max_output`
 and `estimate_usd` are for the limit you asked for, which is what a mock
@@ -64,6 +72,19 @@ assumes uncached text at the registered rates for one call. It is
 neither a spending limit nor a reservation. The model ID is visible.
 Keep the result private if a hash could reveal a guessable input. An
 HTTP client may use different fields or other defaults.
+
+## Details
+
+A call it cannot preview stops with an error of class
+`hr_preview_unsupported`: a model id that is not in the registry, or a
+session tokenizer other than `"heuristic"`, for example.
+
+## See also
+
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
+[`hr_preview_config()`](https://elkronos.github.io/harnessr/reference/hr_preview_config.md),
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 
 ## Examples
 

@@ -157,7 +157,9 @@ A whole number no double holds, such as a long 64-bit id in the run's
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md),
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+[`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Reading a saved trace"
 
 ## Examples
 
@@ -173,7 +175,7 @@ hr_trace_summary(back)[, c("calls", "tokens_in", "tokens_out")]
 #>   calls tokens_in tokens_out
 #> 1     1         7         13
 back$source
-#> [1] "file1b142e4485a6.json"
+#> [1] "file1b261d3b5f76.json"
 
 # A record: nothing more can be recorded on it.
 tryCatch(hr_call(cl, "And costs?", trace = back),

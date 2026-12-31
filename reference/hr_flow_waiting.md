@@ -59,7 +59,9 @@ can answer, so do not give an agent that folder.
 ## See also
 
 [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md),
-[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Ask a person first"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

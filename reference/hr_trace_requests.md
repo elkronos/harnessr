@@ -38,7 +38,9 @@ takes them) and `tools` (the names of the tools offered).
 ## See also
 
 [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md),
-[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md)
+[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did it cost?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

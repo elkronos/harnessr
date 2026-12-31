@@ -114,6 +114,9 @@ Meeting of the Association for Computational Linguistics*, 16051-16081.
 
 ## See also
 
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Appendix: the statistics underneath"
+
 Other statistics:
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md),
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md),

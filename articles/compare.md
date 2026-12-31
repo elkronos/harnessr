@@ -1,4 +1,4 @@
-# Comparing methods and settings
+# Comparing document methods and settings
 
 Several choices come down to a comparison between configurations:
 `retrieve` against `map_reduce` for a corpus, smaller chunks against
@@ -7,25 +7,17 @@ screener sees. You settle each one the same way. Build one arm per
 configuration, run all the arms on the same labelled questions several
 times, and read the report with its intervals.
 
-The comparisons here are of document-layer choices;
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-has the same method for any arm, and
-[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
-for coding-agent runs.
-
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-explains the parts: references and splits, arms, scorers, benchmarks and
-reports.
-[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
-covers judges and the human review behind them. This guide uses them for
-five comparisons: readers, segmenters and chunk sizes, one setting swept
-over its values, screening settings, and a judge against people’s
-labels. Each runs offline on a stand-in model and ends in a report, with
-what that report shows and what it leaves open. The `top_k` comparison
-then runs again as an experiment over a versioned reading set, which a
-long paid run can resume. The last section repeats the steps on your own
-documents. The same steps apply to any arm, a chain of your own included
+If you want to compare two settings on your own documents now, go to [On
+your own documents](#on-your-own-documents): it starts with a short
+version for one person. The same steps apply to any arm, a chain of your
+own included
 ([`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)).
+If references, arms and reports are new to you, read
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+first.
+
+Each comparison here runs offline on a stand-in model and ends in a
+report, with what that report shows and what it leaves open.
 
 ## Setting up
 
@@ -182,9 +174,8 @@ rs[rs$name %in% c("top_k", "lexical_blend", "max_tool_steps"), c("name", "defaul
 ```
 
 Most defaults are `untested`: someone picked them without measuring
-them, which makes them worth comparing. These defaults are provisional:
-a measurement study now under way will inform them, and any change will
-be announced in NEWS. See “Where defaults come from” in
+them, which makes them worth comparing. These defaults are provisional;
+see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 You can give any setting in these schemas to
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md) in
@@ -199,7 +190,8 @@ takes in `...`.
   then reported on it is fitted to those questions, so part of its
   advantage is luck.
   [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
-  leaves dev rows out.
+  leaves dev rows out. If you tried six arms on dev, say so: the best of
+  six is not one planned comparison.
 - **At least five runs, and ten when the report asks.** A model asked
   the same question twice can answer differently. With fewer than five
   runs,
@@ -213,13 +205,26 @@ takes in `...`.
   [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)).
   The default limits fit one read (400 calls). Size
   [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
-  for arms x items x runs x calls per run, and afterwards check how much
-  of it the benchmark used.
-- **Read intervals.** An arm ahead by 5 points with an interval from -3
-  to 13 has not been shown to be better.
+  for arms x items x runs x calls per run, and afterwards compare it
+  with the calls the trace records.
+  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+  counts a run stopped by a limit as wrong.
+- **Read the interval of the difference, not the two accuracies.** An
+  arm ahead by 5 points with an interval from -3 to 13 has not been
+  shown to be better. With more than two arms, read `simultaneous`
+  unless you named one pair before the run.
 - **Know the smallest difference the design can detect.**
   [`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-  gives it before you run anything.
+  gives it before you run anything, and
+  [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+  the number of questions a smaller one needs.
+- **Treat the free measures as clues.** Pk, WindowDiff and recall at k
+  suggest why an arm may do well. Only the benchmark shows whether it
+  does.
+- **Trust a judge’s scores only as far as its validation.** Validate the
+  judge against blind labels, say when it graded its own model, and
+  correct judge-scored accuracy with
+  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).
 
 The test split here is 32 questions in 8 reports. If the two arms
 disagree on about 15% of questions and questions in one report are
@@ -618,7 +623,10 @@ refuses a file whose content no longer matches its version (class
 `gr_reading_set_changed`).
 
 [`gr_reading_tasks()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md)
-turns the set into tasks.
+turns the set into tasks. The runner decides what one run is; for an arm
+that does not read documents, use “A runner for any arm” in
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md).
+Here
 [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md)
 runs one arm on one task under its own caps (0.5 US dollars and 50 calls
 by default), scores the answer with
@@ -913,7 +921,7 @@ v_pair <- hr_judge_validate(cfg_pair, data.frame(judge = verdicts, human = label
                             positive = "A", B = 200, cluster = co$place[pick])
 v_pair
 #> <hr_judge_validation> config 9c12c6f5550d (pairwise, mock-judge)
-#>   origin: session, record_sha256 6470758bcaad
+#>   origin: session, record_sha256 4776681b9693
 #>   task: not given, labels_sha256 53c4d3bb8dc5
 #>   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped
 #>   kappa:       0.814 [0.719, 0.897]
@@ -955,7 +963,10 @@ marks each run whose requests went to that same model in `self_judged`.
 It refuses no run, and the report says so. Here the grade judge runs on
 `mock-model`, the model the arm reads with. Its validation record is
 simulated, as in
-[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md).
+The benchmark’s governor does not reach the judge, so give the judge its
+own: two orders for each of 320 runs are 640 requests, more than the
+default limit of 400.
 
 ``` r
 
@@ -972,33 +983,21 @@ grader <- hr_mock_client(function(messages, params) {
   sprintf('{"verdict": "%s", "reason": "Compared."}', if (ok) "pass" else "fail")
 })
 judged <- hr_benchmark(readers[3], qa, runs = 10, client = reader,
-                       scorer = hr_scorer_judge(cfg_grade, v_grade, grader),
+                       scorer = hr_scorer_judge(cfg_grade, v_grade, grader,
+                         governor = hr_governor(max_calls = 2 * 32 * 10, max_cost_usd = 1)),
                        governor = hr_governor(max_calls = 32 * 10, max_cost_usd = 1))
-#> Warning in hr_scorer_judge(cfg_grade, v_grade, grader): This judge scorer has
-#> no admission, so its accuracy is triage: no registered thresholds were checked
-#> against its validation record. Its rows stay reportable for now; pass
-#> `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown
-#> once per session.
-#> Warning in scorer$fn(item, output, label): The judge scorer's own limits
-#> stopped it after 400 request(s) (limit: calls). This run and every later one
-#> the judge cannot grade is recorded as `failure_kind = "budget_stop"` with
-#> outcome "judge_budget_stop" and counted wrong. The judge keeps one trace for
-#> the whole benchmark, and the `governor` given to hr_benchmark() does not reach
-#> it. Its limits came from hr_options(), whose call and spending limits are set
-#> for one run of a reader; pass `governor = hr_governor(...)` to
-#> hr_scorer_judge() with limits for every judge request of the benchmark. Shown
-#> once per scorer.
-#> Warning in warn_budget_stops(out, stop_limit, governor, from_options): 120 of
-#> 320 runs were stopped by the benchmark's limits (unknown: 120). All of them are
-#> counted wrong in the accuracy, intervals and comparisons. The first was item
-#> 'Jarrow_revenue', arm 'retrieve', run 1.
+#> Warning in hr_scorer_judge(cfg_grade, v_grade, grader, governor =
+#> hr_governor(max_calls = 2 * : This judge scorer has no admission, so its
+#> accuracy is triage: no registered thresholds were checked against its
+#> validation record. Its rows stay reportable for now; pass `admission =
+#> hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown once per
+#> session.
 table(judged$self_judged, useNA = "ifany")
 #> 
 #> TRUE 
 #>  320
 cat(hr_report(judged, B = 200)$notes, sep = "\n")
 #> 320 of 320 runs were graded by a judge on the arm's own model (retrieve: 320). A model grading its own output can favour it; compare with a judge on another model, or with human labels (hr_judge_ppi()).
-#> 120 run(s) on 12 of 32 item(s) ended in a budget stop and count as wrong for their arm. An item stopped for both arms of a contrast adds a difference of 0 and one stopped for a single arm counts against that arm alone, so the contrasts here are not the difference the arms would show on every item. Run the benchmark again with a governor sized for it.
 #> More than 5% of the cost of retrieve rests on estimated token counts; read its cost as approximate.
 #> Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.
 #> The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.
@@ -1023,53 +1022,72 @@ its model differently from the one you asked for, give the served model
 id.
 
 A judge from another model of the same developer is a weaker check as
-well. Each model has a `family` (`hr_register_model(family = )`, read
-from the id’s prefix for the built-in providers), and
+well. Each model has a `family` (set with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+read from the id’s prefix for the built-in providers), and
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
 warns once, with class `hr_judge_same_family`, when the judge shares its
 family with a model it judges. The stand-in models here have no family,
 so nothing warns.
 
-## Limits every comparison shares
-
-The reports above share these limits.
-
-- **Read the interval of the difference, not the two accuracies.** A
-  contrast whose interval covers 0 has not shown a difference. With more
-  than two arms, read `simultaneous` unless one pair was named before
-  the run.
-- **Compare the result with the minimum detectable difference.** At 32
-  questions in 8 reports, this design would usually miss a real gain of
-  5 points.
-  [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
-  gives the number of questions that would show it.
-- **Report only test results.** The grids and sweeps above were read on
-  dev. One setting was chosen there, and only that setting and one
-  comparator ran on test: `paragraph_40` against `paragraph_80`, and
-  `top_k = 2` against `top_k = 4`. If you report the best of six dev
-  arms as if it were one planned comparison, you overstate it.
-- **Five runs is the minimum.** If the report’s notes say run-to-run
-  variance is more than 10% of the total, use 10. At 5 runs the notes
-  for the reader, segmenter, `top_k` and judge benchmarks on test all
-  said so (100%, 18%, 99% and 100%), so those benchmarks run 10 times.
-- **Size the governor for the whole benchmark** and compare its limit
-  with the calls the trace records.
-  [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
-  counts a run stopped by a limit as wrong.
-- **Treat the free measures as clues.** Pk, WindowDiff and recall at k
-  suggest why an arm may do well. Only the benchmark shows whether it
-  does.
-- **Trust a judge’s scores only as far as its validation.** Validate the
-  judge against blind labels, say when it graded its own model, and
-  correct judge-scored accuracy with
-  [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md).
-
 ## On your own documents
 
-The code below runs the same steps on real documents with a real model.
-Nothing in this section runs when the guide is built. Results go to a
-directory you name. This example uses the per-user data directory, never
-the package’s own folder:
+### One person, two settings
+
+You need a table with a document, a question and the answer you found in
+it, one row each. Here it is typed in, for four of the reports above;
+for your own, read it from a CSV file and give the paths of your
+documents. All rows are for the test, since there is nothing to tune:
+you compare two arms that you named beforehand.
+
+``` r
+
+mine <- data.frame(
+  document = file.path(set_root, rep(c("Elstow.txt", "Fenwick.txt", "Garston.txt",
+                                       "Hollins.txt"), each = 2)),
+  question = rep(c("What was revenue in fiscal 2024?", "How many staff were there at year end?"), 4),
+  answer   = c("61.3 million", "356", "33.7 million", "221", "48.5 million", "389",
+               "27.1 million", "167"))
+
+my_ref <- gr_qa_reference(questions = mine$question, documents = mine$document,
+                          answers = mine$answer, split = "test")
+
+two <- list(gr_arm("fast", settings = list(reader = "retrieve", top_k = 1, method = "sentence",
+                                           max_tokens = 40), name = "one_chunk"),
+            gr_arm("fast", settings = list(reader = "retrieve", top_k = 3, method = "sentence",
+                                           max_tokens = 40), name = "three_chunks"))
+
+client <- reader        # the stand-in of this guide; for a real model, hr_client()
+calls <- length(two) * nrow(mine) * 5     # arms x questions x runs, one call each
+mine_bench <- hr_benchmark(two, my_ref, runs = 5, client = client, scorer = gr_scorer_answer(),
+                           governor = hr_governor(max_calls = calls, max_cost_usd = 2))
+mine_report <- hr_report(mine_bench, B = 200)
+mine_report$accuracy[, c("arm", "estimate", "lower", "upper")]
+#>            arm estimate lower upper
+#> 1    one_chunk      1.0 0.561     1
+#> 2 three_chunks      0.9 0.334     1
+mine_report$contrasts[, c("arm1", "arm2", "estimate", "lower", "upper")]
+#>        arm1         arm2 estimate  lower upper
+#> 1 one_chunk three_chunks      0.1 -0.515  0.64
+```
+
+Read the last line first: does the interval of the difference leave out
+0? Questions about one document count as one cluster, so the number of
+documents sets the width of the intervals more than the number of
+questions does. Four documents give wide ones. Add documents, and ask
+[`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+how many you need. To exchange a part, change one of the two
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)
+calls; to test something that is not a reader, use
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md).
+
+### Two reviewers, tuning and a kept result
+
+The code below adds what a result for others needs: labels by two
+people, a dev split to tune on, and files that keep the run. Nothing in
+this part runs when the guide is built. Results go to a directory you
+name. This example uses the per-user data directory, never the package’s
+own folder:
 
 ``` r
 
@@ -1131,6 +1149,8 @@ number of arms, test questions, runs and calls per run
 ([`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
 lists each reader’s calls), with room to spare.
 
+### A judge on your own answers
+
 To validate a grade judge on your own answers, write the judge sheet
 from the rubric file the judge uses, so people grade by the text the
 judge reads, and keep their labels as scores that carry the rubric’s
@@ -1160,6 +1180,9 @@ runs the same steps offline.
   underneath.
 - [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
   validating a judge, rubrics, human scores and admitting a judge.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  experiments for any arm and for coding-agent runs, and how to resume a
+  long one.
 - [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
   the segmenters and their settings.
 - [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):

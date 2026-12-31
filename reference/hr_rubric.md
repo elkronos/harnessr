@@ -155,7 +155,9 @@ A rubric that breaks a rule above is refused with class `hr_bad_rubric`.
 ## See also
 
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
-[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md)
+[`hr_judge_config()`](https://elkronos.github.io/harnessr/reference/hr_judge_config.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Rubrics"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),

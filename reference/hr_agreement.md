@@ -177,6 +177,9 @@ Measures*, 1(1), 77-89.
 
 ## See also
 
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Appendix: the statistics underneath"
+
 Other statistics:
 [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md),
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md),

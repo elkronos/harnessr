@@ -3,7 +3,9 @@
 `hr_draft_patch()` writes a proposed change to files of a repository as
 a unified diff, `<name>.patch`, and a record of it, `<name>.json`, into
 `dir`. It reads the repository and writes nothing else: the patch is for
-a person to review and apply with `git apply`, or not.
+a person to review and apply with `git apply`, or not. It needs the git
+program on the PATH, and stops with an error of class `gr_bad_setting`
+without it.
 
 ## Usage
 
@@ -86,7 +88,9 @@ comes with its tests.
 ## See also
 
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
-[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Draft patches"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

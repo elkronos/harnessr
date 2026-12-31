@@ -84,7 +84,9 @@ An object of class `hr_node`, for
 
 ## See also
 
-[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Add a check and a loop"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

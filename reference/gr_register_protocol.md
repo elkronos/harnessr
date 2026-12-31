@@ -26,7 +26,9 @@ The name, invisibly.
 ## See also
 
 [`gr_protocols()`](https://elkronos.github.io/harnessr/reference/gr_protocols.md),
-[`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md)
+[`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The protocol"
 
 ## Examples
 

@@ -27,7 +27,10 @@ under the old `readgpt-cache-v2` key (see
 ## See also
 
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
-[`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md)
+[`hr_cache_clear()`](https://elkronos.github.io/harnessr/reference/hr_cache_clear.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A cache:
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)"
 
 ## Examples
 

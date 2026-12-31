@@ -474,7 +474,9 @@ gets a reply. The stored history never changes, and each restart is a
 [`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
 [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md),
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
-[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Conversations"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

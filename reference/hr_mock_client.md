@@ -32,8 +32,11 @@ hr_mock_client(handler = NULL, embed_handler = NULL, mode = NULL)
 
 ## Value
 
-An object of class `gr_client`, with `$calls()`, `$embeds()` and
-`$reset()`.
+An object of class `gr_client`. `$calls()` returns a list with one
+element per chat request, each with `messages`, `params`, `result` and
+`label`. `$embeds()` returns one per embedding request, each with
+`texts` and `model`. `$reset()` clears both, and starts a `mode`
+sequence again.
 
 ## Details
 
@@ -104,7 +107,9 @@ are left as they are.
 [`gr_example()`](https://elkronos.github.io/harnessr/reference/gr_example.md)
 for a document to run against,
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
-for a script of replies checked request by request
+for a script of replies checked request by request,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A stand-in: `hr_mock_client()`"
 
 ## Examples
 

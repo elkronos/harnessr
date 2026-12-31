@@ -66,7 +66,9 @@ Invisibly, `name`.
 
 [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md),
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),
-[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Getting text in: extractors and cleaners"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),

@@ -93,6 +93,9 @@ What each checks:
 
 ## See also
 
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "What each stage checks, and one trace for all"
+
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),

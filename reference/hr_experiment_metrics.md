@@ -65,7 +65,9 @@ run, so both read lower than the truth; `usd_unknown` is still given.
 ## See also
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Reading an experiment"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

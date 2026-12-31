@@ -67,7 +67,9 @@ An object of class `hr_cost`.
 
 ## See also
 
-[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md)
+[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Declaring cost"
 
 ## Examples
 

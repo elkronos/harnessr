@@ -53,7 +53,9 @@ for the on-disk response cache,
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 for `cache_documents` and `cache_embeddings`,
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md),
-[`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md)
+[`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "Reading the same file twice"
 
 ## Examples
 

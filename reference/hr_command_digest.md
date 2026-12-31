@@ -57,7 +57,9 @@ and output it shows (see "Forging" in
 
 ## See also
 
-[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md)
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A check that runs a program"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

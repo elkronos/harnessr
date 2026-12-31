@@ -32,7 +32,9 @@ The turn's text, one string, as it was added.
 ## See also
 
 [`hr_unmask()`](https://elkronos.github.io/harnessr/reference/hr_unmask.md),
-[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Masking old turns"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

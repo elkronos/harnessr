@@ -59,6 +59,12 @@ with the attributes `hr_steps`, the named list of its steps, and
 `hr_flow`, its wiring. Wiring that cannot run is an error of class
 `hr_bad_flow`.
 
+## Details
+
+Print a flow to see its wiring: each step in order, what it follows,
+whether a condition or a person decides if it runs, and where it goes
+back to.
+
 ## What a step gets
 
 A step that follows one other gets what that step returned. A step that
@@ -82,17 +88,36 @@ then counted even when its process dies before it adds the trace.
 `ctx$once(key, make)` settles a value for the whole run: the first step
 to ask for `key` gets what the function `make()` returns, and every
 later one gets that value. A run that goes on from `save_dir` gets it
-too, as long as the step that made it is as it was. Once the settings,
-the code or the input of that step changed, as in another arm of a
-benchmark, the value is made again, and a saved step that had read the
-old one runs again. For a value that depends on none of them,
+too, as long as the step that made it is as it was. The value is made
+again when the settings, the code or the input of that step changed, in
+another arm or under another `ctx$item_id` of a benchmark, and each time
+a step with `save = FALSE` that makes it runs. A saved step that had
+read another value runs again.
+
+For a value that depends on none of these,
 `ctx$once(key, make, shared = TRUE)` keeps one for every run of the item
 in that folder.
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
-keeps the commit its coding agents start from that way. A `key` that
-holds an environment, an S4 object or an external pointer is refused,
-since its content is no part of a hash (see
+keeps the commit its coding agents start from that way. The same `key`
+without `shared` is another value, and the `make` of a shared value
+cannot ask for one that is not shared. A `key` that holds an
+environment, an S4 object or an external pointer is refused, since its
+content is no part of a hash (see
 [`hr_hash()`](https://elkronos.github.io/harnessr/reference/hr_hash.md)).
+
+Two limits hold for a value that is not shared, in a flow with
+`save_dir`:
+
+- A finished step that only read the value can run again, and be paid
+  for again within `max_usd`, when a step beside it failed or `workers`
+  changed. The value can then be a new one, the same for every step of
+  that run. Steps that ask for such a value are not shared between the
+  arms of a benchmark. To avoid both, make the value in a step of its
+  own, as its output, and have the steps that need it follow that one.
+
+- A value stays when its step fails after `make()` returned. So `make()`
+  should depend only on the item, the settings and the step's input, and
+  not on something random or a model's reply from earlier in the step.
 
 ## Branches
 
@@ -139,7 +164,12 @@ With `save_dir`, what each step returned is saved there as it finishes.
 Run the flow on the same item again, after an error, an interrupt or a
 crash, and it goes on from there. A saved step runs again when its code,
 its settings, what it was given, what it got from `ctx$once()`, or the
-address, model or `extra_body` of the client changed. A change to
+address, model or `extra_body` of the client changed. In a benchmark, a
+step that reads `ctx$params`, `ctx$arm` or `ctx$item_id` has a saved
+result for each value of it. A step of yours that uses `ctx` in another
+way than `ctx$name`, such as in `arm$run(input, ctx)`, may read any of
+them, so it has one for each arm and item. Give a function only the
+parts of `ctx` it needs, and the arms share the step. A change to
 anything else you put in `ctx` is not noticed. A step that did not
 finish, a held one and one with `save = FALSE` always run again. For a
 fresh run, give another folder.
@@ -192,7 +222,8 @@ for ready-made flows,
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "A first workflow: two steps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

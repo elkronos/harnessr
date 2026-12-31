@@ -4,12 +4,17 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Comparing methods and settings • harnessr</title>
+<title>Comparing document methods and settings • harnessr</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Comparing methods and settings">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Comparing document methods and settings">
+<meta name="description" content="Compare readers, chunk sizes, screening settings and a judge on labelled questions.
+">
+<meta property="og:description" content="Compare readers, chunk sizes, screening settings and a judge on labelled questions.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -89,7 +103,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Comparing methods and settings</h1>
+      <h1>Comparing document methods and settings</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/elkronos/harnessr/blob/main/vignettes/compare.Rmd" class="external-link"><code>vignettes/compare.Rmd</code></a></small>
@@ -105,21 +119,14 @@ how much of each record the screener sees. You settle each one the same
 way. Build one arm per configuration, run all the arms on the same
 labelled questions several times, and read the report with its
 intervals.</p>
-<p>The comparisons here are of document-layer choices;
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> has the same method for any arm, and
-<code><a href="../articles/experiments.html">vignette("experiments")</a></code> for coding-agent runs.</p>
-<p><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> explains the parts: references and
-splits, arms, scorers, benchmarks and reports.
-<code><a href="../articles/judges.html">vignette("judges")</a></code> covers judges and the human review
-behind them. This guide uses them for five comparisons: readers,
-segmenters and chunk sizes, one setting swept over its values, screening
-settings, and a judge against people’s labels. Each runs offline on a
-stand-in model and ends in a report, with what that report shows and
-what it leaves open. The <code>top_k</code> comparison then runs again
-as an experiment over a versioned reading set, which a long paid run can
-resume. The last section repeats the steps on your own documents. The
-same steps apply to any arm, a chain of your own included
-(<code><a href="../articles/compose.html">vignette("compose")</a></code>).</p>
+<p>If you want to compare two settings on your own documents now, go to
+<a href="#on-your-own-documents">On your own documents</a>: it starts
+with a short version for one person. The same steps apply to any arm, a
+chain of your own included (<code><a href="../articles/compose.html">vignette("compose")</a></code>). If
+references, arms and reports are new to you, read
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> first.</p>
+<p>Each comparison here runs offline on a stand-in model and ends in a
+report, with what that report shows and what it leaves open.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -258,8 +265,7 @@ where it came from:</p>
 <span><span class="co">#&gt; 34                                                                       An even blend, set when the offline path was written.</span></span></code></pre></div>
 <p>Most defaults are <code>untested</code>: someone picked them without
 measuring them, which makes them worth comparing. These defaults are
-provisional: a measurement study now under way will inform them, and any
-change will be announced in NEWS. See “Where defaults come from” in
+provisional; see “Where defaults come from” in
 <code><a href="../articles/settings.html">vignette("settings")</a></code>. You can give any setting in these
 schemas to <code><a href="../reference/gr_arm.html">gr_arm()</a></code> in <code>settings</code>, which takes
 what <code><a href="../reference/answer_document.html">answer_document()</a></code> takes in <code>...</code>.</p>
@@ -267,13 +273,15 @@ what <code><a href="../reference/answer_document.html">answer_document()</a></co
 <div class="section level2">
 <h2 id="the-rules-every-comparison-here-follows">The rules every comparison here follows<a class="anchor" aria-label="anchor" href="#the-rules-every-comparison-here-follows"></a>
 </h2>
+<p><a id="reading-a-comparison-honestly"></a></p>
 <ul>
 <li>
 <strong>Tune on dev, report on test.</strong> Choose settings by
 their dev results, and never report those results. A setting chosen on
 the test split and then reported on it is fitted to those questions, so
 part of its advantage is luck. <code><a href="../reference/hr_report.html">hr_report()</a></code> leaves dev rows
-out.</li>
+out. If you tried six arms on dev, say so: the best of six is not one
+planned comparison.</li>
 <li>
 <strong>At least five runs, and ten when the report asks.</strong> A
 model asked the same question twice can answer differently. With fewer
@@ -284,14 +292,28 @@ above 10% of the total, the report’s notes say “use runs = 10”.</li>
 <strong>One governor for the whole benchmark</strong> (“The governor
 of a benchmark or a batch” in <code><a href="../articles/runs.html">vignette("runs")</a></code>). The
 default limits fit one read (400 calls). Size <code><a href="../reference/hr_governor.html">hr_governor()</a></code>
-for arms x items x runs x calls per run, and afterwards check how much
-of it the benchmark used.</li>
+for arms x items x runs x calls per run, and afterwards compare it with
+the calls the trace records. <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> counts a run
+stopped by a limit as wrong.</li>
 <li>
-<strong>Read intervals.</strong> An arm ahead by 5 points with an
-interval from -3 to 13 has not been shown to be better.</li>
+<strong>Read the interval of the difference, not the two
+accuracies.</strong> An arm ahead by 5 points with an interval from -3
+to 13 has not been shown to be better. With more than two arms, read
+<code>simultaneous</code> unless you named one pair before the run.</li>
 <li>
 <strong>Know the smallest difference the design can detect.</strong>
-<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code> gives it before you run anything.</li>
+<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code> gives it before you run anything, and
+<code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> the number of questions a smaller one
+needs.</li>
+<li>
+<strong>Treat the free measures as clues.</strong> Pk, WindowDiff
+and recall at k suggest why an arm may do well. Only the benchmark shows
+whether it does.</li>
+<li>
+<strong>Trust a judge’s scores only as far as its
+validation.</strong> Validate the judge against blind labels, say when
+it graded its own model, and correct judge-scored accuracy with
+<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>.</li>
 </ul>
 <p>The test split here is 32 questions in 8 reports. If the two arms
 disagree on about 15% of questions and questions in one report are
@@ -653,7 +675,9 @@ that the passage holds an accepted answer.
 <code><a href="../reference/gr_reading_set.html">gr_reading_set_read()</a></code> refuses a file whose content no
 longer matches its version (class
 <code>gr_reading_set_changed</code>).</p>
-<p><code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code> turns the set into tasks.
+<p><code><a href="../reference/gr_reading_set.html">gr_reading_tasks()</a></code> turns the set into tasks. The runner
+decides what one run is; for an arm that does not read documents, use “A
+runner for any arm” in <code><a href="../articles/experiments.html">vignette("experiments")</a></code>. Here
 <code><a href="../reference/gr_experiment_runner.html">gr_experiment_runner()</a></code> runs one arm on one task under its
 own caps (0.5 US dollars and 50 calls by default), scores the answer
 with <code><a href="../reference/gr_scorer_answer.html">gr_scorer_answer()</a></code>, and records in
@@ -916,7 +940,7 @@ negative:</p>
 <span>                            positive <span class="op">=</span> <span class="st">"A"</span>, B <span class="op">=</span> <span class="fl">200</span>, cluster <span class="op">=</span> <span class="va">co</span><span class="op">$</span><span class="va">place</span><span class="op">[</span><span class="va">pick</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="va">v_pair</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 9c12c6f5550d (pairwise, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 6470758bcaad</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 4776681b9693</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 53c4d3bb8dc5</span></span>
 <span><span class="co">#&gt;   items: 180 labelled (60 positive, 120 negative), 58 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.814 [0.719, 0.897]</span></span>
@@ -952,7 +976,9 @@ cluster-robust interval.</p>
 same model in <code>self_judged</code>. It refuses no run, and the
 report says so. Here the grade judge runs on <code>mock-model</code>,
 the model the arm reads with. Its validation record is simulated, as in
-<code><a href="../articles/judges.html">vignette("judges")</a></code>:</p>
+<code><a href="../articles/judges.html">vignette("judges")</a></code>. The benchmark’s governor does not reach
+the judge, so give the judge its own: two orders for each of 320 runs
+are 640 requests, more than the default limit of 400.</p>
 <div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cfg_grade</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_config.html">hr_judge_config</a></span><span class="op">(</span><span class="st">"mock-model"</span>, <span class="st">"Does the response give the reference's answer?"</span>,</span>
 <span>                             mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span></span>
@@ -967,33 +993,21 @@ the model the arm reads with. Its validation record is simulated, as in
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"verdict": "%s", "reason": "Compared."}'</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">ok</span><span class="op">)</span> <span class="st">"pass"</span> <span class="kw">else</span> <span class="st">"fail"</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span><span class="va">judged</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">readers</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span>, <span class="va">qa</span>, runs <span class="op">=</span> <span class="fl">10</span>, client <span class="op">=</span> <span class="va">reader</span>,</span>
-<span>                       scorer <span class="op">=</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg_grade</span>, <span class="va">v_grade</span>, <span class="va">grader</span><span class="op">)</span>,</span>
+<span>                       scorer <span class="op">=</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg_grade</span>, <span class="va">v_grade</span>, <span class="va">grader</span>,</span>
+<span>                         governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">2</span> <span class="op">*</span> <span class="fl">32</span> <span class="op">*</span> <span class="fl">10</span>, max_cost_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                       governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">32</span> <span class="op">*</span> <span class="fl">10</span>, max_cost_usd <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning in hr_scorer_judge(cfg_grade, v_grade, grader): This judge scorer has</span></span>
-<span><span class="co">#&gt; no admission, so its accuracy is triage: no registered thresholds were checked</span></span>
-<span><span class="co">#&gt; against its validation record. Its rows stay reportable for now; pass</span></span>
-<span><span class="co">#&gt; `admission = hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown</span></span>
-<span><span class="co">#&gt; once per session.</span></span>
-<span><span class="co">#&gt; Warning in scorer$fn(item, output, label): The judge scorer's own limits</span></span>
-<span><span class="co">#&gt; stopped it after 400 request(s) (limit: calls). This run and every later one</span></span>
-<span><span class="co">#&gt; the judge cannot grade is recorded as `failure_kind = "budget_stop"` with</span></span>
-<span><span class="co">#&gt; outcome "judge_budget_stop" and counted wrong. The judge keeps one trace for</span></span>
-<span><span class="co">#&gt; the whole benchmark, and the `governor` given to hr_benchmark() does not reach</span></span>
-<span><span class="co">#&gt; it. Its limits came from hr_options(), whose call and spending limits are set</span></span>
-<span><span class="co">#&gt; for one run of a reader; pass `governor = hr_governor(...)` to</span></span>
-<span><span class="co">#&gt; hr_scorer_judge() with limits for every judge request of the benchmark. Shown</span></span>
-<span><span class="co">#&gt; once per scorer.</span></span>
-<span><span class="co">#&gt; Warning in warn_budget_stops(out, stop_limit, governor, from_options): 120 of</span></span>
-<span><span class="co">#&gt; 320 runs were stopped by the benchmark's limits (unknown: 120). All of them are</span></span>
-<span><span class="co">#&gt; counted wrong in the accuracy, intervals and comparisons. The first was item</span></span>
-<span><span class="co">#&gt; 'Jarrow_revenue', arm 'retrieve', run 1.</span></span>
+<span><span class="co">#&gt; Warning in hr_scorer_judge(cfg_grade, v_grade, grader, governor =</span></span>
+<span><span class="co">#&gt; hr_governor(max_calls = 2 * : This judge scorer has no admission, so its</span></span>
+<span><span class="co">#&gt; accuracy is triage: no registered thresholds were checked against its</span></span>
+<span><span class="co">#&gt; validation record. Its rows stay reportable for now; pass `admission =</span></span>
+<span><span class="co">#&gt; hr_judge_admit(...)` to hr_scorer_judge() to check them. Shown once per</span></span>
+<span><span class="co">#&gt; session.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">judged</span><span class="op">$</span><span class="va">self_judged</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; TRUE </span></span>
 <span><span class="co">#&gt;  320</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">judged</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">$</span><span class="va">notes</span>, sep <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; 320 of 320 runs were graded by a judge on the arm's own model (retrieve: 320). A model grading its own output can favour it; compare with a judge on another model, or with human labels (hr_judge_ppi()).</span></span>
-<span><span class="co">#&gt; 120 run(s) on 12 of 32 item(s) ended in a budget stop and count as wrong for their arm. An item stopped for both arms of a contrast adds a difference of 0 and one stopped for a single arm counts against that arm alone, so the contrasts here are not the difference the arms would show on every item. Run the benchmark again with a governor sized for it.</span></span>
 <span><span class="co">#&gt; More than 5% of the cost of retrieve rests on estimated token counts; read its cost as approximate.</span></span>
 <span><span class="co">#&gt; Cost, pass^k, frontier share and rank intervals come from the cluster bootstrap, which can undercover below 300 items or 30 clusters; read them as rough.</span></span>
 <span><span class="co">#&gt; The frontier share (how often an arm is on the cost-accuracy frontier over resamples) is an extension, not a published standard.</span></span></code></pre></div>
@@ -1013,66 +1027,70 @@ more.</p>
 match is exact: if the provider names its model differently from the one
 you asked for, give the served model id.</p>
 <p>A judge from another model of the same developer is a weaker check as
-well. Each model has a <code>family</code>
-(<code>hr_register_model(family = )</code>, read from the id’s prefix
-for the built-in providers), and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> warns once,
-with class <code>hr_judge_same_family</code>, when the judge shares its
+well. Each model has a <code>family</code> (set with
+<code><a href="../reference/hr_register_model.html">hr_register_model()</a></code>, read from the id’s prefix for the
+built-in providers), and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> warns once, with
+class <code>hr_judge_same_family</code>, when the judge shares its
 family with a model it judges. The stand-in models here have no family,
 so nothing warns.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="reading-a-comparison-honestly">Limits every comparison shares<a class="anchor" aria-label="anchor" href="#reading-a-comparison-honestly"></a>
-</h2>
-<p>The reports above share these limits.</p>
-<ul>
-<li>
-<strong>Read the interval of the difference, not the two
-accuracies.</strong> A contrast whose interval covers 0 has not shown a
-difference. With more than two arms, read <code>simultaneous</code>
-unless one pair was named before the run.</li>
-<li>
-<strong>Compare the result with the minimum detectable
-difference.</strong> At 32 questions in 8 reports, this design would
-usually miss a real gain of 5 points. <code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> gives
-the number of questions that would show it.</li>
-<li>
-<strong>Report only test results.</strong> The grids and sweeps
-above were read on dev. One setting was chosen there, and only that
-setting and one comparator ran on test: <code>paragraph_40</code>
-against <code>paragraph_80</code>, and <code>top_k = 2</code> against
-<code>top_k = 4</code>. If you report the best of six dev arms as if it
-were one planned comparison, you overstate it.</li>
-<li>
-<strong>Five runs is the minimum.</strong> If the report’s notes say
-run-to-run variance is more than 10% of the total, use 10. At 5 runs the
-notes for the reader, segmenter, <code>top_k</code> and judge benchmarks
-on test all said so (100%, 18%, 99% and 100%), so those benchmarks run
-10 times.</li>
-<li>
-<strong>Size the governor for the whole benchmark</strong> and
-compare its limit with the calls the trace records.
-<code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> counts a run stopped by a limit as
-wrong.</li>
-<li>
-<strong>Treat the free measures as clues.</strong> Pk, WindowDiff
-and recall at k suggest why an arm may do well. Only the benchmark shows
-whether it does.</li>
-<li>
-<strong>Trust a judge’s scores only as far as its
-validation.</strong> Validate the judge against blind labels, say when
-it graded its own model, and correct judge-scored accuracy with
-<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>.</li>
-</ul>
-</div>
-<div class="section level2">
 <h2 id="on-your-own-documents">On your own documents<a class="anchor" aria-label="anchor" href="#on-your-own-documents"></a>
 </h2>
-<p>The code below runs the same steps on real documents with a real
-model. Nothing in this section runs when the guide is built. Results go
-to a directory you name. This example uses the per-user data directory,
-never the package’s own folder:</p>
+<div class="section level3">
+<h3 id="one-person">One person, two settings<a class="anchor" aria-label="anchor" href="#one-person"></a>
+</h3>
+<p>You need a table with a document, a question and the answer you found
+in it, one row each. Here it is typed in, for four of the reports above;
+for your own, read it from a CSV file and give the paths of your
+documents. All rows are for the test, since there is nothing to tune:
+you compare two arms that you named beforehand.</p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  document <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">set_root</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Elstow.txt"</span>, <span class="st">"Fenwick.txt"</span>, <span class="st">"Garston.txt"</span>,</span>
+<span>                                       <span class="st">"Hollins.txt"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  question <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"What was revenue in fiscal 2024?"</span>, <span class="st">"How many staff were there at year end?"</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  answer   <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"61.3 million"</span>, <span class="st">"356"</span>, <span class="st">"33.7 million"</span>, <span class="st">"221"</span>, <span class="st">"48.5 million"</span>, <span class="st">"389"</span>,</span>
+<span>               <span class="st">"27.1 million"</span>, <span class="st">"167"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">my_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="va">mine</span><span class="op">$</span><span class="va">question</span>, documents <span class="op">=</span> <span class="va">mine</span><span class="op">$</span><span class="va">document</span>,</span>
+<span>                          answers <span class="op">=</span> <span class="va">mine</span><span class="op">$</span><span class="va">answer</span>, split <span class="op">=</span> <span class="st">"test"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"fast"</span>, settings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reader <span class="op">=</span> <span class="st">"retrieve"</span>, top_k <span class="op">=</span> <span class="fl">1</span>, method <span class="op">=</span> <span class="st">"sentence"</span>,</span>
+<span>                                           max_tokens <span class="op">=</span> <span class="fl">40</span><span class="op">)</span>, name <span class="op">=</span> <span class="st">"one_chunk"</span><span class="op">)</span>,</span>
+<span>            <span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"fast"</span>, settings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>reader <span class="op">=</span> <span class="st">"retrieve"</span>, top_k <span class="op">=</span> <span class="fl">3</span>, method <span class="op">=</span> <span class="st">"sentence"</span>,</span>
+<span>                                           max_tokens <span class="op">=</span> <span class="fl">40</span><span class="op">)</span>, name <span class="op">=</span> <span class="st">"three_chunks"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">client</span> <span class="op">&lt;-</span> <span class="va">reader</span>        <span class="co"># the stand-in of this guide; for a real model, hr_client()</span></span>
+<span><span class="va">calls</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">two</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">mine</span><span class="op">)</span> <span class="op">*</span> <span class="fl">5</span>     <span class="co"># arms x questions x runs, one call each</span></span>
+<span><span class="va">mine_bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">two</span>, <span class="va">my_ref</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">client</span>, scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>                           governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="va">calls</span>, max_cost_usd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">mine_report</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">mine_bench</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
+<span><span class="va">mine_report</span><span class="op">$</span><span class="va">accuracy</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm"</span>, <span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;            arm estimate lower upper</span></span>
+<span><span class="co">#&gt; 1    one_chunk      1.0 0.561     1</span></span>
+<span><span class="co">#&gt; 2 three_chunks      0.9 0.334     1</span></span>
+<span><span class="va">mine_report</span><span class="op">$</span><span class="va">contrasts</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"arm1"</span>, <span class="st">"arm2"</span>, <span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;        arm1         arm2 estimate  lower upper</span></span>
+<span><span class="co">#&gt; 1 one_chunk three_chunks      0.1 -0.515  0.64</span></span></code></pre></div>
+<p>Read the last line first: does the interval of the difference leave
+out 0? Questions about one document count as one cluster, so the number
+of documents sets the width of the intervals more than the number of
+questions does. Four documents give wide ones. Add documents, and ask
+<code><a href="../reference/hr_mdd.html">hr_n_needed()</a></code> how many you need. To exchange a part, change
+one of the two <code><a href="../reference/gr_arm.html">gr_arm()</a></code> calls; to test something that is
+not a reader, use <code><a href="../reference/hr_arm.html">hr_arm()</a></code>.</p>
+</div>
+<div class="section level3">
+<h3 id="two-reviewers">Two reviewers, tuning and a kept result<a class="anchor" aria-label="anchor" href="#two-reviewers"></a>
+</h3>
+<p>The code below adds what a result for others needs: labels by two
+people, a dev split to tune on, and files that keep the run. Nothing in
+this part runs when the guide is built. Results go to a directory you
+name. This example uses the per-user data directory, never the package’s
+own folder:</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu">tools</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/tools/userdir.html" class="external-link">R_user_dir</a></span><span class="op">(</span><span class="st">"harnessr"</span>, <span class="st">"data"</span><span class="op">)</span>, <span class="st">"compare"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="va">out</span>, recursive <span class="op">=</span> <span class="cn">TRUE</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
@@ -1128,13 +1146,17 @@ never the package’s own folder:</p>
 examples. Set them from the number of arms, test questions, runs and
 calls per run (<code><a href="../reference/gr_readers.html">gr_readers()</a></code> lists each reader’s calls),
 with room to spare.</p>
+</div>
+<div class="section level3">
+<h3 id="a-judge-on-your-own-answers">A judge on your own answers<a class="anchor" aria-label="anchor" href="#a-judge-on-your-own-answers"></a>
+</h3>
 <p>To validate a grade judge on your own answers, write the judge sheet
 from the rubric file the judge uses, so people grade by the text the
 judge reads, and keep their labels as scores that carry the rubric’s
 hash. Give <code>answers_to_grade</code> a <code>reference</code> column
 with the reference answer the judge grades against; the sheet shows it
 to each person:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rubric</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="st">"faithful-answer.json"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"judge"</span>, <span class="va">answers_to_grade</span>, path <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="va">out</span>, <span class="st">"judge-labels.csv"</span><span class="op">)</span>,</span>
 <span>               rubric <span class="op">=</span> <span class="va">rubric</span>, reviewers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"r01"</span>, <span class="st">"r02"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1146,6 +1168,7 @@ to each person:</p>
 <p>“Human scores” in <code><a href="../articles/judges.html">vignette("judges")</a></code> runs the same steps
 offline.</p>
 </div>
+</div>
 <div class="section level2">
 <h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
 </h2>
@@ -1156,6 +1179,9 @@ non-inferiority and the statistics underneath.</li>
 <li>
 <code><a href="../articles/judges.html">vignette("judges")</a></code>: validating a judge, rubrics, human
 scores and admitting a judge.</li>
+<li>
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: experiments for any arm and
+for coding-agent runs, and how to resume a long one.</li>
 <li>
 <code><a href="../articles/segment.html">vignette("segment")</a></code>: the segmenters and their
 settings.</li>

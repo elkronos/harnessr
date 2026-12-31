@@ -63,7 +63,9 @@ known; see
 
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
-[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "How much room a prompt has: `hr_budget()`"
 
 Other cost and token functions:
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),

@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Judges and human review">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Judges and human review">
+<meta name="description" content="Let a model grade answers, and check its grades against people before you rely on them.
+">
+<meta property="og:description" content="Let a model grade answers, and check its grades against people before you rely on them.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -106,12 +120,8 @@ its accuracy figure with people’s grades. Rubrics, validation records
 and human scores from a spreadsheet, a label sheet or Label Studio make
 that work checkable. An admission then tests the judge against bounds
 you registered before anyone graded.</p>
-<p>The benchmark the judge scores comes from
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>, which covers references, arms, the
-report and its intervals. <code><a href="../articles/compare.html">vignette("compare")</a></code> runs a judge
-against labels as one of its worked comparisons, and
-<code><a href="../articles/sharing.html">vignette("sharing")</a></code> gives the formats of the rubric,
-validation and registration files.</p>
+<p>The judge scores a benchmark. If you have not built one yet, read
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> first.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -151,6 +161,27 @@ and never in the trace of the run being judged.</p>
 verdict, as in <code><a href="../reference/hr_call.html">hr_call()</a></code>, and is part of the judge’s hash.
 <code><a href="../reference/hr_judge_config.html">hr_judge_config()</a></code> has no such argument, so a judge you
 validate and score with runs at the model’s own effort.</p>
+<div class="section level3">
+<h3 id="order">The order of the work<a class="anchor" aria-label="anchor" href="#order"></a>
+</h3>
+<p>A judge’s scores mean something only after these steps:</p>
+<ol style="list-style-type: decimal">
+<li>Draw a sample of the runs to be scored
+(<code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code>).</li>
+<li>People grade the sample without seeing what the judge said
+(<code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code>).</li>
+<li>Validate the judge against those grades
+(<code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code>).</li>
+<li>Score all the runs with the judge
+(<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code>).</li>
+<li>Correct its figure with the people’s grades
+(<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>).</li>
+</ol>
+<p>The next two sections show steps 3 to 5 one at a time on made-up
+data. “From a review sample to a corrected estimate” below goes through
+all of them on one benchmark; start there if you want code to change for
+your own work.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="validating-a-judge">Validating a judge<a class="anchor" aria-label="anchor" href="#validating-a-judge"></a>
@@ -167,8 +198,12 @@ answers people passed that the judge passed too), its specificity (the
 share of the answers people failed that the judge failed too) and kappa
 (agreement beyond what chance would give). If people pass 10% of the
 answers, 100 labels hold 10 positives, and sensitivity then has an
-interval of about plus or minus 0.3. Here the judge’s simulated
-decisions are right 90% of the time:</p>
+interval of about plus or minus 0.3.</p>
+<p>Both columns below are simulated: no person graded anything, and no
+judge was asked. <code><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif()</a></code> makes the judge’s decision equal
+to the person’s 90% of the time. In your own work, <code>judge</code>
+holds what <code><a href="../reference/hr_judge.html">hr_judge()</a></code> returned and <code>human</code> what
+people wrote:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative prices for a stand-in model. For a real model, use your</span></span>
 <span><span class="co"># provider's current prices.</span></span>
@@ -184,7 +219,7 @@ decisions are right 90% of the time:</p>
 <span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judged</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="va">v</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config e9b61470aa4b (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 8221d4885ab9</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 7bd9f09a4ad7</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 882720647ca0</span></span>
 <span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   kappa:       0.850 [0.750, 0.950]</span></span>
@@ -238,8 +273,8 @@ a judge and scores with the admission.</p>
 <code>self_judged = TRUE</code> when the scorer’s
 <code>judge_model</code> equals a model the run called, and
 <code><a href="../reference/hr_report.html">hr_report()</a></code> adds a note about such runs. A model registered
-with <code>hr_register_model(family = )</code> belongs to a family, and
-a judge from the family of a model it judges makes
+with <code>family</code> in <code><a href="../reference/hr_register_model.html">hr_register_model()</a></code> belongs to
+a family, and a judge from the family of a model it judges makes
 <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> warn once, with class
 <code>hr_judge_same_family</code>. Choose a judge from another family,
 or report the judge’s family with its validation.</p>
@@ -269,14 +304,14 @@ runs narrow with few labels at small inclusion probabilities.</p>
 <p>Items from one document share its quirks, as
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> explains. Give <code>cluster</code>,
 one value per item, and <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code> takes a
-cluster-robust interval. <code>hr_judge_validate(cluster = )</code> adds
-a <code>clustered</code> part to the record: kappa, sensitivity and
-specificity with intervals from a bootstrap that resamples whole
-clusters. The record’s other figures and its <code>hash</code> stay as
-they are without it. <code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes
-<code>clustered</code> to the file, so the record’s
-<code>record_sha256</code> differs from that of a record made without
-clusters.</p>
+cluster-robust interval. <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> with
+<code>cluster</code> adds a <code>clustered</code> part to the record:
+kappa, sensitivity and specificity with intervals from a bootstrap that
+resamples whole clusters. The record’s other figures and its
+<code>hash</code> stay as they are without it.
+<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes <code>clustered</code> to
+the file, so the record’s <code>record_sha256</code> differs from that
+of a record made without clusters.</p>
 </div>
 <div class="section level2">
 <h2 id="choosing-items-for-people-to-review">Choosing items for people to review<a class="anchor" aria-label="anchor" href="#choosing-items-for-people-to-review"></a>
@@ -339,8 +374,8 @@ that claim later; the route says which evidence the sample can hold. The
 ceiling route compares the judge’s kappa with people against the kappa
 between one fixed pair of people on the double-labelled runs, and needs
 30 of them; under 50 the kappa interval is about plus or minus 0.2. For
-arms that call a model, <code>hr_bench_outputs(bench, to_label)</code>
-returns the reply each sampled run got, read from the run’s trace, and
+arms that call a model, <code><a href="../reference/hr_bench_outputs.html">hr_bench_outputs()</a></code> returns the
+reply each sampled run got, read from the run’s trace, and
 <code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code> writes those replies as blind sheets for
 people to grade. These stand-in arms call none; “From a review sample to
 a corrected estimate” below runs the whole loop with arms that do.</p>
@@ -432,7 +467,7 @@ back:</p>
 <span><span class="fu"><a href="../reference/as_json.html">as_json</a></span><span class="op">(</span><span class="va">back</span><span class="op">)</span></span>
 <span><span class="co">#&gt; {</span></span>
 <span><span class="co">#&gt;   "author": "A. Person",</span></span>
-<span><span class="co">#&gt;   "created_utc": "2026-12-31T06:37:05Z",</span></span>
+<span><span class="co">#&gt;   "created_utc": "2026-12-31T16:36:07Z",</span></span>
 <span><span class="co">#&gt;   "format": "harnessr-rubric",</span></span>
 <span><span class="co">#&gt;   "harnessr": "0.9.0.9001",</span></span>
 <span><span class="co">#&gt;   "hr_schema_version": 1,</span></span>
@@ -559,186 +594,6 @@ pass, a 4 is right and a 3 is not:</p>
 <span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
 <p>With grade labels as text, <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> counts
 every pass level as positive in the same way.</p>
-<div class="section level3">
-<h3 id="the-rubric-test-vector">The rubric test vector<a class="anchor" aria-label="anchor" href="#the-rubric-test-vector"></a>
-</h3>
-<p>Below are the rubric block of this rubric, written as canonical JSON,
-and its SHA-256. Before writing it, <code><a href="../reference/hr_rubric.html">hr_rubric()</a></code> trims each
-string, writes a missing or <code>NA</code> example field as
-<code>""</code>, keeps the levels in their order and puts the pass
-levels in that order. The package’s authors computed the hash outside
-harnessr, with <code>sha256sum</code> on the text and with Python’s
-<code>json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)</code>
-and <code>hashlib.sha256</code>, and the package’s tests check the same
-vector.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_rubric.html">hr_rubric</a></span><span class="op">(</span><span class="st">"Does the response give the reference's answer?"</span>,</span>
-<span>          anchors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>fail <span class="op">=</span> <span class="st">"States another figure, or none."</span>,</span>
-<span>                      pass <span class="op">=</span> <span class="st">"States the same figure as the reference."</span><span class="op">)</span>,</span>
-<span>          examples <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>input <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span>,</span>
-<span>                                output <span class="op">=</span> <span class="st">"Revenue came to 45.2 million."</span>,</span>
-<span>                                grade <span class="op">=</span> <span class="st">"pass"</span>, why <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb19"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"anchors"</span><span class="fu">:{</span><span class="dt">"fail"</span><span class="fu">:</span><span class="st">"States another figure, or none."</span><span class="fu">,</span><span class="dt">"pass"</span><span class="fu">:</span><span class="st">"States the same figure as the reference."</span><span class="fu">},</span><span class="dt">"criterion"</span><span class="fu">:</span><span class="st">"Does the response give the reference's answer?"</span><span class="fu">,</span><span class="dt">"examples"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"grade"</span><span class="fu">:</span><span class="st">"pass"</span><span class="fu">,</span><span class="dt">"input"</span><span class="fu">:</span><span class="st">"What was revenue in 2024?"</span><span class="fu">,</span><span class="dt">"output"</span><span class="fu">:</span><span class="st">"Revenue came to 45.2 million."</span><span class="fu">,</span><span class="dt">"why"</span><span class="fu">:</span><span class="st">""</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"levels"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"pass"</span><span class="ot">,</span><span class="st">"fail"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"pass_levels"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"pass"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"reference"</span><span class="fu">:</span><span class="st">"required"</span><span class="fu">,</span><span class="dt">"scale"</span><span class="fu">:</span><span class="st">"nominal"</span><span class="fu">}</span></span></code></pre></div>
-<p>SHA-256:
-<code>20817ad5f397b96432f5adb271cadf23c85d3889d223c95af3e8f2ed1b2c7d91</code></p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="sharing-a-validation-record">Sharing a validation record<a class="anchor" aria-label="anchor" href="#sharing-a-validation-record"></a>
-</h2>
-<p>A validation record holds for one judge configuration, and anyone who
-runs that configuration can use it.
-<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes the record <code>v</code>
-from above as a <code>"harnessr-judge-validation"</code> file, and
-<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code> reads it back:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">labels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judged</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span></span>
-<span><span class="va">record_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save</a></span><span class="op">(</span><span class="va">v</span>, <span class="va">record_path</span><span class="op">)</span></span>
-<span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">record_path</span><span class="op">)</span></span>
-<span><span class="va">shared</span></span>
-<span><span class="co">#&gt; &lt;hr_judge_validation&gt; config e9b61470aa4b (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: file, record_sha256 8221d4885ab9</span></span>
-<span><span class="co">#&gt;   task: not given, labels_sha256 882720647ca0</span></span>
-<span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span></span>
-<span><span class="co">#&gt;   kappa:       0.850 [0.750, 0.950]</span></span>
-<span><span class="co">#&gt;   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067</span></span>
-<span><span class="co">#&gt;   specificity: 0.917 [0.819, 0.964], n = 60</span></span>
-<span><span class="co">#&gt;   swap inconsistency: 0.017 [0.005, 0.059], 2 of 120</span></span>
-<span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_valid</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">cfg</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>The file is canonical JSON in the envelope “Files harnessr writes” in
-<code><a href="../articles/sharing.html">vignette("sharing")</a></code> describes. Beside the figures it stores
-how they were made: <code>B</code> and <code>seed</code> of the
-bootstrap, the minimums per class, the value counted as positive, an
-optional <code>task</code> and <code>labels_sha256</code>, the SHA-256
-of the label table. <code>record_sha256</code> is the SHA-256 of the
-file’s canonical JSON without <code>record_sha256</code> and
-<code>harnessr</code>. The reader computes it again and refuses a file
-that has changed since it was written, with
-<code>hr_judge_validation_hash_mismatch</code>:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">bent</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">'"n_pos":60'</span>, <span class="st">'"n_pos":61'</span>, <span class="fu"><a href="../reference/as_json.html">as_json</a></span><span class="op">(</span><span class="va">v</span>, pretty <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">bent</span><span class="op">)</span>, hr_judge_validation_hash_mismatch <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "The file's content does not match its `record_sha256`: it was changed or damaged after it was written."</span></span></code></pre></div>
-<p>A record read from a file has <code>origin = "file"</code>.
-<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> checks it by its
-<code>record_sha256</code>, then compares its <code>config_hash</code>
-with your configuration’s hash as it does for a record of your own. A
-record made for another model fails:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_valid</a></span><span class="op">(</span><span class="va">shared</span>, <span class="fu"><a href="../reference/hr_judge_config.html">hr_judge_config</a></span><span class="op">(</span><span class="st">"other-judge"</span>, <span class="va">cfg</span><span class="op">$</span><span class="va">rubric</span>, mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] FALSE</span></span>
-<span><span class="co">#&gt; attr(,"reason")</span></span>
-<span><span class="co">#&gt; [1] "the judge configuration changed since validation (model)"</span></span></code></pre></div>
-<p><code>task</code> names the task the labels came from.
-<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> does not compare it with anything, so a
-record made on one task passes on another. Print the record and read its
-task before you rely on it.</p>
-<p><code>record_sha256</code> shows the file has not changed since
-someone wrote it. It cannot show who wrote it, that a judge gave those
-verdicts or that people made the labels: anyone can write a record with
-good figures and a label table that gives them.
-<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> therefore refuses a record read from a
-file, with class <code>hr_judge_unverified</code>, even when
-<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> accepts it:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader_judge</span><span class="op">)</span>,</span>
-<span>         hr_judge_unverified <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "refused"</span></span></code></pre></div>
-<p>You can go on in three ways, and each proves a different, limited
-thing:</p>
-<ul>
-<li>
-<code><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code> recomputes the figures from
-the label table you were sent and makes no model calls. A match shows
-the table gives the record’s counts and estimates. It cannot show that a
-judge gave the <code>judge</code> column or that people gave the
-<code>human</code> column. The scorer still refuses the record after a
-check.</li>
-<li>
-<code>trust = TRUE</code> in <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> uses the
-record as it is. The scorer’s trace names the record by its
-<code>record_sha256</code> under <code>meta$validation</code>, so a
-reader of the trace sees that the scores rest on a record nobody
-reproduced. It adds no evidence about the record.</li>
-<li>
-<code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code> runs your judge on the shared
-items through your client, one request per item and order, and validates
-its verdicts against the shared human labels with the record’s
-<code>B</code> and <code>seed</code>. The result is a record made in
-your session, which the scorer accepts. It shows what your judge says on
-those items. It cannot show that people made the labels.</li>
-</ul>
-<p>The check compares counts exactly, point estimates within 1e-9 and
-the kappa interval within <code>tolerance</code> (0.01), and leaves out
-<code>validated_at</code> and <code>hash</code>. One changed label fails
-it:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">labels</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;hr_judge_validation_check&gt; the labels give the record's figures</span></span>
-<span><span class="co">#&gt;   labels_sha256: matches (882720647ca0)</span></span>
-<span><span class="co">#&gt;   A match shows the labels give these figures, not who made the labels.</span></span>
-<span><span class="va">changed</span> <span class="op">&lt;-</span> <span class="va">labels</span></span>
-<span><span class="va">changed</span><span class="op">$</span><span class="va">human</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="op">!</span><span class="va">changed</span><span class="op">$</span><span class="va">human</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
-<span><span class="fu"><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">changed</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
-<span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
-<p>Trusting the record writes it to the trace:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">trusted</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader_judge</span>, trust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">trusted</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">validation</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"origin"</span>, <span class="st">"trusted"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; $origin</span></span>
-<span><span class="co">#&gt; [1] "file"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $trusted</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>To revalidate, you need the items the labels were made on. Here each
-item’s response states the right figure where the simulated judge passed
-it, and a stand-in judge reads the response:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">items</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>response <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">judged</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span>, <span class="st">"Revenue was 45.2 million."</span>,</span>
-<span>                                      <span class="st">"Revenue was 51.8 million."</span><span class="op">)</span>,</span>
-<span>                    reference <span class="op">=</span> <span class="st">"45.2 million"</span><span class="op">)</span></span>
-<span><span class="va">revenue_judge</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">response</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">".*Response to grade:\n([^\n]*).*"</span>, <span class="st">"\\1"</span>, <span class="va">messages</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span></span>
-<span>  <span class="va">ok</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"45.2 million"</span>, <span class="va">response</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"verdict": "%s", "reason": "Compared."}'</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">ok</span><span class="op">)</span> <span class="st">"pass"</span> <span class="kw">else</span> <span class="st">"fail"</span><span class="op">)</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">cfg</span>, <span class="va">items</span>, <span class="va">human</span>, <span class="va">revenue_judge</span><span class="op">)</span></span>
-<span><span class="va">mine</span><span class="op">$</span><span class="va">origin</span></span>
-<span><span class="co">#&gt; [1] "session"</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">mine</span>, <span class="st">"trace"</span><span class="op">)</span><span class="op">$</span><span class="va">calls</span></span>
-<span><span class="co">#&gt; [1] 240</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>shared <span class="op">=</span> <span class="va">shared</span><span class="op">$</span><span class="va">kappa</span>, mine <span class="op">=</span> <span class="va">mine</span><span class="op">$</span><span class="va">kappa</span><span class="op">)</span></span>
-<span><span class="co">#&gt;        estimate     lower     upper</span></span>
-<span><span class="co">#&gt; shared     0.85 0.7497045 0.9497235</span></span>
-<span><span class="co">#&gt; mine       0.85 0.7497045 0.9497235</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">mine</span>, <span class="va">revenue_judge</span><span class="op">)</span>, <span class="st">"hr_scorer"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>The kappa figures match: the stand-in gives the verdicts the
-simulated judge gave, and the two items that judge left unresolved now
-fail, which counts the same way. The swap inconsistency differs, since
-the stand-in never changes its verdict with the order. A large gap
-between a shared record and yours means the judge, the items or the
-labels are not what the record says.</p>
-<p>A rubric file carries records in its <code>validations</code> array,
-each the object a validation file holds. <code><a href="../reference/hr_rubric_attach.html">hr_rubric_attach()</a></code>
-adds one made for a configuration built from that rubric, and
-<code><a href="../reference/hr_rubric_save.html">hr_rubric_read()</a></code> reads each with
-<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code>, so they come back with
-<code>origin = "file"</code>. Attaching a record leaves
-<code>rubric_sha256</code> as it was:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">graded_v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">judged</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span>, <span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span>,</span>
-<span>                                                 human <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">human</span>, <span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>                              B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
-<span><span class="va">with_record</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_rubric_attach.html">hr_rubric_attach</a></span><span class="op">(</span><span class="va">rubric</span>, <span class="va">graded_v</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">with_record</span><span class="op">$</span><span class="va">rubric_sha256</span>, <span class="va">rubric</span><span class="op">$</span><span class="va">rubric_sha256</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="va">rubric_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_save</a></span><span class="op">(</span><span class="va">with_record</span>, <span class="va">rubric_path</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="va">rubric_path</span><span class="op">)</span><span class="op">$</span><span class="va">validations</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">origin</span></span>
-<span><span class="co">#&gt; [1] "file"</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="human-scores">Human scores<a class="anchor" aria-label="anchor" href="#human-scores"></a>
@@ -749,7 +604,7 @@ which item, with what grade, and whether they finished.
 into fixed columns and checks every value against a scale. Pass the
 rubric as the scale, and the scores carry its
 <code>rubric_sha256</code>:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  task <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"q1"</span>, <span class="st">"q1"</span>, <span class="st">"q2"</span>, <span class="st">"q2"</span>, <span class="st">"q3"</span><span class="op">)</span>,</span>
 <span>  annotator <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ana"</span>, <span class="st">"ben"</span>, <span class="st">"ana"</span>, <span class="st">"ben"</span>, <span class="st">"ana"</span><span class="op">)</span>,</span>
@@ -785,7 +640,7 @@ nowhere in the result. Keep it outside the data and use the same key for
 every file, so a rater keeps one id across files.</p>
 <p>A value off the scale stops the import, with every problem listed
 once:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">raw</span><span class="op">$</span><span class="va">grade</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">"unsure"</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scores.html">hr_scores</a></span><span class="op">(</span><span class="va">raw</span>, item <span class="op">=</span> <span class="st">"task"</span>, rater <span class="op">=</span> <span class="st">"annotator"</span>, value <span class="op">=</span> <span class="st">"grade"</span>,</span>
 <span>                   scale <span class="op">=</span> <span class="va">rubric</span>, status <span class="op">=</span> <span class="st">"state"</span><span class="op">)</span>,</span>
@@ -811,7 +666,7 @@ missing, the time. A <code>choices</code> tag must hold one choice and a
 <code>rating</code> tag gives its number; other tags stop the read.
 Cancelled annotations are counted under <code>dropped</code> unless you
 pass <code>keep_cancelled = TRUE</code>.</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ls_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="st">'[</span></span>
 <span><span class="st">  {"id": 1, "data": {"text": "Revenue came to 45.2 million."},</span></span>
@@ -836,7 +691,7 @@ pass <code>keep_cancelled = TRUE</code>.</p>
 <span><span class="co">#&gt;   scale: rubric faithful-answer, rubric_sha256 db80a095c2be</span></span>
 <span><span class="co">#&gt;   status: column `was_cancelled`, kept submitted; dropped none</span></span>
 <span><span class="co">#&gt;   rater ids: HMAC-SHA256 under a key not stored</span></span>
-<span><span class="co">#&gt;   source: "/tmp/RtmpHQQqud/fileb23e6ddae416.json", source_sha256 af5165d53d5e</span></span>
+<span><span class="co">#&gt;   source: "/tmp/Rtmp6J5MXL/file1abbe780c8fb3.json", source_sha256 af5165d53d5e</span></span>
 <span><span class="co">#&gt;  item_id                                                         rater_id value</span></span>
 <span><span class="co">#&gt;        1 0345b64b4f441fc964e49d80250f1930027a633a606b8c970c4f6b6f204d3a78  pass</span></span>
 <span><span class="co">#&gt;        1 4ae4d09c3afe10f3984fef1d8f909c8d84ed2b6a35943065f312cb8e139ebc66  fail</span></span>
@@ -859,7 +714,7 @@ the SHA-256 of the file’s bytes.</p>
 <p>This long table is the record of what people said. The functions
 below build views from it and leave it unchanged. Take three raters who
 scored 120 answers on the rubric, each missing a few:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">8</span><span class="op">)</span></span>
 <span><span class="va">panel_ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"a%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">120</span><span class="op">)</span></span>
 <span><span class="va">panel_truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span>, <span class="fl">60</span><span class="op">)</span></span>
@@ -878,7 +733,7 @@ it as it is. <code><a href="../reference/hr_scores_agreement.html">hr_scores_agr
 <code><a href="../reference/hr_agreement.html">hr_agreement()</a></code> on that matrix and reports Krippendorff’s
 alpha, at the rubric’s level of measurement unless you pass
 <code>level</code>:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scores_coders.html">hr_scores_coders</a></span><span class="op">(</span><span class="va">panel</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      r1     r2     r3</span></span>
 <span><span class="co">#&gt; a001 "pass" "pass" NA</span></span>
@@ -904,7 +759,7 @@ half of them gave, <code>"unanimous"</code> takes none, and
 <code>"adjudicated"</code> takes the value an adjudicator gave. An item
 without a value gets <code>NA</code> and <code>conflict = TRUE</code>,
 and the print counts those items:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panel_cons</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scores_consensus.html">hr_scores_consensus</a></span><span class="op">(</span><span class="va">panel</span><span class="op">)</span></span>
 <span><span class="va">panel_cons</span></span>
 <span><span class="co">#&gt; &lt;hr_scores_consensus&gt; 120 items, rule "majority"</span></span>
@@ -928,7 +783,7 @@ adjudicator, including one a majority would settle. Without an
 adjudication each of them is a conflict, which gives you the list to
 send. Pass the grades that come back in <code>adjudication</code>; an
 item the adjudicator left out stays <code>NA</code>:</p>
-<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">to_settle</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scores_consensus.html">hr_scores_consensus</a></span><span class="op">(</span><span class="va">panel</span>, <span class="st">"adjudicated"</span><span class="op">)</span></span>
 <span><span class="va">open_items</span> <span class="op">&lt;-</span> <span class="va">to_settle</span><span class="op">$</span><span class="va">item_id</span><span class="op">[</span><span class="va">to_settle</span><span class="op">$</span><span class="va">conflict</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">open_items</span><span class="op">)</span></span>
@@ -946,14 +801,14 @@ rubric grades against that rubric, so the scores must carry the same
 <code>rubric_sha256</code>. Scores read against another rubric, or
 against no rubric, are refused with class
 <code>hr_scores_rubric_mismatch</code>:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panel_verdicts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>item_id <span class="op">=</span> <span class="va">panel_ids</span>,</span>
 <span>                             judge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">120</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">0.9</span>, <span class="va">panel_truth</span>, <span class="fu"><a href="https://rdrr.io/r/base/rev.html" class="external-link">rev</a></span><span class="op">(</span><span class="va">panel_truth</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">panel_labels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scores_judge_labels.html">hr_scores_judge_labels</a></span><span class="op">(</span><span class="va">panel</span>, <span class="va">panel_verdicts</span>, consensus <span class="op">=</span> <span class="va">settled</span>,</span>
 <span>                                       judge_config <span class="op">=</span> <span class="va">graded</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">panel_labels</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 b5cda4339341</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 3def1a27d2ba</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 58ed7f31721a</span></span>
 <span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
@@ -969,7 +824,7 @@ message says no rubric check was possible, and the
 <p>A reference set built from scores takes the consensus as its labels
 and the matrix as its coders. Both list the items in the order they
 first appear in the scores, so their rows line up:</p>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">panel_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_reference.html">hr_reference</a></span><span class="op">(</span><span class="va">settled</span><span class="op">$</span><span class="va">item_id</span>, labels <span class="op">=</span> <span class="va">settled</span><span class="op">$</span><span class="va">value</span>,</span>
 <span>                          cluster <span class="op">=</span> <span class="va">settled</span><span class="op">$</span><span class="va">item_id</span>, split <span class="op">=</span> <span class="st">"test"</span>,</span>
 <span>                          coders <span class="op">=</span> <span class="fu"><a href="../reference/hr_scores_coders.html">hr_scores_coders</a></span><span class="op">(</span><span class="va">panel</span><span class="op">)</span><span class="op">)</span></span>
@@ -1001,7 +856,7 @@ the items a <code>reference</code> column: it goes on the sheet beside
 the candidate, blind or not. Every row carries <code>rubric_id</code>
 and <code>rubric_sha256</code>, so a sheet says which rubric it was
 labelled under:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">answers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>item_id <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"q1"</span>, <span class="st">"q2"</span>, <span class="st">"q3"</span><span class="op">)</span>,</span>
 <span>                      question <span class="op">=</span> <span class="st">"What was revenue?"</span>,</span>
 <span>                      candidate <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue came to 45.2 million."</span>, <span class="st">"Revenue rose."</span>,</span>
@@ -1028,7 +883,7 @@ has not reached the last answer yet.
 checks every verdict against the rubric’s levels and every row’s hash
 against the rubric. Its <code>sources</code> attribute keeps each file’s
 path, the SHA-256 of its bytes and when it was read:</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fill</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">file</span>, <span class="va">verdicts</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">file</span>, fileEncoding <span class="op">=</span> <span class="st">"UTF-8-BOM"</span>, colClasses <span class="op">=</span> <span class="st">"character"</span><span class="op">)</span></span>
 <span>  <span class="va">s</span><span class="op">$</span><span class="va">verdict</span> <span class="op">&lt;-</span> <span class="va">verdicts</span></span>
@@ -1047,7 +902,7 @@ path, the SHA-256 of its bytes and when it was read:</p>
 reviewer as <code>rater_id</code> and the rubric as the scale. The row
 not yet labelled is counted under <code>dropped</code>, and
 <code>source_sha256</code> comes from the two files’ hashes:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sheet_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_labels_scores.html">gr_labels_scores</a></span><span class="op">(</span><span class="va">sheet_labels</span><span class="op">)</span></span>
 <span><span class="va">sheet_scores</span></span>
 <span><span class="co">#&gt; &lt;hr_scores&gt; 5 scores from 2 raters on 3 items</span></span>
@@ -1072,7 +927,7 @@ them blind sheets, read the sheets back, and use the grades to validate
 a judge and correct its accuracy figure. Here two arms add numbers
 through a stand-in model. <code>careful</code> gets 9 sums in 10 right
 and <code>hasty</code> 1 in 5:</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sums</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_reference.html">hr_reference</a></span><span class="op">(</span>items <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">as.list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"What is %d plus %d?"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">40</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">40</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                                      <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"s%02d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">40</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                     labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">40</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1111,13 +966,13 @@ whose verdict changed when the order did. A replacement claim says the
 judge stands in for the people, and adds a route. The queue supports the
 ceiling route: its 40 double-labelled runs go to one fixed pair, though
 40 is under the 50 the design asks for.</p>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sums_registration</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_registration.html">hr_judge_registration</a></span><span class="op">(</span>sens_min <span class="op">=</span> <span class="fl">0.85</span>, spec_min <span class="op">=</span> <span class="fl">0.50</span>,</span>
 <span>                                           claim <span class="op">=</span> <span class="st">"replacement"</span>, route <span class="op">=</span> <span class="st">"ceiling"</span>,</span>
 <span>                                           task <span class="op">=</span> <span class="st">"sums"</span><span class="op">)</span></span>
 <span><span class="va">sums_registration</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_registration&gt; replacement claim, route ceiling</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 7b6392efc0a2, created 2026-12-31T06:37:14.903Z</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 d85a12a25da3, created 2026-12-31T16:36:12.427Z</span></span>
 <span><span class="co">#&gt;   task: sums</span></span>
 <span><span class="co">#&gt;   sensitivity lower bound &gt;= 0.85, specificity lower bound &gt;= 0.50</span></span>
 <span><span class="co">#&gt;   swap inconsistency &lt;= 0.10</span></span>
@@ -1138,7 +993,7 @@ the rubric grades against a reference. The sheet has no arm, no run, no
 judge verdict and nothing about the draw. Each row has an opaque
 <code>item_id</code>, and the rows are in an order drawn from the seed,
 by default the queue’s own:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">queue_out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_bench_outputs.html">hr_bench_outputs</a></span><span class="op">(</span><span class="va">sum_bench</span>, <span class="va">queue</span><span class="op">)</span></span>
 <span><span class="va">queue_out</span><span class="op">$</span><span class="va">question</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">sums</span><span class="op">$</span><span class="va">items</span><span class="op">)</span><span class="op">[</span><span class="va">queue_out</span><span class="op">$</span><span class="va">item</span><span class="op">]</span></span>
 <span><span class="va">queue_out</span><span class="op">$</span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">sums</span><span class="op">$</span><span class="va">labels</span><span class="op">)</span><span class="op">[</span><span class="va">queue_out</span><span class="op">$</span><span class="va">item</span><span class="op">]</span></span>
@@ -1162,7 +1017,7 @@ their own sheet, <code>sums_&lt;id&gt;.csv</code>, and the shared
 and the rubric’s <code>rubric_sha256</code>. A queue with
 double-labelled runs and one reviewer stops with class
 <code>gr_review_overlap</code>.</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">review_assignment</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">review</span>, <span class="st">"paths"</span><span class="op">)</span><span class="op">[</span><span class="fl">5</span><span class="op">]</span></span>
 <span><span class="va">assigned</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">review_assignment</span>, fileEncoding <span class="op">=</span> <span class="st">"UTF-8-BOM"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">assigned</span><span class="op">$</span><span class="va">reviewer</span>, shared <span class="op">=</span> <span class="va">assigned</span><span class="op">$</span><span class="va">double_labelled</span><span class="op">)</span></span>
@@ -1175,7 +1030,7 @@ double-labelled runs and one reviewer stops with class
 <code>verdict</code>. Here the grading is simulated: a reviewer passes a
 sum that matches the reference, and <code>r02</code> slips on every
 twelfth row:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">grade_sheet</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">file</span>, <span class="va">slip</span> <span class="op">=</span> <span class="fl">0</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="va">file</span>, fileEncoding <span class="op">=</span> <span class="st">"UTF-8-BOM"</span>, colClasses <span class="op">=</span> <span class="st">"character"</span><span class="op">)</span></span>
 <span>  <span class="va">s</span><span class="op">$</span><span class="va">verdict</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">candidate</span> <span class="op">==</span> <span class="va">s</span><span class="op">$</span><span class="va">reference</span>, <span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span></span>
@@ -1195,7 +1050,7 @@ and warn with class <code>gr_labels_missing</code>. With it, the read
 checks each row against the reviewer it was given to, warns only when an
 assigned row is missing, and joins the run and draw back to each
 label:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">review_labels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_read_labels.html">gr_read_labels</a></span><span class="op">(</span><span class="va">review_files</span>, <span class="st">"judge"</span>, rubric <span class="op">=</span> <span class="va">rubric</span>,</span>
 <span>                                assignment <span class="op">=</span> <span class="va">review_assignment</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">review_labels</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"reviewer"</span>, <span class="st">"verdict"</span>, <span class="st">"arm"</span>, <span class="st">"row"</span>, <span class="st">"inclusion_prob"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">3</span><span class="op">)</span></span>
@@ -1206,7 +1061,7 @@ label:</p>
 <p><code><a href="../reference/gr_labels_scores.html">gr_labels_scores()</a></code> turns the labels into scores on the
 rubric. If the pair disagree on a shared run, an adjudicator settles it,
 simulated here as before:</p>
-<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">review_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_labels_scores.html">gr_labels_scores</a></span><span class="op">(</span><span class="va">review_labels</span><span class="op">)</span></span>
 <span><span class="va">to_settle</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scores_consensus.html">hr_scores_consensus</a></span><span class="op">(</span><span class="va">review_scores</span>, <span class="st">"adjudicated"</span><span class="op">)</span></span>
 <span><span class="va">open_rows</span> <span class="op">&lt;-</span> <span class="va">to_settle</span><span class="op">$</span><span class="va">item_id</span><span class="op">[</span><span class="va">to_settle</span><span class="op">$</span><span class="va">conflict</span><span class="op">]</span></span>
@@ -1225,7 +1080,7 @@ simulated here as before:</p>
 also passes a sum one off the reference when the reference is a multiple
 of 8. Each verdict is named by the run’s ledger id, and the assignment
 turns the sampled runs’ ids into the sheet’s:</p>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lenient</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">shown</span> <span class="op">&lt;-</span> <span class="va">messages</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span></span>
 <span>  <span class="va">response</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"(?s).*Response to grade:\\s*([0-9]+).*"</span>, <span class="st">"\\1"</span>, <span class="va">shown</span>,</span>
@@ -1237,19 +1092,19 @@ turns the sampled runs’ ids into the sheet’s:</p>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span><span class="va">all_out</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_bench_outputs.html">hr_bench_outputs</a></span><span class="op">(</span><span class="va">sum_bench</span><span class="op">)</span></span>
 <span><span class="va">all_ref</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">sums</span><span class="op">$</span><span class="va">labels</span><span class="op">)</span><span class="op">[</span><span class="va">all_out</span><span class="op">$</span><span class="va">item</span><span class="op">]</span></span>
-<span><span class="va">judged</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">all_out</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
+<span><span class="va">run_verdicts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">all_out</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/hr_judge.html">hr_judge</a></span><span class="op">(</span><span class="va">all_out</span><span class="op">$</span><span class="va">output</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="va">lenient</span>, mode <span class="op">=</span> <span class="st">"grade"</span>, reference <span class="op">=</span> <span class="va">all_ref</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>,</span>
 <span>           model <span class="op">=</span> <span class="st">"mock-judge"</span>, rubric <span class="op">=</span> <span class="va">rubric</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">judged</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">all_out</span><span class="op">$</span><span class="va">ledger_id</span></span>
-<span><span class="va">sheet_id</span> <span class="op">&lt;-</span> <span class="va">assigned</span><span class="op">$</span><span class="va">item_id</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">judged</span><span class="op">)</span>, <span class="va">assigned</span><span class="op">$</span><span class="va">ledger_id</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="va">on_sheet</span> <span class="op">&lt;-</span> <span class="va">judged</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">sheet_id</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">run_verdicts</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">all_out</span><span class="op">$</span><span class="va">ledger_id</span></span>
+<span><span class="va">sheet_id</span> <span class="op">&lt;-</span> <span class="va">assigned</span><span class="op">$</span><span class="va">item_id</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">run_verdicts</span><span class="op">)</span>, <span class="va">assigned</span><span class="op">$</span><span class="va">ledger_id</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">on_sheet</span> <span class="op">&lt;-</span> <span class="va">run_verdicts</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">sheet_id</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">on_sheet</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">sheet_id</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">sheet_id</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">review_pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scores_judge_labels.html">hr_scores_judge_labels</a></span><span class="op">(</span><span class="va">review_scores</span>, <span class="va">on_sheet</span>, consensus <span class="op">=</span> <span class="va">review_settled</span>,</span>
 <span>                                       judge_config <span class="op">=</span> <span class="va">graded</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">review_pairs</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 e51751c787ea</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 97dbb6b107d5</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 e2450ec010f3</span></span>
 <span><span class="co">#&gt;   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
@@ -1259,32 +1114,43 @@ turns the sampled runs’ ids into the sheet’s:</p>
 <span><span class="co">#&gt;   swap inconsistency: 0.000 [0.000, 0.023], 0 of 160</span></span></code></pre></div>
 <p>The judge passes about 3 in 10 failing sums.
 <code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code> corrects its accuracy figure with the
-people’s grades: one value per benchmark row, <code>NA</code> off the
-sample, with the sample’s inclusion probabilities from the labels:</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">judge_pass</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">judged</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="va">j</span><span class="op">$</span><span class="va">value</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">rubric</span><span class="op">$</span><span class="va">pass_levels</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+people’s grades. It takes one value per benchmark row, <code>NA</code>
+off the sample, and the sample’s inclusion probabilities from the
+labels:</p>
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">judge_pass</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">run_verdicts</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="va">j</span><span class="op">$</span><span class="va">value</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">rubric</span><span class="op">$</span><span class="va">pass_levels</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">at</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">review_settled</span><span class="op">$</span><span class="va">item_id</span>, <span class="va">review_labels</span><span class="op">$</span><span class="va">item_id</span><span class="op">)</span></span>
 <span><span class="va">human_pass</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sum_bench</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">human_pass</span><span class="op">[</span><span class="va">review_labels</span><span class="op">$</span><span class="va">row</span><span class="op">[</span><span class="va">at</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">review_settled</span><span class="op">$</span><span class="va">value</span> <span class="op">==</span> <span class="st">"pass"</span></span>
 <span><span class="va">review_pi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">NA</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">sum_bench</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">review_pi</span><span class="op">[</span><span class="va">review_labels</span><span class="op">$</span><span class="va">row</span><span class="op">[</span><span class="va">at</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">review_labels</span><span class="op">$</span><span class="va">inclusion_prob</span><span class="op">[</span><span class="va">at</span><span class="op">]</span></span>
-<span><span class="va">corrected</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_ppi.html">hr_judge_ppi</a></span><span class="op">(</span><span class="va">judge_pass</span>, <span class="va">human_pass</span>, inclusion_prob <span class="op">=</span> <span class="va">review_pi</span><span class="op">)</span></span>
-<span><span class="va">corrected</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span>, <span class="st">"judge_mean"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;    estimate     lower     upper judge_mean</span></span>
-<span><span class="co">#&gt; 1 0.5513267 0.4879087 0.6147447      0.675</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">sum_bench</span><span class="op">$</span><span class="va">correct</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.55</span></span></code></pre></div>
-<p>The benchmark’s 400 rows fall in 10 clusters of four sums, so the
-rows are not independent. Pass the clusters as well:</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_ppi.html">hr_judge_ppi</a></span><span class="op">(</span><span class="va">judge_pass</span>, <span class="va">human_pass</span>, inclusion_prob <span class="op">=</span> <span class="va">review_pi</span>,</span>
-<span>             cluster <span class="op">=</span> <span class="va">sum_bench</span><span class="op">$</span><span class="va">cluster</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;    estimate     lower     upper</span></span>
-<span><span class="co">#&gt; 1 0.5513267 0.4631402 0.6395132</span></span></code></pre></div>
-<p>The judge alone puts accuracy at 0.675. Corrected with 160 graded
-runs, the estimate is 0.551, with an interval of 0.488 to 0.615, and the
-true share is 0.55. With the clusters the estimate stays and the
-interval widens to 0.463 to 0.640.</p>
+<span><span class="va">review_pi</span><span class="op">[</span><span class="va">review_labels</span><span class="op">$</span><span class="va">row</span><span class="op">[</span><span class="va">at</span><span class="op">]</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">review_labels</span><span class="op">$</span><span class="va">inclusion_prob</span><span class="op">[</span><span class="va">at</span><span class="op">]</span></span></code></pre></div>
+<p>You want a figure for each arm, so call it once per arm and take the
+same rows from every argument. The 200 rows of an arm fall in 10
+clusters of four sums, so they are not independent; <code>cluster</code>
+widens the interval to allow for that:</p>
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">corrected</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"careful"</span>, <span class="st">"hasty"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">a</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">rows</span> <span class="op">&lt;-</span> <span class="va">sum_bench</span><span class="op">$</span><span class="va">arm</span> <span class="op">==</span> <span class="va">a</span></span>
+<span>  <span class="va">one</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_ppi.html">hr_judge_ppi</a></span><span class="op">(</span><span class="va">judge_pass</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span>, <span class="va">human_pass</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span>, inclusion_prob <span class="op">=</span> <span class="va">review_pi</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span>,</span>
+<span>                      cluster <span class="op">=</span> <span class="va">sum_bench</span><span class="op">$</span><span class="va">cluster</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>arm <span class="op">=</span> <span class="va">a</span>, graded <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">human_pass</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>             <span class="va">one</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"judge_mean"</span>, <span class="st">"estimate"</span>, <span class="st">"lower"</span>, <span class="st">"upper"</span><span class="op">)</span><span class="op">]</span>,</span>
+<span>             truth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">sum_bench</span><span class="op">$</span><span class="va">correct</span><span class="op">[</span><span class="va">rows</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">corrected</span></span>
+<span><span class="co">#&gt;       arm graded judge_mean  estimate     lower     upper truth</span></span>
+<span><span class="co">#&gt; 1 careful     82       0.95 0.8787500 0.7551103 1.0023897   0.9</span></span>
+<span><span class="co">#&gt; 2   hasty     78       0.40 0.2053483 0.1089581 0.3017386   0.2</span></span></code></pre></div>
+<p>The judge alone puts <code>careful</code> at 0.950 and
+<code>hasty</code> at 0.400, because it is lenient and
+<code>hasty</code> gives it more wrong sums to pass. With the graded
+runs the estimates are 0.879 and 0.205. Both intervals hold the true
+shares, 0.90 and 0.20, which you see here only because each sum has an
+exact answer. The interval is a normal approximation, so its end can
+pass 1, as it does for <code>careful</code>.</p>
+<p>These are two separate intervals. harnessr gives none for the
+corrected difference between the arms, so do not read one from these
+two.</p>
 </div>
 <div class="section level3">
 <h3 id="admission">Admission<a class="anchor" aria-label="anchor" href="#admission"></a>
@@ -1299,14 +1165,14 @@ label in <code>review_pairs</code>, the adjudicated consensus, over all
 160 runs. The people’s is <code>r01</code> against <code>r02</code> on
 the 40 shared runs. A settled label holds less noise than one reviewer’s
 grade, which tends to favour the judge.</p>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">admit_validation</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">review_pairs</span>, B <span class="op">=</span> <span class="fl">200</span>, ceiling <span class="op">=</span> <span class="va">review_scores</span>,</span>
 <span>                                      registration <span class="op">=</span> <span class="va">sums_registration</span><span class="op">)</span></span>
 <span><span class="va">admit_validation</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_validation&gt; config 6ee3f529e08f (grade, mock-judge)</span></span>
-<span><span class="co">#&gt;   origin: session, record_sha256 de6f0efff3db</span></span>
+<span><span class="co">#&gt;   origin: session, record_sha256 ab53f0d88532</span></span>
 <span><span class="co">#&gt;   task: not given, labels_sha256 e2450ec010f3</span></span>
-<span><span class="co">#&gt;   registration: record_sha256 7b6392efc0a2; labels imported: 2026-12-31T06:37:15Z</span></span>
+<span><span class="co">#&gt;   registration: record_sha256 d85a12a25da3; labels imported: 2026-12-31T16:36:12Z</span></span>
 <span><span class="co">#&gt;   items: 160 labelled (89 positive, 71 negative), 0 unresolved, 0 dropped</span></span>
 <span><span class="co">#&gt;   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative</span></span>
 <span><span class="co">#&gt;   kappa:       0.713 [0.598, 0.807]</span></span>
@@ -1319,11 +1185,11 @@ grade, which tends to favour the judge.</p>
 for, and the kappa between the two people has an interval 0.25 wide.
 <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> reads the record against the registration,
 gives a reason for each condition, and leaves the record as it was:</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>, <span class="fu"><a href="../reference/hr_judge_registration.html">hr_judge_registration_read</a></span><span class="op">(</span><span class="va">registration_path</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_admission&gt; not admitted for a replacement claim by the ceiling route</span></span>
-<span><span class="co">#&gt;   thresholds: registered (from the registration); the registration was made at 2026-12-31T06:37:14.903Z, before the scores were imported at 2026-12-31T06:37:15Z</span></span>
-<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 de6f0efff3db, task sums</span></span>
+<span><span class="co">#&gt;   thresholds: registered (from the registration); the registration was made at 2026-12-31T16:36:12.427Z, in the second the scores were imported (2026-12-31T16:36:12Z, kept to the second); their order within that second is not shown</span></span>
+<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 ab53f0d88532, task sums</span></span>
 <span><span class="co">#&gt;   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85</span></span>
 <span><span class="co">#&gt;   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50</span></span>
 <span><span class="co">#&gt;   swap        pass       swap inconsistency 0.000 is at or below 0.10</span></span>
@@ -1342,11 +1208,11 @@ double-labelled runs.</p>
 <p>A scoring claim with the same bounds needs no ceiling, and passes.
 Given to <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> directly, with the record at
 hand, the bounds are labelled post hoc:</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>, sens_min <span class="op">=</span> <span class="fl">0.85</span>, spec_min <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;hr_judge_admission&gt; admitted for a scoring claim</span></span>
 <span><span class="co">#&gt;   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand</span></span>
-<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 de6f0efff3db</span></span>
+<span><span class="co">#&gt;   record: config 6ee3f529e08f, record_sha256 ab53f0d88532</span></span>
 <span><span class="co">#&gt;   sensitivity pass       lower bound of the Wilson interval 0.939 is at or above 0.85</span></span>
 <span><span class="co">#&gt;   specificity pass       lower bound of the Wilson interval 0.590 is at or above 0.50</span></span>
 <span><span class="co">#&gt;   swap        pass       swap inconsistency 0.000 is at or below 0.10</span></span>
@@ -1364,7 +1230,7 @@ Pass it to <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</
 from. The judge grades each of the 400 runs in two orders, so give it a
 governor with room for 800 calls. With the scoring admission, which
 passed, the benchmark’s rows stay reportable:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">judge_limits</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">800</span><span class="op">)</span></span>
 <span><span class="va">scoring</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>, sens_min <span class="op">=</span> <span class="fl">0.85</span>, spec_min <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span></span>
 <span><span class="va">admitted_judge</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">admit_validation</span>, <span class="va">lenient</span>,</span>
@@ -1381,7 +1247,7 @@ tool. Every row gets <code>reportable = FALSE</code>, the print moves
 the accuracy to a <code>triage</code> column, and
 <code><a href="../reference/hr_report.html">hr_report()</a></code> refuses a benchmark with no reportable
 rows:</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">replacement</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_admit.html">hr_judge_admit</a></span><span class="op">(</span><span class="va">admit_validation</span>,</span>
 <span>                              <span class="fu"><a href="../reference/hr_judge_registration.html">hr_judge_registration_read</a></span><span class="op">(</span><span class="va">registration_path</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">triage_judge</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">graded</span>, <span class="va">admit_validation</span>, <span class="va">lenient</span>,</span>
@@ -1394,7 +1260,7 @@ rows:</p>
 <span><span class="co">#&gt;  careful -        0.950  200   10   0      0           0.0000</span></span>
 <span><span class="co">#&gt;  hasty   -        0.400  200  120   0      0           0.0000</span></span>
 <span><span class="co">#&gt;   cost: $0.0000 across mock-model, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   400 row(s) were scored by a judge that failed admission (admission 3fa88d543130): their accuracy is triage, the triage column alone, and is not reportable.</span></span>
+<span><span class="co">#&gt;   400 row(s) were scored by a judge that failed admission (admission c691bf58ea86): their accuracy is triage, the triage column alone, and is not reportable.</span></span>
 <span><span class="co">#&gt;   Descriptive only: accuracy is the mean over runs within each item, then over labelled items, with no interval.</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/try.html" class="external-link">try</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">triage_bench</span>, B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Error in hr_report(triage_bench, B = 200) : </span></span>
@@ -1405,13 +1271,12 @@ changed after it was made with
 <code>hr_judge_admission_hash_mismatch</code>. Without an admission the
 rows stay reportable, and the first such scorer in a session warns with
 class <code>hr_judge_not_admitted</code> that its accuracy is triage.
-This default is provisional: a measurement study now under way will
-inform it, and any change will be announced in NEWS. See “Where defaults
-come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. The benchmark keeps the
-scorer’s kind, the hash of its code, and the judge’s configuration,
-validation and admission hashes in its <code>scorer_provenance</code>
+This default is provisional; see “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>. The benchmark keeps the scorer’s
+kind, the hash of its code, and the judge’s configuration, validation
+and admission hashes in its <code>scorer_provenance</code>
 attribute:</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">triage_bench</span>, <span class="st">"scorer_provenance"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; List of 8</span></span>
 <span><span class="co">#&gt;  $ kind             : chr "judge"</span></span>
@@ -1419,9 +1284,190 @@ attribute:</p>
 <span><span class="co">#&gt;  $ fn_sha256        : chr "2a3d0d5815e55aa5d1edf528b52a4239f5f726424293a1acee34a8cf2bf8cc75"</span></span>
 <span><span class="co">#&gt;  $ fn_hash_method   : chr "deparse"</span></span>
 <span><span class="co">#&gt;  $ config_hash      : chr "6ee3f529e08f95cd589b87f48ce52fcdb122d1890fb91913f3f92e89ca889d78"</span></span>
-<span><span class="co">#&gt;  $ validation_sha256: chr "de6f0efff3db810ce2ffefa6733cc6e274eb7a7fb503bf20c412cdcfe814803e"</span></span>
-<span><span class="co">#&gt;  $ admission_sha256 : chr "3fa88d5431309f3438d962274fe9c1ecde180cdddff705a056edf579bd74ddab"</span></span>
+<span><span class="co">#&gt;  $ validation_sha256: chr "ab53f0d8853285439158c13603e25ffd4eded3f6ef32a984ebe0c8e125d978ae"</span></span>
+<span><span class="co">#&gt;  $ admission_sha256 : chr "c691bf58ea860b9d206d89293fb730fc30a4f5e590bd2aecfc116f1ec4ad4bd2"</span></span>
 <span><span class="co">#&gt;  $ admitted         : logi FALSE</span></span></code></pre></div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="sharing-a-validation-record">Sharing a validation record<a class="anchor" aria-label="anchor" href="#sharing-a-validation-record"></a>
+</h2>
+<p>A validation record holds for one judge configuration, and anyone who
+runs that configuration can use it.
+<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save()</a></code> writes the record <code>v</code>
+from above as a <code>"harnessr-judge-validation"</code> file, and
+<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code> reads it back:</p>
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">labels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="va">judged</span>, human <span class="op">=</span> <span class="va">human</span><span class="op">)</span></span>
+<span><span class="va">record_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_save</a></span><span class="op">(</span><span class="va">v</span>, <span class="va">record_path</span><span class="op">)</span></span>
+<span><span class="va">shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">record_path</span><span class="op">)</span></span>
+<span><span class="va">shared</span></span>
+<span><span class="co">#&gt; &lt;hr_judge_validation&gt; config e9b61470aa4b (grade, mock-judge)</span></span>
+<span><span class="co">#&gt;   origin: file, record_sha256 7bd9f09a4ad7</span></span>
+<span><span class="co">#&gt;   task: not given, labels_sha256 882720647ca0</span></span>
+<span><span class="co">#&gt;   items: 120 labelled (60 positive, 60 negative), 2 unresolved, 0 dropped</span></span>
+<span><span class="co">#&gt;   kappa:       0.850 [0.750, 0.950]</span></span>
+<span><span class="co">#&gt;   sensitivity: 0.933 [0.841, 0.974], n = 60, half-width 0.067</span></span>
+<span><span class="co">#&gt;   specificity: 0.917 [0.819, 0.964], n = 60</span></span>
+<span><span class="co">#&gt;   swap inconsistency: 0.017 [0.005, 0.059], 2 of 120</span></span>
+<span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_valid</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">cfg</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>The file is canonical JSON in the envelope “Files harnessr writes” in
+<code><a href="../articles/sharing.html">vignette("sharing")</a></code> describes. Beside the figures it stores
+how they were made: <code>B</code> and <code>seed</code> of the
+bootstrap, the minimums per class, the value counted as positive, an
+optional <code>task</code> and <code>labels_sha256</code>, the SHA-256
+of the label table. <code>record_sha256</code> is the SHA-256 of the
+file’s canonical JSON without <code>record_sha256</code> and
+<code>harnessr</code>. The reader computes it again and refuses a file
+that has changed since it was written, with
+<code>hr_judge_validation_hash_mismatch</code>:</p>
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bent</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">'"n_pos":60'</span>, <span class="st">'"n_pos":61'</span>, <span class="fu"><a href="../reference/as_json.html">as_json</a></span><span class="op">(</span><span class="va">v</span>, pretty <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read</a></span><span class="op">(</span><span class="va">bent</span><span class="op">)</span>, hr_judge_validation_hash_mismatch <span class="op">=</span> <span class="va">conditionMessage</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "The file's content does not match its `record_sha256`: it was changed or damaged after it was written."</span></span></code></pre></div>
+<p>A record read from a file has <code>origin = "file"</code>.
+<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> checks it by its
+<code>record_sha256</code>, then compares its <code>config_hash</code>
+with your configuration’s hash as it does for a record of your own. A
+record made for another model fails:</p>
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_valid</a></span><span class="op">(</span><span class="va">shared</span>, <span class="fu"><a href="../reference/hr_judge_config.html">hr_judge_config</a></span><span class="op">(</span><span class="st">"other-judge"</span>, <span class="va">cfg</span><span class="op">$</span><span class="va">rubric</span>, mode <span class="op">=</span> <span class="st">"grade"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] FALSE</span></span>
+<span><span class="co">#&gt; attr(,"reason")</span></span>
+<span><span class="co">#&gt; [1] "the judge configuration changed since validation (model)"</span></span></code></pre></div>
+<p><code>task</code> names the task the labels came from.
+<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> does not compare it with anything, so a
+record made on one task passes on another. Print the record and read its
+task before you rely on it.</p>
+<p><code>record_sha256</code> shows the file has not changed since
+someone wrote it. It cannot show who wrote it, that a judge gave those
+verdicts or that people made the labels: anyone can write a record with
+good figures and a label table that gives them.
+<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> therefore refuses a record read from a
+file, with class <code>hr_judge_unverified</code>, even when
+<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> accepts it:</p>
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader_judge</span><span class="op">)</span>,</span>
+<span>         hr_judge_unverified <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "refused"</span></span></code></pre></div>
+<p>You can go on in three ways, and each proves a different, limited
+thing:</p>
+<ul>
+<li>
+<code><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check()</a></code> recomputes the figures from
+the label table you were sent and makes no model calls. A match shows
+the table gives the record’s counts and estimates. It cannot show that a
+judge gave the <code>judge</code> column or that people gave the
+<code>human</code> column. The scorer still refuses the record after a
+check.</li>
+<li>
+<code>trust = TRUE</code> in <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> uses the
+record as it is. The scorer’s trace names the record by its
+<code>record_sha256</code> under <code>meta$validation</code>, so a
+reader of the trace sees that the scores rest on a record nobody
+reproduced. It adds no evidence about the record.</li>
+<li>
+<code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code> runs your judge on the shared
+items through your client, one request per item and order, and validates
+its verdicts against the shared human labels with the record’s
+<code>B</code> and <code>seed</code>. The result is a record made in
+your session, which the scorer accepts. It shows what your judge says on
+those items. It cannot show that people made the labels.</li>
+</ul>
+<p>The check compares counts exactly, point estimates within 1e-9 and
+the kappa interval within <code>tolerance</code> (0.01), and leaves out
+<code>validated_at</code> and <code>hash</code>. One changed label fails
+it:</p>
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">labels</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;hr_judge_validation_check&gt; the labels give the record's figures</span></span>
+<span><span class="co">#&gt;   labels_sha256: matches (882720647ca0)</span></span>
+<span><span class="co">#&gt;   A match shows the labels give these figures, not who made the labels.</span></span>
+<span><span class="va">changed</span> <span class="op">&lt;-</span> <span class="va">labels</span></span>
+<span><span class="va">changed</span><span class="op">$</span><span class="va">human</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="op">!</span><span class="va">changed</span><span class="op">$</span><span class="va">human</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<span><span class="fu"><a href="../reference/hr_judge_validation_check.html">hr_judge_validation_check</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">changed</span><span class="op">)</span><span class="op">$</span><span class="va">ok</span></span>
+<span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
+<p>Trusting the record writes it to the trace:</p>
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">trusted</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">shared</span>, <span class="va">grader_judge</span>, trust <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">trusted</span><span class="op">$</span><span class="va">trace</span><span class="op">$</span><span class="va">meta</span><span class="op">$</span><span class="va">validation</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"origin"</span>, <span class="st">"trusted"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $origin</span></span>
+<span><span class="co">#&gt; [1] "file"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $trusted</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>To revalidate, you need the items the labels were made on. Here each
+item’s response states the right figure where the simulated judge passed
+it, and a stand-in judge reads the response:</p>
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">items</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>response <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">judged</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span>, <span class="st">"Revenue was 45.2 million."</span>,</span>
+<span>                                      <span class="st">"Revenue was 51.8 million."</span><span class="op">)</span>,</span>
+<span>                    reference <span class="op">=</span> <span class="st">"45.2 million"</span><span class="op">)</span></span>
+<span><span class="va">revenue_judge</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">response</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">".*Response to grade:\n([^\n]*).*"</span>, <span class="st">"\\1"</span>, <span class="va">messages</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span></span>
+<span>  <span class="va">ok</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"45.2 million"</span>, <span class="va">response</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">'{"verdict": "%s", "reason": "Compared."}'</span>, <span class="kw">if</span> <span class="op">(</span><span class="va">ok</span><span class="op">)</span> <span class="st">"pass"</span> <span class="kw">else</span> <span class="st">"fail"</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">mine</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate</a></span><span class="op">(</span><span class="va">shared</span>, <span class="va">cfg</span>, <span class="va">items</span>, <span class="va">human</span>, <span class="va">revenue_judge</span><span class="op">)</span></span>
+<span><span class="va">mine</span><span class="op">$</span><span class="va">origin</span></span>
+<span><span class="co">#&gt; [1] "session"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">mine</span>, <span class="st">"trace"</span><span class="op">)</span><span class="op">$</span><span class="va">calls</span></span>
+<span><span class="co">#&gt; [1] 240</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>shared <span class="op">=</span> <span class="va">shared</span><span class="op">$</span><span class="va">kappa</span>, mine <span class="op">=</span> <span class="va">mine</span><span class="op">$</span><span class="va">kappa</span><span class="op">)</span></span>
+<span><span class="co">#&gt;        estimate     lower     upper</span></span>
+<span><span class="co">#&gt; shared     0.85 0.7497045 0.9497235</span></span>
+<span><span class="co">#&gt; mine       0.85 0.7497045 0.9497235</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_scorer_judge.html">hr_scorer_judge</a></span><span class="op">(</span><span class="va">cfg</span>, <span class="va">mine</span>, <span class="va">revenue_judge</span><span class="op">)</span>, <span class="st">"hr_scorer"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
+<p>The kappa figures match: the stand-in gives the verdicts the
+simulated judge gave, and the two items that judge left unresolved now
+fail, which counts the same way. The swap inconsistency differs, since
+the stand-in never changes its verdict with the order. A large gap
+between a shared record and yours means the judge, the items or the
+labels are not what the record says.</p>
+<p>A rubric file carries records in its <code>validations</code> array,
+each the object a validation file holds. <code><a href="../reference/hr_rubric_attach.html">hr_rubric_attach()</a></code>
+adds one made for a configuration built from that rubric, and
+<code><a href="../reference/hr_rubric_save.html">hr_rubric_read()</a></code> reads each with
+<code><a href="../reference/hr_judge_validation_save.html">hr_judge_validation_read()</a></code>, so they come back with
+<code>origin = "file"</code>. Attaching a record leaves
+<code>rubric_sha256</code> as it was:</p>
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">graded_v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_judge_validate.html">hr_judge_validate</a></span><span class="op">(</span><span class="va">graded</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>judge <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">judged</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="cn">TRUE</span>, <span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span>,</span>
+<span>                                                 human <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">human</span>, <span class="st">"pass"</span>, <span class="st">"fail"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                              B <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
+<span><span class="va">with_record</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_rubric_attach.html">hr_rubric_attach</a></span><span class="op">(</span><span class="va">rubric</span>, <span class="va">graded_v</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">with_record</span><span class="op">$</span><span class="va">rubric_sha256</span>, <span class="va">rubric</span><span class="op">$</span><span class="va">rubric_sha256</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="va">rubric_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_save</a></span><span class="op">(</span><span class="va">with_record</span>, <span class="va">rubric_path</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_rubric_save.html">hr_rubric_read</a></span><span class="op">(</span><span class="va">rubric_path</span><span class="op">)</span><span class="op">$</span><span class="va">validations</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">origin</span></span>
+<span><span class="co">#&gt; [1] "file"</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="the-rubric-test-vector">The rubric test vector<a class="anchor" aria-label="anchor" href="#the-rubric-test-vector"></a>
+</h3>
+<p>Below are the rubric block of the small rubric in the code, written
+as canonical JSON, and its SHA-256. Before writing it,
+<code><a href="../reference/hr_rubric.html">hr_rubric()</a></code> trims each string, writes a missing or
+<code>NA</code> example field as <code>""</code>, keeps the levels in
+their order and puts the pass levels in that order. The package’s
+authors computed the hash outside harnessr, with <code>sha256sum</code>
+on the text and with Python’s
+<code>json.dumps(block, sort_keys=True, separators=(",", ":"), ensure_ascii=False)</code>
+and <code>hashlib.sha256</code>, and the package’s tests check the same
+vector.</p>
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_rubric.html">hr_rubric</a></span><span class="op">(</span><span class="st">"Does the response give the reference's answer?"</span>,</span>
+<span>          anchors <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>fail <span class="op">=</span> <span class="st">"States another figure, or none."</span>,</span>
+<span>                      pass <span class="op">=</span> <span class="st">"States the same figure as the reference."</span><span class="op">)</span>,</span>
+<span>          examples <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>input <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span>,</span>
+<span>                                output <span class="op">=</span> <span class="st">"Revenue came to 45.2 million."</span>,</span>
+<span>                                grade <span class="op">=</span> <span class="st">"pass"</span>, why <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb55"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb55-1"><a href="#cb55-1" tabindex="-1"></a><span class="fu">{</span><span class="dt">"anchors"</span><span class="fu">:{</span><span class="dt">"fail"</span><span class="fu">:</span><span class="st">"States another figure, or none."</span><span class="fu">,</span><span class="dt">"pass"</span><span class="fu">:</span><span class="st">"States the same figure as the reference."</span><span class="fu">},</span><span class="dt">"criterion"</span><span class="fu">:</span><span class="st">"Does the response give the reference's answer?"</span><span class="fu">,</span><span class="dt">"examples"</span><span class="fu">:</span><span class="ot">[</span><span class="fu">{</span><span class="dt">"grade"</span><span class="fu">:</span><span class="st">"pass"</span><span class="fu">,</span><span class="dt">"input"</span><span class="fu">:</span><span class="st">"What was revenue in 2024?"</span><span class="fu">,</span><span class="dt">"output"</span><span class="fu">:</span><span class="st">"Revenue came to 45.2 million."</span><span class="fu">,</span><span class="dt">"why"</span><span class="fu">:</span><span class="st">""</span><span class="fu">}</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"levels"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"pass"</span><span class="ot">,</span><span class="st">"fail"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"pass_levels"</span><span class="fu">:</span><span class="ot">[</span><span class="st">"pass"</span><span class="ot">]</span><span class="fu">,</span><span class="dt">"reference"</span><span class="fu">:</span><span class="st">"required"</span><span class="fu">,</span><span class="dt">"scale"</span><span class="fu">:</span><span class="st">"nominal"</span><span class="fu">}</span></span></code></pre></div>
+<p>SHA-256:
+<code>20817ad5f397b96432f5adb271cadf23c85d3889d223c95af3e8f2ed1b2c7d91</code></p>
 </div>
 </div>
 <div class="section level2">
@@ -1440,8 +1486,8 @@ with its report.</li>
 registration file formats, and a store that keeps validation records,
 registrations and human scores on its heldout side.</li>
 <li>
-<code><a href="../articles/review.html">vignette("review")</a></code>: several reviewers and agreement on
-a literature review.</li>
+<code><a href="../articles/review-check.html">vignette("review-check")</a></code>: several reviewers and
+agreement on a literature review.</li>
 <li>
 <code><a href="../reference/hr_judge_validate.html">?hr_judge_validate</a></code>, <code><a href="../reference/hr_judge_admit.html">?hr_judge_admit</a></code> and
 <code><a href="../reference/hr_scores.html">?hr_scores</a></code>: every rule, with its references.</li>

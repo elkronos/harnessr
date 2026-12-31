@@ -1,13 +1,17 @@
 # Approve exact commands before a run
 
-In an automated or unattended run nobody is asked, so a command outside
-the run's allowlist (`safety.command_allowlist` in
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md))
-is denied. `ag_approve_rules()` lists the commands you approve in
-advance. Give it to
+`ag_approve_rules()` lists exact commands you approve in advance, for a
+run with a command allowlist. No profile has the allowlist on: switch it
+on with `hr_config("automated", safety.command_allowlist = TRUE)`. An
+automated or unattended run then denies a command that is not on it (see
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md)),
+since nobody is asked, unless you listed that command here. Give the
+list to
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md) as
-`approve_rules`. Without it, which is the default, every such command is
-still denied.
+`approve_rules`. With the allowlist off, this list has no effect, and
+unlisted commands run unless another rule of
+[`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
+stops them.
 
 ## Usage
 
@@ -61,7 +65,9 @@ as a no. Its calls count toward the run's caps.
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md),
-[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md)
+[`ag_command_allowlist()`](https://elkronos.github.io/harnessr/reference/ag_command_allowlist.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "Commands approved before the run"
 
 Other agent:
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
@@ -86,6 +92,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -106,9 +113,12 @@ Other agent:
 ## Examples
 
 ``` r
-ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
+rules
 #> <ag_approve_rules> 1 command(s)
 #>   lint: shellcheck run-tests.sh
+# Then: ag_run(task, client, hr_config("automated", safety.command_allowlist = TRUE),
+#              approve_rules = rules, run_dir = "runs/lint")
 # Not something to approve in advance:
 try(ag_approve_rules("curl https://example.org"))
 #> Error in ag_approve_rules("curl https://example.org") : 

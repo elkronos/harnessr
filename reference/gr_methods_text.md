@@ -53,7 +53,9 @@ and
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 for the full record,
 [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
-for a readable account of one answer
+for a readable account of one answer,
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "A report of a run"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

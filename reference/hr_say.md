@@ -67,6 +67,12 @@ request over that share of the budget from a restart (see
 [`hr_restart()`](https://elkronos.github.io/harnessr/reference/hr_restart.md)),
 which counts only once the request gets a reply.
 
+In a conversation that condenses (`condense` in
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)),
+a history still over the budget after condensing is sent as it is, with
+a warning of class `hr_pins_overflow`. With `condense = "none"`, the
+default, there is no such warning.
+
 In a conversation that keeps a ledger, the request carries it just
 before the user's turn. With `ledger_propose = TRUE`, a reply is
 followed by
@@ -78,7 +84,9 @@ one more request; see "Decisions ledger" in
 
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Conversations"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

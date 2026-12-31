@@ -131,7 +131,9 @@ the model never saw was not checked.
 ## See also
 
 [`ag_mine_tasks()`](https://elkronos.github.io/harnessr/reference/ag_mine_tasks.md),
-[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Task sets"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -157,6 +159,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -188,6 +191,6 @@ set <- ag_mine_tasks(repo, "mine")
 # The tests call g(), a name the task never states.
 ag_task_set_review(set, repo)$review[, c("id", "unstated")]
 #>            id unstated
-#> 1 cc3f8b060e6      g()
+#> 1 c2123d4e2cd      g()
 fixed <- ag_task_set_review(set, repo, apply = "state")$set
 ```

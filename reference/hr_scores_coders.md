@@ -42,7 +42,9 @@ line up row for row.
 
 [`hr_scores_consensus()`](https://elkronos.github.io/harnessr/reference/hr_scores_consensus.md),
 [`hr_scores_agreement()`](https://elkronos.github.io/harnessr/reference/hr_scores_agreement.md),
-[`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+[`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Views of the scores"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),

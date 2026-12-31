@@ -285,7 +285,9 @@ Mining*, 694-699.
 
 [`hr_gate_threshold()`](https://elkronos.github.io/harnessr/reference/hr_gate_threshold.md),
 [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md),
-[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
+[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Signals, calibration and gate thresholds"
 
 Other signals:
 [`hr_calibration_valid()`](https://elkronos.github.io/harnessr/reference/hr_calibration_valid.md),

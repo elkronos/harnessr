@@ -94,7 +94,9 @@ restart message's items no longer hold.
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),
-[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md)
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Restarting from one message"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

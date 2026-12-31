@@ -174,7 +174,9 @@ as in
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
-[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
+[`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Keeping a benchmark"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

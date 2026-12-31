@@ -1,34 +1,29 @@
 # Saving and sharing runs
 
-A run ends with a trace in your session, and a benchmark with a data
-frame. To keep them past the session or hand them on, write a trace file
-you can replay, an HTML page anyone can read without R, or a benchmark
-file that keeps every run’s trace; a judge adds rubric, validation and
-registration files. A run store keeps many runs in one directory, and
-you can copy it into a database to query with SQL. “Files harnessr
-writes” gives the rules every newer file format follows, with test
-vectors, so a program in another language can check a file’s SHA-256. A
-coding-agent run writes a folder of its own (“The run folder” in
+When you close R, the trace of a run and the table of a benchmark are
+gone unless you save them. Pick the row that says what you want:
+
+| You want to | You get | Function | Section |
+|----|----|----|----|
+| keep a run and replay it later | a JSON file | [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md) | [Trace files](#trace-files) |
+| show a run to someone who has no R | an HTML page | [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md) | [A report of a run](#report) |
+| keep a benchmark with the trace of each run | a JSON file | [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md) | [Keeping a benchmark](#keeping-a-benchmark) |
+| list, find and compare many runs | a folder of JSON files | [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md), [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md) | [A run store](#store) |
+| query many runs with SQL | tables in a database | [`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md) | [Querying a store with SQL](#querying-a-store-with-sql) |
+
+A trace file, and a page with the text of prompts and replies, hold what
+you sent to the model. Share them as you would share the documents.
+
+A coding-agent run writes a folder of its own (“The run folder” in
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
 Its `trace.json` is a trace file like the ones here, so
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
 and
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
-take it, and its `report.html` is a page
-[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
-writes for the run.
+take it.
 
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
-covers the trace itself,
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-the limits, the cache and the replay,
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-benchmarks, and
-[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
-rubrics, validation records and registrations.
-[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
-reads a run back in the session: what it did, what it cost, which
-modules fired and why it failed.
+If you read these files from another language, “Files harnessr writes”
+has the rules of each format, with test values.
 
 ## Setting up
 
@@ -116,8 +111,9 @@ tryCatch(hr_call(cl, "And costs?", trace = back),
 ```
 
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-can save it again, to mask a copy with
-`hr_options(mask_secrets = TRUE)`; the copy keeps its `run_id`. When an
+can save it again, to mask a copy with `mask_secrets = TRUE` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md);
+the copy keeps its `run_id`. When an
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
 policy sent a request on the trace, the file also keeps the policy’s
 state as `effort_state`, so
@@ -175,14 +171,18 @@ per request and the events table
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
 gives (“Events of a run” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
+
 Each type of typed event the run recorded with
 [`hr_trace_event()`](https://elkronos.github.io/harnessr/reference/hr_trace_event.md),
 such as tool calls, compactions and caps reached, gets a section of its
 own. A reply from a model other than the one asked for adds a section
 that names both; a dated snapshot of the same model, such as
-`gpt-4o-2024-08-06`, counts as the same. The file holds no JavaScript,
-images or remote resources. Key-shaped strings are masked in every
-report, whatever `hr_options("mask_secrets")` says.
+`gpt-4o-2024-08-06`, counts as the same.
+
+The file holds no JavaScript, images or remote resources. Key-shaped
+strings are masked in every report, whatever `mask_secrets` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+says.
 
 If you let
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
@@ -269,7 +269,8 @@ any(grepl("Turns carried by request 2", readLines(chat_page, encoding = "UTF-8")
 #> [1] TRUE
 ```
 
-For the methods section of a paper, `gr_methods_text(first$trace)`
+For the methods section of a paper,
+[`gr_methods_text()`](https://elkronos.github.io/harnessr/reference/gr_methods_text.md)
 writes what a run’s record says about how it was made as one paragraph:
 the harnessr version, the models asked for and the models that answered,
 the requests and tokens, the settings changed from their defaults and a
@@ -383,7 +384,7 @@ store <- hr_store(file.path(tempdir(), "harnessr-runs-store"))
 uid <- hr_store_put(store, first$trace, name = "revenue, thorough")
 hr_store_runs(store)[, c("run_id", "name", "calls", "cached", "spent_usd")]
 #>                          run_id              name calls cached spent_usd
-#> 1 run_20261231063943.889_16fe18 revenue, thorough     1      0  0.001318
+#> 1 run_20261231163910.618_e4a1af revenue, thorough     1      0  0.001318
 ```
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
@@ -469,7 +470,7 @@ heldout <- hr_store(file.path(tempdir(), "harnessr-heldout-store"), holds = "hel
 ref_uid <- hr_store_put(heldout, capitals)
 hr_store_objects(heldout)[, c("kind", "stored_utc")]
 #>        kind          stored_utc
-#> 1 reference 2026-12-31 06:39:47
+#> 1 reference 2026-12-31 16:39:13
 tryCatch(hr_store_put(store, capitals),
          hr_store_wrong_side = function(e) "refused: a reference belongs on the heldout side")
 #> [1] "refused: a reference belongs on the heldout side"
@@ -479,10 +480,11 @@ Keep the two directories apart and give the step that scores the paths
 of both. A rubric that carries judge validation records is split: put it
 in a runs store and the rubric is written without them, with a warning;
 put it in a heldout store and each record is written there, linked to
-the rubric by `rubric_sha256`. A validation record, a judge
-registration, an admission or a contrast registration read back has
-`origin = "file"` and the `record_sha256` it was put with. A judge
-registration read back goes to
+the rubric by `rubric_sha256`.
+
+A validation record, a judge registration, an admission or a contrast
+registration read back has `origin = "file"` and the `record_sha256` it
+was put with. A judge registration read back goes to
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md)
 and
 [`hr_judge_admit()`](https://elkronos.github.io/harnessr/reference/hr_judge_admit.md)
@@ -496,23 +498,26 @@ as for a record shared as a file.
 
 ### Document objects
 
-Two objects of the document layer go into a store the same way: a
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-result and a label sheet. Others, such as a
+Two objects of the document layer go into a store the same way. Others,
+such as a
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-result, are refused with `hr_store_unknown_kind`. A
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-result belongs on the runs side, and the store keeps its summary rows,
-one per document. Each row carries the document’s name, the answer text
-(and the premise, when the recipe checks premises), the status, counts
-and cost, so a store you share holds the model’s answers. The answer
-objects with their sources, the traces and the document text stay out,
-and the corpus store the run wrote keeps its own files and keys. A label
-sheet from
-[`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
-or
-[`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
-belongs on the heldout side and is kept whole, with its attributes.
+result, are refused with `hr_store_unknown_kind`.
+
+- A
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+  result belongs on the runs side. The store keeps its summary rows, one
+  per document, each with the document’s name, the answer text (and the
+  premise, when the recipe checks premises), the status, counts and
+  cost. A store you share therefore holds the model’s answers. The
+  answer objects with their sources, the traces and the document text
+  stay out, and the corpus store the run wrote keeps its own files and
+  keys.
+- A label sheet from
+  [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
+  or
+  [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md)
+  belongs on the heldout side and is kept whole, with its attributes.
+
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
 gives back the summary rows or the sheet:
 
@@ -561,20 +566,24 @@ or class registered twice, or one of the store’s own kinds, is refused
 the same way. The files of an unregistered kind stay in the store, and
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
 refuses them with `hr_store_unknown_kind` until the package that
-registers the kind is loaded again. `hr_store_objects(kind = )` still
-lists the kinds you name.
+registers the kind is loaded again.
+[`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+with `kind` still lists the kinds you name.
 
 ### Masking
 
-`hr_store(mask = TRUE)` masks key-shaped strings in every run and
-benchmark the store writes, as
+[`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md)
+with `mask = TRUE` masks key-shaped strings in every run and benchmark
+the store writes, as
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-does under `hr_options(mask_secrets = TRUE)`, and records the count in
-`masked`. The default is `hr_options("mask_secrets")`, which is `FALSE`.
-Each step keeps the replay key it recorded from the prompt as it was
-sent, so a masked run still replays. A step recorded before replay keys
-existed is looked up by its prompt; when masking changed such a prompt,
-the run is stored with `replayable = FALSE` and
+does under `mask_secrets = TRUE` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+and records the count in `masked`. The default is
+`hr_options("mask_secrets")`, which is `FALSE`. Each step keeps the
+replay key it recorded from the prompt as it was sent, so a masked run
+still replays. A step recorded before replay keys existed is looked up
+by its prompt; when masking changed such a prompt, the run is stored
+with `replayable = FALSE` and
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 refuses it. A record such as a validation record is written unchanged,
 since masking would change what its hash covers, and a masked store
@@ -586,8 +595,9 @@ erase a run, delete `runs/<uid>.json` and `steps/<uid>.json` for every
 snapshot and every copy of it. Each snapshot is a full copy, and so is
 the same trace put under another `name` or `tags`, which is a run of its
 own with no `supersedes`. All of them share the run’s `run_id`, so
-`hr_store_runs(store, all = TRUE, run_id = id)` lists them. A benchmark
-cannot lose one run:
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+with `all = TRUE` and `run_id = id` lists them. A benchmark cannot lose
+one run:
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
 then refuses it as corrupt. Erase the whole benchmark instead, its
 `benches/<uid>.json` and every run whose `parent_uid` is its uid.
@@ -628,15 +638,17 @@ works on a benchmark rebuilt from it. A run from it cannot be replayed:
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 refuses it, and so does
 [`hr_bench_outputs()`](https://elkronos.github.io/harnessr/reference/hr_bench_outputs.md).
-Item, cluster and arm names, run ids, and the `name` and `tags` you pass
-to
+The store refuses records (rubrics, registrations, reports and every
+heldout record), since each holds text, ids or a hash of its content.
+
+The store is not anonymous. Item, cluster and arm names, run ids, and
+the `name` and `tags` you pass to
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
 are written as you give them, so keep personal data out of them. An
 arm’s version, the scorer’s name and row names you set are dropped. The
-store refuses records (rubrics, registrations, reports and every heldout
-record), since each holds text, ids or a hash of its content. It keeps
-the numbers exactly, so the store is not anonymous: a token count can
-still tell someone who knows the prompts which run is which.
+numbers are kept exactly, and a token count can still tell someone who
+knows the prompts which run is which.
+
 `content = "hashed"` is reserved for a later version and refused with
 `hr_store_not_yet`.
 
@@ -663,20 +675,30 @@ file permissions, and run the scoring step as a user who can read both.
 `store.json` holds the store’s side, content mode and mask setting in
 the envelope “Files harnessr writes” below describes, with `format`
 `"harnessr-store"`. Each object is one canonical JSON file named by its
-uid: `runs/<uid>.json` (a run’s fields, actor, settings, counters and
-cost), `steps/<uid>.json` (its steps), `benches/<uid>.json` and
-`objects/<kind>/<uid>.json`, each with `format`
-`"harnessr-store-object"`. A uid is the SHA-256 of the file without
-`uid`, `stored_utc` and `harnessr`. In these files, and so in what a uid
-covers, every `/` is written as it is, one after a `<` too. A run header
-holds `steps_sha256`, the hash of its steps file, so a run’s uid covers
-its steps. A steps file’s hash leaves out that field, and a benchmark’s
-uid leaves out `child_uids`, its runs’ uids. Every reader computes it
-again, so a file changed after it was written is refused with an error
-of class `hr_store_corrupt`. A file from a newer harnessr is refused
-with `hr_store_newer`. Every write goes to a temporary file that is then
-renamed, so several processes can write to one store at once and a
-reader never sees half a file.
+uid, with `format` `"harnessr-store-object"`:
+
+| File | What it holds |
+|----|----|
+| `runs/<uid>.json` | a run’s fields, actor, settings, counters and cost |
+| `steps/<uid>.json` | the steps of a run |
+| `benches/<uid>.json` | a benchmark |
+| `objects/<kind>/<uid>.json` | a record or another object |
+
+A uid is the SHA-256 of the file without `uid`, `stored_utc` and
+`harnessr`:
+
+- In these files, and so in what a uid covers, every `/` is written as
+  it is, one after a `<` too.
+- A run header holds `steps_sha256`, the hash of its steps file, so a
+  run’s uid covers its steps. The hash of the steps file leaves out that
+  field.
+- A benchmark’s uid leaves out `child_uids`, its runs’ uids.
+
+Every reader computes the uid again, so a file changed after it was
+written is refused with an error of class `hr_store_corrupt`. A file
+from a newer harnessr is refused with `hr_store_newer`. Every write goes
+to a temporary file that is then renamed, so several processes can write
+to one store at once and a reader never sees half a file.
 
 ## Querying a store with SQL
 
@@ -726,11 +748,13 @@ is an `objects` row whose `json` holds its rows;
 on the
 [`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md)
 returns it as the directory does. Importing or reading a package’s kind
-needs that kind registered. `runs` holds every snapshot, as
-`hr_store_runs(all = TRUE)` returns them: a trace you put again after
-more calls has a row for each put, and `steps` repeats the earlier steps
-under the later uid. A `SUM()` over all of `runs` counts that run once
-per put. The query above keeps the latest snapshot of each run, as
+needs that kind registered.
+
+`runs` holds every snapshot, as `hr_store_runs(all = TRUE)` returns
+them: a trace you put again after more calls has a row for each put, and
+`steps` repeats the earlier steps under the later uid. A `SUM()` over
+all of `runs` counts that run once per put. The query above keeps the
+latest snapshot of each run, as
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
 does, and a month’s spend needs the same filter:
 
@@ -830,25 +854,50 @@ user lacks. harnessr does not install RPostgres; its PostgreSQL test
 runs only when the environment variable `HARNESSR_TEST_POSTGRES` names a
 test database.
 
+## Next
+
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading a run back: what it did, the report and its timeline, what it
+  cost and why it failed.
+- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
+  limits, the cache and replaying a run from its trace.
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  what a trace records, and the events of a run.
+- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
+  benchmarks, the report and drift.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  rubrics, validation records, human scores and admitting a judge.
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  the folder a coding-agent run writes, with its trace.
+- [`?hr_store`](https://elkronos.github.io/harnessr/reference/hr_store.md),
+  [`?hr_store_import`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
+  [`?hr_register_store_kind`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
+  [`?hr_bench_save`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+  and
+  [`?hr_trace_html`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md):
+  the full rules.
+
 ## Files harnessr writes
+
+The files you save to share, added after 0.7.0, have two things in
+common: one way of writing JSON, and one envelope around the content.
+With the rules and test vectors below, a program in another language can
+write the same bytes and check a file’s SHA-256.
+
+| File | `format` | Described in |
+|----|----|----|
+| rubric, the first of these formats | `"harnessr-rubric"` | “Rubrics” in [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md), with a test vector of its own |
+| benchmark | `"harnessr-bench"` | below |
+| judge validation | `"harnessr-judge-validation"` | below |
+| judge registration | `"harnessr-judge-registration"` | below |
+| the files of a store | `"harnessr-store"`, `"harnessr-store-object"` | “The store’s files” above |
 
 A trace saved with
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
-and a cache entry keep their older formats. The files you save to share,
-added after 0.7.0, have two things in common instead: one way of writing
-JSON, and one envelope around the content. The working files of a run
+and a cache entry keep their older formats. The working files of a run
 are plain JSON without the envelope: `run.json` of a coding run,
 `experiment.json` of an experiment and the `progress.jsonl` of
 [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md).
-With the rules and test vectors below, a program in another language can
-write the same bytes and check a file’s SHA-256. The rubric file
-(`"harnessr-rubric"`) was the first of these formats, and “Rubrics” in
-[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md)
-describes it with a test vector of its own. The benchmark file
-(`"harnessr-bench"`), the judge validation file
-(`"harnessr-judge-validation"`) and the judge registration file
-(`"harnessr-judge-registration"`) are described below, and the store’s
-files in “The store’s files” above.
 
 ### Canonical JSON
 
@@ -1207,26 +1256,3 @@ list(int = 7L, dbl = 7, max_int = 2147483647L, e15 = 1000000000000000, e15_plus_
 
 SHA-256:
 `9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9`
-
-## Next
-
-- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
-  reading a run back: what it did, the report and its timeline, what it
-  cost and why it failed.
-- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
-  limits, the cache and replaying a run from its trace.
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  what a trace records, and the events of a run.
-- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  benchmarks, the report and drift.
-- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
-  rubrics, validation records, human scores and admitting a judge.
-- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
-  the folder a coding-agent run writes, with its trace.
-- [`?hr_store`](https://elkronos.github.io/harnessr/reference/hr_store.md),
-  [`?hr_store_import`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
-  [`?hr_register_store_kind`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
-  [`?hr_bench_save`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
-  and
-  [`?hr_trace_html`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md):
-  the full rules.

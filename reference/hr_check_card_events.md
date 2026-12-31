@@ -35,7 +35,9 @@ not record), `present_off` (types the run with it off did record), and
 ## See also
 
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
-[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Module cards"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -17,7 +17,8 @@ hr_model_info(model = NULL)
 
 - model:
 
-  Model id.
+  Model id, or `NULL` (the default) for the session's,
+  `hr_options("model")`.
 
 ## Value
 
@@ -28,7 +29,15 @@ A named list: `id`, `context_window`, `max_output`, `input_usd`,
 `effective_window` (`NA` unless measured), `certain`, `source`
 (`"registered"`, `"builtin"`, `"alias"`, `"pattern:..."` or
 `"default"`), and `lookup_id`, the id the entry was found under: `id`
-itself, or `id` without a gateway's prefix.
+itself, or `id` without a gateway's prefix. The list also has
+`cache_write_usd`, `family`, `effort_levels` and `thinking_off`.
+
+The prices are `NA` for a built-in model until you set them with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+or
+[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md),
+also when `certain` is `TRUE`. A spending limit does not hold for a
+model without them.
 
 ## Details
 
@@ -55,7 +64,9 @@ neither id is in the registry.
 
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md),
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "One model: `hr_model_info()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

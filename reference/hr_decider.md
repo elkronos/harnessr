@@ -44,7 +44,9 @@ It records what you say. It cannot check that a person was there.
 ## See also
 
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
-[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md),
+[`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md),
+section "Who can decide"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

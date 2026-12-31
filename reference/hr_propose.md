@@ -82,7 +82,9 @@ seeds a task the design planned.
 
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
-[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md)
+[`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Proposals"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -187,5 +189,5 @@ p <- hr_propose("shorter-prompt", hr_contrast("short", "reference", margin = 0.0
 p
 #> <hr_proposal> shorter-prompt: short vs reference, margin 0.05, and cheaper
 #>   A shorter system prompt costs less and passes as often.
-#>   registered 2026-12-31T06:27:48.846Z, at most 20 US dollars, 2 search task(s) held out
+#>   registered 2026-12-31T16:26:55.425Z, at most 20 US dollars, found on 2 search task(s), which its test may not use
 ```

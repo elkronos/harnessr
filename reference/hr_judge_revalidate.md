@@ -149,7 +149,9 @@ defaults of
 
 [`hr_judge_validation_read()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
 [`hr_judge_validation_check()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_check.md),
-[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md)
+[`hr_scorer_judge()`](https://elkronos.github.io/harnessr/reference/hr_scorer_judge.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Sharing a validation record"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -195,7 +197,7 @@ hr_judge_validation_save(shared, path)
 mine <- hr_judge_revalidate(hr_judge_validation_read(path), cfg, items, human, grader)
 mine
 #> <hr_judge_validation> config 76e45eaf9cc6 (grade, mock-model)
-#>   origin: session, record_sha256 686161f5de49
+#>   origin: session, record_sha256 099fa129fa77
 #>   task: not given, labels_sha256 74c15f7ba61d
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   kappa:       0.967 [0.917, 1.000]

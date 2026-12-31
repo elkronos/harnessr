@@ -274,7 +274,9 @@ whatever it holds.
 
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md),
 [`hr_assign_splits()`](https://elkronos.github.io/harnessr/reference/hr_assign_splits.md),
-[`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
+[`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Label sheets"
 
 Other reference sets:
 [`gr_labels_scores()`](https://elkronos.github.io/harnessr/reference/gr_labels_scores.md),
@@ -297,7 +299,7 @@ gr_label_sheet("qa", qa)
 
 path <- file.path(tempdir(), "qa-labels.csv")
 gr_label_sheet("qa", qa, path = path)
-#> Wrote 3 item(s) to '/tmp/RtmpMdGEmE/qa-labels.csv', with instructions in '/tmp/RtmpMdGEmE/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpDgDZ3q/qa-labels.csv', with instructions in '/tmp/RtmpDgDZ3q/qa-labels_instructions.txt'. Read the filled sheet back with gr_read_labels().
 readLines(sub("[.]csv$", "_instructions.txt", path))
 #>  [1] "Labelling instructions: qa sheet"                                             
 #>  [2] ""                                                                             

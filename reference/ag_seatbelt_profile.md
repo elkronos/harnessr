@@ -32,7 +32,9 @@ The profile, one string.
 
 ## See also
 
-[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
+[`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "The seatbelt sandbox"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -58,6 +60,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -83,7 +86,7 @@ cat(ag_seatbelt_profile(tempdir()))
 #> (deny network*)
 #> (deny file-write*)
 #> (allow file-write*
-#>   (subpath "/tmp/RtmpMdGEmE")
+#>   (subpath "/tmp/RtmpDgDZ3q")
 #>   (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper")
 #>   (regex #"^/dev/fd/"))
 #> (deny file-read*

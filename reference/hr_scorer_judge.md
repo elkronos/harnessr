@@ -195,7 +195,9 @@ date or a version suffix is a different model to it.
 
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
-[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
+[`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Scoring with a judge"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -251,7 +253,7 @@ hr_judge_validation_save(v, path)
 shared <- hr_judge_validation_read(path)
 try(hr_scorer_judge(cfg, shared, grader))
 #> Error in hr_scorer_judge(cfg, shared, grader) : 
-#>   This validation record was read from a file (record_sha256 98c12e37d342). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
+#>   This validation record was read from a file (record_sha256 34f483bcced3). Its SHA-256 shows the file was not changed, not who made it or that a judge gave those verdicts. Run the judge again on the shared items with hr_judge_revalidate(), which gives a record of your own, or pass `trust = TRUE` to use the record as it is; the trace then says so.
 trusted <- hr_scorer_judge(cfg, shared, grader, trust = TRUE)
 trusted$trace$meta$validation$trusted
 #> [1] TRUE

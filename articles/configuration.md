@@ -22,6 +22,42 @@ library(harnessr)
 old <- hr_options(verbose = FALSE)
 ```
 
+## Your first configuration
+
+Name a profile, then the settings you want to change. Everything else
+keeps its default:
+
+``` r
+
+config <- hr_config("automated", repair.rounds = 2, caps = list(usd = 1, minutes = 10))
+config$values[c("repair.rounds", "budget.max_usd", "budget.max_wall_clock_s")]
+#> $repair.rounds
+#> [1] 2
+#> 
+#> $budget.max_usd
+#> [1] 1
+#> 
+#> $budget.max_wall_clock_s
+#> [1] 600
+```
+
+Pass it to
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
+`"automated"` is the profile for a run you do not watch. These are the
+settings to look at first:
+
+| Setting | Default | Change it when |
+|----|----|----|
+| the caps, by short name in `caps` | 3 US dollars, 30 minutes, 100 steps, 120 calls, 2 million tokens | a task needs more, or you want to risk less ([Caps](#caps)) |
+| `repair.rounds` | 3 | failed tests should go back to the model more often, or less |
+| `safety.sandbox_memory` | 4 | your tests need more memory than 4 GB, or you want several runs at once. An automated run may only lower it: to raise it, use `ag_run(memory = "8g")` |
+| `tools.extra` | none | the model should call a read-only function of yours (“A read-only tool for the coding agent” in [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)) |
+| `verifier.extra` | none | you want a second opinion on a change that passed (“A verifier of your own” in [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)) |
+
+To learn whether a change helps on your tasks, compare the two
+configurations as arms of an experiment
+([`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)).
+
 ## Profiles
 
 A configuration starts from one of three profiles:
@@ -69,16 +105,6 @@ hr_config("automated")$automated
 #> [1] TRUE
 ```
 
-Because the same values behave differently in an automated run,
-[`hr_config_hash()`](https://elkronos.github.io/harnessr/reference/hr_config_hash.md)
-includes the flag, and the two profiles hash apart:
-
-``` r
-
-identical(hr_config_hash(hr_config("laptop")), hr_config_hash(hr_config("automated")))
-#> [1] FALSE
-```
-
 ## Building a configuration
 
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
@@ -110,14 +136,11 @@ One setting was renamed: `safety.auto_approve` is now
 `safety.unattended`. The old name still works and warns with class
 `hr_setting_renamed`.
 
-`repair.rounds` sets the maximum number of retries. The default
-`repair.policy = "fixed"` ignores `repair.patience` and
-`repair.proposals`. Use `"observe"` to log the rule or `"adaptive"` to
-let it shorten repairs. Only adaptive mode asks for proposals.
-Nondefault values still change the configuration hash even if inactive.
-Keep inactive settings at their defaults when comparing runs. See
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
-for an example.
+A setting that is inactive still counts in the configuration hash. An
+example is `repair.patience` under the default
+`repair.policy = "fixed"`, which ignores it (“When to stop retrying” in
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
+Leave inactive settings at their defaults when you compare runs.
 
 ## Who may change a setting
 
@@ -271,6 +294,14 @@ tryCatch(ag_run(task, real, hr_config("automated", budget.max_usd = Inf)),
 ```
 
 The check runs before the run starts, so nothing was sent.
+
+A real model with no registered price is refused in the same way, since
+the dollar cap cannot hold a cost nobody can work out. Register the
+price with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+or pass `allow_uncapped = TRUE`. The run then records
+`usd_cap_unenforced`, its `spent_usd` is `NA`, and `spent_known_usd`
+holds what is known.
 
 A run with a cap off says so in three places: `run.json` and
 `result.json` list it under `caps_off` (and `run.json` sets `uncapped`
@@ -513,9 +544,9 @@ runs and suggest changes
   `hr_monitor(config = cfg)` when you give no `mode`. No value applies a
   change, and the monitor refuses `"apply"`.
 - `improve.propose_tools` (locked) sets `allow_tools` of
-  `hr_draft_patch(config = cfg)` when you give no `allow_tools`; it
-  drafts a new tool only with it on. A model’s overlay cannot turn it
-  on.
+  [`hr_draft_patch()`](https://elkronos.github.io/harnessr/reference/hr_draft_patch.md)
+  when you give no `allow_tools`; it drafts a new tool only with it on.
+  A model’s overlay cannot turn it on.
 
 A run does not read them: they take effect when you hand the
 configuration to those functions. An argument you give wins.
@@ -553,6 +584,16 @@ refuses a different configuration.
 identical(hr_config_hash(hr_config(budget.max_usd = 1, repair.rounds = 2L)),
           hr_config_hash(hr_config(repair.rounds = 2L, budget.max_usd = 1)))
 #> [1] TRUE
+```
+
+The same values behave differently in an automated run, so the
+`"laptop"` and `"automated"` profiles hash apart although no value
+differs:
+
+``` r
+
+identical(hr_config_hash(hr_config("laptop")), hr_config_hash(hr_config("automated")))
+#> [1] FALSE
 ```
 
 [`hr_config_diff()`](https://elkronos.github.io/harnessr/reference/hr_config_diff.md)
@@ -598,10 +639,13 @@ and the basis of its default (`tested`, `practice`, `inferred` or
 marks a value the profile or you gave. Above them, the “Modules on:”
 line names every module with a card that these settings switch on: the
 tools the model is offered, the context strategy, the verifier and the
-loop. `hr_module_graph(config)` draws the same thing, with the modules
-that are off beside them. `hr_module_card(kind, name)` shows what one of
-them may do, and after a run `hr_module_indicators(trace)` says how
-often each fired; see “What did each module change?” in
+loop.
+[`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md)
+draws the same thing, with the modules that are off beside them.
+[`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md)
+shows what one of them may do, and after a run
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+says how often each fired; see “What did each module change?” in
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
 
 ``` r
@@ -698,12 +742,22 @@ hr_config()
 #>   params.model_bounds                                   guess
 ```
 
-These defaults are provisional where the print marks them as guesses and
-where they depend on the model: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in
+These defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
-The caps being on, the network being off and the tighten-only rule are
-design choices, and stay. “Coding-agent run settings” in
+That holds where the print marks them as guesses and where they depend
+on the model. The caps being on, the network being off and the
+tighten-only rule are design choices, and stay. “Coding-agent run
+settings” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists the same settings beside the session options.
+
+## Next
+
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  a run that uses these settings.
+- [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
+  what the policy and the sandboxes stop.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  comparing configurations on your tasks.
+- [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
+  every setting in one table, with the evidence for each default.

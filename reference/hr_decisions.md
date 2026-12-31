@@ -49,7 +49,9 @@ you name a recipe yourself, there is no automatic choice to report.
 ## See also
 
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "Which recipe did the reader use?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -147,8 +149,16 @@ Other harness:
 ## Examples
 
 ``` r
-hr_decisions(hr_trace())
-#> [1] step       at         point      choice     options    reason     actor     
-#> [8] config_key
-#> <0 rows> (or 0-length row.names)
+# A call limit refuses the second request, and the trace records that decision.
+cl <- hr_mock_client(function(messages, params) "ok")
+tr <- hr_trace(governor = hr_governor(max_calls = 1))
+invisible(hr_call(cl, "one", trace = tr))
+invisible(hr_call(cl, "two", trace = tr))
+hr_decisions(tr)[, c("point", "choice", "reason", "actor")]
+#>   point      choice
+#> 1   cap stop: calls
+#>                                                                                                                                                                                      reason
+#> 1 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise max_calls in the run's hr_governor(), whose default is hr_options(max_calls =)
+#>     actor
+#> 1 harness
 ```

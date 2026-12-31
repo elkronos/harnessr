@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="All articles">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="All articles">
+<meta name="description" content="One paragraph for each guide: what it covers and which functions it shows.
+">
+<meta property="og:description" content="One paragraph for each guide: what it covers and which functions it shows.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -98,17 +112,26 @@
 
     
     
-<p>harnessr has a core and two layers on it. The core, the
-<code>hr_</code> functions, sends requests to a model, holds them to
-limits and keeps the record of each one. The document layer, the
-<code>gr_</code> functions, reads files, cuts them into chunks and asks
-questions of them through the core. The coding-agent layer, the
-<code>ag_</code> functions, runs a model on a task in a copy of a
-repository, also through the core. The table says where to start for
-each goal. Below it, each paragraph names one guide and the functions it
-shows. Every guide runs offline with no API key, and once the package is
-installed each one is also in R as <code>vignette("name")</code>. This
-page describes the version below:</p>
+<p>harnessr gives you the parts to build your own harness around a
+language model (calls, limits, checks, steps, readers, tools, agents)
+and the experiments to find out which version works best for your work.
+Use the ready-made functions, exchange a part, or join parts your own
+way.</p>
+<p>If you are new, read <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> and then
+<code><a href="../articles/first-harness.html">vignette("first-harness")</a></code>. After that, “Build your own” has
+more ways to join and replace parts, and “Test what works” shows how to
+compare them. The parts themselves are in three layers, which you can
+look up when you need one: the core (<code>hr_</code>) sends requests,
+holds them to limits and keeps the record; the document layer
+(<code>gr_</code>) reads files and asks questions of them; the
+coding-agent layer (<code>ag_</code>) runs a model on a task in a copy
+of a repository.</p>
+<p>The table says where to start for each goal. Below it, each paragraph
+names one guide and the functions it shows. The guides run offline with
+no API key. If you <a href="harnessr.html#installing">installed them
+with the package</a>, each one is also in R as
+<code>vignette("name")</code>. This page describes the version
+below:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/packageDescription.html" class="external-link">packageVersion</a></span><span class="op">(</span><span class="st">"harnessr"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] '0.9.0.9001'</span></span></code></pre></div>
@@ -128,6 +151,37 @@ page describes the version below:</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td>ask a question of one document</td>
+<td>
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> (Get started)</td>
+<td>
+<code><a href="../articles/readers.html">vignette("readers")</a></code>, <code><a href="../articles/models.html">vignette("models")</a></code>,
+<code><a href="../articles/runs.html">vignette("runs")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td>build a harness of my own and test it</td>
+<td><code><a href="../articles/first-harness.html">vignette("first-harness")</a></code></td>
+<td>
+<code><a href="../articles/workflows.html">vignette("workflows")</a></code>,
+<code><a href="../articles/extending.html">vignette("extending")</a></code>,
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>
+</td>
+</tr>
+<tr class="odd">
+<td>find out which of my prompts or models is better</td>
+<td><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code></td>
+<td><code><a href="../articles/experiments.html">vignette("experiments")</a></code></td>
+</tr>
+<tr class="even">
+<td>review a folder of documents</td>
+<td><code><a href="../articles/review.html">vignette("review")</a></code></td>
+<td>
+<code><a href="../articles/ingest.html">vignette("ingest")</a></code>, <code><a href="../articles/segment.html">vignette("segment")</a></code>,
+<code><a href="../articles/review-check.html">vignette("review-check")</a></code>
+</td>
+</tr>
+<tr class="odd">
 <td>call a model with limits and a record</td>
 <td><code><a href="../articles/core.html">vignette("core")</a></code></td>
 <td>
@@ -135,15 +189,17 @@ page describes the version below:</p>
 </td>
 </tr>
 <tr class="even">
-<td>ask a question of one document</td>
+<td>build a workflow with checks, loops or a person’s approval</td>
+<td><code><a href="../articles/workflows.html">vignette("workflows")</a></code></td>
 <td>
-<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> (Get started)</td>
-<td><code><a href="../articles/readers.html">vignette("readers")</a></code></td>
+<code><a href="../articles/compose.html">vignette("compose")</a></code>,
+<code><a href="../articles/swarms.html">vignette("swarms")</a></code>
+</td>
 </tr>
 <tr class="odd">
-<td>review a folder of documents</td>
-<td><code><a href="../articles/review.html">vignette("review")</a></code></td>
-<td><code><a href="../articles/ingest.html">vignette("ingest")</a></code></td>
+<td>add a reader, tool or step of my own</td>
+<td><code><a href="../articles/extending.html">vignette("extending")</a></code></td>
+<td><code><a href="../articles/compose.html">vignette("compose")</a></code></td>
 </tr>
 <tr class="even">
 <td>run a coding agent on a repository</td>
@@ -155,6 +211,14 @@ page describes the version below:</p>
 </td>
 </tr>
 <tr class="odd">
+<td>have several agents work at once</td>
+<td><code><a href="../articles/swarms.html">vignette("swarms")</a></code></td>
+<td>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>
+</td>
+</tr>
+<tr class="even">
 <td>see what a run did, what it cost and why it failed</td>
 <td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
 <td>
@@ -162,7 +226,7 @@ page describes the version below:</p>
 <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>see which modules a configuration switches on, and whether they
 fired</td>
 <td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
@@ -171,14 +235,14 @@ fired</td>
 <code><a href="../articles/extending.html">vignette("extending")</a></code>
 </td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>replay a recorded run offline</td>
 <td><code><a href="../articles/observe.html">vignette("observe")</a></code></td>
 <td>
 <code><a href="../articles/runs.html">vignette("runs")</a></code>, <code><a href="../articles/agent.html">vignette("agent")</a></code>
 </td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>compare settings before changing one</td>
 <td><code><a href="../articles/evaluate.html">vignette("evaluate")</a></code></td>
 <td>
@@ -186,12 +250,12 @@ fired</td>
 <code><a href="../articles/experiments.html">vignette("experiments")</a></code>
 </td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>follow a long run while it goes on, or ask it to stop</td>
 <td><code><a href="../articles/runs.html">vignette("runs")</a></code></td>
 <td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>let a rule or a model take over a step that waits for me</td>
 <td><code><a href="../articles/automate.html">vignette("automate")</a></code></td>
 <td>
@@ -199,44 +263,153 @@ fired</td>
 <code><a href="../articles/review.html">vignette("review")</a></code>
 </td>
 </tr>
-<tr class="odd">
-<td>add a reader, tool or step of my own</td>
-<td><code><a href="../articles/extending.html">vignette("extending")</a></code></td>
-<td><code><a href="../articles/compose.html">vignette("compose")</a></code></td>
-</tr>
 </tbody>
 </table>
-<p>On the website, the <a href="map.html">map of harnessr</a> shows the
-main functions of each layer; choose one for what it does, its arguments
-and the guide section that explains it.</p>
+<p>On the website, the <a href="map.html">map of harnessr</a> starts
+with five things you can build. Each opens its steps, the parts you can
+exchange and the code. Below them are the main functions of each layer;
+choose one for what it does, its arguments and the guide section that
+explains it.</p>
 </div>
 <div class="section level2">
 <h2 id="get-started">Get started<a class="anchor" aria-label="anchor" href="#get-started"></a>
 </h2>
 <p><strong>Get started with harnessr</strong>,
-<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>. Start here. It gives the four ideas
-behind the package, then installing it, connecting to a model and
-practising offline with <code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>. After the core in
-brief comes a first question about a document with
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>. Start here. It gives installing the
+package, then the four ideas behind it and practising offline with
+<code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>. After the core in brief and a two-step
+chain of your own comes a first question about a document with
 <code><a href="../reference/answer_document.html">answer_document()</a></code>, checked from start to finish: what the
-answer rests on, what it cost and which recipe to choose. A glossary
-closes it.</p>
+answer rests on, what it cost and which recipe to choose. Then it
+connects a real model and sets a limit for the first paid question. A
+glossary closes it.</p>
+</div>
+<div class="section level2">
+<h2 id="build-your-own">Build your own<a class="anchor" aria-label="anchor" href="#build-your-own"></a>
+</h2>
+<p>Join parts into a harness, and replace a part with your own.</p>
+<p><strong>Your first harness: build it, change it, test it</strong>,
+<code><a href="../articles/first-harness.html">vignette("first-harness")</a></code>. One job, sorting customer
+messages, from start to end. One call becomes a step
+(<code><a href="../reference/hr_step.html">hr_step()</a></code>) and then a chain with a check
+(<code><a href="../reference/hr_chain.html">hr_chain()</a></code>), which you run on your own input. Twelve
+labelled messages (<code><a href="../reference/hr_reference.html">hr_reference()</a></code>), a scorer
+(<code><a href="../reference/hr_scorer.html">hr_scorer()</a></code>) and <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> compare it
+with the plain call. Then you change one part, compare again, and read
+from <code><a href="../reference/hr_report.html">hr_report()</a></code> what you may conclude.</p>
+<p><strong>Building workflows</strong>,
+<code><a href="../articles/workflows.html">vignette("workflows")</a></code>. When one call or a chain is enough,
+and when you need more. One workflow (<code><a href="../reference/hr_flow.html">hr_flow()</a></code>,
+<code><a href="../reference/hr_node.html">hr_node()</a></code>) built from two steps to a loop, a limit and a
+person’s approval (<code><a href="../reference/hr_flow_waiting.html">hr_flow_answer()</a></code>), then going on after a
+stop, steps at once and ready-made shapes (<code><a href="../reference/hr_flow_patterns.html">hr_flow_revise()</a></code>
+and three more). Agents as steps (<code><a href="../reference/ag_step.html">ag_step()</a></code>), a team of
+agents (<code><a href="../reference/ag_team.html">ag_team()</a></code>), a workflow a model designs
+(<code><a href="../reference/ag_flow_design.html">ag_flow_design()</a></code>), what goes wrong, and measuring whether
+a workflow does better than one call.</p>
+<p><strong>Composing steps into chains</strong>,
+<code><a href="../articles/compose.html">vignette("compose")</a></code>. Steps of your own and the built-in
+ones (<code><a href="../reference/hr_step.html">hr_step()</a></code>, <code><a href="../reference/gr_step.html">gr_step()</a></code>), chains run as one
+arm (<code><a href="../reference/hr_chain.html">hr_chain()</a></code>) or on one document, and deriving a chain
+by dropping or replacing a step. It also lists and sweeps settings by
+path (<code><a href="../reference/hr_settings.html">hr_settings()</a></code>, <code><a href="../reference/hr_set.html">hr_set()</a></code>,
+<code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>), defines skills (<code><a href="../reference/hr_skill.html">hr_skill()</a></code>),
+makes a review a chain of your own and builds a draft, check and revise
+chain for code a model writes.</p>
+<p><strong>Extending harnessr</strong>,
+<code><a href="../articles/extending.html">vignette("extending")</a></code>. A step of a chain replaced by your
+own function and compared with the old one. Registering your own
+extractors, cleaners, segmenters, readers and embedders
+(<code><a href="../reference/gr_register_reader.html">gr_register_reader()</a></code> and the others), which function takes
+which addition, declaring their calls and cost (<code><a href="../reference/hr_cost.html">hr_cost()</a></code>),
+registering a step or a module of any kind with
+<code><a href="../reference/hr_register.html">hr_register()</a></code>, schemas that check settings
+(<code><a href="../reference/hr_param.html">hr_param()</a></code>, <code><a href="../reference/hr_schema.html">hr_schema()</a></code>), and checking your
+module against the contract (<code><a href="../reference/gr_check_reader.html">gr_check_reader()</a></code>,
+<code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>). The kinds beyond documents are here
+too: a read-only tool for the coding agent (<code><a href="../reference/ag_tool.html">ag_tool()</a></code>), a
+verifier, sandboxes and loops, and a kind of object in the run store
+(<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>). A module card
+(<code><a href="../reference/hr_card.html">hr_card()</a></code>, <code><a href="../reference/hr_module_card.html">hr_module_card()</a></code>) says what a
+module is for, the setting that switches it and the events it records;
+<code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code> counts from a trace how often each
+fired, and <code><a href="../reference/hr_module_graph.html">hr_module_graph()</a></code> draws which are on.</p>
+<p><strong>Choosing how much to automate</strong>,
+<code><a href="../articles/automate.html">vignette("automate")</a></code>. Every step that waits for a person,
+and the option that lets a rule or a model take it: commands approved
+beforehand (<code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code>), unclear screenings
+(<code><a href="../reference/gr_screen.html">gr_screen()</a></code>), a signature by rule
+(<code><a href="../reference/hr_signoff_rule.html">hr_signoff_rule()</a></code>) and the rest. How to choose, what
+always needs a person, and how a run records who decided
+(<code><a href="../reference/hr_decider.html">hr_decider()</a></code>).</p>
+</div>
+<div class="section level2">
+<h2 id="test-what-works">Test what works<a class="anchor" aria-label="anchor" href="#test-what-works"></a>
+</h2>
+<p>Compare versions on examples and tasks before you choose one.</p>
+<p><strong>Measuring and comparing configurations</strong>,
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>. Two prompts by two models as a first
+comparison, and planning the size (<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>). Reference
+sets and their splits (<code><a href="../reference/hr_reference.html">hr_reference()</a></code>,
+<code><a href="../reference/gr_qa_reference.html">gr_qa_reference()</a></code>, <code><a href="../reference/hr_assign_splits.html">hr_assign_splits()</a></code>), label
+sheets (<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>), arms and scorers, and a
+benchmark run under one spending limit (<code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>).
+Then the report and its intervals (<code><a href="../reference/hr_report.html">hr_report()</a></code>), what you
+may claim from it, testing non-inferiority (<code><a href="../reference/hr_contrast.html">hr_contrast()</a></code>)
+and errors the arms share. The rest covers checks that run a program
+(<code><a href="../reference/hr_step_command.html">hr_step_command()</a></code>) and how the code under test can forge
+them, baselines that use no model, drift
+(<code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code>), calibrating signals and gate
+thresholds, and the statistics underneath.</p>
+<p><strong>Experiments, calibration and proposals</strong>,
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>. What a study would cost before you
+run it (<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code>), comparing settings over
+tasks and seeds and at equal spend (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
+<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), with a runner for any arm of
+yours, an arm that adjusts what the agent is told to each task
+(<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>), an arm in which several agents share a
+task (<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>), task sets and tasks mined from a
+package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
+<code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>), calibration
+(<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code>), and the path from runs to a change:
+findings (<code><a href="../reference/hr_findings.html">hr_findings()</a></code>), a proposal registered before
+scoring (<code><a href="../reference/hr_propose.html">hr_propose()</a></code>), a held-out gate
+(<code><a href="../reference/hr_gate.html">hr_gate()</a></code>), sign-off (<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>), a
+drafted patch (<code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code>), monitoring
+(<code><a href="../reference/hr_monitor.html">hr_monitor()</a></code>) and planning a study
+(<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code>).</p>
+<p><strong>Judges and human review</strong>,
+<code><a href="../articles/judges.html">vignette("judges")</a></code>. A model judge (<code><a href="../reference/hr_judge.html">hr_judge()</a></code>,
+<code><a href="../reference/hr_judge_config.html">hr_judge_config()</a></code>), validating it against blind human
+labels (<code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code>), scoring a benchmark with it
+(<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code>) and correcting its accuracy with
+people’s grades (<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>). On the human side, it
+covers choosing the outputs people label
+(<code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code>), rubrics (<code><a href="../reference/hr_rubric.html">hr_rubric()</a></code>),
+sharing and checking a validation record, and human scores read from a
+table, a CSV, a label sheet or Label Studio (<code><a href="../reference/hr_scores.html">hr_scores()</a></code>,
+<code><a href="../reference/gr_read_label_studio.html">gr_read_label_studio()</a></code>), with their consensus and
+agreement. It ends with blind review sheets
+(<code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code>) and with registering a claim and
+admitting a judge (<code><a href="../reference/hr_judge_registration.html">hr_judge_registration()</a></code>,
+<code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="core">Core<a class="anchor" aria-label="anchor" href="#core"></a>
 </h2>
+<p>The parts each harness uses.</p>
 <p><strong>The core: calls, clients and results</strong>,
 <code><a href="../articles/core.html">vignette("core")</a></code>. One call to a model with
 <code><a href="../reference/hr_call.html">hr_call()</a></code> and what its result holds, every kind of client
 (<code><a href="../reference/hr_client.html">hr_client()</a></code>, <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code>,
-<code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code>, <code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>) and the
+<code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code>, <code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>), the
 trace that records a run (<code><a href="../reference/hr_trace.html">hr_trace()</a></code>,
 <code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code>,
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>) and the typed events a harness adds to
-it (<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>). Later sections cover structured
-replies and the schemas that check settings, running a program to check
-a reply and the credentials that program cannot see, signals, and errors
-by class.</p>
+it (<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>). Later sections cover keys, gateways
+and other providers, structured replies, tool calls, checks on a reply,
+running a program to check one and the credentials that program cannot
+see, and signals.</p>
 <p><strong>Models, prices and tokens</strong>,
 <code><a href="../articles/models.html">vignette("models")</a></code>. The model registry
 (<code><a href="../reference/hr_models.html">hr_models()</a></code>, <code><a href="../reference/hr_model_info.html">hr_model_info()</a></code>), adding a model
@@ -245,21 +418,6 @@ setting the prices you pay, cost estimates with
 <code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code>, models with no price or old prices, and
 counting tokens with <code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code> and a tokenizer of
 your choice.</p>
-<p><strong>Context: budgets, fitting and cutting</strong>,
-<code><a href="../articles/context.html">vignette("context")</a></code>. The room a prompt has
-(<code><a href="../reference/hr_budget.html">hr_budget()</a></code>), fitting its pieces into that room
-(<code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code>, <code><a href="../reference/hr_context_policy.html">hr_context_policy()</a></code>),
-cutting one piece (<code><a href="../reference/hr_truncate.html">hr_truncate()</a></code>), and what the provider
-does with a prompt that is too long. Conversations
-(<code><a href="../reference/hr_conversation.html">hr_conversation()</a></code>, <code><a href="../reference/hr_say.html">hr_say()</a></code>) keep, mask or
-summarise their history, keep a decisions ledger and restart from one
-message.</p>
-<p><strong>Effort: how hard the model reasons</strong>,
-<code><a href="../articles/effort.html">vignette("effort")</a></code>. The models that take a reasoning
-effort, setting it per call or per stage, and its effect on cost and the
-cache. Effort can also rise only when a stage goes wrong
-(<code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code>), and <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code>
-tests whether that pays.</p>
 <p><strong>Limits, caching and replay</strong>,
 <code><a href="../articles/runs.html">vignette("runs")</a></code>. The record a document run keeps, the
 spending limits harnessr checks every request against, a governor for a
@@ -269,6 +427,21 @@ repeated draws, following a run while it goes on and stopping it
 (<code><a href="../reference/hr_watch.html">hr_watch()</a></code>, <code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code>), replaying a
 run from its trace with <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>, and what each
 recipe costs.</p>
+<p><strong>Effort: how hard the model reasons</strong>,
+<code><a href="../articles/effort.html">vignette("effort")</a></code>. The models that take a reasoning
+effort, setting it per call or per stage, and its effect on cost and the
+cache. Effort can also rise only when a stage goes wrong
+(<code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code>), and <code><a href="../reference/hr_effort_check.html">hr_effort_check()</a></code>
+tests whether that pays.</p>
+<p><strong>Context: budgets, fitting and cutting</strong>,
+<code><a href="../articles/context.html">vignette("context")</a></code>. The room a prompt has
+(<code><a href="../reference/hr_budget.html">hr_budget()</a></code>), fitting its pieces into that room
+(<code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code>, <code><a href="../reference/hr_context_policy.html">hr_context_policy()</a></code>),
+cutting one piece (<code><a href="../reference/hr_truncate.html">hr_truncate()</a></code>), and what the provider
+does with a prompt that is too long. Conversations
+(<code><a href="../reference/hr_conversation.html">hr_conversation()</a></code>, <code><a href="../reference/hr_say.html">hr_say()</a></code>) keep, mask or
+summarise their history, keep a decisions ledger and restart from one
+message.</p>
 <p><strong>What a run did</strong>, <code><a href="../articles/observe.html">vignette("observe")</a></code>.
 Reading a recorded run back, with no model. What it did: its events and
 the choices it made (<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>,
@@ -297,70 +470,11 @@ scored against on the other, can keep numbers without text
 (<code>content = "none"</code>), and <code><a href="../reference/hr_store_import.html">hr_store_import()</a></code>
 copies it into a database. The last section gives the rules every newer
 file format follows, with test vectors.</p>
-<p><strong>Composing steps into chains</strong>,
-<code><a href="../articles/compose.html">vignette("compose")</a></code>. Steps of your own and the built-in
-ones (<code><a href="../reference/hr_step.html">hr_step()</a></code>, <code><a href="../reference/gr_step.html">gr_step()</a></code>), chains run as one
-arm (<code><a href="../reference/hr_chain.html">hr_chain()</a></code>), branches and loops
-(<code><a href="../reference/hr_flow.html">hr_flow()</a></code>), registering a step and checking a module, and
-deriving a chain by dropping or replacing a step. It also lists and
-sweeps settings by path (<code><a href="../reference/hr_settings.html">hr_settings()</a></code>,
-<code><a href="../reference/hr_set.html">hr_set()</a></code>, <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code>), defines skills
-(<code><a href="../reference/hr_skill.html">hr_skill()</a></code>) and builds a draft, check and revise chain for
-code a model writes.</p>
-<p><strong>Measuring and comparing configurations</strong>,
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>. Reference sets and their splits
-(<code><a href="../reference/hr_reference.html">hr_reference()</a></code>, <code><a href="../reference/gr_qa_reference.html">gr_qa_reference()</a></code>,
-<code><a href="../reference/hr_assign_splits.html">hr_assign_splits()</a></code>), label sheets
-(<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>), arms and scorers, and a benchmark run
-under one spending limit (<code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>). Then the report
-and its intervals (<code><a href="../reference/hr_report.html">hr_report()</a></code>), errors the arms share, and
-planning the size of a comparison and testing non-inferiority
-(<code><a href="../reference/hr_mdd.html">hr_mdd()</a></code>, <code><a href="../reference/hr_contrast.html">hr_contrast()</a></code>). The rest covers
-checks that run a program (<code><a href="../reference/hr_step_command.html">hr_step_command()</a></code>) and how the
-code under test can forge them, baselines that use no model, drift
-(<code><a href="../reference/hr_drift_check.html">hr_drift_check()</a></code>), calibrating signals and gate
-thresholds, and the statistics underneath.</p>
-<p><strong>Judges and human review</strong>,
-<code><a href="../articles/judges.html">vignette("judges")</a></code>. A model judge (<code><a href="../reference/hr_judge.html">hr_judge()</a></code>,
-<code><a href="../reference/hr_judge_config.html">hr_judge_config()</a></code>), validating it against blind human
-labels (<code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code>), scoring a benchmark with it
-(<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code>) and correcting its accuracy with
-people’s grades (<code><a href="../reference/hr_judge_ppi.html">hr_judge_ppi()</a></code>). On the human side, it
-covers choosing the outputs people label
-(<code><a href="../reference/hr_review_sample.html">hr_review_sample()</a></code>), rubrics (<code><a href="../reference/hr_rubric.html">hr_rubric()</a></code>),
-sharing and checking a validation record, and human scores read from a
-table, a CSV, a label sheet or Label Studio (<code><a href="../reference/hr_scores.html">hr_scores()</a></code>,
-<code><a href="../reference/gr_read_label_studio.html">gr_read_label_studio()</a></code>), with their consensus and
-agreement. It ends with blind review sheets
-(<code><a href="../reference/gr_review_sheet.html">gr_review_sheet()</a></code>) and with registering a claim and
-admitting a judge (<code><a href="../reference/hr_judge_registration.html">hr_judge_registration()</a></code>,
-<code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code>).</p>
-<p><strong>Comparing methods and settings</strong>,
-<code><a href="../articles/compare.html">vignette("compare")</a></code>. Worked comparisons built from the
-evaluate and judges guides: readers on the same questions, segmenters
-and chunk sizes, one setting swept over its values, screening settings,
-and a judge against people’s labels, each with its report, and a closing
-list of the limits those reports share.</p>
-<p><strong>Choosing how much to automate</strong>,
-<code><a href="../articles/automate.html">vignette("automate")</a></code>. Every step that waits for a person,
-and the option that lets a rule or a model take it: commands approved
-beforehand (<code><a href="../reference/ag_approve_rules.html">ag_approve_rules()</a></code>), unclear screenings
-(<code><a href="../reference/gr_screen.html">gr_screen()</a></code>), a signature by rule
-(<code><a href="../reference/hr_signoff_rule.html">hr_signoff_rule()</a></code>) and the rest. How to choose, what
-always needs a person, and how a run records who decided
-(<code><a href="../reference/hr_decider.html">hr_decider()</a></code>).</p>
-<p><strong>Settings reference</strong>,
-<code><a href="../articles/settings.html">vignette("settings")</a></code>. Every setting of every stage in one
-table (<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>), with its default and where the
-default came from, and the extractors, cleaners, segmenters, readers,
-embedders and recipes. A setting with a walkthrough links to the guide
-section that tests it. “Where defaults come from” says which defaults
-are provisional, and the coding agent’s run settings
-(<code><a href="../reference/hr_config.html">hr_config()</a></code>) are listed with their values.</p>
 </div>
 <div class="section level2">
 <h2 id="documents">Documents<a class="anchor" aria-label="anchor" href="#documents"></a>
 </h2>
+<p>Ask questions of one document or of many.</p>
 <p><strong>Getting text out of files</strong>,
 <code><a href="../articles/ingest.html">vignette("ingest")</a></code>. The files <code><a href="../reference/gr_ingest.html">gr_ingest()</a></code>
 reads: PDFs, Word files, web pages and scans with OCR; sections and
@@ -380,47 +494,45 @@ built on them, what each costs, choosing and placing chunks, embeddings,
 citations and checking the evidence an answer quotes
 (<code><a href="../reference/gr_verify_evidence.html">gr_verify_evidence()</a></code>), questions that assume something
 false, and the first checks to make when an answer surprises you.</p>
+<p><strong>Comparing document methods and settings</strong>,
+<code><a href="../articles/compare.html">vignette("compare")</a></code>. Worked comparisons for documents: a
+version for your own files, readers on the same questions, segmenters
+and chunk sizes, one setting swept over its values, screening settings,
+and a judge against people’s labels, each with its report. The rules
+that every comparison follows come first.</p>
 <p><strong>Many documents and literature reviews</strong>,
 <code><a href="../articles/review.html">vignette("review")</a></code>. One question over many documents
 (<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>), and a review from a search export to an
-audit report: the protocol, screening (<code><a href="../reference/gr_screen.html">gr_screen()</a></code>) with
-calibration and recall against a hand-screened sample, several
-reviewers, extraction (<code><a href="../reference/gr_extract.html">gr_extract()</a></code>), claims, synthesis
+audit report: the protocol, what it will cost, screening
+(<code><a href="../reference/gr_screen.html">gr_screen()</a></code>) with a calibration against a hand-screened
+sample, extraction (<code><a href="../reference/gr_extract.html">gr_extract()</a></code>), claims, synthesis
 (<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>) and the audit report
 (<code><a href="../reference/gr_audit_report.html">gr_audit_report()</a></code>).</p>
-<p><strong>Extending harnessr</strong>,
-<code><a href="../articles/extending.html">vignette("extending")</a></code>. Registering your own extractors,
-cleaners, segmenters, readers and embedders
-(<code><a href="../reference/gr_register_reader.html">gr_register_reader()</a></code> and the others), declaring their
-calls and cost (<code><a href="../reference/hr_cost.html">hr_cost()</a></code>), registering a module of any
-kind with <code><a href="../reference/hr_register.html">hr_register()</a></code>, and checking it against the
-contract (<code><a href="../reference/gr_check_reader.html">gr_check_reader()</a></code>,
-<code><a href="../reference/hr_check_module.html">hr_check_module()</a></code>). The kinds beyond documents are here
-too: a read-only tool for the coding agent (<code><a href="../reference/ag_tool.html">ag_tool()</a></code>), a
-verifier, sandboxes and loops, and a kind of object in the run store
-(<code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>). A module card
-(<code><a href="../reference/hr_card.html">hr_card()</a></code>, <code><a href="../reference/hr_module_card.html">hr_module_card()</a></code>) says what a
-module is for, the setting that switches it and the events it records;
-<code><a href="../reference/hr_module_indicators.html">hr_module_indicators()</a></code> counts from a trace how often each
-fired, and <code><a href="../reference/hr_module_graph.html">hr_module_graph()</a></code> draws which are on.</p>
+<p><strong>Checking a review against people</strong>,
+<code><a href="../articles/review-check.html">vignette("review-check")</a></code>. A sample for people to check
+(<code><a href="../reference/gr_reference.html">gr_reference()</a></code>, <code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code>), recall
+against a target, stopping a prioritised screening early
+(<code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code>), several reviewers, and agreement on
+extracted fields (<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code>,
+<code><a href="../reference/gr_extract_agreement.html">gr_extract_agreement()</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="coding-agent">Coding agent<a class="anchor" aria-label="anchor" href="#coding-agent"></a>
 </h2>
+<p>Give a model a task in a repository.</p>
 <p><strong>Coding agent: runs from task to patch</strong>,
 <code><a href="../articles/agent.html">vignette("agent")</a></code>. A coding task (<code><a href="../reference/ag_task.html">ag_task()</a></code>)
-run to a terminal state (<code><a href="../reference/ag_run.html">ag_run()</a></code>): the sandbox
-(<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code>), the tools, the policy on every call
-(<code><a href="../reference/ag_policy.html">ag_policy()</a></code>), the test gate and repair rounds, the caps,
-stopping a run (<code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code> or a STOP file), resuming
-it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>), replaying it (<code><a href="../reference/ag_replay.html">ag_replay()</a></code>),
-the run folder and its report (<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did
-not pass, reading one finished run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a
-folder of them (<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), several agents at once and
-whether their patches work together (<code><a href="../reference/ag_swarm.html">ag_swarm()</a></code>,
-<code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code>), notes from earlier runs
-(<code><a href="../reference/ag_notes.html">ag_notes()</a></code>), and the container a real-model run needs
-(<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>).</p>
+run to a terminal state (<code><a href="../reference/ag_run.html">ag_run()</a></code>): the sandbox, the tools,
+the policy on every call (<code><a href="../reference/ag_policy.html">ag_policy()</a></code>), the test gate and
+repair rounds, the caps, stopping a run (<code><a href="../reference/hr_request_stop.html">hr_request_stop()</a></code>
+or a STOP file), resuming it (<code><a href="../reference/ag_resume.html">ag_resume()</a></code>), replaying it
+(<code><a href="../reference/ag_replay.html">ag_replay()</a></code>), the run folder and its report
+(<code><a href="../reference/ag_report.html">ag_report()</a></code>), why a run did not pass, reading one finished
+run (<code><a href="../reference/ag_trace_mine.html">ag_trace_mine()</a></code>) or a folder of them
+(<code><a href="../reference/ag_diagnose.html">ag_diagnose()</a></code>), notes from earlier runs
+(<code><a href="../reference/ag_notes.html">ag_notes()</a></code>), the container a real-model run needs
+(<code><a href="../reference/ag_sandbox_image.html">ag_sandbox_image()</a></code>), and running the agent from a script
+(<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code>).</p>
 <p><strong>How the coding agent works</strong>,
 <code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>. One run followed from start to
 end, with a diagram of each stage: making the sandbox, one tool call,
@@ -442,30 +554,36 @@ may set.</p>
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>. The policy rules
 (<code><a href="../reference/ag_policy.html">ag_policy()</a></code>, <code><a href="../reference/ag_policy_check.html">ag_policy_check()</a></code>), the check of
 protected paths after every call, what the copy, container and macOS
-sandboxes each isolate, the credentials hidden from commands, auditing
-runs with canaries (<code><a href="../reference/ag_audit.html">ag_audit()</a></code>), and running the agent from
-a script (<code><a href="../reference/ag_run_file.html">ag_run_file()</a></code>).</p>
-<p><strong>Experiments, calibration and proposals</strong>,
-<code><a href="../articles/experiments.html">vignette("experiments")</a></code>. What a study would cost before you
-run it (<code><a href="../reference/hr_experiment_preview.html">hr_experiment_preview()</a></code>), comparing settings over
-tasks and seeds and at equal spend (<code><a href="../reference/hr_experiment.html">hr_experiment()</a></code>,
-<code><a href="../reference/hr_experiment_report.html">hr_experiment_report()</a></code>), an arm that adjusts what the agent
-is told to each task (<code><a href="../reference/ag_edits_arm.html">ag_edits_arm()</a></code>), an arm in which
-several agents share a task (<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>), divided by
-you or by a model (<code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>), task sets and tasks
-mined from a package’s history (<code><a href="../reference/ag_task_set.html">ag_task_set_read()</a></code>,
-<code><a href="../reference/ag_mine_tasks.html">ag_mine_tasks()</a></code>), calibration
-(<code><a href="../reference/ag_calibrate.html">ag_calibrate()</a></code>), and the path from runs to a change:
-findings (<code><a href="../reference/hr_findings.html">hr_findings()</a></code>), a proposal registered before
-scoring (<code><a href="../reference/hr_propose.html">hr_propose()</a></code>), a held-out gate
-(<code><a href="../reference/hr_gate.html">hr_gate()</a></code>), sign-off (<code><a href="../reference/hr_signoff.html">hr_signoff()</a></code>), a
-drafted patch (<code><a href="../reference/hr_draft_patch.html">hr_draft_patch()</a></code>), monitoring
-(<code><a href="../reference/hr_monitor.html">hr_monitor()</a></code>) and planning a study
-(<code><a href="../reference/hr_design_study.html">hr_design_study()</a></code>).</p>
+sandboxes (<code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code>) each isolate, the credentials
+hidden from commands, and auditing runs with canaries
+(<code><a href="../reference/ag_audit.html">ag_audit()</a></code>).</p>
+<p><strong>Swarms and teams of agents</strong>,
+<code><a href="../articles/swarms.html">vignette("swarms")</a></code>. When to use one agent, several at once
+(<code><a href="../reference/ag_swarm.html">ag_swarm()</a></code>) or a team whose agents send each other
+messages (<code><a href="../reference/ag_team.html">ag_team()</a></code>). How to divide the work, or let a
+model divide it (<code><a href="../reference/ag_swarm_planner.html">ag_swarm_planner()</a></code>), what the agents
+share, what they may cost, putting their patches together under one test
+(<code><a href="../reference/ag_swarm_combine.html">ag_swarm_combine()</a></code>), reading the result, what goes wrong,
+and measuring a swarm against one agent
+(<code><a href="../reference/ag_swarm_arm.html">ag_swarm_arm()</a></code>).</p>
 </div>
 <div class="section level2">
-<h2 id="upgrade">Upgrade<a class="anchor" aria-label="anchor" href="#upgrade"></a>
+<h2 id="appendices">Appendices<a class="anchor" aria-label="anchor" href="#appendices"></a>
 </h2>
+<p>For looking things up.</p>
+<p><strong>Settings reference</strong>,
+<code><a href="../articles/settings.html">vignette("settings")</a></code>. Every setting of every stage in one
+table (<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>), with its default and where the
+default came from, and the extractors, cleaners, segmenters, readers,
+embedders and recipes. A setting with a walkthrough links to the guide
+section that tests it. “Settings to try first” says which to change
+first and when, “Where defaults come from” says which defaults are
+provisional, and the coding agent’s run settings
+(<code><a href="../reference/hr_config.html">hr_config()</a></code>) are listed with their values.</p>
+<p><strong>Errors and warnings by class</strong>,
+<code><a href="../articles/conditions.html">vignette("conditions")</a></code>. Common classes of the errors,
+warnings and signals harnessr raises, grouped by where they arise, and
+how to catch one with <code><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch()</a></code>.</p>
 <p><strong>Upgrading from older versions</strong>,
 <code><a href="../articles/migrate.html">vignette("migrate")</a></code>. The old names from readgpt and v1, the
 names that replace them, and the behaviour that changed.</p>

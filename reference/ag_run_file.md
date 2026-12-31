@@ -69,7 +69,12 @@ The fields:
 
   An object of arguments for
   [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
-  such as `{"model": "claude-sonnet-5-5", "api": "messages"}`.
+  such as `{"model": "claude-sonnet-5-5", "api": "messages"}`. Name the
+  `model` here, or as `model.actor` in `settings`. Without one the run
+  asks for the session's default model, which is an OpenAI model unless
+  you changed it. A model with no registered price is refused (class
+  `ag_unsafe`): see
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
 
 - `offline`:
 
@@ -97,7 +102,9 @@ unknown field is refused.
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "The command-line runner"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -122,6 +129,7 @@ Other agent:
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -144,8 +152,11 @@ Other agent:
 ``` r
 if (FALSE) { # \dontrun{
 # Not run: a run file names a real provider, which needs a key and costs money.
+# Register the model's price first: harnessr ships none. Use your provider's figures.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 writeLines('{"repo": ".", "prompt": "Fix the failing test.", "test": "testthat",
-  "settings": {"budget.max_usd": 2}, "client": {"api": "messages"},
+  "settings": {"budget.max_usd": 2},
+  "client": {"model": "claude-sonnet-5-5", "api": "messages"},
   "run_dir": "runs/first"}', "run.json")
 ag_run_file("run.json")
 } # }

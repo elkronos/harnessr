@@ -926,7 +926,9 @@ Retrieval*, 4(1-2), 1-174.
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
 for the available readers and their call costs,
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
-[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
+[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Appendix: choosing the settings"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

@@ -165,7 +165,9 @@ for a person's. It does not say which of the two is right.
 
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md),
-[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md)
+[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md),
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md),
+section "Agreement on extracted fields"
 
 ## Examples
 

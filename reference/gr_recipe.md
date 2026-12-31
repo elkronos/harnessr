@@ -46,7 +46,9 @@ to run one,
 to run several,
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
-[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Recipes"
 
 ## Examples
 

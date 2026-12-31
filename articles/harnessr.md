@@ -1,11 +1,25 @@
 # Get started with harnessr
 
-harnessr is a harness for calls to large language models. It has three
-layers:
+harnessr gives you the parts to build your own harness around a language
+model (calls, limits, checks, steps, readers, tools, agents) and the
+experiments to find out which version works best for your work. Use the
+ready-made functions, exchange a part, or join parts your own way.
+
+A *harness* is the code around the model: what you send, what you do
+with the reply, when you ask again and when you stop. This guide is for
+people who write R. You need no experience with language models.
+
+harnessr includes no model and no prices: you connect a provider or a
+local model and set the prices you pay. It does not claim that one
+design works better than another. You test that on your own examples. It
+cannot stop a model from making things up; it helps you check.
+
+The parts come in three layers:
 
 - The core (the `hr_` functions) sends each request, checks it against
   your spending limits before it goes, can cache the reply, records it
-  in a trace and checks what came back.
+  in a trace and checks what came back. It also joins your own steps and
+  compares versions.
 - The document layer (the `gr_` functions) asks a model questions about
   your documents (a report, a contract, a folder of research papers) and
   returns the answer with a record of how it was reached: which parts of
@@ -16,12 +30,64 @@ layers:
   change as a patch with a record of every step.
 
 The document and agent layers are built on the core and use only its
-exported functions. This guide gives each layer one worked example, then
-shows how to read the record of a run. You need no experience with
-language models.
+exported functions, so you can join their parts with your own. This
+guide uses the ready-made functions: one call, one question about a
+document, a check of the answer and its cost. Then
+[`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+builds a harness of your own.
 
-The examples below that run use a stand-in model offline, so they need
-no account and cost nothing.
+The examples that run use a stand-in model offline, so they need no
+account and cost nothing.
+
+## Installing
+
+harnessr needs R 4.1 or later. Install it from GitHub:
+
+``` r
+
+install.packages("remotes")
+remotes::install_github("elkronos/harnessr")
+```
+
+You can read every guide on the website,
+<https://elkronos.github.io/harnessr/>. To open them in R with
+`vignette("name")` as well, build them when you install:
+
+``` r
+
+install.packages(c("knitr", "rmarkdown"))
+remotes::install_github("elkronos/harnessr", build_vignettes = TRUE, force = TRUE)
+```
+
+That runs each guide and can take a quarter of an hour. It needs
+`knitr`, `rmarkdown` and Pandoc. RStudio includes Pandoc; without
+RStudio, install it from <https://pandoc.org/installing.html> first.
+Without `force = TRUE`, remotes skips the install when you already have
+this version.
+
+The package and its repository were called readgpt up to version 0.6.0.
+If you have code or files from that time,
+[`vignette("migrate")`](https://elkronos.github.io/harnessr/articles/migrate.md)
+says what to change and what still loads.
+
+The package itself depends only on `digest`, `httr` and `jsonlite`. Some
+file types and features need an extra package. Each is optional, so
+install only what you use:
+
+| to do this | install |
+|----|----|
+| read PDFs | `pdftools` |
+| read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
+| read scanned pages and images (OCR) | `tesseract` and `magick` |
+| connect through an ellmer chat object | `ellmer` |
+| run many requests at once | `future` (1.40.0 or later, so that Ctrl+C stops a batch) and `future.apply` |
+| count tokens with OpenAI’s own tokenizer | `reticulate`, with Python’s `tiktoken` |
+| use the point-and-click app | `shiny` |
+
+If you ask for something that needs a package you do not have, harnessr
+says which one. It stops, unless it can carry on without it. For
+example, it runs requests one at a time when the parallel packages are
+missing.
 
 ## A few ideas first
 
@@ -62,156 +128,6 @@ never says, and it can do so fluently. harnessr cannot prevent that. It
 records which text each answer rests on, checks quotations against the
 document, and tells you when anything went wrong. “Checking the answer”
 below shows where to look.
-
-## Installing
-
-harnessr needs R 4.1 or later. Install it from GitHub:
-
-``` r
-
-install.packages(c("remotes", "knitr", "rmarkdown"))
-remotes::install_github("elkronos/harnessr", build_vignettes = TRUE)
-```
-
-The package and its repository were called readgpt up to version 0.6.0.
-Caches and recordings made under that name still answer. The v1
-functions and the `readgpt.*` options are removed; `NEWS.md` lists each
-one with its replacement.
-
-`build_vignettes = TRUE` also installs these guides, so
-[`vignette()`](https://rdrr.io/r/utils/vignette.html) can open them.
-Building them needs `knitr`, `rmarkdown` and Pandoc. Pandoc comes with
-RStudio; without RStudio, install it from
-<https://pandoc.org/installing.html> first, or leave out
-`build_vignettes = TRUE`.
-
-The package itself depends only on `digest`, `httr` and `jsonlite`. Some
-file types and features need an extra package. Each is optional, so
-install only what you use:
-
-| to do this | install |
-|----|----|
-| read PDFs | `pdftools` |
-| read Word documents and web pages | `xml2` (or `readtext`, for Word only) |
-| read scanned pages and images (OCR) | `tesseract` and `magick` |
-| connect through an ellmer chat object | `ellmer` |
-| run many requests at once | `future` (1.40.0 or later, so that Ctrl+C stops a batch) and `future.apply` |
-| count tokens with OpenAI’s own tokenizer | `reticulate`, with Python’s `tiktoken` |
-| use the point-and-click app | `shiny` |
-
-If you ask for something that needs a package you do not have, harnessr
-says which one. It stops, unless it can carry on without it. For
-example, it runs requests one at a time when the parallel packages are
-missing.
-
-## Connecting to a model
-
-To use a real model you need an account with a provider and an *API
-key*, a password that identifies your account to the provider’s servers.
-For OpenAI, create one at <https://platform.openai.com>.
-
-Keep the key out of your scripts. The usual place is your `.Renviron`
-file, which R reads when it starts:
-
-``` r
-
-file.edit("~/.Renviron")
-# add this line, save the file, then restart R:
-# OPENAI_API_KEY=sk-...
-```
-
-[`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md)
-checks that R can see it, and stops with an explanation if it cannot:
-
-``` r
-
-hr_api_key()
-```
-
-You can give the key in three places. An argument to
-[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
-wins over the `harnessr.api_key` option, which wins over
-`OPENAI_API_KEY`:
-
-``` r
-
-Sys.setenv(OPENAI_API_KEY = "sk-...")    # for the session
-options(harnessr.api_key = "sk-...")     # the form for an .Rprofile
-cl <- hr_client(api_key = "sk-...")      # per client, for a Shiny app with many users
-```
-
-If your project is a git repository, list `.Renviron` and `.Rprofile` in
-its `.gitignore`; harnessr’s own repository ignores both.
-
-If the key is missing,
-[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-and
-[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-stop before they read your document, with a `gr_auth_error` that gives
-the same explanation. You learn of a missing key before harnessr spends
-an OCR pass on a long scan.
-
-Behind a company gateway, pass the headers the gateway wants, such as
-Azure’s `api-key`, to `hr_client(headers = )`:
-
-``` r
-
-cl <- hr_client(
-  base_url = "https://gateway.example.com/openai/v1", api = "chat",
-  headers  = c("api-key" = Sys.getenv("GATEWAY_KEY"), Authorization = NA))
-```
-
-Naming a header replaces the automatic `Authorization`, and `NA`
-suppresses one, which keeps a personal `OPENAI_API_KEY` off the gateway.
-Naming any header makes the key optional, so a client that authenticates
-through headers needs no key. `hr_options(api_headers = )` sets the same
-headers for every client, the form for a project’s `.Rprofile`.
-
-You can use the built-in client with OpenAI-compatible `/responses` and
-`/chat/completions` endpoints or the Messages API (`api = "messages"`).
-For other providers,
-[`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
-hands the transport to the [ellmer](https://ellmer.tidyverse.org/)
-package, which covers about twenty providers, local models through
-Ollama among them.
-
-The spending limit is on by default, and it can hold only for a model
-with a registered price. harnessr ships no prices, so register the model
-you built the ellmer object with, at your provider’s current prices in
-US dollars per million tokens. A local model costs nothing, so register
-it at zero:
-
-``` r
-
-library(ellmer)
-
-# A built-in model needs only its prices; its limits are known.
-hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20)
-cl <- hr_ellmer_client(chat_anthropic(model = "claude-opus-5-5"))
-answer_document("report.pdf", "What was revenue?", "thorough", client = cl)
-
-hr_register_model("llama3.1", context_window = 128000, max_output = 4096,
-                  input_usd = 0, output_usd = 0)
-cl <- hr_ellmer_client(chat_ollama(model = "llama3.1"))
-```
-
-Without a registered price, a run under `max_cost_usd` is sent with an
-`hr_unpriced_model` warning, and the spending limit does not count it.
-“A model with no price” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-covers unpriced models, and
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
-covers what changes through ellmer (temperature and embeddings).
-
-Anything else, such as a model behind a queue, goes through
-[`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md).
-Give it any function of `messages` and `params` that returns a string,
-and that function becomes the transport. Limits, the trace, caching and
-replay work the same way on every client. Register the model’s real
-context window with
-[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
-because harnessr sizes each prompt from it.
 
 ## Practising without a key
 
@@ -282,7 +198,7 @@ coding agent.
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
 returns one row per event. One plain call that succeeded has none, so
 this shows only the columns; “What a run did” below reads the events of
-an agent run:
+a document run:
 
 ``` r
 
@@ -357,11 +273,19 @@ unlist(hr_options()[c("max_cost_usd", "max_calls")])
 
 Change them with
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
-for example `hr_options(max_cost_usd = 20)`.
+for example `hr_options(max_cost_usd = 20)`. To hold one question to a
+limit of its own, give its trace a *governor*, the object that checks
+every request against the limits:
+
+``` r
+
+answer_document("annual-report.pdf", "What was revenue in 2024?",
+                trace = hr_trace(governor = hr_governor(max_cost_usd = 0.05)))
+```
+
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-covers the other limits, how to give one run limits of its own with a
-*governor* (the object that checks every request against the limits),
-and how to cache a run so you pay for it once.
+covers the other limits, governors, and how to cache a run so you pay
+for it once.
 
 ### Context
 
@@ -411,14 +335,52 @@ appears only when a request carried one. Less reasoning costs less.
 covers the levels, an effort per stage, and effort that rises only when
 a stage goes wrong.
 
-### More of the core
+## Build your own harness
 
-The core also composes calls into steps and chains that run as one unit
-([`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)),
-and measures configurations against labelled answers, with intervals
-([`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-and
-[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)).
+A *step* is an R function with a name, and a *chain* runs steps in
+order. This chain asks a question, then checks in R that the reply holds
+a number. If it does not, the check asks once more and says what was
+missing. Both steps record their requests in one trace:
+
+``` r
+
+ask <- hr_step("ask", function(input, ctx) {
+  list(question = input, text = hr_call(ctx$client, input, trace = ctx$trace)$text)
+})
+check <- hr_step("check", function(input, ctx) {
+  if (!grepl("[0-9]", input$text)) {
+    again <- paste(input$question, "Your last reply held no figure. Give the figure.")
+    input$text <- hr_call(ctx$client, again, trace = ctx$trace)$text
+  }
+  input
+})
+with_check <- hr_chain(ask, check, name = "with-check")
+
+own <- hr_trace()
+out <- with_check$run("What was revenue in fiscal 2024?", list(client = cl, trace = own))
+out$text
+#> [1] "Revenue was 45.2 million dollars."
+own$calls
+#> [1] 1
+```
+
+The reply held a figure, so the check sent nothing and the run made one
+request. A step of your own should also stop when a request fails; the
+first guide below shows how.
+
+### How do I build my own harness?
+
+Start with the first guide. The others follow from it:
+
+- [`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+  builds such a chain from the start, compares it with the plain call
+  and changes one part.
+- [`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)
+  adds loops, branches, a person’s approval and agents.
+- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+  replaces parts of the document and agent layers with yours.
+- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+  tests which version works best for your work.
 
 ## The document layer
 
@@ -509,21 +471,17 @@ the client answers a miss. One trace from hr_trace() goes to every
 stage, and readers size prompts with
 hr_budget().](../reference/figures/document-run.svg)
 
-With a real model you would leave out `client =` and point it at your
-own file:
-
-``` r
-
-ans <- answer_document("annual-report.pdf", "What was revenue in 2024?")
-```
+With a real model you leave out `client =` and give your own file.
+“Connecting to a model” below has the whole of a first paid question.
 
 The first argument can be a path to a file, a web address, or the text
 itself. A missing file whose name ends in an extension harnessr reads
 (`.pdf`, `.docx`, `.md` and so on) is an error. Any other string is read
 as the text of the document, including a path with a mistyped extension:
 `"reports/2024/annual-report.pfd"` becomes a one-line document about a
-file name. `ans$document$source` shows which happened: the path for a
-file, the address for a download, `<inline text>` for a string.
+file name. harnessr warns when such a string looks like a path (class
+`gr_path_as_text`). `ans$document$source` shows which happened: the path
+for a file, the address for a download, `<inline text>` for a string.
 
 ## Checking the answer
 
@@ -570,9 +528,11 @@ after the console has scrolled past.
 
 **Use
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
-to check whether you got an answer.** The reader may have seen only part
-of the document. Check `partial` and the evidence before concluding that
-the source lacks the information.
+to check whether you got an answer.** harnessr asks the model to reply
+`NOT_IN_DOCUMENT` when the text it was given does not hold the answer,
+and puts the same marker in `ans$answer` when no answer came back. The
+reader may have seen only part of the document. Check `partial` and the
+evidence before concluding that the source lacks the information.
 
 ``` r
 
@@ -645,6 +605,31 @@ the answer `partial` if one is not there.
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
 shows both.
 
+Here that text is the whole report, which tells you where the answer
+came from but not which line. You can narrow it down in four ways:
+
+- Search the evidence for the line yourself:
+
+``` r
+
+lines <- strsplit(ans$evidence$text[[1]], "\n")[[1]]
+grep("45.2 million", lines, value = TRUE, fixed = TRUE)
+#> [1] "Northwind Instruments reported revenue of 45.2 million dollars in fiscal 2024,"
+```
+
+- Write the answer out with
+  [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md),
+  shown next. It marks the answer’s figures where they occur in the
+  text.
+- Ask with the recipe `"precise"`. The model copies out quotations
+  first, and harnessr checks each one against the document.
+- For a long document, add `cite = TRUE`. The answer then names the
+  chunk behind each statement.
+
+“Checking what an answer rests on” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+shows the checks and what each can miss.
+
 To see the passages in place, write the answer out as a page.
 [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
 shows the answer, whether it is partial, the cost, and each passage with
@@ -685,6 +670,25 @@ as.data.frame(ans$trace)[, c("stage", "tokens_in", "tokens_out", "usd", "seconds
 `usd` comes from the prices you set (“Prices and limits” above). The
 mock costs nothing.
 
+To estimate a question before you ask it, cut the document and count its
+tokens. This is free, because the default way of cutting sends nothing:
+
+``` r
+
+ch <- gr_segment(gr_ingest(gr_example()))
+hr_estimate_cost(hr_options("model"), gr_chunk_stats(ch)$total_tokens, 1500)
+#> [1] 0.019046
+```
+
+The estimate, in US dollars, covers sending each chunk once and a reply
+of up to 1,500 tokens. The reader’s own prompts come on top, and so do
+the replies to the single chunks and the requests that merge them.
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+counts the text you give it. Give it a path, and it counts the letters
+of the path, so read the file with
+[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+first.
+
 The limits above hold for a document run as a whole. A run stopped by
 one is marked partial, and printing it names the limit that stopped it.
 
@@ -696,10 +700,11 @@ covers the pre-flight check and how to cache a run so you pay for it
 once.
 
 A document run takes `effort` too, as in “Effort” above:
-`answer_document(..., effort = "low")` sends it with every request that
-goes to a model that reasons, and the trace’s `effort` column records
-it. You can also set it by stage: low for the many routine requests,
-high for the few that judge.
+`effort = "low"` in
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
+sends it with every request that goes to a model that reasons, and the
+trace’s `effort` column records it. You can also set it by stage: low
+for the many routine requests, high for the few that judge.
 [`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
 lists the stages and suggests a starting point, “Reasoning effort, stage
 by stage” in
@@ -750,6 +755,7 @@ A starting point for each kind of job:
 | your document and question                   | try           |
 |----------------------------------------------|---------------|
 | short enough to send whole                   | `"fast"`      |
+| the answer must rest on exact quotations     | `"precise"`   |
 | one fact somewhere in a long document        | `"needle"`    |
 | every mention has to be found                | `"thorough"`  |
 | long, with headings, and you want a summary  | `"survey"`    |
@@ -776,6 +782,29 @@ cut the document into chunks and rank them.
 explains each reading strategy and when to use it, and how to change a
 recipe’s settings or build your own.
 
+[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
+asks one question under several recipes. Give it the right answer, and
+it also marks each reply:
+
+``` r
+
+cmp <- gr_compare(gr_example(), "What was revenue in 2024?",
+                  recipes = list("fast", "thorough"), client = cl,
+                  correct = "45.2 million")
+cmp$summary[, c("recipe", "calls", "correct", "usd_per_correct")]
+#>     recipe calls correct usd_per_correct
+#> 1     fast     1    TRUE               0
+#> 2 thorough     1    TRUE               0
+```
+
+The report fits in one chunk, so both recipes sent one request, and the
+stand-in gives both the same reply. Even with a real model, one question
+about one document describes these runs and does not show which recipe
+is better.
+[`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+compares versions on twelve labelled examples and shows how little even
+those settle.
+
 To choose a recipe or a model on more than one document,
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
 runs each configuration several times over a labelled set of questions
@@ -784,6 +813,68 @@ under one spending limit.
 gives accuracy, paired differences and cost, with intervals that treat
 the questions about one document as a cluster. See
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+
+## Connecting to a model
+
+Everything above ran on a stand-in. To use a real model you need an
+account with a provider and an *API key*, a password that identifies
+your account to the provider’s servers. For OpenAI, create one at
+<https://platform.openai.com>.
+
+Keep the key out of your scripts. The usual place is your `.Renviron`
+file, which R reads when it starts:
+
+``` r
+
+file.edit("~/.Renviron")
+# add this line, save the file, then restart R:
+# OPENAI_API_KEY=sk-...
+```
+
+If your project is a git repository, list `.Renviron` and `.Rprofile` in
+its `.gitignore`; harnessr’s own repository ignores both.
+
+If the key is missing,
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+and
+[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
+stop before they read your document, with an error that says how to set
+it. You learn of a missing key before harnessr spends an OCR pass on a
+long scan.
+
+“Clients” in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
+covers the other ways to give a key, a company gateway, other providers
+and local models through ellmer, and a function of your own as the
+model.
+
+Your first paid question can look like this.
+[`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md)
+stops with an explanation when R cannot see the key. It returns the key,
+so [`invisible()`](https://rdrr.io/r/base/invisible.html) keeps it off
+your screen. The price lets harnessr hold the run to the limit, and the
+estimate tells you what to expect before anything is sent. The question
+sends text from your file to the provider, so choose one you may share:
+
+``` r
+
+invisible(hr_api_key())
+# Illustrative figures: use your provider's current prices, in US dollars per
+# million tokens.
+hr_register_model(hr_options("model"), input_usd = 2, output_usd = 12)
+hr_options(max_cost_usd = 0.50, verbose = TRUE)
+
+chunks <- gr_segment(gr_ingest("annual-report.pdf"))
+hr_estimate_cost(hr_options("model"), gr_chunk_stats(chunks)$total_tokens, 1500)
+
+ans <- answer_document("annual-report.pdf", "What was revenue in 2024?")
+ans
+ans$partial
+hr_trace_cost(ans$trace)
+```
+
+Leaving out `client` is what makes the call go to the real model.
 
 ## What you can change
 
@@ -813,53 +904,13 @@ table(factor(settings$stage, unique(settings$stage)))
 | conversation | 25 | the arguments of [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md), [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md) and [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md) | [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md) |
 | options | 47 | [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md), for the whole session | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md), [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
 
-Most runs change a few of them, and
-[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
-marks those `basic`. The table below lists the basic settings to try
-first, with their defaults and when to change each:
-
-| stage | setting (default) | change it when |
-|----|----|----|
-| ingest | `clean` (`"standard"`) | the text carries captions, a reference list or running heads you do not want read (`"academic"`, `"scan"`), or a cleaner removed something you need |
-| ingest | `ocr` (`"auto"`) | scanned pages that carry a printed header or stamp of 40 or more characters come back holding only that text (`"always"`), or pages of figures in a born-digital file are read by OCR for nothing (`"never"`) |
-| ingest | `min_chars` (20) | short documents are refused that should be read, or near-empty extractions get through |
-| segment | `method` (`"paragraph"`) | the document has headings to cut at (`"structural"`), pages that stand alone (`"page"`), or no paragraph breaks (`"sentence"`) |
-| segment | `max_tokens` (1200) | a reader that sends every chunk makes too many requests (raise it), or one that picks a few sends too much text around the answer (lower it) |
-| segment | `overlap_tokens` (0) | answers fall across the cut between two chunks |
-| read | `reader` (`"map_reduce"`) | the question is one fact in a long document (`"retrieve"`), or needs exact quotations (`"skim"`); see “Choosing a recipe” above |
-| read | `model` (the client’s) | a cheaper model answers as well on your documents, or a stronger one is needed |
-| read | `top_k` (6) | the chunk with the answer is not among those sent (raise it), or the prompt carries many unrelated chunks (lower it) |
-| read | `cite` (`FALSE`) | you need to trace each statement to a chunk and a page |
-| read | `verify` (`FALSE`) | you will act on quotations without reading the source |
-| read | `recipe` (`"thorough"`), `store` (none) and `max_total_usd` (25 US dollars for the whole run) of [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md) | a folder needs another recipe, a run is long enough to be interrupted, or the run should be allowed to spend more or less in all |
-| screen | `screen_tokens` of [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) (all that fits) | the deciding sentence lies past the cap |
-| screen | `recall_target` and `conf` (0.95 each), `n` and `of` of [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md) | your protocol promises a different recall, or the sample is too small to show it |
-| extract | `resolve` (`"first"`) | chunks of one document disagree and the later value is the right one |
-| extract | `require_quote` (`FALSE`) | the protocol says no quote, no datum |
-| synthesise | `coherence` (`FALSE`) | the sections read as separate pieces, with terms that drift and studies introduced twice |
-| synthesise | `cite_style` (`"auto"`) | the review needs numbered citations or plain markers |
-| evaluate | `runs` (5) of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) | the report’s notes ask for 10 |
-| evaluate | `governor` of [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md) (the options’ limits) | always, for a benchmark: size it for arms x items x runs x requests per run |
-| options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
-| options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
-
-Most of these defaults are provisional: a measurement study now under
-way will inform them, and any change will be announced in NEWS. See
-“Where defaults come from” in
-[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
-The spending limits are the exception: they are safety rules and stay
-on.
-
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
-lists all 290 with their defaults and where each default came from, and
+lists all 290 with their defaults, and “Settings to try first” there
+says which to change first and when.
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
-returns them in R. The settings page links each setting that has a
-walkthrough to it; the walkthroughs are in ten guides, most of them near
-the end. Each walkthrough says what the setting trades off, the signs
-that point to changing it and how to test a change. To compare the
-values of a setting,
+returns them in R. To compare the values of a setting,
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
-builds one arm per value, as
+builds one version per value, as
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
 shows.
 
@@ -896,165 +947,61 @@ The `ag_` functions point a model at a git repository.
 [`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
 says what to change and which tests check it, and
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-runs the task in a sandbox: a fresh tree of the repository at a commit,
-never your working folder. The model works through a small set of tools
-(`bash`, `search`, `view`, `edit`, `create` and `run_tests`), and
+runs the task in a sandbox: a fresh copy of the repository at a commit,
+never your working folder. The model works through a small set of tools,
+and
 [`ag_policy()`](https://elkronos.github.io/harnessr/reference/ag_policy.md)
-checks every call before it runs. A run ends in one of eight states,
-such as `"passed"` or `"budget"`, and returns its change as a patch.
-Your working tree changes only when you turn on applying patches and the
-tests pass.
-
-The example needs git. Where git is not installed, the chunks in this
-section and the next are shown and not run. Here is a small repository:
-a function `f()` that should add one, and a test that says so.
-
-``` r
-
-make_repo <- function(files) {
-  dir <- tempfile("toy-")
-  for (f in names(files)) {
-    dir.create(dirname(file.path(dir, f)), recursive = TRUE, showWarnings = FALSE)
-    writeLines(files[[f]], file.path(dir, f))
-  }
-  git <- function(...) system2("git", c("-C", dir, ...), stdout = FALSE, stderr = FALSE)
-  git("init", "--quiet")
-  git("add", "-A")
-  git("-c", "user.name=you", "-c", "user.email=you@example.org", "commit", "--quiet",
-      "-m", "start")
-  dir
-}
-repo <- make_repo(list(
-  "R/a.R" = "f <- function(x) x + 0",
-  "tests/testthat/helper-load.R" =
-    "for (f in list.files('../../R', full.names = TRUE)) source(f)",
-  "tests/testthat/test-a.R" = "test_that('f adds one', expect_equal(f(1), 2))"))
-task <- ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
-```
-
-A real model decides which tools to call. Here
-[`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
-plays the part with replies written in advance: it views the file, edits
-it, then replies with no tool call, which means it thinks it is done.
-
-``` r
-
-tool_call <- function(id, name, ...) {
-  list(id = id, name = name, arguments = jsonlite::toJSON(list(...), auto_unbox = TRUE))
-}
-model <- hr_script_client(list(
-  list(reply = "", tool_calls = list(tool_call("c1", "view", path = "R/a.R"))),
-  list(reply = "", tool_calls = list(tool_call("c2", "edit", path = "R/a.R",
-                                               old_text = "x + 0", new_text = "x + 1"))),
-  "I changed f() to add one."))
-```
-
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-runs the task under a run configuration from
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
-Its money, step, time, call and token caps are on by default. You can
-switch a cap off with an explicit argument, and the run then says so in
-its record and its report. The `"automated"` profile is the one for runs
-nobody watches.
-
-``` r
-
-run_dir <- tempfile("run-")
-run <- ag_run(task, model, hr_config("automated"), model = "mock-model", run_dir = run_dir)
-run
-#> <ag_result> passed: The tests pass.
-#>   stopped because: tests_pass
-#>   3 steps, 3 model calls, 0.00 US dollars spent
-#>   test rounds: passed
-#>   patch: 7 lines
-#>   folder: /tmp/RtmpSJHCHl/run-aff460ec024b
-cat(run$patch)
-#> diff --git a/R/a.R b/R/a.R
-#> index a2a3ff6..93a350e 100644
-#> --- a/R/a.R
-#> +++ b/R/a.R
-#> @@ -1 +1 @@
-#> -f <- function(x) x + 0
-#> +f <- function(x) x + 1
-```
-
-Check `run$status`. In this example the tests ran in the sandbox and
-passed. A run that ends `"submitted"` gives you no such assurance. The
-patch shows changes since the starting commit. You can leave it in the
-run folder without changing `repo`. `ag_run(deliver = "branch")` puts a
-passed run’s change on a new branch of your repository instead, and
-leaves your checkout as it is.
-
-``` r
-
-list.files(run_dir)
-#>  [1] "checkpoint.rds"  "config.rds"      "patch.diff"      "report.html"    
-#>  [5] "result.json"     "run.json"        "spent_usd.txt"   "spill"          
-#>  [9] "trace.json"      "trace.json.step"
-```
-
+checks every call before it runs. Caps on money, steps, time, calls and
+tokens are on by default. A run ends in one of eight states, such as
+`"passed"` or `"budget"`, and returns its change as a patch. Your own
+files change only when you turn on applying patches and the tests pass.
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
-covers tasks, sandboxes, tools and each file of the run folder.
-[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
-covers
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-its profiles, its caps and who may change each setting.
-[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
-covers the sandbox, the policy and what keeps credentials out of a run.
-[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
-covers running arms over a task set and testing a proposed change on
-held-out tasks before anyone adopts it.
+follows a small run offline from the task to the patch, and
+[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
+puts an agent into a workflow of your own (“Use agents as steps” in
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)).
 
 ## What a run did
 
-The run folder and the trace answer what a run did after it has ended,
-with no model and no key.
+A trace answers what a run did after it has ended, with no model and no
+key. This is the trace of the first question you asked. Its events are
+the parts of the run that were not requests:
+
+``` r
+
+hr_trace_events(ans$trace)[, c("kind", "label")]
+#>    kind       label
+#> 1 local      ingest
+#> 2 local auto_recipe
+#> 3 local     segment
+#> 4 local   preflight
+```
+
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes the same trace as a page, with each request, its tokens and its
+cost, and the events:
+
+``` r
+
+page <- hr_trace_html(ans$trace, tempfile(fileext = ".html"))
+file.exists(page)
+#> [1] TRUE
+```
+
+Open it with `utils::browseURL(page)`. The page leaves out the text of
+prompts and replies. `hr_trace_html(ans$trace, text = "collapsed")` puts
+it in; that page holds text of your document, so keep it as private as
+the document.
+
+A coding-agent run also leaves a folder.
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
-reads the trace of each run under a folder and changes nothing. Its
-`runs` data frame has one row per run:
-
-``` r
-
-d <- ag_diagnose(run_dir)
-d$runs[, c("status", "steps", "tool_calls", "tool_errors", "denials", "usd")]
-#>   status steps tool_calls tool_errors denials usd
-#> 1 passed     3          2           0       0   0
-```
-
-The result carries the run’s trace in `run$trace`. Its events say what
-happened between the requests. Here they include the steps of the run’s
-setup, a policy check and a tool call for each of the two calls the
-model made, and a checkpoint after each step.
-
-``` r
-
-table(hr_trace_events(run$trace)$label)
-#> 
-#> event.checkpoint      event.guard     event.policy     event.repair 
-#>                3                1                2                1 
-#>      event.setup       event.tool 
-#>               19                2
-```
-
-A run configuration switches modules on: the tools, the loop, the way
-context is kept in bounds and the check on the result. Printing a
-configuration names them in its “Modules on:” line, above the table of
-settings:
-
-``` r
-
-out <- capture.output(print(hr_config("automated")))
-writeLines(strwrap(grep("^Modules on:", out, value = TRUE), exdent = 2))
-#> Modules on: tests (verifier); clear_tool_outputs (context_strategy);
-#>   bash, create, edit, run_tests, search, view (tool); react_min (loop)
-```
-
-`report.html` in the run folder is a page for reading the run, and
-`ag_replay(run_dir)` runs it again from its recording, with no model,
-and checks that the patch comes out the same.
+reads the runs under a folder and says in words what went wrong, and
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+runs one again from its recording, with no model, and checks that the
+patch comes out the same.
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
-answers the questions in turn: what did it do, what did it cost, what
-did each module change, and why did it fail.
+works through both kinds of run: what it did, what it cost, what each
+part changed and why it failed.
 
 ## Next
 
@@ -1062,21 +1009,25 @@ Pick the row that matches what you want to do:
 
 | I want to | Start with | Then |
 |----|----|----|
+| ask a question of one document | this guide (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md), [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) |
+| build a harness of my own and test it | [`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md) | [`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md), [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) |
+| find out which of my prompts or models is better | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
+| review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md), [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md), [`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md) |
 | call a model with limits and a record | [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md) |
-| ask a question of one document | this guide (Get started) | [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md) |
-| review a folder of documents | [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) | [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md) |
+| build a workflow with checks, loops or a person’s approval | [`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md), [`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md) |
+| add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
 | run a coding agent on a repository | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) | [`vignette("agent-internals")`](https://elkronos.github.io/harnessr/articles/agent-internals.md), [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md) |
+| have several agents work at once | [`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md) | [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
 | see what a run did, what it cost and why it failed | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | see which modules a configuration switches on, and whether they fired | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md), [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) |
 | replay a recorded run offline | [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md) | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md), [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md) |
 | compare settings before changing one | [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md) | [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md), [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md) |
 | follow a long run while it goes on, or ask it to stop | [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md) | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) |
 | let a rule or a model take over a step that waits for me | [`vignette("automate")`](https://elkronos.github.io/harnessr/articles/automate.md) | [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md), [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md) |
-| add a reader, tool or step of my own | [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md) | [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md) |
 
 [`vignette("articles")`](https://elkronos.github.io/harnessr/articles/articles.md)
 gives one paragraph per guide, with the functions each one shows.
-`browseVignettes("harnessr")` lists all the guides, and
+`browseVignettes("harnessr")` lists the guides you installed, and
 [`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 lists every option with its default.
 
@@ -1084,10 +1035,25 @@ lists every option with its default.
 
 **API key**: a password identifying your account to a provider.
 
+**Arm**: one version in a comparison, such as a chain, a recipe or a
+prompt.
+
+**Benchmark**: versions run several times over items whose right answer
+you know.
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+makes one.
+
 **Cap**: a limit on money, steps, time, calls or tokens that ends a run
 when it is reached.
 
+**Chain**: steps that run in order as one arm.
+[`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
+makes one.
+
 **Chunk**: a piece of a document small enough to send to the model.
+
+**Configuration**: the settings of one coding-agent run, from
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
 
 **Context window**: the most text a model accepts in one request.
 
@@ -1101,10 +1067,22 @@ lists them.
 
 **Evidence**: the text an answer rests on, in `ans$evidence`.
 
+**Flow**, or workflow: steps with branches and loops.
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
+makes one.
+
+**Gate**: the test of a proposed change on tasks held out for it, with
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md).
+It decides about a setting, where the *test gate* below decides about
+one run.
+
 **Governor**: the object that holds a run’s limits and checks each
 request against them before it is sent.
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 makes one.
+
+**Harness**: the code around a model: what is sent, what is done with
+the reply, when to ask again and when to stop.
 
 **LLM**: large language model, the program that reads and writes text.
 
@@ -1119,7 +1097,14 @@ text. Printing the answer says which.
 **Patch**: the change a coding-agent run returns, as a diff against the
 commit it started from.
 
+**Planner**: a model that decides whether to divide a task among the
+agents of a swarm, and how.
+
 **Prompt**: the text sent to a model in one request.
+
+**Proposal**: a change and the comparison that will test it, written
+down before the test with
+[`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md).
 
 **Provider**: the company or program that runs the model.
 
@@ -1136,8 +1121,20 @@ in.
 
 **Segmenter**: a method of cutting text into chunks.
 
+**Step**: one part of a run, such as a model call or a check.
+[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
+makes one.
+
+**Swarm**: several coding agents at once, each on work of its own, under
+one budget. They do not talk to each other.
+
+**Team**: agents that send each other messages, in rounds.
+
 **Terminal state**: how a coding-agent run ended, one of eight, such as
 `"passed"` or `"budget"`.
+
+**Test gate**: the tests a coding-agent run must pass before it ends as
+`"passed"`.
 
 **Token**: the unit models read and providers charge by, roughly four
 characters of English.

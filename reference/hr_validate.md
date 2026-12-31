@@ -39,7 +39,9 @@ parameter that resolves to `NULL` is kept as a `NULL` element.
 ## See also
 
 [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md),
-[`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md)
+[`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Parameter schemas"
 
 ## Examples
 

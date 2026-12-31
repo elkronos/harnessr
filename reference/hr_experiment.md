@@ -219,10 +219,10 @@ that returns no `spent_usd` at all is taken to have cost nothing.
 
 **Workers.** With `workers` above 1, runs go to that many worker R
 sessions at a time, and this process writes each finished batch. A batch
-is sent only when all of it fits the budget at `run_usd` each; otherwise
-the runs go one at a time. Without `run_usd`, a budgeted experiment runs
-one at a time. A run that goes alone goes to a worker too. On a laptop
-use 2; more than 4 is refused.
+holds as many runs, up to `workers`, as fit the budget at `run_usd`
+each. When not even one fits, the experiment stops. Without `run_usd`, a
+budgeted experiment runs one at a time. A run that goes alone goes to a
+worker too. On a laptop use 2; more than 4 is refused.
 
 The workers are new R sessions (a socket cluster), not forks of this
 one: on macOS a forked R process that makes an HTTPS request aborts, so
@@ -400,7 +400,9 @@ one.
 [`hr_experiment_read()`](https://elkronos.github.io/harnessr/reference/hr_experiment_read.md),
 [`hr_experiment_bench()`](https://elkronos.github.io/harnessr/reference/hr_experiment_bench.md),
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
-[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Running an experiment"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

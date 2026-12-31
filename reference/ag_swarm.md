@@ -45,6 +45,9 @@ print(x, ...)
 - client:
 
   The client every run uses, or a function of the task that returns one.
+  With a `planner`, the function is also called with the task as you
+  gave it, before it is divided. That client makes the planner's request
+  when the planner has none of its own.
 
 - config:
 
@@ -154,13 +157,20 @@ Anything else, such as a verifier or a sandbox of your own, is set up by
 `worker_setup`. A worker that lacks something a configuration needs, or
 the key its client needs, stops the swarm before its first run.
 
+Agents start in batches of at most `workers`. A batch holds only as many
+as have their full dollar cap free in `max_usd`, and the next batch
+waits for all of it to end. For four at once under the default cap of 3
+US dollars, `max_usd` must be at least 12.
+
 ## See also
 
 [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
 [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md);
 [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md)
-to measure a swarm against one agent
+to measure a swarm against one agent;
+[`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md),
+section "A first swarm, offline"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -186,6 +196,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -223,6 +234,6 @@ ag_swarm(tasks, client, dir = tempfile("swarm-"), max_usd = 6)
 #> <ag_swarm> 2 of 2 task(s) finished, 0 US dollars spent
 #>   submitted    comment: no change was made
 #>   submitted    readme: no change was made
-#>   folder: /tmp/RtmpMdGEmE/swarm-1b14a61fc86
+#>   folder: /tmp/RtmpDgDZ3q/swarm-1b2625f3c394
 unlink(repo, recursive = TRUE)
 ```

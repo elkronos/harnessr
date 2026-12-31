@@ -5,26 +5,18 @@ result for the same input. The model call does not: it costs money, it
 can fail halfway through a long run, and above a temperature of zero its
 reply can differ from one call to the next.
 
-harnessr gives that step a record of each run, limits it checks every
-request against before sending it, a cache that makes a repeat free, and
-a replay that reproduces a run from its trace with no key and no spend.
-[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
-keeps runs past the session: trace and benchmark files, a store of many
-runs you can list, replay and query with SQL, and the rules harnessr’s
-newer file formats follow. harnessr ships no model prices: “Prices” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-shows how to set the prices you pay and keep them current, with the
-model registry and token counts.
-[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)
-covers how much a reasoning model reasons, and effort that rises only
-when a stage needs it (`effort_mode`).
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
-introduces the package and its ideas.
+harnessr gives that step four things: a record of each run, limits it
+checks every request against before sending it, a cache that makes a
+repeat free, and a replay that runs a recorded run again with no key and
+no spend.
 
-Most examples here are document runs.
-[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
-reads any run back, a tool loop or a coding-agent run included: its
-events, its cost, the modules that fired and why it failed.
+harnessr ships no model prices, and a limit in dollars needs one.
+“Prices” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
+shows how to set the prices you pay.
+
+Most examples here are document runs. The limits, the cache and the
+replay work the same way for a call, a chain or a tool loop of your own.
 
 ## Setting up
 
@@ -182,7 +174,7 @@ str(step[c("label", "attempts", "started_utc", "tokens")])
 #> List of 4
 #>  $ label      : chr "reduce"
 #>  $ attempts   : int 1
-#>  $ started_utc: chr "2026-12-31T06:39:10.616Z"
+#>  $ started_utc: chr "2026-12-31T16:38:38.361Z"
 #>  $ tokens     :List of 3
 #>   ..$ input     : int 296
 #>   ..$ output    : int 13
@@ -260,25 +252,26 @@ failed merge returns, `segment.contextual.header`,
 A trace also records who the run is for and the settings it ran under.
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
 takes `system`, `owner`, `run_by`, `purpose` and `approved_by`.
-`hr_options(actor = list(...))` sets them for every trace, and a field
-you set in neither place is `NA`. `trace$config` is a snapshot of the
-options in force when the trace was made, plus the R version. It leaves
-out the values of `api_headers`, since they can hold credentials.
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+with `actor = list(...)` sets them for every trace, and a field you set
+in neither place is `NA`. `trace$config` is a snapshot of the options in
+force when the trace was made, plus the R version. It leaves out the
+values of `api_headers`, since they can hold credentials.
 
 ``` r
 
 tr <- hr_trace(owner = "finance team", run_by = "ana", purpose = "Q3 check")
 tr
-#> <gr_trace run_20261231063911.103_885865>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261231163838.834_f3fa67>  0 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   cost: no cost recorded
 #>   actor: owner = finance team, run_by = ana, purpose = Q3 check 
-#>   started: 2026-12-31T06:39:11.103Z
+#>   started: 2026-12-31T16:38:38.834Z
 names(tr$config)
 #> [1] "options"   "r_version"
 ```
 
-`as_json(ans)` writes the answer with every prompt and response of its
-run.
+[`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md)
+writes the answer with every prompt and response of its run.
 [`hr_trace_save()`](https://elkronos.github.io/harnessr/reference/hr_trace_save.md)
 writes the trace alone, and a replay reads that file.
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
@@ -286,62 +279,30 @@ reads it back as a trace you can print, summarise and price but not
 record on (see “Trace files” in
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)).
 
-### Errors and warnings by class
-
-Errors are classed, so you can catch a specific failure:
-
-- `gr_auth_error`, `gr_file_not_found`, `gr_empty_document`,
-  `gr_unsupported_format`, `gr_overflow`, `gr_call_cap`, `gr_cost_cap`,
-  `gr_budget_error`, `gr_unknown_model`, `gr_unknown_override`,
-  `gr_no_recipes`, `gr_bad_ensemble` and `gr_missing_dep`.
-- `gr_bad_setting` for a setting outside its choices
-  ([`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
-- `hr_unknown_effort_key`
-  ([`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md)),
-  and `hr_unpriced_model` when `allow_unpriced = FALSE` refuses a model
-  with no price.
-- `hr_dim_mismatch` when two vectors of different lengths are compared,
-  such as a lexical fallback vector against an API embedding.
-- `hr_bad_reserve` for a reserve larger than its limit, and
-  `hr_offline_only` for a request refused under `offline_only = TRUE`
-  (both below).
-- `hr_secret_outbound` when `hr_options(secret_guard = TRUE)` refuses a
-  request that carries the value of a credential variable; nothing is
-  sent
-  ([`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)).
-- `gr_trace_readonly` for a request recorded on a trace read back from a
-  file
-  ([`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)).
-- `hr_context_overflow`, signalled when a provider refuses a prompt
-  longer than its window (“A provider that refuses a long prompt” in
-  [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
-
-Degradations are classed warnings:
-
-- `gr_segment_fallback`, `gr_embed_fallback`, `gr_rerank_degraded`,
-  `gr_iterative_degraded`, `gr_ensemble_degenerate`,
-  `gr_duplicate_recipe` and `gr_ocr_unavailable`.
-- `gr_clamped` with `hr_param_clamped` for a parameter moved to its
-  nearest bound
-  ([`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
-- `gr_parallel_share` for a parallel item whose share refused a later
-  request (below).
-- `gr_bad_correct` for a
-  [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-  `correct` function that fails (below).
-- `gr_unclear_dropped` when a screening saved by a version before 0.7.0
-  has no `forward`, so its unclear records are not read
-  ([`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)).
-- `hr_unpriced_model` for a request sent to a model with no price under
-  a spending limit, and `hr_stale_price` for a cost computed from old
-  prices, each once per model per session (below).
-
-In an interactive session, a long read keeps one progress line up to
-date with the number of chunks read and the spend so far.
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-also reports the spend so far before each document.
+Most of harnessr’s errors and warnings have a class, so you can catch a
+specific one;
+[`vignette("conditions")`](https://elkronos.github.io/harnessr/articles/conditions.md)
+lists common ones.
 
 ## Limits
+
+Before you set a limit, estimate what the run should cost. For a
+document, cut it into chunks, count their tokens and price them with the
+longest reply you allow. None of this sends a request:
+
+``` r
+
+pieces <- gr_segment(gr_ingest(gr_example()), list(method = "paragraph", max_tokens = 400))
+tokens <- gr_chunk_stats(pieces)$total_tokens
+estimate <- hr_estimate_cost("priced-mock", tokens, 1500)
+estimate
+#> [1] 0.013052
+```
+
+That is the price of sending each chunk once and getting one reply. The
+reader’s own prompts come on top, and so does a reply for each chunk and
+a merge in a reader such as `map_reduce`. Set the limit above the
+estimate with room for these.
 
 Two limits are on by default: a run may spend 5 US dollars and make 400
 calls.
@@ -383,7 +344,7 @@ tryCatch(
   gr_read(chunks, "What was revenue?", cl, spec,
           trace = hr_trace(governor = hr_governor(max_calls = 3))),
   gr_call_cap = function(e) conditionMessage(e))
-#> [1] "Reader 'map_reduce' over 5 chunks would need about 6 more model calls (0 already made this run), above the 3-call cap. Use a larger `max_tokens` when segmenting (fewer chunks), pick a top-k reader, or raise hr_options(max_calls = ...)."
+#> [1] "Reader 'map_reduce' over 5 chunks would need about 6 more model calls (0 already made this run), above the 3-call cap. Use a larger `max_tokens` when segmenting (fewer chunks), pick a top-k reader, or raise max_calls in the run's hr_governor(), whose default is hr_options(max_calls =)."
 ```
 
 ### The governor checks every request
@@ -413,7 +374,7 @@ data.frame(calls = tr$calls, spent_usd = tr$spent_usd, stop_reason = tr$stop_rea
 #>   calls spent_usd stop_reason
 #> 1     5  0.002428        cost
 tr$refusals[[1]]$message
-#> [1] "spending limit reached: the 'reduce' request could cost up to $0.01 (up to 232 prompt tokens, and 1500 reply tokens at its cap), and the run has spent $0.0024 of its $0.01 limit, so it was not sent; raise hr_options(max_cost_usd =) or ask for a smaller max_output"
+#> [1] "spending limit reached: the 'reduce' request could cost up to $0.01 (up to 232 prompt tokens, and 1500 reply tokens at its cap), and the run has spent $0.0024 of its $0.01 limit, so it was not sent; raise max_cost_usd in the run's hr_governor(), whose default is hr_options(max_cost_usd =), or ask for a smaller max_output"
 ```
 
 The bound holds only when the provider stops each reply at its cap and
@@ -459,6 +420,27 @@ reader or a script makes with
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md).
 
 ### A governor for one run
+
+To cap one run, give its trace a governor. You can limit one run this
+way and leave the limits of the session as they are. This holds one
+question to 5 cents:
+
+``` r
+
+ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl,
+                       model = "priced-mock",
+                       trace = hr_trace(governor = hr_governor(max_cost_usd = 0.05)))
+ans$partial
+#> [1] FALSE
+ans$trace$spent_usd
+#> [1] 0.001318
+```
+
+`max_cost_usd` is not an argument of
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md):
+it belongs to the governor, or to
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+for every run of the session.
 
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 holds a run’s six limits. Attach one with `hr_trace(governor = )`. A
@@ -550,7 +532,7 @@ c(rounds = rounds, answer = answer$ok)
 #> rounds1 rounds2 rounds3  answer 
 #>    TRUE    TRUE   FALSE    TRUE
 tr$refusals[[1]]$message
-#> [1] "call cap reached: the run has made 2 of the 3 calls it may make, with 1 kept for closing requests, so the 'call' request was not sent; raise hr_options(max_calls =) or lower reserve_calls"
+#> [1] "call cap reached: the run has made 2 of the 3 calls it may make, with 1 kept for closing requests, so the 'call' request was not sent; raise max_calls in the run's hr_governor(), whose default is hr_options(max_calls =), or lower reserve_calls"
 ```
 
 The third round was refused, so the answer had its call. Both reserves
@@ -622,10 +604,8 @@ hr_trace_events(loop$trace)[, c("label", "note")]
 #> 4  event.cap steps reached at 3
 ```
 
-Each cap must be a finite number, so a loop always has all three. Their
-defaults are provisional: a measurement study now under way will inform
-them, and any change will be announced in NEWS. See “Where defaults come
-from” in
+Each cap must be a finite number, so a loop always has all three. These
+defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 The `agentic` reader runs such a loop over a document, with
 `max_tool_steps` as its step cap
@@ -654,7 +634,13 @@ hr_options(prev)
 
 ## Following and stopping a run
 
-A long run says nothing a program can read until it returns. Wrap it in
+In an interactive session, a long read keeps one progress line up to
+date with the number of chunks read and the spend so far.
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+also reports the spend so far before each document.
+
+Your own program cannot read that line. To follow a run from code, wrap
+it in
 [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md)
 to be told of each request, tool call and question as it happens, with
 what has been spent so far. Here the listener keeps the kind and label
@@ -710,7 +696,8 @@ continues it.
 A coding run needs no watch to be stopped: give
 [`hr_request_stop()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
 its run folder. In a loop of your own,
-`hr_progress("step 3", "sorting")` adds an event to the watch, and
+[`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md)
+adds an event to the watch, and
 [`hr_stop_requested()`](https://elkronos.github.io/harnessr/reference/hr_request_stop.md)
 is `TRUE` once someone asked the run to stop, so the loop can end. If
 the listener failed, a warning of class `hr_listener_error` says so when
@@ -788,12 +775,14 @@ empties a cache. Set `write = FALSE` to run against a frozen cache, or
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 lives on your disk. A provider’s prompt cache is a separate thing: the
 provider bills the part of a prompt it has seen before at a lower rate,
-and the call still goes out. `hr_client(api = "messages")` marks
-requests for Anthropic’s prompt cache (`prompt_cache = "5m"` by
-default). The trace records the tokens read from that cache as
-`cached_input` and those written to it as `cache_write`, and prices them
-at the model’s `cached_input_usd` and `cache_write_usd`. A missing write
-price counts as 1.25 times the input price
+and the call still goes out.
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+with `api = "messages"` marks requests for Anthropic’s prompt cache
+(`prompt_cache = "5m"` by default). The trace records the tokens read
+from that cache as `cached_input` and those written to it as
+`cache_write`, and prices them at the model’s `cached_input_usd` and
+`cache_write_usd`. A missing write price counts as 1.25 times the input
+price
 ([`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
 
 ### Repeated draws
@@ -864,7 +853,8 @@ step records as `replay_key`. The key covers:
 - the prompt messages;
 - the model the call asked for, and its effort;
 - its temperature, once the session default is filled in;
-- the output cap asked for, its JSON schema and the tools it offered.
+- the output cap asked for, its JSON schema and the tools it offered;
+- any extra body fields the call passed in `...`, such as `seed`.
 
 A prompt with no recorded reply raises `gr_replay_miss`: the replay has
 diverged from the recording, and a made-up reply would pass for the
@@ -915,9 +905,10 @@ segmenter) usually sends prompts the recording does not hold. A strict
 replay then stops with `gr_replay_miss`, and the error message names
 this cause.
 
-Record a run you intend to publish with
-`hr_options(embedder = "lexical")`, as this guide does, or with your own
-embedder registered as `deterministic = TRUE`:
+Record a run you intend to publish with `embedder = "lexical"` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+as this guide does, or with your own embedder registered as
+`deterministic = TRUE`:
 
 ``` r
 
@@ -980,9 +971,37 @@ that cost something, and `NA` when correctness is not known. A recipe
 that a limit stopped before it found anything is `NA`, not wrong. Each
 recipe is charged for a segmentation it shares with an earlier recipe,
 as if it ran alone, so the `usd` column can add up to more than
-`hr_trace_cost(cmp$trace)`.
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+gives for `cmp$trace`.
 
-## Choosing the settings
+## Next
+
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading back what any run did, what it cost, which modules fired and
+  why it failed.
+- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
+  the model registry, setting the prices the limits count, and token
+  counts.
+- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
+  how much a reasoning model reasons, and effort that rises only when a
+  stage needs it.
+- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
+  trace and benchmark files, a store of many runs, and querying it with
+  SQL.
+- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
+  how each reader spends its calls, and choosing one.
+- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
+  limits and caching across many documents and a literature review.
+- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
+  declaring a reader’s calls and its `cost` function, so the check
+  before the first request counts it correctly.
+- [`?hr_governor`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+  [`?hr_cache`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+  and
+  [`?hr_replay_client`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md):
+  the full rules.
+
+## Appendix: choosing the settings
 
 The limits every run has and the governor a benchmark or a batch shares
 each have four parts below: what the setting controls and what it trades
@@ -1013,28 +1032,25 @@ run:
 - an error of class `gr_call_cap` or `gr_cost_cap` before the first
   request.
 
-Raise the limit only after checking that the run should cost that much.
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
-and
-[`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
-give that cost before you send anything. If a run spends far less than
-its limit every time, you can lower the limit to catch the run that does
-not. A refusal with `stop_reason = "output"` means a request’s output
-cap was larger than `max_output_tokens` allows. Lower the reader’s caps
-(`max_answer_tokens`, `max_chunk_tokens`) to fit it.
+Raise the limit only after checking that the run should cost that much,
+with the estimate that opens [Limits](#limits). If a run spends far less
+than its limit every time, you can lower the limit to catch the run that
+does not. A refusal with `stop_reason = "output"` means a request’s
+output cap was larger than `max_output_tokens` allows. Lower the
+reader’s caps (`max_answer_tokens`, `max_chunk_tokens`) to fit it.
 
 **Where the defaults came from.** 5 US dollars and 400 calls are limits
 for one read, chosen so a mistake costs little. No measurement backs
-them, and `gr_settings_table("options")` declares no evidence for them.
-The other limits are off by default. `allow_unpriced` is `TRUE` because
-harnessr ships no prices: `FALSE` would refuse every request to a
-built-in model until you set its prices. Set it to `FALSE` when every
-request must count against the spending limit. The reserves are 0, so
-nothing is held back unless you ask. Set `reserve_calls = 1` when a run
-that works in rounds ends with no answer and `stop_reason` set. The
-defaults of the reserves are provisional: a measurement study now under
-way will inform them, and any change will be announced in NEWS. See
-“Where defaults come from” in
+them, and
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` declares no evidence for them. The other limits are off
+by default. `allow_unpriced` is `TRUE` because harnessr ships no prices:
+`FALSE` would refuse every request to a built-in model until you set its
+prices. Set it to `FALSE` when every request must count against the
+spending limit. The reserves are 0, so nothing is held back unless you
+ask. Set `reserve_calls = 1` when a run that works in rounds ends with
+no answer and `stop_reason` set. The defaults of the reserves are
+provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** A limit applies to the whole run, so a sweep can
@@ -1114,29 +1130,6 @@ c(allowed = needed, used = attr(bench, "trace")$calls,
 [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
 sizes a governor this way for every benchmark it runs.
 
-## Next
-
-- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
-  reading back what any run did, what it cost, which modules fired and
-  why it failed.
-- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
-  the model registry, setting the prices the limits count, and token
-  counts.
-- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
-  how much a reasoning model reasons, and effort that rises only when a
-  stage needs it.
-- [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md):
-  trace and benchmark files, a store of many runs, and querying it with
-  SQL.
-- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
-  how each reader spends its calls, and choosing one.
-- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
-  limits and caching across many documents and a literature review.
-- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
-  declaring a reader’s calls and its `cost` function, so the check
-  before the first request counts it correctly.
-- [`?hr_governor`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
-  [`?hr_cache`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
-  and
-  [`?hr_replay_client`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md):
-  the full rules.
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+reads a run back once it has ended: what it did, what it cost and why it
+failed.

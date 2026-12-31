@@ -48,7 +48,8 @@ print(x, ...)
 
 - deliver:
 
-  `"branch"` also makes a branch in your repository; see above.
+  `"branch"` also makes a branch in your repository when the test passed
+  and nothing is missing; see Details.
 
 - sandbox:
 
@@ -70,8 +71,10 @@ An object of class `ag_swarm_combined`, which is an
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md)
 with two more fields: `merged`, the tasks whose patches went in, and
 `left_out`, why each of the others did not, by task. Its `status` is
-`"passed"` or `"failed"`, its `patch` holds everything that merged, and
-its run folder is under `combined` in the swarm's folder.
+`"passed"` or `"failed"`, the verdict of the test on what was merged. It
+can be `"passed"` with a task missing, so read `left_out` too. Its
+`patch` holds everything that merged, and its run folder is under
+`combined` in the swarm's folder.
 
 ## Details
 
@@ -89,7 +92,9 @@ patch merged. To accept a part of the work, name those `tasks`.
 
 ## See also
 
-[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
+[`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md),
+[`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md),
+section "Putting the patches together"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -115,6 +120,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

@@ -315,7 +315,9 @@ fiducial limits illustrated in the case of the binomial. *Biometrika*,
 ## See also
 
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
-[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md)
+[`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "The gate"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -425,7 +427,7 @@ g
 #>   note: the difference does not vary between clusters, so the interval is an exact bound on 40 cluster(s), not a t interval
 #>   note: 80 of 80 run(s) carry no start time, so the gate could not check that they were made after the proposal was registered
 hr_signoff(g, by = "A. Person")
-#> <hr_signoff> short, signed by A. Person at 2026-12-31T06:27:34.783Z
-#>   gate 1d7e97684044
+#> <hr_signoff> short, signed by A. Person at 2026-12-31T16:26:24.265Z
+#>   gate fa05bcd5cdad
 #>   note: the gate could not check that every run was made after the proposal was registered
 ```

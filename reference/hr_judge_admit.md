@@ -166,7 +166,9 @@ other stops with class `hr_alt_test_inconsistent`.
 
 [`hr_judge_registration()`](https://elkronos.github.io/harnessr/reference/hr_judge_registration.md),
 [`hr_judge_validate()`](https://elkronos.github.io/harnessr/reference/hr_judge_validate.md),
-[`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md)
+[`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Admission"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -204,8 +206,8 @@ v <- hr_judge_validate(cfg, data.frame(judge = judge, human = human), B = 200,
                        registration = reg)
 hr_judge_admit(v, reg)
 #> <hr_judge_admission> admitted for a scoring claim
-#>   thresholds: registered (from the registration); the registration was made at 2026-12-31T06:27:36.641Z, before the record (2026-12-31T06:27:36.661Z); the record has no import time for its scores, so its order against labelling is not shown
-#>   record: config 76e45eaf9cc6, record_sha256 936ea76ab5c6
+#>   thresholds: registered (from the registration); the registration was made at 2026-12-31T16:26:29.261Z, before the record (2026-12-31T16:26:29.279Z); the record has no import time for its scores, so its order against labelling is not shown
+#>   record: config 76e45eaf9cc6, record_sha256 8501b52548c6
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -217,7 +219,7 @@ hr_judge_admit(v, reg)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 #> <hr_judge_admission> admitted for a scoring claim
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 936ea76ab5c6
+#>   record: config 76e45eaf9cc6, record_sha256 8501b52548c6
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10
@@ -229,7 +231,7 @@ hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70)
 hr_judge_admit(v, sens_min = 0.75, spec_min = 0.70, claim = "replacement")
 #> <hr_judge_admission> not admitted for a replacement claim by the ceiling route
 #>   thresholds: post hoc (from the arguments); the thresholds were given to hr_judge_admit(), with the record at hand
-#>   record: config 76e45eaf9cc6, record_sha256 936ea76ab5c6
+#>   record: config 76e45eaf9cc6, record_sha256 8501b52548c6
 #>   sensitivity pass       lower bound of the Wilson interval 0.863 is at or above 0.75
 #>   specificity pass       lower bound of the Wilson interval 0.819 is at or above 0.70
 #>   swap        pass       swap inconsistency 0.000 is at or below 0.10

@@ -67,7 +67,9 @@ model's registry entry is a family guess or the default; see
 
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
-[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md)
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Reading a cost estimate: `hr_estimate_cost()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

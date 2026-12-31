@@ -89,13 +89,21 @@ and, with three extra fields, by
   Data frame or `NULL`, with columns `chunk_id`, `text`, `page`,
   `section`, `score`, `kind`. **The content of `text` depends on the
   reader**: verbatim chunk text for `stuff`, `retrieve`, `rerank` and
-  `iterative`; model-extracted passages for `skim`; per-chunk model
-  answers for `map_reduce`. `refine` and `hierarchical` return `NULL`.
-  `page` is populated only for PDF sources; `score` only for `retrieve`
-  (cosine) and `rerank` (0-10, model-judged). Model-written evidence
-  (`skim`) gets three more columns: `source_text`, the chunk the span
-  claims to quote, plus `verified` and `match` from checking one against
-  the other; see
+  `iterative`; model-extracted passages for `skim`; for `preview`,
+  verbatim chunk text for the sections it read in full and
+  model-extracted passages for those it skimmed; per-chunk model answers
+  for `map_reduce`. `refine` and `hierarchical` return `NULL`. `page` is
+  populated only for PDF sources, and `score` only for `retrieve` and
+  `rerank`. For `retrieve` it is the cosine similarity, or a blend of
+  cosine and word matching when the embeddings are lexical, as they are
+  offline, or a rank-fusion score under `fusion = "rrf"`. For `rerank`
+  it is the model's score from 0 to 10, or the score of the first
+  ranking, mostly word matching, when no model score was usable (warning
+  `gr_rerank_degraded`). Compare scores within one answer only.
+  Model-written evidence (`skim`, and the skimmed sections of `preview`)
+  gets three more columns: `source_text`, the chunk the span claims to
+  quote, plus `verified` and `match` from checking one against the
+  other; see
   [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md).
   So does the evidence of `agentic` for a chunk a model rewrote while
   segmenting, when only part of the chunk was shown. Readers whose
@@ -191,7 +199,9 @@ to compare several,
 to test the sentinel,
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
 [`new_answer()`](https://elkronos.github.io/harnessr/reference/new_answer.md)
-to build one in a custom reader
+to build one in a custom reader,
+[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md),
+section "Checking the answer"
 
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),

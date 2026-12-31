@@ -141,7 +141,9 @@ further request and ends `"stopped"`.
 ## See also
 
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md)
+[`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "Stopping, resuming and replaying"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -166,6 +168,7 @@ Other agent:
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

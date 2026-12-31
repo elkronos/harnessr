@@ -80,7 +80,9 @@ or `"wrong"` when it has neither.
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md)
+[`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "The results as a table"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

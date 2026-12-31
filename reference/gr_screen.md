@@ -66,6 +66,9 @@ gr_screen(
 
   As
   [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
+  The default recipe removes captions, and the reference list with all
+  that follows it, before the model sees the text; `clean = "standard"`
+  keeps them.
 
 - screen_tokens:
 
@@ -404,9 +407,23 @@ removed before screening, so `sum(!is.na(x$table$duplicate_of))` is the
 
 ## See also
 
+[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
+to decide the unclear records,
+[`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
+and
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+to check the screener against a person,
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+for the counts,
+[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
+for the stopping rule,
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+for the next stage,
+[`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Screening"
 
 ## Examples
 
@@ -422,12 +439,12 @@ writeLines("We randomly assigned participants to two groups.", f)
 
 s <- gr_screen(f, question = "Does the treatment work?",
                include = "Reports a randomised comparison", client = cl)
-#> [1/1] file1b145ccd416a.txt
-#> Extracting 'file1b145ccd416a.txt' with the 'txt' extractor.
+#> [1/1] file1b26788a434.txt
+#> Extracting 'file1b26788a434.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~15 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).
 s$table[, c("document", "decision", "reason")]
-#>               document decision                           reason
-#> 1 file1b145ccd416a.txt  include Reports a randomised comparison.
+#>              document decision                           reason
+#> 1 file1b26788a434.txt  include Reports a randomised comparison.
 ```

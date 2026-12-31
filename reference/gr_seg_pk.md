@@ -72,7 +72,9 @@ evaluation metric for text segmentation. *Computational Linguistics*,
 ## See also
 
 [`gr_seg_boundaries()`](https://elkronos.github.io/harnessr/reference/gr_seg_boundaries.md),
-[`gr_seg_recall()`](https://elkronos.github.io/harnessr/reference/gr_seg_recall.md)
+[`gr_seg_recall()`](https://elkronos.github.io/harnessr/reference/gr_seg_recall.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+section "Boundaries against the topics"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

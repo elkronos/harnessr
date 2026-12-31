@@ -71,7 +71,9 @@ settings by name.
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
-[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md),
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Settings and sweeps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

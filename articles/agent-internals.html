@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="How the coding agent works">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="How the coding agent works">
+<meta name="description" content="Follow one coding run stage by stage, with a diagram of each and the settings that change it.
+">
+<meta property="og:description" content="Follow one coding run stage by stage, with a diagram of each and the settings that change it.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -98,15 +112,17 @@
 
     
     
-<p>This guide follows one run from start to end and says what happens at
-each point, why, and which settings change it. Read it when you want to
-know what the agent did between your call and its patch, or before you
-change a setting. To run the agent for the first time, start with
-<code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
 <p>The model decides what to do next. The harness does everything else:
 it holds the copy of your code, judges each request, runs the tools and
 the tests, counts the spend and keeps the record. The model never runs
 anything itself. It can only ask.</p>
+<p>Read on when you want to know what the agent did between your call
+and its patch, or before you change a setting. To run the agent for the
+first time, start with <code><a href="../articles/agent.html">vignette("agent")</a></code>.</p>
+<p>You can replace the parts. The run looks up its loop, sandbox,
+context strategy, verifiers and tools by name in a registry, so you can
+add one of your own without changing the package.
+<code><a href="../articles/extending.html">vignette("extending")</a></code> shows how.</p>
 <p><img src="../reference/figures/agent-run.svg" class="r-plt" alt="ag_run() takes your repository, a task, a configuration and a model. 1, Prepare: it checks the settings, copies one commit into a sandbox and writes the first messages. 2, The loop: the model asks for a tool, the policy judges the call, the tool runs in the sandbox and the model reads the result; a cap or a guard can end the run here. 3, The gate: when the model says it is done the harness runs the tests; while repair rounds are left a failure goes back to the loop; hidden tests, when there are any, run last and decide. 4, Finish: the change is taken as a patch, checked for leaked credentials and written with the record: patch.diff, result.json, report.html and trace.json. Your repository is only read." width="100%"></p>
 <p>A run has four stages:</p>
 <table class="table">
@@ -216,7 +232,7 @@ fixes the rest after the tests fail.</p>
 <span><span class="co">#&gt;   6 steps, 6 model calls, 0.00 US dollars spent</span></span>
 <span><span class="co">#&gt;   test rounds: failed, passed</span></span>
 <span><span class="co">#&gt;   patch: 9 lines</span></span>
-<span><span class="co">#&gt;   folder: /tmp/RtmpClV8wo/run-54eb78dea245</span></span></code></pre></div>
+<span><span class="co">#&gt;   folder: /tmp/RtmpSk3VXX/run-1465d236bcb11</span></span></code></pre></div>
 <p>Six requests to the model and two rounds of tests. The stages below
 explain each part of that.</p>
 </div>
@@ -229,8 +245,9 @@ a sandbox that isolates it, and only when its price is known, since a
 cap in dollars cannot act on an unknown price. A run that fails either
 check stops with an error, before it makes a run folder or sends
 anything. You can lift the second check for one run with
-<code>ag_run(allow_uncapped = TRUE)</code>, and the run records that you
-did. An offline client, like the one here, is exempt from both.</p>
+<code>allow_uncapped = TRUE</code> in <code><a href="../reference/ag_run.html">ag_run()</a></code>, and the run
+records that you did. An offline client, like the one here, is exempt
+from both.</p>
 <p><strong>The sandbox holds one commit.</strong>
 <code><a href="../reference/ag_sandbox.html">ag_sandbox()</a></code> lays out the files of the commit the task
 names. It leaves out git history, untracked files and work you have not
@@ -477,11 +494,17 @@ whole conversation. Tool results make up most of it. Left alone, a long
 run would pay for the same old output at each step and in the end no
 longer fit.</p>
 <p><img src="../reference/figures/agent-context.svg" class="r-plt" alt="Two bars, drawn against the context budget. Before: the system message and task, the older replies and tool results, and the newest 4 messages together pass the trigger, 0.7 of the budget. After: the oldest tool results are replaced by short stubs until the conversation is at the keep share, 0.5; the system message and the newest 4 messages are never cut. The budget is the model's window less its reply, at most 240,000 tokens. A stub names the call, so the model can ask for the output again. After a cut the task and the rule about tests are restated last. hr_context_apply() does this before every request." width="100%"></p>
-<p>Nothing is cut until the conversation passes the trigger. Then the
-oldest tool results become stubs until it is back at the keep share.
-Cutting well below the trigger means the next cut is many steps away.
-That matters for cost: a provider’s prompt cache reuses the unchanged
-start of a request, and every cut changes it.</p>
+<p>Nothing is cut until the conversation passes the trigger, about
+168,000 tokens at the defaults for a model with a large window. A run
+whose prompt grows by less than about 7,000 tokens a step reaches
+<code>budget.max_tokens</code> before that, so raise that cap before you
+compare <code>context.</code> settings on long runs. A model with a
+smaller window has a lower trigger.</p>
+<p>Past the trigger, the oldest tool results become stubs until the
+conversation is back at the keep share. Cutting well below the trigger
+means the next cut is many steps away. That matters for cost: a
+provider’s prompt cache reuses the unchanged start of a request, and
+every cut changes it.</p>
 <p>Our toy run is far too short for this, so here is the same function
 on a made-up conversation with a small budget:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
@@ -646,8 +669,13 @@ tests pass</td>
 <div class="section level2">
 <h2 id="finish">Stage 4: finish<a class="anchor" aria-label="anchor" href="#finish"></a>
 </h2>
-<p>Every run ends here, also one that a cap stopped or that failed. Each
-leaves the same folder.</p>
+<p>A run ends here also when a cap stopped it or it failed, and leaves
+the same folder, with two exceptions. A run that fails before its first
+step, such as one whose sandbox could not be made, does not reach this
+stage: its folder has no <code>patch.diff</code>,
+<code>trace.json</code> or <code>checkpoint.rds</code>. A run whose
+output carried a credential’s value has no <code>report.html</code>, and
+its <code>patch.diff</code> is empty.</p>
 <p><img src="../reference/figures/agent-finish.svg" class="r-plt" alt="Six steps end every run. 1: the change is taken as a patch against the commit the run started from. 2: the patch, the last message, the model's notes and the saved trace are searched for credentials; one found ends the run as an error with stop reason secret_in_output, and the patch, the last message and the report are withheld. 3: verifiers named in verifier.extra are asked; their opinion decides nothing. 4: patch.diff and trace.json are written. 5: if you asked for it and the run passed, deliver = &quot;branch&quot; makes a new branch in your repository, or safety.apply_patch changes your working tree; nothing is pushed. 6: result.json and report.html are written, and ag_result() reads the folder back." width="100%"></p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span></span>
@@ -667,7 +695,8 @@ leaves the same folder.</p>
 <p>The patch holds the model’s change and nothing else. The hidden test
 was in the workspace for a moment and is not in it. Your repository is
 as it was. To take the change, apply <code>patch.diff</code>, or ask for
-it as a branch with <code>ag_run(deliver = "branch")</code>.</p>
+it as a branch with <code>deliver = "branch"</code> in
+<code><a href="../reference/ag_run.html">ag_run()</a></code>.</p>
 <p>The decisions of the run are on its trace.
 <code><a href="../reference/hr_decisions.html">hr_decisions()</a></code> lists them, each with its reason:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
@@ -774,7 +803,28 @@ that may pass</td>
 </table>
 </div>
 <div class="section level2">
-<h2 id="where-each-part-is-in-the-code">Where each part is in the code<a class="anchor" aria-label="anchor" href="#where-each-part-is-in-the-code"></a>
+<h2 id="where-to-go-next">Where to go next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>: everything you can ask of a run, by
+task.</li>
+<li>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: every setting, the profiles,
+and who may change what.</li>
+<li>
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>: the policy, the sandboxes and
+how credentials are kept out.</li>
+<li>
+<code><a href="../articles/observe.html">vignette("observe")</a></code>: reading a trace, and replaying a
+run with other settings.</li>
+<li>
+<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: testing a setting on your own
+tasks before you change it.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="where-each-part-is-in-the-code">For contributors: where each part is in the code<a class="anchor" aria-label="anchor" href="#where-each-part-is-in-the-code"></a>
 </h2>
 <p>Each stage is one or two files under <code>R/</code>, and each file
 opens with a comment that says what it does.</p>
@@ -871,31 +921,6 @@ opens with a comment that says what it does.</p>
 </tr>
 </tbody>
 </table>
-<p>The loop, the sandboxes, the context strategies, the verifiers and
-the tools are all looked up by name in a registry, so you can add one of
-your own without changing the package.
-<code><a href="../articles/extending.html">vignette("extending")</a></code> shows how.</p>
-</div>
-<div class="section level2">
-<h2 id="where-to-go-next">Where to go next<a class="anchor" aria-label="anchor" href="#where-to-go-next"></a>
-</h2>
-<ul>
-<li>
-<code><a href="../articles/agent.html">vignette("agent")</a></code>: everything you can ask of a run, by
-task.</li>
-<li>
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: every setting, the profiles,
-and who may change what.</li>
-<li>
-<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>: the policy, the sandboxes and
-how credentials are kept out.</li>
-<li>
-<code><a href="../articles/observe.html">vignette("observe")</a></code>: reading a trace, and replaying a
-run with other settings.</li>
-<li>
-<code><a href="../articles/experiments.html">vignette("experiments")</a></code>: testing a setting on your own
-tasks before you change it.</li>
-</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

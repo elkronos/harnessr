@@ -81,7 +81,9 @@ reaches you as it is, with the same clean-up.
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
-[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "One turn at a time"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

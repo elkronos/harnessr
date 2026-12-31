@@ -29,7 +29,10 @@ hr_client(
 
 - model:
 
-  Default chat model id.
+  Default chat model id. Left out, it is the `model` option, which
+  starts as an OpenAI model: with `api = "messages"` name a Claude model
+  here or in each call. A request for a model of the other provider is
+  refused before it is sent.
 
 - api:
 
@@ -53,11 +56,20 @@ hr_client(
 
 - max_retries, retry_pause_base:
 
-  Retry policy for transient failures.
+  How many times to try a transient failure again (0 to 10), and the
+  base of the pause between tries in seconds (0 to 60). The longest
+  pause doubles with each try, up to 60 seconds, and each pause is a
+  random time between half of it and all of it. A wait the server asks
+  for replaces the pause. `NULL` takes
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md):
+  4 and 2 unless you changed them. A value outside the range is moved to
+  its nearest end without a warning.
 
 - timeout:
 
-  Per-request timeout in seconds.
+  Seconds one request may take, 1 to 3600. `NULL` takes
+  `hr_options("request_timeout")`, 120 unless you changed it. A value
+  outside the range is moved to its nearest end without a warning.
 
 - extra_body:
 
@@ -104,9 +116,10 @@ hr_client(
 ## Value
 
 An object of class `gr_client`: a list of the settings above.
-Constructing one makes no request and does not require a key; the key is
-resolved at call time by
-[`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md).
+Constructing one makes no request and does not require a key. harnessr
+looks the key up when it sends a request: `api_key`, then the
+`harnessr.api_key` option, then `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`
+for `api = "messages"`.
 
 ## Details
 
@@ -181,11 +194,13 @@ to make repeat calls free,
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 to re-run a recorded run,
 [`hr_api_key()`](https://elkronos.github.io/harnessr/reference/hr_api_key.md)
-for key resolution,
+to look up an OpenAI-style key,
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 for the defaults,
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md)
-for what a call returns
+for what a call returns,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "An HTTP provider: `hr_client()`"
 
 ## Examples
 

@@ -112,7 +112,9 @@ the last row.
 [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
 [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
+[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did it do?"
 
 ## Examples
 
@@ -127,10 +129,10 @@ hr_trace_events(tr)[, c("step", "kind", "label", "detail", "note")]
 #> 1    2       local signal
 #> 2   NA     refusal   call
 #> 3   NA budget_stop  calls
-#>                                                                                                                               detail
-#> 1                                                                             signal=demo.sure; type=logical; value=TRUE; item_id=q1
-#> 2 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise hr_options(max_calls =)
-#> 3                                                                                                                  stop_reason=calls
+#>                                                                                                                                                                                      detail
+#> 1                                                                                                                                    signal=demo.sure; type=logical; value=TRUE; item_id=q1
+#> 2 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise max_calls in the run's hr_governor(), whose default is hr_options(max_calls =)
+#> 3                                                                                                                                                                         stop_reason=calls
 #>                     note
 #> 1 advisory, uncalibrated
 #> 2               not sent

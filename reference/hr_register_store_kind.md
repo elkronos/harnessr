@@ -127,7 +127,9 @@ says so. `hr_store_objects(kind = )` still lists the kinds you name.
 
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
-[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A kind of object in the run store"
 
 Other store:
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),

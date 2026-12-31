@@ -54,7 +54,8 @@ counted as wrong without a score), `heldout_checked` and
 stopped), `caps_off` (the caps that were off in some run), `by`,
 `decided_by` (`"person"`, `"rule"` or `"model"`), `reason`, `note`,
 `signed_at` and `hash`. Signed by a rule, it also holds the `rule`, the
-`change` and its measured `quality_loss`, and
+`change`, its measured `quality_loss` and `quality_loss_upper`, the
+upper bound of that loss from the gate's interval.
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
 takes it as `values`.
 
@@ -62,7 +63,9 @@ takes it as `values`.
 
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
-[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md)
+[`hr_signoff_rule()`](https://elkronos.github.io/harnessr/reference/hr_signoff_rule.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Sign-off"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -166,8 +169,8 @@ p <- hr_propose("short", hr_contrast("short", "long", margin = 0.1),
 runs <- data.frame(arm = rep(c("short", "long"), 40), task = rep(paste0("h", 1:40), each = 2),
                    correct = TRUE, spent_usd = rep(c(0.01, 0.02), 40))
 hr_signoff(hr_gate(p, runs), by = "A. Person", note = "Read the runs.")
-#> <hr_signoff> short, signed by A. Person at 2026-12-31T06:27:57.963Z
-#>   gate 289068e6f167
+#> <hr_signoff> short, signed by A. Person at 2026-12-31T16:27:18.662Z
+#>   gate 3b9406768aa6
 #>   note: the gate could not check that every run was made after the proposal was registered
 #>   note: no held-out check was made: the proposal lists no search tasks
 ```

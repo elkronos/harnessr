@@ -146,7 +146,10 @@ not isolate what a real model wrote.
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
 [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md)
-for agents that do not talk
+for agents that do not talk;
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Agents that work together", and
+[`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md)
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -172,6 +175,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

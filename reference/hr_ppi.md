@@ -100,7 +100,11 @@ are 0 or 1 and the estimate is their plain mean (lambda is 0, equal
 `pi`, no clusters), the interval is then the Wilson interval of the
 labels. Otherwise it is `NA`. `se` is `NA` in both cases and `note` says
 which. With few labels and a rate near 0 or 1 the normal interval is too
-narrow even when it is not a point.
+narrow even when it is not a point. It is then also not held to the
+range of the outcome: a bound of a rate can be below 0 or above 1. It is
+returned as computed, as in the authors' own software, since a bound cut
+to 1 would hide that the approximation is poor there. Take such an
+interval as a sign that more labels are needed.
 
 **Clustered units.** Units that share a cluster (questions on one
 document, tasks from one repository) are not independent, and treating
@@ -120,6 +124,9 @@ T. (2023). Prediction-powered inference. *Science*, 382(6671), 669-674.
 [doi:10.1126/science.adi6000](https://doi.org/10.1126/science.adi6000)
 
 ## See also
+
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Appendix: the statistics underneath"
 
 Other statistics:
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md),

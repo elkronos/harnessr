@@ -49,7 +49,9 @@ An `hr_bench`. A file changed after it was written raises
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
 [`hr_bench_save()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
-[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Benchmarks"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),

@@ -3,8 +3,11 @@
 `hr_scores_consensus()` turns an
 [`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
 table into one value per item. An item one rater scored takes that
-score, and an item whose raters agree takes the value they gave, under
-every rule. On a disagreement, each rule gives:
+score, and an item whose raters agree takes the value they gave, unless
+you give another in `adjudication`. On a disagreement `rule` decides:
+`"majority"` takes the value more than half of the raters gave,
+`"unanimous"` gives `NA`, and `"adjudicated"` takes the value you
+supply.
 
 ## Usage
 
@@ -69,6 +72,8 @@ items, raters, values and scale read.
 
 ## Details
 
+On a disagreement, each rule gives:
+
 - `"majority"`: the value more than half of the item's raters gave. With
   no such value (a tie, or three raters with three values) the item gets
   `NA`.
@@ -76,8 +81,9 @@ items, raters, values and scale read.
 - `"unanimous"`: `NA`.
 
 - `"adjudicated"`: the value in `adjudication`, or `NA` when it has none
-  for the item. A value in `adjudication` also replaces the raters'
-  value on an item they agreed on.
+  for the item. It does not fall back on the majority. A value in
+  `adjudication` also replaces the value of an item the raters agreed on
+  or one rater scored.
 
 An item left `NA` has `conflict = TRUE`, and the `conflicts` attribute
 counts such items. An unsettled item is not an error: settle them in
@@ -102,7 +108,9 @@ a value off the scale is refused with class `gr_bad_setting`.
 
 [`hr_scores_coders()`](https://elkronos.github.io/harnessr/reference/hr_scores_coders.md),
 [`hr_scores_judge_labels()`](https://elkronos.github.io/harnessr/reference/hr_scores_judge_labels.md),
-[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
+[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Views of the scores"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -144,12 +152,13 @@ hr_scores_consensus(s)
 #>       q2  <NA>        3           none     TRUE
 #>       q3  fail        3      unanimous    FALSE
 
-# q2 has no majority. An adjudicator settles it.
-hr_scores_consensus(s, "adjudicated", adjudication = c(q2 = "fail"))
+# q2 has no majority. The adjudicated rule does not use the majority, so give a
+# value for each item the raters disagreed on, q1 as well.
+hr_scores_consensus(s, "adjudicated", adjudication = c(q1 = "pass", q2 = "fail"))
 #> <hr_scores_consensus> 3 items, rule "adjudicated"
-#>   raters disagreed on 2; 1 left NA as a conflict
+#>   raters disagreed on 2; 0 left NA as a conflict
 #>  item_id value n_raters consensus_from conflict
-#>       q1  <NA>        3           none     TRUE
+#>       q1  pass        3    adjudicated    FALSE
 #>       q2  fail        3    adjudicated    FALSE
 #>       q3  fail        3      unanimous    FALSE
 ```

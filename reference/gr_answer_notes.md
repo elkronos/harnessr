@@ -93,7 +93,9 @@ fields.
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md)
 for the fields the notes come from,
 [`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md),
-[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
+[`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
+[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md),
+section "Checking the answer"
 
 ## Examples
 

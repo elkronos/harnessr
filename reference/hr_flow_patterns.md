@@ -45,7 +45,9 @@ hr_flow_vote(voters, name, ...)
 
   The flow's name, and more arguments of
   [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
-  such as `max_usd`, `save_dir` and `workers`.
+  such as `max_usd`, `save_dir` and `workers`. `hr_flow_revise()` has a
+  loop, so it needs `max_usd`, the most one run may spend in US dollars.
+  The others need it when a step is an agent or `workers` is above 1.
 
 - max_times:
 
@@ -105,7 +107,8 @@ when you give `workers`.
 
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Start from a ready-made shape"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

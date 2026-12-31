@@ -59,7 +59,9 @@ of the full copy, or `NA`).
 ## See also
 
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md),
-[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Context strategies"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -158,12 +160,23 @@ Other harness:
 
 ``` r
 log <- paste(sprintf("test %d ... ok", 1:400), collapse = "\n")
-out <- hr_observation_cap(log, 60, dir = tempdir())
+out <- hr_observation_cap(log, 200, dir = tempdir())
 cat(out)
-#> [... about 2621 tokens, cut here. The full output is in /tmp/RtmpMdGEmE/observation-a054f688e558fec6.txt.]
+#> test 1 ... ok
+#> test 2 ... ok
+#> test 3 ... ok
+#> test 4 ... ok
+#> test 5 ... ok
+#> test 6 ... ok
+#> [... 388 lines, about 2543 tokens, cut here. The full output is in /tmp/RtmpDgDZ3q/observation-a054f688e558fec6.txt.]
+#> test 395 ... ok
+#> test 396 ... ok
+#> test 397 ... ok
+#> test 398 ... ok
+#> test 399 ... ok
+#> test 400 ... ok
 attr(out, "truncated")
 #> [1] TRUE
-length(readLines(attr(out, "spill")))
-#> Warning: incomplete final line found on '/tmp/RtmpMdGEmE/observation-a054f688e558fec6.txt'
+length(readLines(attr(out, "spill"), warn = FALSE))
 #> [1] 400
 ```

@@ -4,7 +4,9 @@
 the task's commit, offers the model the tools, passes every tool call
 through the policy, runs the tests when the model finishes and sends the
 failures back for repair, and stops at the first cap reached. Your
-repository is only read; the change comes back as a patch.
+repository is only read; the change comes back as a patch. Changes you
+have not committed are not in the sandbox, so the agent does not see
+them.
 
 ## Usage
 
@@ -35,8 +37,9 @@ ag_run(
 - client:
 
   A client that returns tool calls without running them, such as
-  `hr_client(api = "messages")` for Claude (it caches the repeated
-  conversation) or `hr_client(api = "chat")`, or for offline runs
+  `hr_client(model = "claude-sonnet-5-5", api = "messages")` for Claude
+  (it caches the repeated conversation) or `hr_client(api = "chat")`, or
+  for offline runs
   [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md)
   or
   [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md).
@@ -73,7 +76,10 @@ ag_run(
   policy wants approved, for runs that are not automated. It returns
   `TRUE` to approve. The run records each answer and who gave it:
   `"function"`, or `"person"` when the function returns
-  `structure(TRUE, decided_by = "person")`.
+  `structure(TRUE, decided_by = "person")`. With `NULL`, the default,
+  nobody is asked, also under `"laptop"`: each such call is denied and
+  counts toward `safety.max_denials`. An automated or unattended run
+  never calls it.
 
 - keep_sandbox:
 
@@ -153,7 +159,22 @@ state, why the run stopped, the numbers and the folder. Its main fields:
 
 - `metrics`:
 
-  The token counts, seconds, compactions and refusals listed above.
+  Numbers summed over a resumed run's segments. `tokens_in`,
+  `tokens_out`, `tokens_cached` and `tokens_reasoning` are as the
+  provider reported them. `seconds` is the time the run was running,
+  without the time it sat stopped before a resume; the result's
+  `seconds_since_start` is the time since it first started.
+  `compactions` counts the times the conversation was shortened,
+  `refusals` the replies the provider marked as refusals, and
+  `governor_refusals` the requests a limit refused.
+
+- `traces_missing`, `traces_partial`:
+
+  Trace files the token counts lack, if any. The first names those of
+  segments that left none (a run killed by a version of harnessr that
+  wrote the trace only at the end), the second those that stop short of
+  their checkpoint, because the segment was killed between two writes.
+  The token counts are then `NA`, not the sum of what is there.
 
 - `patch`, `patch_lines`, `applied`:
 
@@ -237,8 +258,12 @@ any file under `_snaps/`, `Rplots.pdf`, `.Rout` files, and every file a
 
 Before it starts, the run is checked. A client that calls a real model
 needs a sandbox that isolates (`"container"`) and a dollar cap; the copy
-sandbox is for offline clients only. A dollar cap holds only a model
-with a registered price, so a real model with none is refused too (class
+sandbox is for offline clients only. The container sandbox needs Docker
+running and an image you build once with
+[`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md).
+Without them the run ends `"error"` before it asks the model, and
+`stop_reason` says what is missing. A dollar cap holds only a model with
+a registered price, so a real model with none is refused too (class
 `ag_unsafe`) unless `allow_uncapped = TRUE`; register its prices with
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
 While `hr_options(offline_only = TRUE)` is on, a client that calls a
@@ -259,35 +284,42 @@ and a `model.thinking` other than `"auto"` on a client that is not on
 the Messages API (a `"thinking"` guard event; warning class
 `ag_thinking_dropped`).
 
-The run folder holds `run.json` (with `base_commit`, the commit the
-task's `ref` named when the run started, and `extra_tools`, the name,
-version and description of each tool offered through `tools.extra`),
-`config.rds` (the run configuration), `checkpoint.rds` (the state after
-the latest step), `trace.json`, `spill/` (the full text of tool output
-too long to show the model), `spent_usd.txt` (the running spend),
-`patch.diff`, `result.json` and `report.html` (see
-[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)).
-The trace is written with the checkpoint after a step, so a run that is
-killed leaves the steps it took. Each write replaces the whole file, so
-once a write takes more than 0.05 seconds the trace is written only as
-often as keeps that near 2% of the run's time (`loop.trace_save`:
-`"every_step"` writes it every step, `"end"` only at the end), and the
-time the writes take is not counted in the run's `seconds`. Write a file
-named `STOP` into it to stop the run before its next step;
+The run folder holds:
+
+- `run.json`: the task and what the run ran with, `base_commit` (the
+  commit the task's `ref` named when the run started) and `extra_tools`
+  (the name, version and description of each tool offered through
+  `tools.extra`).
+
+- `config.rds`: the run configuration.
+
+- `checkpoint.rds`: the state after the latest step.
+
+- `trace.json`: every request and event.
+
+- `spill/`: the full text of tool output too long to show the model.
+
+- `spent_usd.txt`: the running spend.
+
+- `patch.diff`: the change.
+
+- `result.json`: the terminal state and the run's `metrics` (see
+  "Value").
+
+- `report.html`: a page for reading the run (see
+  [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)).
+
+To stop a run before its next step, write a file named `STOP` into its
+folder.
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
-starts it again. `result.json` holds the terminal state and the run's
-`metrics`, summed over a resumed run's segments: `tokens_in`,
-`tokens_out`, `tokens_cached` and `tokens_reasoning` (as the provider
-reported them), `seconds` (the time the run was running: the time it sat
-stopped before a resume is not counted; the result's
-`seconds_since_start` is the time since it first started),
-`compactions`, `refusals` (replies the provider marked as refusals) and
-`governor_refusals`. When an earlier segment left no trace (a run killed
-by a version of harnessr that wrote the trace only at the end),
-`traces_missing` names the files and the token counts are `NA`, not the
-sum of the segments that are there. The same holds for a segment that
-was killed between two writes of its trace, so that the file stops short
-of the checkpoint: `traces_partial` names it.
+starts it again.
+
+The trace is written with the checkpoint after a step, so a run that is
+killed leaves the steps it took. Each write replaces the whole file.
+Once a write takes more than 0.05 seconds, the trace is written only as
+often as keeps the writes near 2% of the run's time. `loop.trace_save`
+changes that: `"every_step"` writes it every step, `"end"` only at the
+end. The time the writes take is not counted in the run's `seconds`.
 
 The terminal states include `"passed"`, `"failed"` (the deciding tests
 did not pass), `"submitted"` (no tests to run, or the model stopped to
@@ -411,6 +443,9 @@ for its page,
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
 for what went wrong across runs, and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
+See
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "A run".
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -435,6 +470,7 @@ Other agent:
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -500,7 +536,7 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 #>   3 steps, 3 model calls, 0.00 US dollars spent
 #>   test rounds: passed
 #>   patch: 7 lines
-#>   folder: /tmp/RtmpMdGEmE/run-1b1466b61ffd
+#>   folder: /tmp/RtmpDgDZ3q/run-1b267f68446c
 #> [1] NA
 #> diff --git a/R/a.R b/R/a.R
 #> index a2a3ff6..93a350e 100644
@@ -515,8 +551,12 @@ if (nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)) {
 
 if (FALSE) { # \dontrun{
 # Not run: a real model costs money, and needs a key and a container.
+# Once, before the first such run: ag_sandbox_image()
 task <- ag_task(".", "Fix the failing test in tests/testthat/test-add.R.",
                 test = "testthat")
+# harnessr ships no prices, and a model without one is refused. Use your
+# provider's figures.
+hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
 client <- hr_client(model = "claude-sonnet-5-5", api = "messages")
 res <- ag_run(task, client, hr_config("automated"), model = "claude-sonnet-5-5",
               sandbox = "container", run_dir = "runs/fix-add")

@@ -63,7 +63,9 @@ recording characters removed per step.
 for the step names,
 [`gr_register_cleaner()`](https://elkronos.github.io/harnessr/reference/gr_register_cleaner.md),
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
-to use a configuration in a real run
+to use a configuration in a real run,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "Seeing what cleaning removed"
 
 Other ingest functions:
 [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md),

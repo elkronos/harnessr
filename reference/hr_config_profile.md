@@ -1,6 +1,8 @@
 # The settings of a profile
 
-The settings of a profile
+Shows which settings a profile of
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+changes from the defaults.
 
 ## Usage
 
@@ -16,12 +18,18 @@ hr_config_profile(profile = c("laptop", "automated", "scale"))
 
 ## Value
 
-A named list of the settings the profile changes from the schema
-defaults; an empty list for `"laptop"`, which uses them as they are.
+A named list of the settings the profile changes from the defaults. It
+is empty for `"laptop"` and for `"automated"`, which has the same
+settings and marks the run as automated (see
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+for what that changes). `"scale"` is marked as automated too, and sets
+`safety.sandbox` to `"container"`.
 
 ## See also
 
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Profiles"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

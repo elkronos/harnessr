@@ -115,7 +115,9 @@ fiducial limits illustrated in the case of the binomial. *Biometrika*,
 ## See also
 
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md),
+section "Recall against a target"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),

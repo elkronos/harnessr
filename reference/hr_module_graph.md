@@ -50,7 +50,9 @@ lists the same modules in its "Modules on:" line.
 [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md),
 [`hr_card()`](https://elkronos.github.io/harnessr/reference/hr_card.md),
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
+[`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did each module change?"
 
 ## Examples
 

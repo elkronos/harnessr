@@ -27,7 +27,9 @@ on; the difference is the text overlap repeats.
 ## See also
 
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
-[`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md)
+[`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md),
+section "Comparing segmentations"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

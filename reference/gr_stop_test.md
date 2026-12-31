@@ -105,8 +105,12 @@ Reviews*, 9, 273.
 
 ## See also
 
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
+which runs this test during a screening under `stop_rule = "act"`, and
 [`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md)
-for a simulated screening order.
+for a simulated screening order. See
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md),
+section "Stopping prioritised screening early".
 
 ## Examples
 

@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Context: budgets, fitting and cutting">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Context: budgets, fitting and cutting">
+<meta name="description" content="Fit a long prompt or a long conversation into the model's window, and see what was cut.
+">
+<meta property="og:description" content="Fit a long prompt or a long conversation into the model's window, and see what was cut.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -113,25 +127,12 @@ that number, under the rules of an
 <code><a href="../reference/hr_truncate.html">hr_truncate()</a></code> and <code><a href="../reference/hr_truncate_tokens.html">hr_truncate_tokens()</a></code> cut
 one piece to a number of tokens, keeping the part you choose.</li>
 </ul>
+<p>For one call or one long document, read up to <a href="#conversation">Conversations</a>. The rest is for a chat or an
+agent loop.</p>
 <p>Give <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code> or <code><a href="../reference/hr_truncate.html">hr_truncate()</a></code> a
 trace and it records each cut, so you can see what a run left out.</p>
-<p>Each <code><a href="../reference/hr_call.html">hr_call()</a></code> is one request with the messages you pass
-it, and nothing carries over from the call before.
-<code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of a chat for you and
-sends the whole history with each new turn. If you ask it to, it masks
-old turns: each goes out as a short stub that names it, and the stored
-turn stays whole (see <a href="#conversation">Conversations</a>).
-<code><a href="../reference/hr_context_apply.html">hr_context_apply()</a></code> does the same for any list of messages,
-tool calls included, through a context strategy (see <a href="#strategies">Context strategies</a>).</p>
-<p>Two opt-in settings have a model rewrite text in fewer words: a
-conversation’s summaries of old turns, written by a summariser you
-choose (see <a href="#summary">Summarising old turns</a>), and the
-<code>"clear_then_summary"</code> strategy. Without them, a prompt that
-is too long is cut by the rules below, and the cut is recorded; nothing
-is rewritten unless you build a step that does it (see <a href="#summarise">Summarising is a step you build</a>).
-<code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code> measures what each way of condensing a
-conversation loses (see <a href="#dialogue-check">Checking what
-condensing loses</a>).</p>
+<p>Nothing is rewritten unless you ask for it. A prompt that is too long
+is cut by the rules below, and the cut is recorded.</p>
 <p>Every example runs offline with no API key.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
@@ -870,11 +871,11 @@ among its steps, and <code><a href="https://rdrr.io/r/base/as.data.frame.html" c
 out, since it lists requests only:</p>
 <div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261231063337.944_056a38&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261231163246.773_417e61&gt;  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: truncate x1 </span></span>
 <span><span class="co">#&gt;   cost: no cost recorded</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 0%, local 0%, overhead 100%)</span></span>
-<span><span class="co">#&gt;   started: 2026-12-31T06:33:37.944Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   time: 0.00 s (requests 0%, local 0%, overhead 100%)</span></span>
+<span><span class="co">#&gt;   started: 2026-12-31T16:32:46.774Z</span></span></code></pre></div>
 <p>Two other parts of the core read or write these steps.
 <code><a href="../reference/hr_embed.html">hr_embed()</a></code> cuts a text longer than the embedding model’s
 window and writes the cut as a <code>"truncate"</code> step whose
@@ -886,15 +887,17 @@ stage’s effort; <code><a href="../articles/effort.html">vignette("effort")</a>
 <div class="section level2">
 <h2 id="summarise">Summarising is a step you build<a class="anchor" aria-label="anchor" href="#summarise"></a>
 </h2>
-<p>Outside a conversation’s summary modes and the
-<code>"clear_then_summary"</code> strategy, the core does not ask a
-model to shorten a prompt for you. Each call is one request, and the
-core makes text shorter only by a cut you can see in the trace. (The
+<p>With two exceptions, the core does not ask a model to shorten a
+prompt for you. Each call is one request, and the core makes text
+shorter only by a cut you can see in the trace. (The
 <code>hierarchical</code> reader of the document layer summarises chunks
 as its way of reading; each summary is a request of its own in the
 trace.) To use a summary in place of a cut, such as a long set of notes
 condensed before the next request, make it a step of its own: a call
-whose reply becomes a piece of the next prompt.</p>
+whose reply becomes a piece of the next prompt. The two exceptions are
+off until you turn them on: <a href="#summary">summaries of old
+turns</a> in a conversation, and the <code>"clear_then_summary"</code>
+<a href="#strategies">context strategy</a>.</p>
 <div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">condense</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step.html">hr_step</a></span><span class="op">(</span><span class="st">"condense"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">notes</span>, <span class="va">ctx</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span> <span class="op">&lt;=</span> <span class="fl">30</span><span class="op">)</span> <span class="kw"><a href="https://rdrr.io/r/base/function.html" class="external-link">return</a></span><span class="op">(</span><span class="va">notes</span><span class="op">)</span></span>
@@ -975,13 +978,14 @@ same <code>on_overflow</code> before you replay a run that retried.</p>
 <div class="section level2">
 <h2 id="conversation">Conversations<a class="anchor" aria-label="anchor" href="#conversation"></a>
 </h2>
-<p><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of a chat with a
-model. <code><a href="../reference/hr_say.html">hr_say()</a></code> adds your next turn, sends the history
-through <code><a href="../reference/hr_call.html">hr_call()</a></code> and adds the reply. The conversation
-stores every turn. Each request sends a view of that history, built
-again for each request. By default the view is the whole history in
-order: the list you would build by hand, so the request, its cache key
-and its replay key are the ones that list would have. With
+<p>Each <code><a href="../reference/hr_call.html">hr_call()</a></code> is one request, and nothing carries over
+from the call before. <code><a href="../reference/hr_conversation.html">hr_conversation()</a></code> keeps the turns of
+a chat with a model. <code><a href="../reference/hr_say.html">hr_say()</a></code> adds your next turn, sends
+the history through <code><a href="../reference/hr_call.html">hr_call()</a></code> and adds the reply. The
+conversation stores every turn. Each request sends a view of that
+history, built again for each request. By default the view is the whole
+history in order: the list you would build by hand, so the request, its
+cache key and its replay key are the ones that list would have. With
 <code>condense = "mask"</code>, old turns go out as stubs (see <a href="#masking">Masking old turns</a>); with
 <code>condense = "summary"</code>, as summaries (see <a href="#summary">Summarising old turns</a>).</p>
 <p>The stand-in below says how many messages it was sent:</p>
@@ -1703,10 +1707,11 @@ previous turn, its reply and the ledger are uncached</td>
 summariser’s under <code>"conversation.summarise"</code>, and the notes
 say where each mode changed the requests.</p>
 <p>To see what each request carried, write the conversation as a page
-with <code>hr_trace_html(conv$trace, conversation = conv)</code>. It
-lists the turns, then for each request the turns it sent whole, as a
-stub, inside a summary or quoted in a restart’s message, and the ledger
-when the conversation keeps one. Turn text appears only with
+with <code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code>:
+<code>hr_trace_html(conv$trace, conversation = conv)</code>. It lists
+the turns, then for each request the turns it sent whole, as a stub,
+inside a summary or quoted in a restart’s message, and the ledger when
+the conversation keeps one. Turn text appears only with
 <code>text = "collapsed"</code>. “A report of a run” in
 <code><a href="../articles/sharing.html">vignette("sharing")</a></code> describes the page.</p>
 </div>
@@ -1783,25 +1788,73 @@ figure:</p>
 <span><span class="co">#&gt; 3                1      2811   0         3                0    5</span></span>
 <span><span class="co">#&gt; 4                1      1693   0         0                0    5</span></span>
 <span><span class="co">#&gt; 5                1      1495   0         0                0    5</span></span></code></pre></div>
-<p><code>fact_recall</code> is the share of replies that hold the
-planted value, and <code>tool_recall</code> the same over the values
-only a site report stated. Masking and the restart lost those: the
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Column</th>
+<th>What it gives</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>fact_recall</code></td>
+<td>the share of replies to fact, lure and correction questions that
+hold the planted value</td>
+</tr>
+<tr class="even">
+<td><code>tool_recall</code></td>
+<td>the same, over the values only a site report stated</td>
+</tr>
+<tr class="odd">
+<td><code>lure_rate</code></td>
+<td>the share of replies to lure questions that took the annexe’s
+value</td>
+</tr>
+<tr class="even">
+<td><code>correction_won</code></td>
+<td>the share of replies to correction questions that gave the corrected
+value and not the old one</td>
+</tr>
+<tr class="odd">
+<td><code>requirement_kept</code></td>
+<td>the share of replies to the requirement question that still carried
+the project code</td>
+</tr>
+<tr class="even">
+<td><code>tokens_in</code></td>
+<td>the mean input tokens of one replayed dialogue, the summariser’s
+requests included</td>
+</tr>
+<tr class="odd">
+<td><code>summaries</code></td>
+<td>the mean number of summaries a run made</td>
+</tr>
+<tr class="even">
+<td><code>summaries_failed</code></td>
+<td>the mean number of summary requests that gave none</td>
+</tr>
+</tbody>
+</table>
+<p>What each mode kept here:</p>
+<ul>
+<li>Masking and the restart lost the values of the site reports. The
 reports went out as stubs or were left out, and this stand-in’s replies
-never repeated a figure. <code>"mask_then_summary"</code> lost them too,
-since masking ran first and left the summariser nothing to fold. A real
-model’s replies may repeat the figures, and the check measures whether
-they do. The summaries kept them, because this summariser keeps every
-figure; a real one may not. Your own words survived every mode, since
-pinned turns are never condensed and a restart carries them.
-<code>lure_rate</code> counts replies that took the annexe’s value,
-<code>correction_won</code> those that gave the corrected value and not
-the old one, and <code>requirement_kept</code> those that still carried
-the project code. <code>tokens_in</code> is what one replayed dialogue
-sent, the summariser’s requests included. <code>summaries</code> counts
-the summaries a run made and <code>summaries_failed</code> the summary
-requests that gave none. A failed summary does not fail the run, so a
-summary arm whose summariser always fails scores like the ceiling; check
-these two columns before you read its recall.</p>
+never repeated a figure. A real model’s replies may repeat the figures,
+and the check measures whether they do.</li>
+<li>
+<code>"mask_then_summary"</code> lost them too, since masking ran
+first and left the summariser nothing to fold.</li>
+<li>The summaries kept them, because this summariser keeps every figure.
+A real one may not.</li>
+<li>Your own words survived every mode, since pinned turns are never
+condensed and a restart carries them.</li>
+</ul>
+<p>A failed summary does not fail the run, so a summary arm whose
+summariser always fails scores like the ceiling. Check
+<code>summaries</code> and <code>summaries_failed</code> before you read
+its recall.</p>
 <p>The scorer folds case, spaces and thousands separators and looks for
 each value as a whole number, so “41.3” is not found in “141.3”. No
 model judges a reply.</p>
@@ -1810,8 +1863,10 @@ model judges a reply.</p>
 ledger the model keeps, add
 <code>ledger = TRUE, ledger_propose = TRUE</code>.</p>
 <p>The stand-in numbers prove only that the arms run. Run the check
-against your own model, with your key, at five runs or more. The package
-ships a script for it, outside the package’s runtime:</p>
+against your own model, with your key, at five runs or more. The source
+repository has a script for it, which the installed package leaves out.
+Clone <a href="https://github.com/elkronos/harnessr" class="external-link uri">https://github.com/elkronos/harnessr</a>, install the
+package from the clone, and run this in its top folder:</p>
 <pre><code>Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
   --runs=5 --max-calls=6000</code></pre>
 <p>It caps the run with a governor (<code>--max-calls</code>,
@@ -1937,8 +1992,8 @@ there and names the file in that line:</p>
 <p>A conversation’s condense modes run through the same kind of module,
 each as a strategy’s conversation method, and send the requests
 described in <a href="#conversation">Conversations</a>.
-<code>hr_modules("context_strategy")</code> therefore lists a fifth,
-<code>"summary"</code>, a conversation’s summary mode.
+<code><a href="../reference/hr_modules.html">hr_modules()</a></code> with <code>"context_strategy"</code> therefore
+lists a fifth, <code>"summary"</code>, a conversation’s summary mode.
 <code><a href="../reference/hr_register.html">hr_register()</a></code> adds a strategy of your own (see
 <code><a href="../articles/extending.html">vignette("extending")</a></code>).</p>
 <p>The coding agent applies a strategy before each step. Three settings
@@ -1949,15 +2004,19 @@ of <code><a href="../reference/hr_config.html">hr_config()</a></code> choose it:
 0.5 to 0.95) and <code>context.max_tokens</code> (240,000, or
 <code>"window"</code> for the model’s whole window), the most tokens the
 agent plans its conversation for. <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
-covers them, and <code><a href="../articles/agent.html">vignette("agent")</a></code> the agent.</p>
-<p>Five more say what a compaction leaves:
+shows how to set them, and <code><a href="../articles/agent.html">vignette("agent")</a></code> covers the
+agent.</p>
+<p>Seven more say what a compaction leaves:
 <code>context.keep_fraction</code> (0.5, the share of the plan it cuts
 down to), <code>context.keep_recent</code> (4, the newest messages it
 never cuts), <code>context.keep_steps</code> (0; the newest whole steps
 it never cuts, a reply with its tool results),
-<code>context.summary_max_tokens</code> (unset, the client’s own cap)
-and <code>context.summary_effort</code>
-(<code>"provider_default"</code>, which sends none).</p>
+<code>context.summary_max_tokens</code> (unset, the client’s own cap),
+<code>context.summary_effort</code> (<code>"provider_default"</code>,
+which sends none), <code>context.restate_constraints</code>
+(<code>TRUE</code>: the agent repeats the hard constraints after a
+compaction) and <code>context.restate_task</code> (<code>TRUE</code>: it
+repeats the original task with them).</p>
 <p>To see what another strategy would have sent on a run you already
 recorded, without calling a model, see “Another context strategy,
 offline” in <code><a href="../articles/observe.html">vignette("observe")</a></code>: it covers
@@ -1965,27 +2024,57 @@ offline” in <code><a href="../articles/observe.html">vignette("observe")</a></
 <code><a href="../reference/hr_context_removed.html">hr_context_removed()</a></code>, which reads back the text a
 compaction took out of a run, is in “What did each module change?”
 there.</p>
-<blockquote>
-<p>These defaults are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
-</blockquote>
 </div>
 <div class="section level2">
-<h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
+<h2 id="where-the-document-layer-builds-on-this">The document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
+</h2>
+<p>The readers size their prompts with <code><a href="../reference/hr_budget.html">hr_budget()</a></code>. A read
+takes a policy as the <code>context_policy</code> setting of
+<code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>: <code>refine</code> fits its draft and
+excerpt with <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code>, and the merges,
+<code>hierarchical</code> and <code>preview</code> cut their pieces with
+<code><a href="../reference/hr_truncate.html">hr_truncate()</a></code>. “What a request keeps” in
+<code><a href="../articles/readers.html">vignette("readers")</a></code> covers the setting. A write-up takes
+one as the <code>context_policy</code> argument of
+<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, for its gaps and its merges; the synthesis
+settings in <code><a href="../articles/review.html">vignette("review")</a></code> cover it.</p>
+</div>
+<div class="section level2">
+<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/core.html">vignette("core")</a></code>: the calls these prompts go into, and
+the trace that records them.</li>
+<li>
+<code><a href="../articles/models.html">vignette("models")</a></code>: the context windows and output caps
+the budget reads, and how tokens are counted.</li>
+<li>
+<code><a href="../articles/effort.html">vignette("effort")</a></code>: the reasoning effort that a cut can
+raise.</li>
+<li>
+<code><a href="../articles/compose.html">vignette("compose")</a></code>: steps and chains, where a summary
+step like the one above runs.</li>
+<li>
+<code><a href="../articles/readers.html">vignette("readers")</a></code>: the readers that use these
+functions on a document.</li>
+<li>
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: the context settings of a
+coding agent’s run.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="choosing-the-settings">Appendix: choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
 <p>Four options decide how much room <code><a href="../reference/hr_budget.html">hr_budget()</a></code> leaves for
 a prompt and what happens when a provider refuses one. Five more
 walkthroughs cover a conversation: the tags of its turns, masking,
 summaries, the decisions ledger and restarts.
-<code>gr_settings_table("options")</code> and
-<code>gr_settings_table("conversation")</code> list these settings as
-untested.</p>
-<blockquote>
-<p>These defaults are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
-</blockquote>
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"options"</code> and
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"conversation"</code> list
+these settings as untested.</p>
+<p>These defaults are provisional; see “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p>The defaults that keep a request as you built it,
 <code>condense = "none"</code>, <code>ledger = FALSE</code>, no restart
 and no summariser, are a design choice: a condensing mode stays
@@ -2007,8 +2096,8 @@ that matches the model (see <code><a href="../articles/models.html">vignette("mo
 exact tokenizer, a smaller margin gives more of the window to text.</p>
 <p><strong>Where the default came from.</strong> harnessr sets a tenth
 of the window to absorb the error of counting tokens locally; nobody has
-measured that error against it.
-<code>gr_settings_table("options")</code> lists it as untested.</p>
+measured that error against it. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"options"</code> lists it as untested.</p>
 <p><strong>How to test it.</strong> Compare the input room at each
 margin you consider, and the local count of your prompts with the prompt
 tokens your provider reports:</p>
@@ -2044,8 +2133,8 @@ replies use a small part of their reserve points to a smaller share,
 which gives the prompt the difference.</p>
 <p><strong>Where the defaults came from.</strong> A quarter of the
 window and a floor of 256 tokens are a guess at the room a short reply
-needs. Nobody has measured them.
-<code>gr_settings_table("options")</code> lists both as untested.</p>
+needs. Nobody has measured them. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"options"</code> lists both as untested.</p>
 <p><strong>How to test them.</strong> See how the input room moves with
 the share, on the model you use:</p>
 <div class="sourceCode" id="cb74"><pre class="downlit sourceCode r">
@@ -2083,8 +2172,8 @@ window means the local count is off, and a larger
 a retry only treats it.</p>
 <p><strong>Where the default came from.</strong> A retry is an extra
 paid request, so it is yours to ask for.
-<code>gr_settings_table("options")</code> lists the setting as
-untested.</p>
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"options"</code> lists the
+setting as untested.</p>
 <p><strong>How to test it.</strong> Run the requests that overflowed
 with your function set, and check the retried steps’ replies against the
 ones you expect, as in the example above.</p>
@@ -2100,8 +2189,10 @@ conversation: <code>tag</code> of <code><a href="../reference/hr_say.html">hr_sa
 (<code>"refetchable"</code>). A pinned turn is never masked or
 summarised, a verbatim turn is reworded only by a summariser you allow
 with <code>summary_tags</code>, and a refetchable turn is the first to
-go. The tags change what is sent only when <code>condense</code> is not
-<code>"none"</code> (see <a href="#set-masking">Masking</a> and <a href="#set-summary">Summaries</a>).</p>
+go. The tags change what is sent when <code>condense</code> is not
+<code>"none"</code> (see <a href="#set-masking">Masking</a> and <a href="#set-summary">Summaries</a>), and at a <a href="#restart">restart</a> whatever <code>condense</code> is: of the
+turns it replaces, a restart carries only those you wrote and
+pinned.</p>
 <p><strong>Signs they need changing.</strong> A turn of yours that
 pastes a long document or a tool’s output, which you could send again,
 is better tagged <code>"refetchable"</code>, or added with
@@ -2111,8 +2202,8 @@ can be pinned.</p>
 <p><strong>Where the defaults came from.</strong> Three rules: keep your
 requirements whole, carry figures, quotes and IDs as written, and
 condense first what can be fetched again. None of them has been compared
-in harnessr. <code>gr_settings_table("conversation")</code> lists all
-three as untested.</p>
+in harnessr. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"conversation"</code> lists all three as untested.</p>
 <p><strong>How to test them.</strong> Check the tags
 <code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> shows for each turn against what you meant
 to keep. Under masking, the <code>masked</code> column and the requests
@@ -2145,9 +2236,8 @@ request stays the list you would build by hand. Only refetchable turns
 are masked, since you can send them again. The trigger of 0.85, the keep
 share and the four recent turns are choices, not measurements. The
 newest batch is never masked, since a model that cannot see what it was
-last given asks for it again.
-<code>gr_settings_table("conversation")</code> lists all six as
-untested.</p>
+last given asks for it again. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"conversation"</code> lists all six as untested.</p>
 <p><strong>How to test them.</strong> Run
 <code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code> with the settings you consider, such as
 <code>hr_dialogue_check(mask_recent = 8)</code>, against your model, and
@@ -2190,9 +2280,8 @@ beside masking so the two can be compared, and stay off by default: a
 summary costs a request and lets a model decide what later requests
 keep. The trigger, keep share and recent turns follow masking’s;
 <code>"refetchable"</code> keeps the model’s replies whole unless you
-add <code>"verbatim"</code>.
-<code>gr_settings_table("conversation")</code> lists all nine as
-untested.</p>
+add <code>"verbatim"</code>. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"conversation"</code> lists all nine as untested.</p>
 <p><strong>How to test them.</strong> <code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code>
 plays one scripted dialogue with requirements and facts planted in early
 turns under <code>"none"</code>, <code>"mask"</code>,
@@ -2221,15 +2310,15 @@ applies.</p>
 requirement stated many turns back, or that mix an old value with the
 one that replaced it, point to a ledger. A long chat where you cannot
 keep the ledger by hand points to <code>ledger_propose</code>. Many
-rejected rows in <code>hr_ledger(conv, "deltas")</code> mean the
-proposals cost more than they bring: turn proposals off and write the
-ledger yourself.</p>
+rejected rows in <code><a href="../reference/hr_ledger.html">hr_ledger()</a></code> with <code>"deltas"</code>
+mean the proposals cost more than they bring: turn proposals off and
+write the ledger yourself.</p>
 <p><strong>Where the defaults came from.</strong> A ledger adds a
 message to every request and moves the point where the prompt cache
 stops matching, so it is off until you ask for it. The model only
 proposes changes, code checks each one, and a proposal costs a request,
-so proposals are off too. <code>gr_settings_table("conversation")</code>
-lists both as untested.</p>
+so proposals are off too. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"conversation"</code> lists both as untested.</p>
 <p><strong>How to test them.</strong> Run
 <code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code> twice against your model, once as it is
 and once with <code>ledger = TRUE, ledger_propose = TRUE</code>, and
@@ -2261,8 +2350,8 @@ model’s own replies and every tool output from the requests, so it stays
 off until you ask for it. The 8,000 characters are about 2,000 tokens,
 room for many short requirements, and were not measured; the
 400-character floor for a cut was not measured either.
-<code>gr_settings_table("conversation")</code> lists both as
-untested.</p>
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"conversation"</code> lists
+both as untested.</p>
 <p><strong>How to test them.</strong> The <code>"restart"</code> arm of
 <code><a href="../reference/hr_dialogue_check.html">hr_dialogue_check()</a></code> plays a scripted dialogue with a rule
 and a correction planted across its turns and restarts partway through;
@@ -2271,45 +2360,9 @@ compare it with the <code>"none"</code> ceiling, and pass
 to try other values. The <code>"conversation.restart"</code> steps show
 what each restart carried and left out, and the <code>tokens_in</code>
 of the requests after it give the saving.</p>
+<p>To see what was cut or condensed in a run you have made, go on to
+<code><a href="../articles/observe.html">vignette("observe")</a></code>.</p>
 </div>
-</div>
-<div class="section level2">
-<h2 id="where-the-document-layer-builds-on-this">The document layer builds on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
-</h2>
-<p>The readers size their prompts with <code><a href="../reference/hr_budget.html">hr_budget()</a></code>. A read
-takes a policy as the <code>context_policy</code> setting of
-<code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>: <code>refine</code> fits its draft and
-excerpt with <code><a href="../reference/hr_context_fit.html">hr_context_fit()</a></code>, and the merges,
-<code>hierarchical</code> and <code>preview</code> cut their pieces with
-<code><a href="../reference/hr_truncate.html">hr_truncate()</a></code>. “What a request keeps” in
-<code><a href="../articles/readers.html">vignette("readers")</a></code> covers the setting. A write-up takes
-one as the <code>context_policy</code> argument of
-<code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>, for its gaps and its merges; the synthesis
-settings in <code><a href="../articles/review.html">vignette("review")</a></code> cover it.</p>
-</div>
-<div class="section level2">
-<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
-</h2>
-<ul>
-<li>
-<code><a href="../articles/core.html">vignette("core")</a></code>: the calls these prompts go into, and
-the trace that records them.</li>
-<li>
-<code><a href="../articles/models.html">vignette("models")</a></code>: the context windows and output caps
-the budget reads, and how tokens are counted.</li>
-<li>
-<code><a href="../articles/effort.html">vignette("effort")</a></code>: the reasoning effort that a cut can
-raise.</li>
-<li>
-<code><a href="../articles/compose.html">vignette("compose")</a></code>: steps and chains, where a summary
-step like the one above runs.</li>
-<li>
-<code><a href="../articles/readers.html">vignette("readers")</a></code>: the readers that use these
-functions on a document.</li>
-<li>
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code>: the context settings of a
-coding agent’s run.</li>
-</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

@@ -18,7 +18,9 @@ when there are any, holds the raises of the traces folded into this one.
 The file holds everything
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
 needs, so save a trace to take a run out of the session that recorded
-it.
+it. That includes the prompts and replies, and so the text of your
+documents. `hr_options(mask_secrets = TRUE)`, off by default, masks
+key-shaped strings only. Read the file before you share it.
 
 ## Usage
 
@@ -74,7 +76,9 @@ read from as well.
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md),
 [`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
-[`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+[`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Trace files"
 
 ## Examples
 

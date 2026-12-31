@@ -86,7 +86,9 @@ to build the return value,
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
-[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md)
+[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Cutting text up: segmenters"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

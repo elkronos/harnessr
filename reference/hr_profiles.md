@@ -17,7 +17,9 @@ A data frame, one row per profile: `name`, `model`, `task_family`,
 
 ## See also
 
-[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Objectives and measured profiles"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

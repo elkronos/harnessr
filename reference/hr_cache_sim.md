@@ -98,7 +98,9 @@ before using its figures.
 ## See also
 
 [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
-[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md)
+[`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did it cost?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

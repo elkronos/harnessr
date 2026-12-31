@@ -61,7 +61,9 @@ any. "kept for full text" is `$forward` (include and unclear), and
 
 [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md),
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Counting and reporting the run"
 
 ## Examples
 
@@ -73,8 +75,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt"); writeLines("Revenue was 45.2 million.", f)
 s <- gr_screen(f, question = "What was revenue?",
                include = "Reports a revenue figure", client = cl)
-#> [1/1] file1b1415931164.txt
-#> Extracting 'file1b1415931164.txt' with the 'txt' extractor.
+#> [1/1] file1b26855e90.txt
+#> Extracting 'file1b26855e90.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'screen' (head|1|none) over 1 chunk(s).

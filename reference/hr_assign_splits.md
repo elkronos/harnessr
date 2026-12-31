@@ -135,6 +135,9 @@ are reported beside them.
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md)
 to write sheets for people to label the items,
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md).
+See
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "References and splits".
 
 Other reference sets:
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),

@@ -89,7 +89,9 @@ for the built-ins,
 [`gr_register_protocol()`](https://elkronos.github.io/harnessr/reference/gr_register_protocol.md),
 [`gr_protocol_save()`](https://elkronos.github.io/harnessr/reference/gr_protocol_save.md),
 [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
-[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md)
+[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The protocol"
 
 ## Examples
 

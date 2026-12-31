@@ -330,6 +330,9 @@ and
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 whose results carry a trace;
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).
+See
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "The trace".
 
 ## Examples
 
@@ -340,12 +343,12 @@ cl <- hr_mock_client(function(m, p) "an answer")
 invisible(hr_call(cl, "A question?", trace = tr, label = "ask"))
 hr_trace_event(tr, "tool", name = "search", call_id = "c1", status = "ok")
 print(tr)
-#> <gr_trace run_20261231062809.467_6e049a>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
+#> <gr_trace run_20261231162737.638_e8a715>  2 steps, 1 model calls, 7 in / 6 out tokens, 0 error(s)
 #>   steps: ask x1, event.tool x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.01 s (requests 19%, local 0%, overhead 81%)
+#>   time: 0.01 s (requests 17%, local 0%, overhead 83%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-31T06:28:09.467Z 
+#>   started: 2026-12-31T16:27:37.639Z 
 hr_trace_events(tr)[, c("step", "label", "note")]
 #>   step      label          note
 #> 1    2 event.tool search c1: ok
@@ -358,12 +361,12 @@ ch <- gr_segment(gr_example(), list(method = "sentence", max_tokens = 150))
 invisible(gr_read(ch, "What was revenue?", cl, "map_reduce", trace = tr))
 #> Reading with 'map_reduce' (all|N+logN|tree) over 5 chunk(s).
 print(tr)
-#> <gr_trace run_20261231062809.479_e6de68>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
+#> <gr_trace run_20261231162737.651_edd20f>  7 steps, 6 model calls, 1118 in / 36 out tokens, 0 error(s)
 #>   steps: map.answer x5, preflight x1, reduce x1 
 #>   cost: $0.0000 across mock-model, prices as of 2026-12
-#>   time: 0.07 s (requests 8%, local 0%, overhead 92%)
+#>   time: 0.06 s (requests 9%, local 0%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
-#>   started: 2026-12-31T06:28:09.480Z 
+#>   started: 2026-12-31T16:27:37.651Z 
 
 # One row per request, with what each cost and how long it took.
 reqs <- as.data.frame(tr)

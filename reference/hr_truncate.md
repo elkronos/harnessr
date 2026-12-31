@@ -89,7 +89,9 @@ units dropped, as `"units 2, 5"`), the token counts before and after and
 
 [`hr_context_policy()`](https://elkronos.github.io/harnessr/reference/hr_context_policy.md),
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
-[`hr_truncate_tokens()`](https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.md)
+[`hr_truncate_tokens()`](https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "`hr_truncate()`: keep the part you choose"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

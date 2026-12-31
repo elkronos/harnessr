@@ -88,6 +88,9 @@ Association*, 22(158), 209-212.
 
 ## See also
 
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Appendix: the statistics underneath"
+
 Other statistics:
 [`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md),
 [`hr_alt_test()`](https://elkronos.github.io/harnessr/reference/hr_alt_test.md),

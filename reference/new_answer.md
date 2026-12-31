@@ -64,6 +64,10 @@ new_answer(
   `TRUE` if anything degraded: a failed call, a dropped chunk, a
   truncated prompt. The help pages tell callers to check this before
   trusting `$answer`, so set it whenever anything degraded.
+  `new_answer()` also sets it to `TRUE`, with the reason in `$notes`,
+  when the text cites a chunk not in `chunks_sent` (`cited_unknown`) or
+  holds a citation it cannot read (`cited_unparsed`), or when `evidence`
+  has a `verified` column with a `FALSE` in it (`unverified_evidence`).
 
 - notes:
 
@@ -99,7 +103,9 @@ A
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
-[`new_chunks()`](https://elkronos.github.io/harnessr/reference/new_chunks.md)
+[`new_chunks()`](https://elkronos.github.io/harnessr/reference/new_chunks.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Write your own reader"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

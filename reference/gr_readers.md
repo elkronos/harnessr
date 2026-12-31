@@ -30,7 +30,9 @@ and filled for one registered with
 [`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-to run several and compare
+to run several and compare,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Listing the readers"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

@@ -65,7 +65,9 @@ rubric with `hr_rubric_mismatch` (and `hr_bad_rubric`).
 ## See also
 
 [`hr_rubric_save()`](https://elkronos.github.io/harnessr/reference/hr_rubric_save.md),
-[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md)
+[`hr_judge_validation_save()`](https://elkronos.github.io/harnessr/reference/hr_judge_validation_save.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Sharing a validation record"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -109,7 +111,7 @@ hr_rubric_save(shared, path)
 back <- hr_rubric_read(path)
 back$validations[[1]]
 #> <hr_judge_validation> config 1cd1336f69cd (grade, mock-model)
-#>   origin: file, record_sha256 3bc54ae375fc
+#>   origin: file, record_sha256 ab45a4d32e92
 #>   task: not given, labels_sha256 136262ce7a9c
 #>   items: 120 labelled (60 positive, 60 negative), 0 unresolved, 0 dropped
 #>   scale: binary collapse of the rubric's levels; positive = pass (its pass levels), every other level negative

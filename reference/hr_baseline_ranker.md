@@ -121,6 +121,9 @@ Association*, 13(2), 206-219.
 
 ## See also
 
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Baselines without a model"
+
 Other baselines:
 [`hr_baseline_classifier()`](https://elkronos.github.io/harnessr/reference/hr_baseline_classifier.md),
 [`hr_tfidf()`](https://elkronos.github.io/harnessr/reference/hr_tfidf.md)

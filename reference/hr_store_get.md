@@ -113,7 +113,9 @@ A whole number no double holds, such as a long 64-bit id in a run's
 
 [`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
 [`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
-[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+[`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Reading a run back"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),

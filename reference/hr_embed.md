@@ -130,7 +130,10 @@ for `method = "semantic"`,
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
 for `reader = "retrieve"`,
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
-for the embedding models in the registry
+for the embedding models in the registry,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Model and endpoint: `model`, `api`, `api_base`, `api_headers`
+and `embedding_model`"
 
 ## Examples
 

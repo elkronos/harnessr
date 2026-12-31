@@ -4,14 +4,17 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Compose, Budget, Cache, Record and Check Model Calls • harnessr</title>
+<title>An R package to build and test your own language model harness • harnessr</title>
 <script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Compose, Budget, Cache, Record and Check Model Calls">
-<meta name="description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. The statistics follow published methods, among them the paired score interval of Tango (1998) &lt;doi:10.1002/(SICI)1097-0258(19980430)17:8%3C891::AID-SIM780%3E3.0.CO;2-B&gt;, the alternative annotator test of Calderon, Reichart and Dror (2025) &lt;doi:10.18653/v1/2025.acl-long.782&gt; and the screening stopping test of Callaghan and Mueller-Hansen (2020) &lt;doi:10.1186/s13643-020-01521-4&gt;; each help page gives its references. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
-<meta property="og:description" content="A toolkit for composing calls to large language models and keeping them under control: spending limits checked before each request, a response cache keyed on everything that changes a reply, recordings that can be replayed offline, a structured trace of every call, and checks of what came back. On top of that core sits a document-reading layer that ingests files, segments them into chunks, reads them to answer a question, and screens, extracts from and synthesises across a corpus. A coding-agent layer, also on the core, gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, checks the change with the repositorys tests, and measures which settings help. The statistics follow published methods, among them the paired score interval of Tango (1998) &lt;doi:10.1002/(SICI)1097-0258(19980430)17:8%3C891::AID-SIM780%3E3.0.CO;2-B&gt;, the alternative annotator test of Calderon, Reichart and Dror (2025) &lt;doi:10.18653/v1/2025.acl-long.782&gt; and the screening stopping test of Callaghan and Mueller-Hansen (2020) &lt;doi:10.1186/s13643-020-01521-4&gt;; each help page gives its references. Any client fits: an OpenAI-compatible endpoint, a provider through ellmer', a function of your own or an offline mock. Every stage is registry-based, so users can add their own extractors, cleaners, segmenters, readers, embedders and steps without editing the package.">
+<script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
+<meta property="og:title" content="An R package to build and test your own language model harness">
+<meta name="description" content="An R package that gives you the parts to build your own harness around a language model, and the experiments to find out which version works best for your work.
+">
+<meta property="og:description" content="An R package that gives you the parts to build your own harness around a language model, and the experiments to find out which version works best for your work.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -38,36 +41,45 @@
 <li><a class="dropdown-item" href="articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -89,26 +101,37 @@
 <div class="page-header"><h1 id="harnessr">harnessr<a class="anchor" aria-label="anchor" href="#harnessr"></a>
 </h1></div>
 <p><a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check.yaml/badge.svg" alt="R CMD check on Linux"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/R-CMD-check-macos.yaml/badge.svg" alt="R CMD check on macOS"></a> <a href="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml" class="external-link"><img src="https://github.com/elkronos/harnessr/actions/workflows/tests.yaml/badge.svg" alt="tests"></a></p>
-<p>harnessr is an R package for building and running workflows with large language models. Its core groups calls into steps and chains, checks spending limits before each request and validates replies. It records every call in a trace you can save and replay offline. Caching replies lets you repeat a request without paying twice. The package works with OpenAI-compatible endpoints, the Messages API, any provider ellmer supports, your own R functions and offline stand-ins.</p>
-<p>You can use harnessr on its own in R or pair it with <a href="#how-reviewr-uses-harnessr">reviewr</a>, a local Shiny app for checking evidence, revising a draft and reviewing R code. <a href="https://elkronos.github.io/reviewr/" class="external-link">Try the interactive examples</a> in your browser without installing either project.</p>
-<p>The document layer builds on the core. For one document, <code><a href="reference/answer_document.html">answer_document()</a></code> picks an ingest, a segmentation and a reading strategy, and returns an answer with the trace of everything it did. For a folder, <code><a href="reference/gr_screen.html">gr_screen()</a></code> decides which documents count, <code><a href="reference/gr_extract.html">gr_extract()</a></code> fills a typed schema across all of them, and <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code> writes the result up, citing the rows each section rests on and flagging any sentence that cites none.</p>
-<p>The coding-agent layer sits on the core too. <code><a href="reference/ag_run.html">ag_run()</a></code> gives a model a task in a copy of a repository, with tools, a policy, a sandbox and hard limits, and checks the change with the repository’s tests. <code><a href="reference/ag_calibrate.html">ag_calibrate()</a></code> and the task-set functions measure which settings help.</p>
-<p>Every run leaves a record. The trace holds each request, its tokens and its cost, and each step that was not a request. From it harnessr draws a report with a timeline, counts how often each module (an optional part of a run, such as repair rounds or a context strategy) acted, replays the run offline and, for agent runs, says in words what went wrong.</p>
-<div class="float">
-<img src="reference/figures/layers.svg" alt="Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them."><div class="figcaption">Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them.</div>
-</div>
+<p>harnessr gives you the parts to build your own harness around a language model (calls, limits, checks, steps, readers, tools, agents) and the experiments to find out which version works best for your work. Use the ready-made functions, exchange a part, or join parts your own way.</p>
+<p>A <em>harness</em> is the code around the model: what you send, what you do with the reply, when you ask again and when you stop. harnessr is an R package for people who write R. You need no experience with language models.</p>
+<p>harnessr includes no model and no prices: you connect a provider or a local model, and set the prices you pay. It does not claim that one design works better than another. You test that on your own examples. It cannot stop a model from making things up.</p>
+<p>Three guides show the way in:</p>
+<ul>
+<li>
+<strong>Build.</strong> <a href="https://elkronos.github.io/harnessr/articles/first-harness.html">Your first harness</a> goes from one call to a chain with a check, and compares the two. It runs offline.</li>
+<li>
+<strong>Exchange a part.</strong> <a href="https://elkronos.github.io/harnessr/articles/extending.html">Extending harnessr</a> shows how to add a reader, a tool or a check of your own and use it like the built-in ones.</li>
+<li>
+<strong>Test.</strong> <a href="https://elkronos.github.io/harnessr/articles/evaluate.html">Measuring and comparing configurations</a> runs your versions over examples whose right answer you know, and reports the difference with its interval.</li>
+</ul>
+<p>The core checks spending limits before each request, records each call in a trace you can save and replay offline, and can cache replies so that you do not pay twice. It works with OpenAI-compatible endpoints, the Messages API, any provider ellmer supports, your own R functions and offline stand-ins. On top of it, the document layer answers questions about one document (<code><a href="reference/answer_document.html">answer_document()</a></code>) and screens, extracts from and writes up a folder of them (<code><a href="reference/gr_screen.html">gr_screen()</a></code>, <code><a href="reference/gr_extract.html">gr_extract()</a></code>, <code><a href="reference/gr_synthesise.html">gr_synthesise()</a></code>). The coding-agent layer gives a model a task in a copy of a repository, in a sandbox with hard limits, and checks the change with the repository’s tests (<code><a href="reference/ag_run.html">ag_run()</a></code>).</p>
+<p><img src="reference/figures/layers.svg" alt="Three layers. Your R code calls the document layer (gr_ functions, which read, screen and extract from documents), the coding-agent layer (ag_ functions, which run a model on a coding task in a sandbox) or the core (hr_ functions). Both layers call the core, which sends every model request to a provider over HTTP or through ellmer, your own function, a mock or a recording. The core never calls the layers above it, and the two layers meet only through the core’s registry, where tools pass between them."><!-- --></p>
 <p>The document functions (<code>gr_</code>) and the agent functions (<code>ag_</code>) build on the core functions (<code>hr_</code>). The core never calls either, and the two meet only through the core’s registry: a tool one layer registers, a run of the other may offer.</p>
 <div class="section level2">
 <h2 id="install">Install<a class="anchor" aria-label="anchor" href="#install"></a>
 </h2>
-<p>Requires R 4.1 or later. The only non-base hard dependencies are <code>digest</code>, <code>httr</code> and <code>jsonlite</code>. Install the 0.9.0 release, or the development version:</p>
+<p>harnessr needs R 4.1 or later. You install it from GitHub; it is not on CRAN. This gives you the development version, the one the website documents:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"knitr"</span>, <span class="st">"rmarkdown"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co"># The 0.9.0 release</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr@v0.9.0"</span>, build_vignettes <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="co"># The development version, which the website documents</span></span>
-<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr"</span>, build_vignettes <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<p><code>build_vignettes = TRUE</code> installs the guides, so <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> works. Building them needs <code>knitr</code>, <code>rmarkdown</code> and Pandoc. Pandoc comes with RStudio; without RStudio, install it from <a href="https://pandoc.org/installing.html" class="external-link uri">https://pandoc.org/installing.html</a> first, or leave out <code>build_vignettes = TRUE</code>. From a local checkout, <code>remotes::install_local("path/to/harnessr")</code> does the same.</p>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"remotes"</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr"</span><span class="op">)</span></span></code></pre></div>
+<p>The only packages it always needs beyond R’s own are <code>digest</code>, <code>httr</code> and <code>jsonlite</code>. From a local checkout, use <code>remotes::install_local("path/to/harnessr")</code>.</p>
+<p>The last release is 0.9.0. It lacks the guides <code>first-harness</code>, <code>workflows</code>, <code>swarms</code>, <code>conditions</code> and <code>review-check</code>, and the functions for workflows, swarms and teams:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr@v0.9.0"</span><span class="op">)</span></span></code></pre></div>
+<p>Every guide is on the website. To have them in R too, so that <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> and the others work, install with <code>build_vignettes = TRUE</code>. That runs each guide and can take a quarter of an hour. It needs <code>knitr</code>, <code>rmarkdown</code> and Pandoc. RStudio includes Pandoc; without RStudio, install it from <a href="https://pandoc.org/installing.html" class="external-link uri">https://pandoc.org/installing.html</a> first:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"knitr"</span>, <span class="st">"rmarkdown"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">remotes</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"elkronos/harnessr"</span>, build_vignettes <span class="op">=</span> <span class="cn">TRUE</span>, force <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<p>Without <code>force = TRUE</code>, remotes skips the install when you already have this version.</p>
 <p>Some features need an optional package: <code>pdftools</code> to read PDFs, <code>ellmer</code> for providers <code><a href="reference/hr_client.html">hr_client()</a></code> does not reach itself (it covers OpenAI-compatible endpoints and the Messages API), and a few more. harnessr checks for one when a feature needs it and stops with an error that names a missing one, unless it can carry on without it. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> lists each package with the feature that needs it.</p>
 <p>harnessr was called readgpt up to version 0.6.0. If you have code written for readgpt, <code><a href="articles/migrate.html">vignette("migrate")</a></code> lists the old names and what replaced them.</p>
 </div>
@@ -116,7 +139,7 @@
 <h2 id="a-first-call">A first call<a class="anchor" aria-label="anchor" href="#a-first-call"></a>
 </h2>
 <p>This call goes through the core, with <code><a href="reference/hr_mock_client.html">hr_mock_client()</a></code> standing in for a model so it runs without a key. The trace records the request, its tokens and its cost:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">cl</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">m</span>, <span class="va">p</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span>
@@ -131,7 +154,7 @@
 <h2 id="a-question-about-a-document">A question about a document<a class="anchor" aria-label="anchor" href="#a-question-about-a-document"></a>
 </h2>
 <p>Try the bundled annual report with the same offline client. You supply the reply in this example. You can check the reading steps without sending the report to a provider.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in fiscal 2024?"</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span></span>
 <span><span class="va">decisions</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_decisions.html">hr_decisions</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
 <span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_trace_html.html">hr_trace_html</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span></span>
@@ -145,7 +168,7 @@
 <span><span class="co">#&gt; $partial</span></span>
 <span><span class="co">#&gt; [1] FALSE</span></span></code></pre></div>
 <p>The <code>fast</code> reader includes the whole report as evidence. Find the line with the amount and check which year it describes.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lines</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/strsplit.html" class="external-link">strsplit</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">evidence</span><span class="op">$</span><span class="va">text</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="st">"\n"</span><span class="op">)</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grep</a></span><span class="op">(</span><span class="st">"reported revenue"</span>, <span class="va">lines</span>, value <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
 <p>The report gives 45.2 million dollars for 2024 and 38.7 million for 2023. Changing the year in the question won’t change the mock reply.</p>
@@ -153,20 +176,43 @@
 <p>To pick a recipe yourself, pass <code>recipe = "needle"</code> to <code><a href="reference/answer_document.html">answer_document()</a></code>. <code><a href="articles/readers.html">vignette("readers")</a></code> explains how to choose one, and <code><a href="reference/gr_compare.html">gr_compare()</a></code> runs several recipes over one document and reports what each cost and answered. For a folder of documents, <code><a href="articles/review.html">vignette("review")</a></code> covers screening, extraction and synthesis.</p>
 </div>
 <div class="section level2">
+<h2 id="connecting-a-model">Connecting a model<a class="anchor" aria-label="anchor" href="#connecting-a-model"></a>
+</h2>
+<p>Put your OpenAI key in <code>.Renviron</code> as <code>OPENAI_API_KEY=sk-...</code>, or set it for the session:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span></code></pre></div>
+<p>harnessr knows each built-in model’s limits but ships no prices, because providers change them more often than the package is released. Set the price you pay for the model you use, so the default limit of 5 US dollars counts its requests. Without a price, <code><a href="reference/hr_call.html">hr_call()</a></code> and the document functions still send a request, and warn that the limit does not cover it. <code><a href="reference/ag_run.html">ag_run()</a></code> refuses to start unless you pass <code>allow_uncapped = TRUE</code>.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
+<span><span class="co"># prices.</span></span>
+<span><span class="fu"><a href="reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">12</span><span class="op">)</span></span></code></pre></div>
+<p>Then ask the question from above again, this time of the real model. The output is not shown here, because the call costs money. It sends the whole bundled report:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/hr_options.html">hr_options</a></span><span class="op">(</span>max_cost_usd <span class="op">=</span> <span class="fl">0.50</span><span class="op">)</span>   <span class="co"># a limit for each run</span></span>
+<span><span class="va">ans</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/answer_document.html">answer_document</a></span><span class="op">(</span><span class="fu"><a href="reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"What was revenue in fiscal 2024?"</span>, client <span class="op">=</span> <span class="fu"><a href="reference/hr_client.html">hr_client</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">ans</span></span>
+<span><span class="va">ans</span><span class="op">$</span><span class="va">partial</span>                       <span class="co"># TRUE when anything went wrong</span></span>
+<span><span class="fu"><a href="reference/hr_trace_cost.html">hr_trace_cost</a></span><span class="op">(</span><span class="va">ans</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>          <span class="co"># what it cost</span></span></code></pre></div>
+<p><code><a href="reference/hr_client.html">hr_client()</a></code> is the default client of <code><a href="reference/answer_document.html">answer_document()</a></code>, so you can leave it out there. <code><a href="reference/hr_call.html">hr_call()</a></code> and <code><a href="reference/ag_run.html">ag_run()</a></code> need it in place of the stand-in. “Clients” in <code><a href="articles/core.html">vignette("core")</a></code> covers company gateways, other providers, local models through ellmer and any other backend. <code><a href="articles/models.html">vignette("models")</a></code> shows how to set many prices from a file and keep them current.</p>
+</div>
+<div class="section level2">
 <h2 id="a-coding-agent-run">A coding-agent run<a class="anchor" aria-label="anchor" href="#a-coding-agent-run"></a>
 </h2>
 <p>Start with the <a href="https://elkronos.github.io/harnessr/articles/agent.html">offline coding example</a>. It creates a temporary Git repository and uses scripted replies to fix a function. You can inspect the patch and test result without an API key.</p>
-<p>To try your own repository, replace <code>path/to/repo</code> below. Set the model key and prices as in “Connecting a model”. You’ll need Docker or Colima for the container. The provider can receive code and tool output during the run, so choose a repository you have permission to share.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<p>To try your own repository, replace <code>path/to/repo</code> below. Set the model key and prices as in “Connecting a model” above. You’ll need Docker or Colima for the container. The provider can receive code and tool output during the run, so choose a repository you have permission to share.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="reference/ag_sandbox_image.html">ag_sandbox_image</a></span><span class="op">(</span><span class="op">)</span>   <span class="co"># builds the container image, once</span></span>
-<span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"path/to/repo"</span>, <span class="st">"Make f() add one to its argument."</span>, test <span class="op">=</span> <span class="st">"testthat"</span><span class="op">)</span></span>
+<span><span class="va">task</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/ag_task.html">ag_task</a></span><span class="op">(</span><span class="st">"path/to/repo"</span>, <span class="st">"Make f() add one to its argument."</span>,</span>
+<span>                test <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Rscript"</span>, <span class="st">"-e"</span>, <span class="st">"testthat::test_local('.')"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">res</span>  <span class="op">&lt;-</span> <span class="fu"><a href="reference/ag_run.html">ag_run</a></span><span class="op">(</span><span class="va">task</span>, <span class="fu"><a href="reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"gpt-5.6-terra"</span>, api <span class="op">=</span> <span class="st">"chat"</span><span class="op">)</span>,</span>
 <span>               <span class="fu"><a href="reference/hr_config.html">hr_config</a></span><span class="op">(</span><span class="st">"automated"</span><span class="op">)</span>, model <span class="op">=</span> <span class="st">"gpt-5.6-terra"</span>,</span>
 <span>               sandbox <span class="op">=</span> <span class="st">"container"</span>, run_dir <span class="op">=</span> <span class="st">"runs/add-one"</span><span class="op">)</span></span>
 <span><span class="va">res</span>              <span class="co"># how the run ended, its steps, calls and spend</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">patch</span><span class="op">)</span>   <span class="co"># the change, as a patch</span></span>
 <span><span class="fu"><a href="reference/hr_module_indicators.html">hr_module_indicators</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">trace</span><span class="op">)</span>  <span class="co"># how often each module fired, and at which steps</span></span>
+<span>                                 <span class="co"># (`tests` reads 0 even when they ran: see report.html)</span></span>
 <span><span class="fu"><a href="reference/ag_diagnose.html">ag_diagnose</a></span><span class="op">(</span><span class="st">"runs"</span><span class="op">)</span>              <span class="co"># a row per agent run, a row per problem, findings in words</span></span></code></pre></div>
+<p>The <code>test</code> command above is for an R package. <code>test_local()</code> loads the package before it runs the tests. The shorter <code>test = "testthat"</code> runs <code><a href="https://testthat.r-lib.org/reference/test_dir.html" class="external-link">testthat::test_dir()</a></code>, which does not load it. The tests run in the container without a network, so its image must hold testthat, pkgload and the packages yours imports. The image from <code><a href="reference/ag_sandbox_image.html">ag_sandbox_image()</a></code> has the first two; <a href="https://elkronos.github.io/harnessr/articles/agent.html">the agent guide</a> says how to use an image of your own.</p>
 <p>The run works in a fresh copy of the repository at a commit and leaves your working tree alone. Check <code>res$status</code> and the test rounds in <code>runs/add-one/report.html</code> before using <code>runs/add-one/patch.diff</code>. A run with no test command can end <code>"submitted"</code> without passing any tests.</p>
 <p>Five caps are on under every profile: 100 steps, 120 calls, 3 US dollars, 1800 seconds and 2 million tokens. With a real model, <code><a href="reference/ag_run.html">ag_run()</a></code> refuses to start without the container, and without the dollar cap unless you pass <code>allow_uncapped = TRUE</code>.</p>
 </div>
@@ -174,7 +220,7 @@
 <h2 id="what-a-run-did">What a run did<a class="anchor" aria-label="anchor" href="#what-a-run-did"></a>
 </h2>
 <p>Every call above left a record: a trace you passed in, <code>ans$trace</code> and <code>res$trace</code> are traces, and an agent run also writes a folder (<code>run_dir</code>) with the trace, the patch, the result and a <code>report.html</code> page. The last two lines of the agent example read such a run back; these read the others:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue in fiscal 2024?"</span>, trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"ask"</span><span class="op">)</span></span>
 <span><span class="va">page</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"run.html"</span><span class="op">)</span></span>
@@ -186,7 +232,7 @@
 <div class="section level2">
 <h2 id="how-reviewr-uses-harnessr">How reviewr uses harnessr<a class="anchor" aria-label="anchor" href="#how-reviewr-uses-harnessr"></a>
 </h2>
-<p>For a literature review, <a href="https://github.com/elkronos/reviewr" class="external-link">reviewr</a> uses harnessr’s <code><a href="reference/gr_screen.html">gr_screen()</a></code> and <code><a href="reference/gr_extract.html">gr_extract()</a></code> with an offline client to screen excerpts and extract findings. You can read the cited page beside your draft, mark a claim as verified or incorrect and save your notes and revisions in the local project.</p>
+<p><a href="https://github.com/elkronos/reviewr" class="external-link">reviewr</a> is a local Shiny app for checking evidence, revising a draft and reviewing R code. You can <a href="https://elkronos.github.io/reviewr/" class="external-link">try its interactive examples</a> in your browser without installing either project. For a literature review, reviewr uses harnessr’s <code><a href="reference/gr_screen.html">gr_screen()</a></code> and <code><a href="reference/gr_extract.html">gr_extract()</a></code> with an offline client to screen excerpts and extract findings. You can read the cited page beside your draft, mark a claim as verified or incorrect and save your notes and revisions in the local project.</p>
 <p>For the coding example above, open <code>runs/add-one/result.json</code> in <a href="https://github.com/elkronos/reviewr/blob/main/docs/GUIDE.md#coding-replay" class="external-link">Coding replay</a> to see the status and recorded counts from <code><a href="reference/ag_run.html">ag_run()</a></code> without running the code again.</p>
 <table class="table">
 <colgroup>
@@ -223,22 +269,19 @@
 <p>The examples use sample data and reset when you reload the page. <a href="https://github.com/elkronos/reviewr#run-reviewr" class="external-link">Run reviewr locally</a> to work with your own files and keep your decisions between sessions.</p>
 </div>
 <div class="section level2">
-<h2 id="connecting-a-model">Connecting a model<a class="anchor" aria-label="anchor" href="#connecting-a-model"></a>
+<h2 id="what-is-tested-and-what-is-not">What is tested and what is not<a class="anchor" aria-label="anchor" href="#what-is-tested-and-what-is-not"></a>
 </h2>
-<p>Put your OpenAI key in <code>.Renviron</code> as <code>OPENAI_API_KEY=sk-...</code>, or set it for the session:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span></span></code></pre></div>
-<p>harnessr knows each built-in model’s limits but ships no prices, because providers change them more often than the package is released. Set the price you pay for the model you use, so the default limit of 5 US dollars counts its requests. Without a price, a request is still sent, with a warning that the limit does not cover it.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
-<span><span class="co"># prices.</span></span>
-<span><span class="fu"><a href="reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, input_usd <span class="op">=</span> <span class="fl">2</span>, output_usd <span class="op">=</span> <span class="fl">12</span><span class="op">)</span></span></code></pre></div>
-<p>Then <code><a href="reference/answer_document.html">answer_document()</a></code> runs against the real model when you leave out <code>client</code>, and <code><a href="reference/hr_call.html">hr_call()</a></code> and <code><a href="reference/ag_run.html">ag_run()</a></code> do when you give them <code><a href="reference/hr_client.html">hr_client()</a></code> in place of the stand-in. <code><a href="articles/harnessr.html">vignette("harnessr")</a></code> covers the other ways to give a key, company gateways, other providers and local models through ellmer, and any other backend. <code><a href="articles/models.html">vignette("models")</a></code> shows how to set many prices from a file and keep them current.</p>
+<ul>
+<li>The tests and the guides run offline with stand-in models. They show that the code does what its pages say. They say nothing about how well a real model does.</li>
+<li>Many default settings are starting values that nobody has compared with the alternatives yet. The <a href="https://elkronos.github.io/harnessr/articles/settings.html">settings reference</a> marks where a default came from when that is declared. A blank status means nothing is declared.</li>
+<li>No study of harnessr shows that several agents, or a designed workflow, do better than one agent or one call. Compare them on your own examples.</li>
+</ul>
+<p><a href="https://github.com/elkronos/harnessr/blob/main/CONTRIBUTING.md" class="external-link">CONTRIBUTING.md</a> says how to run the tests, and what evidence a changed default needs.</p>
 </div>
 <div class="section level2">
 <h2 id="guides">Guides<a class="anchor" aria-label="anchor" href="#guides"></a>
 </h2>
-<p>Each guide runs offline, without a key. All are on the website, <a href="https://elkronos.github.io/harnessr/" class="uri">https://elkronos.github.io/harnessr/</a>, under the same groups as here, with the reference for every function. Once installed, each is also in R as <code>vignette("name")</code>. The table says where to start for each goal; the lists below give every guide. For a picture of the main functions, see the <a href="https://elkronos.github.io/harnessr/articles/map.html">map</a>.</p>
+<p>Each guide runs offline, without a key. All are on the website, <a href="https://elkronos.github.io/harnessr/" class="uri">https://elkronos.github.io/harnessr/</a>, under the same groups as here, with the reference for every function. If you installed them, each is also in R as <code>vignette("name")</code>. The table says where to start for each goal; the lists below give every guide. For a picture of the main functions, see the <a href="https://elkronos.github.io/harnessr/articles/map.html">map</a>.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -252,6 +295,33 @@
 </tr></thead>
 <tbody>
 <tr>
+<td>ask a question of one document</td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/harnessr.html">harnessr</a> (Get started)</td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/readers.html">readers</a>, <a href="https://elkronos.github.io/harnessr/articles/models.html">models</a>, <a href="https://elkronos.github.io/harnessr/articles/runs.html">runs</a>
+</td>
+</tr>
+<tr>
+<td>build a harness of my own and test it</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/first-harness.html">first-harness</a></td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/workflows.html">workflows</a>, <a href="https://elkronos.github.io/harnessr/articles/extending.html">extending</a>, <a href="https://elkronos.github.io/harnessr/articles/evaluate.html">evaluate</a>
+</td>
+</tr>
+<tr>
+<td>find out which of my prompts or models is better</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/evaluate.html">evaluate</a></td>
+<td><a href="https://elkronos.github.io/harnessr/articles/experiments.html">experiments</a></td>
+</tr>
+<tr>
+<td>review a folder of documents</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/review.html">review</a></td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/ingest.html">ingest</a>, <a href="https://elkronos.github.io/harnessr/articles/segment.html">segment</a>, <a href="https://elkronos.github.io/harnessr/articles/review-check.html">review-check</a>
+</td>
+</tr>
+<tr>
 <td>call a model with limits and a record</td>
 <td><a href="https://elkronos.github.io/harnessr/articles/core.html">core</a></td>
 <td>
@@ -259,21 +329,29 @@
 </td>
 </tr>
 <tr>
-<td>ask a question of one document</td>
+<td>build a workflow with checks, loops or a person’s approval</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/workflows.html">workflows</a></td>
 <td>
-<a href="https://elkronos.github.io/harnessr/articles/harnessr.html">harnessr</a> (Get started)</td>
-<td><a href="https://elkronos.github.io/harnessr/articles/readers.html">readers</a></td>
+<a href="https://elkronos.github.io/harnessr/articles/compose.html">compose</a>, <a href="https://elkronos.github.io/harnessr/articles/swarms.html">swarms</a>
+</td>
 </tr>
 <tr>
-<td>review a folder of documents</td>
-<td><a href="https://elkronos.github.io/harnessr/articles/review.html">review</a></td>
-<td><a href="https://elkronos.github.io/harnessr/articles/ingest.html">ingest</a></td>
+<td>add a reader, tool or step of my own</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/extending.html">extending</a></td>
+<td><a href="https://elkronos.github.io/harnessr/articles/compose.html">compose</a></td>
 </tr>
 <tr>
 <td>run a coding agent on a repository</td>
 <td><a href="https://elkronos.github.io/harnessr/articles/agent.html">agent</a></td>
 <td>
 <a href="https://elkronos.github.io/harnessr/articles/agent-internals.html">agent-internals</a>, <a href="https://elkronos.github.io/harnessr/articles/configuration.html">configuration</a>, <a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">agent-safety</a>
+</td>
+</tr>
+<tr>
+<td>have several agents work at once</td>
+<td><a href="https://elkronos.github.io/harnessr/articles/swarms.html">swarms</a></td>
+<td>
+<a href="https://elkronos.github.io/harnessr/articles/agent.html">agent</a>, <a href="https://elkronos.github.io/harnessr/articles/experiments.html">experiments</a>
 </td>
 </tr>
 <tr>
@@ -316,11 +394,6 @@
 <a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">agent-safety</a>, <a href="https://elkronos.github.io/harnessr/articles/review.html">review</a>
 </td>
 </tr>
-<tr>
-<td>add a reader, tool or step of my own</td>
-<td><a href="https://elkronos.github.io/harnessr/articles/extending.html">extending</a></td>
-<td><a href="https://elkronos.github.io/harnessr/articles/compose.html">compose</a></td>
-</tr>
 </tbody>
 </table>
 <div class="section level3">
@@ -328,11 +401,39 @@
 </h3>
 <ul>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/harnessr.html">Get started</a> (<code>harnessr</code>): the ideas, installing, connecting, the core in brief (a call, its trace, prices and limits, context, effort), then a first question about a document checked from start to finish, cost, a glossary.</li>
+<a href="https://elkronos.github.io/harnessr/articles/harnessr.html">Get started</a> (<code>harnessr</code>): installing, the ideas, a first call, a first chain and a first question about a document.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/articles.html">All articles</a> (<code>articles</code>): one paragraph per guide saying what it covers and which functions it shows.</li>
+<a href="https://elkronos.github.io/harnessr/articles/articles.html">All articles</a> (<code>articles</code>): one paragraph for each guide, with the functions it shows.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/map.html">Map of harnessr</a> (<code>map</code>): on the website only. The main functions of each layer, grouped by what they do; choose one for what it does, its arguments and the guide section that explains it.</li>
+<a href="https://elkronos.github.io/harnessr/articles/map.html">Map of harnessr</a> (<code>map</code>): on the website only: five things you can build, and the main functions of each layer.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="build-your-own">Build your own<a class="anchor" aria-label="anchor" href="#build-your-own"></a>
+</h3>
+<ul>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/first-harness.html">Your first harness: build it, change it, test it</a> (<code>first-harness</code>): one job from a single call to a chain with a check, compared on twelve labelled messages.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/workflows.html">Building workflows</a> (<code>workflows</code>): steps joined with checks, loops, limits, agents and a person’s approval.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/compose.html">Composing steps into chains</a> (<code>compose</code>): steps of your own and built-in ones in a chain, and versions of it with other settings.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/extending.html">Extending harnessr</a> (<code>extending</code>): a step, reader, tool or other part of your own, used like a built-in one.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/automate.html">Choosing how much to automate</a> (<code>automate</code>): which waiting steps a rule or a model may take over from you, and which always need a person.</li>
+</ul>
+</div>
+<div class="section level3">
+<h3 id="test-what-works">Test what works<a class="anchor" aria-label="anchor" href="#test-what-works"></a>
+</h3>
+<ul>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/evaluate.html">Measuring and comparing configurations</a> (<code>evaluate</code>): your versions compared on examples whose right answer you know, and what you may claim.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/experiments.html">Experiments, calibration and proposals</a> (<code>experiments</code>): a setting compared over tasks and seeds, and the path from a result to a signed change.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/judges.html">Judges and human review</a> (<code>judges</code>): a model that grades answers, checked against people before you use it.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -340,31 +441,19 @@
 </h3>
 <ul>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/core.html">The core: calls, clients and results</a> (<code>core</code>): calls without a document, every kind of client, what a result holds, the trace, structured replies, checks, signals, errors by class.</li>
+<a href="https://elkronos.github.io/harnessr/articles/core.html">The core: calls, clients and results</a> (<code>core</code>): calls, clients, results, the trace, structured replies and tool calls.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/models.html">Models, prices and tokens</a> (<code>models</code>): what harnessr knows about a model, adding one, setting the prices you pay, cost estimates, models with no price or old prices, and counting tokens.</li>
+<a href="https://elkronos.github.io/harnessr/articles/models.html">Models, prices and tokens</a> (<code>models</code>): the models harnessr knows, the prices you set, cost estimates and token counts.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/context.html">Context: budgets, fitting and cutting</a> (<code>context</code>): how much room a prompt has, fitting its pieces into that room, which part of a cut piece is kept, and the cuts the trace records.</li>
+<a href="https://elkronos.github.io/harnessr/articles/runs.html">Limits, caching and replay</a> (<code>runs</code>): spending limits, a cache so you pay once, following a run, and replaying it offline.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/effort.html">Effort: how hard the model reasons</a> (<code>effort</code>): which models take a reasoning effort, setting it per call or per stage, what it costs and does to the cache, raising it only when a stage goes wrong, and measuring whether that pays.</li>
+<a href="https://elkronos.github.io/harnessr/articles/effort.html">Effort: how hard the model reasons</a> (<code>effort</code>): how much a model reasons before it replies, what that costs and whether it pays.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/runs.html">Limits, caching and replay</a> (<code>runs</code>): what a document run records, spending limits and the governor, parallel batches, paying once with a cache, repeated draws, following and stopping a run, replaying a run, and what recipes cost.</li>
+<a href="https://elkronos.github.io/harnessr/articles/context.html">Context: budgets, fitting and cutting</a> (<code>context</code>): making a long prompt or a long conversation fit the model’s window.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/observe.html">What a run did</a> (<code>observe</code>): the trace and its events, the HTML report and its timeline, what a run cost, which modules a configuration switches on and what each one did, another context strategy tried offline on a recorded run, and why an agent run failed.</li>
+<a href="https://elkronos.github.io/harnessr/articles/observe.html">What a run did</a> (<code>observe</code>): what a run did, what it cost and why it failed, read from its trace.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/sharing.html">Saving and sharing runs</a> (<code>sharing</code>): trace files, the HTML report of a run, benchmark, rubric, validation and registration files, a run store and its two sides, a store without text, copying a store into a database, and the rules every newer file format follows.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/compose.html">Composing steps into chains</a> (<code>compose</code>): steps of your own and the built-in ones, chains run as one arm, registering a step and checking a module, deriving a chain by dropping or replacing a step, settings and sweeps by path, skills, and a draft, check and revise chain for code.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/evaluate.html">Measuring and comparing configurations</a> (<code>evaluate</code>): reference sets and label sheets, benchmarks and their intervals, non-inferiority, checks that run a program, baselines, drift, signals.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/judges.html">Judges and human review</a> (<code>judges</code>): a model judge and its validation against people, scoring with a judge and correcting its accuracy, review samples, rubrics, sharing a validation record, human scores and Label Studio, review sheets, and admitting a judge.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/compare.html">Comparing methods and settings</a> (<code>compare</code>): worked comparisons of readers, segmenters and chunk sizes, one setting over its values, screening settings and a judge against labels, and how to read each report.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/automate.html">Choosing how much to automate</a> (<code>automate</code>): every step that waits for a person, the option that lets a rule or a model take it, how to choose, what always needs a person, and where a run records who decided.</li>
-<li>
-<a href="https://elkronos.github.io/harnessr/articles/settings.html">Settings reference</a> (<code>settings</code>): every setting of every stage and every run setting of the coding agent, with its default, where it came from and whether it is provisional, and the extractors, cleaners, segmenters, readers, embedders and recipes.</li>
+<a href="https://elkronos.github.io/harnessr/articles/sharing.html">Saving and sharing runs</a> (<code>sharing</code>): trace files, HTML reports, benchmark files and a store of many runs.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -372,15 +461,17 @@
 </h3>
 <ul>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/ingest.html">Getting text out of files</a> (<code>ingest</code>): PDFs, Word files, web pages and scans, every cleaner, and surveying a folder.</li>
+<a href="https://elkronos.github.io/harnessr/articles/ingest.html">Getting text out of files</a> (<code>ingest</code>): text from PDFs, Word files, web pages and scans, and how to clean it.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/segment.html">Cutting documents into chunks</a> (<code>segment</code>): the segmenters, overlap, minimum size, context, and comparing chunkings.</li>
+<a href="https://elkronos.github.io/harnessr/articles/segment.html">Cutting documents into chunks</a> (<code>segment</code>): the ways to cut a document into chunks, and how to compare them.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/readers.html">Choosing how the model reads</a> (<code>readers</code>): the reading strategies, recipes, what each costs, and how to choose.</li>
+<a href="https://elkronos.github.io/harnessr/articles/readers.html">Choosing how the model reads</a> (<code>readers</code>): the reading strategies and recipes, what each costs and how to choose.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/review.html">Many documents and literature reviews</a> (<code>review</code>): search, screening, calibration and recall, several reviewers, extraction, claims, synthesis, the audit report.</li>
+<a href="https://elkronos.github.io/harnessr/articles/compare.html">Comparing document methods and settings</a> (<code>compare</code>): readers, chunk sizes and screening settings compared on labelled questions.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/extending.html">Extending harnessr</a> (<code>extending</code>): registering your own extractors, cleaners, segmenters, readers and embedders, declaring their calls and cost, checking them against the contract, and module cards.</li>
+<a href="https://elkronos.github.io/harnessr/articles/review.html">Many documents and literature reviews</a> (<code>review</code>): searching, screening, extracting and writing up a folder of documents.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/review-check.html">Checking a review against people</a> (<code>review-check</code>): a review’s decisions checked against people, and when screening may stop early.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -388,23 +479,27 @@
 </h3>
 <ul>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/agent.html">Coding agent: runs from task to patch</a> (<code>agent</code>): a task, the sandbox, the tools and the policy, the test gate and repair rounds, caps, stopping, resuming and replaying a run, the run folder, the report, a timeline of the run from its trace, diagnosing finished runs, several agents at once, and what a real-model run needs.</li>
+<a href="https://elkronos.github.io/harnessr/articles/agent.html">Coding agent: runs from task to patch</a> (<code>agent</code>): a coding task from start to patch, with tests, limits, resuming and replay.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/agent-internals.html">How the coding agent works</a> (<code>agent-internals</code>): one run followed from start to end with a diagram of each stage: the sandbox, a tool call, trimming the conversation, the test gate and repair, the patch, and resuming, each with the settings that change it.</li>
+<a href="https://elkronos.github.io/harnessr/articles/agent-internals.html">How the coding agent works</a> (<code>agent-internals</code>): one run followed stage by stage, with a diagram of each.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/configuration.html">Run configuration: profiles, caps and who sets what</a> (<code>configuration</code>): the run settings and their defaults, the modules a configuration switches on, the three profiles, the caps and how to switch one off on purpose, settings that may only be tightened, and settings a model may set.</li>
+<a href="https://elkronos.github.io/harnessr/articles/configuration.html">Run configuration: profiles, caps and who sets what</a> (<code>configuration</code>): the run settings, the three profiles and the caps, and who may change them.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a> (<code>agent-safety</code>): the policy rules, the protected-path check, what each sandbox isolates, secrets kept from commands, auditing runs with canaries, and running the agent from a script.</li>
+<a href="https://elkronos.github.io/harnessr/articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a> (<code>agent-safety</code>): what the policy refuses, what each sandbox isolates, and how to audit runs.</li>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/experiments.html">Experiments, calibration and proposals</a> (<code>experiments</code>): what a study would cost, comparing settings over tasks and seeds and at equal spend, an arm that adjusts what the agent is told to each task, an arm in which several agents share a task that you or a model divided, task sets, calibration, and the path from runs to a change: findings, a proposal registered before scoring, a held-out gate, sign-off, a drafted patch, and monitoring.</li>
+<a href="https://elkronos.github.io/harnessr/articles/swarms.html">Swarms and teams of agents</a> (<code>swarms</code>): several agents on one task: when to use them, what they share and what they cost.</li>
 </ul>
 </div>
 <div class="section level3">
-<h3 id="upgrade">Upgrade<a class="anchor" aria-label="anchor" href="#upgrade"></a>
+<h3 id="appendices">Appendices<a class="anchor" aria-label="anchor" href="#appendices"></a>
 </h3>
 <ul>
 <li>
-<a href="https://elkronos.github.io/harnessr/articles/migrate.html">Upgrading from older versions</a> (<code>migrate</code>): the old names from readgpt and v1, their replacements and the behaviour that changed.</li>
+<a href="https://elkronos.github.io/harnessr/articles/settings.html">Settings reference</a> (<code>settings</code>): every setting with its default and, where declared, where that default came from.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/conditions.html">Errors and warnings by class</a> (<code>conditions</code>): common error and warning classes, and how to catch one.</li>
+<li>
+<a href="https://elkronos.github.io/harnessr/articles/migrate.html">Upgrading from older versions</a> (<code>migrate</code>): old names and changed behaviour, and what to change in your code.</li>
 </ul>
 </div>
 </div>

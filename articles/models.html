@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Models, prices and tokens">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Models, prices and tokens">
+<meta name="description" content="See what harnessr knows about a model, set the prices you pay, estimate a cost and count tokens.
+">
+<meta property="og:description" content="See what harnessr knows about a model, set the prices you pay, estimate a cost and count tokens.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -104,12 +118,12 @@ which size every prompt, and the prices you set, which turn the tokens a
 request used into dollars and let <code>max_cost_usd</code> hold. The
 tokens come from a token counter, the same one that measures a prompt
 before it goes out.</p>
-<p>You can read what the registry knows about a model and how sure it
-is, add a model, set the prices you pay, read a cost estimate and see
-when it is <code>NA</code>, and change how harnessr counts tokens. Every
-example runs offline with no API key. The prices in it are illustrative:
-use your provider’s current prices, in US dollars per million
-tokens.</p>
+<p>harnessr ships no prices. Until you set the ones you pay, a request
+to a real chat model has the cost <code>NA</code>, and
+<code>max_cost_usd</code> cannot hold it.</p>
+<p>Every example runs offline with no API key. The prices in them are
+illustrative: use your provider’s current prices, in US dollars per
+million tokens.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -152,18 +166,26 @@ models first:</p>
 <span><span class="co">#&gt; 32                     NA               NA openai          &lt;NA&gt;         &lt;NA&gt;</span></span></code></pre></div>
 <p>harnessr ships 33 models, 30 chat models and 3 embedding models, from
 OpenAI and Anthropic, read from <code>inst/extdata/models.csv</code>
-when the package loads. For each it ships the limits:
-<code>context_window</code> (prompt and reply together, in tokens),
-<code>max_output</code> (the most tokens one reply may have), whether it
-is a reasoning model and, for an embedding model, its dimensions. The
-four price columns are <code>NA</code> because harnessr ships no prices.
+when the package loads. The columns:</p>
+<ul>
+<li>
+<code>context_window</code> is the most tokens the prompt and the
+reply may have together, and <code>max_output</code> the most tokens one
+reply may have.</li>
+<li>
 <code>effective_window</code> is how much of the window the model
-recalls from, <code>NA</code> until you measure it (<a href="#effective-window">The window a model uses</a>), and
-<code>family</code> names the model’s maker. The table leaves out
-<code>supports_temperature</code> and <code>dimensions</code>;
-<code><a href="../reference/hr_model_info.html">hr_model_info()</a></code> has every field. For a model with no price,
-<code>as_of</code> is the month its limits were last checked; once you
-set prices, it is the month of the prices.</p>
+recalls from. It is <code>NA</code> until you measure it (<a href="#effective-window">The window a model uses</a>).</li>
+<li>The four price columns are <code>NA</code> until you set them.</li>
+<li>
+<code>as_of</code> is the month the limits were last checked. Once
+you set prices, it is the month of the prices.</li>
+<li>
+<code>family</code> names the model’s maker.</li>
+</ul>
+<p>The entry also says whether the model is a reasoning model. The table
+leaves out <code>supports_temperature</code> and
+<code>dimensions</code>, the length of an embedding model’s vectors;
+<code><a href="../reference/hr_model_info.html">hr_model_info()</a></code> has every field.</p>
 <p>gpt-4 lists an output cap equal to its window. A prompt to it still
 has room: <code><a href="../reference/hr_budget.html">hr_budget()</a></code> reserves a quarter of the usable
 window for the reply, not the whole cap:</p>
@@ -203,8 +225,8 @@ window for the reply, not the whole cap:</p>
 built. A model with <code>reasoning = TRUE</code> has its output cap
 raised to at least the <code>reasoning_floor</code> option (2,048
 tokens) where the window has room, because its reasoning is billed as
-output inside the same cap. A model with
-<code>supports_temperature = FALSE</code> gets no
+output inside the same cap.</p>
+<p>A model with <code>supports_temperature = FALSE</code> gets no
 <code>temperature</code>, and neither does any model under
 <code>api = "messages"</code>; the trace records a temperature the
 Messages API was not sent as <code>unsent_temperature</code>. A mock or
@@ -212,8 +234,9 @@ backend handler is given the temperature an <code><a href="../reference/hr_clien
 request would carry (the call’s, else
 <code>hr_options("temperature")</code>, and <code>NULL</code> for a
 model that takes none) and the cap the call asked for, and passing them
-on is its business. <code>kind</code> says whether the model answers
-prompts or returns embeddings.</p>
+on is its business.</p>
+<p><code>kind</code> says whether the model answers prompts or returns
+embeddings.</p>
 <p><code>family</code> groups models by maker.
 <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> reads it, and warns with class
 <code>hr_judge_same_family</code> when a judge is of the same family as
@@ -311,6 +334,40 @@ has not heard of matches the <code>^gpt-4o</code> pattern:</p>
 <span><span class="co">#&gt;  $ max_output    : int 4096</span></span>
 <span><span class="co">#&gt;  $ source        : chr "default"</span></span>
 <span><span class="co">#&gt;  $ certain       : logi FALSE</span></span></code></pre></div>
+<p>A Claude id harnessr does not list, such as a newer model or a dated
+id of an older one (<code>"claude-opus-4-1-20250805"</code>), is matched
+by its family’s pattern, with a warning that the limits are a guess. The
+patterns hold Anthropic’s published limits for each family back to
+Claude 3: Opus 4.5, Sonnet 4.5 and Haiku 4.5 have a 64,000-token output
+cap, Opus 4.1 and Opus 4 one of 32,000, Claude 3.5 one of 8,192 and
+Claude 3 one of 4,096, all with a 200,000-token window. Of these only
+Opus 4.5 is a reasoning model, taking the efforts <code>low</code>,
+<code>medium</code> and <code>high</code>.</p>
+<p>An id that matches none of them gets the smallest cap, 4,096 tokens.
+Register a model with its real limits to make them certain.</p>
+<p>The <code>gpt-5-chat</code> snapshots
+(<code>"gpt-5-chat-latest"</code>, <code>"gpt-5.1-chat-latest"</code>)
+match a pattern of their own before the <code>^gpt-5</code> one: they
+are not reasoning models, so they are sent a temperature and no
+reasoning effort.</p>
+<p>The <code>gr_unknown_model</code> warning repeats on every call that
+names the model, so a run that uses an unknown id says so for each
+request. Read it as “check this before you trust a budget or a cost”: a
+guessed window can be far from the real one, and a guessed entry has no
+price. A typo shows up the same way, and its guess can look right.
+<code>"gpt-5.6-tera"</code> matches the <code>^gpt-5\.6</code> family
+and gets gpt-5.6-terra’s window, but no price you set for gpt-5.6-terra
+reaches it.</p>
+<p>To stop instead of guessing, set <code>unknown_model_action</code> to
+<code>"error"</code>. A lookup of an unknown id then raises an error of
+class <code>gr_unknown_model</code>, and so does <code><a href="../reference/hr_call.html">hr_call()</a></code>
+before it sends anything:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>unknown_model_action <span class="op">=</span> <span class="st">"error"</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gpt-5.6-tera"</span><span class="op">)</span>,</span>
+<span>         gr_unknown_model <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "gr_unknown_model" "gr_error"         "error"            "condition"</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="gateway-ids">Gateway ids<a class="anchor" aria-label="anchor" href="#gateway-ids"></a>
@@ -325,7 +382,7 @@ date after <code>@</code>. <code><a href="../reference/hr_model_info.html">hr_mo
 up without those parts. The entry keeps the id as given in
 <code>id</code>, names the bare id in <code>lookup_id</code>, and the
 request sends the id as given:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"us.anthropic.claude-opus-5-5"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"lookup_id"</span>,</span>
 <span>                                                     <span class="st">"context_window"</span>, <span class="st">"source"</span>,</span>
 <span>                                                     <span class="st">"certain"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
@@ -341,23 +398,6 @@ model with its limits. A registered entry is not, and warns with class
 price than the one you registered for the bare id. Register the
 gateway’s id with its prices to be sure. A bare id the registry does not
 hold goes on to the patterns.</p>
-<p>The warning repeats on every call that names the model, so a run that
-uses an unknown id says so for each request. Read it as “check this
-before you trust a budget or a cost”: a guessed window can be far from
-the real one, and a guessed entry has no price. A typo shows up the same
-way, and its guess can look right. <code>"gpt-5.6-tera"</code> matches
-the <code>^gpt-5\.6</code> family and gets gpt-5.6-terra’s window, but
-no price you set for gpt-5.6-terra reaches it.</p>
-<p>To stop instead of guessing, set <code>unknown_model_action</code> to
-<code>"error"</code>. A lookup of an unknown id then raises an error of
-class <code>gr_unknown_model</code>, and so does <code><a href="../reference/hr_call.html">hr_call()</a></code>
-before it sends anything:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>unknown_model_action <span class="op">=</span> <span class="st">"error"</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="st">"gpt-5.6-tera"</span><span class="op">)</span>,</span>
-<span>         gr_unknown_model <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "gr_unknown_model" "gr_error"         "error"            "condition"</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="two-limits-hr_model_limits">Two limits: <code>hr_model_limits()</code><a class="anchor" aria-label="anchor" href="#two-limits-hr_model_limits"></a>
@@ -380,21 +420,27 @@ through the same lookup, so an unknown id warns here too.</p>
 </h3>
 <p>A model can accept a prompt as long as its window and still miss what
 sits in the middle of it. <code><a href="../reference/hr_probe_window.html">hr_probe_window()</a></code> measures how
-much of the window a model recalls from: at each prompt length it hides
-an access code at several depths of filler text and asks for it back,
-shortest length first, and stops after the first length that falls
+much of the window a model recalls from. At each prompt length it hides
+an access code at several depths of filler text and asks for it back. It
+starts with the shortest length and stops after the first one that falls
 short. The effective window is the longest length up to which every
-length recalled the codes. The probe prices itself before it sends
-anything and refuses a model with no price or an estimate above
-<code>max_usd</code>; for a model registered with
-<code>reasoning = TRUE</code> the estimate prices each reply at the
-larger output cap such a request is sent with
-(<code>hr_options("reasoning_floor")</code>). When <code>max_usd</code>
-or a session limit refuses a request part-way, the probe returns what it
-measured: <code>stop_reason</code> is <code>"budget"</code> or
-<code>"limit"</code>, <code>refused_at</code> is the length it
-interrupted, and the window is printed as “at least” the longest length
-that ran in full.</p>
+length recalled the codes.</p>
+<p>The probe prices itself before it sends anything. It refuses a model
+with no price, or an estimate above <code>max_usd</code>. For a model
+registered with <code>reasoning = TRUE</code> the estimate prices each
+reply at the larger output cap such a request is sent with
+(<code>hr_options("reasoning_floor")</code>).</p>
+<p>When <code>max_usd</code> or a session limit refuses a request
+part-way, the probe returns what it measured:</p>
+<ul>
+<li>
+<code>stop_reason</code> is <code>"budget"</code> or
+<code>"limit"</code>;</li>
+<li>
+<code>refused_at</code> is the length it interrupted;</li>
+<li>the window is printed as “at least” the longest length that ran in
+full.</li>
+</ul>
 <p>This mock stands in for a model that loses track past about 6,000
 tokens:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
@@ -422,10 +468,10 @@ an alias, that is the entry its limits and prices were read from, and
 <code>registered_as</code> in the result names it.
 <code>hr_options(auto_threshold = "effective_window")</code> routes a
 document by it (<code><a href="../reference/hr_options.html">?hr_options</a></code>), and the coding agent plans
-its conversation for no more than it (<code>context.max_tokens</code> in
-<code><a href="../articles/configuration.html">vignette("configuration")</a></code>). A real probe sends one request
-per length and depth, with prompts up to 128,000 tokens by default, so
-set <code>max_usd</code> before you run it.</p>
+its conversation for no more than it (<code>context.max_tokens</code>,
+under “Context strategies” in <code><a href="../articles/context.html">vignette("context")</a></code>). A real
+probe sends one request per length and depth, with prompts up to 128,000
+tokens by default, so set <code>max_usd</code> before you run it.</p>
 </div>
 </div>
 <div class="section level2">
@@ -537,9 +583,14 @@ no output tokens.</li>
 <li>Set <code>cached_input_usd</code> for input read from the provider’s
 prompt cache and <code>cache_write_usd</code> for input written to it. A
 missing cached rate defaults to the ordinary input price, and a missing
-write rate to 1.25 times it. Before a request, the governor uses the
-highest of the three rates for the whole prompt. The trace uses each
-rate for the tokens the provider reports in that category.</li>
+write rate to 1.25 times it, the rate of the five-minute cache. With
+<code>prompt_cache = "1h"</code> in <code><a href="../reference/hr_client.html">hr_client()</a></code>, set
+<code>cache_write_usd</code> to the one-hour rate, 2 times the input
+price. A lower or missing rate makes the recorded cost too low, and
+harnessr warns with class <code>hr_cache_write_price</code>. Before a
+request, the governor uses the highest of the three rates for the whole
+prompt. The trace uses each rate for the tokens the provider reports in
+that category.</li>
 <li>A local model costs nothing: give it <code>input_usd = 0</code> and
 <code>output_usd = 0</code>. Its cost is then 0, not <code>NA</code>,
 and the spending limit counts it at zero with no warning.</li>
@@ -576,22 +627,6 @@ reads from and writes to the prompt cache on every request:</p>
 <span><span class="co"># Illustrative figures: use your provider's current prices.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-opus-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">4</span>, output_usd <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>                  cached_input_usd <span class="op">=</span> <span class="fl">0.20</span>, cache_write_usd <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<p>A Claude id harnessr does not list, such as a newer model or a dated
-id of an older one (<code>"claude-opus-4-1-20250805"</code>), is matched
-by its family’s pattern, with a warning that the limits are a guess. The
-patterns hold Anthropic’s published limits for each family back to
-Claude 3: Opus 4.5, Sonnet 4.5 and Haiku 4.5 have a 64,000-token output
-cap, Opus 4.1 and Opus 4 one of 32,000, Claude 3.5 one of 8,192 and
-Claude 3 one of 4,096, all with a 200,000-token window. Of these only
-Opus 4.5 is a reasoning model, taking the efforts <code>low</code>,
-<code>medium</code> and <code>high</code>. An id that matches none of
-them gets the smallest cap, 4,096 tokens. Register a model with its real
-limits to make them certain.</p>
-<p>The <code>gpt-5-chat</code> snapshots
-(<code>"gpt-5-chat-latest"</code>, <code>"gpt-5.1-chat-latest"</code>)
-match a pattern of their own before the <code>^gpt-5</code> one: they
-are not reasoning models, so they are sent a temperature and no
-reasoning effort.</p>
 </div>
 <div class="section level3">
 <h3 id="effort-levels">Efforts and thinking per model<a class="anchor" aria-label="anchor" href="#effort-levels"></a>
@@ -699,6 +734,18 @@ stamps the current month, and a later month is an error</td>
 <td><code>family</code></td>
 <td>the model’s maker, one lower-case name</td>
 </tr>
+<tr class="even">
+<td><code>effort_levels</code></td>
+<td>the reasoning efforts the model takes, joined by a bar, such as
+<code>low|medium|high</code>
+</td>
+</tr>
+<tr class="odd">
+<td><code>thinking_off</code></td>
+<td>how the model turns thinking off: <code>disabled</code>,
+<code>between_tools</code> or <code>none</code>
+</td>
+</tr>
 </tbody>
 </table>
 <p><code><a href="../reference/hr_load_models.html">?hr_load_models</a></code> documents the format in full. A row that
@@ -746,7 +793,7 @@ was:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd"</span>, <span class="st">"gpt-4.1,2,8"</span>, <span class="st">"gpt-4.1-mini,two,1.6"</span><span class="op">)</span>, <span class="va">bad</span><span class="op">)</span></span>
 <span><span class="va">err</span> <span class="op">&lt;-</span> <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">bad</span><span class="op">)</span>, hr_bad_models_file <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="va">e</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">err</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpNE4a0E/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
+<span><span class="co">#&gt; [1] "Models file '/tmp/RtmpvYw6ch/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>row <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">row</span>, column <span class="op">=</span> <span class="va">err</span><span class="op">$</span><span class="va">column</span><span class="op">)</span></span>
 <span><span class="co">#&gt;         row      column </span></span>
 <span><span class="co">#&gt;         "2" "input_usd"</span></span>
@@ -862,6 +909,22 @@ run records” in <code><a href="../articles/runs.html">vignette("runs")</a></co
 The figure is an estimate: it uses the token counts you give and the
 prices you set, and it does not know about a provider’s discounts,
 minimum charges or taxes.</p>
+<div class="section level3">
+<h3 id="file-cost">The cost of a file<a class="anchor" aria-label="anchor" href="#file-cost"></a>
+</h3>
+<p>To price one file, cut it into chunks and give their tokens to
+<code><a href="../reference/hr_estimate_cost.html">hr_estimate_cost()</a></code>. With the default way of cutting this
+sends nothing. Here the reply may have 1,000 tokens:</p>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">chunks</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="fu"><a href="../reference/gr_chunk_stats.html">gr_chunk_stats</a></span><span class="op">(</span><span class="va">chunks</span><span class="op">)</span><span class="op">$</span><span class="va">total_tokens</span>, <span class="fl">1000</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0.0113075</span></span></code></pre></div>
+<p>That covers the text of the file sent once. A reader’s own
+instructions come on top, and some readers send the text in several
+requests. For a folder, <code><a href="../reference/gr_inventory.html">gr_inventory()</a></code> counts every file
+and adds up the same kind of figure (“Before reading a whole folder” in
+<code><a href="../articles/ingest.html">vignette("ingest")</a></code>).</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="a-model-with-no-price">A model with no price<a class="anchor" aria-label="anchor" href="#a-model-with-no-price"></a>
@@ -872,7 +935,7 @@ each such model in a session warns with class
 hold a cost it cannot compute. The mock client is exempt, so this
 example uses <code><a href="../reference/hr_backend_client.html">hr_backend_client()</a></code>, which wraps an R function
 as a client that counts as paying:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"unpriced-model"</span>, context_window <span class="op">=</span> <span class="fl">128000</span>, max_output <span class="op">=</span> <span class="fl">4096</span><span class="op">)</span></span>
 <span><span class="va">backend</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_backend_client.html">hr_backend_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span><span class="op">)</span></span>
 <span></span>
@@ -897,7 +960,7 @@ spends.</p>
 <code><a href="../reference/hr_call.html">hr_call()</a></code> then sends nothing and returns a failed result
 whose <code>refusal</code> is a condition of class
 <code>hr_unpriced_model</code>:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>allow_unpriced <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">backend</span>, <span class="st">"What was revenue?"</span>, model <span class="op">=</span> <span class="st">"unpriced-model"</span>,</span>
 <span>               trace <span class="op">=</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -906,16 +969,16 @@ whose <code>refusal</code> is a condition of class
 <span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">refusal</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "hr_unpriced_model" "hr_budget_refused" "condition"</span></span>
 <span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
-<p><code>hr_governor(allow_unpriced = FALSE)</code> does the same for
-one run. Under either, <code><a href="../reference/gr_read.html">gr_read()</a></code> stops before its first
-request, with an error of the same class. <code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code>
-and replays are never refused or warned about for this, and neither is
-an embedding model with no price.</p>
+<p><code><a href="../reference/hr_governor.html">hr_governor()</a></code> with <code>allow_unpriced = FALSE</code>
+does the same for one run. Under either, <code><a href="../reference/gr_read.html">gr_read()</a></code> stops
+before its first request, with an error of the same class.
+<code><a href="../reference/hr_mock_client.html">hr_mock_client()</a></code> and replays are never refused or warned
+about for this, and neither is an embedding model with no price.</p>
 <p>An <code><a href="../reference/hr_ellmer_client.html">hr_ellmer_client()</a></code> is priced as the model its ellmer
 object was built with, whatever a recipe names, so set the price of that
 model. One built on a model with no price runs outside the spending
-limit. “Connecting to a model” in <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>
-registers a hosted model at its prices and a local one at zero.</p>
+limit. “Clients” in <code><a href="../articles/core.html">vignette("core")</a></code> registers a hosted
+model at its prices and a local one at zero.</p>
 </div>
 <div class="section level2">
 <h2 id="when-prices-go-stale">Stale prices<a class="anchor" aria-label="anchor" href="#when-prices-go-stale"></a>
@@ -925,7 +988,7 @@ older than <code>price_max_age_days</code> (120 days by default) warns
 with class <code>hr_stale_price</code>, once per model per session. The
 age counts from the first day of the <code>as_of</code> month. A file
 whose prices were checked in January 2025 shows it:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">old_prices</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"models-guide-old.csv"</span><span class="op">)</span></span>
 <span><span class="co"># Illustrative figures.</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,input_usd,output_usd,as_of"</span>, <span class="st">"gpt-4.1,2,8,2025-01"</span><span class="op">)</span>, <span class="va">old_prices</span><span class="op">)</span></span>
@@ -957,7 +1020,7 @@ count.</p>
 sent, to cut text to a number of tokens, and to fill in a usage figure
 the provider did not report. All three use
 <code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code>:</p>
-<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">txt</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>prose <span class="op">=</span> <span class="st">"The quick brown fox jumps over the lazy dog."</span>,</span>
 <span>         table <span class="op">=</span> <span class="st">"| 2024 | 45.2 | 38.1 |"</span>,</span>
 <span>         japanese <span class="op">=</span> <span class="st">"東京は日本の首都です。"</span>,</span>
@@ -971,21 +1034,21 @@ the provider did not report. All three use
 <h3 id="how-exact-the-default-count-is">Accuracy of the default count<a class="anchor" aria-label="anchor" href="#how-exact-the-default-count-is"></a>
 </h3>
 <p><code><a href="../reference/hr_tokenizer.html">hr_tokenizer()</a></code> names the counter in use:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_tokenizer.html">hr_tokenizer</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "heuristic"</span></span></code></pre></div>
 <p>The default, <code>"heuristic"</code>, needs nothing installed. It
 does not tokenize: it estimates, and it is built to come out high,
 because a count that comes out low lets a prompt past the window and the
-provider rejects the request after it has been paid for. It charges an
-ordinary English word at least one token, a dense string (an id, a
-number, code) one token per 1.3 characters, each character outside
-ASCII, such as Japanese or Cyrillic, 1.15 tokens, and an emoji 6.5. For
-tables, digit lists and short lines it also counts the pieces a
-byte-pair tokenizer splits text into first (digit groups, punctuation
-runs, line breaks) and keeps the larger figure, line by line. Each
-string that is not blank then gets 3 more tokens for the framing a chat
-message carries.</p>
+provider rejects the request after it has been paid for.</p>
+<p>It charges an ordinary English word at least one token, a dense
+string (an id, a number, code) one token per 1.3 characters, each
+character outside ASCII, such as Japanese or Cyrillic, 1.15 tokens, and
+an emoji 6.5. For tables, digit lists and short lines it also counts the
+pieces a byte-pair tokenizer splits text into first (digit groups,
+punctuation runs, line breaks) and keeps the larger figure, line by
+line. Each string that is not blank then gets 3 more tokens for the
+framing a chat message carries.</p>
 <p>Measured against OpenAI’s <code>cl100k_base</code> and
 <code>o200k_base</code> encodings, it comes in at or above the real
 count on tables, digit lists, tab-separated text and short punctuated
@@ -993,13 +1056,11 @@ lines. Rare long words are where it can fall short: on a table of
 medical terms it came in about a tenth under. The
 <code>safety_margin</code> option, a tenth of the window by default, is
 the room <code><a href="../reference/hr_budget.html">hr_budget()</a></code> leaves for that error. That default
-and <code>reasoning_floor</code> (2,048 tokens, above) are provisional:
-a measurement study now under way will inform them, and any change will
-be announced in NEWS. See “Where defaults come from” in
-<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+and <code>reasoning_floor</code> (2,048 tokens, above) are provisional;
+see “Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 <p>The two other built-in counters are cruder. <code>"words"</code>
 counts words, and <code>"chars"</code> divides the characters by 4:</p>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev_tok</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_tokenizer.html">hr_tokenizer</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"heuristic"</span>, <span class="st">"words"</span>, <span class="st">"chars"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">t</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">t</span><span class="op">)</span></span>
@@ -1024,7 +1085,7 @@ that matches your model.</p>
 <p><code>hr_set_tokenizer("tiktoken")</code> switches to OpenAI’s
 tokenizer, through the reticulate package and Python’s
 <code>tiktoken</code>:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="st">"tiktoken"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="st">"The quick brown fox jumps over the lazy dog."</span>, model <span class="op">=</span> <span class="st">"gpt-4o"</span><span class="op">)</span></span></code></pre></div>
 <p>Given a <code>model</code> that <code>tiktoken</code> knows, it
@@ -1040,7 +1101,7 @@ fallback would change every budget unannounced.</p>
 takes a character vector and returns one count per element. A provider’s
 tokenizer wrapped in R goes here. This one stands in for it with a rule
 of thumb of 3 characters per token:</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="st">"three_chars"</span>, <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">ceiling</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">/</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_tokenizer.html">hr_tokenizer</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "three_chars"</span></span>
@@ -1059,7 +1120,7 @@ is copied to the workers of a parallel run, with the models you
 registered.</p>
 <p>Switch back to the counter in use before, the default heuristic, for
 the rest of the guide:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">prev_tok</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_tokenizer.html">hr_tokenizer</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "heuristic"</span></span></code></pre></div>
@@ -1070,7 +1131,7 @@ the rest of the guide:</p>
 <p>A result’s <code>usage</code> says where its token counts came from.
 A backend that returns plain text reports none, so harnessr counted the
 prompt and the reply itself:</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">backend</span>, <span class="st">"What was revenue?"</span>, model <span class="op">=</span> <span class="st">"gpt-4o-mini"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">usage</span><span class="op">)</span></span>
 <span><span class="co">#&gt; List of 3</span></span>
@@ -1083,169 +1144,6 @@ gave the figures, <code>"counted"</code> when harnessr counted them with
 counter, such as the heuristic that counted the prompt here as 7 tokens
 and the reply as 13. A crude counter can undercount a request’s cost, so
 check an estimated usage against the provider’s bill on a real run.</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
-</h2>
-<p>Four options decide how the registry and the counter behave. The
-defaults of <code>allow_unpriced</code> and
-<code>price_max_age_days</code> are provisional: a measurement study now
-under way will inform them, and any change will be announced in NEWS.
-See “Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
-<div class="section level3">
-<h3 id="set-unknown-model">Unknown models: <code>unknown_model_action</code><a class="anchor" aria-label="anchor" href="#set-unknown-model"></a>
-</h3>
-<p><strong>What it controls.</strong> A lookup’s action if the registry
-does not hold the id: <code>"warn"</code> (the default) guesses from a
-family pattern or the default profile and warns with class
-<code>gr_unknown_model</code>; <code>"error"</code> stops with an error
-of that class, so no request goes out with guessed limits.</p>
-<p><strong>Signs it needs changing.</strong> A
-<code>gr_unknown_model</code> warning in a run you meant to send to a
-known model is a typo or a new model. On a scheduled or unattended run,
-set <code>"error"</code>, since nobody reads the warning before the run
-spends.</p>
-<p><strong>Where the default came from.</strong> <code>"warn"</code>
-lets a first run with a new model work.
-<code>gr_settings_table("options")</code> declares no evidence for
-it.</p>
-<p><strong>How to test it.</strong> Look up every id a script uses under
-<code>"error"</code> before the run:</p>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>unknown_model_action <span class="op">=</span> <span class="st">"error"</span><span class="op">)</span></span>
-<span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"chatgpt-4o-latest"</span>, <span class="st">"gpt-5.6-tera"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">ids</span>, <span class="kw">function</span><span class="op">(</span><span class="va">id</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="va">id</span><span class="op">)</span><span class="op">$</span><span class="va">source</span>, gr_unknown_model <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"unknown"</span><span class="op">)</span></span>
-<span><span class="op">}</span>, <span class="st">""</span><span class="op">)</span></span>
-<span><span class="co">#&gt;            gpt-4o chatgpt-4o-latest      gpt-5.6-tera </span></span>
-<span><span class="co">#&gt;      "registered"           "alias"         "unknown"</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="set-unpriced">Models with no price: <code>allow_unpriced</code><a class="anchor" aria-label="anchor" href="#set-unpriced"></a>
-</h3>
-<p><strong>What it controls.</strong> Whether a request to a chat model
-with no price is sent while <code>max_cost_usd</code> is set.
-<code>TRUE</code>, the default, sends it, records its cost as
-<code>NA</code> and warns once per model with class
-<code>hr_unpriced_model</code>. <code>FALSE</code> refuses it with a
-condition of that class.</p>
-<p><strong>Signs it needs changing.</strong> An
-<code>hr_unpriced_model</code> warning, or <code>NA</code> in the
-<code>usd</code> column of <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code>, on a run whose
-cost has to stay under a limit. Set the model’s prices; set
-<code>allow_unpriced = FALSE</code> when a run must never spend outside
-the limit.</p>
-<p><strong>Where the default came from.</strong> harnessr ships no
-prices, so <code>FALSE</code> would refuse every request to a built-in
-model until you set its prices.
-<code>gr_settings_table("options")</code> lists it as untested.</p>
-<p><strong>How to test it.</strong> Check which models a run names have
-a price before you send anything:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">run_models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"gpt-4o-mini"</span>, <span class="st">"unpriced-model"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">run_models</span>, <span class="va">hr_estimate_cost</span>, input_tokens <span class="op">=</span> <span class="fl">0</span>, detail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;            model usd priced   as_of certain</span></span>
-<span><span class="co">#&gt; 1         gpt-4o   0   TRUE 2026-12    TRUE</span></span>
-<span><span class="co">#&gt; 2    gpt-4o-mini   0   TRUE 2026-12    TRUE</span></span>
-<span><span class="co">#&gt; 3 unpriced-model  NA  FALSE    &lt;NA&gt;    TRUE</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="set-price-age">The oldest price allowed: <code>price_max_age_days</code><a class="anchor" aria-label="anchor" href="#set-price-age"></a>
-</h3>
-<p><strong>What it controls.</strong> The age in days, counted from the
-first day of a price’s <code>as_of</code> month, past which a cost
-computed from the price warns with class <code>hr_stale_price</code>.
-<code>NULL</code> turns the warning off. The warning changes no figure
-and stops nothing.</p>
-<p><strong>Signs it needs changing.</strong> A stale warning on prices
-you checked recently means the <code>as_of</code> in your file is
-behind; update it rather than the option. Raise the limit for a provider
-whose prices you know have not moved, such as a contract price.</p>
-<p><strong>Where the default came from.</strong> 120 days, about four
-months, so prices set once are checked again a few times a year.
-<code>gr_settings_table("options")</code> lists it as untested.</p>
-<p><strong>How to test it.</strong> <code><a href="../reference/hr_models.html">hr_models()</a></code> shows the
-month of every price, and the age in days follows from it:</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_models.html">hr_models</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="va">m</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">input_usd_per_1m</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"as_of"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="va">p</span><span class="op">$</span><span class="va">age_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">as_of</span>, <span class="st">"-01"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">p</span></span>
-<span><span class="co">#&gt;                 id   as_of age_days</span></span>
-<span><span class="co">#&gt; 1   claude-example 2026-12       30</span></span>
-<span><span class="co">#&gt; 11 claude-opus-5-5 2026-12       30</span></span>
-<span><span class="co">#&gt; 20         gpt-4.1 2025-01      729</span></span>
-<span><span class="co">#&gt; 23          gpt-4o 2026-12       30</span></span>
-<span><span class="co">#&gt; 24     gpt-4o-mini 2026-12       30</span></span>
-<span><span class="co">#&gt; 33   gpt-5.6-terra 2026-12       30</span></span>
-<span><span class="co">#&gt; 34     local-llama 2026-12       30</span></span>
-<span><span class="co">#&gt; 35      mock-model 2026-12       30</span></span>
-<span><span class="co">#&gt; 37   partner-model 2026-10       91</span></span>
-<span><span class="co">#&gt; 38      probe-mock 2026-12       30</span></span>
-<span><span class="co">#&gt; 40   gateway-embed 2026-12       30</span></span>
-<span><span class="co">#&gt; 41      mock-embed 2026-12       30</span></span></code></pre></div>
-<p>To see the option at work, load a price checked in January 2025 for a
-model no estimate has used yet, and estimate its cost under a higher
-limit and then under the default:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">contract</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"models-guide-contract.csv"</span><span class="op">)</span></span>
-<span><span class="co"># Illustrative figures.</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,context_window,max_output,input_usd,output_usd,as_of"</span>,</span>
-<span>             <span class="st">"contract-model,128000,4096,1,4,2025-01"</span><span class="op">)</span>, <span class="va">contract</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">contract</span><span class="op">)</span></span>
-<span><span class="va">prev_age</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>price_max_age_days <span class="op">=</span> <span class="fl">3650</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"contract-model"</span>, <span class="fl">100000</span>, <span class="fl">2000</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.108</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev_age</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"contract-model"</span>, <span class="fl">100000</span>, <span class="fl">2000</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The prices of model 'contract-model' are as of 2025-01, 729 days ago,</span></span>
-<span><span class="co">#&gt; more than the 120 days of hr_options(price_max_age_days =). Check your</span></span>
-<span><span class="co">#&gt; provider's current prices and set them with hr_register_model(input_usd =,</span></span>
-<span><span class="co">#&gt; output_usd =) or hr_load_models(). Shown once per model per session.</span></span>
-<span><span class="co">#&gt; [1] 0.108</span></span></code></pre></div>
-<p>Under a limit of 3650 days the price is not stale and the first
-estimate gives no warning. Back at 120 days, the second warns. The
-figure is the same both times.
-<code>hr_options(price_max_age_days = NULL)</code> turns the check
-off.</p>
-</div>
-<div class="section level3">
-<h3 id="set-tokenizer">The token counter: <code>tokenizer</code><a class="anchor" aria-label="anchor" href="#set-tokenizer"></a>
-</h3>
-<p><strong>What it controls.</strong> The counter
-<code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code> uses, and so every budget, every cut to a
-number of tokens and every usage figure the provider did not report. Set
-it with <code><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer()</a></code>, which checks the name and, for
-<code>"tiktoken"</code>, that Python’s package is there.</p>
-<p><strong>Signs it needs changing.</strong> A provider error that a
-prompt was too long means the counter came in under. Usage marked
-<code>"estimated"</code> that differs much from the provider’s bill is
-the other sign. With OpenAI models and Python at hand,
-<code>"tiktoken"</code> gives exact counts.</p>
-<p><strong>Where the default came from.</strong> The heuristic needs
-nothing installed and is built to come out high; its calibration is
-described above. <code>gr_settings_table("options")</code> declares no
-evidence for it.</p>
-<p><strong>How to test it.</strong> Count a sample of your own text with
-each counter you consider, and compare the counts with the prompt tokens
-your provider reports for the same text:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sample_text</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Net revenue rose 12% to 45.2 million US dollars in fiscal 2024."</span>,</span>
-<span>                 <span class="st">"| segment | 2023 | 2024 |\n| retail | 38.1 | 45.2 |"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"heuristic"</span>, <span class="st">"words"</span>, <span class="st">"chars"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">t</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">t</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="va">sample_text</span><span class="op">)</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      heuristic words chars</span></span>
-<span><span class="co">#&gt; [1,]        25    12    16</span></span>
-<span><span class="co">#&gt; [2,]        27    14    13</span></span>
-<span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">prev_tok</span><span class="op">)</span></span></code></pre></div>
-<p>The heuristic counts both texts highest, 25 and 27, since it is built
-to come out high; <code>"words"</code> and <code>"chars"</code> give 12
-to 16. Keep the counter whose figures sit closest above your provider’s
-reported prompt tokens.</p>
 </div>
 </div>
 <div class="section level2">
@@ -1287,6 +1185,170 @@ caching and replay.</li>
 <code><a href="../articles/settings.html">vignette("settings")</a></code>: every setting with its
 default.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="choosing-the-settings">Appendix: choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
+</h2>
+<p>Four options decide how the registry and the counter behave. The
+defaults of <code>allow_unpriced</code> and
+<code>price_max_age_days</code> are provisional; see “Where defaults
+come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+<div class="section level3">
+<h3 id="set-unknown-model">Unknown models: <code>unknown_model_action</code><a class="anchor" aria-label="anchor" href="#set-unknown-model"></a>
+</h3>
+<p><strong>What it controls.</strong> A lookup’s action if the registry
+does not hold the id: <code>"warn"</code> (the default) guesses from a
+family pattern or the default profile and warns with class
+<code>gr_unknown_model</code>; <code>"error"</code> stops with an error
+of that class, so no request goes out with guessed limits.</p>
+<p><strong>Signs it needs changing.</strong> A
+<code>gr_unknown_model</code> warning in a run you meant to send to a
+known model is a typo or a new model. On a scheduled or unattended run,
+set <code>"error"</code>, since nobody reads the warning before the run
+spends.</p>
+<p><strong>Where the default came from.</strong> <code>"warn"</code>
+lets a first run with a new model work. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
+with <code>"options"</code> declares no evidence for it.</p>
+<p><strong>How to test it.</strong> Look up every id a script uses under
+<code>"error"</code> before the run:</p>
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>unknown_model_action <span class="op">=</span> <span class="st">"error"</span><span class="op">)</span></span>
+<span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"chatgpt-4o-latest"</span>, <span class="st">"gpt-5.6-tera"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">ids</span>, <span class="kw">function</span><span class="op">(</span><span class="va">id</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="va">id</span><span class="op">)</span><span class="op">$</span><span class="va">source</span>, gr_unknown_model <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"unknown"</span><span class="op">)</span></span>
+<span><span class="op">}</span>, <span class="st">""</span><span class="op">)</span></span>
+<span><span class="co">#&gt;            gpt-4o chatgpt-4o-latest      gpt-5.6-tera </span></span>
+<span><span class="co">#&gt;      "registered"           "alias"         "unknown"</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="set-unpriced">Models with no price: <code>allow_unpriced</code><a class="anchor" aria-label="anchor" href="#set-unpriced"></a>
+</h3>
+<p><strong>What it controls.</strong> Whether a request to a chat model
+with no price is sent while <code>max_cost_usd</code> is set.
+<code>TRUE</code>, the default, sends it, records its cost as
+<code>NA</code> and warns once per model with class
+<code>hr_unpriced_model</code>. <code>FALSE</code> refuses it with a
+condition of that class.</p>
+<p><strong>Signs it needs changing.</strong> An
+<code>hr_unpriced_model</code> warning, or <code>NA</code> in the
+<code>usd</code> column of <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code>, on a run whose
+cost has to stay under a limit. Set the model’s prices; set
+<code>allow_unpriced = FALSE</code> when a run must never spend outside
+the limit.</p>
+<p><strong>Where the default came from.</strong> harnessr ships no
+prices, so <code>FALSE</code> would refuse every request to a built-in
+model until you set its prices. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"options"</code> lists it as untested.</p>
+<p><strong>How to test it.</strong> Check which models a run names have
+a price before you send anything:</p>
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">run_models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-4o"</span>, <span class="st">"gpt-4o-mini"</span>, <span class="st">"unpriced-model"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">run_models</span>, <span class="va">hr_estimate_cost</span>, input_tokens <span class="op">=</span> <span class="fl">0</span>, detail <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;            model usd priced   as_of certain</span></span>
+<span><span class="co">#&gt; 1         gpt-4o   0   TRUE 2026-12    TRUE</span></span>
+<span><span class="co">#&gt; 2    gpt-4o-mini   0   TRUE 2026-12    TRUE</span></span>
+<span><span class="co">#&gt; 3 unpriced-model  NA  FALSE    &lt;NA&gt;    TRUE</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="set-price-age">The oldest price allowed: <code>price_max_age_days</code><a class="anchor" aria-label="anchor" href="#set-price-age"></a>
+</h3>
+<p><strong>What it controls.</strong> The age in days, counted from the
+first day of a price’s <code>as_of</code> month, past which a cost
+computed from the price warns with class <code>hr_stale_price</code>.
+<code>NULL</code> turns the warning off. The warning changes no figure
+and stops nothing.</p>
+<p><strong>Signs it needs changing.</strong> A stale warning on prices
+you checked recently means the <code>as_of</code> in your file is
+behind; update it rather than the option. Raise the limit for a provider
+whose prices you know have not moved, such as a contract price.</p>
+<p><strong>Where the default came from.</strong> 120 days, about four
+months, so prices set once are checked again a few times a year.
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"options"</code> lists it as
+untested.</p>
+<p><strong>How to test it.</strong> <code><a href="../reference/hr_models.html">hr_models()</a></code> shows the
+month of every price, and the age in days follows from it:</p>
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_models.html">hr_models</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="va">m</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">m</span><span class="op">$</span><span class="va">input_usd_per_1m</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id"</span>, <span class="st">"as_of"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">p</span><span class="op">$</span><span class="va">age_days</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Sys.time.html" class="external-link">Sys.Date</a></span><span class="op">(</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">as_of</span>, <span class="st">"-01"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">p</span></span>
+<span><span class="co">#&gt;                 id   as_of age_days</span></span>
+<span><span class="co">#&gt; 1   claude-example 2026-12       30</span></span>
+<span><span class="co">#&gt; 11 claude-opus-5-5 2026-12       30</span></span>
+<span><span class="co">#&gt; 20         gpt-4.1 2025-01      729</span></span>
+<span><span class="co">#&gt; 23          gpt-4o 2026-12       30</span></span>
+<span><span class="co">#&gt; 24     gpt-4o-mini 2026-12       30</span></span>
+<span><span class="co">#&gt; 33   gpt-5.6-terra 2026-12       30</span></span>
+<span><span class="co">#&gt; 34     local-llama 2026-12       30</span></span>
+<span><span class="co">#&gt; 35      mock-model 2026-12       30</span></span>
+<span><span class="co">#&gt; 37   partner-model 2026-10       91</span></span>
+<span><span class="co">#&gt; 38      probe-mock 2026-12       30</span></span>
+<span><span class="co">#&gt; 40   gateway-embed 2026-12       30</span></span>
+<span><span class="co">#&gt; 41      mock-embed 2026-12       30</span></span></code></pre></div>
+<p>To see the option at work, load a price checked in January 2025 for a
+model no estimate has used yet, and estimate its cost under a higher
+limit and then under the default:</p>
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">contract</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"models-guide-contract.csv"</span><span class="op">)</span></span>
+<span><span class="co"># Illustrative figures.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"id,context_window,max_output,input_usd,output_usd,as_of"</span>,</span>
+<span>             <span class="st">"contract-model,128000,4096,1,4,2025-01"</span><span class="op">)</span>, <span class="va">contract</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_load_models.html">hr_load_models</a></span><span class="op">(</span><span class="va">contract</span><span class="op">)</span></span>
+<span><span class="va">prev_age</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>price_max_age_days <span class="op">=</span> <span class="fl">3650</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"contract-model"</span>, <span class="fl">100000</span>, <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0.108</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev_age</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_estimate_cost.html">hr_estimate_cost</a></span><span class="op">(</span><span class="st">"contract-model"</span>, <span class="fl">100000</span>, <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: The prices of model 'contract-model' are as of 2025-01, 729 days ago,</span></span>
+<span><span class="co">#&gt; more than the 120 days of hr_options(price_max_age_days =). Check your</span></span>
+<span><span class="co">#&gt; provider's current prices and set them with hr_register_model(input_usd =,</span></span>
+<span><span class="co">#&gt; output_usd =) or hr_load_models(). Shown once per model per session.</span></span>
+<span><span class="co">#&gt; [1] 0.108</span></span></code></pre></div>
+<p>Under a limit of 3650 days the price is not stale and the first
+estimate gives no warning. Back at 120 days, the second warns. The
+figure is the same both times.
+<code>hr_options(price_max_age_days = NULL)</code> turns the check
+off.</p>
+</div>
+<div class="section level3">
+<h3 id="set-tokenizer">The token counter: <code>tokenizer</code><a class="anchor" aria-label="anchor" href="#set-tokenizer"></a>
+</h3>
+<p><strong>What it controls.</strong> The counter
+<code><a href="../reference/hr_count_tokens.html">hr_count_tokens()</a></code> uses, and so every budget, every cut to a
+number of tokens and every usage figure the provider did not report. Set
+it with <code><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer()</a></code>, which checks the name and, for
+<code>"tiktoken"</code>, that Python’s package is there.</p>
+<p><strong>Signs it needs changing.</strong> A provider error that a
+prompt was too long means the counter came in under. Usage marked
+<code>"estimated"</code> that differs much from the provider’s bill is
+the other sign. With OpenAI models and Python at hand,
+<code>"tiktoken"</code> gives exact counts.</p>
+<p><strong>Where the default came from.</strong> The heuristic needs
+nothing installed and is built to come out high; its calibration is
+described above. <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"options"</code> declares no evidence for it.</p>
+<p><strong>How to test it.</strong> Count a sample of your own text with
+each counter you consider, and compare the counts with the prompt tokens
+your provider reports for the same text:</p>
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sample_text</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Net revenue rose 12% to 45.2 million US dollars in fiscal 2024."</span>,</span>
+<span>                 <span class="st">"| segment | 2023 | 2024 |\n| retail | 38.1 | 45.2 |"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"heuristic"</span>, <span class="st">"words"</span>, <span class="st">"chars"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">t</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">t</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/hr_count_tokens.html">hr_count_tokens</a></span><span class="op">(</span><span class="va">sample_text</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      heuristic words chars</span></span>
+<span><span class="co">#&gt; [1,]        25    12    16</span></span>
+<span><span class="co">#&gt; [2,]        27    14    13</span></span>
+<span><span class="fu"><a href="../reference/hr_set_tokenizer.html">hr_set_tokenizer</a></span><span class="op">(</span><span class="va">prev_tok</span><span class="op">)</span></span></code></pre></div>
+<p>The heuristic counts both texts highest, 25 and 27, since it is built
+to come out high; <code>"words"</code> and <code>"chars"</code> give 12
+to 16. Keep the counter whose figures sit closest above your provider’s
+reported prompt tokens.</p>
+<p>With a price set, <code><a href="../articles/runs.html">vignette("runs")</a></code> holds a run to a
+limit in dollars.</p>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

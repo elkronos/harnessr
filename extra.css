@@ -1,0 +1,63 @@
+/* Added to pkgdown's own style sheet. */
+
+/* The Articles menu lists over 30 pages. Show most of the window's height of it, and a
+   shadow at an edge while more entries follow there. */
+.navbar .dropdown-menu {
+  max-height: 80vh;
+  overflow-y: auto;
+  background:
+    linear-gradient(#fff 40%, rgba(255, 255, 255, 0)) top / 100% 2.5rem no-repeat local,
+    linear-gradient(rgba(255, 255, 255, 0), #fff 60%) bottom / 100% 2.5rem no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0)) top / 100% 0.75rem no-repeat scroll,
+    linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.3)) bottom / 100% 0.75rem no-repeat scroll,
+    #fff;
+}
+
+/* Code in a table cell wraps, and no hyphen is added to it. On a narrow screen a name
+   stays whole, and a table too wide for the page scrolls sideways in its own box. */
+td code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  hyphens: none;
+}
+@media (max-width: 767.98px) {
+  td code {
+    overflow-wrap: break-word;
+  }
+}
+
+/* The settings tables are read by name: at any width the name and the function stay whole.
+   A long default, or a long word of a description, may wrap. */
+.settings-table td code {
+  overflow-wrap: break-word;
+}
+.settings-table td:nth-child(3) code,
+.settings-table td:nth-child(4),
+.settings-table td:nth-child(4) code {
+  overflow-wrap: anywhere;
+}
+.settings-table td:nth-child(3) {
+  min-width: 9rem;
+}
+.settings-table td:nth-child(4) {
+  min-width: 15rem;
+}
+
+/* On a narrow screen a diagram keeps a size that can be read, and scrolls sideways. */
+@media (max-width: 767.98px) {
+  main p:has(> img[src*="/figures/"]) {
+    overflow-x: auto;
+  }
+  main p > img[src*="/figures/"] {
+    width: 700px !important;
+    min-width: 700px;
+    max-width: none;
+  }
+}
+
+/* FAIL in the output of a test run, and "Error" and "!" in the output of an error, come in
+   yellows too light to read. */
+pre span[style*="FFAF00"],
+pre span[style*="BBBB00"] {
+  color: #8a5a00 !important;
+}

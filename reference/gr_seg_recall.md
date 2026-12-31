@@ -140,7 +140,9 @@ Retrieval*, 4(1-2), 1-174.
 
 [`gr_seg_pk()`](https://elkronos.github.io/harnessr/reference/gr_seg_pk.md),
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),
-[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+section "Recall of the answer in retrieved chunks"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

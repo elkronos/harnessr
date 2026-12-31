@@ -103,7 +103,9 @@ The `outcome` is the answer's folded text.
 [`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
-[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Arms and scorers"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

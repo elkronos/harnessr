@@ -101,7 +101,9 @@ with class `hr_bad_scores`.
 
 [`gr_read_labels()`](https://elkronos.github.io/harnessr/reference/gr_read_labels.md),
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
-[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Scores from label sheets"
 
 Other reference sets:
 [`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
@@ -120,7 +122,7 @@ items <- data.frame(item_id = c("s1", "s2", "s3"),
 path <- file.path(tempdir(), "graded.csv")
 gr_label_sheet("judge", items, path = path, rubric = r,
                reviewers = c("r01", "r02"))
-#> Wrote 3 item(s) to '/tmp/RtmpMdGEmE/graded_r01.csv', '/tmp/RtmpMdGEmE/graded_r02.csv', with instructions in '/tmp/RtmpMdGEmE/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
+#> Wrote 3 item(s) to '/tmp/RtmpDgDZ3q/graded_r01.csv', '/tmp/RtmpDgDZ3q/graded_r02.csv', with instructions in '/tmp/RtmpDgDZ3q/graded_instructions.txt'. Read the filled sheets back with gr_read_labels().
 
 # Two people fill in their sheets; here the filling is simulated.
 files <- file.path(tempdir(), c("graded_r01.csv", "graded_r02.csv"))

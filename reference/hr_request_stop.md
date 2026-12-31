@@ -51,7 +51,9 @@ is finished first.
 ## See also
 
 [`hr_watch()`](https://elkronos.github.io/harnessr/reference/hr_watch.md),
-[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
+[`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+section "Following and stopping a run"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

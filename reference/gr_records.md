@@ -97,8 +97,14 @@ An object of class `gr_records`:
 
 - `counts`:
 
-  Identified, per database, duplicates removed, distinct records,
-  reports sought, reports retrieved, reports not retrieved.
+  A data frame of `stage` and `n`: records identified, duplicates
+  removed, records screened (the distinct records), reports sought,
+  reports retrieved and reports not retrieved.
+
+- `by_database`:
+
+  How many records each database gave, before duplicates were removed.
+  An export that names no database is counted under its file name.
 
 - `search`:
 
@@ -162,7 +168,9 @@ guideline for reporting systematic reviews. *BMJ*, n71.
 [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
 [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md),
-[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "From a search to a review"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
@@ -185,7 +193,7 @@ writeLines(c("TY  - JOUR", "AU  - Smith, J.", "TI  - A trial of spacing",
 recs <- gr_records(ris)
 recs
 #> <gr_records> 1 record(s) from 1 export(s)
-#>   file1b141f3bfa36.ris 1
+#>   file1b2625dfc3e9.ris 1
 #>   records identified       1
 #>   duplicates removed       0
 #>   records screened         1

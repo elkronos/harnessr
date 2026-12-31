@@ -60,7 +60,9 @@ The new turn's id, invisibly.
 
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md),
-[`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md)
+[`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Tags"
 
 Other conversation functions:
 [`hr_chat_turn()`](https://elkronos.github.io/harnessr/reference/hr_chat_turn.md),

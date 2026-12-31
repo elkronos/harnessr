@@ -100,10 +100,16 @@ and a key for a real model.
     hr_trace_summary(tr)   # calls, tokens, errors and time, in one row
 
 A coding task in a repository, checked with its tests. This one asks a
-real model, so it needs a key and the container sandbox; the examples of
+real model, so it needs a key, the container sandbox and the model's
+prices. harnessr ships no prices, and
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+refuses a real model without them, because its dollar cap could not act.
+The examples of
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
 run one offline with a scripted client.
 
+    # Illustrative prices per 1M tokens: use your provider's current ones.
+    hr_register_model("claude-sonnet-5-5", input_usd = 3, output_usd = 15)
     task <- ag_task(".", "Fix the failing test.", test = "testthat")
     model <- hr_client(model = "claude-sonnet-5-5", api = "messages")
     res <- ag_run(task, model, hr_config("automated"),
@@ -166,6 +172,19 @@ stops and returns a `partial` answer rather than continuing to spend. A
 batch cannot stop part way, so harnessr holds a parallel read that sends
 batches to its worst case instead; see
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+
+The dollar limit needs prices, and harnessr ships none. Until you set a
+model's prices with
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+or
+[`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md),
+harnessr sends its requests with a warning and records their cost as
+`NA`. Then `max_calls` limits the run, and `max_tokens_total` when you
+set it. `hr_options(allow_unpriced = FALSE)` refuses such requests.
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+refuses a real model without prices unless you pass
+`allow_uncapped = TRUE`. Prices last for the R session, so set them in
+each one.
 
 A coding-agent run takes its caps from its run configuration instead
 ([`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)):

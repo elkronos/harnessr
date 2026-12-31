@@ -15,6 +15,12 @@ stages: segment the document, rank the chunks, read the best. A chain
 can add what a recipe lacks, such as a check after the answer or a step
 that rewrites the question.
 
+For branches, loops, a person’s approval or agents as steps, read
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)
+after this guide. If you have not built a chain yet,
+[`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+takes a shorter way in.
+
 Steps and chains are part of the core. Most examples below chain the
 document layer’s stages over the example report, because a short
 document makes each step’s input and output easy to see. The draft,
@@ -115,20 +121,46 @@ checked <- hr_chain(segment = gr_step("segment"),
 checked
 #> <hr_arm checked> version 0.0.1
 #>   params: retrieve.top_k = 4, read.reader = stuff 
+#>   steps: segment, then retrieve, then read, then judge
 #>   hash: ab6966bb27ea
 ```
 
 The arm records each step’s settings as `"step.setting"`, so a benchmark
-of `checked` has a `param.retrieve.top_k` column. To derive one chain
-from another, pass the old chain and name the steps to change:
+of `checked` has a `param.retrieve.top_k` column.
+
+### Run it on one document
+
+Try a chain on one document before you compare it with anything. A chain
+has a `run` function that takes the input and a context. The judge step
+needs `ctx$judge`, which only a benchmark supplies, so drop that step
+here:
+
+``` r
+
+nojudge <- hr_chain(checked, judge = NULL, name = "nojudge")
+question <- list(document = gr_example(), question = "What was revenue in 2024?")
+nojudge$run(question, list(client = cl, trace = hr_trace()))$answer
+#> [1] "Revenue was 45.2 million dollars."
+```
+
+The read step needs the question, so give it in the input beside the
+document. A chain that begins with
+[`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md)
+for `"ingest"` takes the same list. Given a path alone, it stops with
+“The read step needs a `question` in its input.”
+
+### Derive one chain from another
+
+Pass the old chain and name the steps to change:
 
 - `NULL` drops a step.
 - A step under an existing name replaces that step where it stands.
 - A step under a new name goes at the end.
 
+`nojudge` above dropped a step. This one replaces a step:
+
 ``` r
 
-nojudge <- hr_chain(checked, judge = NULL, name = "nojudge")
 wider <- hr_chain(checked, retrieve = gr_step_retrieve(top_k = 8), name = "wider")
 names(attr(wider, "hr_steps"))
 #> [1] "segment"  "retrieve" "read"     "judge"
@@ -137,7 +169,14 @@ names(attr(wider, "hr_steps"))
 The three chains run side by side like any other arms. Each run sends
 its requests at its own draw, so a cache does not hand one run’s reply
 to the next (“Repeated draws” in
-[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)):
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)).
+With
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
+and
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
+as in `client = hr_cache_client(cl, hr_cache("cache"))`, chains that
+send the same request in the same run share one reply, so you pay for it
+once:
 
 ``` r
 
@@ -200,373 +239,21 @@ identical(attr(a, "hr_config"), attr(b, "hr_config"))
 #> [1] TRUE
 ```
 
-## Branches and loops
+## From a chain to a workflow
 
-[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md)
-runs steps as a graph and is an arm like a chain, so everything above
-works on it. A plain step follows the one before it.
-[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
-wires a step in another way:
+A chain runs each of its steps once, in order. To repeat a step, skip
+one, wait for a person or go on after a stop, give the same steps to
+[`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md).
+It returns an arm too, so the settings, sweeps and skills below work on
+it.
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)
+builds one step by step. It also shows agents and teams of agents as
+steps, and how to let a model design the workflow.
 
-- `after` names the steps it follows. A step that follows several gets a
-  named list of what they returned, and `ctx$results` holds every output
-  so far.
-- `when` is a function of the step’s input. When it returns `FALSE`, the
-  step is skipped, and so are the steps that follow only it.
-- `back_to` sends the step’s output back to an earlier step, at most
-  `max_times` times.
-
-``` r
-
-draft <- hr_step("draft", function(input, ctx) list(text = input, passed = FALSE))
-check <- hr_step("check", function(input, ctx) {
-  input$passed <- grepl("[0-9]", input$text)
-  input
-})
-revise <- hr_step("revise", function(input, ctx) {
-  input$text <- paste(input$text, "It was 45.2 million.")
-  input
-})
-final <- hr_step("final", function(input, ctx) input$text)
-flow <- hr_flow(draft, check,
-                revise = hr_node(revise, back_to = "check",
-                                 when = function(x) !x$passed, max_times = 3),
-                final, name = "draft-check-revise", max_usd = 1)
-flow$run("Revenue rose.", list())
-#> [1] "Revenue rose. It was 45.2 million."
-```
-
-`final` waits until the loop is done. If the check still fails after
-three revisions, the run stops with an error of class `hr_flow_limit`,
-which a benchmark counts as a failed run. With `at_limit = "go_on"` it
-goes on to `final`.
-
-A flow with a loop needs `max_usd`, the most one run may spend on
-requests sent through `ctx`. Wiring that cannot run, such as steps that
-wait for each other, is an error when the flow is built. Derive one flow
-from another as you would a chain:
-
-``` r
-
-once <- hr_flow(flow, revise = NULL, name = "no-revision")
-once$run("Revenue rose.", list())
-#> [1] "Revenue rose."
-```
-
-### Going on after a stop
-
-With `save_dir`, a flow saves what each step returned. After an error,
-an interrupt or a crash, run it on the same item again and it goes on
-from the last step it finished:
-
-``` r
-
-folder <- tempfile("saved-")
-costly <- hr_step("costly", function(input, ctx) {
-  message("working")
-  input * 2
-})
-last <- hr_step("last", function(input, ctx) {
-  if (!ctx$ready) stop("not ready")
-  input + 1
-})
-flow <- hr_flow(costly, last, name = "saved", save_dir = folder)
-try(flow$run(5, list(ready = FALSE)))
-#> working
-#> Error in job$fn(job$x, ctx) : not ready
-flow$run(5, list(ready = TRUE))
-#> [1] 11
-```
-
-The second run did not repeat the costly step. A step runs again when
-its code, settings or input changed. `max_usd` holds all the attempts at
-one item together. Use `hr_node(save = FALSE)` for a step that must run
-each time.
-
-### Steps at the same time
-
-`workers = 3` runs up to three steps at once, each in a process of its
-own, when they do not depend on each other. Each gets an equal share of
-what the flow has left, so together they stay within `max_usd`. The
-result is the same as with one worker. It needs the future and
-future.apply packages.
-
-### A step that waits for a person
-
-A step wired with `wait_for = "person"` stops the flow until someone
-answers:
-
-``` r
-
-folder <- tempfile("letters-")
-letter <- hr_flow(
-  draft = hr_step("draft", function(input, ctx) paste("Dear", input)),
-  send = hr_node(hr_step("send", function(input, ctx) paste("sent:", input)),
-                 wait_for = "person"),
-  name = "letter", save_dir = folder)
-try(letter$run("Ada", list()))
-#> Error : Flow 'letter' waits for a person at step 'send'. See hr_flow_waiting(), answer with hr_flow_answer(), then run the flow on the same item again.
-hr_flow_waiting(folder)[, c("flow", "step", "input")]
-#>     flow step    input
-#> 1 letter send Dear Ada
-hr_flow_answer(folder, "send", value = "Dear Ada,")
-letter$run("Ada", list())
-#> [1] "sent: Dear Ada,"
-```
-
-`value` replaces what the step would have been given. `approve = FALSE`
-ends the run. An answer holds only for what was asked: another draft is
-asked about again.
-
-### Ready-made flows
-
-| Function | Shape |
-|----|----|
-| [`hr_flow_revise()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | draft, check, revise until it is good enough |
-| [`hr_flow_route()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | one step chooses which step does the work |
-| [`hr_flow_split()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | parts of a job, then a merge |
-| [`hr_flow_vote()`](https://elkronos.github.io/harnessr/reference/hr_flow_patterns.md) | several answers, the most frequent wins |
-
-``` r
-
-cl <- hr_mock_client(function(m, p) if (grepl("lawyer", m[[1]]$content)) "No" else "Yes")
-vote <- hr_flow_vote(list(engineer = ag_step("engineer", "Answer as an engineer."),
-                          tester = ag_step("tester", "Answer as a tester."),
-                          lawyer = ag_step("lawyer", "Answer as a lawyer.")),
-                     name = "vote", max_usd = 1)
-vote$run("Can we ship it?", list(client = cl, trace = hr_trace()))
-#> $answer
-#> [1] "Yes"
-#> 
-#> $votes
-#> Yes  No 
-#>   2   1 
-#> 
-#> $share
-#> [1] 0.6666667
-```
-
-### Agents as steps
-
-[`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md)
-gives an agent one job in a flow. It gets what the steps before it
-returned, as text marked as data. Here one agent writes, another
-reviews, and a third corrects until the review approves, at most twice:
-
-``` r
-
-cl <- hr_mock_client(function(m, p) {
-  if (grepl("Review", m[[1]]$content)) "APPROVED" else "Revenue rose to 45.2 million."
-})
-flow <- hr_flow(
-  writer = ag_step("writer", "Write one sentence about revenue."),
-  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
-  rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
-                    back_to = "reviewer", max_times = 2,
-                    when = function(x) !grepl("APPROVED", x$text)),
-  final = hr_step("final", function(input, ctx) {
-    corrected <- ctx$results[["rewrite"]]
-    if (is.null(corrected)) ctx$results$writer$text else corrected$text
-  }),
-  name = "write-and-review", max_usd = 1)
-flow$run("Revenue in 2024", list(client = cl, trace = hr_trace()))
-#> [1] "Revenue rose to 45.2 million."
-```
-
-Give an agent its own `model`, `client`, `tools` (read-only) or
-`max_usd`. With `config`, an
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-it is a coding agent that works on an
-[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
-in a sandbox of its own. Each starts from the task’s commit and reads an
-earlier agent’s patch; with `start = "patch"` it starts with that patch
-applied. A flow with an agent needs `max_usd`, which covers all of them.
-No study has yet shown that several agents beat one on your work:
-compare them with a benchmark first.
-
-### Agents that work together
-
-In a flow you decide what each agent is given. In a team, from
-[`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
-agents send each other messages, in rounds. `shape` says who may write
-to whom:
-
-| Shape | Who sends to whom | Try it for |
-|----|----|----|
-| `"subagents"` | a lead gives jobs, the others answer it | work that splits into parts |
-| `"peers"` | everyone to everyone | reviewing, weighing options |
-| `"network"` | only along the `links` you give | a known order, such as design, build, test |
-
-``` r
-
-cl <- hr_mock_client(function(m, p) {
-  if (grepl("Plan", m[[1]]$content)) {
-    if (grepl("45.2", m[[2]]$content)) return("Revenue was 45.2 million.\nDONE")
-    return("TO: reader\nFind the revenue for 2024.")
-  }
-  "It was 45.2 million."
-})
-team <- ag_team(lead = ag_step("lead", "Plan the work and answer."),
-                reader = ag_step("reader", "Look things up."),
-                shape = "subagents", rounds = 3, max_usd = 1)
-got <- hr_flow(team = team, name = "ask-a-team", max_usd = 1)$run(
-  "What was the revenue in 2024?", list(client = cl, trace = hr_trace()))
-got
-#> <ag_step_result> team: done, 0 US dollars
-#> Revenue was 45.2 million.
-#>   subagents, 2 round(s), 2 message(s); worked: lead 2, reader 1
-got$messages
-#>   round   from     to                       text
-#> 1     1   lead reader Find the revenue for 2024.
-#> 2     1 reader   lead       It was 45.2 million.
-```
-
-A team is a step, so a flow can hold one or several. Its coding agents
-each keep a sandbox and go on from their own earlier patch; git merges
-the patches after a round and the task’s test is run on the result.
-`got$status` says why the team stopped and `got$log` who worked when,
-and what it cost.
-
-### A workflow a model designs
-
-You can also let a model put the workflow together. Give
-[`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
-the task and the parts it may use. It chooses the parts, their order,
-the branches, which work is checked and done again, and what each agent
-is asked to do. With `shapes`, it may make teams too.
-
-``` r
-
-cl <- hr_mock_client(function(m, p) {
-  if (!grepl("You design a workflow", m[[1]]$content)) return("45.2 million")
-  '{"why": "One look, then an answer.", "result": ["answer"], "steps": [
-    {"name": "look", "part": "reader", "job": "Find the revenue for 2024.",
-     "after": [], "only_if": "", "check_part": "", "check_job": "", "until": "",
-     "max_times": 0},
-    {"name": "answer", "part": "writer", "job": "Answer in one line.",
-     "after": ["look"], "only_if": "", "check_part": "", "check_job": "", "until": "",
-     "max_times": 0}]}'
-})
-x <- ag_flow_design("What was the revenue in 2024?",
-                    parts = list(reader = ag_step("reader", "Look things up."),
-                                 writer = ag_step("writer", "Write clearly.")),
-                    max_agents = 3, max_usd = 1, client = cl)
-x
-#> <ag_flow_design> 2 step(s), for 0 US dollars
-#>   why: One look, then an answer.
-#>   look (reader), takes the task
-#>       Find the revenue for 2024.
-#>   answer (writer), after look
-#>       Answer in one line.
-#>   The result is that of answer.
-#>   Nothing has run. To run it: x$flow$run(x$task, list(client = , trace = hr_trace()))
-x$flow$run(x$task, list(client = cl, trace = hr_trace()))
-#> <ag_step_result> answer: answered, 0 US dollars
-#> 45.2 million
-```
-
-Nothing runs until you run `x$flow`. To change the design, edit
-`x$design` and give it back as `design =`; no model is asked then.
-`approve = FALSE` designs and runs in one call. The model cannot change
-a part’s tools, model or limits, and a design that breaks a rule or a
-limit is refused whole: `fallback`, or else the first agent, then does
-the task. To compare designs with a flow of your own or with one agent,
-put
-[`ag_flow_design_step()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md)
-in a chain and give all of them to
-[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
-with the same `max_usd`. Whether a designed workflow does better is not
-measured.
-
-## Registering a step
-
-[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
-files a module in the registry under a kind. The kinds are
-`"extractor"`, `"cleaner"`, `"segmenter"`, `"reader"`, `"embedder"`,
-`"protocol"`, `"step"`, `"verifier"`, `"context_strategy"`, `"tool"`,
-`"sandbox"` and `"loop"`. The first six belong to the document layer,
-and
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
-registers them. The core owns `"step"`, `"verifier"` and
-`"context_strategy"`, and the coding-agent layer the last three
-([`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)).
-Any layer may still add a read-only tool with
-`hr_register("tool", ...)`; a coding-agent run offers it only when its
-`tools.extra` setting names it. For any other kind,
-[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
-raises an error of class `hr_unknown_kind`.
-
-A step from
-[`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
-registers under the kind `"step"`. Its version is the step’s own unless
-you give
-[`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
-another:
-
-``` r
-
-hr_register("step", "shout", fn = hr_step("shout", function(input, ctx) toupper(input),
-                                          input = "answer", output = "state",
-                                          version = "0.2.0"))
-hr_modules("step")[, c("name", "input", "output", "version", "contract")]
-#>    name  input output version contract
-#> 1 shout answer  state   0.2.0      0.4
-```
-
-[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
-with no kind lists the modules of every kind in one table, with the call
-stems each declares as a list column. Give it a kind, as above, to add
-that kind’s own columns:
-
-``` r
-
-m <- hr_modules()
-table(m$kind)
-#> 
-#>          cleaner context_strategy         embedder        extractor 
-#>               14                5                2                6 
-#>             loop         protocol           reader          sandbox 
-#>                1                4               13                2 
-#>        segmenter             step             tool         verifier 
-#>                9                1               11                3
-```
-
-### Checking a module
-
-[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
-runs a module once and reports which of your rules it breaks. It works
-for a module of any kind. Give it three things:
-
-- the module’s function;
-- a closure of no arguments that runs the module once;
-- a named list of rules, each a function of the value the closure
-  returned.
-
-A rule returns `TRUE`, `FALSE`, `NA` (could not be checked), or a list
-with `ok` and a `detail` string. The closure runs in a temporary working
-directory that
-[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
-removes afterwards, and the `runs` rule reports any error the closure
-raises.
-
-``` r
-
-double_it <- function(x) x * 2
-hr_check_module(double_it, function() double_it(2),
-  rules = list(numeric = function(v) is.numeric(v),
-               above_three = function(v) list(ok = v > 3, detail = sprintf("got %s", v))),
-  kind = "function", name = "double_it")
-#> <hr_conformance> function 'double_it', contract 0.4
-#>   passes all 4 rules
-#>   ok    is_function
-#>   ok    runs
-#>   ok    numeric
-#>   ok    above_three: got 4
-```
-
-The reader and segmenter checks of the document layer use it (“Checking
-a module against the contract” in
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)).
+To put a step in the registry under a name, or to check it against rules
+you write, see “Registering a step” and “Checking a module of any kind”
+in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md).
 
 ## Settings and sweeps
 
@@ -659,18 +346,20 @@ For a single step, the setting’s own name is enough:
 takes a chain and a grid whose columns are paths, and builds one chain
 per row with
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md).
-Each arm records its settings, so you can group the benchmark by its
-`param.retrieve.top_k` column.
+`name` takes one name for each row; without it the names are made from
+the settings, as in `nojudge:retrieve.top_k=2`. Each arm records its
+settings, so you can group the benchmark by its `param.retrieve.top_k`
+column.
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
 drops a row that builds the configuration of an earlier row, with a
 message of class `hr_sweep_collapsed`.
 
 ``` r
 
-arms <- hr_sweep(nojudge, data.frame(retrieve.top_k = c(2, 4, 8)))
+arms <- hr_sweep(nojudge, data.frame(retrieve.top_k = c(2, 4, 8)),
+                 name = c("top-2", "top-4", "top-8"))
 names(arms)
-#> [1] "nojudge:retrieve.top_k=2" "nojudge:retrieve.top_k=4"
-#> [3] "nojudge:retrieve.top_k=8"
+#> [1] "top-2" "top-4" "top-8"
 bench <- hr_benchmark(arms, ref, runs = 5, client = cl, scorer = gr_scorer_answer())
 aggregate(correct ~ param.retrieve.top_k, bench, mean)
 #>   param.retrieve.top_k correct
@@ -757,8 +446,9 @@ harnessr puts the skill’s text into the prompt as it is written. A skill
 from someone else can carry instructions you did not mean to send
 (prompt injection), so read a skill before you use it. harnessr lists
 the scripts and never runs them. To run one, wrap it in a command step
-yourself, as in
-`hr_step_command("lint", c(rscript, units$scripts[["check.R"]]))`.
+yourself, with
+[`hr_step_command()`](https://elkronos.github.io/harnessr/reference/hr_step_command.md),
+as in `hr_step_command("lint", c(rscript, units$scripts[["check.R"]]))`.
 
 Give a skill to a step of your own with `hr_step(skill = )`. Inside a
 chain, the step’s `ctx$call()` and `ctx$call_json()` then send the
@@ -850,11 +540,12 @@ draft that failed.
 (see
 [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md))
 runs the tests: it runs one program you name and reads its result as
-`"passed"` or `"failed"`. You write each step and their order: no model
-picks the next step, and a chain does not start agents that work
-together. To run several coding agents at once, see “Several tasks at
-once” in
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+`"passed"` or `"failed"`. You write each step and their order, and the
+revise step runs once. To revise until the check passes, or to use
+agents as steps, see
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md).
+To run several coding agents at once, see
+[`vignette("swarms")`](https://elkronos.github.io/harnessr/articles/swarms.md).
 
 The chain has two checks:
 
@@ -986,7 +677,9 @@ last `[ FAIL n | WARN n | SKIP n | PASS n ]` line the run printed, and a
 run with a failed test is `"failed"` whatever its exit code. Run the
 file with a reporter that prints that line, such as the default,
 `"progress"` or `"check"`. A run that prints no such line, as under
-`"summary"`, reads as `"error"`. Pass `stop_on_failure = TRUE` to
+`"summary"`, reads as `"error"`.
+
+Pass `stop_on_failure = TRUE` to
 [`testthat::test_file()`](https://testthat.r-lib.org/reference/test_file.html)
 as well if you want the exit code to agree with the result. The result
 also lists each failed test in `failures`, and `expect_pass` makes
@@ -1096,9 +789,7 @@ can call `from_file()` on each run’s output. The draft runs with your
 permissions and can read the command that names the file, so a draft
 that writes the file itself, then quits, still passes.
 
-## Two goals, start to finish
-
-### Run your own tests on the recipes
+## Compare your chain with the recipes
 
 If you saved the result of
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
@@ -1106,8 +797,10 @@ as `answer`, use `gr_arm(answer$recipe)` to compare that base recipe
 with others. If you changed settings such as `max_tokens`, pass the same
 overrides in
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)’s
-`settings` list. Use `hr_decisions(answer$trace)` to see why the reader
-chose a recipe for each question on a shared trace.
+`settings` list. Use
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+on `answer$trace` to see why the reader chose a recipe for each question
+on a shared trace.
 
 Here you sweep a recipe over a grid of its settings and run your own arm
 beside it, on the same questions and under one spending limit (“A
@@ -1156,10 +849,12 @@ hr_sweep_check(bench)
 #> 3 top_k: 2 vs 8
 ```
 
-The first table covers only the swept arms. Your arm has no `param.*`
-settings, so [`aggregate()`](https://rdrr.io/r/stats/aggregate.html)
-leaves its rows out. The second table has one row per arm, yours
-included, so it compares the grid with your arm.
+The first table covers only the swept arms. Your chain records its
+settings by step, as `param.retrieve.top_k` and `param.read.reader`. Its
+`param.top_k` and `param.max_tokens` are `NA`, so
+[`aggregate()`](https://rdrr.io/r/stats/aggregate.html) leaves its rows
+out. The second table has one row per arm, yours included, so it
+compares the grid with your arm.
 
 The example document is short. In chunks of 200 tokens, a `top_k` of 4
 keeps every chunk; in chunks of 500 tokens, a `top_k` of 2 does.
@@ -1167,46 +862,84 @@ keeps every chunk; in chunks of 500 tokens, a `top_k` of 2 does.
 finds the arms that sent the same requests as another arm, and those
 rows compare a configuration with itself.
 
-### Add a judge step to a chain of your own
+## A review as your own chain
 
-Here you compare a chain that has a judge step with the same chain
-without it, and sweep the chain over `top_k`. A cache answers any
-request sent twice. The judge step grades the answer against a rubric
-with `ctx$judge()` and records the verdict with `ctx$note()`:
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+decides which documents of a folder count, and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+takes values from those that do. Each can be a step, so you can put a
+step of your own before, between or after them. Here a folder holds one
+report and the minutes of a meeting, and the stand-in answers both kinds
+of request:
 
 ``` r
 
-checked <- hr_chain(segment = gr_step("segment"), retrieve = gr_step_retrieve(top_k = 4),
-                    read = gr_step("read", reader = "stuff"),
-                    judge = hr_step("judge", function(a, ctx) {
-                      j <- ctx$judge(a$answer, mode = "grade", reference = "45.2 million",
-                                     rubric = "Does it give the figure?", orders = 1)
-                      ctx$note("ok", j$verdicts$verdict[1])
-                      a
-                    }),
-                    name = "checked")
-bench <- hr_benchmark(c(list(checked, hr_chain(checked, judge = NULL, name = "nojudge")),
-                        hr_sweep(checked, data.frame(retrieve.top_k = c(2, 8)))),
-                      ref, runs = 5, client = hr_cache_client(cl, hr_cache(tempfile())),
-                      scorer = gr_scorer_answer())
-aggregate(correct ~ arm, bench, mean)
-#>                        arm correct
-#> 1                  checked       1
-#> 2 checked:retrieve.top_k=2       1
-#> 3 checked:retrieve.top_k=8       1
-#> 4                  nojudge       1
-table(hr_signals(bench, "ok")$arm)
-#> 
-#>                  checked checked:retrieve.top_k=2 checked:retrieve.top_k=8 
-#>                        5                        5                        5
+folder <- file.path(tempdir(), "reports")
+dir.create(folder, showWarnings = FALSE)
+writeLines("North region annual report. Revenue was 45.2 million dollars in fiscal 2024.",
+           file.path(folder, "north.txt"))
+writeLines("Minutes of the staff meeting. The office moves to the second floor in May.",
+           file.path(folder, "minutes.txt"))
+
+review_cl <- hr_mock_client(function(messages, params) {
+  seen <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = " ")
+  line <- "Revenue was 45.2 million dollars in fiscal 2024."
+  if (!grepl("decision", seen, fixed = TRUE)) {
+    return(sprintf('{"revenue": 45.2, "revenue__quote": "%s"}', line))
+  }
+  if (grepl(line, seen, fixed = TRUE)) {
+    sprintf('{"decision": "include", "reason": "It gives a figure.",
+              "criterion": "Reports a revenue figure", "quote": "%s"}', line)
+  } else {
+    '{"decision": "exclude", "reason": "It gives no figure.",
+      "criterion": "Reports a revenue figure", "quote": null}'
+  }
+})
 ```
 
-You build a draft, check and revise chain the same way, as in the
-section above: a draft step, a visible check, a revise step, and the
-held check last.
+Each step passes `ctx$client` and `ctx$trace` on, so one trace records
+both stages:
+
+``` r
+
+screen <- hr_step("screen", function(input, ctx) {
+  gr_screen(input, question = "What was revenue?", include = "Reports a revenue figure",
+            client = ctx$client, trace = ctx$trace)
+})
+extract <- hr_step("extract", function(input, ctx) {
+  gr_extract(input, gr_fields(revenue = gr_field("Revenue in millions of dollars", "number")),
+             client = ctx$client, trace = ctx$trace)
+})
+review <- hr_chain(screen = screen, extract = extract, name = "review")
+trace <- hr_trace()
+out <- review$run(folder, list(client = review_cl, trace = trace))
+out$table[, c("document", "revenue", "n_unverified", "status")]
+#>    document revenue n_unverified status
+#> 1 north.txt    45.2            0     ok
+table(as.data.frame(trace)$stage)
+#> 
+#> extract.chunk screen.decide 
+#>             1             2
+```
+
+The minutes were screened out, so
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+sent no request for them. A step between the two can hold what a person
+should see first: the documents marked `"unclear"`, for example, with
+[`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
+and `wait_for = "person"` in a workflow
+([`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md)).
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+covers both functions, their checks and what a full review costs.
 
 ## Next
 
+- [`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md):
+  steps with branches and loops, a person’s approval, agents as steps
+  and workflows a model designs.
+- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
+  registering a step, a reader or another part of your own, and checking
+  it.
 - [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
   comparing arms, sweeping a setting over its values, and reading the
   report.

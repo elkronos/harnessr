@@ -209,7 +209,9 @@ to read the outputs of the sampled rows,
 [`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md)
 and
 [`hr_judge_ppi()`](https://elkronos.github.io/harnessr/reference/hr_judge_ppi.md)
-for the estimates.
+for the estimates. See
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Choosing items for people to review".
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),

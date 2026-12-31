@@ -7,19 +7,11 @@ how much of it to do: `"low"` for a quick answer, `"high"` for a request
 that needs more thought.
 
 harnessr sends no effort unless you ask for one, and each request then
-goes out at the provider’s default. Asking for one involves:
-
-- which models take an effort, and what happens with one that does not;
-- one effort for every call, or one per stage of your code;
-- what effort does to the cost, the response cache and the trace;
-- effort that starts low and rises for the next stage only when
-  something went wrong, with
-  [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
-  [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md)
-  and
-  [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md);
-- measuring whether that saves money without losing answers, with
-  [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md).
+goes out at the provider’s default. You can set one effort for every
+call, set one for each stage of your code, or start low and raise it for
+the next stage only when something went wrong. More reasoning is more
+billed output, so test whether it pays with
+[`hr_effort_check()`](#check).
 
 Every example runs offline with no API key. The calls that would reach a
 real provider are shown but not run.
@@ -227,35 +219,8 @@ code, hold it in one place and pass it to each call, for example as an
 arm’s setting that each call reads (see [Testing whether more effort
 pays](#check)), or as a client’s `extra_body`.
 
-The coding agent takes its effort from its run configuration instead.
-`model.effort` in
-[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
-sets the effort of the agent’s requests: `"provider_default"`, the
-default, sends no effort. Any of the seven levels above, from `"none"`
-to `"max"`, is sent to a reasoning model that accepts it.
-`model.thinking` (`"auto"`, `"on"` or `"off"`) asks for thinking on the
-Messages API alone; `"auto"` sends nothing, and on another API a run
-warns once with class `ag_thinking_dropped`. `"off"` sends what the
-model’s registry entry says turns thinking off, and a run on a model
-that cannot turn it off stops before its first request.
-`model.thinking_history` (`"keep"`, the default, or `"drop"`) says
-whether the reasoning a model returns goes back to it with the tool
-results that follow, as the Messages API asks.
-[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
-covers them. `context.summary_effort` sets the effort of the summaries a
-coding run writes when its history grows too long, and a conversation’s
-summariser has its own `summary_effort` (see
-[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
-for both).
-[`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
-takes an `effort` too.
-
-Before each coding step, the governor reserves enough money for the
-longest reply the model can give. If that would use up your budget, try
-`hr_config(model.initial_output_tokens = 4000L)`. The truncation guard
-can raise this limit on a retry. Use `guards.continue_truncated = FALSE`
-to prevent those retries. Check `hr_decisions(res$trace)` for the
-starting value.
+The coding agent takes its effort from its run configuration (see [The
+coding agent builds on this](#coding-agent)).
 
 Calls in a run differ. A run that reads forty chunks and then writes one
 answer makes forty small requests and one that judges. Name each call
@@ -365,13 +330,15 @@ back cut off, with `finish_reason` `"length"` and little or no text. A
 cut-off reply is not cached, so a second run asks again.
 
 harnessr guards against this for short requests. An HTTP request to a
-reasoning model is sent with a cap of at least
-`hr_options("reasoning_floor")` tokens, 2,048 by default, where the
-model’s limit and the context window leave room. The cache key, the
-trace’s `params$max_output` and a mock or backend handler see the cap
-you asked for; the trace’s `params_sent` records the cap the HTTP
-request carried, and the spending limits check the request at that cap.
-[The output cap floor](#set-reasoning-floor) below covers the setting.
+reasoning model is sent with a cap of at least `reasoning_floor` tokens
+(in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
+2,048 by default, where the model’s limit and the context window leave
+room. The cache key, the trace’s `params$max_output` and a mock or
+backend handler see the cap you asked for; the trace’s `params_sent`
+records the cap the HTTP request carried, and the spending limits check
+the request at that cap. [The output cap floor](#set-reasoning-floor)
+below covers the setting.
 
 ## Effort and the response cache
 
@@ -526,9 +493,10 @@ The core sees three triggers for itself:
   arm, a judge and the document readers.
 - `"schema_failure"`: such a reply that does not fit its schema.
 
-`hr_call(schema = )` does not parse its reply, so a reply to it never
-fires either trigger by itself. Check the reply in your code and report
-it with
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+with `schema` does not parse its reply, so a reply to it never fires
+either trigger by itself. Check the reply in your code and report it
+with
 [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md),
 as [Reporting a trigger](#report-trigger) shows.
 
@@ -784,21 +752,30 @@ chk
 ```
 
 The first block tests the policy against each fixed effort: every other
-arm, since `comparators` was left out. `margin` is the largest loss of
-accuracy you accept, here 10 points, and the policy is non-inferior to
-an arm when the lower bound of the difference stays above minus the
-margin. The bounds come from `B` bootstrap resamples drawn with `seed`
-(1 by default), and Holm’s procedure adjusts the tests for there being
-more than one comparison. “best fixed comparator” names the most
-accurate of the fixed arms, the one the policy most needs to match. The
-cost table gives, per arm, the accuracy, the mean cost per run (`usd`),
-the requests per run (`calls`), the raises per run (`escalations`), the
-requests sent raised per run (`escalated_calls`) and the share of raises
-that resolved. Its last three columns say where `usd`’s prices came
-from: `priced` is `TRUE` when every run’s models have a price, `as_of`
-is the oldest month among those prices, and `certain` is `TRUE` when
-every model’s registry entry is a fact rather than a guess from a
-pattern.
+arm, since `comparators` was left out.
+
+- `margin` is the largest loss of accuracy you accept, here 10 points.
+  The policy is non-inferior to an arm when the lower bound of the
+  difference stays above minus the margin.
+- The bounds come from `B` bootstrap resamples drawn with `seed` (1 by
+  default). Holm’s procedure adjusts the tests for there being more than
+  one comparison.
+- “best fixed comparator” names the most accurate of the fixed arms, the
+  one the policy most needs to match.
+
+The cost table has one row per arm:
+
+| Column | What it gives |
+|----|----|
+| `accuracy` | the share of right answers |
+| `usd` | the mean cost per run |
+| `calls` | the requests per run |
+| `escalations` | the raises per run |
+| `escalated_calls` | the requests sent raised per run |
+| `resolved` | the share of raises that resolved |
+| `priced` | `TRUE` when every run’s models have a price |
+| `as_of` | the oldest month among those prices |
+| `certain` | `TRUE` when every model’s registry entry is a fact rather than a guess from a pattern |
 
 Here the policy answered every item, as `"high"` did, at about a tenth
 of its cost: only the hard items’ answer stage went out raised. Against
@@ -845,17 +822,107 @@ plans nothing: the arms, the items and the runs are yours. The stand-in
 makes the policy look good by design, so run the check on your own task
 before you change a default.
 
-## Choosing the settings
+## The document layer builds on this
+
+A read takes an effort map as the `effort` setting of
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
+and its `effort_mode = "escalate"` builds an
+[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
+policy from it, as the [`effort_mode` walkthrough](#set-effort-mode)
+below shows. “Reasoning effort, stage by stage” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+lists each reader’s labels.
+
+In a review, the same vector goes to each stage.
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+take it as a recipe override;
+[`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
+[`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
+and
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+take it as an argument. With
+`effort = c(extract = "low", synthesise = "high")`, the per-chunk
+extraction stays cheap and the spending goes to the writing. When
+another model checks a revision,
+`gr_synthesise(revision_check = list(client = , model = , effort = ))`
+sets that model’s effort.
+
+The document layer checks the names of a map against the labels its
+readers declare. A name that matches no declared call stops with an
+error of class `hr_unknown_effort_key` that lists the names you can use.
+A misspelt `c(extrac = "low")` therefore cannot send every extraction at
+the provider’s default unnoticed, as it can through
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+(see [One effort for every call, or one per
+stage](#one-effort-for-every-call-or-one-per-stage)).
+[`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+lists every label and suggests a profile: low for the many per-chunk
+calls, high for the few that judge.
+
+## The coding agent builds on this
+
+The coding agent takes its effort from its run configuration,
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md).
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
+covers the three `model.` settings:
+
+| Setting | Values | What it does |
+|----|----|----|
+| `model.effort` | `"provider_default"` (the default) | sends no effort |
+| `model.effort` | one of the seven [levels](#the-levels), `"none"` to `"max"` | sent to a reasoning model that accepts it |
+| `model.thinking` | `"auto"` | sends nothing |
+| `model.thinking` | `"on"` | asks for thinking, on the Messages API alone |
+| `model.thinking` | `"off"` | sends what the model’s registry entry says turns thinking off |
+| `model.thinking_history` | `"keep"` (the default) or `"drop"` | says whether the reasoning a model returns goes back to it with the tool results that follow, as the Messages API asks |
+
+With `model.thinking` other than `"auto"`, a run on another API warns
+once with class `ag_thinking_dropped`. With `"off"`, a run on a model
+that cannot turn thinking off stops before its first request.
+
+Other requests have an effort of their own:
+
+- `context.summary_effort` sets the effort of the summaries a coding run
+  writes when its history grows too long.
+- A conversation’s summariser has its own `summary_effort`.
+  [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+  covers this one and the one above.
+- [`hr_judge()`](https://elkronos.github.io/harnessr/reference/hr_judge.md)
+  takes an `effort` too.
+
+Before each coding step, the governor reserves enough money for the
+longest reply the model can give. If that would use up your budget, try
+`hr_config(model.initial_output_tokens = 4000L)`. The truncation guard
+can raise this limit on a retry. Use `guards.continue_truncated = FALSE`
+to prevent those retries. Check
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+on `res$trace` for the starting value.
+
+## Next
+
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  the calls an effort is sent with, and the trace that records it.
+- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
+  which models reason, and registering one.
+- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md):
+  the cuts that fire the `"truncated"` trigger.
+- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
+  benchmarks, references and the non-inferiority test
+  [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
+  uses.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  the effort and thinking settings of a coding agent’s run.
+
+## Appendix: choosing the settings
 
 Two settings belong to effort: the option `reasoning_floor`, and
 `effort_mode`, a setting of a document read.
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
 lists both as untested.
 
-> These defaults are provisional: a measurement study now under way will
-> inform them, and any change will be announced in NEWS. See “Where
-> defaults come from” in
-> [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+These defaults are provisional; see “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### The output cap floor: `reasoning_floor`
 
@@ -879,7 +946,9 @@ requests checked at the raised cap.
 **Where the default came from.** The constant the code had before the
 option existed, from the observation that a reasoning model can spend a
 few hundred to a couple of thousand tokens before it replies. Nobody has
-measured it, and `gr_settings_table("options")` lists it as untested.
+measured it, and
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists it as untested.
 
 **How to test it.** A value other than the default joins the response
 cache key, so replies cached at one floor are not reused at another:
@@ -1025,56 +1094,5 @@ Register the margin with
 before the benchmark runs and pass it as `registration`; without one,
 the result is marked post hoc.
 
-## The document layer builds on this
-
-A read takes an effort map as the `effort` setting of
-[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
-and its `effort_mode = "escalate"` builds an
-[`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md)
-policy from it, as the [`effort_mode` walkthrough](#set-effort-mode)
-above shows. “Reasoning effort, stage by stage” in
-[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
-lists each reader’s labels.
-
-In a review, the same vector goes to each stage.
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-and
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-take it as a recipe override;
-[`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
-[`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
-and
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
-take it as an argument. With
-`effort = c(extract = "low", synthesise = "high")`, the per-chunk
-extraction stays cheap and the spending goes to the writing. When
-another model checks a revision,
-`gr_synthesise(revision_check = list(client = , model = , effort = ))`
-sets that model’s effort.
-
-The document layer checks the names of a map against the labels its
-readers declare. A name that matches no declared call stops with an
-error of class `hr_unknown_effort_key` that lists the names you can use.
-A misspelt `c(extrac = "low")` therefore cannot send every extraction at
-the provider’s default unnoticed, as it can through
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-(see [One effort for every call, or one per
-stage](#one-effort-for-every-call-or-one-per-stage)).
-[`?gr_read_spec`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-lists every label and suggests a profile: low for the many per-chunk
-calls, high for the few that judge.
-
-## Next
-
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls an effort is sent with, and the trace that records it.
-- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
-  which models reason, and registering one.
-- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md):
-  the cuts that fire the `"truncated"` trigger.
-- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  benchmarks, references and the non-inferiority test
-  [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
-  uses.
-- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
-  the effort and thinking settings of a coding agent’s run.
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+shows how to build the benchmark that such a check reads.

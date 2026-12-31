@@ -98,7 +98,9 @@ newer code, use a new folder.
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md)
+[`ag_task_set()`](https://elkronos.github.io/harnessr/reference/ag_task_set.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Coding-agent runs as experiment runs"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -123,6 +125,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -157,7 +160,8 @@ ex[, c("arm", "task", "correct", "status")]
 
 # A real study needs more: tasks from a set, five seeds or more, and the
 # reference again as a rerun arm, named in `reruns`:
-#   hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
-#                 reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
+#   arms$ref_rerun <- arms$ref
+#   ex <- hr_experiment(arms, ag_task_set_tasks(set), runner, "study", seeds = 1:5,
+#                       reruns = "ref_rerun", max_usd = 10, run_usd = 0.5)
 #   hr_experiment_report(ex, "ref", rerun = "ref_rerun")
 ```

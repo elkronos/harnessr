@@ -42,7 +42,9 @@ hr_step(
 
 - params:
 
-  A named list of the step's settings.
+  A named list of the step's settings. A 64-bit integer in it is read as
+  [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+  reads one.
 
 - schema:
 
@@ -131,7 +133,9 @@ can check the order of its steps: `"document"` (a file, URL or text),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`gr_step()`](https://elkronos.github.io/harnessr/reference/gr_step.md),
 [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
-[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md)
+[`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Steps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -31,7 +31,9 @@ and filled for one registered with
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
 [`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md),
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
-to compare what they produce
+to compare what they produce,
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md),
+section "The nine segmenters"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

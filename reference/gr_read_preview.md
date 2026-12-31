@@ -83,6 +83,19 @@ A separate read has its own client, budget and settings. An offline
 check cannot predict provider behaviour, retries or whether a governor
 will admit a request.
 
+## See also
+
+[`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+for the sources,
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
+with the chunks of
+[`gr_source_chunks()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+to send the question,
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
+[`hr_preview_call()`](https://elkronos.github.io/harnessr/reference/hr_preview_call.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Check a question before sending any text"
+
 ## Examples
 
 ``` r

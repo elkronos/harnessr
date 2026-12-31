@@ -306,7 +306,9 @@ subtopic passages. *Computational Linguistics*, 23(1), 33-64.
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md)
 for the available methods and their costs,
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
-[`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
+[`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md),
+section "What segmentation produces"
 
 Other segmentation functions:
 [`gr_check_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_check_segmenter.md),

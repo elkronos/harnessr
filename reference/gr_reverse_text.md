@@ -30,7 +30,9 @@ A single string.
 
 ## See also
 
-[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md)
+[`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "What a request keeps: `context_policy` and `refine_state`"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

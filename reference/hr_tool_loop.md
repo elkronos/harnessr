@@ -54,7 +54,14 @@ hr_tool_loop(
 
 - max_usd:
 
-  The most the loop may spend, in US dollars.
+  The most the loop may spend, in US dollars. It holds only for a model
+  with a registered price. The built-in models have none, so set the
+  prices with
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+  first. Without a price harnessr sends the requests, with a warning of
+  class `hr_unpriced_model`, and the loop stops at `max_steps`,
+  `max_tokens` or another limit of the trace. With
+  `hr_options(allow_unpriced = FALSE)` it refuses them.
 
 - max_tokens:
 
@@ -62,7 +69,11 @@ hr_tool_loop(
 
 - max_output:
 
-  The output cap of each request, or `NULL` for the default.
+  The output cap of each request, or `NULL` for the default. The dollar
+  and token caps count every request at this cap before it is sent, so
+  set it, for example to 2000. With `NULL`, a model with a large maximum
+  output can pass `max_usd` on the first request, and the loop then
+  stops with `"cost"` after 0 steps.
 
 - max_result_chars:
 
@@ -148,11 +159,12 @@ handed back.
 
 Three caps stop the loop, each on by default: `max_steps` model
 requests, `max_usd` US dollars and `max_tokens` tokens, counted from
-when the loop starts. The dollar and token caps are added to the trace's
-governor while the loop runs, so a request that would pass them is
-refused before it is sent, and the trace records the refusal as for any
-request; the loop then stops. The trace's other limits hold as well:
-those of its governor, or on a trace without one the session's, from
+when the loop starts. The dollar cap needs a registered price (see
+`max_usd`). The dollar and token caps are added to the trace's governor
+while the loop runs, so a request that would pass them is refused before
+it is sent, and the trace records the refusal as for any request; the
+loop then stops. The trace's other limits hold as well: those of its
+governor, or on a trace without one the session's, from
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
 as they are when the loop starts. For a loop held only by its own caps,
 give it a trace whose governor sets the others to `Inf`. Each tool call
@@ -165,7 +177,9 @@ is recorded as a `"tool"` event and a cap reached as a `"cap"` event
 [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
 [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
-[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Tool calls"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

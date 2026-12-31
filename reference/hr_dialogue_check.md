@@ -225,7 +225,8 @@ the check sets a small budget on purpose.
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_script_client()`](https://elkronos.github.io/harnessr/reference/hr_script_client.md),
-[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Checking what condensing loses"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

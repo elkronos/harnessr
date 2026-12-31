@@ -126,7 +126,9 @@ and a write-up as the `context_policy` argument of
 
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md),
-[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Choosing what gets cut: `hr_context_policy()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

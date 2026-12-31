@@ -1,15 +1,20 @@
 # How the coding agent works
 
-This guide follows one run from start to end and says what happens at
-each point, why, and which settings change it. Read it when you want to
-know what the agent did between your call and its patch, or before you
-change a setting. To run the agent for the first time, start with
-[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
-
 The model decides what to do next. The harness does everything else: it
 holds the copy of your code, judges each request, runs the tools and the
 tests, counts the spend and keeps the record. The model never runs
 anything itself. It can only ask.
+
+Read on when you want to know what the agent did between your call and
+its patch, or before you change a setting. To run the agent for the
+first time, start with
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md).
+
+You can replace the parts. The run looks up its loop, sandbox, context
+strategy, verifiers and tools by name in a registry, so you can add one
+of your own without changing the package.
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+shows how.
 
 ![ag_run() takes your repository, a task, a configuration and a model.
 1, Prepare: it checks the settings, copies one commit into a sandbox and
@@ -105,7 +110,7 @@ res
 #>   6 steps, 6 model calls, 0.00 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 9 lines
-#>   folder: /tmp/RtmpClV8wo/run-54eb78dea245
+#>   folder: /tmp/RtmpSk3VXX/run-1465d236bcb11
 ```
 
 Six requests to the model and two rounds of tests. The stages below
@@ -129,9 +134,10 @@ run as task_invalid.](../reference/figures/agent-prepare.svg)
 isolates it, and only when its price is known, since a cap in dollars
 cannot act on an unknown price. A run that fails either check stops with
 an error, before it makes a run folder or sends anything. You can lift
-the second check for one run with `ag_run(allow_uncapped = TRUE)`, and
-the run records that you did. An offline client, like the one here, is
-exempt from both.
+the second check for one run with `allow_uncapped = TRUE` in
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+and the run records that you did. An offline client, like the one here,
+is exempt from both.
 
 **The sandbox holds one commit.**
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md)
@@ -312,11 +318,18 @@ again. After a cut the task and the rule about tests are restated last.
 hr_context_apply() does this before every
 request.](../reference/figures/agent-context.svg)
 
-Nothing is cut until the conversation passes the trigger. Then the
-oldest tool results become stubs until it is back at the keep share.
-Cutting well below the trigger means the next cut is many steps away.
-That matters for cost: a provider’s prompt cache reuses the unchanged
-start of a request, and every cut changes it.
+Nothing is cut until the conversation passes the trigger, about 168,000
+tokens at the defaults for a model with a large window. A run whose
+prompt grows by less than about 7,000 tokens a step reaches
+`budget.max_tokens` before that, so raise that cap before you compare
+`context.` settings on long runs. A model with a smaller window has a
+lower trigger.
+
+Past the trigger, the oldest tool results become stubs until the
+conversation is back at the keep share. Cutting well below the trigger
+means the next cut is many steps away. That matters for cost: a
+provider’s prompt cache reuses the unchanged start of a request, and
+every cut changes it.
 
 Our toy run is far too short for this, so here is the same function on a
 made-up conversation with a small budget:
@@ -420,8 +433,12 @@ count.
 
 ## Stage 4: finish
 
-Every run ends here, also one that a cap stopped or that failed. Each
-leaves the same folder.
+A run ends here also when a cap stopped it or it failed, and leaves the
+same folder, with two exceptions. A run that fails before its first
+step, such as one whose sandbox could not be made, does not reach this
+stage: its folder has no `patch.diff`, `trace.json` or `checkpoint.rds`.
+A run whose output carried a credential’s value has no `report.html`,
+and its `patch.diff` is empty.
 
 ![Six steps end every run. 1: the change is taken as a patch against the
 commit the run started from. 2: the patch, the last message, the model's
@@ -456,7 +473,8 @@ list.files(run_dir)
 The patch holds the model’s change and nothing else. The hidden test was
 in the workspace for a moment and is not in it. Your repository is as it
 was. To take the change, apply `patch.diff`, or ask for it as a branch
-with `ag_run(deliver = "branch")`.
+with `deliver = "branch"` in
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md).
 
 The decisions of the run are on its trace.
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
@@ -537,7 +555,20 @@ cannot be used to spend more.
 | `loop.trace_save` | `"throttled"` | how often the trace is written during the run |
 | `scratch.file` | `none` | a notes file for the model, kept across a resume |
 
-## Where each part is in the code
+## Where to go next
+
+- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
+  everything you can ask of a run, by task.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  every setting, the profiles, and who may change what.
+- [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
+  the policy, the sandboxes and how credentials are kept out.
+- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
+  reading a trace, and replaying a run with other settings.
+- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
+  testing a setting on your own tasks before you change it.
+
+## For contributors: where each part is in the code
 
 Each stage is one or two files under `R/`, and each file opens with a
 comment that says what it does.
@@ -556,22 +587,3 @@ comment that says what it does.
 | Notes kept between runs | `agent-notes.R` | [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md), [`ag_notes_propose()`](https://elkronos.github.io/harnessr/reference/ag_notes_propose.md), [`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md) |
 | Several agents at once | `agent-swarm-tool.R` | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md), [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md) |
 | Several agents on one task, for an experiment | `agent-swarm.R`, `agent-swarm-plan.R` | [`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md), [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md) |
-
-The loop, the sandboxes, the context strategies, the verifiers and the
-tools are all looked up by name in a registry, so you can add one of
-your own without changing the package.
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
-shows how.
-
-## Where to go next
-
-- [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md):
-  everything you can ask of a run, by task.
-- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
-  every setting, the profiles, and who may change what.
-- [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md):
-  the policy, the sandboxes and how credentials are kept out.
-- [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md):
-  reading a trace, and replaying a run with other settings.
-- [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md):
-  testing a setting on your own tasks before you change it.

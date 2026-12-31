@@ -74,7 +74,8 @@ it is; the trace's section is masked either way.
 for what went wrong across runs,
 [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md),
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
-and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "What a run did", and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
@@ -100,6 +101,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

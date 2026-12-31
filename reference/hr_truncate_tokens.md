@@ -37,7 +37,9 @@ error.
 
 ## See also
 
-[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "`hr_truncate_tokens()`: the start, cut at a word"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

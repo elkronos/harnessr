@@ -38,7 +38,9 @@ hr_monitor(
 
 - window:
 
-  How many runs each window holds.
+  How many runs each window holds, a whole number of 2 or more. `runs`
+  needs at least twice as many rows, 40 at the default. Fewer is an
+  error of class `gr_bad_setting`.
 
 - mode:
 
@@ -55,6 +57,9 @@ hr_monitor(
   A run configuration from
   [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
   or `NULL`. Its `improve.mode` sets `mode` when `mode` is not given.
+  That setting is `"off"` by default, so with a configuration that does
+  not set it `hr_monitor()` returns `NULL` and reports nothing. Give
+  `mode` to get a report.
 
 - pass_interval:
 
@@ -139,7 +144,9 @@ Medicine*, 17(8), 873-890.
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
 [`hr_drift_check()`](https://elkronos.github.io/harnessr/reference/hr_drift_check.md)
-for drift of a frozen benchmark
+for drift of a frozen benchmark,
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Watching for drift"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

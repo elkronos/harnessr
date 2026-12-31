@@ -148,7 +148,8 @@ in both, and its conformance check stays advisory.
 
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
 [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Registering any kind with hr_register()"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -56,7 +56,9 @@ used that way.
 
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
 [`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md),
-[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md)
+[`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A kind of module of your own"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

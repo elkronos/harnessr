@@ -155,6 +155,12 @@ needs. With `base` it must also state a hypothesis, and with a
 `signoff_rule` its margin may not be wider than the rule's `max_margin`.
 A model's margin outside (0, 1) is replaced by `margin`.
 
+The call sends the model a request, which a paid API bills. It makes no
+run of the study. A reply it cannot use is an error of class
+`hr_design_failed`: one it cannot read, one that changes a setting not
+in `settings` or gives it a value not listed, or one whose two arms are
+the same. Call it again, or narrow `settings`.
+
 ## How the study is sized
 
 With `size_by = "gate"`, the default, the number of tasks is the fewest
@@ -200,7 +206,9 @@ tasks share clusters, `min_clusters` needs more tasks.
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
-[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+[`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Designing a study"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -33,7 +33,11 @@ ag_notes_propose(notes, runs, client, model = NULL, max_usd = 1)
 
 - max_usd:
 
-  The most all the requests of this call may cost, in US dollars.
+  The most all the requests of this call may cost, in US dollars. A real
+  model with no registered price is refused (class `ag_unsafe`), since
+  this limit could not hold it. harnessr ships no prices: register them
+  with
+  [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md).
 
 ## Value
 
@@ -55,7 +59,9 @@ credential.
 ## See also
 
 [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md),
-[`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md)
+[`ag_notes_folder()`](https://elkronos.github.io/harnessr/reference/ag_notes_folder.md),
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "Notes from earlier runs"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -80,6 +86,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

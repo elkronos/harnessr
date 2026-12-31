@@ -174,7 +174,9 @@ so leave `local = FALSE` for a file on a network drive.
 
 [`hr_store_db()`](https://elkronos.github.io/harnessr/reference/hr_store_db.md),
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
-[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md)
+[`hr_store_put()`](https://elkronos.github.io/harnessr/reference/hr_store_put.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Querying a store with SQL"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
@@ -206,6 +208,6 @@ if (requireNamespace("RSQLite", quietly = TRUE)) {
   unlink(s$path, recursive = TRUE)
 }
 #>                          run_id calls tokens_in spent_usd
-#> 1 run_20261231062803.551_0a17cf     1         7         0
+#> 1 run_20261231162727.464_c2ad64     1         7         0
 #> [1] FALSE
 ```

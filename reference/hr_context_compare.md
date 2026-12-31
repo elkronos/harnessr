@@ -40,7 +40,9 @@ of their prompts, counted in `total_tokens`).
 
 ## See also
 
-[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md)
+[`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "Another context strategy, offline"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

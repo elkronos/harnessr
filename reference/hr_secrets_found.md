@@ -30,7 +30,9 @@ The names of the variables found, sorted; `character(0)` when none.
 ## See also
 
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
-(`secret_guard`, `mask_secrets`)
+(`secret_guard`, `mask_secrets`),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "Secrets"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

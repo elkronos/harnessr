@@ -73,7 +73,9 @@ bibliographic columns it was written with.
 
 ## See also
 
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The write-up"
 
 ## Examples
 

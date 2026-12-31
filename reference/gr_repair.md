@@ -180,7 +180,9 @@ after revising the text.
 ## See also
 
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
-[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
+[`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The write-up"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
@@ -215,8 +217,8 @@ writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 syn <- gr_synthesise(gr_extract(f, fields, client = cl), question = "Does it work?",
                      outline = c("Included studies" = "How many, of what design"),
                      client = cl)
-#> [1/1] file1b144bbcdb43.txt
-#> Extracting 'file1b144bbcdb43.txt' with the 'txt' extractor.
+#> [1/1] file1b2623b3fde4.txt
+#> Extracting 'file1b2623b3fde4.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

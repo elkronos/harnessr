@@ -109,7 +109,9 @@ which runs steps as one arm;
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
 for a step of your own;
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)
-for a whole recipe as one arm.
+for a whole recipe as one arm. See
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Steps".
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

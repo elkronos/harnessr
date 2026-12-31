@@ -23,8 +23,10 @@ hr_sweep(base, grid, name = NULL)
   [`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
   an arm made by
   [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
-  or a chain made by
-  [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md).
+  a chain made by
+  [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md)
+  or a flow made by
+  [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md).
 
 - grid:
 
@@ -48,6 +50,9 @@ hr_sweep(base, grid, name = NULL)
   their text does not show (two functions, `1L` and `1`, 1 mg and 1 g)
   get the first six characters of the value's hash, as in
   `<function> #af2649`, in the name and in the `param.<name>` column.
+  [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md)
+  names folders after its arms and refuses `:`, `=` and `,`: its error
+  gives names to use there, or give your own here, one per row.
 
 ## Value
 
@@ -132,7 +137,9 @@ then says which settings changed nothing that was sent.
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md),
-[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Settings and sweeps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

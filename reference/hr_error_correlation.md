@@ -180,7 +180,8 @@ large language models. <https://arxiv.org/abs/2506.07962>
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Errors the arms share"
 
 ## Examples
 

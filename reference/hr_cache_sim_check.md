@@ -45,7 +45,9 @@ each column, over the requests where the provider reported them.
 ## See also
 
 [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md),
-[`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md)
+[`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did it cost?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

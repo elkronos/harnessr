@@ -29,7 +29,9 @@ gr_audit_report(
 
 - path:
 
-  Where to write the file.
+  Where to write the HTML file. A file already there is replaced without
+  asking. The report quotes passages from your documents, so check who
+  may read them before you share it.
 
 - screening, extraction, synthesis:
 
@@ -118,8 +120,11 @@ gr_audit_report(
 
 ## Details
 
-Pass the stages you ran. Every argument is optional, and the report
-leaves out what you omit.
+Pass the stages you ran; the report leaves out what you omit. You must
+give `path` and at least one of `screening`, `extraction`, `synthesis`
+and `answer`. Without one of those four, or when a stage is not the
+object it should be, the call stops with an error of class
+`gr_bad_audit_input`.
 
 ## Readers of the report
 
@@ -269,7 +274,9 @@ guideline for reporting systematic reviews. *BMJ*, n71.
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
 [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md),
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
-[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Counting and reporting the run"
 
 ## Examples
 
@@ -280,14 +287,14 @@ cl <- hr_mock_client(function(messages, params) {
 })
 f <- tempfile(fileext = ".txt"); writeLines("We ran a randomised trial.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b143f1ac889.txt
-#> Extracting 'file1b143f1ac889.txt' with the 'txt' extractor.
+#> [1/1] file1b26292bae0c.txt
+#> Extracting 'file1b26292bae0c.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~10 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 
 out <- gr_audit_report(tempfile(fileext = ".html"), extraction = x, open = FALSE)
-#> Audit report written to /tmp/RtmpMdGEmE/file1b144b41c26b.html
+#> Audit report written to /tmp/RtmpDgDZ3q/file1b2627313230.html
 file.exists(out)
 #> [1] TRUE
 
@@ -298,5 +305,5 @@ ans <- answer_document(gr_example(), "What was revenue?", "fast", client = cl2)
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 page <- gr_audit_report(tempfile(fileext = ".html"), answer = ans, open = FALSE)
-#> Audit report written to /tmp/RtmpMdGEmE/file1b1424b3ac29.html
+#> Audit report written to /tmp/RtmpDgDZ3q/file1b2678c29675.html
 ```

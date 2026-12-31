@@ -88,7 +88,9 @@ client, or declares calls, gets the offline one.
 
 [`hr_check_module()`](https://elkronos.github.io/harnessr/reference/hr_check_module.md),
 [`gr_check_reader()`](https://elkronos.github.io/harnessr/reference/gr_check_reader.md),
-[`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md)
+[`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Checking a module against the contract"
 
 Other segmentation functions:
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),

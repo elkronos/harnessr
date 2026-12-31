@@ -29,9 +29,10 @@ treats two ensembles with different members as different experiments.
 
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
 for every signature at once,
-[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-which uses this to detect duplicate recipes,
-[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md)
+[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md),
+[`gr_register_reader()`](https://elkronos.github.io/harnessr/reference/gr_register_reader.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Write your own reader"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

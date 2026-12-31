@@ -85,7 +85,9 @@ sorts out the outputs that are not answers:
 
 ## See also
 
-[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Arms and scorers"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

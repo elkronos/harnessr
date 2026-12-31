@@ -258,6 +258,9 @@ them, with a run of unknown cost at its cap.
 
 ## Details
 
+A calibration makes at most `pairing_tasks` runs and then (grid arms +
+2) x tasks x seeds.
+
 A calibration with fewer seeds than `min_runs` can detect nothing: every
 comparison is `"descriptive only"` and every value is kept. It warns
 (class `ag_too_few_seeds`) before any run is made. The proposals are
@@ -268,7 +271,9 @@ configuration is changed.
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_experiment_report()`](https://elkronos.github.io/harnessr/reference/hr_experiment_report.md),
-[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md)
+[`ag_reference_config()`](https://elkronos.github.io/harnessr/reference/ag_reference_config.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Calibration"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -293,6 +298,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -314,7 +320,8 @@ Other agent:
 
 ``` r
 # \donttest{
-# Slow: about ten seconds, since it makes five runs, each with its tests.
+# Slow: about ten seconds, since it makes four runs, each with its tests:
+# one pairing run, then the base, its rerun and one grid arm.
 # A small repository, a task and an offline scripted model.
 source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 cal <- ag_calibrate(scripted_model(5), "mock-model", list(task),

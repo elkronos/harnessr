@@ -14,35 +14,17 @@ gives you three tools to keep the request inside it:
   [`hr_truncate_tokens()`](https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.md)
   cut one piece to a number of tokens, keeping the part you choose.
 
+For one call or one long document, read up to
+[Conversations](#conversation). The rest is for a chat or an agent loop.
+
 Give
 [`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md)
 or
 [`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md)
 a trace and it records each cut, so you can see what a run left out.
 
-Each
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-is one request with the messages you pass it, and nothing carries over
-from the call before.
-[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
-keeps the turns of a chat for you and sends the whole history with each
-new turn. If you ask it to, it masks old turns: each goes out as a short
-stub that names it, and the stored turn stays whole (see
-[Conversations](#conversation)).
-[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
-does the same for any list of messages, tool calls included, through a
-context strategy (see [Context strategies](#strategies)).
-
-Two opt-in settings have a model rewrite text in fewer words: a
-conversation’s summaries of old turns, written by a summariser you
-choose (see [Summarising old turns](#summary)), and the
-`"clear_then_summary"` strategy. Without them, a prompt that is too long
-is cut by the rules below, and the cut is recorded; nothing is rewritten
-unless you build a step that does it (see [Summarising is a step you
-build](#summarise)).
-[`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
-measures what each way of condensing a conversation loses (see [Checking
-what condensing loses](#dialogue-check)).
+Nothing is rewritten unless you ask for it. A prompt that is too long is
+cut by the rules below, and the cut is recorded.
 
 Every example runs offline with no API key.
 
@@ -856,11 +838,11 @@ trace leaves them out, since it lists requests only:
 ``` r
 
 tr
-#> <gr_trace run_20261231063337.944_056a38>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
+#> <gr_trace run_20261231163246.773_417e61>  1 steps, 0 model calls, 0 in / 0 out tokens, 0 error(s)
 #>   steps: truncate x1 
 #>   cost: no cost recorded
-#>   time: 0.01 s (requests 0%, local 0%, overhead 100%)
-#>   started: 2026-12-31T06:33:37.944Z
+#>   time: 0.00 s (requests 0%, local 0%, overhead 100%)
+#>   started: 2026-12-31T16:32:46.774Z
 ```
 
 Two other parts of the core read or write these steps.
@@ -875,14 +857,16 @@ covers it.
 
 ## Summarising is a step you build
 
-Outside a conversation’s summary modes and the `"clear_then_summary"`
-strategy, the core does not ask a model to shorten a prompt for you.
-Each call is one request, and the core makes text shorter only by a cut
-you can see in the trace. (The `hierarchical` reader of the document
-layer summarises chunks as its way of reading; each summary is a request
-of its own in the trace.) To use a summary in place of a cut, such as a
-long set of notes condensed before the next request, make it a step of
-its own: a call whose reply becomes a piece of the next prompt.
+With two exceptions, the core does not ask a model to shorten a prompt
+for you. Each call is one request, and the core makes text shorter only
+by a cut you can see in the trace. (The `hierarchical` reader of the
+document layer summarises chunks as its way of reading; each summary is
+a request of its own in the trace.) To use a summary in place of a cut,
+such as a long set of notes condensed before the next request, make it a
+step of its own: a call whose reply becomes a piece of the next prompt.
+The two exceptions are off until you turn them on: [summaries of old
+turns](#summary) in a conversation, and the `"clear_then_summary"`
+[context strategy](#strategies).
 
 ``` r
 
@@ -982,6 +966,9 @@ trace retries a refusal only where the recorded run did, so set the same
 
 ## Conversations
 
+Each
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+is one request, and nothing carries over from the call before.
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
 keeps the turns of a chat with a model.
 [`hr_say()`](https://elkronos.github.io/harnessr/reference/hr_say.md)
@@ -1786,6 +1773,7 @@ The trace holds the figures for your own run:
 the requests.
 
 To see what each request carried, write the conversation as a page with
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md):
 `hr_trace_html(conv$trace, conversation = conv)`. It lists the turns,
 then for each request the turns it sent whole, as a stub, inside a
 summary or quoted in a restart’s message, and the ledger when the
@@ -1876,24 +1864,33 @@ hr_dialogue_summary(chk, bench)
 #> 5                1      1495   0         0                0    5
 ```
 
-`fact_recall` is the share of replies that hold the planted value, and
-`tool_recall` the same over the values only a site report stated.
-Masking and the restart lost those: the reports went out as stubs or
-were left out, and this stand-in’s replies never repeated a figure.
-`"mask_then_summary"` lost them too, since masking ran first and left
-the summariser nothing to fold. A real model’s replies may repeat the
-figures, and the check measures whether they do. The summaries kept
-them, because this summariser keeps every figure; a real one may not.
-Your own words survived every mode, since pinned turns are never
-condensed and a restart carries them. `lure_rate` counts replies that
-took the annexe’s value, `correction_won` those that gave the corrected
-value and not the old one, and `requirement_kept` those that still
-carried the project code. `tokens_in` is what one replayed dialogue
-sent, the summariser’s requests included. `summaries` counts the
-summaries a run made and `summaries_failed` the summary requests that
-gave none. A failed summary does not fail the run, so a summary arm
-whose summariser always fails scores like the ceiling; check these two
-columns before you read its recall.
+| Column | What it gives |
+|----|----|
+| `fact_recall` | the share of replies to fact, lure and correction questions that hold the planted value |
+| `tool_recall` | the same, over the values only a site report stated |
+| `lure_rate` | the share of replies to lure questions that took the annexe’s value |
+| `correction_won` | the share of replies to correction questions that gave the corrected value and not the old one |
+| `requirement_kept` | the share of replies to the requirement question that still carried the project code |
+| `tokens_in` | the mean input tokens of one replayed dialogue, the summariser’s requests included |
+| `summaries` | the mean number of summaries a run made |
+| `summaries_failed` | the mean number of summary requests that gave none |
+
+What each mode kept here:
+
+- Masking and the restart lost the values of the site reports. The
+  reports went out as stubs or were left out, and this stand-in’s
+  replies never repeated a figure. A real model’s replies may repeat the
+  figures, and the check measures whether they do.
+- `"mask_then_summary"` lost them too, since masking ran first and left
+  the summariser nothing to fold.
+- The summaries kept them, because this summariser keeps every figure. A
+  real one may not.
+- Your own words survived every mode, since pinned turns are never
+  condensed and a restart carries them.
+
+A failed summary does not fail the run, so a summary arm whose
+summariser always fails scores like the ceiling. Check `summaries` and
+`summaries_failed` before you read its recall.
 
 The scorer folds case, spaces and thousands separators and looks for
 each value as a whole number, so “41.3” is not found in “141.3”. No
@@ -1904,8 +1901,10 @@ To fold the model’s replies too in the comparison, add
 model keeps, add `ledger = TRUE, ledger_propose = TRUE`.
 
 The stand-in numbers prove only that the arms run. Run the check against
-your own model, with your key, at five runs or more. The package ships a
-script for it, outside the package’s runtime:
+your own model, with your key, at five runs or more. The source
+repository has a script for it, which the installed package leaves out.
+Clone <https://github.com/elkronos/harnessr>, install the package from
+the clone, and run this in its top folder:
 
     Rscript dev/run-dialogue-check.R --model=claude-haiku-5-5 --out=~/harnessr-runs/dialogue \
       --runs=5 --max-calls=6000
@@ -2035,7 +2034,8 @@ attributes(capped)[c("truncated", "tokens")]
 A conversation’s condense modes run through the same kind of module,
 each as a strategy’s conversation method, and send the requests
 described in [Conversations](#conversation).
-`hr_modules("context_strategy")` therefore lists a fifth, `"summary"`, a
+[`hr_modules()`](https://elkronos.github.io/harnessr/reference/hr_modules.md)
+with `"context_strategy"` therefore lists a fifth, `"summary"`, a
 conversation’s summary mode.
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md)
 adds a strategy of your own (see
@@ -2049,16 +2049,19 @@ choose it: `context.strategy` (`"clear_tool_outputs"`, or
 `context.max_tokens` (240,000, or `"window"` for the model’s whole
 window), the most tokens the agent plans its conversation for.
 [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)
-covers them, and
+shows how to set them, and
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
-the agent.
+covers the agent.
 
-Five more say what a compaction leaves: `context.keep_fraction` (0.5,
+Seven more say what a compaction leaves: `context.keep_fraction` (0.5,
 the share of the plan it cuts down to), `context.keep_recent` (4, the
 newest messages it never cuts), `context.keep_steps` (0; the newest
 whole steps it never cuts, a reply with its tool results),
-`context.summary_max_tokens` (unset, the client’s own cap) and
-`context.summary_effort` (`"provider_default"`, which sends none).
+`context.summary_max_tokens` (unset, the client’s own cap),
+`context.summary_effort` (`"provider_default"`, which sends none),
+`context.restate_constraints` (`TRUE`: the agent repeats the hard
+constraints after a compaction) and `context.restate_task` (`TRUE`: it
+repeats the original task with them).
 
 To see what another strategy would have sent on a run you already
 recorded, without calling a model, see “Another context strategy,
@@ -2072,25 +2075,55 @@ and
 which reads back the text a compaction took out of a run, is in “What
 did each module change?” there.
 
-> These defaults are provisional: a measurement study now under way will
-> inform them, and any change will be announced in NEWS. See “Where
-> defaults come from” in
-> [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+## The document layer builds on this
 
-## Choosing the settings
+The readers size their prompts with
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md).
+A read takes a policy as the `context_policy` setting of
+[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md):
+`refine` fits its draft and excerpt with
+[`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
+and the merges, `hierarchical` and `preview` cut their pieces with
+[`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md).
+“What a request keeps” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+covers the setting. A write-up takes one as the `context_policy`
+argument of
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+for its gaps and its merges; the synthesis settings in
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+cover it.
+
+## Next
+
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  the calls these prompts go into, and the trace that records them.
+- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
+  the context windows and output caps the budget reads, and how tokens
+  are counted.
+- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
+  the reasoning effort that a cut can raise.
+- [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
+  steps and chains, where a summary step like the one above runs.
+- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
+  the readers that use these functions on a document.
+- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
+  the context settings of a coding agent’s run.
+
+## Appendix: choosing the settings
 
 Four options decide how much room
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
 leaves for a prompt and what happens when a provider refuses one. Five
 more walkthroughs cover a conversation: the tags of its turns, masking,
 summaries, the decisions ledger and restarts.
-`gr_settings_table("options")` and `gr_settings_table("conversation")`
-list these settings as untested.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` and
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` list these settings as untested.
 
-> These defaults are provisional: a measurement study now under way will
-> inform them, and any change will be announced in NEWS. See “Where
-> defaults come from” in
-> [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
+These defaults are provisional; see “Where defaults come from” in
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The defaults that keep a request as you built it, `condense = "none"`,
 `ledger = FALSE`, no restart and no summariser, are a design choice: a
@@ -2116,7 +2149,9 @@ text.
 
 **Where the default came from.** harnessr sets a tenth of the window to
 absorb the error of counting tokens locally; nobody has measured that
-error against it. `gr_settings_table("options")` lists it as untested.
+error against it.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists it as untested.
 
 **How to test it.** Compare the input room at each margin you consider,
 and the local count of your prompts with the prompt tokens your provider
@@ -2156,7 +2191,9 @@ the prompt the difference.
 
 **Where the defaults came from.** A quarter of the window and a floor of
 256 tokens are a guess at the room a short reply needs. Nobody has
-measured them. `gr_settings_table("options")` lists both as untested.
+measured them.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists both as untested.
 
 **How to test them.** See how the input room moves with the share, on
 the model you use:
@@ -2196,8 +2233,9 @@ larger `safety_margin` or a matching tokenizer fixes the cause where a
 retry only treats it.
 
 **Where the default came from.** A retry is an extra paid request, so it
-is yours to ask for. `gr_settings_table("options")` lists the setting as
-untested.
+is yours to ask for.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists the setting as untested.
 
 **How to test it.** Run the requests that overflowed with your function
 set, and check the retried steps’ replies against the ones you expect,
@@ -2213,8 +2251,10 @@ and `tag` of
 for a turn you add without sending (`"refetchable"`). A pinned turn is
 never masked or summarised, a verbatim turn is reworded only by a
 summariser you allow with `summary_tags`, and a refetchable turn is the
-first to go. The tags change what is sent only when `condense` is not
-`"none"` (see [Masking](#set-masking) and [Summaries](#set-summary)).
+first to go. The tags change what is sent when `condense` is not
+`"none"` (see [Masking](#set-masking) and [Summaries](#set-summary)),
+and at a [restart](#restart) whatever `condense` is: of the turns it
+replaces, a restart carries only those you wrote and pinned.
 
 **Signs they need changing.** A turn of yours that pastes a long
 document or a tool’s output, which you could send again, is better
@@ -2226,7 +2266,8 @@ depend on, such as a list of agreed requirements, can be pinned.
 **Where the defaults came from.** Three rules: keep your requirements
 whole, carry figures, quotes and IDs as written, and condense first what
 can be fetched again. None of them has been compared in harnessr.
-`gr_settings_table("conversation")` lists all three as untested.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` lists all three as untested.
 
 **How to test them.** Check the tags
 [`as.data.frame()`](https://rdrr.io/r/base/as.data.frame.html) shows for
@@ -2258,8 +2299,9 @@ list you would build by hand. Only refetchable turns are masked, since
 you can send them again. The trigger of 0.85, the keep share and the
 four recent turns are choices, not measurements. The newest batch is
 never masked, since a model that cannot see what it was last given asks
-for it again. `gr_settings_table("conversation")` lists all six as
-untested.
+for it again.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` lists all six as untested.
 
 **How to test them.** Run
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
@@ -2299,7 +2341,8 @@ so the two can be compared, and stay off by default: a summary costs a
 request and lets a model decide what later requests keep. The trigger,
 keep share and recent turns follow masking’s; `"refetchable"` keeps the
 model’s replies whole unless you add `"verbatim"`.
-`gr_settings_table("conversation")` lists all nine as untested.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` lists all nine as untested.
 
 **How to test them.**
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
@@ -2327,14 +2370,17 @@ each change checked in code before it applies.
 stated many turns back, or that mix an old value with the one that
 replaced it, point to a ledger. A long chat where you cannot keep the
 ledger by hand points to `ledger_propose`. Many rejected rows in
-`hr_ledger(conv, "deltas")` mean the proposals cost more than they
-bring: turn proposals off and write the ledger yourself.
+[`hr_ledger()`](https://elkronos.github.io/harnessr/reference/hr_ledger.md)
+with `"deltas"` mean the proposals cost more than they bring: turn
+proposals off and write the ledger yourself.
 
 **Where the defaults came from.** A ledger adds a message to every
 request and moves the point where the prompt cache stops matching, so it
 is off until you ask for it. The model only proposes changes, code
 checks each one, and a proposal costs a request, so proposals are off
-too. `gr_settings_table("conversation")` lists both as untested.
+too.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` lists both as untested.
 
 **How to test them.** Run
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
@@ -2367,8 +2413,9 @@ the message carries whole.
 replies and every tool output from the requests, so it stays off until
 you ask for it. The 8,000 characters are about 2,000 tokens, room for
 many short requirements, and were not measured; the 400-character floor
-for a cut was not measured either. `gr_settings_table("conversation")`
-lists both as untested.
+for a cut was not measured either.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"conversation"` lists both as untested.
 
 **How to test them.** The `"restart"` arm of
 [`hr_dialogue_check()`](https://elkronos.github.io/harnessr/reference/hr_dialogue_check.md)
@@ -2379,37 +2426,5 @@ try other values. The `"conversation.restart"` steps show what each
 restart carried and left out, and the `tokens_in` of the requests after
 it give the saving.
 
-## The document layer builds on this
-
-The readers size their prompts with
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md).
-A read takes a policy as the `context_policy` setting of
-[`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md):
-`refine` fits its draft and excerpt with
-[`hr_context_fit()`](https://elkronos.github.io/harnessr/reference/hr_context_fit.md),
-and the merges, `hierarchical` and `preview` cut their pieces with
-[`hr_truncate()`](https://elkronos.github.io/harnessr/reference/hr_truncate.md).
-“What a request keeps” in
-[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
-covers the setting. A write-up takes one as the `context_policy`
-argument of
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
-for its gaps and its merges; the synthesis settings in
-[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
-cover it.
-
-## Next
-
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls these prompts go into, and the trace that records them.
-- [`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md):
-  the context windows and output caps the budget reads, and how tokens
-  are counted.
-- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
-  the reasoning effort that a cut can raise.
-- [`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md):
-  steps and chains, where a summary step like the one above runs.
-- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
-  the readers that use these functions on a document.
-- [`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md):
-  the context settings of a coding agent’s run.
+To see what was cut or condensed in a run you have made, go on to
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md).

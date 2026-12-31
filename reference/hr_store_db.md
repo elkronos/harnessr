@@ -70,7 +70,9 @@ in "Querying a store with SQL", shows the statements.
 
 [`hr_store_import()`](https://elkronos.github.io/harnessr/reference/hr_store_import.md),
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
-[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md)
+[`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "Querying a store with SQL"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),

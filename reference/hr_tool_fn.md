@@ -43,7 +43,9 @@ An object of class `hr_tool_fn`: a list with `tool`, `fn` and
 ## See also
 
 [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
-[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md)
+[`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Tool calls"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

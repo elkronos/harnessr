@@ -6,7 +6,11 @@ built-in model's limits but no prices, because providers change prices
 more often than the package is released: cost estimates and the
 `max_cost_usd` limit use the prices you set here or with
 [`hr_load_models()`](https://elkronos.github.io/harnessr/reference/hr_load_models.md).
-Registered entries take precedence over everything built in.
+Registered entries take precedence over everything built in. The prices
+last for the current R session: call `hr_register_model()` again in each
+new one, for example from a script or your .Rprofile. A spending limit
+does not cover a model without prices (see
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)).
 
 ## Usage
 
@@ -173,7 +177,9 @@ to see the registry,
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
 for lookup and its `certain` flag,
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Adding a model or changing one"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

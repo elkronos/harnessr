@@ -27,13 +27,27 @@ gr_ingest_spec(
 
 - clean:
 
-  A preset name (`"none"`, `"minimal"`, `"standard"`, `"academic"`,
-  `"scan"`, `"legacy"`) or a character vector of cleaner names from
+  A preset name, or a character vector of cleaner names from
   [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md).
+  `"none"` changes nothing. `"minimal"` runs `control_chars` and
+  `collapse_whitespace`. `"standard"` (the default) adds `page_numbers`,
+  `hyphenation` and `ligatures`. `"academic"` is `"standard"` plus
+  `captions` and `references`: it removes caption lines, and the text
+  from the reference list to the end, appendices included (see
+  `references_after`). `"scan"` is `"standard"` plus `headers_footers`.
+  `"legacy"` runs `page_numbers`, `captions`, `urls`, `emails`,
+  `references`, `remove_numbers` and `collapse_whitespace`, so it
+  removes every digit. Cleaning runs before the model reads, so an
+  answer cannot use what it removed.
 
 - ocr:
 
-  `"auto"` (OCR pages with no text layer), `"always"`, or `"never"`.
+  `"auto"` (OCR pages with no text layer), `"always"`, or `"never"`. OCR
+  of PDF pages needs the 'tesseract' and 'magick' packages. Without them
+  you get a warning of class `gr_ocr_unavailable`, and a page with no
+  text layer comes back empty. `stats$unread_pages` of the document
+  lists such pages, and an answer drawn from the document is marked
+  partial.
 
 - ocr_lang:
 
@@ -257,7 +271,9 @@ in
 [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md)
 for the individual step names,
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md)
-to preview a configuration on your own text
+to preview a configuration on your own text,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "What harnessr can read"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),

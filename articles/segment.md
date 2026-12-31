@@ -10,17 +10,8 @@ any reading.
 Six of the nine segmenters make no model calls. A seventh makes none by
 default. At their defaults, you can try all seven for nothing.
 
-Segmenting builds on the core in two ways. Every chunk size is a count
-of tokens, made by the counter that “Counting tokens” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-describes. The segmenters that call a model send their requests with
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
-so the run’s limits apply to them (“Limits and refusals” in
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md))
-and a trace records them (“The trace” in
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
-introduces the package, and
+Chunk sizes are counted in tokens (“Counting tokens” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
 [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
 covers the step before this one.
 
@@ -102,8 +93,8 @@ gr_recipes("survey")$segment[c("method", "max_tokens", "overlap_tokens")]
 #> [1] 0
 ```
 
-To change it, build your own recipe with
-`gr_recipe(segment = list(...))`.
+To change it, build your own recipe with `segment = list(...)` in
+[`gr_recipe()`](https://elkronos.github.io/harnessr/reference/gr_recipe.md).
 [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
 covers recipes.
 
@@ -404,7 +395,9 @@ unlist(ctx_llm$extra$cost)
 
 ## Segmenters that call a model
 
-Three segmenters make model calls, and each takes a `client`:
+Three segmenters make model calls, and each takes a `client`. Their
+requests keep to the run’s limits and are recorded in its trace, like
+any other:
 
 - `semantic` embeds the text a few sentences at a time
   (`semantic_window`, default 2) and cuts where two neighbouring windows
@@ -425,7 +418,8 @@ a `model` or a `temperature`, `contextual` and `proposition` send their
 requests with them too, as they do with its `effort`. `semantic` calls
 an embedder, and neither setting changes it. The read spec’s `embedder`
 does: it names the registered embedder that `semantic` cuts with and the
-reader ranks with. Unset, the session’s `hr_options(embedder = )`
+reader ranks with. Unset, the session’s `embedder` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 applies.
 
 With `proposition_context_tokens` above 0, each `proposition` request
@@ -534,7 +528,93 @@ cmp$summary[, c("recipe", "segmenter", "chunks", "reader", "chunks_used")]
 #> 2   by_section structural      8 retrieve           2
 ```
 
-## Choosing the settings
+## Previewing chunks in the Shiny app
+
+The bundled app has a control for every axis: cleaning and OCR, the
+segmenter, the reading strategies and the model. For segmentation it
+also sets `max_tokens`, overlap and minimum chunk size. Its “Preview
+chunking” button shows how the current settings cut the document before
+you spend anything on reading. For a segmenter that calls a model, the
+button says so.
+
+``` r
+
+shiny::runApp(system.file("shiny", package = "harnessr"))
+```
+
+`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate
+folders with the platform’s path separator: a colon, or a semicolon on
+Windows. Unset, it defaults to `~/Documents`, falling back to your
+entire home directory, so set it before you expose the app to anyone
+else. If it is set and none of its folders exists, the app stops with an
+error; if some are missing, it leaves them out and says so. The app no
+longer reads the old name, `GPTREAD_DOC_ROOTS`. If only the old name is
+set, the app prints a one-line notice naming the new one and uses the
+default folder.
+
+The app opens only the PDF, Word, text, Markdown, HTML and image files
+under those folders, never hidden files or hidden folders. It does not
+offer `extract` or `screen`, since they read against a protocol. Use
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+and
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+instead
+([`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)).
+A blank cost cap leaves `max_cost_usd` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+in force; it does not lift the limit.
+
+The Trace tab shows the trace of the latest run in three tables, from
+[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+and
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md).
+“Download report” saves the page
+[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
+writes, which leaves out prompts and replies; “Download trace JSON”
+saves the whole trace. If the trace cannot be read, or a helper fails,
+the app shows the error where the result would be.
+
+## Your own segmenter
+
+[`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md)
+adds a segmenter that behaves like the built-ins: it appears in
+[`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
+can be named in a recipe, and is held to the same cap.
+[`new_chunks()`](https://elkronos.github.io/harnessr/reference/new_chunks.md)
+builds the object it must return.
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+has a worked example.
+
+[`gr_validate_chunks()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
+checks a chunk set before a reader takes it, and stops with an error of
+class `gr_invalid_stage` that names the field at fault.
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
+runs it on every chunk set it is handed, so a malformed set from your
+own segmenter fails at the hand-off with that message:
+
+``` r
+
+broken <- ch
+broken$chunks$text <- NULL
+gr_validate_chunks(broken)
+#> Error:
+#> ! This chunks object is malformed: `chunks$text` is missing: the table needs it.
+```
+
+## Next
+
+- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
+  how the model reads the chunks, and which reader fits which question.
+- [`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md):
+  segmenters and chunk sizes compared on labelled questions.
+- [`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md):
+  a folder of documents, where the chunks decide what the extraction
+  costs.
+- [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md):
+  a segmenter of your own, worked through.
+
+## Appendix: choosing the settings
 
 Each walkthrough gives what a segmentation setting controls, the signs
 that point to changing it, where its default came from and how to test
@@ -543,12 +623,11 @@ it.
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every segmentation setting with its default.
 
-These defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in
+These defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 Every segmentation setting is `untested` in
-`gr_settings_table("segment")`.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"segment"`.
 
 Test a chunking first with the free statistics:
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md)
@@ -618,9 +697,10 @@ aggregate(tokens_in ~ param.method, bench, mean)
 #> 3   structural       690
 ```
 
-All three arms sent different requests here (`hr_sweep_check(bench)` has
-no rows). `structural` sent the most, 690 prompt tokens against 667 for
-`sentence`, because its chunks carry their headings.
+All three arms sent different requests here
+([`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
+has no rows). `structural` sent the most, 690 prompt tokens against 667
+for `sentence`, because its chunks carry their headings.
 
 ### Chunk size: `max_tokens`
 
@@ -887,7 +967,7 @@ arms <- hr_sweep(gr_arm("thorough", list(method = "paragraph")),
                  list(table_packing = c("rows", "grouped")))
 bench <- hr_benchmark(arms, my_tables, runs = 5, client = my_client, split = "dev",
                       scorer = gr_scorer_answer())
-hr_report(bench)
+aggregate(correct ~ param.table_packing, bench, mean)
 ```
 
 ### Context lines and propositions: `contextual` and `proposition`
@@ -940,7 +1020,7 @@ aggregate(tokens_in ~ param.method, bench, mean)
 #> 2    paragraph       790
 ```
 
-`contextual` sent 78 fewer prompt tokens here. The room it holds back
+`contextual` sent 94 fewer prompt tokens here. The room it holds back
 for its lines makes its chunks smaller, 73 tokens on average against 79,
 so the eight chunks the recipe sends hold less text.
 
@@ -969,75 +1049,6 @@ would be a second arm sending the same requests, which
 [`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
 would then report.
 
-## Previewing chunks in the Shiny app
-
-The bundled app has a control for every axis: cleaning and OCR, the
-segmenter, the reading strategies and the model. For segmentation it
-also sets `max_tokens`, overlap and minimum chunk size. Its “Preview
-chunking” button shows how the current settings cut the document before
-you spend anything on reading. For a segmenter that calls a model, the
-button says so.
-
-``` r
-
-shiny::runApp(system.file("shiny", package = "harnessr"))
-```
-
-`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate
-folders with the platform’s path separator: a colon, or a semicolon on
-Windows. Unset, it defaults to `~/Documents`, falling back to your
-entire home directory, so set it before you expose the app to anyone
-else. If it is set and none of its folders exists, the app stops with an
-error; if some are missing, it leaves them out and says so. The app no
-longer reads the old name, `GPTREAD_DOC_ROOTS`. If only the old name is
-set, the app prints a one-line notice naming the new one and uses the
-default folder.
-
-The app opens only the PDF, Word, text, Markdown, HTML and image files
-under those folders, never hidden files or hidden folders. It does not
-offer `extract` or `screen`, since they read against a protocol. Use
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-and
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-instead
-([`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)).
-A blank cost cap leaves `hr_options("max_cost_usd")` in force; it does
-not lift the limit.
-
-The Trace tab shows the trace of the latest run in three tables, from
-[`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md),
-[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
-and
-[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md).
-“Download report” saves the page
-[`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
-writes, which leaves out prompts and replies; “Download trace JSON”
-saves the whole trace. If the trace cannot be read, or a helper fails,
-the app shows the error where the result would be.
-
-## Your own segmenter
-
-[`gr_register_segmenter()`](https://elkronos.github.io/harnessr/reference/gr_register_segmenter.md)
-adds a segmenter that behaves like the built-ins: it appears in
-[`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
-can be named in a recipe, and is held to the same cap.
-[`new_chunks()`](https://elkronos.github.io/harnessr/reference/new_chunks.md)
-builds the object it must return.
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
-has a worked example.
-
-[`gr_validate_chunks()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
-checks a chunk set before a reader takes it, and stops with an error of
-class `gr_invalid_stage` that names the field at fault.
-[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
-runs it on every chunk set it is handed, so a malformed set from your
-own segmenter fails at the hand-off with that message:
-
-``` r
-
-broken <- ch
-broken$chunks$text <- NULL
-gr_validate_chunks(broken)
-#> Error:
-#> ! This chunks object is malformed: `chunks$text` is missing: the table needs it.
-```
+With the chunks settled,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
+shows how the model reads them.

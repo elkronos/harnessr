@@ -101,7 +101,9 @@ cost is known, and a note counts the others.
 
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
 [`hr_design_study()`](https://elkronos.github.io/harnessr/reference/hr_design_study.md),
-[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md)
+[`hr_mdd()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Before you spend"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

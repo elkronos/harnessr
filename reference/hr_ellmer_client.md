@@ -160,7 +160,9 @@ them.
 
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md),
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
-[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Any provider ellmer supports: `hr_ellmer_client()`"
 
 ## Examples
 

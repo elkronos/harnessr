@@ -64,7 +64,9 @@ recorded as one written from an outline of your own would be.
 ## See also
 
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md),
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Writing from claims instead of from rows"
 
 ## Examples
 

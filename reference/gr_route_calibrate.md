@@ -247,7 +247,9 @@ not necessarily the route `"stuff"` was compared against here
 [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 (`auto_max_tokens`, `auto_threshold`),
-[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
+[`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Calibrating the automatic choice"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

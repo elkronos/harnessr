@@ -42,9 +42,14 @@ print(x, ...)
 
 - on:
 
-  The triggers that raise the next stage. When not given, the names in
-  `replies` are added to the default. A name in `replies` that a given
-  `on` leaves out never raises a stage, and a warning says so.
+  The triggers that raise the next stage. The default is all of
+  `"truncated"`, `"parse_failure"`, `"schema_failure"`,
+  `"verify_failed"`, `"not_in_document"`, `"unclear"` and
+  `"disagreement"`, plus the names in `replies`. List a trigger of your
+  own here if you report it with
+  [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md).
+  When you give `on`, a name in `replies` that it leaves out never
+  raises a stage, and a warning says so.
 
 - max_escalations:
 
@@ -86,7 +91,7 @@ trigger to the text a reply starts with, such as
 `c(not_in_document = "NOT_IN_DOCUMENT")`; such a trigger fires when
 every request of the stage replied with it. Other triggers
 (`"verify_failed"`, `"unclear"`, `"disagreement"`, or any name of your
-own) fire when the caller reports them with
+own that you list in `on`) fire when the caller reports them with
 [`hr_effort_event()`](https://elkronos.github.io/harnessr/reference/hr_effort_event.md).
 
 The policy keeps its state on the run's trace, so a call without a trace
@@ -103,7 +108,9 @@ returns both as a table.
 [`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
 [`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
 [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md)
-for `effort_mode`
+for `effort_mode`,
+[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md),
+section "Effort that rises only when needed"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

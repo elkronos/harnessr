@@ -45,7 +45,9 @@ a `"conversation.summary_drop"` step. See "Summarising old turns" in
 ## See also
 
 [`hr_turn()`](https://elkronos.github.io/harnessr/reference/hr_turn.md),
-[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
+[`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Masking old turns"
 
 Other conversation functions:
 [`hr_add_turn()`](https://elkronos.github.io/harnessr/reference/hr_add_turn.md),

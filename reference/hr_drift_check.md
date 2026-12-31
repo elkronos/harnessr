@@ -88,7 +88,12 @@ print(x, digits = 3, ...)
   An
   [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
   the live rerun is held to, or `NULL` to take the limits from
-  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md).
+  [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+  (400 calls and 5 US dollars unless you changed them). The rerun sends
+  the arm's requests for every item `runs` times, and a paid API bills
+  them. Give a governor with room for all of them: a run that a limit
+  stops counts as wrong, which looks like lost accuracy. The result's
+  `notes` say how many live runs ended that way.
 
 - B:
 
@@ -343,7 +348,9 @@ Medicine*, 17(8), 891-908.
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
 [`hr_n_needed()`](https://elkronos.github.io/harnessr/reference/hr_mdd.md),
-[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md)
+[`hr_bench_read()`](https://elkronos.github.io/harnessr/reference/hr_bench_save.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Drift"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

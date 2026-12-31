@@ -290,7 +290,9 @@ process that reports its result is advisory against a deliberate forger.
 to send a result to a model,
 [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
-[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Checks that run a program"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

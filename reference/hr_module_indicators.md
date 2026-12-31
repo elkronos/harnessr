@@ -44,7 +44,8 @@ read, never estimated.
 which reports this for every run in a folder,
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
 and
-[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did each module change?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

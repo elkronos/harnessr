@@ -194,7 +194,9 @@ replay.
 
 [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md),
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
-[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md)
+[`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "Another context strategy, offline"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

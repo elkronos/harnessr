@@ -47,7 +47,8 @@ hr_param(
 
 - default:
 
-  The value used when none is given.
+  The value used when none is given. For an `enum`, one of `choices`, or
+  `NULL` for the first.
 
 - min, max:
 
@@ -185,7 +186,9 @@ its own, such as an effort map checked against declared call stems.
 ## See also
 
 [`hr_schema()`](https://elkronos.github.io/harnessr/reference/hr_schema.md),
-[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Parameter schemas"
 
 ## Examples
 

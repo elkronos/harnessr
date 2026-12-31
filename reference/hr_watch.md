@@ -106,7 +106,9 @@ stops the next watched run in that folder at once.
 [`hr_progress()`](https://elkronos.github.io/harnessr/reference/hr_progress.md)
 to report from your own code,
 [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
-for the full record afterwards
+for the full record afterwards,
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+section "Following and stopping a run"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

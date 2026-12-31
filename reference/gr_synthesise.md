@@ -65,7 +65,13 @@ gr_synthesise(
 
 - client:
 
-  A `gr_client`.
+  An
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md).
+  `NULL` (the default) builds one from the session's settings: the
+  requests go to your provider and are billed, and without an API key
+  the call stops with an error of class `gr_auth_error`. To try the call
+  for free, give an
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md).
 
 - model, max_section_tokens, temperature:
 
@@ -703,7 +709,9 @@ citation check covers those.
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
 [`gr_recheck()`](https://elkronos.github.io/harnessr/reference/gr_recheck.md)
-to check and render an edited `text_marked` again
+to check and render an edited `text_marked` again,
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The write-up"
 
 ## Examples
 
@@ -722,8 +730,8 @@ cl <- hr_mock_client(function(messages, params) {
 f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised trial. We enrolled 120 people.", f)
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b14310ef65b.txt
-#> Extracting 'file1b14310ef65b.txt' with the 'txt' extractor.
+#> [1/1] file1b26675b5fb9.txt
+#> Extracting 'file1b26675b5fb9.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~18 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).

@@ -83,7 +83,9 @@ how many there were.
 ## See also
 
 [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md),
+section "Several reviewers"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),

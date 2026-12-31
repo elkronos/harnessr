@@ -43,7 +43,9 @@ A profile name, or `NULL`.
 ## See also
 
 [`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
-[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md)
+[`hr_config_profile_apply()`](https://elkronos.github.io/harnessr/reference/hr_config_profile_apply.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Objectives and measured profiles"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -141,6 +143,14 @@ Other harness:
 ## Examples
 
 ``` r
+hr_register_profile("cheap", list(context.strategy = "clear_then_summary"),
+                    objective = "cost",
+                    evidence = list(quality_loss = 0.01, source = "example"))
 hr_profile_choose("any-model", "bugfix", "cost", 0.02)
+#> [1] "cheap"
+
+# NULL when no profile has a loss that small.
+hr_profile_choose("any-model", "bugfix", "cost", 0.005)
 #> NULL
+hr_unregister_profile("cheap")
 ```

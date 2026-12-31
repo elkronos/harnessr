@@ -6,11 +6,12 @@ every prompt, and the prices you set, which turn the tokens a request
 used into dollars and let `max_cost_usd` hold. The tokens come from a
 token counter, the same one that measures a prompt before it goes out.
 
-You can read what the registry knows about a model and how sure it is,
-add a model, set the prices you pay, read a cost estimate and see when
-it is `NA`, and change how harnessr counts tokens. Every example runs
-offline with no API key. The prices in it are illustrative: use your
-provider’s current prices, in US dollars per million tokens.
+harnessr ships no prices. Until you set the ones you pay, a request to a
+real chat model has the cost `NA`, and `max_cost_usd` cannot hold it.
+
+Every example runs offline with no API key. The prices in them are
+illustrative: use your provider’s current prices, in US dollars per
+million tokens.
 
 ## Setting up
 
@@ -59,18 +60,23 @@ m[m$id %in% c("gpt-5.6-terra", "gpt-4o", "gpt-4", "text-embedding-3-small"), ]
 
 harnessr ships 33 models, 30 chat models and 3 embedding models, from
 OpenAI and Anthropic, read from `inst/extdata/models.csv` when the
-package loads. For each it ships the limits: `context_window` (prompt
-and reply together, in tokens), `max_output` (the most tokens one reply
-may have), whether it is a reasoning model and, for an embedding model,
-its dimensions. The four price columns are `NA` because harnessr ships
-no prices. `effective_window` is how much of the window the model
-recalls from, `NA` until you measure it ([The window a model
-uses](#effective-window)), and `family` names the model’s maker. The
-table leaves out `supports_temperature` and `dimensions`;
+package loads. The columns:
+
+- `context_window` is the most tokens the prompt and the reply may have
+  together, and `max_output` the most tokens one reply may have.
+- `effective_window` is how much of the window the model recalls from.
+  It is `NA` until you measure it ([The window a model
+  uses](#effective-window)).
+- The four price columns are `NA` until you set them.
+- `as_of` is the month the limits were last checked. Once you set
+  prices, it is the month of the prices.
+- `family` names the model’s maker.
+
+The entry also says whether the model is a reasoning model. The table
+leaves out `supports_temperature` and `dimensions`, the length of an
+embedding model’s vectors;
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md)
-has every field. For a model with no price, `as_of` is the month its
-limits were last checked; once you set prices, it is the month of the
-prices.
+has every field.
 
 gpt-4 lists an output cap equal to its window. A prompt to it still has
 room:
@@ -123,16 +129,18 @@ Three fields here change how an
 request is built. A model with `reasoning = TRUE` has its output cap
 raised to at least the `reasoning_floor` option (2,048 tokens) where the
 window has room, because its reasoning is billed as output inside the
-same cap. A model with `supports_temperature = FALSE` gets no
-`temperature`, and neither does any model under `api = "messages"`; the
-trace records a temperature the Messages API was not sent as
-`unsent_temperature`. A mock or backend handler is given the temperature
-an
+same cap.
+
+A model with `supports_temperature = FALSE` gets no `temperature`, and
+neither does any model under `api = "messages"`; the trace records a
+temperature the Messages API was not sent as `unsent_temperature`. A
+mock or backend handler is given the temperature an
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
 request would carry (the call’s, else `hr_options("temperature")`, and
 `NULL` for a model that takes none) and the cap the call asked for, and
-passing them on is its business. `kind` says whether the model answers
-prompts or returns embeddings.
+passing them on is its business.
+
+`kind` says whether the model answers prompts or returns embeddings.
 
 `family` groups models by maker.
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
@@ -208,6 +216,47 @@ str(hr_model_info("acme-chat-7")[c("context_window", "max_output", "source",
 #>  $ certain       : logi FALSE
 ```
 
+A Claude id harnessr does not list, such as a newer model or a dated id
+of an older one (`"claude-opus-4-1-20250805"`), is matched by its
+family’s pattern, with a warning that the limits are a guess. The
+patterns hold Anthropic’s published limits for each family back to
+Claude 3: Opus 4.5, Sonnet 4.5 and Haiku 4.5 have a 64,000-token output
+cap, Opus 4.1 and Opus 4 one of 32,000, Claude 3.5 one of 8,192 and
+Claude 3 one of 4,096, all with a 200,000-token window. Of these only
+Opus 4.5 is a reasoning model, taking the efforts `low`, `medium` and
+`high`.
+
+An id that matches none of them gets the smallest cap, 4,096 tokens.
+Register a model with its real limits to make them certain.
+
+The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`,
+`"gpt-5.1-chat-latest"`) match a pattern of their own before the
+`^gpt-5` one: they are not reasoning models, so they are sent a
+temperature and no reasoning effort.
+
+The `gr_unknown_model` warning repeats on every call that names the
+model, so a run that uses an unknown id says so for each request. Read
+it as “check this before you trust a budget or a cost”: a guessed window
+can be far from the real one, and a guessed entry has no price. A typo
+shows up the same way, and its guess can look right. `"gpt-5.6-tera"`
+matches the `^gpt-5\.6` family and gets gpt-5.6-terra’s window, but no
+price you set for gpt-5.6-terra reaches it.
+
+To stop instead of guessing, set `unknown_model_action` to `"error"`. A
+lookup of an unknown id then raises an error of class
+`gr_unknown_model`, and so does
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+before it sends anything:
+
+``` r
+
+prev <- hr_options(unknown_model_action = "error")
+tryCatch(hr_model_info("gpt-5.6-tera"),
+         gr_unknown_model = function(e) class(e))
+#> [1] "gr_unknown_model" "gr_error"         "error"            "condition"
+hr_options(prev)
+```
+
 ### Gateway ids
 
 A gateway or cloud often adds to a provider’s id: LiteLLM and OpenRouter
@@ -241,29 +290,6 @@ one you registered for the bare id. Register the gateway’s id with its
 prices to be sure. A bare id the registry does not hold goes on to the
 patterns.
 
-The warning repeats on every call that names the model, so a run that
-uses an unknown id says so for each request. Read it as “check this
-before you trust a budget or a cost”: a guessed window can be far from
-the real one, and a guessed entry has no price. A typo shows up the same
-way, and its guess can look right. `"gpt-5.6-tera"` matches the
-`^gpt-5\.6` family and gets gpt-5.6-terra’s window, but no price you set
-for gpt-5.6-terra reaches it.
-
-To stop instead of guessing, set `unknown_model_action` to `"error"`. A
-lookup of an unknown id then raises an error of class
-`gr_unknown_model`, and so does
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-before it sends anything:
-
-``` r
-
-prev <- hr_options(unknown_model_action = "error")
-tryCatch(hr_model_info("gpt-5.6-tera"),
-         gr_unknown_model = function(e) class(e))
-#> [1] "gr_unknown_model" "gr_error"         "error"            "condition"
-hr_options(prev)
-```
-
 ### Two limits: `hr_model_limits()`
 
 [`hr_model_limits()`](https://elkronos.github.io/harnessr/reference/hr_model_limits.md)
@@ -288,19 +314,25 @@ It goes through the same lookup, so an unknown id warns here too.
 A model can accept a prompt as long as its window and still miss what
 sits in the middle of it.
 [`hr_probe_window()`](https://elkronos.github.io/harnessr/reference/hr_probe_window.md)
-measures how much of the window a model recalls from: at each prompt
+measures how much of the window a model recalls from. At each prompt
 length it hides an access code at several depths of filler text and asks
-for it back, shortest length first, and stops after the first length
-that falls short. The effective window is the longest length up to which
-every length recalled the codes. The probe prices itself before it sends
-anything and refuses a model with no price or an estimate above
-`max_usd`; for a model registered with `reasoning = TRUE` the estimate
-prices each reply at the larger output cap such a request is sent with
-(`hr_options("reasoning_floor")`). When `max_usd` or a session limit
-refuses a request part-way, the probe returns what it measured:
-`stop_reason` is `"budget"` or `"limit"`, `refused_at` is the length it
-interrupted, and the window is printed as “at least” the longest length
-that ran in full.
+for it back. It starts with the shortest length and stops after the
+first one that falls short. The effective window is the longest length
+up to which every length recalled the codes.
+
+The probe prices itself before it sends anything. It refuses a model
+with no price, or an estimate above `max_usd`. For a model registered
+with `reasoning = TRUE` the estimate prices each reply at the larger
+output cap such a request is sent with
+(`hr_options("reasoning_floor")`).
+
+When `max_usd` or a session limit refuses a request part-way, the probe
+returns what it measured:
+
+- `stop_reason` is `"budget"` or `"limit"`;
+- `refused_at` is the length it interrupted;
+- the window is printed as “at least” the longest length that ran in
+  full.
 
 This mock stands in for a model that loses track past about 6,000
 tokens:
@@ -335,8 +367,8 @@ alias, that is the entry its limits and prices were read from, and
 it
 ([`?hr_options`](https://elkronos.github.io/harnessr/reference/hr_options.md)),
 and the coding agent plans its conversation for no more than it
-(`context.max_tokens` in
-[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
+(`context.max_tokens`, under “Context strategies” in
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md)).
 A real probe sends one request per length and depth, with prompts up to
 128,000 tokens by default, so set `max_usd` before you run it.
 
@@ -467,9 +499,15 @@ month. Four rules hold for every price:
 - Set `cached_input_usd` for input read from the provider’s prompt cache
   and `cache_write_usd` for input written to it. A missing cached rate
   defaults to the ordinary input price, and a missing write rate to 1.25
-  times it. Before a request, the governor uses the highest of the three
-  rates for the whole prompt. The trace uses each rate for the tokens
-  the provider reports in that category.
+  times it, the rate of the five-minute cache. With
+  `prompt_cache = "1h"` in
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+  set `cache_write_usd` to the one-hour rate, 2 times the input price. A
+  lower or missing rate makes the recorded cost too low, and harnessr
+  warns with class `hr_cache_write_price`. Before a request, the
+  governor uses the highest of the three rates for the whole prompt. The
+  trace uses each rate for the tokens the provider reports in that
+  category.
 - A local model costs nothing: give it `input_usd = 0` and
   `output_usd = 0`. Its cost is then 0, not `NA`, and the spending limit
   counts it at zero with no warning.
@@ -512,22 +550,6 @@ hr_model_info("claude-opus-5-5")[c("context_window", "max_output", "effort_level
 hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20,
                   cached_input_usd = 0.20, cache_write_usd = 5)
 ```
-
-A Claude id harnessr does not list, such as a newer model or a dated id
-of an older one (`"claude-opus-4-1-20250805"`), is matched by its
-family’s pattern, with a warning that the limits are a guess. The
-patterns hold Anthropic’s published limits for each family back to
-Claude 3: Opus 4.5, Sonnet 4.5 and Haiku 4.5 have a 64,000-token output
-cap, Opus 4.1 and Opus 4 one of 32,000, Claude 3.5 one of 8,192 and
-Claude 3 one of 4,096, all with a 200,000-token window. Of these only
-Opus 4.5 is a reasoning model, taking the efforts `low`, `medium` and
-`high`. An id that matches none of them gets the smallest cap, 4,096
-tokens. Register a model with its real limits to make them certain.
-
-The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`,
-`"gpt-5.1-chat-latest"`) match a pattern of their own before the
-`^gpt-5` one: they are not reasoning models, so they are sent a
-temperature and no reasoning effort.
 
 ### Efforts and thinking per model
 
@@ -580,6 +602,8 @@ would. `id` is the only column every file needs, and a blank cell, or
 | `dimensions` | how many dimensions an embedding model’s vectors have |
 | `effective_window` | the tokens of the window the model recalls from, no more than `context_window` |
 | `family` | the model’s maker, one lower-case name |
+| `effort_levels` | the reasoning efforts the model takes, joined by a bar, such as `low|medium|high` |
+| `thinking_off` | how the model turns thinking off: `disabled`, `between_tools` or `none` |
 
 [`?hr_load_models`](https://elkronos.github.io/harnessr/reference/hr_load_models.md)
 documents the format in full. A row that leaves a limit blank changes
@@ -633,7 +657,7 @@ bad <- file.path(tempdir(), "models-guide-bad.csv")
 writeLines(c("id,input_usd,output_usd", "gpt-4.1,2,8", "gpt-4.1-mini,two,1.6"), bad)
 err <- tryCatch(hr_load_models(bad), hr_bad_models_file = function(e) e)
 conditionMessage(err)
-#> [1] "Models file '/tmp/RtmpNE4a0E/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpvYw6ch/models-guide-bad.csv', row 2, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 c(row = err$row, column = err$column)
 #>         row      column 
 #>         "2" "input_usd"
@@ -777,6 +801,28 @@ shows for a document run. The figure is an estimate: it uses the token
 counts you give and the prices you set, and it does not know about a
 provider’s discounts, minimum charges or taxes.
 
+### The cost of a file
+
+To price one file, cut it into chunks and give their tokens to
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md).
+With the default way of cutting this sends nothing. Here the reply may
+have 1,000 tokens:
+
+``` r
+
+chunks <- gr_segment(gr_ingest(gr_example()))
+hr_estimate_cost("gpt-4o", gr_chunk_stats(chunks)$total_tokens, 1000)
+#> [1] 0.0113075
+```
+
+That covers the text of the file sent once. A reader’s own instructions
+come on top, and some readers send the text in several requests. For a
+folder,
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+counts every file and adds up the same kind of figure (“Before reading a
+whole folder” in
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)).
+
 ## A model with no price
 
 A request to a chat model with no price is sent. The first request to
@@ -827,8 +873,8 @@ class(res$refusal)
 hr_options(prev)
 ```
 
-`hr_governor(allow_unpriced = FALSE)` does the same for one run. Under
-either,
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
+with `allow_unpriced = FALSE` does the same for one run. Under either,
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
 stops before its first request, with an error of the same class.
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
@@ -839,8 +885,8 @@ An
 [`hr_ellmer_client()`](https://elkronos.github.io/harnessr/reference/hr_ellmer_client.md)
 is priced as the model its ellmer object was built with, whatever a
 recipe names, so set the price of that model. One built on a model with
-no price runs outside the spending limit. “Connecting to a model” in
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
+no price runs outside the spending limit. “Clients” in
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
 registers a hosted model at its prices and a local one at zero.
 
 ## Stale prices
@@ -914,14 +960,16 @@ hr_tokenizer()
 The default, `"heuristic"`, needs nothing installed. It does not
 tokenize: it estimates, and it is built to come out high, because a
 count that comes out low lets a prompt past the window and the provider
-rejects the request after it has been paid for. It charges an ordinary
-English word at least one token, a dense string (an id, a number, code)
-one token per 1.3 characters, each character outside ASCII, such as
-Japanese or Cyrillic, 1.15 tokens, and an emoji 6.5. For tables, digit
-lists and short lines it also counts the pieces a byte-pair tokenizer
-splits text into first (digit groups, punctuation runs, line breaks) and
-keeps the larger figure, line by line. Each string that is not blank
-then gets 3 more tokens for the framing a chat message carries.
+rejects the request after it has been paid for.
+
+It charges an ordinary English word at least one token, a dense string
+(an id, a number, code) one token per 1.3 characters, each character
+outside ASCII, such as Japanese or Cyrillic, 1.15 tokens, and an emoji
+6.5. For tables, digit lists and short lines it also counts the pieces a
+byte-pair tokenizer splits text into first (digit groups, punctuation
+runs, line breaks) and keeps the larger figure, line by line. Each
+string that is not blank then gets 3 more tokens for the framing a chat
+message carries.
 
 Measured against OpenAI’s `cl100k_base` and `o200k_base` encodings, it
 comes in at or above the real count on tables, digit lists,
@@ -931,9 +979,7 @@ under. The `safety_margin` option, a tenth of the window by default, is
 the room
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
 leaves for that error. That default and `reasoning_floor` (2,048 tokens,
-above) are provisional: a measurement study now under way will inform
-them, and any change will be announced in NEWS. See “Where defaults come
-from” in
+above) are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The two other built-in counters are cruder. `"words"` counts words, and
@@ -1039,12 +1085,45 @@ the prompt here as 7 tokens and the reply as 13. A crude counter can
 undercount a request’s cost, so check an estimated usage against the
 provider’s bill on a real run.
 
-## Choosing the settings
+## Where the layers build on this
+
+The segmenters size chunks with
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
+the readers fit each prompt to the model’s window from
+[`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
+and every cost the document layer reports comes from these prices.
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
+shows the costs a whole document run reports.
+
+The coding agent reads the same entry. It plans its conversation for the
+model’s `context_window` less its `max_output`, for no more than its
+`effective_window` when the entry has one, and for no more than
+`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts
+with these prices, so
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+refuses a real model with no price under that cap, with class
+`ag_unsafe`, unless you pass `allow_uncapped = TRUE`
+([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
+
+## Next
+
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  the calls these limits and prices apply to, and the trace that records
+  their tokens and cost.
+- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md):
+  the budgets these limits set, and how a prompt is cut to fit them.
+- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
+  the reasoning effort sent to the models that reason.
+- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
+  spending limits, the governor, caching and replay.
+- [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
+  every setting with its default.
+
+## Appendix: choosing the settings
 
 Four options decide how the registry and the counter behave. The
-defaults of `allow_unpriced` and `price_max_age_days` are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See “Where defaults come from” in
+defaults of `allow_unpriced` and `price_max_age_days` are provisional;
+see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Unknown models: `unknown_model_action`
@@ -1060,7 +1139,9 @@ or unattended run, set `"error"`, since nobody reads the warning before
 the run spends.
 
 **Where the default came from.** `"warn"` lets a first run with a new
-model work. `gr_settings_table("options")` declares no evidence for it.
+model work.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` declares no evidence for it.
 
 **How to test it.** Look up every id a script uses under `"error"`
 before the run:
@@ -1093,7 +1174,8 @@ limit.
 
 **Where the default came from.** harnessr ships no prices, so `FALSE`
 would refuse every request to a built-in model until you set its prices.
-`gr_settings_table("options")` lists it as untested.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists it as untested.
 
 **How to test it.** Check which models a run names have a price before
 you send anything:
@@ -1122,7 +1204,8 @@ not moved, such as a contract price.
 
 **Where the default came from.** 120 days, about four months, so prices
 set once are checked again a few times a year.
-`gr_settings_table("options")` lists it as untested.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` lists it as untested.
 
 **How to test it.**
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
@@ -1194,7 +1277,8 @@ Python at hand, `"tiktoken"` gives exact counts.
 
 **Where the default came from.** The heuristic needs nothing installed
 and is built to come out high; its calibration is described above.
-`gr_settings_table("options")` declares no evidence for it.
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"options"` declares no evidence for it.
 
 **How to test it.** Count a sample of your own text with each counter
 you consider, and compare the counts with the prompt tokens your
@@ -1218,36 +1302,6 @@ The heuristic counts both texts highest, 25 and 27, since it is built to
 come out high; `"words"` and `"chars"` give 12 to 16. Keep the counter
 whose figures sit closest above your provider’s reported prompt tokens.
 
-## Where the layers build on this
-
-The segmenters size chunks with
-[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
-the readers fit each prompt to the model’s window from
-[`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
-and every cost the document layer reports comes from these prices.
+With a price set,
 [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
-shows the costs a whole document run reports.
-
-The coding agent reads the same entry. It plans its conversation for the
-model’s `context_window` less its `max_output`, for no more than its
-`effective_window` when the entry has one, and for no more than
-`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts
-with these prices, so
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
-refuses a real model with no price under that cap, with class
-`ag_unsafe`, unless you pass `allow_uncapped = TRUE`
-([`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md)).
-
-## Next
-
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls these limits and prices apply to, and the trace that records
-  their tokens and cost.
-- [`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md):
-  the budgets these limits set, and how a prompt is cut to fit them.
-- [`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md):
-  the reasoning effort sent to the models that reason.
-- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
-  spending limits, the governor, caching and replay.
-- [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md):
-  every setting with its default.
+holds a run to a limit in dollars.

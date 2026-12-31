@@ -37,7 +37,9 @@ An
 [`gr_segment_spec()`](https://elkronos.github.io/harnessr/reference/gr_segment_spec.md),
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),
 [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md),
-[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+section "The settings you can compare"
 
 ## Examples
 

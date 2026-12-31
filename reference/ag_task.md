@@ -37,13 +37,20 @@ ag_task(
 
   How to check the result: `NULL` for no check, `"testthat"` to run
   `testthat::test_dir("tests/testthat")`, or the command itself as a
-  character vector, run in the workspace. How the command's result is
-  read is `test_parse`: by default it must print a testthat summary
-  line.
+  character vector, run in the workspace. The `test_dir()` call does not
+  load your package: the tests see its functions only when a file in
+  that folder, such as a helper file or the test file itself, sources or
+  loads them. For an R package give
+  `c("Rscript", "-e", "testthat::test_local(reporter = 'check')")`,
+  which loads it first. Try the command on your repository before a paid
+  run. How the command's result is read is `test_parse`: by default it
+  must print a testthat summary line.
 
 - ref:
 
-  The commit to start from.
+  The commit, branch or tag to start from. The run sees what is
+  committed there. It leaves out uncommitted edits and untracked files
+  without a warning, so commit first.
 
 - id:
 
@@ -129,7 +136,9 @@ of it.
 
 ## See also
 
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "A repository and a task"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -155,6 +164,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -178,7 +188,7 @@ Other agent:
 source(system.file("examples", "scripted-run.R", package = "harnessr"), local = TRUE)
 # The script made its task with this call, on a repository in tempdir().
 ag_task(repo, "Make f() add one to its argument.", test = "testthat", id = "add-one")
-#> <ag_task> add-one at /tmp/RtmpMdGEmE/repo-1b1473c07993 (HEAD)
+#> <ag_task> add-one at /tmp/RtmpDgDZ3q/repo-1b26183dc8d3 (HEAD)
 #>   test: testthat
 #>   prompt: Make f() add one to its argument.
 ```

@@ -80,7 +80,9 @@ the token usage and either the text or the error.
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
 which returns one,
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
-[`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
+[`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "The result"
 
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),

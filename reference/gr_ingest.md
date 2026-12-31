@@ -80,6 +80,20 @@ is one table), the table's number in the document and the rows of it the
 block holds, as `"3"` or, for a Markdown table read as one block,
 `"1-12"`; `NA` for any other block.
 
+## Packages and common errors
+
+PDF files need the 'pdftools' package, HTML and Word (`.docx`) files
+'xml2', and images 'tesseract'. When the package is missing, the read
+stops with an error of class `gr_missing_dep` that names it. The
+`available` column of
+[`gr_extractors()`](https://elkronos.github.io/harnessr/reference/gr_extractors.md)
+shows which formats you can read now. A document left with fewer than
+`min_chars` characters (20 by default, see
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md))
+stops with class `gr_empty_document`: an empty file, a scan read without
+OCR, or a very short string. A file type no extractor reads, such as
+`.doc`, stops with class `gr_unsupported_format`.
+
 ## See also
 
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
@@ -91,7 +105,9 @@ for the formats,
 [gr_document](https://elkronos.github.io/harnessr/reference/gr_document.md)
 for what comes back,
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
-for the next axis
+for the next axis,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "What ingestion produces"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),

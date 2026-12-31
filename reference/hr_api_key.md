@@ -1,7 +1,13 @@
 # Resolve the API key
 
-Looks in `key`, then the `harnessr.api_key` option, then
-`OPENAI_API_KEY`. Never prints or logs the key.
+Finds the key for the OpenAI-style APIs (`api = "responses"` or `"chat"`
+in
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)):
+`key`, then the `harnessr.api_key` option, then the environment variable
+`OPENAI_API_KEY`. Never prints or logs the key. A client with
+`api = "messages"` (Claude) reads `ANTHROPIC_API_KEY` in place of
+`OPENAI_API_KEY`. `hr_api_key()` does not read that variable, so it can
+report no key when a Claude client would find one.
 
 ## Usage
 
@@ -45,7 +51,9 @@ and a client with a response cache attached are not affected.
 
 ## See also
 
-[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md)
+[`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "API keys and options"
 
 ## Examples
 

@@ -190,7 +190,9 @@ dropped first, so there is only ever one.
 [`hr_constraints()`](https://elkronos.github.io/harnessr/reference/hr_constraints.md),
 [`hr_register()`](https://elkronos.github.io/harnessr/reference/hr_register.md),
 [`hr_conversation()`](https://elkronos.github.io/harnessr/reference/hr_conversation.md)
-for a conversation that condenses its own history
+for a conversation that condenses its own history,
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Context strategies"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

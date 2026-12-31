@@ -160,7 +160,8 @@ default changes neither.
 to draw the modules and which are on,
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
 whose print lists them,
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Module cards"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -268,7 +269,7 @@ card
 #>   purpose:   Replaces old tool results with stubs that keep their call id.
 #>   acts:      condition (the messages pass the trigger share)
 #>   switch:    context.strategy, off by default
-#>   effect:    changes_state; changes requests: yes; extra calls: no
+#>   effect:    changes_state; against the defaults, changes requests: yes; extra calls: no
 #>   events:    compaction
 #>   egress:    none; untrusted input: no; hidden tests: no
 #>   optimiser: none; measure again on a new model: yes

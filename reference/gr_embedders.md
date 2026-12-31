@@ -24,7 +24,9 @@ and filled for one registered with
 
 [`gr_register_embedder()`](https://elkronos.github.io/harnessr/reference/gr_register_embedder.md),
 [`hr_embed()`](https://elkronos.github.io/harnessr/reference/hr_embed.md),
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Embeddings"
 
 ## Examples
 

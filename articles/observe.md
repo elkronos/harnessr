@@ -1,18 +1,19 @@
 # What a run did
 
 A run leaves a trace: every request, and every event between the
-requests. This guide reads one back. Each function here takes a trace;
+requests. You can question it long after the run, on a machine with no
+API key, because none of the functions below calls a model.
 [`hr_trace_read()`](https://elkronos.github.io/harnessr/reference/hr_trace_read.md)
-turns a saved trace file into one (“Later and elsewhere”), and
+turns a saved trace file back into a trace (“Later and elsewhere”), and
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
-takes a folder of runs. None of them calls a model, so you can ask the
-questions below long after the run, on a machine with no API key.
+takes a folder of runs.
 
 | Question | Function | Section |
 |----|----|----|
+| What did a document run send, cost and decide? | [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md), [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md), [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md) | A document run |
 | What happened, in order? | [`hr_trace_summary()`](https://elkronos.github.io/harnessr/reference/hr_trace_summary.md), [`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md) | What did it do? |
 | What did the harness decide, and what did the run start with? | [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md) | What did it do? |
-| Can I see it on a page? | `hr_trace_html(timeline = TRUE)` | The report and the timeline |
+| Can I see it on a page? | [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md) with `timeline = TRUE` | The report and the timeline |
 | What did it cost? | [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md), [`hr_trace_requests()`](https://elkronos.github.io/harnessr/reference/hr_trace_requests.md) | What did it cost? |
 | What would a prompt cache have saved? | [`hr_cache_sim()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim.md), [`hr_cache_sim_check()`](https://elkronos.github.io/harnessr/reference/hr_cache_sim_check.md) | What did it cost? |
 | Which modules were on, and did they fire? | [`hr_module_card()`](https://elkronos.github.io/harnessr/reference/hr_module_card.md), [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md), [`hr_module_graph()`](https://elkronos.github.io/harnessr/reference/hr_module_graph.md) | What did each module change? |
@@ -20,23 +21,19 @@ questions below long after the run, on a machine with no API key.
 | What would another context strategy have sent? | [`hr_context_replay()`](https://elkronos.github.io/harnessr/reference/hr_context_replay.md), [`hr_context_compare()`](https://elkronos.github.io/harnessr/reference/hr_context_compare.md) | Another context strategy, offline |
 | Why did it fail? | `res$failure_kind`, [`ag_trace_mine()`](https://elkronos.github.io/harnessr/reference/ag_trace_mine.md), [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md) | Why did it fail? |
 
-The example is a coding-agent run, because one such run records most
+Most examples read a coding-agent run, because one such run records most
 types of event: its setup, tool calls, policy decisions, a compaction,
-checkpoints, the test gate and its repair rounds. The test gate is the
-check at the end of the loop: when the model says it is done, the
-harness runs the tests. If they fail, a repair round sends the failure
-back to the model. The functions that start with `hr_` belong to the
-core and read any trace, whichever code wrote it. “The same readers on a
-core trace” below shows them on a trace made with
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-alone. The functions that start with `ag_` are for coding-agent runs.
+checkpoints, the test gate and its repair rounds. The functions that
+start with `hr_` belong to the core and read any trace, whichever code
+wrote it. Those that start with `ag_` are for coding-agent runs.
 
 ## Setting up
 
-Everything runs offline. A scripted client plays the model, and
+Everything runs offline. A stand-in plays the model, and
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
-gives the model id `"priced-mock"` prices, so the run has a cost to
-read. The agent chunks need git; where git is missing they are skipped.
+gives the model id `"priced-mock"` prices, so each run has a cost to
+read. The coding-agent chunks need git; where git is missing they are
+skipped.
 
 ``` r
 
@@ -46,6 +43,121 @@ library(harnessr)
 hr_register_model("priced-mock", context_window = 128000, max_output = 4096,
                   input_usd = 2, output_usd = 8,
                   cached_input_usd = 0.2, cache_write_usd = 2.5)
+old <- hr_options(verbose = FALSE)
+```
+
+## A document run
+
+Ask one question about the example report and keep the trace that comes
+back:
+
+``` r
+
+ans <- answer_document(gr_example(), "What was revenue in 2024?", "thorough",
+                       client = hr_mock_client("Revenue was 45.2 million dollars."),
+                       model = "priced-mock", max_tokens = 400)
+hr_trace_requests(ans$trace)[, c("step", "label", "tokens_in", "tokens_out")]
+#>   step      label tokens_in tokens_out
+#> 1    4 map.answer       402         13
+#> 2    5 map.answer       416         13
+#> 3    6     reduce       138         13
+```
+
+Each row is one request. The reader sent one for each chunk of the
+report, and the last one merged their replies into the answer. What did
+they cost, and what else happened between them?
+
+``` r
+
+hr_trace_cost(ans$trace)[, c("model", "calls", "paid_in", "paid_out", "usd")]
+#>         model calls paid_in paid_out      usd
+#> 1 priced-mock     3     956       39 0.002224
+hr_trace_events(ans$trace)[, c("step", "label", "note")]
+#>   step     label note
+#> 1    1    ingest <NA>
+#> 2    2   segment <NA>
+#> 3    3 preflight <NA>
+```
+
+The events took steps 1 to 3: reading the file, cutting it into chunks,
+and the check of the limits before the first request.
+[`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md)
+lists the choices harnessr made for you. This run has none, because you
+named the recipe; the next example lets harnessr choose. For a page you
+can open in a browser or send to someone, write the trace as HTML:
+
+``` r
+
+page <- hr_trace_html(ans$trace)
+basename(page)
+#> [1] "file1b8cc366c6ecc.html"
+```
+
+### Which recipe did the reader use?
+
+Ask two questions about the same report and keep both decisions on one
+trace. This example uses a fixed reply so you can inspect the choices
+offline. The reply is wrong for 2023, when revenue was 38.7 million. Use
+the trace to check the route and the report itself to check the answer.
+
+``` r
+
+reading <- hr_trace()
+client <- hr_mock_client("45.2 million dollars")
+questions <- c("What was revenue in 2024?", "What was revenue in 2023?")
+for (q in questions) {
+  answer_document(gr_example(), q, client = client, trace = reading)
+}
+choices <- hr_decisions(reading)
+choices[choices$point == "auto_recipe", c("step", "choice", "reason")]
+#>   step choice                  reason
+#> 1    2   fast 523 tokens, limit 50000
+#> 2    7   fast 523 tokens, limit 50000
+reading_page <- hr_trace_html(reading)
+```
+
+Open `reading_page` in a browser and find **Automatic reading choices**.
+Both questions use `fast` because the example fits within the token
+limit. If the model’s input limit is unknown, the reader chooses
+`thorough`. If your tokenizer fails, the run can stop before the reader
+chooses a recipe. The report marks missing measurements as unknown. A
+replay uses the saved choice. Check the original trace for the
+measurements.
+
+### The same readers on a core trace
+
+A trace of your own calls reads the same way. This one holds one
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+and one event recorded by hand.
+
+``` r
+
+small <- hr_trace()
+ans <- hr_call(hr_mock_client(function(messages, params) "Revenue was 45.2."),
+               "What was revenue?",
+               model = "priced-mock", trace = small, label = "ask")
+hr_trace_event(small, "tool", name = "lookup_revenue", call_id = "call_1",
+               status = "ok", observation = "45.2")
+hr_trace_events(small)[, c("step", "label", "note")]
+#>   step      label                      note
+#> 1    2 event.tool lookup_revenue call_1: ok
+hr_trace_requests(small)[, c("step", "label", "tokens_in", "tokens_out")]
+#>   step label tokens_in tokens_out
+#> 1    1   ask         7         10
+hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
+#>         model calls paid_in paid_out     usd
+#> 1 priced-mock     1       7       10 9.4e-05
+```
+
+## A coding-agent run
+
+The rest of this guide reads a run of the coding agent. When the model
+says it is done, the harness runs the tests: that check is the test
+gate. If the tests fail, a repair round sends the failure back to the
+model.
+
+``` r
+
 config <- hr_config("automated", context.max_tokens = 4000)
 ```
 
@@ -109,7 +221,7 @@ res
 #>   7 steps, 7 model calls, 0.044976 US dollars spent
 #>   test rounds: failed, passed
 #>   patch: 7 lines
-#>   folder: /tmp/Rtmp0PIJyD/runs-b341b542119/repaired
+#>   folder: /tmp/RtmpcrI2AV/runs-1b8cc260871d/repaired
 tr <- res$trace
 ```
 
@@ -127,16 +239,16 @@ runs.
 ``` r
 
 tr
-#> <gr_trace add-one-20261231-063805-b3414d1393f0>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
+#> <gr_trace add-one-20261231-163716-1b8cc3cd2acb2>  49 steps, 7 model calls, 21876 in / 153 out tokens, 0 error(s)
 #>   steps: agent.step.1 x1, agent.step.2 x1, agent.step.3 x1, agent.step.4 x1, agent.step.5 x1, agent.step.6 x1, agent.step.7 x1, event.checkpoint x7, event.compaction x1, event.guard x2, event.policy x5, event.repair x3, event.setup x19, event.tool x5 
 #>   cost: $0.0450 across priced-mock, prices as of 2026-12
-#>   time: 2.90 s (requests 0%, local 9%, overhead 91%)
+#>   time: 2.88 s (requests 0%, local 8%, overhead 91%)
 #>   usage: estimated locally for 100% of requests (the provider reported none)
 #>   actor: purpose = agent run 
-#>   started: 2026-12-31T06:38:05.549Z
+#>   started: 2026-12-31T16:37:16.203Z
 hr_trace_summary(tr)[, c("calls", "steps", "tokens_in", "tokens_out", "errors", "elapsed_s")]
 #>   calls steps tokens_in tokens_out errors elapsed_s
-#> 1     7    49     21876        153      0       2.9
+#> 1     7    49     21876        153      0      2.88
 ```
 
 `as.data.frame(tr)` lists the requests (“The trace” in
@@ -235,71 +347,9 @@ dec[dec$point != "setup", c("step", "point", "choice", "reason", "config_key")]
 
 A run can also carry signals, advisory numbers such as the model’s
 stated confidence when `oversight.self_confidence` is on.
-`hr_signals(tr)` lists them; this run recorded none. See “Signals” in
+[`hr_signals()`](https://elkronos.github.io/harnessr/reference/hr_signal.md)
+lists them; this run recorded none. See “Signals” in
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
-
-### Which recipe did the reader use?
-
-Ask two questions about the same report and keep both decisions on one
-trace. This example uses a fixed reply so you can inspect the choices
-offline. The reply is wrong for 2023, when revenue was 38.7 million. Use
-the trace to check the route and the report itself to check the answer.
-
-``` r
-
-reading <- hr_trace()
-client <- hr_mock_client("45.2 million dollars")
-questions <- c("What was revenue in 2024?", "What was revenue in 2023?")
-for (q in questions) {
-  answer_document(gr_example(), q, client = client, trace = reading)
-}
-#> Extracting 'annual_report.md' with the 'md' extractor.
-#> Ingested 17 block(s), ~574 tokens (12 chars removed by cleaning).
-#> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
-#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> Using cached ingestion for this document + settings.
-#> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
-#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-choices <- hr_decisions(reading)
-choices[choices$point == "auto_recipe", c("step", "choice", "reason")]
-#>   step choice                  reason
-#> 1    2   fast 523 tokens, limit 50000
-#> 2    7   fast 523 tokens, limit 50000
-reading_page <- hr_trace_html(reading)
-```
-
-Open `reading_page` in a browser and find **Automatic reading choices**.
-Both questions use `fast` because the example fits within the token
-limit. If the model’s input limit is unknown, the reader chooses
-`thorough`. If your tokenizer fails, the run can stop before the reader
-chooses a recipe. The report marks missing measurements as unknown. A
-replay uses the saved choice. Check the original trace for the
-measurements.
-
-### The same readers on a core trace
-
-None of this needs the coding agent. Here is a trace made with one
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
-and one event recorded by hand, read with the same functions.
-
-``` r
-
-small <- hr_trace()
-ans <- hr_call(hr_mock_client(function(messages, params) "Revenue was 45.2."),
-               "What was revenue?",
-               model = "priced-mock", trace = small, label = "ask")
-hr_trace_event(small, "tool", name = "lookup_revenue", call_id = "call_1",
-               status = "ok", observation = "45.2")
-hr_trace_events(small)[, c("step", "label", "note")]
-#>   step      label                      note
-#> 1    2 event.tool lookup_revenue call_1: ok
-hr_trace_requests(small)[, c("step", "label", "tokens_in", "tokens_out")]
-#>   step label tokens_in tokens_out
-#> 1    1   ask         7         10
-hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
-#>         model calls paid_in paid_out     usd
-#> 1 priced-mock     1       7       10 9.4e-05
-```
 
 ## The report and the timeline
 
@@ -332,16 +382,19 @@ run” in
 covers both, several traces on one page and what is safe to share.
 
 A coding-agent run already has a page: `report.html` in its run folder,
-which `ag_report(res)` rebuilds. That page has no timeline. Call
+which
+[`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
+rebuilds. That page has no timeline. Call
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md)
 as above to get one.
 
 ### Which replies ran over target?
 
 Use a saved trace or the trace from the coding example. First look up
-the labels. Then try a target of 300 output tokens per actor request and
-150 for the first request. These numbers illustrate the comparison.
-Choose yours by checking what it took to solve similar tasks.
+the labels. Then try a target of 300 output tokens per request of the
+model and 150 for the first request. These numbers illustrate the
+comparison. Choose yours by checking what it took to solve similar
+tasks.
 
 ``` r
 
@@ -378,18 +431,21 @@ You can change them without rerunning the task.
 
 To set limits for the next run, choose the setting that fits the job.
 
-- In
+- [`gr_read_spec()`](https://elkronos.github.io/harnessr/reference/gr_read_spec.md):
+  in
   `gr_read_spec("map_reduce", max_chunk_tokens = 160, max_answer_tokens = 500)`,
   the reader requests separate limits for chunk replies and the answer.
-- In
+- [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md):
+  in
   `hr_config("automated", budget.max_steps = 6, budget.max_calls = 12, model.initial_output_tokens = 500, guards.continue_truncated = FALSE)`,
   the coding loop can take at most six turns. One turn may need several
   requests. Turning off continuation prevents automatic retries for
   truncated replies.
 - A reasoning model may require a larger output allowance than you ask
-  for. On a trace with `hr_governor(max_output_tokens = 500)`, the
-  governor refuses a request that would carry a larger cap. It does not
-  shorten the request. See
+  for. On a trace with `max_output_tokens = 500` in
+  [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md),
+  the governor refuses a request that would carry a larger cap. It does
+  not shorten the request. See
   [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md)
   for run totals.
 
@@ -416,12 +472,12 @@ req <- hr_trace_requests(tr)
 req[, c("step", "label", "at_s", "tokens_in", "tokens_out", "cached_in")]
 #>   step        label  at_s tokens_in tokens_out cached_in
 #> 1   20 agent.step.1 0.000      1509         19        NA
-#> 2   24 agent.step.2 0.201      3138         17        NA
-#> 3   28 agent.step.3 0.351      3173         19        NA
-#> 4   33 agent.step.4 0.536      3256         43        NA
-#> 5   37 agent.step.5 0.679      3309          7        NA
-#> 6   42 agent.step.6 1.800      3719         43        NA
-#> 7   46 agent.step.7 1.897      3772          5        NA
+#> 2   24 agent.step.2 0.175      3138         17        NA
+#> 3   28 agent.step.3 0.319      3173         19        NA
+#> 4   33 agent.step.4 0.490      3256         43        NA
+#> 5   37 agent.step.5 0.684      3309          7        NA
+#> 6   42 agent.step.6 1.787      3719         43        NA
+#> 7   46 agent.step.7 1.882      3772          5        NA
 ```
 
 The prompt grows from request to request, so most of each prompt repeats
@@ -517,7 +573,7 @@ hr_module_card("context_strategy", "clear_tool_outputs")
 #>   not for:   Summarising what the cleared results said.
 #>   acts:      condition (the messages pass context.trigger_fraction of the context budget)
 #>   switch:    context.strategy, on by default
-#>   effect:    changes_state; changes requests: no; extra calls: no
+#>   effect:    changes_state; against the defaults, changes requests: no; extra calls: no
 #>   events:    compaction
 #>   watch:     tokens_before, tokens_after, changed, tokens_changed
 #>   egress:    none; untrusted input: no; hidden tests: no
@@ -662,11 +718,12 @@ are 0: none of the three calls a model.
 Three limits. No model is called, so the replies are the recorded ones:
 the replay shows what each request would have carried, not what the
 model would have done with it. A strategy that writes summaries needs a
-model, so it is refused unless you pass `client = hr_mock_client()` to
-answer in its place; the mock’s replies are then priced at their own
-length, unless `summary_output_tokens` gives the tokens to assume for
-each. And a message the run’s own strategy dropped before any request
-sent it cannot be restored.
+model, so it is refused unless you pass
+[`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
+as `client` to answer in its place; the mock’s replies are then priced
+at their own length, unless `summary_output_tokens` gives the tokens to
+assume for each. And a message the run’s own strategy dropped before any
+request sent it cannot be restored.
 
 This is not
 [`ag_replay()`](https://elkronos.github.io/harnessr/reference/ag_replay.md),
@@ -740,7 +797,7 @@ d
 #> <ag_diagnosis> 2 run(s), 0 issue(s)
 #>   status: failed 1, passed 1
 #> - 1 view(s) repeated the same lines of a file no call had changed.
-#> - Of 6 second(s) in all, 0% went waiting on the model, 4% on tools (0% on test runs the model asked for) and 96% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 5 second(s) in all, 0% went waiting on the model, 4% on tools (0% on test runs the model asked for) and 96% elsewhere (4 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("status", "stop_reason", "steps", "tool_calls", "compactions", "repeat_views")]
 #>   status   stop_reason steps tool_calls compactions repeat_views
 #> 1 failed repair_rounds     3          1           0            0
@@ -790,7 +847,7 @@ writeLines(grep("^## |^- ", strsplit(brief, "\n")[[1]], value = TRUE))
 #> ## Open questions
 ```
 
-“What a run did” in
+“A folder of runs” in
 [`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md)
 says more on reading many runs, “Auditing runs” in
 [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)

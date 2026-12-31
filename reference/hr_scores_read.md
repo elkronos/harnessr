@@ -54,7 +54,9 @@ closes a cell (each such row is listed), and scores that break a rule of
 
 ## See also
 
-[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md)
+[`hr_scores()`](https://elkronos.github.io/harnessr/reference/hr_scores.md),
+[`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md),
+section "Human scores"
 
 Other judges:
 [`gr_read_label_studio()`](https://elkronos.github.io/harnessr/reference/gr_read_label_studio.md),
@@ -94,7 +96,7 @@ s
 #> <hr_scores> 3 scores from 2 raters on 2 items
 #>   scale: numeric
 #>   status: column `status`, kept submitted, complete, completed, approved; dropped 1 (draft 1)
-#>   source: "file1b145e953bef.csv", source_sha256 0d9832cf074d
+#>   source: "file1b267559bbf4.csv", source_sha256 0d9832cf074d
 #>  item_id rater_id value    status started_utc       completed_utc seconds row
 #>       q1       r1     4 submitted        <NA> 2026-12-01 10:00:00      NA   2
 #>       q1       r2     5 submitted        <NA> 2026-12-01 10:02:00      NA   3

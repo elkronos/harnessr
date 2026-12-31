@@ -1,6 +1,8 @@
 # Call a model
 
-Call a model
+Sends one request to a model and returns its reply. `hr_call()` checks
+the request against the run's spending and call limits first. A paid API
+bills each request sent.
 
 ## Usage
 
@@ -91,7 +93,14 @@ hr_call(
 
 - trace:
 
-  Optional `gr_trace` to record this call into.
+  Optional `gr_trace` to record this call into. The limits of a run
+  (`max_calls`, `max_cost_usd` and the others, see
+  [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md))
+  are counted over the calls of one trace. With `NULL`, the default,
+  each call is checked by itself, so a loop of calls has no total limit:
+  make one
+  [`hr_trace()`](https://elkronos.github.io/harnessr/reference/hr_trace.md)
+  before the loop and pass it to every call.
 
 - label:
 
@@ -161,15 +170,20 @@ hr_call(
   definitions, or one. `NULL` (the default) offers none, and the request
   and its keys are what they were before tools existed. A model that
   asks for tools returns them in the result's `tool_calls`, each with
-  `id`, `name` and `arguments` (the JSON text it wrote); nothing runs
-  them. To answer, send the conversation back with the assistant message
-  carrying `tool_calls` and one message per call with role `"tool"`, its
-  `tool_call_id` and the result as `content`. When the result also has
-  `thinking` (a Messages API reply from a model that reasoned first),
-  copy it unchanged to the assistant message, or the model loses that
-  reasoning. Drop it from every message after one you edit. A client
-  that cannot send tools refuses such a request with an error of class
-  `hr_tools_unsupported`. Must be named in full, since it follows `...`.
+  `id`, `name` and `arguments` (the JSON text it wrote). `hr_call()`
+  does not run them;
+  [`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+  does, for tools made with
+  [`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md).
+  To answer yourself, send the conversation back with the assistant
+  message carrying `tool_calls` and one message per call with role
+  `"tool"`, its `tool_call_id` and the result as `content`. When the
+  result also has `thinking` (a Messages API reply from a model that
+  reasoned first), copy it unchanged to the assistant message, or the
+  model loses that reasoning. Drop it from every message after one you
+  edit. A client that cannot send tools refuses such a request with an
+  error of class `hr_tools_unsupported`. Must be named in full, since it
+  follows `...`.
 
 ## Value
 
@@ -239,7 +253,9 @@ A replay retries a recorded refusal only where the recorded run did.
 [gr_result](https://elkronos.github.io/harnessr/reference/gr_result.md),
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
 [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md),
-[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md)
+[`hr_replay_client()`](https://elkronos.github.io/harnessr/reference/hr_replay_client.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A first call"
 
 ## Examples
 

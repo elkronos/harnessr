@@ -27,7 +27,9 @@ A named list: `mask_secrets` and `secret_guard`, each `TRUE` or `FALSE`.
 
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
 [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md),
-[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Hashes, differences and options"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

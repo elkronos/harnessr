@@ -121,7 +121,9 @@ refuses a reference whose content no longer matches it.
 ## See also
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
-[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md)
+[`hr_arm()`](https://elkronos.github.io/harnessr/reference/hr_arm.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "References and splits"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

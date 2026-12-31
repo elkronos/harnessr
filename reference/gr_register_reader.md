@@ -38,13 +38,13 @@ gr_register_reader(
 - signature:
 
   Traversal signature, `"select|calls|state"`. Two readers with the same
-  signature are the same methodology under two names;
+  signature are the same methodology under two names, and `ensemble`
+  refuses members that share one.
   [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-  uses it, together with the ingest and segment specs, to decide whether
-  two recipes are the same experiment, and `ensemble` refuses members
-  that share one. A `select` of `"all"` says the reader sends every
-  chunk, so a run whose chunks alone would cost more than `max_cost_usd`
-  is refused before its first request.
+  still runs both: it drops a recipe only when its ingest, segment and
+  read settings all match another's. A `select` of `"all"` says the
+  reader sends every chunk, so a run whose chunks alone would cost more
+  than `max_cost_usd` is refused before its first request.
 
 - description:
 
@@ -151,7 +151,9 @@ to build the return value,
 [`gr_reader_signature()`](https://elkronos.github.io/harnessr/reference/gr_reader_signature.md),
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Write your own reader"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),
@@ -178,7 +180,8 @@ gr_register_reader("longest", signature = "one|1|none", cost_calls = "1",
     i <- which.max(d$tokens)
     res <- hr_call(client, list(
       list(role = "user", content = paste0(d$text[i], "\n\nQuestion: ", question))),
-      model = spec$model, effort = spec$effort, trace = trace,
+      model = spec$model, max_output = spec$max_answer_tokens,
+      temperature = spec$temperature, effort = spec$effort, trace = trace,
       label = "longest.answer")
     new_answer(res$text, "longest", question, d$chunk_id[i], trace)
   })

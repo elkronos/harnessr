@@ -63,7 +63,9 @@ in a paper about language models) is counted as the plain text it is.
 
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
 [`hr_truncate_tokens()`](https://elkronos.github.io/harnessr/reference/hr_truncate_tokens.md),
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Counting tokens"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

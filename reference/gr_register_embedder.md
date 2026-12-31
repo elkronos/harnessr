@@ -52,7 +52,9 @@ The name, invisibly.
 [`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
 for `embedder`,
 [`hr_backend_client()`](https://elkronos.github.io/harnessr/reference/hr_backend_client.md)
-to supply an embedder alongside a transport
+to supply an embedder alongside a transport,
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Embedders"
 
 ## Examples
 

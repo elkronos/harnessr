@@ -77,10 +77,24 @@ keeps it in `run.json`, and
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md)
 refuses to go on with a tool whose code changed.
 
+## Where it runs
+
+`fn` runs in your R session, not in the sandbox, also when the run uses
+`"container"`. It can reach your files, your network and your
+environment variables, keys included, and the model chooses its
+arguments. A run ends `"error"` when a tool changes the workspace.
+Nothing checks what `fn` does outside it. So open files only through
+`.ctx$path()`, which refuses a path outside the workspace. Do not pass
+an argument to a shell, to [`eval()`](https://rdrr.io/r/base/eval.html)
+or into a URL unchecked, and do not return what the model should not
+see.
+
 ## See also
 
 [`hr_tool()`](https://elkronos.github.io/harnessr/reference/hr_tool.md),
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A read-only tool for the coding agent"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -106,6 +120,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

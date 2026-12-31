@@ -52,7 +52,9 @@ no step labels, so nothing can be read back: the result has no rows.
 ## See also
 
 [`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
-[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md)
+[`hr_trace_events()`](https://elkronos.github.io/harnessr/reference/hr_trace_events.md),
+[`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md),
+section "What did each module change?"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

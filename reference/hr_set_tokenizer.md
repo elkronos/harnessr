@@ -1,6 +1,10 @@
-# Register or inspect the active tokenizer
+# Choose how tokens are counted, or register your own counter
 
-Register or inspect the active tokenizer
+Sets the tokenizer that token counts and budgets use for the rest of the
+session. With `fn` it first registers your own counter under `name`.
+[`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md)
+returns the active one. `"tiktoken"` needs the reticulate package and
+Python's tiktoken, and stops with an error without them.
 
 ## Usage
 
@@ -29,7 +33,9 @@ Invisibly, the name of the newly active tokenizer.
 
 [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md),
 [`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Plugging in a real tokenizer"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

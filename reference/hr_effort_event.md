@@ -36,7 +36,9 @@ hr_effort_event(trace, event, ...)
 ## See also
 
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
-[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md)
+[`hr_effort_log()`](https://elkronos.github.io/harnessr/reference/hr_effort_log.md),
+[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md),
+section "Reporting a trigger: `hr_effort_event()`"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -134,6 +136,14 @@ Other harness:
 ## Examples
 
 ``` r
+cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+pol <- hr_effort_escalate(base = "low", to = "high")
 tr <- hr_trace()
-hr_effort_event(tr, "disagreement")   # no policy has run: nothing recorded
+hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+        effort = pol)$text
+#> [1] "effort: low"
+hr_effort_event(tr, "disagreement")   # your own check failed
+hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+        effort = pol)$text
+#> [1] "effort: high"
 ```

@@ -3,8 +3,12 @@
 A tool is a name, a description the model reads, and a JSON schema for
 its arguments, given as an R list. Offer tools to a model with
 [`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)`(tools = )`.
-A model that wants one run returns it in the result's `tool_calls`;
-nothing in harnessr runs it.
+A model that wants one run returns it in the result's `tool_calls`.
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+does not run it. To have it run, pair the tool with an R function in
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md)
+and give it to
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md).
 
 ## Usage
 
@@ -35,7 +39,11 @@ An object of class `hr_tool`: a list with `name`, `description` and
 
 ## See also
 
-[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md)
+[`hr_tool_fn()`](https://elkronos.github.io/harnessr/reference/hr_tool_fn.md),
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`hr_call()`](https://elkronos.github.io/harnessr/reference/hr_call.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Tool calls"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

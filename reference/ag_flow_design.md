@@ -161,8 +161,9 @@ The design becomes a flow through
 [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md)
 and
 [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
-so it passes their checks too. A design that breaks one is refused
-whole, not cut down. `fallback` then does the task, and `note` says why.
+so it passes their checks too. A model's design that breaks one is
+refused whole, not cut down. `fallback` then does the task, and `note`
+says why.
 
 The request counts toward `max_usd`, and the flow gets what it left.
 Each agent keeps its own limits as well.
@@ -191,15 +192,18 @@ yourself with
 
 `design` in the result is a plain list, and `save_to` writes it as JSON.
 Change it, then give the list or the file as `design =`. No model is
-asked then, and the design is checked again. An agent that can write to
-that file can change the workflow, so keep the file from agents.
+asked then, and the design is checked again. If your design breaks a
+check, the call stops with an error of class `ag_bad_design`. It does
+not use `fallback`. An agent that can write to that file can change the
+workflow, so keep the file from agents.
 
 ## See also
 
 [`ag_team()`](https://elkronos.github.io/harnessr/reference/ag_team.md),
 [`ag_step()`](https://elkronos.github.io/harnessr/reference/ag_step.md),
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Let a model design it"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -224,6 +228,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

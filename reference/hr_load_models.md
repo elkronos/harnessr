@@ -4,7 +4,11 @@ Reads a file of models and registers each row as
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
 would. Use it to set the prices of many models at once: harnessr ships
 each built-in model's limits but no prices, because providers change
-prices more often than the package is released.
+prices more often than the package is released. The prices last for the
+current R session: load the file again in each new one, for example from
+a script or your .Rprofile. A spending limit does not cover a model
+without prices (see
+[`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)).
 
 ## Usage
 
@@ -118,7 +122,9 @@ registry is then left as it was.
 for one model,
 [`hr_models()`](https://elkronos.github.io/harnessr/reference/hr_models.md)
 to check the result,
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Setting many prices from a file: `hr_load_models()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
@@ -156,6 +162,6 @@ m[m$id %in% c("gpt-4o", "gpt-4o-mini"),
 # A malformed file names the row and column, and registers nothing.
 writeLines(c("id,input_usd,output_usd", "gpt-4o,two,10"), prices)
 tryCatch(hr_load_models(prices), hr_bad_models_file = conditionMessage)
-#> [1] "Models file '/tmp/RtmpMdGEmE/file1b144687aadf.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
+#> [1] "Models file '/tmp/RtmpDgDZ3q/file1b2627d7765a.csv', row 1, column 'input_usd': 'two' is not a price; give USD per 1M tokens as a number of 0 or more, such as 2.5."
 unlink(prices)
 ```

@@ -22,6 +22,65 @@ gr_recipes(name = NULL)
 A `gr_recipe` when `name` is a single string, otherwise a named list of
 `gr_recipe`s.
 
+## The recipes
+
+- `"fast"`:
+
+  Sends the whole document in one request (`stuff`). Chunks that do not
+  fit are left out, with a warning.
+
+- `"thorough"`:
+
+  Asks about each chunk, then merges the replies (`map_reduce`).
+
+- `"needle"`:
+
+  Sends only the chunks closest to the question, 8 at most (`retrieve`),
+  and asks for citations. For one fact in a long document.
+
+- `"precise"`:
+
+  Copies passages out of each chunk, then answers from them (`skim`),
+  with citations.
+
+- `"survey"`:
+
+  Summarises the chunks, then combines the summaries (`hierarchical`).
+  For an overview of a long document. Keeps no evidence.
+
+- `"narrative"`:
+
+  Reads the chunks in order and revises one draft (`refine`). Keeps no
+  evidence.
+
+- `"scanned"`:
+
+  Cuts by page and cleans for scans. The model scores up to 25 chunks,
+  and the best 6 are read (`rerank`). OCR of a PDF needs the 'tesseract'
+  and 'magick' packages.
+
+- `"research"`:
+
+  Searches and reads in up to 4 rounds (`iterative`), with citations.
+  Its cleaning removes captions, and the reference list with all that
+  follows it.
+  [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+  and
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  use this recipe's cleaning and chunks by default, with a reader of
+  their own.
+
+- `"consensus"`:
+
+  Three readers answer (`retrieve`, `map_reduce`, `refine`) and one more
+  request settles the answer (`ensemble`). It costs more than any one of
+  them.
+
+- `"legacy"`:
+
+  The cleaning and chunks of an earlier release, for comparison only. It
+  removes every digit, so do not ask it for figures or dates.
+
 ## `"auto"`
 
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
@@ -42,7 +101,9 @@ to build your own,
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md)
 and
 [`gr_readers()`](https://elkronos.github.io/harnessr/reference/gr_readers.md)
-for the pieces they are made of
+for the pieces they are made of,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Recipes"
 
 ## Examples
 

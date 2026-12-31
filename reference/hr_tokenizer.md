@@ -23,7 +23,9 @@ and the logical `custom` flag. No tokenizer runs.
 ## See also
 
 [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md),
-[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md)
+[`hr_count_tokens()`](https://elkronos.github.io/harnessr/reference/hr_count_tokens.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Accuracy of the default count"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

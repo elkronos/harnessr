@@ -168,7 +168,9 @@ earlier run whose requests were the same.
 [`hr_flow()`](https://elkronos.github.io/harnessr/reference/hr_flow.md),
 [`hr_node()`](https://elkronos.github.io/harnessr/reference/hr_node.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
-[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md)
+[`hr_tool_loop()`](https://elkronos.github.io/harnessr/reference/hr_tool_loop.md),
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md),
+section "Use agents as steps"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -194,6 +196,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -218,7 +221,9 @@ cl <- hr_mock_client(function(m, p) {
 })
 flow <- hr_flow(
   writer = ag_step("writer", "Write one sentence about revenue."),
-  reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
+  # The step after the reviewer sees only the review, so the review repeats the sentence.
+  reviewer = ag_step("reviewer", paste("Review the sentence. Repeat it, then say APPROVED or",
+                                       "what is wrong.")),
   rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
                     back_to = "reviewer", max_times = 2,
                     when = function(x) !grepl("APPROVED", x$text)),

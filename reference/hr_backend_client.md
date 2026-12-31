@@ -119,7 +119,9 @@ as evidence.
 [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md),
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md),
 [`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
-[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
+[`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "A function of your own: `hr_backend_client()`"
 
 ## Examples
 

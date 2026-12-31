@@ -92,7 +92,8 @@ sweeps them by path, as
 [`hr_settings()`](https://elkronos.github.io/harnessr/reference/hr_settings.md),
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Chains"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -159,7 +159,9 @@ from the benchmark, which already counts every request, raised or not.
 
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
-[`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md)
+[`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
+[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md),
+section "Testing whether more effort pays: `hr_effort_check()`"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -1,6 +1,7 @@
 # Register a document extractor
 
-Register a document extractor
+Adds a reader for a file format of your own. The registration lasts
+until the R session ends.
 
 ## Usage
 
@@ -17,7 +18,8 @@ gr_register_extractor(name, extensions, fn, description = "")
 - extensions:
 
   Character vector of file extensions it claims, in either case, with or
-  without the leading dot.
+  without the leading dot. When several extractors claim one extension,
+  a built-in one included, harnessr uses the one you registered last.
 
 - fn:
 
@@ -40,7 +42,9 @@ Invisibly, `name`.
 
 [`gr_extractors()`](https://elkronos.github.io/harnessr/reference/gr_extractors.md),
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md),
-[`gr_register_cleaner()`](https://elkronos.github.io/harnessr/reference/gr_register_cleaner.md)
+[`gr_register_cleaner()`](https://elkronos.github.io/harnessr/reference/gr_register_cleaner.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Getting text in: extractors and cleaners"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),
@@ -54,7 +58,8 @@ Other ingest functions:
 ## Examples
 
 ``` r
-# A minimal extractor for tab-separated files: one block per row.
+# One block per row for tab-separated files. This replaces the built-in
+# reading of .tsv files for the rest of the session.
 gr_register_extractor("tsv", "tsv", description = "TSV, one block per row",
   fn = function(path, opts) {
     d <- utils::read.delim(path, stringsAsFactors = FALSE)

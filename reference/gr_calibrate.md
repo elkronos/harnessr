@@ -447,7 +447,9 @@ Measures*, 1(1), 77-89.
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md),
 [`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md),
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
-[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md),
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md),
+section "What a sample can tell you"
 
 Other corpus functions:
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
@@ -498,7 +500,7 @@ gr_calibrate(structure(list(table = tab), class = "gr_screening"), ref,
 #>     AC1       0.26  [--, --]
 #>     PI -0.12, BI -0.12
 #>     (no kappa or AC1 interval: Only 8 record(s); the kappa and AC1 intervals need at least 10.)
-#>   recall 75.0%  [75.0%, 75.0%]; 95% one-sided lower bound 75.0%
+#>   recall 75.0%  (exact: every screened record was judged)
 #>   eligible records excluded: about 1 of 4; 95% upper bound 1
 #>   recall target 95.0% at 95% confidence: not met
 #>   (recall is relative to the reference: the share of the records the person

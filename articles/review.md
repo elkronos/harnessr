@@ -1,60 +1,56 @@
 # Many documents and literature reviews
 
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md)
-asks one question of one document. You may have a folder of documents
-instead, or a literature review: a folder, the search that found it, and
-a write-up that someone else must be able to check. In the order you do
-it:
+asks one question of one document. For a folder,
+[`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
+asks the same question of every document, and you can work out
+beforehand what that will cost.
 
-1.  Ask one question of every document with
-    [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md).
-2.  Start a review from a database search with
+A literature review also has the search that found the folder and a
+write-up that someone else must be able to check. Its stages, in order:
+
+1.  Import the search:
     [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md)
     and
     [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md).
-3.  Run the review: one trace for every stage,
-    [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
-    then
+2.  Fix the question and the criteria:
+    [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md).
+3.  Screen the documents:
     [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md).
-    Measure the screening against a person with
-    [`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
-    and
-    [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-    (recall against a target, when ranked screening can stop, several
-    reviewers). Then run
-    [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
-    check its agreement with a person’s table, and write with
-    [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md).
-4.  Write from claims instead of from rows with
-    [`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
+    A person checks a sample.
+4.  Extract the values:
+    [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
+    A person checks a sample.
+5.  Write it up:
+    [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md),
+    from the rows of the table or from claims
+    ([`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md),
     [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
     and
-    [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md).
-5.  Count and report the whole run with
+    [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md)).
+6.  Count and report the run:
     [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
     and
     [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md).
 
-A review builds on four pieces of the core:
+[The whole path, once](#whole-path) shows a review in one piece. Each
+stage is a function of its own, so you can leave one out, put your own
+in its place or change its settings
+([Appendix](#choosing-the-settings)).
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md)
+covers the two checks against people in full.
 
-- the spending limits every request is checked against (“Limits” in
-  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md));
-- the cache that makes a repeated request free (“Paying once” in
-  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md));
-- the replay that reruns a recorded review with no key and no spend
-  (“Replaying a run” in
-  [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md));
-- the trace that records every request (“The trace” in
-  [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)).
+For one question asked of a folder, read up to [From a search to a
+review](#from-a-search-to-a-review). For a first review, read up to
+[Writing from claims instead of from
+rows](#writing-from-claims-instead-of-from-rows).
 
-If you have not set spending limits or a cache, read those sections
-first.
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
-introduces the package, and
-[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)
-shows how one document is read. To compare whole configurations on a
-labelled set of questions, with intervals, see
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md).
+Before you pay for a review, set your spending limits and a cache:
+“Limits” and “Paying once” in
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md).
+With a cache, a request you have already paid for is free when you run
+the review again. To choose how each document is read, see
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md).
 
 ## Setting up
 
@@ -76,13 +72,33 @@ Before you read a new folder, list it with
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md).
 It shows which extractor reads each file, which files have no text layer
 and which would be skipped, and it makes no model calls and needs no
-key.
+key. The folder here holds two short reports and an old Word file:
+
+``` r
+
+reports <- file.path(tempdir(), "reports")
+dir.create(reports, showWarnings = FALSE)
+writeLines("Revenue was 45.2 million dollars in fiscal 2024.", file.path(reports, "north.txt"))
+writeLines("Revenue was 51.8 million dollars in fiscal 2025.", file.path(reports, "south.txt"))
+writeLines("(a Word 97 document)", file.path(reports, "minutes.doc"))
+
+gr_inventory(reports)$files[, c("file", "extractor", "status", "tokens")]
+#>          file extractor       status tokens
+#> 1 minutes.doc      <NA> no_extractor     NA
+#> 2   north.txt       txt        ready     19
+#> 3   south.txt       txt        ready     19
+unlink(file.path(reports, "minutes.doc"))
+```
+
+No extractor reads a `.doc` file, so a run would skip it. Save such a
+file as `.docx` or PDF first. “Before reading a whole folder” in
 [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
-runs it on a folder and says what to do about files with no extractor or
-no text layer. Files gathered from many sources can also carry text a
-person reading them would not see, such as zero-width characters or HTML
-hidden by its style. `gr_ingest_spec(hidden_text = "flag")` finds it,
-and “Text a reader would not see” in
+explains each status. Files gathered from many sources can also carry
+text a person reading them would not see, such as zero-width characters
+or HTML hidden by its style.
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+with `hidden_text = "flag"` finds it, and “Text a reader would not see”
+in
 [`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md)
 shows how.
 
@@ -94,11 +110,6 @@ folder and a question go in, and a table comes out.
 
 ``` r
 
-reports <- file.path(tempdir(), "reports")
-dir.create(reports, showWarnings = FALSE)
-writeLines("Revenue was 45.2 million dollars in fiscal 2024.", file.path(reports, "north.txt"))
-writeLines("Revenue was 51.8 million dollars in fiscal 2025.", file.path(reports, "south.txt"))
-
 out <- gr_read_many(reports, "What was revenue?", "fast", client = cl)
 out$summary[, c("document", "not_found", "chunks_used", "calls", "status")]
 #>    document not_found chunks_used calls status
@@ -108,8 +119,17 @@ out$summary[, c("document", "not_found", "chunks_used", "calls", "status")]
 
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 expands a directory through the extractor registry, so registering an
-extractor changes which files it reads. Each document keeps the folder
-it came from, so `2019/report.txt` and `2020/report.txt` stay two names.
+extractor changes which files it reads. By default it reads only the
+files directly in the folder, and it does not warn about files in
+subfolders. Pass `recursive = TRUE` to read those too, as
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+does by default.
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+and
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+work the same way. Each document keeps the folder it came from, so
+`2019/report.txt` and `2020/report.txt` stay two names.
+
 The full summary also carries `answer`, `partial`, `reader`, `chunks`,
 `cached`, `tokens_in`, `tokens_out`, `cost_usd`, `seconds`, `error` and
 `warnings`, with `priced`, `as_of` and `certain` saying where the prices
@@ -129,7 +149,7 @@ unlink(runs$path, recursive = TRUE)
 ```
 
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-adds five things to a plain
+adds these things to a plain
 [`lapply()`](https://rdrr.io/r/base/lapply.html).
 
 **One bad file costs one row.** An unreadable document gets
@@ -138,10 +158,10 @@ hundred and ninety-nine answers survive. Pass `on_error = "stop"` to
 abort instead.
 
 **Each document has a budget, and so does the run.** Each document gets
-its own trace, so `hr_options(max_calls =)` and
-`hr_options(max_cost_usd =)` apply to it as if you had read it alone,
-and one enormous document cannot starve the rest. The run as a whole has
-a limit too.
+its own trace, so `max_calls` and `max_cost_usd` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+apply to it as if you had read it alone, and one enormous document
+cannot starve the rest. The run as a whole has a limit too.
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
 stops once it has spent 25 US dollars in all, and says so before it
 starts. Set `max_total_usd` to change that limit; `Inf` switches it off.
@@ -175,6 +195,63 @@ and
 take the same two arguments with the same default. A large screening can
 reach 25 dollars before the last record, and a skipped record has no
 decision, so set the limit for the size of your review.
+
+### What it will cost
+
+You can work out the size of a review before you send anything. The
+prices here are made up; register those of your own model.
+
+``` r
+
+hr_register_model("mock-reviewer", context_window = 128000, max_output = 4096,
+                  input_usd = 2, output_usd = 8)
+```
+
+**Screening** sends one request per document, so the inventory of the
+folder has the figure. It prices each readable file once, with 500
+tokens for the reply. The criteria and the instructions of each request
+come on top:
+
+``` r
+
+unlist(gr_inventory(reports, model = "mock-reviewer")$totals[c("readable", "tokens", "cost_floor_usd")])
+#>       readable         tokens cost_floor_usd 
+#>       2.000000      38.000000       0.008076
+```
+
+**Extraction** sends one request per chunk of each document you keep.
+Cut one typical paper the way
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+will, count its chunks and multiply. Here the example report stands for
+the paper, and 200 papers are kept:
+
+``` r
+
+paper <- gr_example()
+recipe <- gr_recipes("research")
+size <- gr_chunk_stats(gr_segment(gr_ingest(paper, recipe$ingest), recipe$segment))
+size[, c("n", "total_tokens")]
+#>   n total_tokens
+#> 1 5          474
+
+papers <- 200
+requests <- papers * size$n
+# Room for the instructions of each request and for its reply: a guess.
+hr_estimate_cost("mock-reviewer",
+                 input_tokens = papers * size$total_tokens + requests * 600,
+                 output_tokens = requests * 300)
+#> [1] 3.7896
+requests
+#> [1] 1000
+```
+
+This report is short. A paper that is cut into 12 chunks makes 2,400
+requests out of 200 papers. The figures for instructions and replies are
+guesses, so run five papers first, read what they cost in
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+multiply, and then set `max_total_usd` with some room above that.
+
+### Resuming, following and duplicates
 
 **A run can be resumed.** Point `store =` at a directory: each result is
 written as it completes and restored on a later run. Add a durable
@@ -383,8 +460,9 @@ likely lower.
 refused, for a title too short to tell papers apart or one shared by
 records with different DOIs, counts as missed and is listed in
 `$refused`; check those by hand. `tier =` also gives the figure for each
-group of seeds, and `gr_audit_report(recall = known)` adds it to the
-report.
+group of seeds, and
+[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+with `recall = known` adds it to the report.
 
 ### Is each file the paper its record names?
 
@@ -427,16 +505,95 @@ such as a record with only a short title.
 
 The single-document pipeline (ingest, segment, read) answers a question.
 A corpus job usually needs a table, and a review needs a table plus an
-account of how it was made. Four functions cover that, each feeding the
-next:
+account of how it was made. These are the stages, each feeding the next:
 
-[`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md)
-→
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-→
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-→
-[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+protocol
+([`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md))
+→ screen
+([`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md))
+→ people check a sample
+([`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md),
+[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md))
+→ extract
+([`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md))
+→ people check a sample
+([`gr_label_sheet()`](https://elkronos.github.io/harnessr/reference/gr_label_sheet.md),
+[`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md))
+→ write
+([`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md))
+→ report
+([`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md))
+
+### The whole path, once
+
+Here is a complete run on the two reports above. A stand-in plays the
+model in all three stages that need one. It reads the figure off the
+line that states it:
+
+``` r
+
+helper <- hr_mock_client(function(messages, params) {
+  seen <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = " ")
+  line <- regmatches(seen, regexpr("Revenue was [0-9.]+ million dollars in fiscal [0-9]+[.]", seen))
+  if (identical(params$schema_name, "screening")) {
+    return(sprintf(paste0('{"decision":"include","reason":"It states revenue.",',
+                          '"criterion":"Reports a revenue figure","quote":"%s"}'), line))
+  }
+  if (identical(params$schema_name, "extraction")) {
+    return(sprintf('{"revenue":%s,"revenue__quote":"%s"}',
+                   sub("Revenue was ([0-9.]+) .*", "\\1", line), line))
+  }
+  "Revenue was 45.2 million dollars in the north [study 1] and 51.8 million in the south [study 2]."
+})
+
+brief <- gr_protocol(
+  "revenue-brief",
+  question = "How did revenue differ between the reports?",
+  include  = "Reports a revenue figure",
+  fields   = gr_fields(revenue = gr_field("Revenue in millions of dollars", type = "number")),
+  outline  = c("Findings" = "How revenue compares"))
+whole <- hr_trace()
+
+# Screen, then a person checks a sample of the decisions.
+kept <- gr_screen(reports, brief, client = helper, trace = whole)
+sample_1 <- gr_reference(kept, n = 2, of = "all", seed = 1)
+sample_1$human_decision <- "include"          # a person fills this in
+screen_check <- gr_calibrate(kept, sample_1)
+
+# Extract, then a person reads the same fields in a sample of the documents.
+filled <- gr_extract(kept, brief, client = helper, trace = whole)
+sample_2 <- data.frame(document = c("north.txt", "south.txt"), revenue = c(45.2, 51.8))
+extract_check <- gr_extract_agreement(filled, sample_2, fields = brief)
+
+# Write, then report.
+written <- gr_synthesise(filled, brief, client = helper, trace = whole)
+page <- gr_audit_report(tempfile(fileext = ".html"), screening = kept, extraction = filled,
+                        synthesis = written, protocol = brief, calibration = screen_check,
+                        open = FALSE)
+
+filled$table[, c("document", "revenue", "status")]
+#>    document revenue status
+#> 1 north.txt    45.2     ok
+#> 2 south.txt    51.8     ok
+extract_check$table[, c("field", "part", "n", "percent_agreement")]
+#>     field     part n percent_agreement
+#> 1 revenue reported 2                 1
+#> 2 revenue    value 2                 1
+cat(written$text)
+#> ## Findings
+#> 
+#> Revenue was 45.2 million dollars in the north [study 1] and 51.8 million in the south [study 2].
+whole$calls
+#> [1] 5
+```
+
+The run made five requests: two to screen, two to extract and one to
+write. Two documents are far too few for the two checks to say anything,
+and each says so when you print it. The sections below take the stages
+one by one, on the same two reports, with a longer protocol and with the
+cases that go wrong.
+
+### What each stage checks, and one trace for all
 
 Each stage checks the object it is handed before it reads it. A
 screening or extraction table missing a field, or with one of the wrong
@@ -444,8 +601,6 @@ type, stops the next stage with an error of class `gr_invalid_stage`
 that names the field.
 [`gr_validate_stage()`](https://elkronos.github.io/harnessr/reference/gr_validate_stage.md)
 runs the same check on any stage’s object.
-
-### One trace for the whole review
 
 Pass the same `trace =` to
 [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
@@ -456,10 +611,12 @@ and
 [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
 to collect the whole review in one place. The shared trace is a parent.
 Each stage still records on a trace of its own, which its `$trace`
-returns and which `hr_options(max_calls =)` is measured against, and
-adds its calls to the parent when it finishes. The screening therefore
-cannot spend the write-up’s ceiling, the parent’s totals are the sum of
-the stages’, and each request is counted once.
+returns and which `max_calls` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md)
+is measured against, and adds its calls to the parent when it finishes.
+The screening therefore cannot spend the write-up’s ceiling, the
+parent’s totals are the sum of the stages’, and each request is counted
+once.
 
 [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md)
 records its calls on `attr(outline, "trace")`, which
@@ -617,15 +774,15 @@ again$table[, c("decision", "screener_decision", "resolved_by", "resolved_kind")
 #> 1  include           unclear two-redraws-agree          rule
 ```
 
-Pass `screened` itself to
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
-It reads `$forward`, the included and unclear records, and says how many
-unclear ones it reads (before 0.9.0 it read the included ones only). An
-unclear record you have not settled is then extracted and can reach the
-write-up, so settle it with
+Settle the unclear records before you extract:
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+reads them too. It takes `$forward`, the included and the unclear
+records, and says how many unclear ones it reads. A record you have not
+settled with
 [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md)
-once you have read it. `screened$included` leaves the unclear ones out,
-but a character vector of paths cannot carry the search, so you lose the
+is then extracted and can reach the write-up. Pass `screened` itself and
+not a part of it. `screened$included` leaves the unclear ones out, but a
+character vector of paths cannot carry the search, so you lose the
 audit’s search section and the bibliographic columns.
 `table(screened$table$criterion)` gives the breakdown a flow diagram
 asks for.
@@ -735,7 +892,7 @@ compares the two.
 
 ``` r
 
-# A screening run: 340 discarded, 72 kept.
+# A made-up screening run: 340 discarded, 72 kept.
 big <- structure(list(table = data.frame(
   document = sprintf("rec%03d.pdf", 1:412),
   decision = c(rep("exclude", 340), rep("include", 60), rep("unclear", 12)),
@@ -747,7 +904,8 @@ check <- gr_reference(big, n = 60, of = "excluded", seed = 1)
 # ... a person fills in `human_decision`, blind to what the model said.
 check$human_decision <- c(rep("exclude", 57), rep("include", 3))
 
-gr_calibrate(big, check)
+cal <- gr_calibrate(big, check)
+cal
 #> <gr_calibration> 60 hand-screened row(s), 3 eligible
 #>   sampled from: excluded (340 of 412 screened)
 #>   eligible among the excluded      5.0%  [1.7%, 13.7%]  n=60
@@ -770,73 +928,12 @@ gr_calibrate(big, check)
 #>     whole stratum judged. Hand-screen more before quoting a figure.
 ```
 
-The frame you sample from limits what the sample can measure. A sample
-of exclusions contains no kept records, so sensitivity would compute to
-0% and specificity to 100%. Both figures come from the frame and say
-nothing about the screener, so
+The person found 3 eligible records among 60 that the screener threw
+away. A sample of the exclusions supports only that figure, so
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-reports what the frame supports and refuses the rest.
-
-[`gr_reference()`](https://elkronos.github.io/harnessr/reference/gr_reference.md)
-stores the frame as a column in the CSV, because the file gets emailed,
-opened in Excel and read back a fortnight later, and an R attribute
-survives none of that. In a blind sheet the column is an opaque key, so
-the person filling it in cannot tell from it what the model decided. The
-CSV is UTF-8 with a byte-order mark, so Excel opens accented names
-intact.
-
-A sample drawn from everything screened (`of = "all"`) supports the
-rest. This one is the eight-record example from
-[`?gr_calibrate`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md):
-
-``` r
-
-tab <- data.frame(document = paste0("d", 1:8, ".pdf"),
-                  decision = c("include", "include", "unclear", "exclude",
-                               "exclude", "exclude", "include", "exclude"),
-                  stringsAsFactors = FALSE)
-ref <- data.frame(document = paste0("d", 1:8, ".pdf"),
-                  human_decision = c("include", "exclude", "include", "exclude",
-                                     "exclude", "include", "include", "exclude"),
-                  stringsAsFactors = FALSE)
-cal <- gr_calibrate(structure(list(table = tab), class = "gr_screening"), ref,
-                    of = "all")
-cal
-#> <gr_calibration> 8 hand-screened row(s), 4 eligible
-#>   sampled from: all (8 of 8 screened)
-#>   sensitivity (as deployed)       75.0%  [30.1%, 95.4%]  n=4
-#>   sensitivity (strict include)    50.0%  [15.0%, 85.0%]  n=4
-#>   specificity                     75.0%  [30.1%, 95.4%]  n=4
-#>   deferred to a person            12.5%  [2.2%, 47.1%]  n=8
-#>   reading avoided                 50.0%  [21.5%, 78.5%]  n=8
-#>   screener    eligible  not eligible
-#>   include            2             1
-#>   unclear            1             0
-#>   exclude            1             3
-#>   agreement, kept (include + unclear) vs excluded:
-#>     kappa     0.50  [--, --]
-#>     PABAK     0.50  [-0.18, 0.86]
-#>     AC1       0.50  [--, --]
-#>     PI 0.00, BI 0.00
-#>     (no kappa or AC1 interval: Only 8 record(s); the kappa and AC1 intervals need at least 10.)
-#>   agreement, strict include vs the rest:
-#>     kappa     0.25  [--, --]
-#>     PABAK     0.25  [-0.39, 0.73]
-#>     AC1       0.26  [--, --]
-#>     PI -0.12, BI -0.12
-#>     (no kappa or AC1 interval: Only 8 record(s); the kappa and AC1 intervals need at least 10.)
-#>   recall 75.0%  [75.0%, 75.0%]; 95% one-sided lower bound 75.0%
-#>   eligible records excluded: about 1 of 4; 95% upper bound 1
-#>   recall target 95.0% at 95% confidence: not met
-#>   (recall is relative to the reference: the share of the records the person
-#>    judged eligible that the screener kept, not of every eligible study; a
-#>    study the reference missed is not counted)
-#>   ! 1 eligible study was excluded by the screener:
-#>       d6.pdf
-#>   ! only 4 eligible studies in the sample. Every rate above rests on
-#>     those 4 observations, which is why the intervals are as wide as they are.
-#>     Hand-screen more before quoting a figure.
-```
+reports it and refuses the rest. To measure recall, the share of
+eligible studies the screener kept, draw the sample with
+`of = "stacked"`: every record it kept and some of those it excluded.
 
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
 counts `"unclear"` as a deferral to a person, not as a miss. A record
@@ -848,365 +945,22 @@ It reports two sensitivities:
   `"include"` or by `"unclear"`. A shortfall here is permanent.
 - Strict sensitivity is the share actively included.
 
-The gap between them is the reading you still have to do. The “deferred
-to a person” line is the rate of `"unclear"` decisions, with its
-interval, and `cal$decisions` holds the 3x2 counts behind all of it.
-
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-reports no accuracy, and kappa only beside other statistics. At a
-realistic inclusion rate, a screener that excluded everything scores
-about 95% accurate and finds nothing. `cal$agreement$kept` measures
-agreement on the decision sensitivity uses, kept (include or unclear)
-against excluded, and `cal$agreement$strict` gives strict include
-against the rest. Each table gives Cohen’s kappa, which is agreement
-beyond what chance would give. Beside it are PABAK and Gwet’s AC1, two
-versions of kappa that move less when one decision is rare. All three
-have intervals. The prevalence index says how uneven the two decisions
-are, and the bias index how much more often one rater includes than the
-other. The table also gives sensitivity and specificity, and the share
-of the screener’s kept records (PPV) and excluded records (NPV) the
-person agrees with.
-[`?hr_agreement`](https://elkronos.github.io/harnessr/reference/hr_agreement.md)
-gives the formulas. With a few eligible records in a hundred, kappa
-moves with prevalence as much as with agreement:
-
-``` r
-
-cal$agreement$kept$stats
-#>             statistic estimate      lower     upper
-#> 1  observed agreement     0.75  0.4092754 0.9285208
-#> 2               kappa     0.50         NA        NA
-#> 3               PABAK     0.50 -0.1814491 0.8570416
-#> 4                 AC1     0.50         NA        NA
-#> 5    prevalence index     0.00         NA        NA
-#> 6          bias index     0.00         NA        NA
-#> 7         sensitivity     0.75  0.3006418 0.9544127
-#> 8         specificity     0.75  0.3006418 0.9544127
-#> 9                 PPV     0.75  0.3006418 0.9544127
-#> 10                NPV     0.75  0.3006418 0.9544127
-```
-
-`cal$agreement$kept$paradox` is `TRUE` when the prevalence index is
-above 0.8 in absolute value. There, kappa reflects prevalence more than
-agreement. The kappa interval is a percentile bootstrap over documents,
-B = 2000, under a fixed seed, so the same sample gives the same interval
-and the session’s random stream is untouched;
-`cal$agreement$kept$bootstrap` holds B and the seed. The AC1 interval
-uses Gwet’s variance for AC1. If the screener and the person agree on
-every record, disagree on every record, or the sample holds fewer than
-10 records, as here, the kappa and AC1 intervals are left empty with a
-`note` saying why, instead of a zero-width interval such as \[1.00,
-1.00\].
-
-Before 0.7.0, kappa compared the screener’s three labels with the
-person’s two, so every `"unclear"` counted as a disagreement. On this
-example that gave 0.33, where the kept-against-excluded figure is 0.50.
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-no longer reports the old figure.
-
-The intervals on the rates are Wilson score intervals, which stay
-sensible at zero and one, where the Wald interval collapses to a point.
-`$adequate` says when the sample is too small to support a claim. The
-bar depends on the frame:
-
-- In a sample of everything screened, sensitivity needs enough eligible
-  studies (`min_positives`, 10 by default).
-- In a sample of one stratum (exclusions, or kept records), the interval
-  must be no wider than 10 points, or the whole stratum judged.
+The gap between them is the reading you still have to do.
 
 `$missed` lists the studies the screener discarded and a person did not.
 Read it before any rate: each row is a study the review would have lost.
 
-Pass the result to `gr_audit_report(calibration = )` to add it to the
-report as a section, with the 3x2 counts and every statistic above. The
+Pass the result to `calibration` in
+[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+to add it to the report as a section, with every statistic it holds. The
 report then shows the figure a reviewer asks for next to the run it
 describes, so you do not copy it into a methods section by hand.
 
-### Recall against a target
-
-Sensitivity as deployed is recall: the share of eligible studies the
-screener kept. A review usually sets a target for it, such as 95%, and
-claims that recall is at least the target at a stated confidence. A
-sample of the exclusions alone cannot support that claim, because it
-counts none of the eligible records that were kept. For that, judge
-every record the screener kept and a sample of what it excluded, the
-design reviewers already use. `of = "stacked"` draws both in one sheet.
-
-Recall here is relative to the reference: the share of the records the
-person judged eligible that the screener kept. An eligible study the
-person also excluded is not counted against the screener, and
-[`print()`](https://rdrr.io/r/base/print.html) and the audit report say
-so wherever they give recall.
-
-The target fixes how many exclusions to judge. Recall is K / (K + M),
-with K the eligible records kept and M the eligible records excluded, so
-a target is a cap on M. If a pilot suggests about 50 of the 72 kept
-records are eligible, 95% recall allows floor(50 x 0.05 / 0.95) = 2
-eligible records to have been lost among the exclusions.
-[`gr_screen_sample_size()`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md)
-gives the number of the 340 exclusions to judge so that, if none of them
-turns out eligible, the bound on M is 2:
-
-``` r
-
-gr_screen_sample_size(frame = "stacked", max_lost = 2,
-                      frame_n = 340)[, c("frame", "max_lost", "frame_n", "n", "n_binomial")]
-#>     frame max_lost frame_n   n n_binomial
-#> 1 stacked        2     340 215        508
-```
-
-215 is the exact size from the hypergeometric distribution of a frame of
-340 records. The binomial rule, which ignores that the frame is finite,
-asks for 508.
-
-For a sample of everything screened (`frame = "all"`), the rule is k \>=
-ln(alpha) / ln(T) eligible records with no miss: 59 for 95% recall at
-95% confidence. At 5% prevalence that means drawing 1180 records. A
-frame of 500 records at that prevalence holds about 25 eligible records,
-too few for any sample of it to show the target. The size is then the
-whole frame, and judged whole, recall is known exactly:
-
-``` r
-
-gr_screen_sample_size(0.95, 0.95, prevalence = 0.05,
-                      frame_n = 500)[, c("positives", "n", "n_binomial")]
-#>   positives   n n_binomial
-#> 1        59 500       1180
-```
-
-For the stacked design, draw every kept record and 215 of the
-exclusions:
-
-``` r
-
-stacked <- gr_reference(big, n = 215, of = "stacked", seed = 1)
-nrow(stacked)
-#> [1] 287
-
-# ... a person judges every row, blind. Here 50 of the 72 kept records are
-# eligible, and none of the 215 sampled exclusions.
-kept <- big$table$decision[match(stacked$document, big$table$document)] != "exclude"
-stacked$human_decision <- "exclude"
-stacked$human_decision[which(kept)[1:50]] <- "include"
-
-recall <- gr_calibrate(big, stacked)
-unlist(recall$recall[c("estimate", "lower", "upper", "bound")])
-#>  estimate     lower     upper     bound 
-#> 1.0000000 0.9433962 1.0000000 0.9615385
-unlist(recall$lost[c("estimate", "bound", "frame_n")])
-#> estimate    bound  frame_n 
-#>        0        2      340
-recall$verdict$met
-#> [1] TRUE
-```
-
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-weights each stratum by how much of it was judged. All 72 kept records
-count once, and each of the 215 sampled exclusions stands for 340 / 215
-of them. Recall is the ratio of the weighted (Horvitz-Thompson) totals,
-from
-[`hr_ht_estimate()`](https://elkronos.github.io/harnessr/reference/hr_ht_estimate.md).
-M is bounded exactly from the hypergeometric distribution of what the
-sample found. The one-sided lower bound on recall is K / (K + M_U), here
-50 / 52 = 0.962, above the target. There is no bootstrap: with no
-eligible record in the sample, every resample would also find none and
-give the interval \[1, 1\].
-
-One eligible record among the sampled exclusions is enough to miss the
-target. It stands for 340 / 215 records, and the bound must allow for
-more than that:
-
-``` r
-
-one_miss <- stacked
-one_miss$human_decision[which(!kept)[1]] <- "include"
-missed <- gr_calibrate(big, one_miss)
-round(missed$recall$bound, 3)
-#> [1] 0.909
-missed$verdict$met
-#> [1] FALSE
-```
-
-A blind stacked sheet hides each row’s stratum and inclusion probability
-inside its `sampled_from` key, one key per row, and lists the rows in
-the run’s order instead of by stratum. The person filling it in cannot
-tell which records the screener kept. If you draw a kept sheet and an
-excluded sheet separately and join them with
-[`rbind()`](https://rdrr.io/r/base/cbind.html),
-`gr_calibrate(of = "stacked")` reads them the same way. On a stacked
-reference the result also has `lost` (M with its bounds),
-`false_exclusion`, `work_saved`, `unclear_rate`, `strata` and `verdict`.
-It leaves out the agreement statistics, which unweighted would be
-distorted the same way unweighted sensitivity is.
-
-### Stopping prioritised screening early
-
-By default
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-goes through every record, unless a spending limit stops it, so it has
-no stopping point to choose. Screening in ranked order, most likely
-relevant first, does: after enough irrelevant records in a row, the rest
-are probably irrelevant too.
-[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
-turns that into a test. After each screened record it gives the p-value
-for recall still being below `target`, given how many records are left,
-and the first point where screening may stop at `alpha`;
-[`?gr_stop_test`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
-gives the method’s source. Here 1,000 records are in ranked order: the
-first 100 are relevant, the next 400 are not, and 500 are unread:
-
-``` r
-
-seen <- c(rep(1, 100), rep(0, 400), rep(NA, 500))
-gr_stop_test(seen)
-#> <gr_stop_test> recall target 0.95, alpha 0.05, 500 of 1000 records screened
-#>   safe to stop after 453 records (100 relevant found), work saved 0.547
-```
-
-The test treats the last records screened as a random draw from those
-left, and a ranking is not one. If the ranker works, the test is
-cautious; if the ranker does worse than chance, you cannot trust the
-test. It is also not corrected for checking after every record. Report
-the rule and its settings with the result.
-[`hr_baseline_ranker()`](https://elkronos.github.io/harnessr/reference/hr_baseline_ranker.md)
-simulates such an order with a cheap model and no calls, and
-[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
-accepts its result;
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-shows it.
-
-Give
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-sources in ranked order with `stop_rule = "act"`, and it runs this test
-itself and stops once it holds (`stop_target`, 0.95, and `stop_alpha`,
-0.05). A record left unclear or not read may be relevant or not, so the
-test has to hold however many of them are relevant, and many such
-records make it stop later. To stop sooner, screen in batches, settle
-each batch’s unclear records and run
-[`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md)
-on the decisions so far. The records left are not dropped in silence:
-each keeps a row marked `"skipped"`, and
-[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
-counts them as not screened. The caveats above hold here too, and nobody
-reviews the stop.
-
-### Several reviewers
-
-One person’s decisions make an imperfect reference. Agreement between
-two people is the yardstick for a screener’s agreement with either.
-`gr_reference(reviewers = k)` writes one decision column per reviewer
-and a `consensus` column for an adjudicator:
-
-``` r
-
-pair <- gr_reference(big, n = 40, of = "all", seed = 2, reviewers = 2)
-names(pair)
-#> [1] "document"         "human_decision_1" "human_decision_2" "consensus"       
-#> [5] "human_note"       "sampled_from"
-
-# ... two people screen the 40 records; the second includes three records the
-# first excluded.
-eligible <- big$table$decision[match(pair$document, big$table$document)] != "exclude"
-pair$human_decision_1 <- ifelse(eligible, "include", "exclude")
-pair$human_decision_2 <- pair$human_decision_1
-pair$human_decision_2[c(3, 11, 25)] <- "include"
-```
-
-[`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md)
-compares the screener with the reviewers’ consensus and does not guess
-one. A disagreement nobody settled stops it with an error that says how
-many there are:
-
-``` r
-
-tryCatch(gr_calibrate(big, pair), error = function(e) cat(conditionMessage(e)))
-#> 3 of 40 document(s) were judged differently by the reviewers and have no `consensus` decision, starting with 'rec038.pdf'. Fill `consensus` where they disagree, or form one with gr_reference_consensus(rule = "majority") or rule = "any_include".
-```
-
-[`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md)
-forms one decision per document by a rule:
-
-- `"majority"` takes the decision of more than half the reviewers. It
-  settles a tie by the `consensus` column where that is filled, and
-  otherwise as include, so a reference never excludes a record half its
-  reviewers included. With two reviewers every disagreement is a tie.
-- `"any_include"` carries a record forward unless every reviewer
-  excluded it.
-- `"adjudicated"` takes the `consensus` column and stops where it is
-  empty.
-
-`consensus_from` says how each row’s decision was reached:
-
-``` r
-
-table(gr_reference_consensus(pair, "majority")$consensus_from)
-#> 
-#>  tie kept unanimous 
-#>         3        37
-```
-
-Here an adjudicator settles the three instead, and the calibration runs:
-
-``` r
-
-pair$consensus[c(3, 11, 25)] <- "exclude"
-both <- gr_calibrate(big, pair)
-both$reviewers$agreement[, c("statistic", "estimate", "lower", "upper")]
-#>            statistic   estimate     lower     upper
-#> 1 observed agreement  0.9250000 0.8013577 0.9741640
-#> 2              kappa  0.8181818 0.5833333 1.0000000
-#> 3              PABAK  0.8500000 0.6027153 0.9483279
-#> 4                AC1  0.8729487 0.7245902 1.0000000
-#> 5   prevalence index -0.4250000        NA        NA
-#> 6         bias index -0.0750000        NA        NA
-#> 7 positive agreement  0.8695652        NA        NA
-#> 8 negative agreement  0.9473684        NA        NA
-both$reviewers$sensitivity[, c("reviewer", "statistic", "estimate", "lower", "upper", "n")]
-#>   reviewer   statistic estimate     lower     upper  n
-#> 1        1 sensitivity      1.0 0.7224672 1.0000000 10
-#> 2        1 specificity      1.0 0.8864866 1.0000000 30
-#> 3        2 sensitivity      1.0 0.7224672 1.0000000 10
-#> 4        2 specificity      0.9 0.7437892 0.9654001 30
-```
-
-The adjudicator settled the three conflicts as not eligible, and recall
-is measured against that. `$worst_case` measures recall again with every
-record the reviewers split on counted as eligible, the worst case for
-the screener. [`print()`](https://rdrr.io/r/base/print.html) shows it
-beside the main estimate:
-
-``` r
-
-unlist(both$recall[c("estimate", "lower", "upper")])
-#>  estimate     lower     upper 
-#> 1.0000000 0.6915029 1.0000000
-both$worst_case[c("conflicts", "changed")]
-#> $conflicts
-#> [1] 3
-#> 
-#> $changed
-#> [1] 3
-unlist(both$worst_case$recall[c("estimate", "lower", "upper")])
-#>  estimate     lower     upper 
-#> 0.7692308 0.4618685 0.9496189
-```
-
-The screener excluded all three, so counted as eligible they are three
-misses, and recall falls from 1 to 0.77. If the two figures lead to
-different conclusions, the review’s claim rests on how the conflicts
-were settled; say so in the report. Under `rule = "any_include"` the
-consensus already counts conflicts as eligible, and the two agree.
-
-For every pair of reviewers, `$reviewers` gives the observed agreement,
-kappa, PABAK, AC1 and the prevalence and bias indices from
-[`hr_agreement()`](https://elkronos.github.io/harnessr/reference/hr_agreement.md),
-and with three reviewers or more, Krippendorff’s alpha over all of them.
-It also gives each reviewer’s sensitivity and specificity against the
-consensus: what one person screening alone would have missed. Each
-reviewer is part of the consensus they are scored against, so these
-figures run higher than they would against an independent reference, and
-more so with fewer reviewers. On a stacked reference both are weighted
-the way recall is.
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md)
+does this step in full: the sheet as a file for a person to fill in,
+recall against a target and how many records that takes, a rule for
+stopping a ranked screening early, several reviewers, and what each
+figure means.
 
 ### Extraction
 
@@ -1216,6 +970,14 @@ then reconciles them. The result is one typed row per document. Every
 filled cell carries the sentence it came from, checked against the chunk
 it was attributed to. You can sort and publish a table; you cannot
 compare two hundred paragraphs, one per paper.
+
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+sends one request for each chunk of each document. `recipe =` sets only
+how the files are read and cut. The default, `"research"`, cuts chunks
+of up to 900 tokens along the headings. The reader is `extract` whatever
+the recipe says. `max_tokens =` changes the size of the chunks, and so
+the cost: 200 papers of 12 chunks are 2,400 requests, and larger chunks
+make fewer (“What it will cost” above).
 
 ``` r
 
@@ -1232,11 +994,20 @@ extractor <- hr_mock_client(function(messages, params) {
 })
 
 table <- gr_extract(screened, protocol, client = extractor, recipe = "fast")
-table$table[, c("document", "region", "revenue", "year", "n_unverified")]
-#>    document region revenue year n_unverified
-#> 1 north.txt  north    45.2 2024            0
-#> 2 south.txt  south    51.8 2025            0
+table$table[, c("document", "region", "revenue", "year", "status", "n_unverified")]
+#>    document region revenue year status n_unverified
+#> 1 north.txt  north    45.2 2024     ok            0
+#> 2 south.txt  south    51.8 2025     ok            0
 ```
+
+Read `status` before you read an empty cell. An empty cell means “the
+document does not report this” only where `status` is `"ok"` (or
+`"restored"`, read back from a `store`) and `unknown_fields` does not
+name the field. A row marked `"incomplete"` or `"failed"` was not read
+in full, nor was one marked `"skipped"`, which a spending limit left
+out. Run those documents again. `unknown_fields` names a field whose
+value came back in a form that could not be used, such as “120 (60 per
+arm)” for a whole number.
 
 Reconciling the chunks costs nothing by default. If the document
 contradicts itself, `conflicts` names the field and the earliest chunk’s
@@ -1276,82 +1047,14 @@ keeps a value that fails the check. To discard such values, set
 “1,204” in an integer field is 1204, and a value the field does not
 allow is reported as one it could not read.
 
-### Agreement on extracted fields
-
-`n_unverified` says whether a value can be found in the document. To
-learn whether a person would have taken the same value, have a person
-fill the same fields for a sample of documents
-(`gr_label_sheet("extraction", ...)` writes the sheet; “Label sheets” in
-[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md)
-shows how sheets are read back) and compare the tables with
+`n_unverified` says whether a value can be found in the document. It
+does not say whether a person would have taken the same value. Have a
+person fill the same fields for a sample of the documents and compare
+the two with
 [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md).
-It matches rows on `document` and compares each field on its own, with
-Krippendorff’s alpha at the field’s level of measurement: interval for
-`integer` and `number` fields and nominal otherwise, unless `levels =`
-names another. Alpha is 1 when the two tables agree fully and 0 when
-they agree no more than chance would. Here a model and a person
-extracted two fields from 40 studies:
-
-``` r
-
-fields <- gr_fields(
-  design = gr_field("Study design", type = "enum", values = c("rct", "cohort", "case series")),
-  n      = gr_field("Number randomised", type = "integer"))
-
-studies_40 <- sprintf("s%02d.pdf", 1:40)
-person <- data.frame(document = studies_40,
-                     design = rep(c("rct", "cohort", "rct", "case series"), 10),
-                     n = 30 + 7 * (1:40))
-person$n[c(5, 30)] <- NA
-model <- person
-model$design[c(4, 17)] <- c("rct", "cohort")
-model$n[c(9, 22, 31)] <- c(94, NA, 58)
-
-ag <- gr_extract_agreement(model, person, fields = fields, B = 200)
-ag
-#> <gr_extract_agreement> 2 field(s), 40 document(s) matched
-#> 
-#>   field     part    level  n percent_agreement alpha  lower upper
-#>  design    value  nominal 40             0.950 0.921  0.807     1
-#>       n reported  nominal 40             0.975 0.789 -0.013     1
-#>       n    value interval 37             0.946 0.929  0.774     1
-#>  not_reported_x not_reported_y unknown
-#>               0              0       0
-#>               3              2       0
-#>               3              2       0
-#> 
-#> Alpha intervals at 95%; bootstrap over documents, B = 200, seed 1.
-subset(ag$pairs, x != y)
-#>    document  field            x           y      x_state y_state
-#> 4   s04.pdf design          rct case series        value   value
-#> 17  s17.pdf design       cohort         rct        value   value
-#> 49  s09.pdf      n           94          93        value   value
-#> 62  s22.pdf      n not reported         184 not reported   value
-#> 71  s31.pdf      n           58         247        value   value
-```
-
-A blank, `NA` or “not reported” cell means the document does not report
-the field. In a nominal field that is one more category. A numeric field
-cannot place it on its scale, so it gets two rows: whether the field is
-reported at all, and the value where both tables report it. Alpha at the
-interval level gives partial credit for a near miss, so 94 against 93
-costs far less than 58 against 247; percent agreement counts both as
-disagreements. Below 30 documents, or for a field that never varies,
-alpha is `NA` and a note says why; read percent agreement there.
-
-You can pass a
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-result in place of a data frame.
-[`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
-leaves a failed row out of every field. It also leaves out an empty cell
-in a row read only in part, instead of taking it as not reported, so a
-document it did not read never counts as reporting nothing. A value
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
-was given but could not read as the field’s type leaves an empty cell
-too; the table’s `unknown_fields` column names those cells, and they are
-left out the same way. A result without that column (one from an earlier
-version, say) and without the answers `keep_answers = TRUE` keeps counts
-them as not reported, and `ag$notes` says how many there may be.
+“Agreement on extracted fields” in
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md)
+writes the sheet, reads it back and shows how to read the result.
 
 ### The write-up
 
@@ -1503,10 +1206,27 @@ fixed
 ```
 
 `mode = "suggest"` checks the edits the same way and returns them as
-tracked changes in `$changes`, leaving the write-up as it was. The
-defaults, `mode = "verbatim"` and `max_rounds = 2`, are provisional: a
-measurement study now under way will inform them, and any change will be
-announced in NEWS. See “Where defaults come from” in
+tracked changes in `$changes`, leaving the write-up as it was. Read
+them, then pass the rows you accept to
+[`gr_accept_repairs()`](https://elkronos.github.io/harnessr/reference/gr_repair.md).
+It applies them without a new request:
+
+``` r
+
+proposed <- gr_repair(draft, fixer, mode = "suggest")
+proposed$changes[, c("op", "status", "before")]
+#>       op    status                        before
+#> 1 delete suggested Growth was strong everywhere.
+accepted <- gr_accept_repairs(proposed, draft, rows = 1)
+identical(accepted$text, fixed$synthesis$text)
+#> [1] TRUE
+```
+
+If the draft or its evidence changed after the suggestions were made, or
+the rows you chose conflict, it stops with an error and applies nothing.
+
+The defaults, `mode = "verbatim"` and `max_rounds = 2`, are provisional;
+see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ### Citations a reader can use
@@ -1526,7 +1246,7 @@ A protocol for that adds the bibliographic fields:
 
 ``` r
 
-protocol <- gr_protocol(
+spacing_protocol <- gr_protocol(
   "spacing-review",
   question = "Does spaced practice improve retention in adult learners?",
   include  = "A primary study comparing spaced with massed practice",
@@ -1863,11 +1583,13 @@ findings apart when their words point different ways (an effect against
 none, a benefit against a harm, a rise against a fall) or when they name
 different populations from a short list. A merged claim takes the
 wording most studies support, so the claims do not depend on the order
-of the table. The check reads English words and not meaning: “improves
-mood” and “reduces mood” are not told apart, since a fall can be good or
-bad, and a population outside the list is not recognised, so a merge it
-should have refused can still happen. The `note` of each merged claim
-names the wordings it absorbed, for a person to read.
+of the table.
+
+The check reads English words and not meaning: “improves mood” and
+“reduces mood” are not told apart, since a fall can be good or bad, and
+a population outside the list is not recognised, so a merge it should
+have refused can still happen. The `note` of each merged claim names the
+wordings it absorbed, for a person to read.
 
 Each section now argues its own claims and is shown only the studies
 those claims rest on, ordered so a twelve-person pilot no longer gets
@@ -1877,13 +1599,14 @@ write up is marked partial and names the claim it left out.
 `cite_style = "author-year"` and `coherence = TRUE` work here as they do
 above.
 
-The input schema for this is the `claims` protocol
-(`gr_protocols("claims")`). It codes `design` and `finding` as enums so
-studies can be compared mechanically, and pairs each with the paper’s
-own wording so you can check the coding. `finding` is coded relative to
-your question. Coding relative to the question lets a non-interventional
-literature have contradictions at all, so harnessr refuses the template
-until you replace its placeholder question.
+The input schema for this is the `claims` protocol (`"claims"` in
+[`gr_protocols()`](https://elkronos.github.io/harnessr/reference/gr_protocols.md)).
+It codes `design` and `finding` as enums so studies can be compared
+mechanically, and pairs each with the paper’s own wording so you can
+check the coding. `finding` is coded relative to your question. Coding
+relative to the question lets a non-interventional literature have
+contradictions at all, so harnessr refuses the template until you
+replace its placeholder question.
 
 The claims layer does not rank study designs when deciding emphasis:
 that would assert a cohort study beats a qualitative one, and would
@@ -1894,7 +1617,157 @@ judge which of its own inputs are stale or wrong either. If two studies
 conflict, the write-up reports both and names the conflict, because
 nobody can check “the model decided this one was wrong”.
 
-## Choosing the settings
+## Counting and reporting the run
+
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+returns the numbers a flow diagram is made of, from what the run already
+recorded.
+[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
+accounts for every source at every stage it reached, so no source leaves
+the count without a row saying why:
+
+``` r
+
+gr_flow(screened, table)[, c("stage", "n")]
+#>                      stage n
+#> 1            sources given 2
+#> 2       duplicates removed 0
+#> 3                 screened 2
+#> 4                  include 2
+#> 5                  exclude 0
+#> 6                  unclear 0
+#> 7        could not be read 0
+#> 8    screening call failed 0
+#> 9     resolved by a person 1
+#> 10      kept for full text 2
+#> 11   deferred to full text 0
+#> 12          extracted from 2
+#> 13        reported nothing 0
+#> 14            read in part 0
+#> 15          failed to read 0
+#> 16      values unsupported 0
+```
+
+The records screened split into rows that sum to “screened”:
+
+- include, exclude and unclear;
+- could not be read: no screening call was made, because the file could
+  not be read or a spending limit came first;
+- screening call failed: a call was made, and its reply failed or was
+  not the form asked for;
+- not screened: the records left when `stop_rule = "act"` stopped the
+  screening.
+
+Other rows say who settled a record and what went on:
+
+- “resolved by a person” counts the decisions a person made with
+  [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md);
+- “resolved by a rule” and “resolved by a model” appear when
+  `unclear = "redraw"` or `"second_model"` settled some records;
+- “kept for full text” is `$forward`, and “deferred to full text” is the
+  unclear part of it, `$deferred`.
+
+Pass `records =` to start the counts at identification, and `claims =`
+to add the claim-level counts.
+
+[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+writes the whole chain to one self-contained HTML file, for the reviewer
+or co-author who asks “how do you know?”. It holds:
+
+- the protocol as fixed in advance;
+- every setting each stage ran with, and an id for each prompt’s text
+  (also on each result, as `attr(screened, "settings")`);
+- what happened to every document: the screener’s decision, and who
+  resolved each record, when and why;
+- every value with its quote and page, and whether the quote is there;
+- what was written, and which rows each claim rests on;
+- every claim with the studies for and against it, and where each one
+  ended up;
+- what it cost.
+
+It takes the objects the run already produced:
+
+``` r
+
+gr_audit_report("audit.html", screening = screened, extraction = table,
+                synthesis = from_claims, claims = cm, protocol = protocol,
+                calibration = cal)
+```
+
+`records =` takes the search when the run had one, `recall =` a
+[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md)
+result, and every argument is optional except the path and at least one
+stage to report on.
+
+The report’s header gives the time it was written and the harnessr
+version that wrote it. Below them, for each stage, it gives when that
+stage ran and the version that ran it, read from the stage’s own trace.
+The times sit side by side without comparison, so a report written
+months after the run shows both times and nothing more. The report
+checks only the version, and flags a stage run on a version other than
+its own:
+
+``` r
+
+page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
+                        extraction = table, open = FALSE)
+grep("UTC</td>", readLines(page), value = TRUE)
+#> [1] "<tr><td>screening</td><td>2026-12-31 16:38:16 UTC</td><td>0.9.0.9001</td></tr>" 
+#> [2] "<tr><td>extraction</td><td>2026-12-31 16:38:17 UTC</td><td>0.9.0.9001</td></tr>"
+```
+
+The report puts the failures near the top and counts them there:
+unverified quotes, documents that could not be read, screening calls
+that failed or came back in the wrong form, and citations pointing at
+rows that do not exist.
+
+It also states the limits of the checks. Each check looks at one thing:
+
+- a quote is in the chunk it was credited to;
+- a number is one its quote states;
+- a citation names a row the section was given;
+- a figure in the write-up is in what the writer was shown for that
+  sentence.
+
+None of them confirms that a value or a sentence is right. A quoted
+sentence that occurs in the document is not evidence that it supports
+the value taken from it.
+
+The `"entailment"` verifier asks a model whether a passage supports a
+claim and backs its verdict with a verbatim quote
+([`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md)).
+Use it as advice, beside these checks, never in place of a person.
+
+## Next
+
+- [`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md):
+  checking the screening and the extraction against people, in full.
+- [`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md):
+  how documents are cut into chunks, which decides what
+  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+  costs and what it finds.
+- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
+  the readers and recipes, for
+  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md).
+- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
+  spending limits, caching a run so it is paid for once, and replaying
+  it offline.
+- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
+  the calls each stage makes, and the trace that records them.
+- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
+  label sheets, comparing recipes and models on a labelled set with
+  intervals, and baselines that use no model.
+- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
+  a model judge validated against people, and human scores read from
+  sheets.
+- [`?gr_calibrate`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
+  [`?gr_screen_sample_size`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md),
+  [`?gr_screen`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+  and
+  [`?gr_synthesise`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md):
+  every argument, with the reasoning behind the defaults.
+
+## Appendix: choosing the settings
 
 Each group of review settings gets four parts: what it controls and
 trades off, the signs in your results that point to changing it, where
@@ -1938,16 +1811,21 @@ gives.
 **Where the defaults came from.** `recall_target = 0.95` is a target
 reviews commonly set, and `conf = 0.95` the conventional level; both are
 choices, and neither was measured. `max_width = 0.10` was set when the
-rule was written (`untested`). This default is provisional: a
-measurement study now under way will inform it, and any change will be
-announced in NEWS. See “Where defaults come from” in
+rule was written (`untested`). This default is provisional; see “Where
+defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** Nothing here calls a model, so you can compute the
-effect of each value directly. On the stacked sheet above, judged with
-no misses:
+effect of each value directly. Take the made-up screening from “Knowing
+how good the screening is” above, with every kept record and 215 of the
+exclusions judged, and no miss among them:
 
 ``` r
+
+stacked <- gr_reference(big, n = 215, of = "stacked", seed = 1)
+was_kept <- big$table$decision[match(stacked$document, big$table$document)] != "exclude"
+stacked$human_decision <- "exclude"
+stacked$human_decision[which(was_kept)[1:50]] <- "include"
 
 targets <- c(0.90, 0.95, 0.97)
 data.frame(recall_target = targets,
@@ -1969,8 +1847,10 @@ do.call(rbind, lapply(targets, function(t) {
 #> 3          0.97        99
 ```
 
-The bound of 0.962 meets 90% and 95% but not 97%, and at 99% confidence
-it falls to 0.926. A sample of everything screened needs 29 eligible
+The lower bound on recall is 0.962, which “Recall against a target” in
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md)
+works out. It meets 90% and 95% but not 97%, and at 99% confidence it
+falls to 0.926. A sample of everything screened needs 29 eligible
 records with no miss to show 90%, 59 to show 95% and 99 to show 97%.
 `max_width` decides whether the sample of 60 exclusions above is enough:
 
@@ -2036,16 +1916,22 @@ criterion is `"met"` (for example, when the excerpt does not report a
 criterion) is recorded as `"unclear"`, for a person to decide.
 
 `samples` sends each screening request that many times, as separate
-draws, and `sample_rule` combines them. `"include_if_any"` includes a
-document any draw included and excludes one only when every draw
-excluded it, so a study one draw would keep is not lost to the others.
-`"majority"` takes the decision more than half of all the draws sent
-gave; a draw that was not read counts toward the total and toward no
-decision, and a tie, a three-way split or too few draws read goes to a
-person as `"unclear"`. `"k_of_n"` includes a document when at least
-`sample_k` draws included it and, like `"include_if_any"`, excludes one
-only when every draw excluded it; the rest go to a person as
-`"unclear"`. At `sample_k = 1` it decides as `"include_if_any"` does.
+draws, and `sample_rule` combines them:
+
+| `sample_rule` | Includes | Excludes | Everything else |
+|----|----|----|----|
+| `"include_if_any"` | when any draw included | when every draw excluded | `"unclear"` |
+| `"k_of_n"` | when at least `sample_k` draws included | when every draw excluded | `"unclear"` |
+| `"majority"` | when more than half of all the draws sent included | when more than half of them excluded | `"unclear"` |
+
+A person decides what is `"unclear"`. Under `"include_if_any"`, a study
+one draw would keep is not lost to the others. `"k_of_n"` with
+`sample_k = 1` decides the same way. Under `"majority"`, a draw that was
+not read counts toward the total and toward no decision, so a tie, a
+three-way split or too few draws read ends as `"unclear"`. When no draw
+could be read, the rule decides nothing and the record keeps the first
+draw’s failure.
+
 The table then records each draw’s decision (`sample_decisions`) and the
 share that included (`include_share`), and the result’s `sampling` field
 names the rule.
@@ -2070,8 +1956,7 @@ was written with; it has not been compared with `"per_criterion"`.
 `"include_if_any"` was chosen so that no study a draw would keep is
 lost; neither has been compared (`untested`). `sample_k` has no default:
 you choose it, and no value has been compared. These defaults are
-provisional: a measurement study now under way will inform them, and any
-change will be announced in NEWS. See “Where defaults come from” in
+provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test it.** `criteria_schema` changes the request (a schema and
@@ -2148,8 +2033,9 @@ two$sampling
 ```
 
 On your own records, compare the two values against labels, one arm per
-value, as in “Knowing how good the screening is” above. Here `labelled`
-is an
+value, as “Screening settings” in
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md)
+does. Here `labelled` is an
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
 of a person’s decisions:
 
@@ -2204,13 +2090,80 @@ every disagreement visible; it has not been compared with `"model"` or
 `"vote"`. `agreement_columns = FALSE` keeps the table’s columns as they
 were. `require_quote = FALSE`, so no extracted value is thrown away
 unasked; `n_unverified` counts the same values without dropping them.
-All three are `untested`. These defaults are provisional: a measurement
-study now under way will inform them, and any change will be announced
-in NEWS. See “Where defaults come from” in
+All three are `untested`. These defaults are provisional; see “Where
+defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
-**How to test them.** `require_quote` changes no request, only which
-values are kept, so one run shows its effect:
+**How to test them.** Test the description of the field first, since the
+model looks for what the description says.
+
+#### Two wordings of one field
+
+Give each wording an arm that calls
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+with its own
+[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md),
+and score it on documents whose value a person has read. Each of these
+eight reports gives two numbers of people, and the field should hold the
+second:
+
+``` r
+
+trials <- file.path(tempdir(), "trials")
+dir.create(trials, showWarnings = FALSE)
+assessed <- c(212, 148, 95, 310, 176, 260, 134, 188)
+randomised <- c(160, 120, 80, 244, 150, 198, 101, 142)
+paths <- file.path(trials, sprintf("trial%d.txt", seq_along(randomised)))
+for (i in seq_along(paths)) {
+  writeLines(sprintf("We assessed %d adults. We randomised %d of them to two schedules.",
+                     assessed[i], randomised[i]), paths[i])
+}
+fields_ref <- hr_reference(setNames(as.list(paths), basename(paths)), labels = randomised,
+                           cluster = basename(paths), split = "test")
+
+wordings <- c(short = "Number of participants",
+              exact = "Number of participants randomised, not the number assessed")
+word_arms <- lapply(names(wordings), function(w) {
+  hr_arm(w, function(item, ctx) {
+    fields <- gr_fields(n = gr_field(ctx$params$wording, type = "integer"))
+    gr_extract(item, fields, client = ctx$client, trace = ctx$trace)$table$n
+  }, params = list(wording = wordings[[w]]))
+})
+```
+
+The stand-in was written to take the wrong number in some runs under the
+short wording, so its scores say nothing about a real model:
+
+``` r
+
+counter <- hr_mock_client(function(messages, params) {
+  text <- paste(vapply(messages, function(m) as.character(m$content), ""), collapse = " ")
+  first <- regmatches(text, regexpr("We assessed [0-9]+ adults[.]", text))
+  second <- regmatches(text, regexpr("We randomised [0-9]+ of them to two schedules[.]", text))
+  line <- if (grepl("not the number assessed", text) || runif(1) < 0.4) second else first
+  sprintf('{"n":%s,"n__quote":"%s"}', gsub("[^0-9]", "", line), line)
+})
+word_bench <- hr_benchmark(word_arms, fields_ref, runs = 5, client = counter,
+                           governor = hr_governor(max_calls = 200, max_cost_usd = 1))
+word_report <- hr_report(word_bench, B = 200)
+word_report$accuracy[, c("arm", "estimate", "lower", "upper")]
+#>     arm estimate     lower   upper
+#> 1 short    0.425 0.2395591 0.63426
+#> 2 exact    1.000 0.6876560 1.00000
+word_report$contrasts[, c("arm1", "arm2", "estimate", "lower", "upper")]
+#>    arm1  arm2 estimate      lower      upper
+#> 1 short exact   -0.575 -0.7834072 -0.3665928
+```
+
+The interval of the difference does not include 0, so on these runs the
+wording made a difference. With your own documents, put their paths in
+`paths`, the numbers a person read in `labels`, and your client in place
+of `counter`.
+
+#### The other extraction settings
+
+`require_quote` changes no request, only which values are kept, so one
+run shows its effect:
 
 ``` r
 
@@ -2226,12 +2179,12 @@ Every value the stand-in gave carries a quotation found in its document,
 so both keep the same values here. On your own documents, compare the
 two tables with
 [`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
-against a person’s, as above. `resolve` changes requests only where
-chunks disagree, so test it as arms on a labelled reference, one arm per
-value. With `fields_ref` an
-[`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md)
-of documents labelled with a person’s value for one field and
-`my_client` your client:
+against a person’s
+([`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md)).
+`resolve` changes requests only where chunks disagree, so test it as
+arms on a labelled reference, one arm per value. Build the reference as
+`fields_ref` above, from documents labelled with a person’s value for
+`revenue`. Here it is `revenue_ref`, and `my_client` is your client:
 
 ``` r
 
@@ -2241,14 +2194,15 @@ arms <- hr_sweep(function(resolve) {
                trace = ctx$trace)$table$revenue
   })
 }, list(resolve = c("first", "vote", "model")))
-bench <- hr_benchmark(arms, fields_ref, runs = 5, client = my_client)
+bench <- hr_benchmark(arms, revenue_ref, runs = 5, client = my_client)
 hr_report(bench)
 ```
 
 `"first"` and `"vote"` send the same requests, so
-`hr_sweep_check(bench)` lists the `"vote"` arm as sending what `"first"`
-sent: only the value kept differs. `agreement_columns` changes no
-request either, so one run shows it:
+[`hr_sweep_check()`](https://elkronos.github.io/harnessr/reference/hr_sweep_check.md)
+lists the `"vote"` arm as sending what `"first"` sent: only the value
+kept differs. `agreement_columns` changes no request either, so one run
+shows it:
 
 ``` r
 
@@ -2315,9 +2269,7 @@ the check of figures was written, and
 `prominence = c(top = 1/3, middle = 1/3)`, thirds, when claims were
 added. `revision_check = "lexicon"` keeps the guard as it was; the judge
 is not validated against people’s labels. All are `untested`. These
-defaults are provisional: a measurement study now under way will inform
-them, and any change will be announced in NEWS. See “Where defaults come
-from” in
+defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** Test `figure_bands` on a draft; it sends no
@@ -2471,9 +2423,8 @@ the write-up made before the setting existed: the gaps cut at a line,
 and drafts cut at their start with `" ...[truncated]"`.
 `context_order = "relevance"` keeps the rank order the sections were
 written in. Neither is compared with the alternatives; both are
-`untested`. These defaults are provisional: a measurement study now
-under way will inform them, and any change will be announced in NEWS.
-See “Where defaults come from” in
+`untested`. These defaults are provisional; see “Where defaults come
+from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 **How to test them.** With a policy set, the write-up runs as before
@@ -2510,133 +2461,5 @@ bench <- hr_benchmark(arms, review_ref, runs = 5, client = my_client, scorer = m
 hr_report(bench)
 ```
 
-## Counting and reporting the run
-
-[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
-returns the numbers a flow diagram is made of, from what the run already
-recorded.
-[`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md)
-accounts for every source at every stage it reached, so no source leaves
-the count without a row saying why:
-
-``` r
-
-gr_flow(screened, table)[, c("stage", "n")]
-#>                      stage n
-#> 1            sources given 2
-#> 2       duplicates removed 0
-#> 3                 screened 2
-#> 4                  include 2
-#> 5                  exclude 0
-#> 6                  unclear 0
-#> 7        could not be read 0
-#> 8    screening call failed 0
-#> 9     resolved by a person 1
-#> 10      kept for full text 2
-#> 11   deferred to full text 0
-#> 12          extracted from 2
-#> 13        reported nothing 0
-#> 14            read in part 0
-#> 15          failed to read 0
-#> 16      values unsupported 0
-```
-
-The records screened split into rows that sum to “screened”: include,
-exclude, unclear, could not be read (no screening call was made, because
-the file could not be read or a spending limit came first) and screening
-call failed (a call was made and its reply failed or was not the form
-asked for). When `stop_rule = "act"` stopped the screening, a “not
-screened” row counts the records it left. “resolved by a person” counts
-the decisions a person made with
-[`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md);
-“resolved by a rule” and “resolved by a model” appear when
-`unclear = "redraw"` or `"second_model"` settled some records; “kept for
-full text” is `$forward`, and “deferred to full text” is the unclear
-part of it, `$deferred`. Pass `records =` to start the counts at
-identification, and `claims =` to add the claim-level counts.
-
-[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
-writes the whole chain to one self-contained HTML file, for the reviewer
-or co-author who asks “how do you know?”. It holds:
-
-- the protocol as fixed in advance;
-- every setting each stage ran with, and an id for each prompt’s text
-  (also on each result, as `attr(screened, "settings")`);
-- what happened to every document: the screener’s decision, and who
-  resolved each record, when and why;
-- every value with its quote and page, and whether the quote is there;
-- what was written, and which rows each claim rests on;
-- every claim with the studies for and against it, and where each one
-  ended up;
-- what it cost.
-
-It takes the objects the run already produced:
-
-``` r
-
-gr_audit_report("audit.html", screening = screened, extraction = table,
-                synthesis = from_claims, claims = cm, protocol = protocol,
-                calibration = cal)
-```
-
-`records =` takes the search when the run had one, `recall =` a
-[`gr_search_recall()`](https://elkronos.github.io/harnessr/reference/gr_search_recall.md)
-result, and every argument is optional except the path and at least one
-stage to report on.
-
-The report’s header gives the time it was written and the harnessr
-version that wrote it. Below them, for each stage, it gives when that
-stage ran and the version that ran it, read from the stage’s own trace.
-The times sit side by side without comparison, so a report written
-months after the run shows both times and nothing more. The report
-checks only the version, and flags a stage run on a version other than
-its own:
-
-``` r
-
-page <- gr_audit_report(tempfile(fileext = ".html"), screening = screened,
-                        extraction = table, open = FALSE)
-grep("UTC</td>", readLines(page), value = TRUE)
-#> [1] "<tr><td>screening</td><td>2026-12-31 06:38:58 UTC</td><td>0.9.0.9001</td></tr>" 
-#> [2] "<tr><td>extraction</td><td>2026-12-31 06:39:00 UTC</td><td>0.9.0.9001</td></tr>"
-```
-
-The report puts the failures near the top and counts them there:
-unverified quotes, documents that could not be read, screening calls
-that failed or came back in the wrong form, and citations pointing at
-rows that do not exist. It also states the limits of the checks. A
-quoted sentence that occurs in the document is not evidence that it
-supports the value taken from it. Each check looks at one thing: a quote
-is in the chunk it was credited to, a number is one its quote states, a
-citation names a row the section was given, and a figure in the write-up
-is in what the writer was shown for that sentence. None of them confirms
-that a value or a sentence is right. The `"entailment"` verifier asks a
-model whether a passage supports a claim and backs its verdict with a
-verbatim quote
-([`?hr_verify`](https://elkronos.github.io/harnessr/reference/hr_verify.md)).
-Use it as advice, beside these checks, never in place of a person.
-
-## Next
-
-- [`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md):
-  spending limits, caching a run so it is paid for once, and replaying
-  it offline.
-- [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md):
-  the calls each stage makes, and the trace that records them.
-- [`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md):
-  how each document is read, which `recipe =` chooses for
-  [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
-  and
-  [`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md).
-- [`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md):
-  label sheets, comparing recipes and models on a labelled set with
-  intervals, and baselines that use no model.
-- [`vignette("judges")`](https://elkronos.github.io/harnessr/articles/judges.md):
-  a model judge validated against people, and human scores read from
-  sheets.
-- [`?gr_calibrate`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
-  [`?gr_screen_sample_size`](https://elkronos.github.io/harnessr/reference/gr_screen_sample_size.md),
-  [`?gr_screen`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
-  and
-  [`?gr_synthesise`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md):
-  every argument, with the reasoning behind the defaults.
+Next, check the review against people with
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md).

@@ -37,7 +37,9 @@ An `hr_config`.
 ## See also
 
 [`hr_profile_choose()`](https://elkronos.github.io/harnessr/reference/hr_profile_choose.md),
-[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Objectives and measured profiles"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

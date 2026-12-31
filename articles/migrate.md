@@ -1,19 +1,24 @@
 # Upgrading from older versions
 
-Read this page if you have code written for readgpt, the package’s name
-up to version 0.6.0, or for its first version (v1), and want it to run
-on harnessr 0.7.0 or later. “From harnessr 0.7.0” covers the changes in
-0.8.0 most likely to stop code written for 0.7.0, and “From harnessr
-0.8.0” those in 0.9.0. Each table lists an old name, the name that
-replaced it and what to change in your code. None of the old names has
-an alias: calling an old function stops with “could not find function”.
-One section has no table: from 0.7.0 built-in models carry no prices, so
-you set the prices you pay. `NEWS.md` lists every change release by
-release.
+## How to upgrade
 
-“What still loads”, at the end of this page, lists the old files
-harnessr still reads. harnessr does not read a response cache that
-readgpt 0.5.1 or earlier wrote.
+Find the version your code was written for, and work through its section
+and those of the versions after it:
+
+- readgpt 0.6.0: the three sections “From readgpt 0.6.0”. The core
+  functions have new names, and built-in models carry no prices.
+- harnessr 0.7.0: [“From harnessr 0.7.0”](#from-0-7-0), the changes in
+  0.8.0 most likely to stop your code.
+- harnessr 0.8.0: [“From harnessr 0.8.0”](#from-0-8-0), those in 0.9.0.
+- readgpt’s first version (v1): [“From v1”](#from-v1).
+
+A table lists the old name or behaviour, the new one and what to change.
+No old name still works: calling an old function stops with “could not
+find function”. `NEWS.md` lists every change, release by release.
+
+Upgrading keeps your saved work. [“What still loads”](#what-still-loads)
+lists the old files harnessr reads. It does not read a response cache
+that readgpt 0.5.1 or earlier wrote.
 
 ## From readgpt 0.6.0: core functions now start with hr\_
 
@@ -277,3 +282,13 @@ names the test in `tests/testthat/` that loads such a file.
   before the rename still dispatches. Tests: “the renamed constructors
   still make gr\_ classes” and “a gr_result saved before the rename
   prints with its method”, in `test-core-names.R`.
+
+## Next
+
+- [`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md):
+  the package from the start, when your code is old enough to write
+  again.
+- [`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md):
+  a small harness built from one call to a chain with a check.
+- The [changelog](https://elkronos.github.io/harnessr/news/index.html):
+  every change of each version.

@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="The core: calls, clients and results">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="The core: calls, clients and results">
+<meta name="description" content="Make calls through any kind of client, and read the result, the trace, structured replies and tool calls.
+">
+<meta property="og:description" content="Make calls through any kind of client, and read the result, the trace, structured replies and tool calls.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -161,11 +175,12 @@ room the model’s context window leaves after the prompt.</li>
 <li>It checks the request against the run’s limits (see <a href="#refusals">Limits and refusals</a> below). A request that would
 pass one is not sent.</li>
 </ul>
-<p>Two options can stop a request before these steps, with an error:
+<p>Two options can also stop a request with an error.
 <code>secret_guard</code> refuses one that carries a credential’s value,
-and <code>offline_only</code> refuses any request that would reach a
-model (<a href="#set-guards">Guards on what leaves the session</a>
-below).</p>
+before these steps. <code>offline_only</code> refuses one that would
+reach a model, after <code><a href="../reference/hr_call.html">hr_call()</a></code> has looked in the cache, so
+you still get a cached reply (<a href="#set-guards">Guards on what
+leaves the session</a> below).</p>
 <p>The diagram follows one request from <code><a href="../reference/hr_call.html">hr_call()</a></code> to its
 result, with the four places it can end early: no room for a reply, a
 refusal at either governor check and a cache hit. The cache, the
@@ -321,11 +336,13 @@ say.</td>
 </table>
 <p>A request the run’s limits stopped also has
 <code>refused = TRUE</code> and the condition in <code>refusal</code>. A
-reply that asks for tools has <code>tool_calls</code> (<a href="#tools">Tool calls</a>). A provider that reports its prompt cache
-apart from the input, as Anthropic’s API does, adds
-<code>cache_write</code> to <code>usage</code>, the input tokens written
-to the cache, with <code>convention = "cache_apart"</code>; harnessr
-counts the cached tokens into <code>input</code> either way.</p>
+reply that is not whole has <code>incomplete = TRUE</code> (<a href="#when-a-call-fails">Failed calls</a> below). A reply that asks for
+tools has <code>tool_calls</code> (<a href="#tools">Tool calls</a>). A
+provider that reports its prompt cache apart from the input, as
+Anthropic’s API does, adds <code>cache_write</code> to
+<code>usage</code>, the input tokens written to the cache, with
+<code>convention = "cache_apart"</code>; harnessr counts the cached
+tokens into <code>input</code> either way.</p>
 <div class="section level3">
 <h3 id="when-a-call-fails">Failed calls<a class="anchor" aria-label="anchor" href="#when-a-call-fails"></a>
 </h3>
@@ -356,19 +373,26 @@ empty replies:</p>
 <span><span class="co">#&gt;            "FALSE"            "empty" "empty completion"</span></span></code></pre></div>
 <p>A reply cut off at the output cap keeps <code>ok = TRUE</code>,
 because its text is what the model wrote, but its
-<code>finish_reason</code> is <code>"length"</code>. Check for it
-wherever you need the whole reply. <code>mode = "at_cap"</code> marks
-every reply as cut off:</p>
+<code>finish_reason</code> is <code>"length"</code>. A provider can also
+end a reply early for another reason, such as
+<code>"content_filter"</code>. That reply keeps <code>ok = TRUE</code>
+too, and the first one for each model and reason warns with class
+<code>hr_reply_incomplete</code>. In both cases the result has
+<code>incomplete = TRUE</code>, and a cache does not store it. Where you
+need the whole reply, check <code>isTRUE(r$incomplete)</code>.
+<code>mode = "at_cap"</code> marks every reply as cut off:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">capped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"Revenue was"</span>, mode <span class="op">=</span> <span class="st">"at_cap"</span><span class="op">)</span></span>
 <span><span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">capped</span>, <span class="st">"What was revenue in 2024?"</span>, max_output <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">r</span></span>
 <span><span class="co">#&gt; &lt;gr_result&gt; ok=TRUE model=mock-model in=12 out=20 truncated</span></span>
 <span><span class="co">#&gt; Revenue was</span></span>
-<span><span class="va">r</span><span class="op">$</span><span class="va">finish_reason</span></span>
-<span><span class="co">#&gt; [1] "length"</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>finish_reason <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">finish_reason</span>, incomplete <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">incomplete</span><span class="op">)</span></span>
+<span><span class="co">#&gt; finish_reason    incomplete </span></span>
+<span><span class="co">#&gt;      "length"        "TRUE"</span></span></code></pre></div>
 <p>Check a result in this order: <code>ok</code> first, then
-<code>finish_reason</code>, then the text itself.</p>
+<code>incomplete</code>, then the text itself.
+<code>finish_reason</code> says why a reply stopped.</p>
 <p>A mock given a vector of HTTP status codes answers call
 <code>i</code> with the <code>i</code>-th status. Here the provider is
 rate limited (429), then fails (500), then answers:</p>
@@ -397,7 +421,17 @@ settings, so two clients with two keys can work side by side in one R
 session. Every client works with a trace, the run’s limits, a cache and
 a replay; the sections below say where one kind differs. Four kinds of
 client send the request to a model or a function, one answers from a
-recording, and a cache can be attached to any of them.</p>
+recording, and a cache can be attached to any of them. A reply arrives
+whole: harnessr waits until the model has finished and does not stream
+the text as it is written.</p>
+<p>To look at a request before you send it, use
+<code><a href="../reference/hr_preview_call.html">hr_preview_call()</a></code>. It needs no client. Give it a model, an
+output cap and your messages as a list of
+<code>list(role =, content =)</code>. A plain string, which
+<code><a href="../reference/hr_call.html">hr_call()</a></code> takes, is refused. It gives the size of the
+prompt and, for a model with a price, what the call costs if the reply
+fills the cap. <code><a href="../reference/hr_preview_config.html">hr_preview_config()</a></code> shows the model and the
+limits a coding-agent configuration gives a run.</p>
 <div class="section level3">
 <h3 id="a-stand-in-hr_mock_client">A stand-in: <code>hr_mock_client()</code><a class="anchor" aria-label="anchor" href="#a-stand-in-hr_mock_client"></a>
 </h3>
@@ -464,12 +498,13 @@ zero:</p>
 <code>schema_name</code> and <code>prompt_tokens</code>, and
 <code>effort</code> and <code>draw_index</code> when the call has them.
 The temperature is the one an <code><a href="../reference/hr_client.html">hr_client()</a></code> request would
-carry: the call’s, else <code>hr_options("temperature")</code>, and
-<code>NULL</code> for a model that takes none. The handler can use or
-ignore any of them. A backend client sends no tools, so
-<code><a href="../reference/hr_call.html">hr_call()</a></code> refuses a request with <code>tools</code> to it,
-with an error of class <code>hr_tools_unsupported</code>; a mock’s
-handler gets them in <code>params$tools</code>.</p>
+carry: the call’s, else <code>temperature</code> in
+<code><a href="../reference/hr_options.html">hr_options()</a></code>, and <code>NULL</code> for a model that takes
+none. The handler can use or ignore any of them. A backend client sends
+no tools, so <code><a href="../reference/hr_call.html">hr_call()</a></code> refuses a request with
+<code>tools</code> to it, with an error of class
+<code>hr_tools_unsupported</code>; a mock’s handler gets them in
+<code>params$tools</code>.</p>
 <p>A handler that returns a string gets its token counts estimated. One
 that knows the real counts can return a <code>gr_result</code>-shaped
 list instead, with <code>ok</code>, <code>text</code>,
@@ -523,27 +558,54 @@ here:</p>
 <code>api = "messages"</code> the base URL is Anthropic’s, whatever
 <code>api_base</code> says; pass <code>base_url</code> for a gateway.
 Changing an option afterwards does not change a client you already
-built. Build it again, or pass the value as an argument. For a gateway
-that needs its own headers, pass <code>headers =</code>;
-<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> covers gateways and keys.</p>
-<p><code>api = "messages"</code> talks to Anthropic at
-<code>https://api.anthropic.com/v1</code>, sends the key in an
-<code>x-api-key</code> header and reads it from
-<code>ANTHROPIC_API_KEY</code> when you give none. It marks the end of
-the system prompt, the tools and the conversation for the provider’s
-prompt cache, so a request that repeats an earlier one’s beginning pays
-a reduced rate for that part. <code>prompt_cache</code> sets how long
-the provider keeps it: <code>"5m"</code> (the default),
-<code>"1h"</code> or <code>"none"</code>.
-<code>cache_marks = "prefix"</code> marks only the tools and the system
-prompt, for requests whose conversation does not come back; the default
-is <code>"both"</code>. That API version refuses a temperature, so the
-client sends none: the step’s <code>params</code> keeps a temperature
-the call asked for as <code>unsent_temperature</code>, and the cache key
-leaves it out, so a temperature sweep on this API is one cache entry,
-not one per temperature. Use it for Claude rather than Anthropic’s
-OpenAI-compatible endpoint, which caches nothing:</p>
+built. Build it again, or pass the value as an argument.</p>
+<p>A company gateway often wants headers of its own, such as Azure’s
+<code>api-key</code>. Pass them in <code>headers</code>:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">gateway</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span></span>
+<span>  base_url <span class="op">=</span> <span class="st">"https://gateway.example.com/openai/v1"</span>, api <span class="op">=</span> <span class="st">"chat"</span>,</span>
+<span>  headers  <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"api-key"</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"GATEWAY_KEY"</span><span class="op">)</span>, Authorization <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code>Authorization = NA</code> leaves out the header harnessr would
+add, which keeps a personal <code>OPENAI_API_KEY</code> off the gateway.
+A client with any header of its own needs no key.
+<code>hr_options(api_headers = )</code> sets the same headers for each
+client you build after it, which suits a project’s
+<code>.Rprofile</code>.</p>
+<p><code>api = "messages"</code> talks to Anthropic at
+<code>https://api.anthropic.com/v1</code>. Use it for Claude rather than
+Anthropic’s OpenAI-compatible endpoint, which caches nothing.</p>
+<ul>
+<li>
+<strong>The key</strong> goes in an <code>x-api-key</code> header.
+The client takes it from <code>api_key</code>, then from the
+<code>harnessr.api_key</code> option, then from
+<code>ANTHROPIC_API_KEY</code>. The option wins over the variable, so do
+not keep an OpenAI key in it if you also use this API.</li>
+<li>
+<strong>The provider’s prompt cache.</strong> The client marks the
+end of the system prompt, the tools and the conversation, so a request
+that repeats an earlier one’s beginning pays a reduced rate for that
+part.
+<ul>
+<li>
+<code>prompt_cache</code> sets how long the provider keeps it:
+<code>"5m"</code> (the default), <code>"1h"</code> or
+<code>"none"</code>.</li>
+<li>
+<code>cache_marks = "prefix"</code> marks only the tools and the
+system prompt, for requests whose conversation does not come back. The
+default is <code>"both"</code>.</li>
+</ul>
+</li>
+<li>
+<strong>The temperature.</strong> This API version refuses one, so
+the client sends none. The step’s <code>params</code> keeps a
+temperature the call asked for as <code>unsent_temperature</code>. The
+cache key leaves it out, so a temperature sweep on this API is one cache
+entry, not one per temperature.</li>
+</ul>
+<p>This client is built with a made-up key and sends nothing:</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-example"</span>, api <span class="op">=</span> <span class="st">"messages"</span>, api_key <span class="op">=</span> <span class="st">"sk-ant-example"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; &lt;gr_client&gt; model=claude-example api=messages base_url=https://api.anthropic.com/v1</span></span>
 <span><span class="co">#&gt;   auth: x-api-key (hidden)</span></span>
@@ -553,9 +615,8 @@ each takes and how each turns thinking off, but ships no prices. Set the
 prices first, with <code>cached_input_usd</code> and
 <code>cache_write_usd</code> for the cache (“Adding a model or changing
 one” in <code><a href="../articles/models.html">vignette("models")</a></code>). The <code>prompt_cache</code>
-default is provisional: a measurement study now under way will inform
-it, and any change will be announced in NEWS. See “Where defaults come
-from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
+default is provisional; see “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>.</p>
 </div>
 <div class="section level3">
 <h3 id="any-provider-ellmer-supports-hr_ellmer_client">Any provider ellmer supports: <code>hr_ellmer_client()</code><a class="anchor" aria-label="anchor" href="#any-provider-ellmer-supports-hr_ellmer_client"></a>
@@ -564,7 +625,7 @@ from” in <code><a href="../articles/settings.html">vignette("settings")</a></c
 Google, Bedrock, Ollama and the other providers ellmer supports answer
 your calls. ellmer is optional, and this example needs it and a key, so
 it is not run here:</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ellmer.tidyverse.org" class="external-link">ellmer</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Illustrative figures, in USD per million tokens: use your provider's current</span></span>
@@ -572,6 +633,14 @@ it is not run here:</p>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"claude-opus-5-5"</span>, input_usd <span class="op">=</span> <span class="fl">4</span>, output_usd <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">claude</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_ellmer_client.html">hr_ellmer_client</a></span><span class="op">(</span><span class="fu"><a href="https://ellmer.tidyverse.org/reference/chat_anthropic.html" class="external-link">chat_anthropic</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"claude-opus-5-5"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">claude</span>, <span class="st">"What was revenue in 2024?"</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span></code></pre></div>
+<p>A local model costs nothing, so register it at zero. harnessr may not
+know its limits, so give the context window your server runs it
+with:</p>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"llama3.1"</span>, context_window <span class="op">=</span> <span class="fl">128000</span>, max_output <span class="op">=</span> <span class="fl">4096</span>,</span>
+<span>                  input_usd <span class="op">=</span> <span class="fl">0</span>, output_usd <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="va">local</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_ellmer_client.html">hr_ellmer_client</a></span><span class="op">(</span><span class="fu"><a href="https://ellmer.tidyverse.org/reference/chat_ollama.html" class="external-link">chat_ollama</a></span><span class="op">(</span>model <span class="op">=</span> <span class="st">"llama3.1"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">local</span>, <span class="st">"What was revenue in 2024?"</span><span class="op">)</span><span class="op">$</span><span class="va">text</span></span></code></pre></div>
 <p>Each call runs on a fresh copy of your chat with its turns cleared,
 so no history passes from one call to the next and your chat object is
 left as it was. When the messages of a call include earlier assistant
@@ -598,7 +667,7 @@ warn.</p>
 <p><code><a href="../reference/hr_cache_client.html">hr_cache_client()</a></code> attaches an <code><a href="../reference/hr_cache.html">hr_cache()</a></code> to
 any client. A request answered once is answered from disk the next time,
 at no cost:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">counting</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">n</span> <span class="op">&lt;&lt;-</span> <span class="va">n</span> <span class="op">+</span> <span class="fl">1</span></span>
@@ -627,11 +696,11 @@ the client’s identity. Change any of them and the call misses.</p>
 <p>A failed reply is never stored, and neither is a reply cut off at its
 cap, so running again asks again. <code><a href="../reference/hr_cache.html">hr_cache()</a></code> keeps its
 entries under <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code> unless you give it a directory or
-set <code>hr_options(cache_dir =)</code>, so by default a cache lasts
-only for the session. <code><a href="../reference/hr_cache_clear.html">hr_cache_clear()</a></code> empties one and
-returns the number of entries it removed, invisibly, so
+set <code>cache_dir</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>, so by default a
+cache lasts only for the session. <code><a href="../reference/hr_cache_clear.html">hr_cache_clear()</a></code> empties
+one and returns the number of entries it removed, invisibly, so
 <code><a href="../reference/hr_cache_stats.html">hr_cache_stats()</a></code> shows the result:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_cache_clear.html">hr_cache_clear</a></span><span class="op">(</span><span class="va">cache</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_cache_stats.html">hr_cache_stats</a></span><span class="op">(</span><span class="va">cache</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"entries"</span>, <span class="st">"hits"</span>, <span class="st">"misses"</span>, <span class="st">"writes"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   entries hits misses writes</span></span>
@@ -649,7 +718,7 @@ across sessions, sampled calls and older caches.</p>
 of a model (traces are the next section). Give it the trace of a run, or
 the file <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> wrote, and the same calls get the
 same replies, with no key, no network and no spend:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">orig</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue in 2024?"</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
 <span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".json"</span><span class="op">)</span></span>
@@ -670,11 +739,11 @@ that reused the last reply, <code>misses</code> the calls it could not
 answer, and <code>legacy_hits</code> the hits matched by an older
 key.</p>
 <p>A replay matches each call on its messages, its model, its effort,
-its temperature, its output cap, its schema and any tools it offers. A
-call the recording does not hold stops with an error of class
-<code>gr_replay_miss</code>, since the run no longer matches the
-recording:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+its temperature, its output cap, its schema, any extra body fields and
+any tools it offers. A call the recording does not hold stops with an
+error of class <code>gr_replay_miss</code>, since the run no longer
+matches the recording:</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">rp</span>, <span class="st">"What was profit in 2024?"</span><span class="op">)</span>,</span>
 <span>         gr_replay_miss <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"not in the recording"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "not in the recording"</span></span></code></pre></div>
@@ -694,7 +763,7 @@ the limits a replay is held to.</p>
 <p>A trace is the record of a run. Make one with <code><a href="../reference/hr_trace.html">hr_trace()</a></code>
 and pass it to each call as <code>trace =</code>; <code>label =</code>
 names what the call was for:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Illustrative prices for a stand-in model. For a real model, use your</span></span>
 <span><span class="co"># provider's current prices.</span></span>
 <span><span class="fu"><a href="../reference/hr_register_model.html">hr_register_model</a></span><span class="op">(</span><span class="st">"priced-mock"</span>, context_window <span class="op">=</span> <span class="fl">128000</span>, max_output <span class="op">=</span> <span class="fl">4096</span>,</span>
@@ -706,20 +775,20 @@ names what the call was for:</p>
 <span><span class="va">b</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"Check the draft against the report."</span>, model <span class="op">=</span> <span class="st">"priced-mock"</span>,</span>
 <span>             trace <span class="op">=</span> <span class="va">tr</span>, label <span class="op">=</span> <span class="st">"check"</span><span class="op">)</span></span>
 <span><span class="va">tr</span></span>
-<span><span class="co">#&gt; &lt;gr_trace run_20261231063349.742_bff5ad&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
+<span><span class="co">#&gt; &lt;gr_trace run_20261231163259.162_96f232&gt;  2 steps, 2 model calls, 23 in / 26 out tokens, 0 error(s)</span></span>
 <span><span class="co">#&gt;   steps: check x1, draft x1 </span></span>
 <span><span class="co">#&gt;   cost: $0.0003 across priced-mock, prices as of 2026-12</span></span>
-<span><span class="co">#&gt;   time: 0.01 s (requests 29%, local 0%, overhead 71%)</span></span>
+<span><span class="co">#&gt;   time: 0.01 s (requests 30%, local 0%, overhead 70%)</span></span>
 <span><span class="co">#&gt;   usage: estimated locally for 100% of requests (the provider reported none)</span></span>
 <span><span class="co">#&gt;   actor: purpose = core guide </span></span>
-<span><span class="co">#&gt;   started: 2026-12-31T06:33:49.743Z</span></span></code></pre></div>
+<span><span class="co">#&gt;   started: 2026-12-31T16:32:59.162Z</span></span></code></pre></div>
 <p>The trace is an environment, so every call that is passed it records
 into the same object, and you need not collect it from each result.
 Printing it gives the number of steps and calls, the tokens, the errors,
 the cost by model, the share of token counts that were estimated, and
 who the run is for.</p>
 <p><code><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame()</a></code> gives one row per request:</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"stage"</span>, <span class="st">"model"</span>, <span class="st">"ok"</span>, <span class="st">"cached"</span>,</span>
 <span>                      <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step stage       model   ok cached tokens_in tokens_out      usd</span></span>
@@ -729,7 +798,7 @@ who the run is for.</p>
 the time, the error, the prompt and the reply of each request, and where
 its price came from. Each row’s <code>step</code> points to the full
 record in <code>tr$steps</code>:</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">step</span> <span class="op">&lt;-</span> <span class="va">tr</span><span class="op">$</span><span class="va">steps</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">step</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "step"          "label"         "at"            "started_utc"  </span></span>
@@ -757,7 +826,7 @@ names, and <code>tool_calls</code>, the calls the model asked for.
 <code><a href="../reference/hr_trace.html">?hr_trace</a></code> describes every field.</p>
 <p><code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code> gives the totals in one row, and
 <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> the cost by model:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"tokens_in"</span>, <span class="st">"tokens_out"</span>, <span class="st">"errors"</span>,</span>
 <span>                         <span class="st">"usage_estimated"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   calls cached tokens_in tokens_out errors usage_estimated</span></span>
@@ -771,11 +840,11 @@ mock reports no token counts, so every count here was estimated, and
 <code>"reported"</code>.</p>
 <p>The summary also says how long the run took and where the time
 went:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_trace_summary.html">hr_trace_summary</a></span><span class="op">(</span><span class="va">tr</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"elapsed_s"</span>, <span class="st">"request_s"</span>, <span class="st">"local_s"</span>, <span class="st">"overhead_s"</span>,</span>
 <span>                         <span class="st">"request_share"</span>, <span class="st">"overhead_share"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   elapsed_s request_s local_s overhead_s request_share overhead_share</span></span>
-<span><span class="co">#&gt; 1      0.01         0       0          0        0.2906         0.7094</span></span></code></pre></div>
+<span><span class="co">#&gt; 1      0.01         0       0          0        0.3025         0.6975</span></span></code></pre></div>
 <p><code>elapsed_s</code> runs from the trace’s start to the end of its
 last step, read from the steps, so a summary taken tomorrow, or of a
 trace saved with <code><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">saveRDS()</a></code> and read back in another time
@@ -803,9 +872,9 @@ and “A report of a run”.</p>
 <code>system</code>, <code>owner</code>, <code>run_by</code>,
 <code>purpose</code> and <code>approved_by</code>. Give them to
 <code><a href="../reference/hr_trace.html">hr_trace()</a></code>, or set them once for every trace with
-<code>hr_options(actor =)</code>; a field set in neither place is
-<code>NA</code>:</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code>actor</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>; a field set in neither
+place is <code>NA</code>:</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>owner <span class="op">=</span> <span class="st">"finance team"</span>, run_by <span class="op">=</span> <span class="st">"ana"</span>, purpose <span class="op">=</span> <span class="st">"Q3 check"</span><span class="op">)</span></span>
 <span><span class="va">tr2</span><span class="op">$</span><span class="va">actor</span></span>
 <span><span class="co">#&gt; $system</span></span>
@@ -834,7 +903,7 @@ By default a run may spend 5 US dollars and make 400 calls
 (<code>hr_options(max_cost_usd =, max_calls =)</code>), and a trace
 built with <code><a href="../reference/hr_governor.html">hr_governor()</a></code> holds its own. A request that
 would pass a limit is not sent:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">small</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_calls <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">one</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue in 2024?"</span>, trace <span class="op">=</span> <span class="va">small</span><span class="op">)</span></span>
 <span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was profit in 2024?"</span>, trace <span class="op">=</span> <span class="va">small</span><span class="op">)</span></span>
@@ -854,7 +923,7 @@ passed.</p>
 read from <code><a href="../reference/hr_options.html">hr_options()</a></code>. <code><a href="../reference/hr_governor_tick.html">hr_governor_tick()</a></code>
 counts one step of the loop and refuses a step past either limit,
 recorded like any refusal:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">looped</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span>governor <span class="op">=</span> <span class="fu"><a href="../reference/hr_governor.html">hr_governor</a></span><span class="op">(</span>max_steps <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_governor_tick.html">hr_governor_tick</a></span><span class="op">(</span><span class="va">looped</span><span class="op">)</span>,</span>
@@ -883,17 +952,17 @@ calls and tokens, all on by default, and
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists everything else, one row each in
 the order it happened: local steps such as signals, masks or a
 segmentation, errors, refusals and the budget stop:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_signal.html">hr_signal</a></span><span class="op">(</span><span class="st">"demo.sure"</span>, <span class="cn">TRUE</span>, <span class="va">small</span>, item_id <span class="op">=</span> <span class="st">"q1"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_trace_events.html">hr_trace_events</a></span><span class="op">(</span><span class="va">small</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"kind"</span>, <span class="st">"label"</span>, <span class="st">"detail"</span>, <span class="st">"note"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   step        kind  label</span></span>
 <span><span class="co">#&gt; 1   NA     refusal   call</span></span>
 <span><span class="co">#&gt; 2    2       local signal</span></span>
 <span><span class="co">#&gt; 3   NA budget_stop  calls</span></span>
-<span><span class="co">#&gt;                                                                                                                               detail</span></span>
-<span><span class="co">#&gt; 1 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise hr_options(max_calls =)</span></span>
-<span><span class="co">#&gt; 2                                                                             signal=demo.sure; type=logical; value=TRUE; item_id=q1</span></span>
-<span><span class="co">#&gt; 3                                                                                                                  stop_reason=calls</span></span>
+<span><span class="co">#&gt;                                                                                                                                                                                      detail</span></span>
+<span><span class="co">#&gt; 1 call cap reached: the run has made 1 of the 1 calls it may make, so the 'call' request was not sent; raise max_calls in the run's hr_governor(), whose default is hr_options(max_calls =)</span></span>
+<span><span class="co">#&gt; 2                                                                                                                                    signal=demo.sure; type=logical; value=TRUE; item_id=q1</span></span>
+<span><span class="co">#&gt; 3                                                                                                                                                                         stop_reason=calls</span></span>
 <span><span class="co">#&gt;                     note</span></span>
 <span><span class="co">#&gt; 1               not sent</span></span>
 <span><span class="co">#&gt; 2 advisory, uncalibrated</span></span>
@@ -920,7 +989,7 @@ model changed, a profile chosen, a setting the run started with
 (<code><a href="../reference/hr_trace_event.html">?hr_trace_event</a></code> lists them), and each is a local step
 labelled <code>"event.&lt;type&gt;"</code>, so
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> lists it with the rest:</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">events_tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_trace_event.html">hr_trace_event</a></span><span class="op">(</span><span class="va">events_tr</span>, <span class="st">"tool"</span>, name <span class="op">=</span> <span class="st">"lookup_revenue"</span>, call_id <span class="op">=</span> <span class="st">"call_1"</span>,</span>
 <span>               status <span class="op">=</span> <span class="st">"ok"</span>, observation <span class="op">=</span> <span class="st">"45.2"</span><span class="op">)</span></span>
@@ -945,7 +1014,7 @@ draws the steps in order (“A report of a run” in
 Schema written as an R list, and <code>schema_name</code>.
 <code><a href="../reference/hr_client.html">hr_client()</a></code> sends it as the provider’s structured output
 setting, and a handler finds it in <code>params$schema</code>:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">revenue_schema</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  type <span class="op">=</span> <span class="st">"object"</span>,</span>
 <span>  properties <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>revenue_musd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"number"</span><span class="op">)</span>,</span>
@@ -970,7 +1039,7 @@ check it against the schema, so parse it yourself and handle a reply
 that does not parse. Providers can send one, and
 <code>mode = "bad_json"</code> makes the mock send JSON cut off part
 way:</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">broken</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"unused"</span>, mode <span class="op">=</span> <span class="st">"bad_json"</span><span class="op">)</span></span>
 <span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">broken</span>, <span class="st">"What was revenue?"</span>, schema <span class="op">=</span> <span class="va">revenue_schema</span><span class="op">)</span></span>
 <span><span class="va">res</span><span class="op">$</span><span class="va">ok</span></span>
@@ -987,127 +1056,11 @@ when it does not, and does not cache a reply that fails
 (<code><a href="../reference/hr_arm.html">?hr_arm</a></code>). Through ellmer, a schema ellmer cannot express
 is sent as an instruction in the prompt instead, with a warning of class
 <code>gr_ellmer_schema</code>.</p>
-<div class="section level3">
-<h3 id="checking-settings-hr_param-hr_schema-and-hr_validate">Checking settings: <code>hr_param()</code>, <code>hr_schema()</code>
-and <code>hr_validate()</code><a class="anchor" aria-label="anchor" href="#checking-settings-hr_param-hr_schema-and-hr_validate"></a>
-</h3>
-<p>A second kind of schema checks settings. <code><a href="../reference/hr_param.html">hr_param()</a></code>
-declares one setting, <code><a href="../reference/hr_schema.html">hr_schema()</a></code> collects them, and
-<code><a href="../reference/hr_validate.html">hr_validate()</a></code> checks a list of values against them. Use it
-for the settings of your own steps and modules:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">reply_settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_schema.html">hr_schema</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"max_words"</span>, <span class="st">"integer"</span>, default <span class="op">=</span> <span class="fl">50L</span>, min <span class="op">=</span> <span class="fl">1</span>, max <span class="op">=</span> <span class="fl">500</span>,</span>
-<span>           help <span class="op">=</span> <span class="st">"Longest reply, in words."</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"style"</span>, <span class="st">"enum"</span>, choices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"plain"</span>, <span class="st">"bullets"</span><span class="op">)</span>,</span>
-<span>           help <span class="op">=</span> <span class="st">"How the reply is laid out."</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">reply_settings</span></span>
-<span><span class="co">#&gt; &lt;hr_schema&gt; 2 parameter(s)</span></span>
-<span><span class="co">#&gt;   max_words                  integer       basic     -         [1, 500]</span></span>
-<span><span class="co">#&gt;   style                      enum          basic     -         plain|bullets</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_validate.html">hr_validate</a></span><span class="op">(</span><span class="va">reply_settings</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>style <span class="op">=</span> <span class="st">"bullets"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; List of 2</span></span>
-<span><span class="co">#&gt;  $ max_words: int 50</span></span>
-<span><span class="co">#&gt;  $ style    : chr "bullets"</span></span></code></pre></div>
-<p>The print gives one line per setting: its name, its type, its tier
-(<code>"basic"</code> or <code>"advanced"</code>, for grouping the
-settings in an interface), the status of the evidence for its default
-(<code>-</code> when none is declared) and its bounds or choices.</p>
-<p>A value left out gets its default. A number out of range moves to the
-nearest bound with a <code>gr_clamped</code> warning, and a name the
-schema does not have is an error of class
-<code>hr_unknown_param</code>:</p>
-<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_validate.html">hr_validate</a></span><span class="op">(</span><span class="va">reply_settings</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_word <span class="op">=</span> <span class="fl">10</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>         hr_unknown_param <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "'max_word' not a parameter of this schema. Parameters: max_words, style."</span></span></code></pre></div>
-<p>The spec constructors of the document layer,
-<code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>, <code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code> and
-<code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code>, check their arguments against schemas
-built the same way. A bound can depend on another setting.
-<code><a href="../reference/hr_validate.html">hr_validate()</a></code> resolves the parameters in schema order, so a
-parameter whose bound depends on another, such as
-<code>overlap_tokens</code> below, comes after it:</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">chunk_settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_schema.html">hr_schema</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"max_tokens"</span>, <span class="st">"integer"</span>, default <span class="op">=</span> <span class="fl">1200L</span>, min <span class="op">=</span> <span class="fl">32</span>, max <span class="op">=</span> <span class="fl">1e6</span>,</span>
-<span>           help <span class="op">=</span> <span class="st">"Largest chunk, in tokens."</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"overlap_tokens"</span>, <span class="st">"integer"</span>, default <span class="op">=</span> <span class="fl">0L</span>, min <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>           max <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="va">p</span><span class="op">$</span><span class="va">max_tokens</span> <span class="op">-</span> <span class="fl">1L</span>,</span>
-<span>           help <span class="op">=</span> <span class="st">"Tokens repeated between neighbouring chunks."</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"order"</span>, <span class="st">"enum"</span>, choices <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"relevance"</span>, <span class="st">"document"</span><span class="op">)</span>,</span>
-<span>           help <span class="op">=</span> <span class="st">"How chosen chunks are ordered in the prompt."</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">chunk_settings</span></span>
-<span><span class="co">#&gt; &lt;hr_schema&gt; 3 parameter(s)</span></span>
-<span><span class="co">#&gt;   max_tokens                 integer       basic     -         [32, 1e+06]</span></span>
-<span><span class="co">#&gt;   overlap_tokens             integer       basic     -         [0, f()]</span></span>
-<span><span class="co">#&gt;   order                      enum          basic     -         relevance|document</span></span></code></pre></div>
-<p>The <code>gr_clamped</code> warning also has class
-<code>hr_param_clamped</code>. An <code>enum</code> is matched as
-<code><a href="https://rdrr.io/r/base/match.arg.html" class="external-link">match.arg()</a></code> matches, so an unambiguous abbreviation is
-accepted:</p>
-<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_validate.html">hr_validate</a></span><span class="op">(</span><span class="va">chunk_settings</span>,</span>
-<span>                  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tokens <span class="op">=</span> <span class="fl">100</span>, overlap_tokens <span class="op">=</span> <span class="fl">500</span>, order <span class="op">=</span> <span class="st">"doc"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  gr_clamped <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/message.html" class="external-link">message</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">w</span><span class="op">)</span><span class="op">)</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span></span>
-<span>  <span class="op">}</span><span class="op">)</span></span>
-<span><span class="co">#&gt; `overlap_tokens` 500 is outside [0, 99]; using 99.</span></span>
-<span><span class="co">#&gt; List of 3</span></span>
-<span><span class="co">#&gt;  $ max_tokens    : int 100</span></span>
-<span><span class="co">#&gt;  $ overlap_tokens: int 99</span></span>
-<span><span class="co">#&gt;  $ order         : chr "document"</span></span></code></pre></div>
-<p>A value outside an <code>enum</code>’s choices raises an error of
-class <code>gr_bad_setting</code> that names the choices.</p>
-<p>The types are <code>integer</code>, <code>number</code>,
-<code>string</code>, <code>boolean</code>, <code>enum</code>,
-<code>string_vector</code>, <code>named_map</code>,
-<code>module_ref</code> and <code>file</code>; <code><a href="../reference/hr_param.html">?hr_param</a></code>
-gives the rule for each. For a parameter that needs a rule of its own, a
-<code>resolve</code> function replaces the type’s rule.</p>
-<p>The other fields describe the parameter and do not check it:</p>
-<ul>
-<li>
-<code>help</code>: one plain sentence.</li>
-<li>
-<code>cost_class</code>: how it moves the cost of a run, one of
-<code>"none"</code>, <code>"local"</code>,
-<code>"per_call_constant"</code>, <code>"per_unit"</code>,
-<code>"per_sample"</code> or <code>"per_round"</code>.</li>
-<li>
-<code>affects_output</code>: whether it belongs in cache and store
-keys.</li>
-<li>
-<code>tier</code>: <code>"basic"</code> or <code>"advanced"</code>,
-for grouping in a user interface.</li>
-<li>
-<code>evidence</code>, <code>depends_on</code> and
-<code>since</code>.</li>
-</ul>
-<p>A later interface or command line can build its controls from these
-fields.</p>
-<p>Two more fields say who may change a setting and which way is safer.
-<code>who</code> is <code>"user"</code> (the default),
-<code>"llm_within_bounds"</code>, <code>"both"</code> or
-<code>"locked"</code>. <code>tighten_only</code> is <code>"lower"</code>
-or <code>"higher"</code>, the direction that makes a number or a switch
-safer. <code>hr_validate(loosen = FALSE)</code> then refuses a value on
-the loose side of the default, with an error of class
-<code>hr_loosened</code>, which is how an automated run keeps a safety
-setting from being loosened:</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">loop_settings</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_schema.html">hr_schema</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/hr_param.html">hr_param</a></span><span class="op">(</span><span class="st">"max_steps"</span>, <span class="st">"integer"</span>, default <span class="op">=</span> <span class="fl">20L</span>, min <span class="op">=</span> <span class="fl">1</span>, max <span class="op">=</span> <span class="fl">200</span>,</span>
-<span>           tighten_only <span class="op">=</span> <span class="st">"lower"</span>, help <span class="op">=</span> <span class="st">"Most steps a loop may take."</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_validate.html">hr_validate</a></span><span class="op">(</span><span class="va">loop_settings</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_steps <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, loosen <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; List of 1</span></span>
-<span><span class="co">#&gt;  $ max_steps: int 10</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_validate.html">hr_validate</a></span><span class="op">(</span><span class="va">loop_settings</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_steps <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>, loosen <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
-<span>         hr_loosened <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "`max_steps` may only be made lower than its default (20) here."</span></span></code></pre></div>
-</div>
+<p><a id="checking-settings-hr_param-hr_schema-and-hr_validate"></a></p>
+<p>A second kind of schema checks the settings of a step or module of
+your own: <code><a href="../reference/hr_param.html">hr_param()</a></code>, <code><a href="../reference/hr_schema.html">hr_schema()</a></code> and
+<code><a href="../reference/hr_validate.html">hr_validate()</a></code>, shown under “Parameter schemas” in
+<code><a href="../articles/extending.html">vignette("extending")</a></code>.</p>
 </div>
 <div class="section level2">
 <h2 id="tools">Tool calls<a class="anchor" aria-label="anchor" href="#tools"></a>
@@ -1122,7 +1075,7 @@ wrote. A reply that asks for tools counts as usable with no text, with
 <code>finish_reason = "tool_calls"</code>. A mock’s handler can ask for
 one by returning a <code>gr_result</code> with
 <code>tool_calls</code>:</p>
-<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lookup</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_tool.html">hr_tool</a></span><span class="op">(</span><span class="st">"lookup_revenue"</span>, <span class="st">"Look up a year's revenue, in million US dollars."</span>,</span>
 <span>  parameters <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"object"</span>,</span>
 <span>                    properties <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>year <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>type <span class="op">=</span> <span class="st">"integer"</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -1152,7 +1105,7 @@ the result as <code>content</code>. If the result also has
 <code>thinking</code> (a Messages API reply from a model that reasoned
 first), copy it unchanged onto the assistant message; without it the
 model loses that reasoning:</p>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">answer</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"user"</span>, content <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>role <span class="op">=</span> <span class="st">"assistant"</span>, content <span class="op">=</span> <span class="st">""</span>, tool_calls <span class="op">=</span> <span class="va">asked</span><span class="op">$</span><span class="va">tool_calls</span><span class="op">)</span>,</span>
@@ -1169,7 +1122,7 @@ function that answers it, and the loop asks, runs each call and asks
 again until the model answers or a cap stops it (8 requests, 0.5 US
 dollars and 200,000 tokens by default). Each call is a
 <code>"tool"</code> event on the trace:</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">revenue_tool</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_tool_fn.html">hr_tool_fn</a></span><span class="op">(</span><span class="va">lookup</span>, <span class="kw">function</span><span class="op">(</span><span class="va">args</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="kw">if</span> <span class="op">(</span><span class="va">args</span><span class="op">$</span><span class="va">year</span> <span class="op">==</span> <span class="fl">2024</span><span class="op">)</span> <span class="st">"45.2"</span> <span class="kw">else</span> <span class="st">"not found"</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
@@ -1191,13 +1144,42 @@ runs its own loop with a sandbox and a policy
 <h2 id="checking-a-reply">Checking a reply<a class="anchor" aria-label="anchor" href="#checking-a-reply"></a>
 </h2>
 <p>The checks in R come first: <code>ok</code>, then
-<code>finish_reason</code>, then whether the text parses or says what it
-should. For a check that needs a program, such as running code a model
-wrote, <code><a href="../reference/hr_step_command.html">hr_step_command()</a></code> builds a step that runs a command
-you name and reads its result as <code>"passed"</code> or
+<code>incomplete</code>, then whether the text parses or says what it
+should. When the text fails your check, ask once more and name the
+problem. This check wants a figure with one decimal:</p>
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">drafter</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^Correct"</span>, <span class="va">messages</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">content</span><span class="op">)</span><span class="op">)</span> <span class="st">"Revenue was 45.2 million dollars."</span></span>
+<span>  <span class="kw">else</span> <span class="st">"Revenue was about 45 million dollars."</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">has_figure</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">text</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"[0-9][.][0-9] million"</span>, <span class="va">text</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">tr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">reply</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">drafter</span>, <span class="st">"What was revenue in 2024?"</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
+<span><span class="kw">if</span> <span class="op">(</span><span class="va">reply</span><span class="op">$</span><span class="va">ok</span> <span class="op">&amp;&amp;</span> <span class="op">!</span><span class="fu">has_figure</span><span class="op">(</span><span class="va">reply</span><span class="op">$</span><span class="va">text</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">reply</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">drafter</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"Correct this reply. Give the figure with one decimal:"</span>,</span>
+<span>                                  <span class="va">reply</span><span class="op">$</span><span class="va">text</span><span class="op">)</span>, trace <span class="op">=</span> <span class="va">tr</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">reply</span><span class="op">$</span><span class="va">text</span></span>
+<span><span class="co">#&gt; [1] "Revenue was 45.2 million dollars."</span></span>
+<span><span class="fu">has_figure</span><span class="op">(</span><span class="va">reply</span><span class="op">$</span><span class="va">text</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] TRUE</span></span>
+<span><span class="va">tr</span><span class="op">$</span><span class="va">calls</span></span>
+<span><span class="co">#&gt; [1] 2</span></span></code></pre></div>
+<p>Both requests are on one trace, so the run’s limits count the second
+one too. A reply can fail twice, so check again at the end, as here, and
+decide what your code does then. To repeat until the check passes, with
+a limit on how often, build a small workflow: “Add a check and a loop”
+in <code><a href="../articles/workflows.html">vignette("workflows")</a></code>.</p>
+<div class="section level3">
+<h3 id="check-with-a-program">A check that runs a program<a class="anchor" aria-label="anchor" href="#check-with-a-program"></a>
+</h3>
+<p>For a check that needs a program, such as running code a model wrote,
+<code><a href="../reference/hr_step_command.html">hr_step_command()</a></code> builds a step that runs a command you
+name and reads its result as <code>"passed"</code> or
 <code>"failed"</code>. Here a model writes R code, and the step runs it
 with <code>Rscript</code>:</p>
-<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">coder</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="st">"total &lt;- sum(c(12.1, 15.3, 17.8))\nstopifnot(abs(total - 45.2) &lt; 1e-9)"</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
@@ -1221,7 +1203,7 @@ here, the context can be an empty list. The step returns its input with
 the result added as <code>check</code>. Code that fails its own check
 exits with an error, so the step reads it as <code>"failed"</code> and
 keeps what the program printed:</p>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">wrong</span> <span class="op">&lt;-</span> <span class="fu">run_code</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>code <span class="op">=</span> <span class="st">"stopifnot(sum(c(12.1, 15.3)) == 45.2)"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">wrong</span><span class="op">$</span><span class="va">check</span><span class="op">$</span><span class="va">status</span></span>
 <span><span class="co">#&gt; [1] "failed"</span></span>
@@ -1242,7 +1224,7 @@ out of prompts.</p>
 line per failure and the end of the output, cut to
 <code>max_chars</code> (2,000 by default), and masks secrets whatever
 <code>mask_secrets</code> says:</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_command_digest.html">hr_command_digest</a></span><span class="op">(</span><span class="va">wrong</span><span class="op">$</span><span class="va">check</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; status: failed (exit code 1)</span></span>
 <span><span class="co">#&gt; output:</span></span>
@@ -1263,6 +1245,7 @@ the status <code>"timeout"</code>. “Checks that run a program” in
 <code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> covers those settings and how a
 benchmark counts the results, and <code><a href="../articles/compose.html">vignette("compose")</a></code> puts
 the step in a chain.</p>
+</div>
 <div class="section level3">
 <h3 id="set-credentials">Credentials and the program<a class="anchor" aria-label="anchor" href="#set-credentials"></a>
 </h3>
@@ -1277,7 +1260,7 @@ variables, and any variable whose value is one of your
 <code>options(harnessr.api_key =)</code>, of 8 characters or more. They
 are unset for the call and put back after it, and a program that prints
 one finds nothing:</p>
-<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>DEMO_SERVICE_TOKEN <span class="op">=</span> <span class="st">"tok-123456789"</span>, DEMO_REGION <span class="op">=</span> <span class="st">"eu"</span><span class="op">)</span></span>
 <span><span class="va">show_env</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"env"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">rscript</span>, <span class="st">"-e"</span>,</span>
 <span>  <span class="st">"cat(Sys.getenv('DEMO_SERVICE_TOKEN'), Sys.getenv('DEMO_REGION'), sep = '|')"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1318,7 +1301,7 @@ Windows, so <code>"PATH"</code> keeps <code>PATH</code> alone and
 <code>command_temp_home = TRUE</code> the program also gets
 <code>HOME</code> (and <code>USERPROFILE</code> on Windows) set to the
 empty folder, whether or not the list keeps them:</p>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>command_env_keep <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PATH"</span>, <span class="st">"R_HOME"</span>, <span class="st">"R_LIBS.*"</span>, <span class="st">"LANG"</span>,</span>
 <span>                                        <span class="st">"LC_.*"</span>, <span class="st">"TMPDIR"</span>, <span class="st">"TEMP"</span>, <span class="st">"TMP"</span>,</span>
 <span>                                        <span class="st">"SystemRoot"</span>, <span class="st">"HOME"</span>, <span class="st">"DEMO_REGION"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1358,7 +1341,7 @@ shows to the program included; a variable hidden only because
 and every key keep the text as it was. A later step that reads the
 command’s <code>$check</code> gets the masked output, so a prompt built
 from it changes with the setting:</p>
-<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>mask_secrets <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">leaky</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_step_command.html">hr_step_command</a></span><span class="op">(</span><span class="st">"leak"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">rscript</span>, <span class="st">"-e"</span>,</span>
 <span>  <span class="st">"cat('key: sk-proj-abcdefghijklmnopqrstuvwx and a plain sentence')"</span><span class="op">)</span><span class="op">)</span></span>
@@ -1373,7 +1356,7 @@ the trace hashes it that way; the program still gets the value.
 <code><a href="../reference/hr_command_digest.html">hr_command_digest()</a></code> masks those values and the key shapes
 before it cuts anything, so the text a revise step sends through it
 carries neither, with masking off:</p>
-<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_command_digest.html">hr_command_digest</a></span><span class="op">(</span><span class="fu">leaky</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">check</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; status: passed (exit code 0)</span></span>
 <span><span class="co">#&gt; output:</span></span>
@@ -1398,7 +1381,7 @@ masked.</p>
 code a model wrote ran, how sure a reply sounded, how long it was.
 <code><a href="../reference/hr_signal.html">hr_signal()</a></code> writes one into a trace, and
 <code><a href="../reference/hr_signal.html">hr_signals()</a></code> reads them all back as a table:</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tr3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="va">code</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">coder</span>, <span class="st">"Write the code."</span>, trace <span class="op">=</span> <span class="va">tr3</span><span class="op">)</span></span>
 <span><span class="va">out</span> <span class="op">&lt;-</span> <span class="fu">run_code</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>code <span class="op">=</span> <span class="va">code</span><span class="op">$</span><span class="va">text</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
@@ -1422,154 +1405,24 @@ reads a list of traces and the runs of a benchmark.</p>
 <div class="section level2">
 <h2 id="errors-and-warnings-by-class">Errors and warnings by class<a class="anchor" aria-label="anchor" href="#errors-and-warnings-by-class"></a>
 </h2>
-<p>Every error and warning the core raises has a class, so you can catch
-the one you expect and let the others through. Errors inherit from
-<code>gr_error</code> and warnings from <code>gr_warning</code>:</p>
-<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<p>Most errors and warnings of the core have a class of their own, so
+you can catch the one you expect and let the others through. Most errors
+inherit from <code>gr_error</code> and most warnings from
+<code>gr_warning</code>; a few are plain R errors or warnings, which
+<code>error</code> and <code>warning</code> catch:</p>
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"What was revenue?"</span>, draw_index <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span>,</span>
 <span>         gr_bad_setting <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">class</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "gr_bad_setting" "gr_error"       "error"          "condition"</span></span></code></pre></div>
 <p>A failed request raises no error: it comes back as a result with
 <code>ok = FALSE</code>. A request refused before it is built for what
 it carries does raise one: tools sent to a client that cannot send them,
-a credential under <code>secret_guard</code>, and a request that would
-reach a model under <code>offline_only</code>. The classes below are the
-ones raised by the functions this guide covers: a call, its clients, a
-trace, a schema and a check. Benchmarks, chains and skills raise classes
-of their own, such as <code>hr_bad_arm</code> and
-<code>hr_unknown_setting</code>; their help pages (<code><a href="../reference/hr_arm.html">?hr_arm</a></code>,
-<code><a href="../reference/hr_chain.html">?hr_chain</a></code>) and <code><a href="../articles/compose.html">vignette("compose")</a></code> name
-them.</p>
-<p>Errors:</p>
-<ul>
-<li>
-<code>gr_auth_error</code>: no API key could be found, or the key
-holds a control character. A key with a control character also has the
-class <code>gr_bad_key</code>.</li>
-<li>
-<code>gr_bad_setting</code>, <code>gr_bad_option</code> and
-<code>hr_unknown_param</code>: an argument, an option or a schema value
-that is not allowed. <code>hr_loosened</code>, also a
-<code>gr_bad_setting</code>, is a tighten-only value on the loose side
-of its default under <code>hr_validate(loosen = FALSE)</code>.</li>
-<li>
-<code>hr_tools_unsupported</code>: a request with tools or tool
-messages to a client that cannot send them.</li>
-<li>
-<code>hr_secret_outbound</code>: under <code>secret_guard</code>, a
-request that carries the value of a credential variable. The message
-names the variable, never the value.</li>
-<li>
-<code>hr_offline_only</code>: under <code>offline_only</code>, a
-request that would reach a model.</li>
-<li>
-<code>hr_bad_step</code>: a step from <code><a href="../reference/hr_step_command.html">hr_step_command()</a></code>
-built with a bad argument, or called with an input it cannot take.</li>
-<li>
-<code>gr_file_not_found</code>: <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>
-given a trace file that does not exist.</li>
-<li>
-<code>gr_header_error</code>: a malformed <code>headers</code> set
-for <code><a href="../reference/hr_client.html">hr_client()</a></code>.</li>
-<li>
-<code>hr_provider_mismatch</code>, also a
-<code>gr_bad_setting</code>: <code><a href="../reference/hr_client.html">hr_client()</a></code> given a model of
-one provider and the <code>api</code> of another, so the key would go to
-the wrong one.</li>
-<li>
-<code>gr_bad_backend</code>: an ellmer chat that lacks a method the
-adapter needs.</li>
-<li>
-<code>gr_replay_miss</code>, <code>hr_replay_exhausted</code>,
-<code>gr_replay_unreadable</code> and <code>gr_replay_empty</code>: a
-replay that diverged from its recording, ran past it, or could not read
-it.</li>
-<li>
-<code>gr_bad_trace</code>: something that is not a trace where one
-is needed.</li>
-<li>
-<code>gr_budget_error</code>: a prompt that cannot fit the model’s
-context window.</li>
-<li>
-<code>gr_call_cap</code> and <code>gr_cost_cap</code>: limits that
-leave a benchmark’s reader, or an embedding request, too little before
-it starts. Both are also warnings when a batch of requests cannot all
-fit under the limits.</li>
-<li>
-<code>gr_embed_error</code>: an embedding request that failed where
-no fallback was allowed.</li>
-<li>
-<code>gr_unknown_model</code> (under
-<code>unknown_model_action = "error"</code>) and
-<code>hr_bad_models_file</code>.</li>
-<li>
-<code>gr_missing_dep</code>: an optional package a feature needs is
-not installed.</li>
-</ul>
-<p>Warnings:</p>
-<ul>
-<li>
-<code>gr_unknown_model</code>: a model id the registry does not
-hold, under the default <code>unknown_model_action = "warn"</code>.</li>
-<li>
-<code>gr_clamped</code> and <code>hr_param_clamped</code>: a setting
-moved to its nearest bound.</li>
-<li>
-<code>gr_bad_setting</code>: also a warning, when
-<code><a href="../reference/hr_call.html">hr_call()</a></code> gets a <code>max_output</code> that is not one
-number and uses the model’s limit instead.</li>
-<li>
-<code>gr_effort_unknown</code>: an effort level harnessr does not
-know, sent as given.</li>
-<li>
-<code>hr_temperature_dropped</code> and
-<code>hr_effort_unsent</code>: a temperature or an effort the call asked
-for and the model was not sent.</li>
-<li>
-<code>hr_listener_error</code>: the listener or progress file of
-<code><a href="../reference/hr_watch.html">hr_watch()</a></code> failed; the run went on.</li>
-<li>
-<code>hr_unpriced_model</code> and <code>hr_stale_price</code>: a
-request to a model with no price, and a cost computed from old
-prices.</li>
-<li>
-<code>hr_legacy_key</code>: a cache or a replay that matched a reply
-by an older key.</li>
-<li>
-<code>gr_ellmer_model</code>, <code>gr_ellmer_temperature</code>,
-<code>gr_effort_unsupported</code>, <code>gr_ellmer_max_output</code>
-and <code>gr_ellmer_schema</code>: a setting an ellmer chat cannot take
-per call. <code>gr_ellmer_model</code> means a call named a model other
-than the one the chat was built with.</li>
-<li>
-<code>gr_ellmer_roles</code>: a conversation that ends with an
-assistant message went through an ellmer chat as one user message,
-without its roles.</li>
-<li>
-<code>gr_embed_fallback</code> and
-<code>gr_backend_no_embeddings</code>: embeddings replaced by
-word-overlap vectors, the second because the client has no way to
-embed.</li>
-<li>
-<code>gr_parallel_unavailable</code>: <code>parallel = TRUE</code>
-without the future and future.apply packages, so the work runs one item
-at a time.</li>
-</ul>
-<p>Conditions that are neither: <code>hr_budget_refused</code>,
-signalled for each request the limits stop, with
-<code>hr_model_not_allowed</code> added when the model is not in
-<code>allowed_models</code>, and <code>hr_budget_stopped</code>, the
-warning a benchmark gives when its limits stopped runs.
-<code>hr_context_overflow</code> is signalled when a provider refuses a
-prompt as longer than the model’s window; the failed result carries the
-same name in <code>$error_class</code>, and its <code>$overflow</code>
-holds the local count of the prompt and the window.
-<code><a href="../articles/context.html">vignette("context")</a></code> shows it, and the
-<code>on_overflow</code> option that retries such a request once with a
-smaller prompt you make. A warning of class
-<code>hr_overflow_refit_failed</code> says that function failed or gave
-nothing <code><a href="../reference/hr_call.html">hr_call()</a></code> can send. <code><a href="../articles/runs.html">vignette("runs")</a></code>
-lists the document layer’s classes.</p>
+a message part with no text, a credential under
+<code>secret_guard</code>, and a request that would reach a model under
+<code>offline_only</code>.</p>
+<p><code><a href="../articles/conditions.html">vignette("conditions")</a></code> lists common classes of errors,
+warnings and signals, says when each arises and links to the section
+that explains many of them.</p>
 </div>
 <div class="section level2">
 <h2 id="api-keys-and-options">API keys and options<a class="anchor" aria-label="anchor" href="#api-keys-and-options"></a>
@@ -1583,17 +1436,25 @@ reads <code>ANTHROPIC_API_KEY</code>, and stops with a
 <code>gr_auth_error</code> that says how to set one when it finds none.
 Given a key, it returns it with spaces and line breaks around it
 dropped:</p>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_api_key.html">hr_api_key</a></span><span class="op">(</span><span class="st">"  sk-example\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "sk-example"</span></span></code></pre></div>
 <p>Called with no argument, it returns your real key, so do not print it
 where others can see. A mock, backend or replay client needs no key.
-“Connecting to a model” in <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> covers
-where to keep a key and how to reach a company gateway.</p>
+“Connecting to a model” in <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code> shows where
+to keep a key.</p>
+<p>You can set a key in three ways besides <code>.Renviron</code>.
+<code><a href="../reference/hr_client.html">hr_client()</a></code> reads the option whichever <code>api</code> it
+uses, so with keys from two providers keep each in its own environment
+variable:</p>
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>OPENAI_API_KEY <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span>    <span class="co"># for this session</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>harnessr.api_key <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span>     <span class="co"># in an .Rprofile</span></span>
+<span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>api_key <span class="op">=</span> <span class="st">"sk-..."</span><span class="op">)</span>      <span class="co"># for one client, such as in a Shiny app with many users</span></span></code></pre></div>
 <p><code><a href="../reference/hr_options.html">hr_options()</a></code> reads and sets the session’s options. With
 one name it returns that option, with named values it sets them and
 returns the old ones, and with no argument it returns them all:</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "gpt-5.6-terra"</span></span>
 <span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>request_timeout <span class="op">=</span> <span class="fl">60</span><span class="op">)</span></span>
@@ -1604,282 +1465,6 @@ returns the old ones, and with no argument it returns them all:</p>
 <p><code><a href="../reference/hr_options.html">?hr_options</a></code> documents each option, and
 <code><a href="../articles/settings.html">vignette("settings")</a></code> lists every setting with its default
 and where the default came from.</p>
-</div>
-<div class="section level2">
-<h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
-</h2>
-<p>Each option a call reads has four parts below: what it controls, the
-signs that point to changing it, where its default came from, and how to
-test a change.</p>
-<p>The defaults of the tuning settings here (<code>max_retries</code>,
-<code>retry_pause_base</code>, <code>request_timeout</code> and
-<code>temperature</code>) are provisional: a measurement study now under
-way will inform them, and any change will be announced in NEWS. See
-“Where defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. The
-guards and the limits are choices, not tuned values.</p>
-<div class="section level3">
-<h3 id="set-endpoint">Model and endpoint: <code>model</code>, <code>api</code>,
-<code>api_base</code>, <code>api_headers</code> and
-<code>embedding_model</code><a class="anchor" aria-label="anchor" href="#set-endpoint"></a>
-</h3>
-<p><strong>What they control.</strong> They are the defaults
-<code><a href="../reference/hr_client.html">hr_client()</a></code> takes when you build a client without naming
-them: <code>model</code> the chat model, <code>embedding_model</code>
-the embedding model, <code>api</code> the request shape
-(<code>"responses"</code>, <code>"chat"</code> or
-<code>"messages"</code>), <code>api_base</code> the address requests go
-to (not used by <code>api = "messages"</code>, which goes to Anthropic
-unless you give <code>base_url</code>), and <code>api_headers</code>
-extra HTTP headers. A call that names a <code>model</code> overrides the
-client’s. The model registry gives each model the limits a call is held
-to:</p>
-<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt; context_window     max_output </span></span>
-<span><span class="co">#&gt;        1050000         128000</span></span></code></pre></div>
-<p><strong>Signs they need changing.</strong> A
-<code>gr_unknown_model</code> warning means the registry does not hold
-the model. harnessr then takes its limits from a pattern that matches
-the id, or from a default profile (a 128,000-token window and a
-4,096-token output cap), and has no price for it, so register the model
-with <code><a href="../reference/hr_register_model.html">hr_register_model()</a></code>. An error reply with status 404
-can mean the endpoint does not serve the request shape <code>api</code>
-names; an endpoint that offers only Chat Completions needs
-<code>api = "chat"</code>. A 401 or 403 from a gateway can mean the
-gateway requires its own headers in <code>api_headers</code>.</p>
-<p><strong>Where the defaults came from.</strong>
-<code>"gpt-5.6-terra"</code>, the Responses API and OpenAI’s address are
-the package’s choice of a default provider. No measurement backs them,
-and <code>gr_settings_table("options")</code> declares no evidence for
-them.</p>
-<p><strong>How to test them.</strong> Two clients for two models are two
-values, so you can compare them on the same prompts. A benchmark does
-this with replicates and intervals (<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>).
-Before any spend, check what each model takes:</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, <span class="st">"my-backend"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">models</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;               context_window max_output</span></span>
-<span><span class="co">#&gt; gpt-5.6-terra        1050000     128000</span></span>
-<span><span class="co">#&gt; my-backend              8000       1000</span></span></code></pre></div>
-<p>Building a client sends nothing, so you can check what a client will
-send before it sends it. Here the options set a larger embedding model
-and a team header, and a client built with a placeholder key shows
-them:</p>
-<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>embedding_model <span class="op">=</span> <span class="st">"text-embedding-3-large"</span>,</span>
-<span>                   api_headers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X-Team"</span> <span class="op">=</span> <span class="st">"finance"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>api_key <span class="op">=</span> <span class="st">"sk-example"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; &lt;gr_client&gt; model=gpt-5.6-terra api=responses base_url=https://api.openai.com/v1</span></span>
-<span><span class="co">#&gt;   auth: bearer key (hidden), 1 extra header(s), values hidden: X-Team</span></span>
-<span><span class="co">#&gt;   embeddings=text-embedding-3-large timeout=120s retries=4 cache=none</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
-<p>The print names each extra header and hides its value, since a
-gateway header can hold a credential. <code>embeddings=</code> is the
-model <code><a href="../reference/hr_embed.html">hr_embed()</a></code> asks for. A client argument
-(<code>model</code>, <code>api</code>, <code>base_url</code>,
-<code>embedding_model</code>, <code>headers</code>) overrides the option
-for that client alone.</p>
-<p><code><a href="../reference/hr_embed.html">hr_embed()</a></code> turns texts into vectors, one row per text,
-through the client’s embeddings endpoint or the embed function it was
-built with. A mock takes one as <code>embed_handler</code>:</p>
-<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">embedding_mock</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span>embed_handler <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">texts</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">texts</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
-<span>  <span class="va">m</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">m</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="va">e</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_embed.html">hr_embed</a></span><span class="op">(</span><span class="va">embedding_mock</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue rose."</span>, <span class="st">"Costs fell sharply."</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 2 2</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">e</span>, <span class="st">"embedding_source"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "api"</span></span></code></pre></div>
-<p>The <code>"embedding_source"</code> attribute names the embedder that
-made the rows: <code>"api"</code> for the client’s own, which here is
-the handler. A client with no way to embed falls back to vectors of word
-overlap, with a warning of class <code>gr_backend_no_embeddings</code>,
-and the attribute says so:</p>
-<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">plain</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_backend_client.html">hr_backend_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"unused"</span><span class="op">)</span></span>
-<span><span class="va">e2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/hr_embed.html">hr_embed</a></span><span class="op">(</span><span class="va">plain</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue rose."</span>, <span class="st">"Costs fell sharply."</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  gr_backend_no_embeddings <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">e2</span>, <span class="st">"embedding_source"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "lexical"</span></span></code></pre></div>
-<p>Check that attribute before you treat the rows as meaning:
-word-overlap vectors rank texts by shared words.
-<code>fallback = "error"</code> stops with <code>gr_embed_error</code>
-instead. <code><a href="../reference/hr_embed.html">?hr_embed</a></code> covers batching, the cache and the
-limits an embedding request is held to.</p>
-</div>
-<div class="section level3">
-<h3 id="set-retries">Retries and timeouts: <code>max_retries</code>,
-<code>retry_pause_base</code> and <code>request_timeout</code><a class="anchor" aria-label="anchor" href="#set-retries"></a>
-</h3>
-<p><strong>What they control.</strong> <code><a href="../reference/hr_client.html">hr_client()</a></code> retries
-a request that failed with a status worth retrying (408, 409, 425, 429,
-500, 502, 503, 504 and 529) or with no response at all, up to
-<code>max_retries</code> times (4 by default). It waits a random time
-between half and all of <code>retry_pause_base</code> times 2 to the
-power of n - 1 after the n-th failed attempt. With the default of 2
-seconds that is 1 to 2 seconds, then 2 to 4, then 4 to 8, at most 60
-seconds, or what the provider’s <code>Retry-After</code> header says,
-also at most 60 seconds. A 429 that says the account is out of quota is
-not retried. When the reply carries an <code>x-should-retry</code>
-header, that decides instead of the status. A retry the run’s limits do
-not allow is not sent. <code>request_timeout</code> (120 seconds) is how
-long one request may take. A reply arrives all at once, so a request
-that asks for many output tokens gets longer: at least 60 seconds plus
-one second per 30 tokens it asks for, up to an hour. With a cap of
-32,768 tokens that is about 1,150 seconds. These apply to
-<code><a href="../reference/hr_client.html">hr_client()</a></code> alone: a backend handler does its own retrying,
-and the mock does none.</p>
-<p><strong>Signs they need changing.</strong> A failed result with
-<code>retryable = TRUE</code> means the retries ran out before the
-provider answered; raise <code>max_retries</code>, or send fewer
-requests at once. Many <code>attempts</code> above 1 in the trace’s
-steps mean the run spends much of its time waiting on rate limits. A
-request that fails with a transport error after
-<code>request_timeout</code> seconds, on a long reply, needs a larger
-timeout.</p>
-<p><strong>Where the defaults came from.</strong> The package set them
-when it gained its HTTP client and has not tuned them since;
-<code>gr_settings_table("options")</code> lists them as untested.</p>
-<p><strong>How to test them.</strong> The mock reproduces a sequence of
-statuses, so you can check how your code handles a failure without
-waiting on a provider. Each step of a trace records its
-<code>attempts</code>, so the trace of a real run shows how often a
-retry was needed. A step sent more than once also has
-<code>attempt_log</code>: for each failed attempt, its
-<code>status</code>, the wait after it (<code>wait_s</code>) and whether
-the provider may have billed it (<code>maybe_billed</code>). The mock
-never retries, so each of its steps shows one:</p>
-<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">flaky</span><span class="op">$</span><span class="fu">reset</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">tr4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">flaky</span>, <span class="st">"What was revenue?"</span>, trace <span class="op">=</span> <span class="va">tr4</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tr4</span><span class="op">$</span><span class="va">steps</span>, <span class="va">`[[`</span>, <span class="cn">NA</span>, <span class="st">"ok"</span><span class="op">)</span>,</span>
-<span>           attempts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tr4</span><span class="op">$</span><span class="va">steps</span>, <span class="va">`[[`</span>, <span class="fl">0L</span>, <span class="st">"attempts"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      ok attempts</span></span>
-<span><span class="co">#&gt; 1 FALSE        1</span></span>
-<span><span class="co">#&gt; 2 FALSE        1</span></span>
-<span><span class="co">#&gt; 3  TRUE        1</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="set-temperature">Sampling: <code>temperature</code><a class="anchor" aria-label="anchor" href="#set-temperature"></a>
-</h3>
-<p><strong>What it controls.</strong> The sampling temperature a call
-sends when the call does not give one. <code>NULL</code>, the default,
-sends none, and the model uses its own default. <code><a href="../reference/hr_client.html">hr_client()</a></code>
-sends no temperature to a model whose registry entry has
-<code>supports_temperature = FALSE</code>, or to any model on the
-Messages API. When a call gives a temperature the model does not take,
-the first such call for each model warns with class
-<code>hr_temperature_dropped</code>. A mock or backend handler is given
-in <code>params$temperature</code> the temperature such a request would
-carry: the call’s, else this default, and <code>NULL</code> for a model
-that takes none.</p>
-<p><strong>Signs it needs changing.</strong> Replies to one prompt that
-differ from run to run when you need them to agree. Set a low
-temperature, or cache the reply so a re-run gets the same text. A cache
-key includes the temperature, so changing it misses every cached
-reply.</p>
-<p><strong>Where the default came from.</strong> <code>NULL</code>
-leaves the choice to the model;
-<code>gr_settings_table("options")</code> lists it as untested.</p>
-<p><strong>How to test it.</strong> Send the same request as several
-draws, with <code>draw_index</code> 1 to N, and compare the replies.
-Each draw is its own cache entry and its own replay entry, so the
-comparison can be run again for nothing:</p>
-<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
-<span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">k</span> <span class="op">&lt;&lt;-</span> <span class="va">k</span> <span class="op">+</span> <span class="fl">1</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"draw %d at temperature %s"</span>, <span class="va">k</span>, <span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">temperature</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span><span class="op">)</span></span>
-<span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_client.html">hr_cache_client</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="fu"><a href="../reference/hr_cache.html">hr_cache</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"core-guide-draws"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="st">"Pick a number."</span>, temperature <span class="op">=</span> <span class="fl">0.7</span>,</span>
-<span>                                draw_index <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">$</span><span class="va">text</span>, <span class="st">""</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "draw 1 at temperature 0.7" "draw 2 at temperature 0.7"</span></span>
-<span><span class="co">#&gt; [3] "draw 3 at temperature 0.7"</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="st">"Pick a number."</span>, temperature <span class="op">=</span> <span class="fl">0.7</span>,</span>
-<span>                                draw_index <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">$</span><span class="va">text</span>, <span class="st">""</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "draw 1 at temperature 0.7" "draw 2 at temperature 0.7"</span></span>
-<span><span class="co">#&gt; [3] "draw 3 at temperature 0.7"</span></span></code></pre></div>
-<p>The second line came from the cache. A real model’s draws differ more
-at a higher temperature.</p>
-</div>
-<div class="section level3">
-<h3 id="set-guards">Guards on what leaves the session: <code>secret_guard</code> and
-<code>offline_only</code><a class="anchor" aria-label="anchor" href="#set-guards"></a>
-</h3>
-<p><strong>What they control.</strong> <code>secret_guard = TRUE</code>
-makes <code><a href="../reference/hr_call.html">hr_call()</a></code> refuse a request whose messages or tools
-carry the value of a credential variable, one a command step would hide
-(8 characters or more), with an error of class
-<code>hr_secret_outbound</code> that names the variable and never the
-value. <code>offline_only = TRUE</code> refuses any request that would
-reach a model, over HTTP, through ellmer or to a backend function, with
-an error of class <code>hr_offline_only</code>; mock, script and replay
-clients still answer. The refusal comes before the spending checks, so a
-request to a model with no price is refused without a warning about its
-price. Both are <code>FALSE</code> by default, and nothing is sent or
-spent when either refuses.</p>
-<p><strong>Signs they need changing.</strong> Prompts built from files,
-tool output or command output, any of which can hold a key: turn on
-<code>secret_guard</code>. A test or a demonstration that must never
-spend money, even when code inside it builds a real client: turn on
-<code>offline_only</code>. A coding-agent run with an offline client
-turns it on itself.</p>
-<p><strong>Where the defaults came from.</strong> Both are switches: off
-leaves requests exactly as they were before the options existed. A run
-configuration from <code><a href="../reference/hr_config.html">hr_config()</a></code> has its own guard,
-<code>safety.secret_guard</code>, on by default, and
-<code><a href="../reference/hr_config_options.html">hr_config_options()</a></code> returns the options it sets,
-<code>secret_guard</code> and <code>mask_secrets</code> among them
-(<code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
-<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>). Like masking, the guard matches
-exact text, so a key sent encoded or split passes it.</p>
-<p><strong>How to test them.</strong> Put a stand-in credential in the
-environment and send it through a mock:</p>
-<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>DEMO_SERVICE_TOKEN <span class="op">=</span> <span class="st">"tok-123456789"</span><span class="op">)</span></span>
-<span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>secret_guard <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"The token is tok-123456789."</span><span class="op">)</span>,</span>
-<span>         hr_secret_outbound <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "The request carries the value of DEMO_SERVICE_TOKEN, so it was not sent. It is in the messages. Remove the secret from there, or turn off hr_options(secret_guard)."</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="st">"DEMO_SERVICE_TOKEN"</span><span class="op">)</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="set-actor">The run’s actor: <code>actor</code><a class="anchor" aria-label="anchor" href="#set-actor"></a>
-</h3>
-<p><strong>What it controls.</strong> The five fields every new trace
-records unless <code><a href="../reference/hr_trace.html">hr_trace()</a></code> is given them:
-<code>system</code>, <code>owner</code>, <code>run_by</code>,
-<code>purpose</code> and <code>approved_by</code>. They change no
-request and no key.</p>
-<p><strong>Signs it needs changing.</strong> Saved traces you cannot
-attribute to a person or a project, or a review that asks who approved a
-run.</p>
-<p><strong>Where the default came from.</strong> Empty, so a trace
-records only the fields you set.</p>
-<p><strong>How to test it.</strong> Set it once and check a new
-trace:</p>
-<div class="sourceCode" id="cb60"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>actor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>system <span class="op">=</span> <span class="st">"core guide"</span>, owner <span class="op">=</span> <span class="st">"finance team"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">actor</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"system"</span>, <span class="st">"owner"</span>, <span class="st">"run_by"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; $system</span></span>
-<span><span class="co">#&gt; [1] "core guide"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $owner</span></span>
-<span><span class="co">#&gt; [1] "finance team"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $run_by</span></span>
-<span><span class="co">#&gt; [1] NA</span></span>
-<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
-</div>
 </div>
 <div class="section level2">
 <h2 id="where-the-document-layer-builds-on-this">Where the layers build on this<a class="anchor" aria-label="anchor" href="#where-the-document-layer-builds-on-this"></a>
@@ -1944,6 +1529,302 @@ every setting of a run, with its caps on by default.</li>
 <code><a href="../articles/settings.html">vignette("settings")</a></code>: every setting with its
 default.</li>
 </ul>
+</div>
+<div class="section level2">
+<h2 id="choosing-the-settings">Appendix: choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
+</h2>
+<p>Each option a call reads has four parts below: what it controls, the
+signs that point to changing it, where its default came from, and how to
+test a change.</p>
+<p>These defaults are provisional; see “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>. That holds for the tuning settings
+here (<code>max_retries</code>, <code>retry_pause_base</code>,
+<code>request_timeout</code> and <code>temperature</code>). The guards
+and the limits are choices, not tuned values.</p>
+<div class="section level3">
+<h3 id="set-endpoint">Model and endpoint: <code>model</code>, <code>api</code>,
+<code>api_base</code>, <code>api_headers</code> and
+<code>embedding_model</code><a class="anchor" aria-label="anchor" href="#set-endpoint"></a>
+</h3>
+<p><strong>What they control.</strong> They are the defaults
+<code><a href="../reference/hr_client.html">hr_client()</a></code> takes when you build a client without naming
+them: <code>model</code> the chat model, <code>embedding_model</code>
+the embedding model, <code>api</code> the request shape
+(<code>"responses"</code>, <code>"chat"</code> or
+<code>"messages"</code>), <code>api_base</code> the address requests go
+to (not used by <code>api = "messages"</code>, which goes to Anthropic
+unless you give <code>base_url</code>), and <code>api_headers</code>
+extra HTTP headers. A call that names a <code>model</code> overrides the
+client’s. The model registry gives each model the limits a call is held
+to:</p>
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="st">"model"</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt; context_window     max_output </span></span>
+<span><span class="co">#&gt;        1050000         128000</span></span></code></pre></div>
+<p><strong>Signs they need changing.</strong> A
+<code>gr_unknown_model</code> warning means the registry does not hold
+the model. harnessr then takes its limits from a pattern that matches
+the id, or from a default profile (a 128,000-token window and a
+4,096-token output cap), and has no price for it, so register the model
+with <code><a href="../reference/hr_register_model.html">hr_register_model()</a></code>. An error reply with status 404
+can mean the endpoint does not serve the request shape <code>api</code>
+names; an endpoint that offers only Chat Completions needs
+<code>api = "chat"</code>. A 401 or 403 from a gateway can mean the
+gateway requires its own headers in <code>api_headers</code>.</p>
+<p><strong>Where the defaults came from.</strong>
+<code>"gpt-5.6-terra"</code>, the Responses API and OpenAI’s address are
+the package’s choice of a default provider. No measurement backs them,
+and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"options"</code>
+declares no evidence for them.</p>
+<p><strong>How to test them.</strong> Two clients for two models are two
+values, so you can compare them on the same prompts. A benchmark does
+this with replicates and intervals (<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>).
+Before any spend, check what each model takes:</p>
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">models</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gpt-5.6-terra"</span>, <span class="st">"my-backend"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">models</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_model_info.html">hr_model_info</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"context_window"</span>, <span class="st">"max_output"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               context_window max_output</span></span>
+<span><span class="co">#&gt; gpt-5.6-terra        1050000     128000</span></span>
+<span><span class="co">#&gt; my-backend              8000       1000</span></span></code></pre></div>
+<p>Building a client sends nothing, so you can check what a client will
+send before it sends it. Here the options set a larger embedding model
+and a team header, and a client built with a placeholder key shows
+them:</p>
+<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>embedding_model <span class="op">=</span> <span class="st">"text-embedding-3-large"</span>,</span>
+<span>                   api_headers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"X-Team"</span> <span class="op">=</span> <span class="st">"finance"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_client.html">hr_client</a></span><span class="op">(</span>api_key <span class="op">=</span> <span class="st">"sk-example"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; &lt;gr_client&gt; model=gpt-5.6-terra api=responses base_url=https://api.openai.com/v1</span></span>
+<span><span class="co">#&gt;   auth: bearer key (hidden), 1 extra header(s), values hidden: X-Team</span></span>
+<span><span class="co">#&gt;   embeddings=text-embedding-3-large timeout=120s retries=4 cache=none</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
+<p>The print names each extra header and hides its value, since a
+gateway header can hold a credential. <code>embeddings=</code> is the
+model <code><a href="../reference/hr_embed.html">hr_embed()</a></code> asks for. A client argument
+(<code>model</code>, <code>api</code>, <code>base_url</code>,
+<code>embedding_model</code>, <code>headers</code>) overrides the option
+for that client alone.</p>
+<p><code><a href="../reference/hr_embed.html">hr_embed()</a></code> turns texts into vectors, one row per text,
+through the client’s embeddings endpoint or the embed function it was
+built with. A mock takes one as <code>embed_handler</code>:</p>
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">embedding_mock</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span>embed_handler <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">texts</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nchar.html" class="external-link">nchar</a></span><span class="op">(</span><span class="va">texts</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
+<span>  <span class="va">m</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">m</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">e</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_embed.html">hr_embed</a></span><span class="op">(</span><span class="va">embedding_mock</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue rose."</span>, <span class="st">"Costs fell sharply."</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 2 2</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">e</span>, <span class="st">"embedding_source"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "api"</span></span></code></pre></div>
+<p>The <code>"embedding_source"</code> attribute names the embedder that
+made the rows: <code>"api"</code> for the client’s own, which here is
+the handler. A client with no way to embed falls back to vectors of word
+overlap, with a warning of class <code>gr_backend_no_embeddings</code>,
+and the attribute says so:</p>
+<div class="sourceCode" id="cb55"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">plain</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_backend_client.html">hr_backend_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="st">"unused"</span><span class="op">)</span></span>
+<span><span class="va">e2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">withCallingHandlers</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="../reference/hr_embed.html">hr_embed</a></span><span class="op">(</span><span class="va">plain</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Revenue rose."</span>, <span class="st">"Costs fell sharply."</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  gr_backend_no_embeddings <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">w</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">invokeRestart</a></span><span class="op">(</span><span class="st">"muffleWarning"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">e2</span>, <span class="st">"embedding_source"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "lexical"</span></span></code></pre></div>
+<p>Check that attribute before you treat the rows as meaning:
+word-overlap vectors rank texts by shared words.
+<code>fallback = "error"</code> stops with <code>gr_embed_error</code>
+instead. <code><a href="../reference/hr_embed.html">?hr_embed</a></code> covers batching, the cache and the
+limits an embedding request is held to.</p>
+</div>
+<div class="section level3">
+<h3 id="set-retries">Retries and timeouts: <code>max_retries</code>,
+<code>retry_pause_base</code> and <code>request_timeout</code><a class="anchor" aria-label="anchor" href="#set-retries"></a>
+</h3>
+<p><strong>What they control.</strong> How often
+<code><a href="../reference/hr_client.html">hr_client()</a></code> sends a failed request again, how long it waits
+before it does, and how long one request may take. They apply to
+<code><a href="../reference/hr_client.html">hr_client()</a></code> alone: a backend handler does its own retrying,
+and the mock does none.</p>
+<p>What is retried:</p>
+<ul>
+<li>A request that got no response at all, or a status worth retrying:
+408, 409, 425, 429, 500, 502, 503, 504 or 529. It is retried up to
+<code>max_retries</code> times (4 by default).</li>
+<li>When the reply carries an <code>x-should-retry</code> header, that
+decides instead of the status.</li>
+<li>A 429 that says the account is out of quota is not retried.</li>
+<li>A retry the run’s limits do not allow is not sent.</li>
+</ul>
+<p>How long it waits:</p>
+<ul>
+<li>After the n-th failed attempt the longest wait is
+<code>retry_pause_base</code> times 2 to the power of n - 1, at most 60
+seconds. The wait is a random time between half of that and all of
+it.</li>
+<li>With the default of 2 seconds that is 1 to 2 seconds, then 2 to 4,
+then 4 to 8.</li>
+<li>A <code>Retry-After</code> header from the provider replaces that
+wait, also at most 60 seconds.</li>
+</ul>
+<p>How long one request may take:</p>
+<ul>
+<li>
+<code>request_timeout</code> sets it, 120 seconds by default.</li>
+<li>A reply arrives all at once, so a request that asks for many output
+tokens gets longer: at least 60 seconds plus one second per 30 tokens it
+asks for, up to an hour. With a cap of 32,768 tokens that is about 1,150
+seconds.</li>
+</ul>
+<p><strong>Signs they need changing.</strong> A failed result with
+<code>retryable = TRUE</code> means the retries ran out before the
+provider answered; raise <code>max_retries</code>, or send fewer
+requests at once. Many <code>attempts</code> above 1 in the trace’s
+steps mean the run spends much of its time waiting on rate limits. A
+request that fails with a transport error after
+<code>request_timeout</code> seconds, on a long reply, needs a larger
+timeout.</p>
+<p><strong>Where the defaults came from.</strong> The package set them
+when it gained its HTTP client and has not tuned them since;
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with <code>"options"</code> lists them
+as untested.</p>
+<p><strong>How to test them.</strong> The mock reproduces a sequence of
+statuses, so you can check how your code handles a failure without
+waiting on a provider. Each step of a trace records its
+<code>attempts</code>, so the trace of a real run shows how often a
+retry was needed. A step sent more than once also has
+<code>attempt_log</code>: for each failed attempt, its
+<code>status</code>, the wait after it (<code>wait_s</code>) and whether
+the provider may have billed it (<code>maybe_billed</code>). The mock
+never retries, so each of its steps shows one:</p>
+<div class="sourceCode" id="cb56"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">flaky</span><span class="op">$</span><span class="fu">reset</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">tr4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">i</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/invisible.html" class="external-link">invisible</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">flaky</span>, <span class="st">"What was revenue?"</span>, trace <span class="op">=</span> <span class="va">tr4</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>ok <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tr4</span><span class="op">$</span><span class="va">steps</span>, <span class="va">`[[`</span>, <span class="cn">NA</span>, <span class="st">"ok"</span><span class="op">)</span>,</span>
+<span>           attempts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">tr4</span><span class="op">$</span><span class="va">steps</span>, <span class="va">`[[`</span>, <span class="fl">0L</span>, <span class="st">"attempts"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      ok attempts</span></span>
+<span><span class="co">#&gt; 1 FALSE        1</span></span>
+<span><span class="co">#&gt; 2 FALSE        1</span></span>
+<span><span class="co">#&gt; 3  TRUE        1</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="set-temperature">Sampling: <code>temperature</code><a class="anchor" aria-label="anchor" href="#set-temperature"></a>
+</h3>
+<p><strong>What it controls.</strong> The sampling temperature a call
+sends when the call does not give one. <code>NULL</code>, the default,
+sends none, and the model uses its own default. <code><a href="../reference/hr_client.html">hr_client()</a></code>
+sends no temperature to a model whose registry entry has
+<code>supports_temperature = FALSE</code>, or to any model on the
+Messages API. When a call gives a temperature the model does not take,
+the first such call for each model warns with class
+<code>hr_temperature_dropped</code>. A mock or backend handler is given
+in <code>params$temperature</code> the temperature such a request would
+carry: the call’s, else this default, and <code>NULL</code> for a model
+that takes none.</p>
+<p><strong>Signs it needs changing.</strong> Replies to one prompt that
+differ from run to run when you need them to agree. Set a low
+temperature, or cache the reply so a re-run gets the same text. A cache
+key includes the temperature, so changing it misses every cached
+reply.</p>
+<p><strong>Where the default came from.</strong> <code>NULL</code>
+leaves the choice to the model; <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"options"</code> lists it as untested.</p>
+<p><strong>How to test it.</strong> Send the same request as several
+draws, with <code>draw_index</code> 1 to N, and compare the replies.
+Each draw is its own cache entry and its own replay entry, so the
+comparison can be run again for nothing:</p>
+<div class="sourceCode" id="cb57"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
+<span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_mock_client.html">hr_mock_client</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">messages</span>, <span class="va">params</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">k</span> <span class="op">&lt;&lt;-</span> <span class="va">k</span> <span class="op">+</span> <span class="fl">1</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"draw %d at temperature %s"</span>, <span class="va">k</span>, <span class="fu"><a href="https://rdrr.io/r/base/format.html" class="external-link">format</a></span><span class="op">(</span><span class="va">params</span><span class="op">$</span><span class="va">temperature</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span></span>
+<span><span class="va">sampler</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_cache_client.html">hr_cache_client</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="fu"><a href="../reference/hr_cache.html">hr_cache</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/file.path.html" class="external-link">file.path</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir</a></span><span class="op">(</span><span class="op">)</span>, <span class="st">"core-guide-draws"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="st">"Pick a number."</span>, temperature <span class="op">=</span> <span class="fl">0.7</span>,</span>
+<span>                                draw_index <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">$</span><span class="va">text</span>, <span class="st">""</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "draw 1 at temperature 0.7" "draw 2 at temperature 0.7"</span></span>
+<span><span class="co">#&gt; [3] "draw 3 at temperature 0.7"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">sampler</span>, <span class="st">"Pick a number."</span>, temperature <span class="op">=</span> <span class="fl">0.7</span>,</span>
+<span>                                draw_index <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">$</span><span class="va">text</span>, <span class="st">""</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "draw 1 at temperature 0.7" "draw 2 at temperature 0.7"</span></span>
+<span><span class="co">#&gt; [3] "draw 3 at temperature 0.7"</span></span></code></pre></div>
+<p>The second line came from the cache. A real model’s draws differ more
+at a higher temperature.</p>
+</div>
+<div class="section level3">
+<h3 id="set-guards">Guards on what leaves the session: <code>secret_guard</code> and
+<code>offline_only</code><a class="anchor" aria-label="anchor" href="#set-guards"></a>
+</h3>
+<p><strong>What they control.</strong> <code>secret_guard = TRUE</code>
+makes <code><a href="../reference/hr_call.html">hr_call()</a></code> refuse a request whose messages or tools
+carry the value of a credential variable, one a command step would hide
+(8 characters or more), with an error of class
+<code>hr_secret_outbound</code> that names the variable and never the
+value. <code>offline_only = TRUE</code> refuses any request that would
+reach a model, over HTTP, through ellmer or to a backend function, with
+an error of class <code>hr_offline_only</code>; mock, script and replay
+clients still answer. The refusal comes before the spending checks, so a
+request to a model with no price is refused without a warning about its
+price. Both are <code>FALSE</code> by default, and nothing is sent or
+spent when either refuses.</p>
+<p><strong>Signs they need changing.</strong> Prompts built from files,
+tool output or command output, any of which can hold a key: turn on
+<code>secret_guard</code>. A test or a demonstration that must never
+spend money, even when code inside it builds a real client: turn on
+<code>offline_only</code>. A coding-agent run with an offline client
+turns it on itself.</p>
+<p><strong>Where the defaults came from.</strong> Both are switches: off
+leaves requests exactly as they were before the options existed. A run
+configuration from <code><a href="../reference/hr_config.html">hr_config()</a></code> has its own guard,
+<code>safety.secret_guard</code>, on by default, and
+<code><a href="../reference/hr_config_options.html">hr_config_options()</a></code> returns the options it sets,
+<code>secret_guard</code> and <code>mask_secrets</code> among them
+(<code><a href="../articles/configuration.html">vignette("configuration")</a></code>,
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>). Like masking, the guard matches
+exact text, so a key sent encoded or split passes it.</p>
+<p><strong>How to test them.</strong> Put a stand-in credential in the
+environment and send it through a mock:</p>
+<div class="sourceCode" id="cb58"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>DEMO_SERVICE_TOKEN <span class="op">=</span> <span class="st">"tok-123456789"</span><span class="op">)</span></span>
+<span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>secret_guard <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_call.html">hr_call</a></span><span class="op">(</span><span class="va">cl</span>, <span class="st">"The token is tok-123456789."</span><span class="op">)</span>,</span>
+<span>         hr_secret_outbound <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">conditionMessage</a></span><span class="op">(</span><span class="va">e</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "The request carries the value of DEMO_SERVICE_TOKEN, so it was not sent. It is in the messages. Remove the secret from there, or turn off hr_options(secret_guard)."</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.unsetenv</a></span><span class="op">(</span><span class="st">"DEMO_SERVICE_TOKEN"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="set-actor">The run’s actor: <code>actor</code><a class="anchor" aria-label="anchor" href="#set-actor"></a>
+</h3>
+<p><strong>What it controls.</strong> The five fields every new trace
+records unless <code><a href="../reference/hr_trace.html">hr_trace()</a></code> is given them:
+<code>system</code>, <code>owner</code>, <code>run_by</code>,
+<code>purpose</code> and <code>approved_by</code>. They change no
+request and no key.</p>
+<p><strong>Signs it needs changing.</strong> Saved traces you cannot
+attribute to a person or a project, or a review that asks who approved a
+run.</p>
+<p><strong>Where the default came from.</strong> Empty, so a trace
+records only the fields you set.</p>
+<p><strong>How to test it.</strong> Set it once and check a new
+trace:</p>
+<div class="sourceCode" id="cb59"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">prev</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>actor <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>system <span class="op">=</span> <span class="st">"core guide"</span>, owner <span class="op">=</span> <span class="st">"finance team"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/hr_trace.html">hr_trace</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">actor</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"system"</span>, <span class="st">"owner"</span>, <span class="st">"run_by"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt; $system</span></span>
+<span><span class="co">#&gt; [1] "core guide"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $owner</span></span>
+<span><span class="co">#&gt; [1] "finance team"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $run_by</span></span>
+<span><span class="co">#&gt; [1] NA</span></span>
+<span><span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span><span class="va">prev</span><span class="op">)</span></span></code></pre></div>
+<p>From here, <code><a href="../articles/runs.html">vignette("runs")</a></code> holds these calls to your
+limits, and <code><a href="../articles/compose.html">vignette("compose")</a></code> joins them into a
+chain.</p>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

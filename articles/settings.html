@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Settings reference">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Settings reference">
+<meta name="description" content="Look up every setting with its default and, where declared, where that default came from.
+">
+<meta property="og:description" content="Look up every setting with its default and, where declared, where that default came from.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -103,7 +117,8 @@ document layer’s, stage by stage, then the coding agent’s run settings,
 and last the building blocks the document settings choose between.
 harnessr builds the tables from <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>,
 <code><a href="../reference/hr_config.html">hr_config()</a></code> and the registries at knit time, so they match
-the installed code.</p>
+the installed code. The short table in “Settings to try first” is
+written by hand.</p>
 <p>A core or document setting has a row with a description. A run
 setting of the coding agent is listed with its name, default and
 evidence label, and the guides linked beside its group describe it.</p>
@@ -138,34 +153,230 @@ and how to test a change.</p>
 <li>
 <code>where</code>: the function that takes the setting.</li>
 <li>
-<code>default</code>: the value used when you give none. A string
-appears without quotes, a set of choices shows its first choice, and
-anything else appears as R code.</li>
+<code>default</code>: the value used when you give none. A default
+of <code>NULL</code> means the function picks the value, and that is not
+always “off”: for <code>max_total_usd</code> it is a limit of 25 US
+dollars for the whole run, and <code>Inf</code> switches the limit off.
+A string appears without quotes, a set of choices shows its first
+choice, and anything else appears as R code.</li>
 <li>
 <code>tier</code>: <code>basic</code> for the few settings most runs
 change, <code>advanced</code> for the rest.</li>
 <li>
 <code>status</code>: where the default came from.
-<code>measured</code> means a measurement backs it, <code>cited</code>
-means a published source gives it, and <code>untested</code> means no
-measurement or published source backs it. A blank means nothing is
-declared, as for switches, limits and most function arguments.</li>
+<code>measured</code> means someone measured how the default does on
+labelled data, <code>cited</code> means a published source gives it, and
+<code>untested</code> means no measurement or published source backs it.
+A blank means nothing is declared, as for switches, limits and most
+function arguments.</li>
 </ul>
+<p>A table wider than the page scrolls sideways to its last columns,
+<code>tier</code> and <code>status</code>.</p>
 <p><code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> also returns the <code>source</code>
 behind each status. For the full help, see <code><a href="../reference/gr_read_spec.html">?gr_read_spec</a></code>,
 <code><a href="../reference/gr_segment_spec.html">?gr_segment_spec</a></code>, <code><a href="../reference/gr_ingest_spec.html">?gr_ingest_spec</a></code> and
 <code><a href="../reference/hr_options.html">?hr_options</a></code>.</p>
 </div>
 <div class="section level2">
+<h2 id="settings-to-try-first">Settings to try first<a class="anchor" aria-label="anchor" href="#settings-to-try-first"></a>
+</h2>
+<p>Most runs change a few settings, and <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code>
+marks those <code>basic</code>. The table below lists the basic settings
+to try first, with their defaults and when to change each:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>stage</th>
+<th>setting (default)</th>
+<th>change it when</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>ingest</td>
+<td>
+<code>clean</code> (<code>"standard"</code>)</td>
+<td>the text carries captions, a reference list or running heads you do
+not want read (<code>"academic"</code>, <code>"scan"</code>), or a
+cleaner removed something you need</td>
+</tr>
+<tr class="even">
+<td>ingest</td>
+<td>
+<code>ocr</code> (<code>"auto"</code>)</td>
+<td>scanned pages that carry a printed header or stamp of 40 or more
+characters come back holding only that text (<code>"always"</code>), or
+pages of figures in a born-digital file are read by OCR for nothing
+(<code>"never"</code>)</td>
+</tr>
+<tr class="odd">
+<td>ingest</td>
+<td>
+<code>min_chars</code> (20)</td>
+<td>short documents are refused that should be read, or near-empty
+extractions get through</td>
+</tr>
+<tr class="even">
+<td>segment</td>
+<td>
+<code>method</code> (<code>"paragraph"</code>)</td>
+<td>the document has headings to cut at (<code>"structural"</code>),
+pages that stand alone (<code>"page"</code>), or no paragraph breaks
+(<code>"sentence"</code>)</td>
+</tr>
+<tr class="odd">
+<td>segment</td>
+<td>
+<code>max_tokens</code> (1200)</td>
+<td>a reader that sends every chunk makes too many requests (raise it),
+or one that picks a few sends too much text around the answer (lower
+it)</td>
+</tr>
+<tr class="even">
+<td>segment</td>
+<td>
+<code>overlap_tokens</code> (0)</td>
+<td>answers fall across the cut between two chunks</td>
+</tr>
+<tr class="odd">
+<td>read</td>
+<td>
+<code>reader</code> (<code>"map_reduce"</code>)</td>
+<td>the question is one fact in a long document
+(<code>"retrieve"</code>), or needs exact quotations
+(<code>"skim"</code>); see “Choosing a recipe” in
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>
+</td>
+</tr>
+<tr class="even">
+<td>read</td>
+<td>
+<code>model</code> (the client’s)</td>
+<td>a cheaper model answers as well on your documents, or a stronger one
+is needed</td>
+</tr>
+<tr class="odd">
+<td>read</td>
+<td>
+<code>top_k</code> (6)</td>
+<td>the chunk with the answer is not among those sent (raise it), or the
+prompt carries many unrelated chunks (lower it)</td>
+</tr>
+<tr class="even">
+<td>read</td>
+<td>
+<code>cite</code> (<code>FALSE</code>)</td>
+<td>you need to trace each statement to a chunk and a page</td>
+</tr>
+<tr class="odd">
+<td>read</td>
+<td>
+<code>verify</code> (<code>FALSE</code>)</td>
+<td>you will act on quotations without reading the source</td>
+</tr>
+<tr class="even">
+<td>read</td>
+<td>
+<code>recipe</code> (<code>"thorough"</code>), <code>store</code>
+(none) and <code>max_total_usd</code> (25 US dollars for the whole run)
+of <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code>
+</td>
+<td>a folder needs another recipe, a run is long enough to be
+interrupted, or the run should be allowed to spend more or less in
+all</td>
+</tr>
+<tr class="odd">
+<td>screen</td>
+<td>
+<code>screen_tokens</code> of <code><a href="../reference/gr_screen.html">gr_screen()</a></code> (all that
+fits)</td>
+<td>the deciding sentence lies past the cap</td>
+</tr>
+<tr class="even">
+<td>screen</td>
+<td>
+<code>recall_target</code> and <code>conf</code> (0.95 each),
+<code>n</code> and <code>of</code> of <code><a href="../reference/gr_reference.html">gr_reference()</a></code>
+</td>
+<td>your protocol promises a different recall, or the sample is too
+small to show it</td>
+</tr>
+<tr class="odd">
+<td>extract</td>
+<td>
+<code>resolve</code> (<code>"first"</code>)</td>
+<td>chunks of one document disagree and the later value is the right
+one</td>
+</tr>
+<tr class="even">
+<td>extract</td>
+<td>
+<code>require_quote</code> (<code>FALSE</code>)</td>
+<td>the protocol says no quote, no datum</td>
+</tr>
+<tr class="odd">
+<td>synthesise</td>
+<td>
+<code>coherence</code> (<code>FALSE</code>)</td>
+<td>the sections read as separate pieces, with terms that drift and
+studies introduced twice</td>
+</tr>
+<tr class="even">
+<td>synthesise</td>
+<td>
+<code>cite_style</code> (<code>"auto"</code>)</td>
+<td>the review needs numbered citations or plain markers</td>
+</tr>
+<tr class="odd">
+<td>evaluate</td>
+<td>
+<code>runs</code> (5) of <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code>
+</td>
+<td>the report’s notes ask for 10</td>
+</tr>
+<tr class="even">
+<td>evaluate</td>
+<td>
+<code>governor</code> of <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> (the options’
+limits)</td>
+<td>always, for a benchmark: size it for arms x items x runs x requests
+per run</td>
+</tr>
+<tr class="odd">
+<td>options</td>
+<td>
+<code>max_cost_usd</code> (5) and <code>max_calls</code> (400)</td>
+<td>a run is stopped that should finish, or you want a mistake to stop
+sooner</td>
+</tr>
+<tr class="even">
+<td>options</td>
+<td>
+<code>cache_dir</code> (a temporary directory)</td>
+<td>a long run should be paid for once and survive the session</td>
+</tr>
+</tbody>
+</table>
+<p>Most of these defaults are provisional; see “Where defaults come
+from” below. The spending limits are the exception: they are safety
+rules and stay on.</p>
+</div>
+<div class="section level2">
 <h2 id="where-defaults-come-from">Where defaults come from<a class="anchor" aria-label="anchor" href="#where-defaults-come-from"></a>
 </h2>
 <p>Every default on this page is the value the installed code uses. Two
-sets of labels say how firm each one is.</p>
+sets of labels say how firm a default is.</p>
 <p>The <code>status</code> column of the core and document tables has
-three values: <code>measured</code> (a comparison of the options backs
-the default), <code>cited</code> (a published source or a design rule
-gives it) and <code>untested</code> (a starting value nobody has
-compared with the alternatives yet).</p>
+three values: <code>measured</code> (the default was measured on
+labelled data; the <code>source</code> column of
+<code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> says what was measured and whether the
+value was tuned), <code>cited</code> (a published source or a design
+rule gives it) and <code>untested</code> (a starting value nobody has
+compared with the alternatives yet). Where the column is blank, nothing
+is declared about the default.</p>
 <p>The run settings of the coding agent print with one of four evidence
 labels:</p>
 <ul>
@@ -199,11 +410,11 @@ as <code><a href="../articles/compare.html">vignette("compare")</a></code> and
 <code><a href="../articles/experiments.html">vignette("experiments")</a></code> describe.</p>
 <p>Each stage takes its settings in one place. You set options for the
 session with <code><a href="../reference/hr_options.html">hr_options()</a></code>. Ingest, segment and read
-settings go in a spec (<code>gr_read_spec(top_k = 4)</code>), in a
-recipe, or by name to <code><a href="../reference/answer_document.html">answer_document()</a></code>,
-<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> and <code><a href="../reference/gr_arm.html">gr_arm()</a></code>, which put each on
-the step it belongs to. Evaluation and review settings are arguments of
-their functions.</p>
+settings go in a spec (<code>top_k = 4</code> in
+<code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code>), in a recipe, or by name to
+<code><a href="../reference/answer_document.html">answer_document()</a></code>, <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> and
+<code><a href="../reference/gr_arm.html">gr_arm()</a></code>, which put each on the step it belongs to.
+Evaluation and review settings are arguments of their functions.</p>
 <p>To find out whether a value works better on your documents, build one
 arm per value with <code><a href="../reference/hr_sweep.html">hr_sweep()</a></code> and compare the arms with
 <code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code> and <code><a href="../reference/hr_report.html">hr_report()</a></code>, as
@@ -217,14 +428,18 @@ reports which values sent the same requests.</p>
 <span>  <span class="co"># HTML tag and vanish. A &lt; inside backticks would show as "&amp;lt;", so keep</span></span>
 <span>  <span class="co"># it out of code spans.</span></span>
 <span>  <span class="va">lt</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub</a></span><span class="op">(</span><span class="st">"&lt;"</span>, <span class="st">"&amp;lt;"</span>, <span class="va">x</span>, fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span>  <span class="co"># Two bare dollar signs would turn all between them into a formula.</span></span>
+<span>  <span class="va">dollar</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">gsub</a></span><span class="op">(</span><span class="st">"`[^`]*`(*SKIP)(*FAIL)|[$]"</span>, <span class="st">"\\\\$"</span>, <span class="va">x</span>, perl <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span>  <span class="va">name</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">guide</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"`"</span>, <span class="va">s</span><span class="op">$</span><span class="va">name</span>, <span class="st">"`"</span><span class="op">)</span>,</span>
 <span>                 <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"[`%s`](%s.html#%s)"</span>, <span class="va">s</span><span class="op">$</span><span class="va">name</span>, <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">"#.*"</span>, <span class="st">""</span>, <span class="va">s</span><span class="op">$</span><span class="va">guide</span><span class="op">)</span>,</span>
 <span>                         <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">sub</a></span><span class="op">(</span><span class="st">".*#"</span>, <span class="st">""</span>, <span class="va">s</span><span class="op">$</span><span class="va">guide</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>setting <span class="op">=</span> <span class="va">name</span>, where <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"`"</span>, <span class="va">s</span><span class="op">$</span><span class="va">where</span>, <span class="st">"`"</span><span class="op">)</span>,</span>
-<span>                          default <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"`"</span>, <span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">default</span><span class="op">)</span>, <span class="st">"`"</span><span class="op">)</span>,</span>
-<span>                          tier <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">tier</span>, status <span class="op">=</span> <span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">status</span><span class="op">)</span>,</span>
-<span>                          description <span class="op">=</span> <span class="fu">lt</span><span class="op">(</span><span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">description</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>               row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="va">table</span> <span class="op">&lt;-</span> <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>setting <span class="op">=</span> <span class="va">name</span>, where <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"`"</span>, <span class="va">s</span><span class="op">$</span><span class="va">where</span>, <span class="st">"`"</span><span class="op">)</span>,</span>
+<span>                                   default <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"`"</span>, <span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">default</span><span class="op">)</span>, <span class="st">"`"</span><span class="op">)</span>,</span>
+<span>                                   description <span class="op">=</span> <span class="fu">dollar</span><span class="op">(</span><span class="fu">lt</span><span class="op">(</span><span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">description</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                                   tier <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">tier</span>, status <span class="op">=</span> <span class="fu">esc</span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">status</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                        format <span class="op">=</span> <span class="st">"pipe"</span>, row.names <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span>  <span class="co"># The website's style sheet sizes the columns by this class.</span></span>
+<span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/asis_output.html" class="external-link">asis_output</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"::: {.settings-table}"</span>, <span class="va">table</span>, <span class="st">":::"</span>, <span class="st">""</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">"\n"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span></code></pre></div>
 </div>
 <div class="section level2">
@@ -246,462 +461,460 @@ its own: the model, endpoint, retries and actor in
 reserve in <code><a href="../articles/context.html">vignette("context")</a></code>, the reasoning floor in
 <code><a href="../articles/effort.html">vignette("effort")</a></code>, and the limits in
 <code><a href="../articles/runs.html">vignette("runs")</a></code>.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="6%">
 <col width="3%">
 <col width="5%">
-<col width="1%">
-<col width="1%">
 <col width="80%">
+<col width="1%">
+<col width="1%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>verbose</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>TRUE</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">Print a line for each ingest, segment and read
 stage.</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="models.html#set-tokenizer"><code>tokenizer</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>heuristic</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Token counter: “heuristic” (conservative, no
 dependencies), “words”, “chars”, “tiktoken” (needs reticulate), or a
 name registered via hr_set_tokenizer().</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-endpoint"><code>model</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>gpt-5.6-terra</code></td>
+<td align="left">Default chat model.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Default chat model.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-endpoint"><code>embedding_model</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>text-embedding-3-small</code></td>
+<td align="left">Default embedding model.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Default embedding model.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-endpoint"><code>api_base</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>https://api.openai.com/v1</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">API root; point this at a proxy or a compatible
 endpoint.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-endpoint"><code>api_headers</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>character(0)</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Named character vector of extra HTTP headers sent with
 every request, for gateways that do not authenticate with a bearer
 token.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-endpoint"><code>api</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>responses</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“responses” or “chat” request shape, or “messages” for
 Anthropic’s Messages API (see hr_client()).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-temperature"><code>temperature</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Default sampling temperature.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Default sampling temperature.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-retries"><code>max_retries</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>4</code></td>
+<td align="left">Retries for transient failures.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Retries for transient failures.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-retries"><code>retry_pause_base</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>2</code></td>
+<td align="left">Seconds; exponential backoff base.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Seconds; exponential backoff base.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-retries"><code>request_timeout</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>120</code></td>
+<td align="left">Per-request timeout, seconds.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Per-request timeout, seconds.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-safety-margin"><code>safety_margin</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Fraction of the context window left unused to absorb
 tokenizer error.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-reply-reserve"><code>min_output_tokens</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>256</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Floor on the completion room hr_budget() reserves when
 no reserve_output is given.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>cache_documents</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>TRUE</code></td>
+<td align="left">Cache ingestion per file + settings.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Cache ingestion per file + settings.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>cache_embeddings</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>TRUE</code></td>
+<td align="left">Cache embeddings per text + model.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Cache embeddings per text + model.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>cache_dir</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Directory hr_cache() stores model responses in.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Directory hr_cache() stores model responses in.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>embedder</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Which registered embedder to use.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Which registered embedder to use.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
+<td align="left">Run per-chunk calls concurrently.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Run per-chunk calls concurrently.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>workers</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>4</code></td>
+<td align="left">Worker processes when parallel is TRUE.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Worker processes when parallel is TRUE.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-limits"><code>max_cost_usd</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>5</code></td>
+<td align="left">Spending limit per run, in USD.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Spending limit per run, in USD.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="runs.html#set-limits"><code>max_calls</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>400</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">Hard cap on model calls per run, checked before every
 request.</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-limits"><code>max_tokens_total</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Most tokens one run may use: the prompt and reply
 tokens of every call, cache hits included, and the text sent to be
 embedded.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="runs.html#set-limits"><code>max_output_tokens</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">The largest output cap one request may be sent
 with.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-limits"><code>allowed_models</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Character vector of the model ids a run may call, chat
 and embedding models alike.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="models.html#set-unpriced"><code>allow_unpriced</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>TRUE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether a chat model with no registered price may be
 called while max_cost_usd is set.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-limits"><code>reserve_calls</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Calls held back from max_calls for a run’s closing
 requests, such as a reader’s final answer.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="runs.html#set-limits"><code>reserve_usd</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Dollars held back from max_cost_usd for a run’s closing
 requests, in the same way.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-overflow"><code>on_overflow</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>error</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">What a request does when the provider refuses its
 prompt as longer than the model’s context window (an error of class
 hr_context_overflow; see hr_call()).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-credentials"><code>command_hide_env</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>character(0)</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">More variables to hide from the programs
 hr_step_command() runs: a character vector of regular expressions
 matched against variable names, without regard to case, such as
 “^MY_GATEWAY$”.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-credentials"><code>command_env_keep</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The only variables the programs hr_step_command() runs
 may see.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-credentials"><code>command_temp_home</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether hr_step_command() runs its program with HOME
 (and USERPROFILE on Windows) set to an empty folder made for the call,
 so it does not read your configuration files and stored logins.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-credentials"><code>command_hide_url_credentials</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether hr_step_command() also hides a variable whose
 value is a URL with a user and a password, one that matches
 ://[^/:@]+:[^@]+@, such as DATABASE_URL=postgres://user:<a href="mailto:pass@host" class="email">pass@host</a>/db.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="core.html#set-credentials"><code>mask_secrets</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether key-shaped strings are replaced with
 &lt;masked&gt; in the copies harnessr stores or shows: the output a
 command step keeps, the file hr_trace_save() writes, and a printed
 trace.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>secret_guard</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether hr_call() refuses, with an error of class
 hr_secret_outbound, a request whose messages, tools, JSON schema or
 extra body fields (the call’s and the client’s extra_body) carry the
 value of a credential variable: a variable hr_step_command() hides as a
 credential, such as OPENAI_API_KEY, with a value of 8 characters or
 more, also when command_env_keep shows it to programs.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>offline_only</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether a request that would reach a model is refused,
 with an error of class hr_offline_only: one sent over HTTP, through an
 ellmer chat, or to a backend function, and an embeddings request
 (hr_embed()’s fallback then decides).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="models.html#set-price-age"><code>price_max_age_days</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>120</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How old a price may be, in days, before a cost computed
 from it warns with class hr_stale_price.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="models.html#set-unknown-model"><code>unknown_model_action</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>warn</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“warn” or “error” when a model id is not in the
 registry.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="core.html#set-actor"><code>actor</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">A named list (or character vector) of the actor fields
 every hr_trace() records: system, owner, run_by, purpose and
 approved_by, each one string.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>auto_max_tokens</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>50000</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The largest document, in tokens, that answer_document()
 with recipe = “auto” reads with “fast” (one request); a larger one is
 read with “thorough”.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>auto_room_share</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.5</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The second condition of that choice: the document must
 fill at most this share of the input room hr_budget() leaves on every
 model of the run.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>auto_threshold</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>fixed</code></td>
+<td align="left">How that choice sets its cut-off.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How that choice sets its cut-off.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-auto"><code>auto_routes</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">That choice for one model: a list named by model id,
 each entry a list of max_tokens, the cut-off, and above, what reads a
 longer document (“thorough”, “retrieve” or “agentic”).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="effort.html#set-reasoning-floor"><code>reasoning_floor</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>2048</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The smallest output cap a request to a reasoning model
 is sent with.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-reply-reserve"><code>output_reserve_share</code></a></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.25</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of the usable window hr_budget() reserves for
 the reply when no reserve_output is given, between min_output_tokens and
 the model’s output limit.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>near_verbatim_sim</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.9</code></td>
+<td align="left">The least similarity a quotation of
+near_verbatim_short_chars characters or more needs for the edit-distance
+matcher to score it near_verbatim (see gr_verify_evidence()).</td>
 <td align="left">advanced</td>
 <td align="left">measured</td>
-<td align="left">The least similarity a quotation of at least
-near_verbatim_short_chars characters (after normalising), and one
-shorter than that, needs for the edit-distance matcher to score it
-near_verbatim (see gr_verify_evidence()).</td>
 </tr>
 <tr class="even">
 <td align="left"><code>near_verbatim_sim_short</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>0.95</code></td>
+<td align="left">The least similarity a quotation shorter than
+near_verbatim_short_chars needs to be scored near_verbatim.</td>
 <td align="left">advanced</td>
 <td align="left">measured</td>
-<td align="left">The least similarity a quotation of at least
-near_verbatim_short_chars characters (after normalising), and one
-shorter than that, needs for the edit-distance matcher to score it
-near_verbatim (see gr_verify_evidence()).</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>near_verbatim_short_chars</code></td>
 <td align="left"><code><a href="../reference/hr_options.html">hr_options()</a></code></td>
 <td align="left"><code>40</code></td>
+<td align="left">The length in characters, after normalising, below
+which a quotation is held to near_verbatim_sim_short instead of
+near_verbatim_sim.</td>
 <td align="left">advanced</td>
 <td align="left">measured</td>
-<td align="left">The least similarity a quotation of at least
-near_verbatim_short_chars characters (after normalising), and one
-shorter than that, needs for the edit-distance matcher to score it
-near_verbatim (see gr_verify_evidence()).</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="evaluation">Evaluation<a class="anchor" aria-label="anchor" href="#evaluation"></a>
@@ -715,226 +928,345 @@ cover them, and “The governor of a benchmark or a batch” in
 <code><a href="../articles/runs.html">vignette("runs")</a></code> covers the <code>governor</code> a
 benchmark is held to. <code><a href="../reference/gr_compare.html">gr_compare()</a></code> belongs to the document
 layer, and this table lists it with the other comparisons.</p>
-<table class="table">
+<div class="settings-table">
+<table style="width:100%;" class="table">
 <colgroup>
 <col width="4%">
 <col width="5%">
 <col width="7%">
-<col width="1%">
-<col width="1%">
 <col width="79%">
+<col width="1%">
+<col width="1%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>runs</code></td>
 <td align="left"><code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td align="left"><code>5</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">The number of times each arm runs on each item: a whole
 number, at least 1.</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>scorer</code></td>
 <td align="left"><code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td align="left"><code><a href="../reference/hr_scorer.html">hr_scorer_exact()</a></code></td>
+<td align="left">An hr_scorer(); hr_scorer_exact() by default.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">An hr_scorer(); hr_scorer_exact() by default.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>split</code></td>
 <td align="left"><code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td align="left"><code>test</code></td>
+<td align="left">The split or splits of the reference to run on.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">The split or splits of the reference to run on.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-governor"><code>governor</code></a></td>
 <td align="left"><code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">An hr_governor() the whole benchmark is held to, or
 NULL to take the limits from hr_options().</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>seed</code></td>
 <td align="left"><code><a href="../reference/hr_benchmark.html">hr_benchmark()</a></code></td>
 <td align="left"><code>1</code></td>
+<td align="left">The seed of the arms’ private random stream, one number
+in the range set.seed() takes: at most .Machine$integer.max either side
+of 0.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">The seed of the arms’ private random stream, one number
-in the range set.seed() takes: at most .Machine<span class="math inline">$integer.max either side of
-0.                                                                                                                                                                                                                                                |
-|`contrasts`         |`hr_report()`            |`NULL`                            |advanced
-|         |Pairs of arms to compare: a two-column character matrix of
-arm names, each row giving first minus
-second.                                                                                                                                                                                                                                                                            |
-|`B`                 |`hr_report()`            |`2000`                            |advanced
-|         |Number of cluster bootstrap resamples, at least
-100.                                                                                                                                                                                                                                                                                                                                 |
-|`conf`              |`hr_report()`            |`0.95`                            |basic    |         |Confidence
-level of every
-interval.                                                                                                                                                                                                                                                                                                                                                  |
-|`k`                 |`hr_report()`            |`c(1, 3,
-5)`                      |advanced |         |The values of k for
-pass^k.                                                                                                                                                                                                                                                                                                                                                          |
-|`seed`              |`hr_report()`            |`1`                               |advanced
-|         |Seed of the private random stream the resamples are drawn
-from; the caller's random state is left as it
-was.                                                                                                                                                                                                                                                                         |
-|`method`            |`hr_report()`            |`auto`                            |basic    |         |"auto",
-"bootstrap", "cluster_t", "bayes" or "exact", as
-above.                                                                                                                                                                                                                                                                                                                      |
-|`confirmatory`      |`hr_report()`            |`FALSE`                           |advanced
-|         |TRUE for a confirmatory report, which raises the default B to
-5000 and refuses dev-split
-rows.                                                                                                                                                                                                                                                                                       |
-|`auto_bootstrap_at` |`hr_report()`            |`c(items = 300, clusters
-= 30)`   |advanced |         |Under method = "auto", the size at which
-the report switches from the cluster-robust t interval to the
-studentised cluster bootstrap: c(items = , clusters = ), both
-reached.                                                                                                                                                                                                        |
-|`min_runs`          |`hr_report()`            |`5`                               |advanced
-|         |The fewest runs for which the report gives intervals; below
-it the report is descriptive
-only.                                                                                                                                                                                                                                                                                       |
-|`budget_stops`      |`hr_report()`            |`withhold`                        |advanced
-|untested |What the registered non-inferiority test does when a
+</tr>
+<tr class="even">
+<td align="left"><code>contrasts</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">Pairs of arms to compare: a two-column character matrix
+of arm names, each row giving first minus second.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>B</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>2000</code></td>
+<td align="left">Number of cluster bootstrap resamples, at least
+100.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>conf</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>0.95</code></td>
+<td align="left">Confidence level of every interval.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>k</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>c(1, 3, 5)</code></td>
+<td align="left">The values of k for pass^k.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>seed</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>1</code></td>
+<td align="left">Seed of the private random stream the resamples are
+drawn from; the caller’s random state is left as it was.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>method</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>auto</code></td>
+<td align="left">“auto”, “bootstrap”, “cluster_t”, “bayes” or “exact”,
+as above.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>confirmatory</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">TRUE for a confirmatory report, which raises the
+default B to 5000 and refuses dev-split rows.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>auto_bootstrap_at</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>c(items = 300, clusters = 30)</code></td>
+<td align="left">Under method = “auto”, the size at which the report
+switches from the cluster-robust t interval to the studentised cluster
+bootstrap: c(items = , clusters = ), both reached.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>min_runs</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>5</code></td>
+<td align="left">The fewest runs for which the report gives intervals;
+below it the report is descriptive only.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>budget_stops</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>withhold</code></td>
+<td align="left">What the registered non-inferiority test does when a
 reportable run of an arm the registration names ended in a budget stop:
-"withhold" (the default, the test is not run), "drop_items" (it runs on
+“withhold” (the default, the test is not run), “drop_items” (it runs on
 the items none of those arms was stopped on, and only when the stops
-look like the budget running out) or "count_wrong" (the stops count as
-wrong, as elsewhere in the report). |
-|`registered_items`  |`hr_report()`            |`require`                         |advanced
-|untested |What a report with a registration does when the table does
-not hold the items the registration was made for: "require" (the
-default) refuses it with hr_registration_mismatch, "note" reports it and
-says so in a
-note.                                                                                                                                                              |
-|`mode`              |`hr_judge()`             |`select`                          |basic    |         |"select",
-"grade" or
-"pairwise".                                                                                                                                                                                                                                                                                                                                                     |
-|`model`             |`hr_judge()`             |`NULL`                            |basic    |         |The
-judge's model; the client's model when
-NULL.                                                                                                                                                                                                                                                                                                                                     |
-|`orders`            |`hr_judge()`             |`2`                               |basic    |         |Presentation
-orders.                                                                                                                                                                                                                                                                                                                                                                 |
-|[`governor`](runs.html#set-governor)|`hr_judge()`             |`NULL`                            |advanced
-|         |Optional hr_governor() for the judge's
-requests.                                                                                                                                                                                                                                                                                                                                     |
-|`draw_index`        |`hr_judge()`             |`0`                               |advanced
-|         |Draw index passed to every request (see
-hr_call()).                                                                                                                                                                                                                                                                                                                                  |
-|`effort`            |`hr_judge()`             |`NULL`                            |advanced
-|untested |Reasoning effort for the judge's requests, as in hr_call();
-NULL (the default) sends
-none.                                                                                                                                                                                                                                                                                           |
-|`positive`          |`hr_judge()`             |`NULL`                            |advanced
-|untested |For "grade", the grade that counts as positive, as in
-hr_judge_config(): the first allowed grade by
-default.                                                                                                                                                                                                                                                                         |
-|`recipes`           |`gr_compare()`           |`c("fast", "needle",
-"thorough")` |basic    |         |A character vector of recipe names, or
-a list of
-gr_recipes.                                                                                                                                                                                                                                                                                                                         |
-|`allow_duplicates`  |`gr_compare()`           |`FALSE`                           |advanced
-|         |Run duplicates anyway (useful at temperature &gt; 0 to
-measure
-variance).                                                                                                                                                                                                                                                                                                               |
-|`on_error`          |`gr_compare()`           |`continue`                        |advanced
-|         |"continue" keeps going and records the failure, also that of
-a recipe whose own ingestion settings fail; "stop" aborts the whole
-comparison.                                                                                                                                                                                                                                         |
-|[`strata`](evaluate.html#set-errcorr)|`hr_error_correlation()`
-|`NULL`                            |advanced |untested |NULL to stratify
-by difficulty, or each item's stratum: a vector named by item, or one
-value per item in the order of unique(bench$</span>item).</td>
+look like the budget running out) or “count_wrong” (the stops count as
+wrong, as elsewhere in the report).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+</tr>
+<tr class="even">
+<td align="left"><code>registered_items</code></td>
+<td align="left"><code><a href="../reference/hr_report.html">hr_report()</a></code></td>
+<td align="left"><code>require</code></td>
+<td align="left">What a report with a registration does when the table
+does not hold the items the registration was made for: “require” (the
+default) refuses it with hr_registration_mismatch, “note” reports it and
+says so in a note.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>mode</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>select</code></td>
+<td align="left">“select”, “grade” or “pairwise”.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>model</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">The judge’s model; the client’s model when NULL.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>orders</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>2</code></td>
+<td align="left">Presentation orders.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><a href="runs.html#set-governor"><code>governor</code></a></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">Optional hr_governor() for the judge’s requests.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>draw_index</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>0</code></td>
+<td align="left">Draw index passed to every request (see
+hr_call()).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>effort</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">Reasoning effort for the judge’s requests, as in
+hr_call(); NULL (the default) sends none.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>positive</code></td>
+<td align="left"><code><a href="../reference/hr_judge.html">hr_judge()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">For “grade”, the grade that counts as positive, as in
+hr_judge_config(): the first allowed grade by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
+</tr>
+<tr class="even">
+<td align="left"><code>recipes</code></td>
+<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
+<td align="left"><code>c("fast", "needle", "thorough")</code></td>
+<td align="left">A character vector of recipe names, or a list of
+gr_recipes.</td>
+<td align="left">basic</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><code>allow_duplicates</code></td>
+<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
+<td align="left"><code>FALSE</code></td>
+<td align="left">Run duplicates anyway (useful at temperature &gt; 0 to
+measure variance).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="even">
+<td align="left"><code>on_error</code></td>
+<td align="left"><code><a href="../reference/gr_compare.html">gr_compare()</a></code></td>
+<td align="left"><code>continue</code></td>
+<td align="left">“continue” keeps going and records the failure, also
+that of a recipe whose own ingestion settings fail; “stop” aborts the
+whole comparison.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
+</tr>
+<tr class="odd">
+<td align="left"><a href="evaluate.html#set-errcorr"><code>strata</code></a></td>
+<td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
+<td align="left"><code>NULL</code></td>
+<td align="left">NULL to stratify by difficulty, or each item’s stratum:
+a vector named by item, or one value per item in the order of
+unique(bench$item).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_strata</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>3</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The number of difficulty strata, when strata is NULL: a
 whole number from 1 to 10, default 3.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>n_check</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>10</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The number of items every arm got wrong to sample for a
 hand check: a whole number, 0 or more, default 10.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>held_out</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>TRUE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">TRUE (the default) reads only the rows that count as
 evidence (reportable, so not the dev split); FALSE reads every row.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="evaluate.html#set-errcorr"><code>seed</code></a></td>
 <td align="left"><code><a href="../reference/hr_error_correlation.html">hr_error_correlation()</a></code></td>
 <td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The seed of the private random stream the sample is
 drawn with; the caller’s random state is left as it was.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="evaluate.html#set-command-parse"><code>parse</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>exit</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">How the step reads the result: “exit” or
 “testthat”.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-timeout"><code>timeout</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>60</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Seconds the program may run before it is stopped, from
 1 to 86400.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="evaluate.html#set-command-held"><code>held</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether the result is kept from the steps after this
 one and left for the scorer.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="evaluate.html#set-command-expect-pass"><code>expect_pass</code></a></td>
 <td align="left"><code><a href="../reference/hr_step_command.html">hr_step_command()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The exact PASS count a testthat run must report to
 pass, or NULL for none.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="conversations">Conversations<a class="anchor" aria-label="anchor" href="#conversations"></a>
@@ -945,261 +1277,263 @@ governor a conversation runs under, the label of its requests, the tag
 each kind of turn gets, how old turns are masked or summarised, the
 decisions ledger, and restarts. “Conversations” in
 <code><a href="../articles/context.html">vignette("context")</a></code> covers them.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="5%">
 <col width="5%">
 <col width="3%">
-<col width="2%">
-<col width="2%">
 <col width="81%">
+<col width="2%">
+<col width="2%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) for the client’s model, or a model
 id every request of the conversation uses.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="runs.html#set-governor"><code>governor</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default), or an hr_governor() whose limits
 hold for the whole conversation.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>label</code></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>conversation</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The label of each request in the trace; “conversation”
 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-masking"><code>condense</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>none</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How a request is built from the history: “none” (the
 default) sends the whole history, “mask” replaces old turns with ID
 stubs once the history passes mask_trigger, “summary” replaces segments
 of old turns with summaries once it passes summary_trigger, and
 “mask_then_summary” masks first and summarises what is still over.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-masking"><code>mask_trigger</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>0.85</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of the budget, above 0 and at most 1, that
 the history must pass before turns are masked; 0.85 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-masking"><code>mask_keep</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>0.5</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of the budget, above 0 and at most
 mask_trigger, that masking brings the history down to; 0.5 by
 default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-masking"><code>mask_recent</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>4</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many of the newest turns are never masked, a whole
 number of 0 or more; 4 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-masking"><code>mask_tags</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>refetchable</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The tags of the turns masking may replace:
 “refetchable” (the default), or c(“refetchable”, “verbatim”) to also
 leave out verbatim turns, each as a whole.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-masking"><code>budget</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) for the input room hr_budget() gives
 the conversation’s model, or a positive number of tokens.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-ledger"><code>ledger</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">FALSE (the default), or TRUE to keep a decisions ledger
 and send it with each request.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-ledger"><code>ledger_propose</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">FALSE (the default), or TRUE for hr_say() to ask the
 model for changes to the ledger after each reply, with
 hr_ledger_propose().</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-restart"><code>restart_trigger</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) for no restart unless you call
 hr_restart(), or the share of the budget, above 0 and at most 1, a
 request must pass for hr_say() to restart first.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-restart"><code>restart_chars</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>8000</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many characters of your pinned turns a restart
 message may carry, a whole number of 0 or more; 8000 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-summary"><code>summary_model</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default), or the model id that writes the
 summaries, on summary_client or else on client.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-summary"><code>summary_client</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) for the conversation’s client, or
 another client that writes the summaries.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-summary"><code>summary_effort</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default), or the reasoning effort of the
 summary requests, as hr_call() takes it.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-summary"><code>summary_max_output</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) for the client’s output cap, or the
 output cap of a summary request, a whole number of 1 or more.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-summary"><code>summary_tags</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>refetchable</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The tags of the turns summaries may fold: “refetchable”
 (the default), or c(“refetchable”, “verbatim”) to fold the model’s
 replies too.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-summary"><code>summary_trigger</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>0.85</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of the budget, above 0 and at most 1, that
 the history must pass before turns are summarised; 0.85 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-summary"><code>summary_keep</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>0.5</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of the budget, above 0 and at most
 summary_trigger, that summaries bring the history down to; 0.5 by
 default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-summary"><code>summary_recent</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>4</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many of the newest turns are never summarised, a
 whole number of 0 or more; 4 by default.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-summary"><code>summary_segment</code></a></td>
 <td align="left"><code><a href="../reference/hr_conversation.html">hr_conversation()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default) to summarise each run of turns
 between two kept turns as one segment, or the most turns one summary may
 stand for, a whole number of 1 or more.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-turn-tags"><code>tag</code></a></td>
 <td align="left"><code><a href="../reference/hr_say.html">hr_say()</a></code></td>
 <td align="left"><code>pinned</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">The user turn’s tag: “pinned” (the default), “verbatim”
 or “refetchable”.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="context.html#set-turn-tags"><code>reply_tag</code></a></td>
 <td align="left"><code><a href="../reference/hr_say.html">hr_say()</a></code></td>
 <td align="left"><code>verbatim</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The reply’s tag: “verbatim” (the default), “pinned” or
 “refetchable”.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="context.html#set-turn-tags"><code>tag</code></a></td>
 <td align="left"><code><a href="../reference/hr_add_turn.html">hr_add_turn()</a></code></td>
 <td align="left"><code>refetchable</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The turn’s tag: “refetchable” (the default), “verbatim”
 or “pinned”.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 <div class="section level2">
@@ -1217,415 +1551,419 @@ entries of <code>cleaner_opts</code> and <code>layout_opts</code> appear
 under their parent’s name, as
 <code>cleaner_opts.references_after</code>.
 <code><a href="../articles/ingest.html">vignette("ingest")</a></code> covers them.</p>
-<table class="table">
+<div class="settings-table">
+<table style="width:100%;" class="table">
 <colgroup>
 <col width="17%">
 <col width="9%">
 <col width="5%">
-<col width="4%">
-<col width="4%">
 <col width="58%">
+<col width="4%">
+<col width="4%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>auto</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">When to OCR a page: with no text layer, always, or
 never.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>hidden_text</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>off</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Look for text a reader would not see: off, flag it, or
 drop it.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>layout</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>auto</code></td>
+<td align="left">How a PDF page’s text is put in reading order.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How a PDF page’s text is put in reading order.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="ingest.html#set-clean"><code>clean</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>standard</code></td>
+<td align="left">A cleaning preset, or cleaner names.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">A cleaning preset, or cleaner names.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_lang</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>eng</code></td>
+<td align="left">Tesseract language code.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Tesseract language code.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_dpi</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>300</code></td>
+<td align="left">Render density for PDF OCR.</td>
 <td align="left">advanced</td>
 <td align="left">cited</td>
-<td align="left">Render density for PDF OCR.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_min_chars</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>40</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">A page with fewer characters is OCRed under ocr =
 ‘auto’.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>min_chars</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>20</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Refuse the document if less text than this
 survives.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>extractor</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Force an extractor instead of choosing by file
 type.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Parallelise page-level OCR.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Parallelise page-level OCR.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
+<td align="left">Extra options passed to individual cleaners.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Extra options passed to individual cleaners.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>layout_opts</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code><a href="https://rdrr.io/r/base/list.html" class="external-link">list()</a></code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Settings of the PDF running-head pass under layout =
 ‘auto’.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_trigger</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>raw_text</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Which text of a PDF page ocr_min_chars is counted on
 under ocr = ‘auto’.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="ingest.html#set-ocr"><code>ocr_confidence</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Record Tesseract’s confidence on a PDF page’s OCR
 blocks (a second pass).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.references_after</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>0.4</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For the references cleaner: the share of the text after
 which a References heading ends the text.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.header_max_chars</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>80</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For the headers_footers cleaner: the longest line that
 can be taken for a running head or foot.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="ingest.html#set-clean"><code>cleaner_opts.header_min_repeats</code></a></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>3</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For headers_footers: how many times a line must recur
 to be taken for a running head; values below 3 are read as 3.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>layout_opts.depth</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>2</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Lines at each edge of a PDF page that are candidates
 for a running head or foot.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>layout_opts.share</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>0.4</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The share of pages a line must recur on to be dropped
 as a running head or foot.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>layout_opts.min_pages</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>3</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The fewest pages a document needs before any line is
 dropped, and the fewest a line must recur on.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>layout_opts.max_chars</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>200</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The longest line, in characters, that can be a running
 head or foot.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>layout_opts.max_words</code></td>
 <td align="left"><code><a href="../reference/gr_ingest_spec.html">gr_ingest_spec()</a></code></td>
 <td align="left"><code>5</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Above this many words, a numbered line must carry its
 number where a page number is set.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="segment">Segment<a class="anchor" aria-label="anchor" href="#segment"></a>
 </h3>
 <p>harnessr cuts the text into chunks with these settings.
 <code><a href="../articles/segment.html">vignette("segment")</a></code> covers them.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="18%">
 <col width="12%">
 <col width="8%">
-<col width="5%">
-<col width="5%">
 <col width="50%">
+<col width="5%">
+<col width="5%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-contextual"><code>context_source</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>metadata</code></td>
+<td align="left">For contextual: where the context line comes from.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For contextual: where the context line comes from.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-max-tokens"><code>max_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>1200</code></td>
+<td align="left">Hard cap on chunk size, in tokens.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Hard cap on chunk size, in tokens.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-overlap"><code>overlap_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>0</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Tokens of trailing context copied into the start of the
 next chunk.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-packing"><code>min_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>0</code></td>
+<td align="left">A smaller chunk is merged into the one before it.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">A smaller chunk is merged into the one before it.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-method"><code>method</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>paragraph</code></td>
+<td align="left">The segmentation strategy.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">The segmentation strategy.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>separators</code></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For recursive: the separator cascade, strongest
 first.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>prefix_section</code></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>TRUE</code></td>
+<td align="left">For structural: prepend the heading.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For structural: prepend the heading.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>semantic_window</code></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>2</code></td>
+<td align="left">For semantic: sentences embedded together.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For semantic: sentences embedded together.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>semantic_percentile</code></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>90</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For semantic: how extreme a distance counts as a
 boundary.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-contextual"><code>proposition_batch_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>900</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For proposition: the size of each batch sent to the
 model.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Parallelise per-chunk model work.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Parallelise per-chunk model work.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-contextual"><code>context_reply_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>90</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For contextual under llm: the output cap of each
 context-line request.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-contextual"><code>context_document_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>1500</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For contextual under llm: how much of the document each
 request carries.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-contextual"><code>proposition_reply_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>2000</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For proposition: the output cap of each batch’s
 request.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-semantic"><code>semantic_threshold</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>percentile</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For semantic: how the distances between windows are cut
 into boundaries.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-tables"><code>table_packing</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>rows</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For paragraph: how the rows of a table are packed into
 chunks.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-contextual"><code>proposition_check</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>count</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For proposition: whether a proposition with no support
 in its batch is dropped.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-contextual"><code>proposition_context_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>0</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For proposition: tokens of the batch before that each
 batch’s request carries.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="segment.html#set-packing"><code>packing</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>greedy</code></td>
+<td align="left">How units are packed into chunks under the cap.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How units are packed into chunks under the cap.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="segment.html#set-packing"><code>runt_merge</code></a></td>
 <td align="left"><code><a href="../reference/gr_segment_spec.html">gr_segment_spec()</a></code></td>
 <td align="left"><code>backward</code></td>
+<td align="left">Which way a chunk under min_tokens is merged.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Which way a chunk under min_tokens is merged.</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="read">Read<a class="anchor" aria-label="anchor" href="#read"></a>
@@ -1636,507 +1974,509 @@ stage also holds the ones <code><a href="../reference/gr_read_many.html">gr_read
 <code>effort_mode</code> and <code>context_policy</code> hand a read the
 core’s effort and context rules, which <code><a href="../articles/effort.html">vignette("effort")</a></code>
 and <code><a href="../articles/context.html">vignette("context")</a></code> explain.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="10%">
 <col width="7%">
 <col width="5%">
-<col width="4%">
-<col width="4%">
 <col width="67%">
+<col width="4%">
+<col width="4%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>on_overflow</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>warn</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For stuff: truncate with a warning, or stop, when the
 document does not fit.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-context-order"><code>context_order</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>relevance</code></td>
+<td align="left">Where the selected chunks sit in the prompt.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Where the selected chunks sit in the prompt.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-context-order"><code>restate</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>auto</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Whether to repeat the question before the excerpts as
 well as after.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-premise"><code>premise</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Check the question’s assumptions against the
 document.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-verify"><code>verify</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Check the answer’s quotations against the chunks they
 cite.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-effort"><code>effort</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Reasoning effort, one level or a map named by call
 stem.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-reader"><code>reader</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>map_reduce</code></td>
+<td align="left">The reading strategy.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">The reading strategy.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Chat model id; NULL means the client’s.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Chat model id; NULL means the client’s.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Sampling temperature.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Sampling temperature.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_answer_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1500</code></td>
+<td align="left">Output cap for final answers and merges.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Output cap for final answers and merges.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_chunk_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>700</code></td>
+<td align="left">Output cap for per-chunk calls.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Output cap for per-chunk calls.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_summary_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>500</code></td>
+<td align="left">Output cap for summarisation calls.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Output cap for summarisation calls.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-top-k"><code>top_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>6</code></td>
+<td align="left">Chunks to use, for retrieve, rerank and iterative.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Chunks to use, for retrieve, rerank and iterative.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-top-k"><code>min_score</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>-Inf</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For retrieve: chunks scoring below this are
 dropped.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-mmr"><code>mmr</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Relevance against diversity when selecting chunks; 1 is
 plain top-k.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-low-score"><code>rerank_candidates</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>20</code></td>
+<td align="left">For rerank: how many chunks to score.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For rerank: how many chunks to score.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-low-score"><code>rerank_min_score</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>4</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For rerank: the score below which a chunk is
 discarded.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-merge-levels"><code>fan_in</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>5</code></td>
+<td align="left">For hierarchical: summaries combined per call.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For hierarchical: summaries combined per call.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-merge-levels"><code>max_levels</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>5</code></td>
+<td align="left">For hierarchical: the recursion depth cap.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For hierarchical: the recursion depth cap.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_rounds</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>4</code></td>
+<td align="left">For iterative: retrieve-assess cycles.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For iterative: retrieve-assess cycles.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_tool_steps</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>8</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For agentic: the most model requests of its tool
 loop.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>preview_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1200</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For preview: the cap on the outline the planner
 sees.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>members</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">For ensemble: the reader names to combine.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">For ensemble: the reader names to combine.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-verify"><code>cite</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
+<td align="left">Ask for chunk-level citations in the answer.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Ask for chunk-level citations in the answer.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-reader"><code>skim_model</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">An optional model for extraction, reranking and preview
 skims.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-reader"><code>summary_model</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">A cheaper model for hierarchical’s summaries.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">A cheaper model for hierarchical’s summaries.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>parallel</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Run per-chunk calls in parallel.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Run per-chunk calls in parallel.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>delay_between_calls</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0</code></td>
+<td align="left">Seconds to sleep between sequential calls.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">Seconds to sleep between sequential calls.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-verify"><code>accept_near_verbatim</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under verify, let a near-verbatim quotation stop the
 iterative reader.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-merge-levels"><code>max_merge_levels</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>6</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Merge levels after which a reader runs at most one
 more, then returns its findings unmerged.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-context-order"><code>restate_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1200</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under restate = ‘auto’, the body length above which the
 question is repeated.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>bm25_k1</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>1.5</code></td>
-<td align="left">advanced</td>
-<td align="left">cited</td>
 <td align="left">BM25 term-frequency saturation, for rerank’s prefilter
 and lexical retrieve.</td>
+<td align="left">advanced</td>
+<td align="left">cited</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-lexical"><code>bm25_b</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0.75</code></td>
-<td align="left">advanced</td>
-<td align="left">cited</td>
 <td align="left">BM25 length normalisation, for rerank’s prefilter and
 lexical retrieve.</td>
+<td align="left">advanced</td>
+<td align="left">cited</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>lexical_blend</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0.5</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For retrieve on lexical embeddings: the weight of
 cosine against BM25.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-preview"><code>unskip_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>0</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For preview: the sections that best match the
 question’s words, read even when the plan skips them.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-preview"><code>reread_on</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>never</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For preview: under “not_found”, an answer that found
 nothing reads the sections not read in full in one more request.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-low-score"><code>low_score</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>not_found</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For rerank: when every candidate scores below
 rerank_min_score, answer not found, or send the 5 best to the answer
 request.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-lexical"><code>fusion</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>default</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For retrieve and iterative: how embedding similarity
 and BM25 are combined into one ranking.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-lexical"><code>rrf_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>60</code></td>
-<td align="left">advanced</td>
-<td align="left">cited</td>
 <td align="left">Under fusion = ‘rrf’: the constant k in 1 / (k +
 rank).</td>
+<td align="left">advanced</td>
+<td align="left">cited</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-answer-format"><code>answer_format</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>parsed</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How answering requests report their outcome: parsed
 from free text, or in a JSON schema the request forces.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-premise"><code>premise_verdict</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>sentence</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under premise = TRUE: the verdict as a sentence in the
 reply, or as schema fields with a quote that is checked against the
 excerpts.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>findings</code></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>text</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">What map_reduce’s map step returns: a free-text answer
 per chunk, or findings with a quote checked against the chunk and its
 chunk id.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-auto"><code>auto_max_tokens</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For recipe = “auto”: the longest document read
 whole.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-auto"><code>auto_above</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>thorough</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For recipe = “auto”: what reads a document above the
 cut-off.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-auto"><code>embedder</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">The registered embedder; NULL means the session’s or
 the client’s.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="readers.html#set-context-policy"><code>context_policy</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Which pieces of a request are never cut, which are cut
 first, and which part of a cut piece is kept.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="readers.html#set-context-policy"><code>refine_state</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>draft</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For refine: carry a rewritten draft down the document,
 or a numbered list of findings that each request adds to, replaces or
 drops from.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="effort.html#set-effort-mode"><code>effort_mode</code></a></td>
 <td align="left"><code><a href="../reference/gr_read_spec.html">gr_read_spec()</a></code></td>
 <td align="left"><code>static</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under “escalate”, every stage starts at
 <code>effort</code> (“low” when unset), and the next stage is sent at
 “high” when a trigger fires.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>recipe</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>thorough</code></td>
+<td align="left">One recipe, applied to every document.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">One recipe, applied to every document.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>store</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Optional directory.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Optional directory.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>on_error</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>continue</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“continue” (default) records the failure and moves on;
 “stop” aborts.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_total_usd</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Stop once the run has spent this much, in US dollars:
+25 when NULL, the default, and no limit when Inf.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, in US
-dollars.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_total_calls</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Stop before a document once the run has made this many
 requests, marking the rest “skipped”, except any restored from store,
 which makes no request.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>keep_answers</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>TRUE</code></td>
+<td align="left">Keep every gr_answer in the result.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Keep every gr_answer in the result.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>recursive</code></td>
 <td align="left"><code><a href="../reference/gr_read_many.html">gr_read_many()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Descend into subdirectories when sources is a
 directory.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="screening">Screening<a class="anchor" aria-label="anchor" href="#screening"></a>
@@ -2154,400 +2494,402 @@ measure the screening against a person.</li>
 <code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code> and
 <code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code>, the sample size and stopping tests.</li>
 </ul>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="6%">
 <col width="9%">
 <col width="6%">
-<col width="3%">
-<col width="3%">
 <col width="72%">
+<col width="3%">
+<col width="3%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>recipe</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>research</code></td>
+<td align="left">The ingest and segmentation to use.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">The ingest and segmentation to use.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>store</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Optional directory.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Optional directory.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>screen_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Cap what the model is shown, in tokens, counted from
 the start of the document.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>on_error</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>continue</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“continue” (default) records the failure and moves on;
 “stop” aborts.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_total_usd</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Stop once the run has spent this much, in US dollars:
+25 when NULL, the default, and no limit when Inf.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, in US
-dollars.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_total_calls</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Stop before a document once the run has made this many
 requests, marking the rest “skipped”, except any restored from store,
 which makes no request.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>keep_answers</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>FALSE</code></td>
+<td align="left">Keep the underlying gr_answer objects in $answers.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Keep the underlying gr_answer objects in $answers.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>recursive</code></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Descend into subdirectories when sources is a
 directory.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-screen-reply"><code>criteria_schema</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>decision</code></td>
+<td align="left">What each screening reply holds.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">What each screening reply holds.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-screen-reply"><code>samples</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many times each document’s screening request is
 sent, from 1 to 20.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-screen-reply"><code>sample_rule</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>include_if_any</code></td>
+<td align="left">How draws are combined when samples is above 1.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">How draws are combined when samples is above 1.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-screen-reply"><code>sample_k</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under sample_rule = “k_of_n”, how many draws must
 include a document for it to be included: a whole number from 1 to
 samples.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-automatic"><code>unclear</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>forward</code></td>
+<td align="left">What happens to a record left “unclear”.</td>
 <td align="left">advanced</td>
 <td align="left">untested</td>
-<td align="left">What happens to a record left “unclear”.</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-automatic"><code>second_model</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under unclear = “second_model”, a list with model, the
 model’s id, and optionally client, an hr_client() for it (the
 screening’s own client otherwise).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-automatic"><code>stop_rule</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>advise</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">“advise” (the default) screens every source; run
 gr_stop_test() yourself to see whether it could have stopped.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-automatic"><code>stop_target</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>0.95</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under stop_rule = “act”, the target recall and the
 alpha of gr_stop_test().</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-automatic"><code>stop_alpha</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>0.05</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Under stop_rule = “act”, the target recall and the
 alpha of gr_stop_test().</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#screening-abstracts"><code>screen_on</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>documents</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">“documents” (the default) screens the opening of each
 document.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#screening-concurrent"><code>concurrent</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen.html">gr_screen()</a></code></td>
 <td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many documents may have a request in flight at
 once, from 1 (the default) to 32.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>n</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>50</code></td>
+<td align="left">How many to draw: a whole number of at least 1.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">How many to draw: a whole number of at least 1.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>of</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>excluded</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">Which rows to sample from: “excluded”, “kept” (include
 and unclear), “all”, or “stacked” (every kept record and a sample of the
 excluded ones).</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>seed</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">A seed for the draw, so it is reproducible: the sample
 is drawn after set.seed(seed) with R’s default generators, whatever
 RNGkind() your session has, and its random number stream is put back
 afterwards.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>blind</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>TRUE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Leave the model’s decision and reason out of the
 file.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>frame</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">The same as of, under the name gr_screen_sample_size()
 uses.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>reviewers</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>1</code></td>
+<td align="left">How many people will judge each record.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">How many people will judge each record.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>overwrite</code></td>
 <td align="left"><code><a href="../reference/gr_reference.html">gr_reference()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">TRUE to replace a sheet at path that a person has
 filled in.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>positive</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>include</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Which human decision counts as eligible: “include” or
 “exclude”.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>min_positives</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>10</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">For an “all” sample: below this many eligible studies
 the sensitivity estimate is reported but marked inadequate.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>of</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Which part of the screening run the reference was drawn
 from: “excluded”, “kept”, “all” or “stacked”; anything else is an
 error.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-calibration"><code>recall_target</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.95</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">The recall the screener should reach, strictly between
 0 and 1.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>conf</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.95</code></td>
+<td align="left">Confidence level of the recall and loss bounds.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Confidence level of the recall and loss bounds.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_lost</code></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Optional: the most eligible records the screener may
 have excluded.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>max_width</code></a></td>
 <td align="left"><code><a href="../reference/gr_calibrate.html">gr_calibrate()</a></code></td>
 <td align="left"><code>0.1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">For a sample of one stratum: the widest interval, as a
 proportion, its headline rate may have for the sample to be
 adequate.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-calibration"><code>recall_target</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>0.95</code></td>
+<td align="left">The recall to show, strictly between 0 and 1.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">The recall to show, strictly between 0 and 1.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-calibration"><code>conf</code></a></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>0.95</code></td>
+<td align="left">Confidence level of the one-sided bound.</td>
 <td align="left">basic</td>
 <td align="left">untested</td>
-<td align="left">Confidence level of the one-sided bound.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>prevalence</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">Expected share of eligible records among those drawn,
 for frame = “all”: turns the eligible records needed into records to
 draw.</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>frame</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>all</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“all”, “excluded” or “stacked”, as in
 gr_reference().</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_lost</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">For “excluded” and “stacked”: the most eligible records
 the screener may have excluded while still meeting the target.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>frame_n</code></td>
 <td align="left"><code><a href="../reference/gr_screen_sample_size.html">gr_screen_sample_size()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Number of records in the frame sampled: the excluded
 records for “excluded” and “stacked”, everything screened for “all”,
 where with prevalence it caps the draw at the whole frame.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>target</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>0.95</code></td>
+<td align="left">Recall level, strictly between 0 and 1.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Recall level, strictly between 0 and 1.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>alpha</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>0.05</code></td>
+<td align="left">Significance level, strictly between 0 and 1.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Significance level, strictly between 0 and 1.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>n_total</code></td>
 <td align="left"><code><a href="../reference/gr_stop_test.html">gr_stop_test()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Total number of records, screened or not.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Total number of records, screened or not.</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="extraction">Extraction<a class="anchor" aria-label="anchor" href="#extraction"></a>
@@ -2555,458 +2897,462 @@ where with prevalence it caps the draw at the whole frame.</td>
 <p>The arguments of <code><a href="../reference/gr_extract.html">gr_extract()</a></code>. The recipe settings you
 pass to it in <code>...</code> are the ingest and segment settings
 above.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="6%">
 <col width="4%">
 <col width="3%">
-<col width="2%">
-<col width="2%">
 <col width="80%">
+<col width="2%">
+<col width="2%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>recipe</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>research</code></td>
+<td align="left">The ingest and segmentation to use.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">The ingest and segmentation to use.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>store</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Optional directory.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Optional directory.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-extract"><code>resolve</code></a></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>first</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">What to do when two parts of one document give
 different values for the same field.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-extract"><code>require_quote</code></a></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Discard any value that is not verified: one with no
 quote, a quote that is not verbatim in the chunk it cited, or a quote
 that does not state the value (see “Verifying it” below).</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>on_error</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>continue</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">“continue” (default) records the failure and moves on;
 “stop” aborts.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_total_usd</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Stop once the run has spent this much, in US dollars:
+25 when NULL, the default, and no limit when Inf.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Stop once the run has spent this much, in US
-dollars.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_total_calls</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Stop before a document once the run has made this many
 requests, marking the rest “skipped”, except any restored from store,
 which makes no request.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>keep_answers</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>FALSE</code></td>
+<td align="left">Keep the underlying gr_answer objects in $answers.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Keep the underlying gr_answer objects in $answers.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>recursive</code></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Descend into subdirectories when sources is a
 directory.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-extract"><code>agreement_columns</code></a></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Add two columns per field to table, after the field
 columns: &lt;field&gt;_agreement, how many of the chunks that reported
 the field give its most common value, of all that reported it (“2/3”),
 and &lt;field&gt;_conflict, TRUE when they gave more than one
 value.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-extract"><code>require_sign</code></a></td>
 <td align="left"><code><a href="../reference/gr_extract.html">gr_extract()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Treat a number as not verified when its quote gives it
 with the other sign only, such as 0.41 for a quoted “-0.41”.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 <div class="section level3">
 <h3 id="synthesis">Synthesis<a class="anchor" aria-label="anchor" href="#synthesis"></a>
 </h3>
 <p>The arguments of <code><a href="../reference/gr_claims.html">gr_claims()</a></code>, <code><a href="../reference/gr_outline.html">gr_outline()</a></code>,
 <code><a href="../reference/gr_gaps.html">gr_gaps()</a></code> and <code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code>.</p>
+<div class="settings-table">
 <table class="table">
 <colgroup>
 <col width="4%">
 <col width="3%">
 <col width="8%">
-<col width="1%">
-<col width="1%">
 <col width="79%">
+<col width="1%">
+<col width="1%">
 </colgroup>
 <thead><tr class="header">
 <th align="left">setting</th>
 <th align="left">where</th>
 <th align="left">default</th>
+<th align="left">description</th>
 <th align="left">tier</th>
 <th align="left">status</th>
-<th align="left">description</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Passed to the model call.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Passed to the model call.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Passed to the model call.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Passed to the model call.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_claim_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>1600</code></td>
+<td align="left">Passed to the model call.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Passed to the model call.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>include_unclear</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Keep rows with nothing extracted, and rows whose
 extraction was incomplete (status “incomplete”).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>effort</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Reasoning effort, or NULL (the default) to send none:
 one string, or a character vector named by stage, as effort in
 gr_read_spec().</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-synthesis"><code>unverified</code></a></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>exclude</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">What the claims prompt does with an extracted value
 whose quote did not verify, or that came with no quote (see
 gr_extract(), “Verifying it”).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>state_direction</code></td>
 <td align="left"><code><a href="../reference/gr_claims.html">gr_claims()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">TRUE to have the model state each claim’s direction of
 effect when claims from several batches are reconciled, and to keep
 findings that differ in it apart.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Passed to the model call.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Passed to the model call.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Passed to the model call.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Passed to the model call.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_sections</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>6</code></td>
-<td align="left">basic</td>
-<td align="left"></td>
 <td align="left">Upper bound on sections, before the closing one: one
 number, at least 1.</td>
+<td align="left">basic</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>closing</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>What is missing</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">The heading of the closing section, which receives gap
 claims and anything unplaced, with outer spaces and leading # marks
 taken off as for the other headings.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_outline_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">The reply limit for the outline call.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">The reply limit for the outline call.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>effort</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Reasoning effort, or NULL (the default) to send none:
 one string, or a character vector named by stage, as effort in
 gr_read_spec().</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>alternatives</code></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>1</code></td>
+<td align="left">How many outlines to ask for, from 1 to 10.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">How many outlines to ask for, from 1 to 10.</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-automatic"><code>choice</code></a></td>
 <td align="left"><code><a href="../reference/gr_outline.html">gr_outline()</a></code></td>
 <td align="left"><code>first</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Which outline comes back when there are
 alternatives.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>max_cells</code></td>
 <td align="left"><code><a href="../reference/gr_gaps.html">gr_gaps()</a></code></td>
 <td align="left"><code>40</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Cap on reported empty combinations, which grow as the
 product of two fields’ sizes.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><code>min_reported</code></td>
 <td align="left"><code><a href="../reference/gr_gaps.html">gr_gaps()</a></code></td>
 <td align="left"><code>0.5</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">A field missing for more than this fraction of studies
 is reported as not reported.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>model</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Overrides for the writing calls.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">Overrides for the writing calls.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>max_section_tokens</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>1200</code></td>
+<td align="left">Overrides for the writing calls.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Overrides for the writing calls.</td>
 </tr>
 <tr class="even">
 <td align="left"><code>temperature</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
+<td align="left">Overrides for the writing calls.</td>
 <td align="left">advanced</td>
 <td align="left"></td>
-<td align="left">Overrides for the writing calls.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>include_unclear</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Write also from rows with nothing extracted, and from
 rows whose extraction was incomplete (status “incomplete”: some of the
 requests failed, and the values are from the rest of the document).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>cite_style</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>auto</code></td>
+<td align="left">How citations appear in the finished prose.</td>
 <td align="left">basic</td>
 <td align="left"></td>
-<td align="left">How citations appear in the finished prose.</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>style</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">A register instruction appended to the writing prompts,
 such as “formal academic; hedge claims; past tense for findings”.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-synthesis"><code>coherence</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>FALSE</code></td>
-<td align="left">basic</td>
-<td align="left">untested</td>
 <td align="left">Revision passes over the finished draft: TRUE for all
 three, FALSE for none, or any of “structure” (reorder and merge), “cut”
 (remove repetition) and “register” (polish sentences) by name.</td>
+<td align="left">basic</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><code>references</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>TRUE</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Append a ## References section built from the studies
 the finished text cites.</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="even">
 <td align="left"><code>effort</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">Reasoning effort, or NULL (the default) to send none:
 one string, or a character vector named by stage, as effort in
 gr_read_spec().</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>coherence_rounds</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>1</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How many rounds each coherence pass may run: each round
 revises the text the round before it kept, and the pass stops at the
 first round that is discarded or changes nothing.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-synthesis"><code>figure_bands</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>c(about = 0.1, over = 0.25, under = 0.25)</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How near a value a qualified figure must be to count as
 found in the check of figures (see “Figures”): a named numeric vector of
 about (the share either way that “about 1,200” covers), over (the share
 above that “more than 1,000” covers) and under (the share below that
 “fewer than 1,000” covers).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>prominence</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>c(top = 1/3, middle = 1/3)</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">How much of the writing prompt’s sentence budget each
 claim of a section gets, by rank: c(top = , middle = ).</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><code>study_weights</code></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left"></td>
 <td align="left">How much each study counts when claims are ranked,
 among claims whose sign tests tie (and so which tier each claim gets,
 see prominence): NULL (the default) for the package’s weight, 0.5 + 0.5
 * size + 0.5 * filled, where size is log1p(n) over its largest value
 (the mean of the known ones when n is missing) and filled the share of a
 row’s filled cells whose quotations verified (0.5 when unknown).</td>
+<td align="left">advanced</td>
+<td align="left"></td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-synthesis"><code>revision_check</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>lexicon</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">What checks a kept revision pass beyond the citation,
 figure and length checks.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="even">
 <td align="left"><a href="review.html#set-synthesis-context"><code>context_policy</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>NULL</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">NULL (the default), or an hr_context_policy() (or a
 named list of its arguments) for what the write-up cuts when its text
 does not fit: the gaps, and batch drafts too long for a merge.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 <tr class="odd">
 <td align="left"><a href="review.html#set-synthesis-context"><code>context_order</code></a></td>
 <td align="left"><code><a href="../reference/gr_synthesise.html">gr_synthesise()</a></code></td>
 <td align="left"><code>relevance</code></td>
-<td align="left">advanced</td>
-<td align="left">untested</td>
 <td align="left">Where a section’s claims sit in its prompt, with
 claims: “relevance” (the default) in their rank; “document” by claim
 number; “edges” with the highest ranked at the start and the next at the
 end, the lowest in the middle.</td>
+<td align="left">advanced</td>
+<td align="left">untested</td>
 </tr>
 </tbody>
 </table>
+</div>
 </div>
 </div>
 <div class="section level2">
@@ -3127,7 +3473,8 @@ its group, and each group has a guide section that explains it:</p>
 <td>The model that runs the loop, the model that writes summaries,
 reasoning effort and thinking.</td>
 <td>“Running with a real model” in <code><a href="../articles/agent.html">vignette("agent")</a></code>;
-<code><a href="../articles/effort.html">vignette("effort")</a></code>
+<code><a href="../articles/effort.html">vignette("effort")</a></code>; <a href="configuration.html#other-settings">“Settings for requests, search
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
 </td>
 </tr>
 <tr class="even">
@@ -3136,7 +3483,9 @@ reasoning effort and thinking.</td>
 how often the trace is saved, and whether a run resumes by itself after
 an error.</td>
 <td>“Guards and caps”, “The run folder” and “Stopping, resuming and
-replaying” in <code><a href="../articles/agent.html">vignette("agent")</a></code>
+replaying” in <code><a href="../articles/agent.html">vignette("agent")</a></code>; <a href="configuration.html#other-settings">“Settings for requests, search
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>;
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>
 </td>
 </tr>
 <tr class="odd">
@@ -3146,7 +3495,9 @@ tool’s output and of the test feedback stays inline, and the time one
 call may take.</td>
 <td>“Tools and the policy” and “The run folder” in
 <code><a href="../articles/agent.html">vignette("agent")</a></code>; <a href="agent-safety.html#sandboxes">“Sandboxes”</a> in
-<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>
+<code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>; <a href="configuration.html#other-settings">“Settings for requests, search
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>;
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code>
 </td>
 </tr>
 <tr class="even">
@@ -3211,7 +3562,9 @@ whether a passed patch is applied to your tree.</td>
 <td>
 <a href="agent-safety.html#policy">“The policy”</a>, <a href="agent-safety.html#sandboxes">“Sandboxes”</a> and <a href="agent-safety.html#secrets">“Secrets”</a> in
 <code><a href="../articles/agent-safety.html">vignette("agent-safety")</a></code>; <a href="configuration.html#who-sets-what">“Who may change a setting”</a>
-in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+and <a href="configuration.html#other-settings">“Settings for requests,
+search and instructions”</a> in
+<code><a href="../articles/configuration.html">vignette("configuration")</a></code>
 </td>
 </tr>
 <tr class="odd">
@@ -3242,7 +3595,11 @@ and whether it states its confidence.</td>
 material offered read-only, and a notes file.</td>
 <td>
 <code><a href="../reference/hr_instructions.html">?hr_instructions</a></code> for the instruction files; <a href="configuration.html#other-settings">“Settings for requests, search
-and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>
+and instructions”</a> in <code><a href="../articles/configuration.html">vignette("configuration")</a></code>; “Give a
+coding task one reference” in <code><a href="../articles/agent.html">vignette("agent")</a></code> for
+<code>knowledge.sources</code>; <a href="agent-internals.html#resume">“Stopping and resuming”</a> in
+<code><a href="../articles/agent-internals.html">vignette("agent-internals")</a></code> for
+<code>scratch.file</code>
 </td>
 </tr>
 <tr class="even">
@@ -3286,9 +3643,9 @@ setting, the caps and how to switch one off on purpose, and
 </h2>
 <p>Some document settings choose a module from a registry:
 <code>extractor</code>, <code>clean</code>, <code>method</code>,
-<code>reader</code>, <code>hr_options(embedder = )</code>, and the
-recipe you give <code><a href="../reference/answer_document.html">answer_document()</a></code>. The tables below show
-the registries as installed, so a module you register with
+<code>reader</code>, <code>embedder</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>,
+and the recipe you give <code><a href="../reference/answer_document.html">answer_document()</a></code>. The tables below
+show the registries as installed, so a module you register with
 <code><a href="../reference/gr_register_reader.html">gr_register_reader()</a></code> or another
 <code>gr_register_*()</code> function
 (<code><a href="../articles/extending.html">vignette("extending")</a></code>) appears in them too.</p>
@@ -3915,8 +4272,8 @@ can override any of them by name.</p>
 </h2>
 <ul>
 <li>
-<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>: the basic settings of each stage,
-and when to change each.</li>
+<code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>: a first question from start to
+finish, and where each stage’s settings are passed.</li>
 <li>
 <code><a href="../articles/core.html">vignette("core")</a></code>: what a call does with the options
 above.</li>

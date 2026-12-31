@@ -55,7 +55,14 @@ gr_read_many(
 
 - client:
 
-  A `gr_client`. Wrap it in
+  An
+  [`hr_client()`](https://elkronos.github.io/harnessr/reference/hr_client.md).
+  `NULL` (the default) builds one from the session's settings: the
+  requests go to your provider and are billed, and without an API key
+  the call stops with an error of class `gr_auth_error`. To try the call
+  for free, give an
+  [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md).
+  Wrap the client in
   [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md)
   for a long run: with a durable cache directory, a restart pays for
   nothing it has already answered. A closure-backed client
@@ -97,21 +104,21 @@ gr_read_many(
 
 - max_total_usd:
 
-  Stop once the run has spent this much, in US dollars. `NULL`, the
-  default, is 25: five times the default limit for one document. The run
-  says so before it starts. `Inf` switches the ceiling off, and the
-  result and its printout record that. It marks the remaining documents
-  `"skipped"`, except any restored from `store`, which costs nothing.
-  This is a *corpus* ceiling and is separate from
-  `hr_options(max_cost_usd =)`, which is a limit per document. It needs
-  a model with a registered price: against one without, cost is
-  *unknown* rather than zero, the ceiling cannot be enforced, and you
-  get a `gr_corpus_cost_unknown` warning. The one exception is an
-  embedding model with no price (the chat model priced): the ceiling is
-  then checked against the priced spend, which leaves out only the
-  embeddings requests, and a `gr_corpus_cost_floor` warning names the
-  model and says how to register it. `cost_usd` stays `NA` either way,
-  since what those documents cost in full is not known.
+  Stop once the run has spent this much, in US dollars: 25 when `NULL`,
+  the default, and no limit when `Inf`. The 25 is five times the default
+  limit for one document. The run says so before it starts, and with
+  `Inf` the result and its printout record that the ceiling is off. At
+  the ceiling the run marks the remaining documents `"skipped"`, except
+  any restored from `store`, which costs nothing. This is a *corpus*
+  ceiling and is separate from `hr_options(max_cost_usd =)`, which is a
+  limit per document. It needs a model with a registered price: against
+  one without, cost is *unknown* rather than zero, the ceiling cannot be
+  enforced, and you get a `gr_corpus_cost_unknown` warning. The one
+  exception is an embedding model with no price (the chat model priced):
+  the ceiling is then checked against the priced spend, which leaves out
+  only the embeddings requests, and a `gr_corpus_cost_floor` warning
+  names the model and says how to register it. `cost_usd` stays `NA`
+  either way, since what those documents cost in full is not known.
 
 - max_total_calls:
 
@@ -138,7 +145,8 @@ gr_read_many(
 
 - recursive:
 
-  Descend into subdirectories when `sources` is a directory.
+  Descend into subdirectories when `sources` is a directory. When it is
+  `FALSE`, a message counts the readable files left out there.
 
 - trace:
 
@@ -327,7 +335,9 @@ see its `concurrent`.
 [`answer_document()`](https://elkronos.github.io/harnessr/reference/answer_document.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md),
 [`hr_cache_client()`](https://elkronos.github.io/harnessr/reference/hr_cache_client.md),
-[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Reading many documents"
 
 ## Examples
 
@@ -340,26 +350,26 @@ b <- tempfile(fileext = ".txt"); writeLines("Revenue was 51.8 million.", b)
 out <- gr_read_many(c(a, b), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1b1446785385.txt
-#> Extracting 'file1b1446785385.txt' with the 'txt' extractor.
+#> [1/2] file1b266adee162.txt
+#> Extracting 'file1b266adee162.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
-#> [2/2] file1b14cd778ed.txt
-#> Extracting 'file1b14cd778ed.txt' with the 'txt' extractor.
+#> [2/2] file1b263c50bd24.txt
+#> Extracting 'file1b263c50bd24.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~11 tokens (0 chars removed by cleaning).
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
 out$summary[, c("document", "answer", "not_found", "status")]
 #>               document                            answer not_found status
-#> 1 file1b1446785385.txt Revenue was 45.2 million dollars.     FALSE     ok
-#> 2  file1b14cd778ed.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 1 file1b266adee162.txt Revenue was 45.2 million dollars.     FALSE     ok
+#> 2 file1b263c50bd24.txt Revenue was 45.2 million dollars.     FALSE     ok
 
 # A missing file gives one bad row, and the run goes on.
 bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", client = cl)
 #> This run stops once it has spent 25 US dollars in all, the default. Set `max_total_usd` to change that; Inf switches it off.
 #> 2 document(s), and hr_options(max_calls) is 400 PER DOCUMENT, so this run may make up to 800 call(s). Pass max_total_calls = to cap the run.
-#> [1/2] file1b1446785385.txt
+#> [1/2] file1b266adee162.txt
 #> Using cached ingestion for this document + settings.
 #> Segmenting with 'paragraph' (cap 4000 tokens, overlap 0).
 #> Reading with 'stuff' (all|1|none) over 1 chunk(s).
@@ -367,7 +377,7 @@ bad <- gr_read_many(c(a, "no-such-file.txt"), "What was revenue?", "fast", clien
 #> Warning: Document 'no-such-file.txt' failed: File not found: 'no-such-file.txt'. If you meant to pass document text rather than a path, it must not end in something that looks like a file extension.
 bad$summary[, c("document", "status", "error")]
 #>               document status
-#> 1 file1b1446785385.txt     ok
+#> 1 file1b266adee162.txt     ok
 #> 2     no-such-file.txt failed
 #>                                                                                                                                                       error
 #> 1                                                                                                                                                      <NA>

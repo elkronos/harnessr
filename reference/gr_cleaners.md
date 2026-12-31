@@ -82,7 +82,9 @@ without `.source_type` is treated as PDF and plain text are.
 
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),
 [`gr_register_cleaner()`](https://elkronos.github.io/harnessr/reference/gr_register_cleaner.md),
-[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "Cleaning"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),

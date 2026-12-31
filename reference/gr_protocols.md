@@ -56,7 +56,9 @@ and filled for one registered with
 
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
 [`gr_register_protocol()`](https://elkronos.github.io/harnessr/reference/gr_register_protocol.md),
-[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md)
+[`gr_extract()`](https://elkronos.github.io/harnessr/reference/gr_extract.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The protocol"
 
 ## Examples
 

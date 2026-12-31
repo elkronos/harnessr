@@ -5,9 +5,11 @@
 The harness both layers are built on: calls and clients, the trace of a
 run and the reports that read it, models and prices, context, effort,
 limits, caching and replay, run configuration, modules and their cards,
-composition and measurement. The groups follow the core guides in order,
-starting with
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md).
+composition and measurement. Start with
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+or with
+[`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+to build something first.
 
 ### Calls, clients and results
 
@@ -17,7 +19,11 @@ provider ellmer supports, any function you write, and an offline
 stand-in for practice and tests. Signals a run records about its own
 work, and the schemas that check settings. See
 [`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
-and
+“Parameter schemas” in
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+for the schemas,
+[`vignette("conditions")`](https://elkronos.github.io/harnessr/articles/conditions.md)
+for the classes of errors and warnings, and
 [`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md)
 for trace files. The functions that read a trace back are in the next
 group, “What a run did”.
@@ -138,7 +144,7 @@ See
 - [`hr_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_tokenizer.md)
   : The active tokenizer
 - [`hr_set_tokenizer()`](https://elkronos.github.io/harnessr/reference/hr_set_tokenizer.md)
-  : Register or inspect the active tokenizer
+  : Choose how tokens are counted, or register your own counter
 
 ### Context
 
@@ -300,7 +306,11 @@ and loops as one arm, derive a chain by dropping or replacing a step,
 list, change and sweep its settings by path, give a step a skill, check
 a step’s output by running a program, and turn that program’s result
 into text for a prompt. See
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md).
+[`vignette("first-harness")`](https://elkronos.github.io/harnessr/articles/first-harness.md)
+for a start, then
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md)
+and
+[`vignette("workflows")`](https://elkronos.github.io/harnessr/articles/workflows.md).
 
 - [`hr_step()`](https://elkronos.github.io/harnessr/reference/hr_step.md)
   : A step of a run, with the settings it was built with
@@ -394,9 +404,7 @@ setting that switches it and the typed events it records.
 checks a card against what the module records. Declare what a module’s
 run costs with
 [`hr_cost()`](https://elkronos.github.io/harnessr/reference/hr_cost.md).
-See “Registering a step” in
-[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
-and “Module cards” and “Declaring cost” in
+See “Registering a step”, “Module cards” and “Declaring cost” in
 [`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md).
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
 and
@@ -764,7 +772,9 @@ One question over many documents, and a review from a search export to
 screened studies, an extraction table, a written review and an audit
 report, with the screening measured against a hand-screened sample and a
 stopping test for prioritised screening. See
-[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md).
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+and
+[`vignette("review-check")`](https://elkronos.github.io/harnessr/articles/review-check.md).
 
 - [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md)
   : Ask one question of many documents

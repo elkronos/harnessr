@@ -87,7 +87,9 @@ when no time was measured.
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
 [`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
 [`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md),
-[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
+[`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md),
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "The trace"
 
 ## Examples
 
@@ -99,13 +101,13 @@ ans <- answer_document(gr_example(), "What was revenue?", "thorough", client = c
 #> Reading with 'map_reduce' (all|N+logN|tree) over 1 chunk(s).
 hr_trace_summary(ans$trace)
 #>                          run_id calls cached steps tokens_in tokens_out errors
-#> 1 run_20261231062812.149_23171d     1      0     4       607         10      0
+#> 1 run_20261231162743.348_0752cb     1      0     4       607         10      0
 #>   elapsed_s embed_calls embed_tokens tokens_reasoning tokens_cached_in
-#> 1      0.03           0            0                0                0
+#> 1      0.04           0            0                0                0
 #>   usage_estimated request_s local_s overhead_s request_share local_share
-#> 1               1         0       0       0.03        0.0359           0
+#> 1               1         0       0       0.04        0.0256           0
 #>   overhead_share
-#> 1         0.9641
+#> 1         0.9744
 
 # What the run cost, each request priced at its own model (nothing, for a
 # mock), and what its model calls would cost at another model's prices.

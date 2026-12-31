@@ -42,7 +42,9 @@ prompt is recorded as it would have gone out.
 ## See also
 
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
-[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md)
+[`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Settings and sweeps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

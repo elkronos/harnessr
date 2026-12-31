@@ -37,7 +37,9 @@ kind of that name was registered, invisibly. A second call returns
 ## See also
 
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),
-[`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md)
+[`hr_store_objects()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A kind of object in the run store"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),

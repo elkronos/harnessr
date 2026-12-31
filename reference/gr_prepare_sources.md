@@ -1,13 +1,9 @@
 # Prepare local sources and locate exact quotations
 
-Give each local text or Markdown file a distinct name. Preparation
-copies each input to a temporary folder, extracts text with the built-in
-reader and packs paragraphs without calling a model. It records a reason
-for each excluded input. It removes the temporary copies before
-returning. The result still contains private paths and text in memory.
-Use `summary(sources)` to see the names you supplied, a reason for each
-exclusion and the number of passages. Share only the manifest if the
-recipient may see its metadata.
+Read local text and Markdown files into passages you can give to
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
+and later find the exact place of a quotation in them. Give each file a
+distinct name.
 
 ## Usage
 
@@ -101,13 +97,27 @@ exclusions and passage intervals. An interval maps `view_first` through
 inserted separator has no source location. `gr_source_chunks()` returns
 a `gr_chunks` object. `gr_source_projection()` returns the path of the
 new file. `gr_locate_quote()` returns a data frame with a `status`
-attribute. `"located"` identifies one occurrence, `"ambiguous"` several,
-`"incomplete"` insufficient views and `"not_found"` no exact match. The
-`incomplete` attribute separately records incomplete coverage. `mode`
-identifies the revision check used. A stale reference raises
-`gr_stale_source`.
+attribute. It has one row for each occurrence in each passage that holds
+it, so an occurrence in text that two passages share gives two rows.
+`source_id`, `revision`, `prepared` and `representation` identify the
+prepared text, `passage_id` and `chunk_id` the passage. `first` and
+`last` are byte positions in the extracted text. `overlap` is `TRUE`
+when the match lies in text the passage repeats from the one before it.
+The values of `status`: `"located"` identifies one occurrence,
+`"ambiguous"` several, `"incomplete"` insufficient views and
+`"not_found"` no exact match. The `incomplete` attribute separately
+records incomplete coverage. `mode` identifies the revision check used.
+A stale reference raises `gr_stale_source`.
 
 ## Details
+
+Preparation copies each input to a temporary folder, extracts text with
+the built-in reader and packs paragraphs without calling a model. It
+records a reason for each excluded input. It removes the temporary
+copies before returning. The result still contains private paths and
+text in memory. Use `summary(sources)` to see the names you supplied, a
+reason for each exclusion and the number of passages. Share only the
+manifest if the recipient may see its metadata.
 
 `gr_source_chunks()` returns the prepared chunks for
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md).
@@ -127,13 +137,31 @@ normalized match from
 [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md)
 may have no exact span.
 
+## See also
+
+[`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md)
+to read the chunks,
+[`gr_read_preview()`](https://elkronos.github.io/harnessr/reference/gr_read_preview.md)
+to check a question before you send it,
+[`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Find the passage behind an answer"
+
 ## Examples
 
 ``` r
 f <- tempfile(fileext = ".txt")
 writeLines("Keep invoice numbers like 0017 unchanged.", f)
 sources <- gr_prepare_sources(c(invoices = f))
-gr_locate_quote(sources, "invoices", "0017")[c("chunk_id", "first", "last")]
+chunks <- gr_source_chunks(sources, "invoices")
+cl <- hr_mock_client(function(m, p) "0017")
+gr_read(chunks, "Which invoice number is given?", cl, "stuff")$answer
+#> Reading with 'stuff' (all|1|none) over 1 chunk(s).
+#> [1] "0017"
+found <- gr_locate_quote(sources, "invoices", "0017")
+attr(found, "status")
+#> [1] "located"
+found[c("chunk_id", "first", "last")]
 #>   chunk_id first last
 #> 1        1    27   30
 unlink(f)

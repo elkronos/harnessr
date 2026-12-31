@@ -24,7 +24,9 @@ An object of class `hr_constraints`: a character vector.
 
 ## See also
 
-[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md)
+[`hr_context_apply()`](https://elkronos.github.io/harnessr/reference/hr_context_apply.md),
+[`vignette("context")`](https://elkronos.github.io/harnessr/articles/context.md),
+section "Context strategies"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

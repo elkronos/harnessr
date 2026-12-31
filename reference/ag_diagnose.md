@@ -120,6 +120,11 @@ that request lost. It is 0 for a request whose provider reports no cache
 writes; the lost cache is still counted in `cache_rewrites`, listed in
 `issues` and named in `findings`.
 
+A merge of several agents' patches
+([`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md),
+[`ag_swarm_arm()`](https://elkronos.github.io/harnessr/reference/ag_swarm_arm.md))
+is no run of an agent, so it is left out, unless `path` is its folder.
+
 A line of text from a run that holds the value of a credential this
 session knows (see
 [`hr_secrets_found()`](https://elkronos.github.io/harnessr/reference/hr_secrets_found.md))
@@ -143,7 +148,8 @@ for the page of one run,
 [`ag_audit()`](https://elkronos.github.io/harnessr/reference/ag_audit.md),
 [`ag_result()`](https://elkronos.github.io/harnessr/reference/ag_result.md),
 [`hr_findings()`](https://elkronos.github.io/harnessr/reference/hr_findings.md),
-and
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "A folder of runs", and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other agent:
@@ -169,6 +175,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),
@@ -199,7 +206,7 @@ d <- ag_diagnose(res$run_dir)
 d
 #> <ag_diagnosis> 1 run(s), 0 issue(s)
 #>   status: passed 1
-#> - Of 1 second(s) in all, 0% went waiting on the model, 8% on tools (0% on test runs the model asked for) and 92% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
+#> - Of 1 second(s) in all, 0% went waiting on the model, 9% on tools (0% on test runs the model asked for) and 91% elsewhere (1 of the harness's own test runs, which these traces do not time, setup and the harness).
 d$runs[, c("task", "status", "steps", "tool_calls", "tool_errors")]
 #>      task status steps tool_calls tool_errors
 #> 1 add-one passed     3          2           0

@@ -197,7 +197,9 @@ bins. Otherwise it stays `"advisory"` and `reasons` says why.
 ## See also
 
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md),
-[`hr_apply_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md)
+[`hr_apply_signal()`](https://elkronos.github.io/harnessr/reference/hr_signal_policy.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Signals, calibration and gate thresholds"
 
 Other signals:
 [`hr_calibrate_signal()`](https://elkronos.github.io/harnessr/reference/hr_calibrate_signal.md),

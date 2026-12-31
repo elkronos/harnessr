@@ -28,7 +28,9 @@ and
 ## See also
 
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
-[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md)
+[`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "Two limits: `hr_model_limits()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

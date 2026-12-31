@@ -69,7 +69,9 @@ lists every setting with its resolved value.
 [`hr_set()`](https://elkronos.github.io/harnessr/reference/hr_set.md),
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md),
 [`hr_chain()`](https://elkronos.github.io/harnessr/reference/hr_chain.md),
-[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md),
+[`vignette("compose")`](https://elkronos.github.io/harnessr/articles/compose.md),
+section "Settings and sweeps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

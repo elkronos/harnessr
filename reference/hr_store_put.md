@@ -222,7 +222,9 @@ run the scoring step as a user who can read both.
 [`hr_store()`](https://elkronos.github.io/harnessr/reference/hr_store.md),
 [`hr_store_get()`](https://elkronos.github.io/harnessr/reference/hr_store_get.md),
 [`hr_store_runs()`](https://elkronos.github.io/harnessr/reference/hr_store_runs.md),
-[`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md)
+[`hr_store_bench()`](https://elkronos.github.io/harnessr/reference/hr_store_bench.md),
+[`vignette("sharing")`](https://elkronos.github.io/harnessr/articles/sharing.md),
+section "A run store"
 
 Other store:
 [`hr_register_store_kind()`](https://elkronos.github.io/harnessr/reference/hr_register_store_kind.md),

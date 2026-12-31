@@ -67,7 +67,9 @@ which returns one,
 [`gr_cleaners()`](https://elkronos.github.io/harnessr/reference/gr_cleaners.md),
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md)
-for the next axis
+for the next axis,
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "What ingestion produces"
 
 [`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md),
 [`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md),

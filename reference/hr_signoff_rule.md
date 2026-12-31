@@ -88,7 +88,9 @@ costs, so it cannot grow much past it.
 
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
 [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md),
-[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md)
+[`hr_register_profile()`](https://elkronos.github.io/harnessr/reference/hr_register_profile.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Sign-off"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

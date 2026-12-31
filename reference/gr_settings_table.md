@@ -106,7 +106,8 @@ read, `description` is `NA`.
 for one spec's schema,
 [`hr_sweep()`](https://elkronos.github.io/harnessr/reference/hr_sweep.md)
 to test a setting,
-[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
+[`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md),
+section "Reading the tables"
 
 ## Examples
 

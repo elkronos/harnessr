@@ -29,7 +29,10 @@ hr_arm(name, run, params = list(), derived_from = NULL, version = "0.0.1")
 
   A named list of the settings that make this arm what it is, each name
   given once. They are recorded with the benchmark and reach `run` as
-  `ctx$params`.
+  `ctx$params`. A 64-bit integer in it (class `integer64`) becomes an
+  ordinary number, or text when a number could not hold every digit. In
+  a setting that is a JSON schema such a long one keeps its class, so
+  the model is sent a number.
 
 - derived_from:
 
@@ -193,7 +196,9 @@ changes.
 
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_reference()`](https://elkronos.github.io/harnessr/reference/hr_reference.md),
-[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md)
+[`hr_scorer()`](https://elkronos.github.io/harnessr/reference/hr_scorer.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "A runner for any arm"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

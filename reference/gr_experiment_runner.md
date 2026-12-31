@@ -124,7 +124,9 @@ Caps are on by default. A person may raise one, or switch it off with
 
 [`gr_reading_set()`](https://elkronos.github.io/harnessr/reference/gr_reading_set.md),
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md)
+[`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+section "The same comparison as an experiment"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

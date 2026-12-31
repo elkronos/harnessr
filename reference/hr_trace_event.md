@@ -115,7 +115,9 @@ Each type needs some fields; any other named field is kept too.
 [`hr_trace_html()`](https://elkronos.github.io/harnessr/reference/hr_trace_html.md),
 [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md),
 [`hr_module_indicators()`](https://elkronos.github.io/harnessr/reference/hr_module_indicators.md)
-to count the events by module, and
+to count the events by module,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Events of a run", and
 [`vignette("observe")`](https://elkronos.github.io/harnessr/articles/observe.md)
 
 Other harness:

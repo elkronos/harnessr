@@ -32,7 +32,9 @@ An object of class `hr_verdict`: a list with `status`, `detail` and
 
 ## See also
 
-[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md)
+[`hr_verify()`](https://elkronos.github.io/harnessr/reference/hr_verify.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "A verifier"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

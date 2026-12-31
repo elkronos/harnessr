@@ -110,7 +110,9 @@ warns when it is given both.
 [`hr_benchmark()`](https://elkronos.github.io/harnessr/reference/hr_benchmark.md),
 [`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-for a single descriptive comparison
+for a single descriptive comparison,
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Arms and scorers"
 
 Other harness:
 [`gr_condensation_check()`](https://elkronos.github.io/harnessr/reference/gr_condensation_check.md),

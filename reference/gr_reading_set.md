@@ -111,7 +111,9 @@ can be kept and shared without them, and is useful only where they are.
 
 [`gr_experiment_runner()`](https://elkronos.github.io/harnessr/reference/gr_experiment_runner.md),
 [`hr_experiment()`](https://elkronos.github.io/harnessr/reference/hr_experiment.md),
-[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md)
+[`gr_qa_reference()`](https://elkronos.github.io/harnessr/reference/gr_qa_reference.md),
+[`vignette("compare")`](https://elkronos.github.io/harnessr/articles/compare.md),
+section "The same comparison as an experiment"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

@@ -88,7 +88,9 @@ which returns one,
 [`gr_segmenters()`](https://elkronos.github.io/harnessr/reference/gr_segmenters.md),
 [`as_json()`](https://elkronos.github.io/harnessr/reference/as_json.md),
 [`new_chunks()`](https://elkronos.github.io/harnessr/reference/new_chunks.md)
-to build one in a custom segmenter
+to build one in a custom segmenter,
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md),
+section "What segmentation produces"
 
 [`gr_segment()`](https://elkronos.github.io/harnessr/reference/gr_segment.md),
 [`gr_chunk_stats()`](https://elkronos.github.io/harnessr/reference/gr_chunk_stats.md),

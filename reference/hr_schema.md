@@ -43,7 +43,9 @@ set by another parameter), `tier`, `status` and `source` (from its
 ## See also
 
 [`hr_param()`](https://elkronos.github.io/harnessr/reference/hr_param.md),
-[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md)
+[`hr_validate()`](https://elkronos.github.io/harnessr/reference/hr_validate.md),
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md),
+section "Parameter schemas"
 
 ## Examples
 

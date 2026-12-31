@@ -78,7 +78,9 @@ decides on held-out tasks.
 
 [`hr_experiment_metrics()`](https://elkronos.github.io/harnessr/reference/hr_experiment_metrics.md),
 [`hr_propose()`](https://elkronos.github.io/harnessr/reference/hr_propose.md),
-[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md)
+[`hr_gate()`](https://elkronos.github.io/harnessr/reference/hr_gate.md),
+[`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md),
+section "Findings"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

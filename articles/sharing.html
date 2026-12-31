@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Saving and sharing runs">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Saving and sharing runs">
+<meta name="description" content="Save a run or a benchmark as a file, show it as a web page, or keep many runs in a store.
+">
+<meta property="og:description" content="Save a run or a benchmark as a file, show it as a web page, or keep many runs in a store.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -98,26 +112,66 @@
 
     
     
-<p>A run ends with a trace in your session, and a benchmark with a data
-frame. To keep them past the session or hand them on, write a trace file
-you can replay, an HTML page anyone can read without R, or a benchmark
-file that keeps every run’s trace; a judge adds rubric, validation and
-registration files. A run store keeps many runs in one directory, and
-you can copy it into a database to query with SQL. “Files harnessr
-writes” gives the rules every newer file format follows, with test
-vectors, so a program in another language can check a file’s SHA-256. A
-coding-agent run writes a folder of its own (“The run folder” in
+<p>When you close R, the trace of a run and the table of a benchmark are
+gone unless you save them. Pick the row that says what you want:</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th>You want to</th>
+<th>You get</th>
+<th>Function</th>
+<th>Section</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>keep a run and replay it later</td>
+<td>a JSON file</td>
+<td><code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code></td>
+<td><a href="#trace-files">Trace files</a></td>
+</tr>
+<tr class="even">
+<td>show a run to someone who has no R</td>
+<td>an HTML page</td>
+<td><code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code></td>
+<td><a href="#report">A report of a run</a></td>
+</tr>
+<tr class="odd">
+<td>keep a benchmark with the trace of each run</td>
+<td>a JSON file</td>
+<td><code><a href="../reference/hr_bench_save.html">hr_bench_save()</a></code></td>
+<td><a href="#keeping-a-benchmark">Keeping a benchmark</a></td>
+</tr>
+<tr class="even">
+<td>list, find and compare many runs</td>
+<td>a folder of JSON files</td>
+<td>
+<code><a href="../reference/hr_store.html">hr_store()</a></code>, <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code>
+</td>
+<td><a href="#store">A run store</a></td>
+</tr>
+<tr class="odd">
+<td>query many runs with SQL</td>
+<td>tables in a database</td>
+<td><code><a href="../reference/hr_store_import.html">hr_store_import()</a></code></td>
+<td><a href="#querying-a-store-with-sql">Querying a store with
+SQL</a></td>
+</tr>
+</tbody>
+</table>
+<p>A trace file, and a page with the text of prompts and replies, hold
+what you sent to the model. Share them as you would share the
+documents.</p>
+<p>A coding-agent run writes a folder of its own (“The run folder” in
 <code><a href="../articles/agent.html">vignette("agent")</a></code>). Its <code>trace.json</code> is a trace
 file like the ones here, so <code><a href="../reference/hr_trace_read.html">hr_trace_read()</a></code> and
-<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> take it, and its <code>report.html</code>
-is a page <code><a href="../reference/ag_report.html">ag_report()</a></code> writes for the run.</p>
-<p><code><a href="../articles/core.html">vignette("core")</a></code> covers the trace itself,
-<code><a href="../articles/runs.html">vignette("runs")</a></code> the limits, the cache and the replay,
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code> benchmarks, and
-<code><a href="../articles/judges.html">vignette("judges")</a></code> rubrics, validation records and
-registrations. <code><a href="../articles/observe.html">vignette("observe")</a></code> reads a run back in the
-session: what it did, what it cost, which modules fired and why it
-failed.</p>
+<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> take it.</p>
+<p>If you read these files from another language, “Files harnessr
+writes” has the rules of each format, with test values.</p>
 <div class="section level2">
 <h2 id="setting-up">Setting up<a class="anchor" aria-label="anchor" href="#setting-up"></a>
 </h2>
@@ -183,11 +237,11 @@ would record on it, such as <code><a href="../reference/hr_call.html">hr_call()<
 <span>         gr_trace_readonly <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "refused"</span></span></code></pre></div>
 <p><code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> can save it again, to mask a copy with
-<code>hr_options(mask_secrets = TRUE)</code>; the copy keeps its
-<code>run_id</code>. When an <code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code> policy
-sent a request on the trace, the file also keeps the policy’s state as
-<code>effort_state</code>, so <code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> on the trace
-read back lists the raises the run made
+<code>mask_secrets = TRUE</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>; the copy
+keeps its <code>run_id</code>. When an <code><a href="../reference/hr_effort_escalate.html">hr_effort_escalate()</a></code>
+policy sent a request on the trace, the file also keeps the policy’s
+state as <code>effort_state</code>, so <code><a href="../reference/hr_effort_log.html">hr_effort_log()</a></code> on
+the trace read back lists the raises the run made
 (<code><a href="../articles/effort.html">vignette("effort")</a></code>). A file written before
 <code>utc_offset</code> was saved has its local steps placed by the
 offset its requests show; with no request, they cannot be placed, and
@@ -227,14 +281,16 @@ that recorded it and the counts of masked strings, then the summary, the
 cost by model, any refusals, budget stop and errors, one closed
 disclosure per request and the events table
 <code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code> gives (“Events of a run” in
-<code><a href="../articles/core.html">vignette("core")</a></code>). Each type of typed event the run
-recorded with <code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>, such as tool calls,
-compactions and caps reached, gets a section of its own. A reply from a
-model other than the one asked for adds a section that names both; a
-dated snapshot of the same model, such as
-<code>gpt-4o-2024-08-06</code>, counts as the same. The file holds no
-JavaScript, images or remote resources. Key-shaped strings are masked in
-every report, whatever <code>hr_options("mask_secrets")</code> says.</p>
+<code><a href="../articles/core.html">vignette("core")</a></code>).</p>
+<p>Each type of typed event the run recorded with
+<code><a href="../reference/hr_trace_event.html">hr_trace_event()</a></code>, such as tool calls, compactions and caps
+reached, gets a section of its own. A reply from a model other than the
+one asked for adds a section that names both; a dated snapshot of the
+same model, such as <code>gpt-4o-2024-08-06</code>, counts as the
+same.</p>
+<p>The file holds no JavaScript, images or remote resources. Key-shaped
+strings are masked in every report, whatever <code>mask_secrets</code>
+in <code><a href="../reference/hr_options.html">hr_options()</a></code> says.</p>
 <p>If you let <code><a href="../reference/answer_document.html">answer_document()</a></code> choose the recipe, look for
 <strong>Automatic reading choices</strong>. Each row shows the step, the
 recipe and the estimated token count and limit when available. On replay
@@ -303,12 +359,12 @@ nothing:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"Turns carried by request 2"</span>, <span class="fu"><a href="https://rdrr.io/r/base/readLines.html" class="external-link">readLines</a></span><span class="op">(</span><span class="va">chat_page</span>, encoding <span class="op">=</span> <span class="st">"UTF-8"</span><span class="op">)</span>,</span>
 <span>          fixed <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span></code></pre></div>
-<p>For the methods section of a paper,
-<code>gr_methods_text(first$trace)</code> writes what a run’s record
-says about how it was made as one paragraph: the harnessr version, the
-models asked for and the models that answered, the requests and tokens,
-the settings changed from their defaults and a hash of each system
-prompt. Every statement in it comes from the record.</p>
+<p>For the methods section of a paper, <code><a href="../reference/gr_methods_text.html">gr_methods_text()</a></code>
+writes what a run’s record says about how it was made as one paragraph:
+the harnessr version, the models asked for and the models that answered,
+the requests and tokens, the settings changed from their defaults and a
+hash of each system prompt. Every statement in it comes from the
+record.</p>
 </div>
 <div class="section level2">
 <h2 id="keeping-a-benchmark">Keeping a benchmark<a class="anchor" aria-label="anchor" href="#keeping-a-benchmark"></a>
@@ -435,7 +491,7 @@ store cannot change a request.</p>
 <span><span class="va">uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">first</span><span class="op">$</span><span class="va">trace</span>, name <span class="op">=</span> <span class="st">"revenue, thorough"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_runs</a></span><span class="op">(</span><span class="va">store</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"run_id"</span>, <span class="st">"name"</span>, <span class="st">"calls"</span>, <span class="st">"cached"</span>, <span class="st">"spent_usd"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                          run_id              name calls cached spent_usd</span></span>
-<span><span class="co">#&gt; 1 run_20261231063943.889_16fe18 revenue, thorough     1      0  0.001318</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 run_20261231163910.618_e4a1af revenue, thorough     1      0  0.001318</span></span></code></pre></div>
 <p><code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> returns the run’s uid, the SHA-256 of
 what it wrote. Put the same trace again and nothing is written: you get
 the same uid back. A trace put again after more requests were recorded
@@ -508,7 +564,7 @@ side refuses the other’s objects:</p>
 <span><span class="va">ref_uid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">heldout</span>, <span class="va">capitals</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/hr_store_runs.html">hr_store_objects</a></span><span class="op">(</span><span class="va">heldout</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kind"</span>, <span class="st">"stored_utc"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;        kind          stored_utc</span></span>
-<span><span class="co">#&gt; 1 reference 2026-12-31 06:39:47</span></span>
+<span><span class="co">#&gt; 1 reference 2026-12-31 16:39:13</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_store_put.html">hr_store_put</a></span><span class="op">(</span><span class="va">store</span>, <span class="va">capitals</span><span class="op">)</span>,</span>
 <span>         hr_store_wrong_side <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="st">"refused: a reference belongs on the heldout side"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "refused: a reference belongs on the heldout side"</span></span></code></pre></div>
@@ -516,34 +572,37 @@ side refuses the other’s objects:</p>
 paths of both. A rubric that carries judge validation records is split:
 put it in a runs store and the rubric is written without them, with a
 warning; put it in a heldout store and each record is written there,
-linked to the rubric by <code>rubric_sha256</code>. A validation record,
-a judge registration, an admission or a contrast registration read back
-has <code>origin = "file"</code> and the <code>record_sha256</code> it
-was put with. A judge registration read back goes to
-<code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> and <code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> as
-<code>registration</code>. A validation record read back is checked by
-<code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> by its <code>record_sha256</code>, and
-<code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> refuses it unless you pass
-<code>trust = TRUE</code> or run the judge again with
+linked to the rubric by <code>rubric_sha256</code>.</p>
+<p>A validation record, a judge registration, an admission or a contrast
+registration read back has <code>origin = "file"</code> and the
+<code>record_sha256</code> it was put with. A judge registration read
+back goes to <code><a href="../reference/hr_judge_validate.html">hr_judge_validate()</a></code> and
+<code><a href="../reference/hr_judge_admit.html">hr_judge_admit()</a></code> as <code>registration</code>. A validation
+record read back is checked by <code><a href="../reference/hr_judge_validate.html">hr_judge_valid()</a></code> by its
+<code>record_sha256</code>, and <code><a href="../reference/hr_scorer_judge.html">hr_scorer_judge()</a></code> refuses
+it unless you pass <code>trust = TRUE</code> or run the judge again with
 <code><a href="../reference/hr_judge_revalidate.html">hr_judge_revalidate()</a></code>, as for a record shared as a
 file.</p>
 </div>
 <div class="section level3">
 <h3 id="document-objects">Document objects<a class="anchor" aria-label="anchor" href="#document-objects"></a>
 </h3>
-<p>Two objects of the document layer go into a store the same way: a
-<code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> result and a label sheet. Others, such as a
-<code><a href="../reference/gr_screen.html">gr_screen()</a></code> result, are refused with
-<code>hr_store_unknown_kind</code>. A <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> result
-belongs on the runs side, and the store keeps its summary rows, one per
-document. Each row carries the document’s name, the answer text (and the
-premise, when the recipe checks premises), the status, counts and cost,
-so a store you share holds the model’s answers. The answer objects with
-their sources, the traces and the document text stay out, and the corpus
-store the run wrote keeps its own files and keys. A label sheet from
-<code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code> or <code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> belongs
-on the heldout side and is kept whole, with its attributes.
-<code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> gives back the summary rows or the
+<p>Two objects of the document layer go into a store the same way.
+Others, such as a <code><a href="../reference/gr_screen.html">gr_screen()</a></code> result, are refused with
+<code>hr_store_unknown_kind</code>.</p>
+<ul>
+<li>A <code><a href="../reference/gr_read_many.html">gr_read_many()</a></code> result belongs on the runs side. The
+store keeps its summary rows, one per document, each with the document’s
+name, the answer text (and the premise, when the recipe checks
+premises), the status, counts and cost. A store you share therefore
+holds the model’s answers. The answer objects with their sources, the
+traces and the document text stay out, and the corpus store the run
+wrote keeps its own files and keys.</li>
+<li>A label sheet from <code><a href="../reference/gr_label_sheet.html">gr_label_sheet()</a></code> or
+<code><a href="../reference/gr_read_labels.html">gr_read_labels()</a></code> belongs on the heldout side and is kept
+whole, with its attributes.</li>
+</ul>
+<p><code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> gives back the summary rows or the
 sheet:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sheet</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_label_sheet.html">gr_label_sheet</a></span><span class="op">(</span><span class="st">"qa"</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>question <span class="op">=</span> <span class="st">"What was revenue?"</span>,</span>
@@ -585,17 +644,17 @@ package that made it unloads, so without it the next load, or a
 one of the store’s own kinds, is refused the same way. The files of an
 unregistered kind stay in the store, and <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code>
 refuses them with <code>hr_store_unknown_kind</code> until the package
-that registers the kind is loaded again.
-<code>hr_store_objects(kind = )</code> still lists the kinds you
-name.</p>
+that registers the kind is loaded again. <code><a href="../reference/hr_store_runs.html">hr_store_objects()</a></code>
+with <code>kind</code> still lists the kinds you name.</p>
 </div>
 <div class="section level3">
 <h3 id="masking">Masking<a class="anchor" aria-label="anchor" href="#masking"></a>
 </h3>
-<p><code>hr_store(mask = TRUE)</code> masks key-shaped strings in every
-run and benchmark the store writes, as <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> does
-under <code>hr_options(mask_secrets = TRUE)</code>, and records the
-count in <code>masked</code>. The default is
+<p><code><a href="../reference/hr_store.html">hr_store()</a></code> with <code>mask = TRUE</code> masks
+key-shaped strings in every run and benchmark the store writes, as
+<code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> does under <code>mask_secrets = TRUE</code>
+in <code><a href="../reference/hr_options.html">hr_options()</a></code>, and records the count in
+<code>masked</code>. The default is
 <code>hr_options("mask_secrets")</code>, which is <code>FALSE</code>.
 Each step keeps the replay key it recorded from the prompt as it was
 sent, so a masked run still replays. A step recorded before replay keys
@@ -611,8 +670,8 @@ and <code>steps/&lt;uid&gt;.json</code> for every snapshot and every
 copy of it. Each snapshot is a full copy, and so is the same trace put
 under another <code>name</code> or <code>tags</code>, which is a run of
 its own with no <code>supersedes</code>. All of them share the run’s
-<code>run_id</code>, so
-<code>hr_store_runs(store, all = TRUE, run_id = id)</code> lists them. A
+<code>run_id</code>, so <code><a href="../reference/hr_store_runs.html">hr_store_runs()</a></code> with
+<code>all = TRUE</code> and <code>run_id = id</code> lists them. A
 benchmark cannot lose one run: <code><a href="../reference/hr_store_bench.html">hr_store_bench()</a></code> then
 refuses it as corrupt. Erase the whole benchmark instead, its
 <code>benches/&lt;uid&gt;.json</code> and every run whose
@@ -647,16 +706,18 @@ drops.</p>
 <p>The readers give the counts, tokens, costs and times a full store
 gives, and <code><a href="../reference/hr_report.html">hr_report()</a></code> works on a benchmark rebuilt from
 it. A run from it cannot be replayed: <code><a href="../reference/hr_replay_client.html">hr_replay_client()</a></code>
-refuses it, and so does <code><a href="../reference/hr_bench_outputs.html">hr_bench_outputs()</a></code>. Item, cluster
-and arm names, run ids, and the <code>name</code> and <code>tags</code>
-you pass to <code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> are written as you give them, so
-keep personal data out of them. An arm’s version, the scorer’s name and
-row names you set are dropped. The store refuses records (rubrics,
-registrations, reports and every heldout record), since each holds text,
-ids or a hash of its content. It keeps the numbers exactly, so the store
-is not anonymous: a token count can still tell someone who knows the
-prompts which run is which. <code>content = "hashed"</code> is reserved
-for a later version and refused with <code>hr_store_not_yet</code>.</p>
+refuses it, and so does <code><a href="../reference/hr_bench_outputs.html">hr_bench_outputs()</a></code>. The store
+refuses records (rubrics, registrations, reports and every heldout
+record), since each holds text, ids or a hash of its content.</p>
+<p>The store is not anonymous. Item, cluster and arm names, run ids, and
+the <code>name</code> and <code>tags</code> you pass to
+<code><a href="../reference/hr_store_put.html">hr_store_put()</a></code> are written as you give them, so keep
+personal data out of them. An arm’s version, the scorer’s name and row
+names you set are dropped. The numbers are kept exactly, and a token
+count can still tell someone who knows the prompts which run is
+which.</p>
+<p><code>content = "hashed"</code> is reserved for a later version and
+refused with <code>hr_store_not_yet</code>.</p>
 </div>
 <div class="section level3">
 <h3 id="what-the-writer-guard-does">The writer guard<a class="anchor" aria-label="anchor" href="#what-the-writer-guard-does"></a>
@@ -681,24 +742,53 @@ both.</p>
 <p><code>store.json</code> holds the store’s side, content mode and mask
 setting in the envelope “Files harnessr writes” below describes, with
 <code>format</code> <code>"harnessr-store"</code>. Each object is one
-canonical JSON file named by its uid: <code>runs/&lt;uid&gt;.json</code>
-(a run’s fields, actor, settings, counters and cost),
-<code>steps/&lt;uid&gt;.json</code> (its steps),
-<code>benches/&lt;uid&gt;.json</code> and
-<code>objects/&lt;kind&gt;/&lt;uid&gt;.json</code>, each with
-<code>format</code> <code>"harnessr-store-object"</code>. A uid is the
-SHA-256 of the file without <code>uid</code>, <code>stored_utc</code>
-and <code>harnessr</code>. In these files, and so in what a uid covers,
-every <code>/</code> is written as it is, one after a <code>&lt;</code>
-too. A run header holds <code>steps_sha256</code>, the hash of its steps
-file, so a run’s uid covers its steps. A steps file’s hash leaves out
-that field, and a benchmark’s uid leaves out <code>child_uids</code>,
-its runs’ uids. Every reader computes it again, so a file changed after
-it was written is refused with an error of class
-<code>hr_store_corrupt</code>. A file from a newer harnessr is refused
-with <code>hr_store_newer</code>. Every write goes to a temporary file
-that is then renamed, so several processes can write to one store at
-once and a reader never sees half a file.</p>
+canonical JSON file named by its uid, with <code>format</code>
+<code>"harnessr-store-object"</code>:</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>File</th>
+<th>What it holds</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>runs/&lt;uid&gt;.json</code></td>
+<td>a run’s fields, actor, settings, counters and cost</td>
+</tr>
+<tr class="even">
+<td><code>steps/&lt;uid&gt;.json</code></td>
+<td>the steps of a run</td>
+</tr>
+<tr class="odd">
+<td><code>benches/&lt;uid&gt;.json</code></td>
+<td>a benchmark</td>
+</tr>
+<tr class="even">
+<td><code>objects/&lt;kind&gt;/&lt;uid&gt;.json</code></td>
+<td>a record or another object</td>
+</tr>
+</tbody>
+</table>
+<p>A uid is the SHA-256 of the file without <code>uid</code>,
+<code>stored_utc</code> and <code>harnessr</code>:</p>
+<ul>
+<li>In these files, and so in what a uid covers, every <code>/</code> is
+written as it is, one after a <code>&lt;</code> too.</li>
+<li>A run header holds <code>steps_sha256</code>, the hash of its steps
+file, so a run’s uid covers its steps. The hash of the steps file leaves
+out that field.</li>
+<li>A benchmark’s uid leaves out <code>child_uids</code>, its runs’
+uids.</li>
+</ul>
+<p>Every reader computes the uid again, so a file changed after it was
+written is refused with an error of class <code>hr_store_corrupt</code>.
+A file from a newer harnessr is refused with
+<code>hr_store_newer</code>. Every write goes to a temporary file that
+is then renamed, so several processes can write to one store at once and
+a reader never sees half a file.</p>
 </div>
 </div>
 <div class="section level2">
@@ -741,8 +831,8 @@ summary or a label sheet, and any kind a package adds with
 <code><a href="../reference/hr_register_store_kind.html">hr_register_store_kind()</a></code>, is an <code>objects</code> row
 whose <code>json</code> holds its rows; <code><a href="../reference/hr_store_get.html">hr_store_get()</a></code> on
 the <code><a href="../reference/hr_store_db.html">hr_store_db()</a></code> returns it as the directory does.
-Importing or reading a package’s kind needs that kind registered.
-<code>runs</code> holds every snapshot, as
+Importing or reading a package’s kind needs that kind registered.</p>
+<p><code>runs</code> holds every snapshot, as
 <code>hr_store_runs(all = TRUE)</code> returns them: a trace you put
 again after more calls has a row for each put, and <code>steps</code>
 repeats the earlier steps under the later uid. A <code>SUM()</code> over
@@ -830,24 +920,88 @@ PostgreSQL test runs only when the environment variable
 <code>HARNESSR_TEST_POSTGRES</code> names a test database.</p>
 </div>
 <div class="section level2">
+<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/observe.html">vignette("observe")</a></code>: reading a run back: what it did,
+the report and its timeline, what it cost and why it failed.</li>
+<li>
+<code><a href="../articles/runs.html">vignette("runs")</a></code>: limits, the cache and replaying a run
+from its trace.</li>
+<li>
+<code><a href="../articles/core.html">vignette("core")</a></code>: what a trace records, and the events
+of a run.</li>
+<li>
+<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: benchmarks, the report and
+drift.</li>
+<li>
+<code><a href="../articles/judges.html">vignette("judges")</a></code>: rubrics, validation records, human
+scores and admitting a judge.</li>
+<li>
+<code><a href="../articles/agent.html">vignette("agent")</a></code>: the folder a coding-agent run
+writes, with its trace.</li>
+<li>
+<code><a href="../reference/hr_store.html">?hr_store</a></code>, <code><a href="../reference/hr_store_import.html">?hr_store_import</a></code>,
+<code><a href="../reference/hr_register_store_kind.html">?hr_register_store_kind</a></code>, <code><a href="../reference/hr_bench_save.html">?hr_bench_save</a></code> and
+<code><a href="../reference/hr_trace_html.html">?hr_trace_html</a></code>: the full rules.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="files">Files harnessr writes<a class="anchor" aria-label="anchor" href="#files"></a>
 </h2>
+<p>The files you save to share, added after 0.7.0, have two things in
+common: one way of writing JSON, and one envelope around the content.
+With the rules and test vectors below, a program in another language can
+write the same bytes and check a file’s SHA-256.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>File</th>
+<th><code>format</code></th>
+<th>Described in</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>rubric, the first of these formats</td>
+<td><code>"harnessr-rubric"</code></td>
+<td>“Rubrics” in <code><a href="../articles/judges.html">vignette("judges")</a></code>, with a test vector of
+its own</td>
+</tr>
+<tr class="even">
+<td>benchmark</td>
+<td><code>"harnessr-bench"</code></td>
+<td>below</td>
+</tr>
+<tr class="odd">
+<td>judge validation</td>
+<td><code>"harnessr-judge-validation"</code></td>
+<td>below</td>
+</tr>
+<tr class="even">
+<td>judge registration</td>
+<td><code>"harnessr-judge-registration"</code></td>
+<td>below</td>
+</tr>
+<tr class="odd">
+<td>the files of a store</td>
+<td>
+<code>"harnessr-store"</code>,
+<code>"harnessr-store-object"</code>
+</td>
+<td>“The store’s files” above</td>
+</tr>
+</tbody>
+</table>
 <p>A trace saved with <code><a href="../reference/hr_trace_save.html">hr_trace_save()</a></code> and a cache entry
-keep their older formats. The files you save to share, added after
-0.7.0, have two things in common instead: one way of writing JSON, and
-one envelope around the content. The working files of a run are plain
-JSON without the envelope: <code>run.json</code> of a coding run,
+keep their older formats. The working files of a run are plain JSON
+without the envelope: <code>run.json</code> of a coding run,
 <code>experiment.json</code> of an experiment and the
-<code>progress.jsonl</code> of <code><a href="../reference/hr_watch.html">hr_watch()</a></code>. With the rules
-and test vectors below, a program in another language can write the same
-bytes and check a file’s SHA-256. The rubric file
-(<code>"harnessr-rubric"</code>) was the first of these formats, and
-“Rubrics” in <code><a href="../articles/judges.html">vignette("judges")</a></code> describes it with a test
-vector of its own. The benchmark file (<code>"harnessr-bench"</code>),
-the judge validation file (<code>"harnessr-judge-validation"</code>) and
-the judge registration file (<code>"harnessr-judge-registration"</code>)
-are described below, and the store’s files in “The store’s files”
-above.</p>
+<code>progress.jsonl</code> of <code><a href="../reference/hr_watch.html">hr_watch()</a></code>.</p>
 <div class="section level3">
 <h3 id="canonical-json">Canonical JSON<a class="anchor" aria-label="anchor" href="#canonical-json"></a>
 </h3>
@@ -1200,34 +1354,6 @@ from another writer is written <code>1e+15</code>:</p>
 <p>SHA-256:
 <code>9878408c5aa86562a27ec9c63c5e0fac2172466e9ccb731478e2e24c685763a9</code></p>
 </div>
-</div>
-<div class="section level2">
-<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
-</h2>
-<ul>
-<li>
-<code><a href="../articles/observe.html">vignette("observe")</a></code>: reading a run back: what it did,
-the report and its timeline, what it cost and why it failed.</li>
-<li>
-<code><a href="../articles/runs.html">vignette("runs")</a></code>: limits, the cache and replaying a run
-from its trace.</li>
-<li>
-<code><a href="../articles/core.html">vignette("core")</a></code>: what a trace records, and the events
-of a run.</li>
-<li>
-<code><a href="../articles/evaluate.html">vignette("evaluate")</a></code>: benchmarks, the report and
-drift.</li>
-<li>
-<code><a href="../articles/judges.html">vignette("judges")</a></code>: rubrics, validation records, human
-scores and admitting a judge.</li>
-<li>
-<code><a href="../articles/agent.html">vignette("agent")</a></code>: the folder a coding-agent run
-writes, with its trace.</li>
-<li>
-<code><a href="../reference/hr_store.html">?hr_store</a></code>, <code><a href="../reference/hr_store_import.html">?hr_store_import</a></code>,
-<code><a href="../reference/hr_register_store_kind.html">?hr_register_store_kind</a></code>, <code><a href="../reference/hr_bench_save.html">?hr_bench_save</a></code> and
-<code><a href="../reference/hr_trace_html.html">?hr_trace_html</a></code>: the full rules.</li>
-</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

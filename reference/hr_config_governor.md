@@ -31,7 +31,9 @@ An `hr_governor`.
 ## See also
 
 [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md),
-[`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md)
+[`hr_governor_tick()`](https://elkronos.github.io/harnessr/reference/hr_governor_tick.md),
+[`vignette("configuration")`](https://elkronos.github.io/harnessr/articles/configuration.md),
+section "Caps"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

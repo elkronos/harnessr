@@ -195,7 +195,9 @@ reply.
 [`hr_cache()`](https://elkronos.github.io/harnessr/reference/hr_cache.md)
 for making future runs cheap,
 [`hr_mock_client()`](https://elkronos.github.io/harnessr/reference/hr_mock_client.md)
-for invented answers rather than recorded ones
+for invented answers rather than recorded ones,
+[`vignette("runs")`](https://elkronos.github.io/harnessr/articles/runs.md),
+section "Replaying a run"
 
 ## Examples
 

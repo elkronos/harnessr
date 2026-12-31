@@ -33,7 +33,9 @@ version. Where they differ, CONTRIBUTING.md wins.
   passed. A new kind of CI failure is added to its list with the fix.
 - Stack the next pull request on one still being checked; do not wait.
   Its base is the lower one’s branch, and `dev/ci/stack-update.sh`
-  brings main in once that has merged. The skill has the steps.
+  brings main in once that has merged. The skill has the steps. Set up
+  the machine before the first run (“Before the long run” there): old
+  packages or another linear algebra library make good code fail.
 - After every merge to main, and before any other guess about a check
   that failed or did not start: `sh dev/ci/open-prs.sh <owner/repo>`,
   then update each pull request it lists. GitHub does not check one that

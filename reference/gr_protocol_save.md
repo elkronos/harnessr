@@ -21,7 +21,9 @@ gr_protocol_read(path)
 
 - path:
 
-  File path. `gr_protocol_read()` also accepts a JSON string.
+  File path. `gr_protocol_save()` replaces a file already there without
+  asking, so give each version of a protocol its own file.
+  `gr_protocol_read()` also accepts a JSON string.
 
 ## Value
 
@@ -55,7 +57,9 @@ It stops the same way on a key a protocol does not have, such as
 ## See also
 
 [`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
-[`gr_protocols()`](https://elkronos.github.io/harnessr/reference/gr_protocols.md)
+[`gr_protocols()`](https://elkronos.github.io/harnessr/reference/gr_protocols.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "The protocol"
 
 ## Examples
 

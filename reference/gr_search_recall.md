@@ -183,7 +183,9 @@ recall. *BMC Medical Research Methodology*, 6, 33.
 [`gr_records()`](https://elkronos.github.io/harnessr/reference/gr_records.md),
 [`gr_search()`](https://elkronos.github.io/harnessr/reference/gr_search.md),
 [`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md),
-[`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md)
+[`hr_prop_ci()`](https://elkronos.github.io/harnessr/reference/hr_prop_ci.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Testing the search against papers you know"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),

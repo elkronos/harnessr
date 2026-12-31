@@ -71,7 +71,9 @@ test on `$answer`.
 
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
 [`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md),
-whose `summary$not_found` column is this predicate applied per recipe
+whose `summary$not_found` column is this predicate applied per recipe,
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Questions that assume something false"
 
 Other reading functions:
 [`gr_answer`](https://elkronos.github.io/harnessr/reference/gr_answer.md),

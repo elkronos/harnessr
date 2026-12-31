@@ -30,7 +30,9 @@ A data frame, with no rows when nothing was raised.
 ## See also
 
 [`hr_effort_escalate()`](https://elkronos.github.io/harnessr/reference/hr_effort_escalate.md),
-[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md)
+[`hr_effort_check()`](https://elkronos.github.io/harnessr/reference/hr_effort_check.md),
+[`vignette("effort")`](https://elkronos.github.io/harnessr/articles/effort.md),
+section "The log: `hr_effort_log()`"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),
@@ -128,7 +130,15 @@ Other harness:
 ## Examples
 
 ``` r
-hr_effort_log(hr_trace())
-#> [1] after    stage    triggers to       calls    resolved
-#> <0 rows> (or 0-length row.names)
+cl <- hr_mock_client(function(m, p) paste("effort:", p$effort))
+pol <- hr_effort_escalate(base = "low", to = "high")
+tr <- hr_trace()
+invisible(hr_call(cl, "draft", model = "gpt-5.6-luna", trace = tr, label = "plan.draft",
+                  effort = pol))
+hr_effort_event(tr, "disagreement")
+invisible(hr_call(cl, "final", model = "gpt-5.6-luna", trace = tr, label = "plan.final",
+                  effort = pol))
+hr_effort_log(tr)
+#>        after      stage     triggers   to calls resolved
+#> 1 plan.draft plan.final disagreement high     1     TRUE
 ```

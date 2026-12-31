@@ -388,7 +388,9 @@ to write from them,
 [`gr_gaps()`](https://elkronos.github.io/harnessr/reference/gr_gaps.md)
 for what they do not cover,
 [`gr_protocols()`](https://elkronos.github.io/harnessr/reference/gr_protocols.md)
-for the `claims` schema they want as input
+for the `claims` schema they want as input,
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Writing from claims instead of from rows"
 
 ## Examples
 

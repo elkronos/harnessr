@@ -77,6 +77,18 @@ An object of class `ag_policy`.
 
 ## Details
 
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+builds its own policy and takes none from you. Set it through
+`protected` of
+[`ag_task()`](https://elkronos.github.io/harnessr/reference/ag_task.md)
+and these settings of
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md):
+`safety.network`, `safety.max_denials`, `safety.command_allowlist`,
+`safety.allowlist_only` and `safety.new_tests`. Use `ag_policy()` with
+[`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md)
+to see what a policy decides about a call. Your own `rules` act there
+and not in a run.
+
 The default rules, in order:
 
 - `unknown_tool`:
@@ -167,7 +179,9 @@ model runs therefore also need the container sandbox (see
 ## See also
 
 [`ag_policy_check()`](https://elkronos.github.io/harnessr/reference/ag_policy_check.md),
-[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md)
+[`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
+[`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md),
+section "The policy"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -192,6 +206,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

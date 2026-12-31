@@ -170,7 +170,9 @@ Should storing fail after the requests, the probe warns (class
 ## See also
 
 [`hr_model_info()`](https://elkronos.github.io/harnessr/reference/hr_model_info.md),
-[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md)
+[`hr_register_model()`](https://elkronos.github.io/harnessr/reference/hr_register_model.md),
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md),
+section "The window a model uses: `hr_probe_window()`"
 
 Other cost and token functions:
 [`hr_budget()`](https://elkronos.github.io/harnessr/reference/hr_budget.md),

@@ -65,7 +65,12 @@ gr_extract(
 
   The ingest and segmentation to use. The reader is always `extract`,
   whatever the recipe says, and a `reader =` override in `...` is an
-  error.
+  error. The default, `"research"`, cleans with the `"academic"` preset,
+  which removes figure and table captions, and the reference list with
+  all that follows it, before the model reads the text. A value stated
+  only in a caption or in an appendix after the references then looks
+  like one the document does not report. To keep them, pass
+  `clean = "standard"`.
 
 - client, store, on_error, max_total_usd, recursive:
 
@@ -240,12 +245,14 @@ word, and a one-word fragment supports only a value it spells. A number
 counts when the sentence writes it in one of these forms: "1,204", "1
 204", "0,45", a middle-dot decimal point (U+00B7, as the Lancet prints
 "0.84"), "3.2 x 10^-5", "1.2 million" or "\$1.2 bn", "\$1.2 B" (a letter
-after a space counts as a scale beside a currency, or in a field that
-asks for money), "half a million", "54%" or "Fifty-four percent" for
-0.54, "a quarter", "one in five", "two and a half", and English number
-words ("Twenty-four", "three"). One figure with a dot and three digits
-after it, such as "1.204", can be read both ways: it supports 1.204 and,
-as many European papers write thousands, 1204. Look at the quote where a
+after a number counts as a scale unless the field or the sentence shows
+that it is a unit; see
+[`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md)),
+"half a million", "54%" or "Fifty-four percent" for 0.54, "a quarter",
+"one in five", "two and a half", and English number words
+("Twenty-four", "three"). One figure with a dot and three digits after
+it, such as "1.204", can be read both ways: it supports 1.204 and, as
+many European papers write thousands, 1204. Look at the quote where a
 value could be a thousand times too large. A word that is not a numeral
 counts only where it counts something: "no deaths" and "none" state
 zero, "no difference" does not, and "the first visit" states no 1. A
@@ -273,11 +280,21 @@ establish that the number counts what the field describes: "The dose was
 240 mg daily." verifies `n = 240` as readily as "240 patients were
 randomised." does, and so does a quotation that joins such a sentence to
 another with "[...](https://rdrr.io/r/base/dots.html)". If that matters,
-read the `quote` as well as `verified`. Nor does it know the scale a
-field is meant in: 1.2 is verified by "\$1.2 B" as well as 1.2e9 is,
-since the field may ask for billions. Say which in the field's
-description, with the currency (see
-[`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md)).
+read the `quote` as well as `verified`.
+
+A number that a scale follows ("\$1.2 B", "3.4 million", "12k") supports
+a value only at the scale the field asks for, by `scale` of
+[`gr_field()`](https://elkronos.github.io/harnessr/reference/gr_field.md)
+or in its description: 1.2 for a field in billions, 1200 for one in
+millions, and 1200000000 for one that names no scale. The same amount at
+another scale, such as 1.2 or 1200 for that last field, stays,
+unverified, and a warning (in the row's `summary$warnings`, class
+`gr_extract_scale_mismatch`) names the field. A value that is the amount
+at no scale, such as 120, stays unverified and is counted without that
+warning. A letter that nothing shows to be a unit counts as a scale here
+too. The check sees only a scale at the number: where it stands
+elsewhere, as "USD millions" above a column of a table does, a quote of
+"1.2" supports 1.2 whatever scale the field asks for.
 
 `n_unverified` counts the cells in that row whose value could not be
 tied to a verbatim span, either because no quote was given, or because
@@ -321,11 +338,23 @@ sentence is in the document.
 
 ## See also
 
-[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md),
-[`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md),
+[`gr_fields()`](https://elkronos.github.io/harnessr/reference/gr_fields.md)
+and
+[`gr_protocol()`](https://elkronos.github.io/harnessr/reference/gr_protocol.md)
+for the schema,
+[`gr_extract_agreement()`](https://elkronos.github.io/harnessr/reference/gr_extract_agreement.md)
+to compare the table with another, such as a person's,
+[`gr_claims()`](https://elkronos.github.io/harnessr/reference/gr_claims.md)
+and
+[`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md)
+for the next stages,
+[`gr_audit_report()`](https://elkronos.github.io/harnessr/reference/gr_audit_report.md)
+to show each value with its quote,
 [`gr_read_many()`](https://elkronos.github.io/harnessr/reference/gr_read_many.md),
 [`gr_verify_evidence()`](https://elkronos.github.io/harnessr/reference/gr_verify_evidence.md),
-[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md)
+[`hr_trace_cost()`](https://elkronos.github.io/harnessr/reference/hr_trace_cost.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Extraction"
 
 ## Examples
 
@@ -346,14 +375,14 @@ f <- tempfile(fileext = ".txt")
 writeLines("We ran a randomised controlled trial. We enrolled 120 participants.", f)
 
 x <- gr_extract(f, fields, client = cl)
-#> [1/1] file1b1446b50462.txt
-#> Extracting 'file1b1446b50462.txt' with the 'txt' extractor.
+#> [1/1] file1b2649f76d17.txt
+#> Extracting 'file1b2649f76d17.txt' with the 'txt' extractor.
 #> Ingested 1 block(s), ~22 tokens (0 chars removed by cleaning).
 #> Segmenting with 'structural' (cap 900 tokens, overlap 90).
 #> Reading with 'extract' (all|N+conflicts|none) over 1 chunk(s).
 x$table[, c("document", "design", "n", "n_unverified", "status")]
 #>               document                      design   n n_unverified status
-#> 1 file1b1446b50462.txt randomised controlled trial 120            0     ok
+#> 1 file1b2649f76d17.txt randomised controlled trial 120            0     ok
 x$evidence[, c("field", "quote", "verified")]
 #>    field                                 quote verified
 #> 1 design We ran a randomised controlled trial.     TRUE

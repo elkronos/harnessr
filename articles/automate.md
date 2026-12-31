@@ -3,8 +3,7 @@
 Some steps in harnessr stop and wait for a person: a command to approve,
 a document the screener could not decide on, a signature on a tested
 change. Each of them has an automatic option, and each option is off
-until you switch it on. This guide lists them in one place, says what
-each may decide, and gives a way to choose.
+until you switch it on.
 
 ``` r
 
@@ -49,16 +48,20 @@ was there.
 
 | Step | Without it | The automatic option | Who then decides |
 |----|----|----|----|
-| Approve a command a coding run may use | your `approve` function answers, or the call is refused | `ag_run(approve_rules = ag_approve_rules(...))` | a rule: the exact commands you listed |
+| Approve a command a coding run may use | your `approve` function answers, or the call is refused | `approve_rules = rules` in [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md), with `rules` from [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md) | a rule: the exact commands you listed |
 | Hand over a passed change | you apply `patch.diff` | `ag_run(deliver = "branch")` | the tests; you still merge the branch |
-| Check that several agents’ changes work together | you merge the patches and run the tests | `ag_swarm_combine(deliver = "branch")` | the tests on the merged result; a conflict or a missing task makes no branch |
+| Check that several agents’ changes work together | you merge the patches and run the tests | `deliver = "branch"` in [`ag_swarm_combine()`](https://elkronos.github.io/harnessr/reference/ag_swarm_combine.md) | the tests on the merged result; a conflict or a missing task makes no branch |
 | Go on after a provider or sandbox error | you call [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md) | `loop.auto_resume` in [`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md) | a rule: the kind of error, up to three times |
-| Settle an unclear screening | it waits for [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md) | `gr_screen(unclear = "redraw")` | a rule: two more draws agree |
+| Settle an unclear screening | it waits for [`gr_resolve()`](https://elkronos.github.io/harnessr/reference/gr_resolve.md) | `unclear = "redraw"` in [`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md) | a rule: two more draws agree |
 |  |  | `gr_screen(unclear = "second_model")` | a model you name |
 | Stop screening a ranked list | you read [`gr_stop_test()`](https://elkronos.github.io/harnessr/reference/gr_stop_test.md) and stop | `gr_screen(stop_rule = "act")` | a rule: the same test |
-| Choose between outlines | you call [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md) | `gr_outline(choice = "most_distinct")` | a rule: the outline that groups the claims most differently |
-| Check a revised synthesis | a word-counting check, then you | `gr_synthesise(revision_check = "judge")` | a model |
-| Sign a change that passed its gate | you call `hr_signoff(by = )` | `hr_signoff(rule = )` | a rule you registered before the runs |
+| Choose between outlines | you call [`gr_outline_pick()`](https://elkronos.github.io/harnessr/reference/gr_outline_pick.md) | `choice = "most_distinct"` in [`gr_outline()`](https://elkronos.github.io/harnessr/reference/gr_outline.md) | a rule: the outline that groups the claims most differently |
+| Check a revised synthesis | a word-counting check, then you | `revision_check = "judge"` in [`gr_synthesise()`](https://elkronos.github.io/harnessr/reference/gr_synthesise.md) | a model |
+| Sign a change that passed its gate (“The gate” in [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)) | you call [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md) with `by` | `hr_signoff(rule = )` | a rule you registered before the runs |
+| Put a passed change in your working tree | you apply `patch.diff` | `safety.apply_patch = TRUE` in `hr_config("laptop")`; `"automated"` and `"scale"` refuse it | the tests |
+| Accept a note for later runs | you call [`ag_notes_accept()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | `accept = "tests_passed"` in [`ag_notes()`](https://elkronos.github.io/harnessr/reference/ag_notes.md) | a rule: the run the note came from passed its tests, which does not show that the note is true |
+| Divide a task among agents | you write the list of tasks | [`ag_swarm()`](https://elkronos.github.io/harnessr/reference/ag_swarm.md) with [`ag_swarm_planner()`](https://elkronos.github.io/harnessr/reference/ag_swarm_planner.md) as `planner` | a model, up to the number of agents you set |
+| Run a workflow a model designed | you read the design, then run it | `approve = FALSE` in [`ag_flow_design()`](https://elkronos.github.io/harnessr/reference/ag_flow_design.md) | a model, within the parts and limits you set |
 
 ## How to choose
 
@@ -92,10 +95,10 @@ put on the list at all.
 
 ``` r
 
-rules <- ag_approve_rules(c(lint = "make lint"))
+rules <- ag_approve_rules(c(lint = "shellcheck run-tests.sh"))
 rules
 #> <ag_approve_rules> 1 command(s)
-#>   lint: make lint
+#>   lint: shellcheck run-tests.sh
 tryCatch(ag_approve_rules("curl https://example.org"),
          error = function(e) class(e)[1])
 #> [1] "ag_unsafe"
@@ -157,9 +160,13 @@ rule
 The rule must be registered with the proposal, before any run, so nobody
 can fit it to the result. It signs only when the gate checked everything
 it lists. If one condition fails it says which, and you can still read
-the gate and sign.
+the gate and sign. “Sign-off” in
 [`vignette("experiments")`](https://elkronos.github.io/harnessr/articles/experiments.md)
-shows the whole path.
+shows one such signature from the rule to the signed gate. It works for
+a change to a setting of
+[`hr_config()`](https://elkronos.github.io/harnessr/reference/hr_config.md)
+that a profile may hold. A new prompt or chain always needs your own
+signature.
 
 ## What always needs a person
 
@@ -183,9 +190,9 @@ has the same caps as one that never stopped.
 
 | Where | What it says |
 |----|----|
-| `hr_decisions(trace)` | each decision of a coding run, with an `actor` column |
+| [`hr_decisions()`](https://elkronos.github.io/harnessr/reference/hr_decisions.md) | each decision of a coding run, with an `actor` column |
 | `screening$table` | `resolved_by` and `resolved_kind` for each document |
-| `gr_flow(screening)` and the audit report | how many records a person, a rule and a model settled |
+| [`gr_flow()`](https://elkronos.github.io/harnessr/reference/gr_flow.md) and the audit report | how many records a person, a rule and a model settled |
 | [`hr_profiles()`](https://elkronos.github.io/harnessr/reference/hr_profiles.md) | `decided_by` for each registered profile |
 | [`hr_signoff()`](https://elkronos.github.io/harnessr/reference/hr_signoff.md) | the signature, with the rule’s name when a rule signed |
 

@@ -23,7 +23,9 @@ and filled for one registered with
 ## See also
 
 [`gr_register_extractor()`](https://elkronos.github.io/harnessr/reference/gr_register_extractor.md),
-[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md)
+[`gr_ingest()`](https://elkronos.github.io/harnessr/reference/gr_ingest.md),
+[`vignette("ingest")`](https://elkronos.github.io/harnessr/articles/ingest.md),
+section "What harnessr can read"
 
 Other ingest functions:
 [`gr_clean()`](https://elkronos.github.io/harnessr/reference/gr_clean.md),

@@ -125,26 +125,28 @@ print(x, ...)
 
 ## Value
 
-`hr_mdd()` returns an object of class `hr_mdd`, a list with `mdd` and
-the design it rests on: `n_items`, `n_clusters`, `m`, `m_adj` (the size
-after the cv correction), `icc`, `cv`, `de`, `n_eff`, `p_disc`, `power`,
-`alpha`, `alpha_adj`, `n_contrasts`, `holm`, `df` (C - 1), the t
-quantiles `t_alpha` and `t_power` the MDD uses, and the normal quantiles
-`z_alpha` and `z_power` beside them, then `mdd_formula` (the closed
-form), `floor` (the width of the report's bound when no item is
-discordant), `p_none` (the chance of that), `expected_discordant`
-(n_items x p_disc), `zero_floor`, `set_by` and `note` (`""` when there
-is nothing to say). `hr_n_needed()` returns an object of class
-`hr_n_needed` with `n_eff`, `n_items` (n_eff x DE) and `n_clusters`
-(n_items / m, `NA` when `m` is not given), unrounded, beside the same
-design values, `df` (n_items / m - 1), the quantiles, and `n_formula`,
-`n_floor` (the items at which the bound for no discordant item is within
-`delta`), `n_none` (the items at which the chance of no discordant item
-is 1 - `power`), `expected_discordant`, `zero_floor`, `set_by` and
-`note`. [`print()`](https://rdrr.io/r/base/print.html) rounds them up:
-with `m` given it rounds the clusters up first and prints that many
-clusters of m as the items, so n_items 837.8 at m = 6 prints as 840
-items in 140 clusters.
+`hr_mdd()` returns an object of class `hr_mdd`, a list with `mdd` (a
+proportion: 0.08 is 8 points, the unit
+[`print()`](https://rdrr.io/r/base/print.html) uses) and the design it
+rests on: `n_items`, `n_clusters`, `m`, `m_adj` (the size after the cv
+correction), `icc`, `cv`, `de`, `n_eff`, `p_disc`, `power`, `alpha`,
+`alpha_adj`, `n_contrasts`, `holm`, `df` (C - 1), the t quantiles
+`t_alpha` and `t_power` the MDD uses, and the normal quantiles `z_alpha`
+and `z_power` beside them, then `mdd_formula` (the closed form), `floor`
+(the width of the report's bound when no item is discordant), `p_none`
+(the chance of that), `expected_discordant` (n_items x p_disc),
+`zero_floor`, `set_by` and `note` (`""` when there is nothing to say).
+`hr_n_needed()` returns an object of class `hr_n_needed` with `n_eff`,
+`n_items` (n_eff x DE) and `n_clusters` (n_items / m, `NA` when `m` is
+not given), unrounded, beside the same design values, `df` (n_items /
+m - 1), the quantiles, and `n_formula`, `n_floor` (the items at which
+the bound for no discordant item is within `delta`), `n_none` (the items
+at which the chance of no discordant item is 1 - `power`),
+`expected_discordant`, `zero_floor`, `set_by` and `note`.
+[`print()`](https://rdrr.io/r/base/print.html) rounds them up: with `m`
+given it rounds the clusters up first and prints that many clusters of m
+as the items, so n_items 837.8 at m = 6 prints as 840 items in 140
+clusters.
 
 ## Details
 
@@ -218,7 +220,9 @@ Medicine*, 17(8), 891-908.
 ## See also
 
 [`hr_register_contrasts()`](https://elkronos.github.io/harnessr/reference/hr_contrast.md),
-[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md)
+[`hr_report()`](https://elkronos.github.io/harnessr/reference/hr_report.md),
+[`vignette("evaluate")`](https://elkronos.github.io/harnessr/articles/evaluate.md),
+section "Planning the size"
 
 Other harness:
 [`gr_arm()`](https://elkronos.github.io/harnessr/reference/gr_arm.md),

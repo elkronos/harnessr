@@ -36,7 +36,9 @@ condition, invisibly.
 [`hr_governor()`](https://elkronos.github.io/harnessr/reference/hr_governor.md)
 for `max_steps` and `max_wall_clock_s`,
 [`hr_config_governor()`](https://elkronos.github.io/harnessr/reference/hr_config_governor.md)
-to set them from a run configuration
+to set them from a run configuration,
+[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md),
+section "Limits and refusals"
 
 ## Examples
 

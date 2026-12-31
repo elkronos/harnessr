@@ -148,7 +148,9 @@ does not agree by its `document_id`.
 
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
 [`gr_reference_consensus()`](https://elkronos.github.io/harnessr/reference/gr_reference_consensus.md),
-[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md)
+[`gr_screen()`](https://elkronos.github.io/harnessr/reference/gr_screen.md),
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md),
+section "Knowing how good the screening is"
 
 Other corpus functions:
 [`gr_calibrate()`](https://elkronos.github.io/harnessr/reference/gr_calibrate.md),
@@ -176,7 +178,7 @@ gr_reference(structure(list(table = tab), class = "gr_screening"),
 #> 2   d3.pdf           <NA>       <NA> grd5b346bbe4d898050402719dd5027962
 #> 3   d5.pdf           <NA>       <NA> grd5b346bbe4d898050402719dd5027962
 
-# Every kept record, and two of the four excluded ones.
+# Every kept record, and two of the three excluded ones.
 gr_reference(structure(list(table = tab), class = "gr_screening"),
              n = 2, of = "stacked", seed = 1, blind = FALSE)
 #>   document model_decision model_reason human_decision human_note sampled_from

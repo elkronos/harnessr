@@ -9,7 +9,12 @@
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Cutting documents into chunks">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
+<meta property="og:title" content="Cutting documents into chunks">
+<meta name="description" content="Cut a document into chunks, choose their size, and compare ways of cutting before you pay.
+">
+<meta property="og:description" content="Cut a document into chunks, choose their size, and compare ways of cutting before you pay.
+">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -36,36 +41,45 @@
 <li><a class="dropdown-item" href="../articles/articles.html">All articles</a></li>
     <li><a class="dropdown-item" href="../articles/map.html">Map of harnessr</a></li>
     <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Build your own</h6></li>
+    <li><a class="dropdown-item" href="../articles/first-harness.html">Your first harness: build it, change it, test it</a></li>
+    <li><a class="dropdown-item" href="../articles/workflows.html">Building workflows</a></li>
+    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
+    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Test what works</h6></li>
+    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
+    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
+    <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Core</h6></li>
     <li><a class="dropdown-item" href="../articles/core.html">The core: calls, clients and results</a></li>
     <li><a class="dropdown-item" href="../articles/models.html">Models, prices and tokens</a></li>
-    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
-    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
     <li><a class="dropdown-item" href="../articles/runs.html">Limits, caching and replay</a></li>
+    <li><a class="dropdown-item" href="../articles/effort.html">Effort: how hard the model reasons</a></li>
+    <li><a class="dropdown-item" href="../articles/context.html">Context: budgets, fitting and cutting</a></li>
     <li><a class="dropdown-item" href="../articles/observe.html">What a run did</a></li>
     <li><a class="dropdown-item" href="../articles/sharing.html">Saving and sharing runs</a></li>
-    <li><a class="dropdown-item" href="../articles/compose.html">Composing steps into chains</a></li>
-    <li><a class="dropdown-item" href="../articles/evaluate.html">Measuring and comparing configurations</a></li>
-    <li><a class="dropdown-item" href="../articles/judges.html">Judges and human review</a></li>
-    <li><a class="dropdown-item" href="../articles/compare.html">Comparing methods and settings</a></li>
-    <li><a class="dropdown-item" href="../articles/automate.html">Choosing how much to automate</a></li>
-    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Documents</h6></li>
     <li><a class="dropdown-item" href="../articles/ingest.html">Getting text out of files</a></li>
     <li><a class="dropdown-item" href="../articles/segment.html">Cutting documents into chunks</a></li>
     <li><a class="dropdown-item" href="../articles/readers.html">Choosing how the model reads</a></li>
+    <li><a class="dropdown-item" href="../articles/compare.html">Comparing document methods and settings</a></li>
     <li><a class="dropdown-item" href="../articles/review.html">Many documents and literature reviews</a></li>
-    <li><a class="dropdown-item" href="../articles/extending.html">Extending harnessr</a></li>
+    <li><a class="dropdown-item" href="../articles/review-check.html">Checking a review against people</a></li>
     <li><hr class="dropdown-divider"></li>
     <li><h6 class="dropdown-header" data-toc-skip>Coding agent</h6></li>
     <li><a class="dropdown-item" href="../articles/agent.html">Coding agent: runs from task to patch</a></li>
     <li><a class="dropdown-item" href="../articles/agent-internals.html">How the coding agent works</a></li>
     <li><a class="dropdown-item" href="../articles/configuration.html">Run configuration: profiles, caps and who sets what</a></li>
     <li><a class="dropdown-item" href="../articles/agent-safety.html">Coding agent safety: policy, sandboxes and caps</a></li>
-    <li><a class="dropdown-item" href="../articles/experiments.html">Experiments, calibration and proposals</a></li>
+    <li><a class="dropdown-item" href="../articles/swarms.html">Swarms and teams of agents</a></li>
     <li><hr class="dropdown-divider"></li>
-    <li><h6 class="dropdown-header" data-toc-skip>Upgrade</h6></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Appendices</h6></li>
+    <li><a class="dropdown-item" href="../articles/settings.html">Settings reference</a></li>
+    <li><a class="dropdown-item" href="../articles/conditions.html">Errors and warnings by class</a></li>
     <li><a class="dropdown-item" href="../articles/migrate.html">Upgrading from older versions</a></li>
   </ul>
 </li>
@@ -106,15 +120,9 @@ one set of size settings, and you can compare chunkings before you pay
 for any reading.</p>
 <p>Six of the nine segmenters make no model calls. A seventh makes none
 by default. At their defaults, you can try all seven for nothing.</p>
-<p>Segmenting builds on the core in two ways. Every chunk size is a
-count of tokens, made by the counter that “Counting tokens” in
-<code><a href="../articles/models.html">vignette("models")</a></code> describes. The segmenters that call a
-model send their requests with <code><a href="../reference/hr_call.html">hr_call()</a></code>, so the run’s
-limits apply to them (“Limits and refusals” in
-<code><a href="../articles/core.html">vignette("core")</a></code>) and a trace records them (“The trace” in
-<code><a href="../articles/core.html">vignette("core")</a></code>). <code><a href="../articles/harnessr.html">vignette("harnessr")</a></code>
-introduces the package, and <code><a href="../articles/ingest.html">vignette("ingest")</a></code> covers the
-step before this one.</p>
+<p>Chunk sizes are counted in tokens (“Counting tokens” in
+<code><a href="../articles/models.html">vignette("models")</a></code>). <code><a href="../articles/ingest.html">vignette("ingest")</a></code> covers
+the step before this one.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/elkronos/harnessr" class="external-link">harnessr</a></span><span class="op">)</span></span>
 <span><span class="va">old</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_options.html">hr_options</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span>, embedder <span class="op">=</span> <span class="st">"lexical"</span><span class="op">)</span></span></code></pre></div>
@@ -178,7 +186,7 @@ part of a recipe:</p>
 <span><span class="co">#&gt; $overlap_tokens</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p>To change it, build your own recipe with
-<code>gr_recipe(segment = list(...))</code>.
+<code>segment = list(...)</code> in <code><a href="../reference/gr_recipe.html">gr_recipe()</a></code>.
 <code><a href="../articles/readers.html">vignette("readers")</a></code> covers recipes.</p>
 </div>
 <div class="section level2">
@@ -513,7 +521,8 @@ chunk against that column, never against the line:</p>
 <h2 id="segmenters-that-call-a-model">Segmenters that call a model<a class="anchor" aria-label="anchor" href="#segmenters-that-call-a-model"></a>
 </h2>
 <p>Three segmenters make model calls, and each takes a
-<code>client</code>:</p>
+<code>client</code>. Their requests keep to the run’s limits and are
+recorded in its trace, like any other:</p>
 <ul>
 <li>
 <code>semantic</code> embeds the text a few sentences at a time
@@ -540,7 +549,8 @@ with them too, as they do with its <code>effort</code>.
 <code>semantic</code> calls an embedder, and neither setting changes it.
 The read spec’s <code>embedder</code> does: it names the registered
 embedder that <code>semantic</code> cuts with and the reader ranks with.
-Unset, the session’s <code>hr_options(embedder = )</code> applies.</p>
+Unset, the session’s <code>embedder</code> in <code><a href="../reference/hr_options.html">hr_options()</a></code>
+applies.</p>
 <p>With <code>proposition_context_tokens</code> above 0, each
 <code>proposition</code> request also carries that many tokens from the
 end of the batch before it, so the model can resolve what the batch
@@ -636,18 +646,91 @@ match, so you pay more than once only for the reading:</p>
 <span><span class="co">#&gt; 2   by_section structural      8 retrieve           2</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="choosing-the-settings">Choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
+<h2 id="previewing-chunks-in-the-shiny-app">Previewing chunks in the Shiny app<a class="anchor" aria-label="anchor" href="#previewing-chunks-in-the-shiny-app"></a>
+</h2>
+<p>The bundled app has a control for every axis: cleaning and OCR, the
+segmenter, the reading strategies and the model. For segmentation it
+also sets <code>max_tokens</code>, overlap and minimum chunk size. Its
+“Preview chunking” button shows how the current settings cut the
+document before you spend anything on reading. For a segmenter that
+calls a model, the button says so.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">runApp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shiny"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><code>HARNESSR_DOC_ROOTS</code> sets which folders the app can read.
+Separate folders with the platform’s path separator: a colon, or a
+semicolon on Windows. Unset, it defaults to <code>~/Documents</code>,
+falling back to your entire home directory, so set it before you expose
+the app to anyone else. If it is set and none of its folders exists, the
+app stops with an error; if some are missing, it leaves them out and
+says so. The app no longer reads the old name,
+<code>GPTREAD_DOC_ROOTS</code>. If only the old name is set, the app
+prints a one-line notice naming the new one and uses the default
+folder.</p>
+<p>The app opens only the PDF, Word, text, Markdown, HTML and image
+files under those folders, never hidden files or hidden folders. It does
+not offer <code>extract</code> or <code>screen</code>, since they read
+against a protocol. Use <code><a href="../reference/gr_extract.html">gr_extract()</a></code> and
+<code><a href="../reference/gr_screen.html">gr_screen()</a></code> instead (<code><a href="../articles/review.html">vignette("review")</a></code>). A
+blank cost cap leaves <code>max_cost_usd</code> in
+<code><a href="../reference/hr_options.html">hr_options()</a></code> in force; it does not lift the limit.</p>
+<p>The Trace tab shows the trace of the latest run in three tables, from
+<code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> and
+<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>. “Download report” saves the page
+<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> writes, which leaves out prompts and
+replies; “Download trace JSON” saves the whole trace. If the trace
+cannot be read, or a helper fails, the app shows the error where the
+result would be.</p>
+</div>
+<div class="section level2">
+<h2 id="your-own-segmenter">Your own segmenter<a class="anchor" aria-label="anchor" href="#your-own-segmenter"></a>
+</h2>
+<p><code><a href="../reference/gr_register_segmenter.html">gr_register_segmenter()</a></code> adds a segmenter that behaves
+like the built-ins: it appears in <code><a href="../reference/gr_segmenters.html">gr_segmenters()</a></code>, can be
+named in a recipe, and is held to the same cap.
+<code><a href="../reference/new_chunks.html">new_chunks()</a></code> builds the object it must return.
+<code><a href="../articles/extending.html">vignette("extending")</a></code> has a worked example.</p>
+<p><code><a href="../reference/gr_validate_stage.html">gr_validate_chunks()</a></code> checks a chunk set before a reader
+takes it, and stops with an error of class <code>gr_invalid_stage</code>
+that names the field at fault. <code><a href="../reference/gr_read.html">gr_read()</a></code> runs it on every
+chunk set it is handed, so a malformed set from your own segmenter fails
+at the hand-off with that message:</p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">broken</span> <span class="op">&lt;-</span> <span class="va">ch</span></span>
+<span><span class="va">broken</span><span class="op">$</span><span class="va">chunks</span><span class="op">$</span><span class="va">text</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
+<span><span class="fu"><a href="../reference/gr_validate_stage.html">gr_validate_chunks</a></span><span class="op">(</span><span class="va">broken</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> This chunks object is malformed: `chunks$text` is missing: the table needs it.</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="next">Next<a class="anchor" aria-label="anchor" href="#next"></a>
+</h2>
+<ul>
+<li>
+<code><a href="../articles/readers.html">vignette("readers")</a></code>: how the model reads the chunks,
+and which reader fits which question.</li>
+<li>
+<code><a href="../articles/compare.html">vignette("compare")</a></code>: segmenters and chunk sizes
+compared on labelled questions.</li>
+<li>
+<code><a href="../articles/review.html">vignette("review")</a></code>: a folder of documents, where the
+chunks decide what the extraction costs.</li>
+<li>
+<code><a href="../articles/extending.html">vignette("extending")</a></code>: a segmenter of your own, worked
+through.</li>
+</ul>
+</div>
+<div class="section level2">
+<h2 id="choosing-the-settings">Appendix: choosing the settings<a class="anchor" aria-label="anchor" href="#choosing-the-settings"></a>
 </h2>
 <p>Each walkthrough gives what a segmentation setting controls, the
 signs that point to changing it, where its default came from and how to
 test it.</p>
 <p><code><a href="../articles/settings.html">vignette("settings")</a></code> lists every segmentation setting
 with its default.</p>
-<p>These defaults are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in <code><a href="../articles/settings.html">vignette("settings")</a></code>. Every
-segmentation setting is <code>untested</code> in
-<code>gr_settings_table("segment")</code>.</p>
+<p>These defaults are provisional; see “Where defaults come from” in
+<code><a href="../articles/settings.html">vignette("settings")</a></code>. Every segmentation setting is
+<code>untested</code> in <code><a href="../reference/gr_settings_table.html">gr_settings_table()</a></code> with
+<code>"segment"</code>.</p>
 <p>Test a chunking first with the free statistics:
 <code><a href="../reference/gr_chunk_stats.html">gr_chunk_stats()</a></code> above, and <code><a href="../reference/gr_seg_recall.html">gr_seg_recall()</a></code>
 and <code><a href="../reference/gr_seg_pk.html">gr_seg_pk()</a></code> in <code><a href="../articles/compare.html">vignette("compare")</a></code>. To
@@ -659,7 +742,7 @@ answers correctly. The examples therefore show how to build and read a
 sweep; they do not show which value is better.
 <code><a href="../articles/compare.html">vignette("compare")</a></code> runs a grid of segmenters and chunk
 sizes on dev, then compares one choice on test with intervals.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">qa</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_qa_reference.html">gr_qa_reference</a></span><span class="op">(</span>questions <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>revenue <span class="op">=</span> <span class="st">"What was revenue in 2024?"</span><span class="op">)</span>,</span>
 <span>                      documents <span class="op">=</span> <span class="fu"><a href="../reference/gr_example.html">gr_example</a></span><span class="op">(</span><span class="op">)</span>, answers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"45.2 million"</span><span class="op">)</span>,</span>
 <span>                      split <span class="op">=</span> <span class="st">"dev"</span><span class="op">)</span></span>
@@ -691,7 +774,7 @@ compared with the others (<code>untested</code>). Each recipe sets its
 own: <code>"needle"</code> uses <code>semantic</code>,
 <code>"precise"</code> uses <code>sentence</code>.</p>
 <p><strong>How to test it.</strong> Sweep it on the recipe you use:</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span><span class="op">)</span>,</span>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"sentence"</span>, <span class="st">"structural"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.method</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -700,9 +783,9 @@ own: <code>"needle"</code> uses <code>semantic</code>,
 <span><span class="co">#&gt; 2     sentence       667</span></span>
 <span><span class="co">#&gt; 3   structural       690</span></span></code></pre></div>
 <p>All three arms sent different requests here
-(<code>hr_sweep_check(bench)</code> has no rows).
-<code>structural</code> sent the most, 690 prompt tokens against 667 for
-<code>sentence</code>, because its chunks carry their headings.</p>
+(<code><a href="../reference/hr_sweep_check.html">hr_sweep_check()</a></code> has no rows). <code>structural</code>
+sent the most, 690 prompt tokens against 667 for <code>sentence</code>,
+because its chunks carry their headings.</p>
 </div>
 <div class="section level3">
 <h3 id="set-max-tokens">Chunk size: <code>max_tokens</code><a class="anchor" aria-label="anchor" href="#set-max-tokens"></a>
@@ -727,7 +810,7 @@ was set when the segmenters were written and not tuned
 (<code>untested</code>). The recipes set their own, from 500
 (<code>"needle"</code>) to 4000 (<code>"fast"</code>).</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tokens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">100</span>, <span class="fl">200</span>, <span class="fl">500</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.max_tokens</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.max_tokens tokens_in</span></span>
@@ -759,7 +842,7 @@ text is sent twice. It has not been compared with other values
 (<code>untested</code>). Several recipes set 10% of their chunk
 size.</p>
 <p><strong>How to test it.</strong></p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tokens <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>overlap_tokens <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">20</span>, <span class="fl">50</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.overlap_tokens</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -809,7 +892,7 @@ harnessr packed chunks before these settings existed. None has been
 compared with the alternatives (<code>untested</code>).</p>
 <p><strong>How to test them.</strong> The chunk sizes show what they do,
 at no cost:</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">paras</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"Paragraph %02d reports the year's results in some detail, %s."</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">25</span>,</span>
 <span>                 <span class="st">"with a few more words to give it some length"</span><span class="op">)</span></span>
 <span><span class="va">long_doc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gr_ingest.html">gr_ingest</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Annual review"</span>, <span class="va">paras</span><span class="op">)</span>, collapse <span class="op">=</span> <span class="st">"\n\n"</span><span class="op">)</span><span class="op">)</span></span>
@@ -821,7 +904,7 @@ at no cost:</p>
 <p>Greedy packing leaves 197 tokens in the last of three chunks.
 Balanced packing makes three of 229, 252 and 225. To test what they do
 to answers, use arms:</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"paragraph"</span>, max_tokens <span class="op">=</span> <span class="fl">150</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>packing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"greedy"</span>, <span class="st">"balanced"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.packing</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -866,7 +949,7 @@ with. It has not been compared with <code>"texttiling"</code>
 (<code>untested</code>).</p>
 <p><strong>How to test it.</strong> Either rule sends the same embedding
 request, so the first test is free: count the cuts.</p>
-<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">by_rule</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"percentile"</span>, <span class="st">"texttiling"</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">rule</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/gr_segment.html">gr_segment</a></span><span class="op">(</span><span class="va">doc</span>, <span class="fu"><a href="../reference/gr_segment_spec.html">gr_segment_spec</a></span><span class="op">(</span><span class="st">"semantic"</span>, max_tokens <span class="op">=</span> <span class="fl">1200</span>,</span>
 <span>                                  semantic_threshold <span class="op">=</span> <span class="va">rule</span><span class="op">)</span>, client <span class="op">=</span> <span class="va">cl</span><span class="op">)</span><span class="op">$</span><span class="va">extra</span><span class="op">$</span><span class="va">boundaries</span></span>
@@ -877,7 +960,7 @@ request, so the first test is free: count the cuts.</p>
 <p>The example report has a few short sections.
 <code>"texttiling"</code> cuts it twice, and <code>"percentile"</code>
 three times. To test what the cuts do to answers, use arms:</p>
-<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span><span class="op">)</span>,</span>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>semantic_threshold <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"percentile"</span>, <span class="st">"texttiling"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.semantic_threshold</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
@@ -917,7 +1000,7 @@ how tables were packed before the setting existed. It has not been
 compared with <code>"grouped"</code> (<code>untested</code>).</p>
 <p><strong>How to test it.</strong> The chunks show what it does, at no
 cost:</p>
-<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".md"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"# Sales by region"</span>, <span class="st">""</span>,</span>
 <span>             <span class="st">"| region | units | revenue |"</span>, <span class="st">"|---|---|---|"</span>,</span>
@@ -954,12 +1037,12 @@ the rows each chunk holds.</p>
 setting does to answers, run arms on a reference whose documents have
 tables. Here <code>my_tables</code> is that reference and
 <code>my_client</code> is your client:</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"thorough"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="st">"paragraph"</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                 <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>table_packing <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rows"</span>, <span class="st">"grouped"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_benchmark.html">hr_benchmark</a></span><span class="op">(</span><span class="va">arms</span>, <span class="va">my_tables</span>, runs <span class="op">=</span> <span class="fl">5</span>, client <span class="op">=</span> <span class="va">my_client</span>, split <span class="op">=</span> <span class="st">"dev"</span>,</span>
 <span>                      scorer <span class="op">=</span> <span class="fu"><a href="../reference/gr_scorer_answer.html">gr_scorer_answer</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/hr_report.html">hr_report</a></span><span class="op">(</span><span class="va">bench</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">correct</span> <span class="op">~</span> <span class="va">param.table_packing</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="set-contextual">Context lines and propositions: <code>contextual</code> and
@@ -1008,20 +1091,20 @@ as constants. None was tuned (<code>untested</code>).</li>
 </ul>
 <p><strong>How to test them.</strong> Compare <code>contextual</code>
 with the segmenter it builds on:</p>
-<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">bench</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>max_tokens <span class="op">=</span> <span class="fl">100</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>                        <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"contextual"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="va">tokens_in</span> <span class="op">~</span> <span class="va">param.method</span>, <span class="va">bench</span>, <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   param.method tokens_in</span></span>
 <span><span class="co">#&gt; 1   contextual       696</span></span>
 <span><span class="co">#&gt; 2    paragraph       790</span></span></code></pre></div>
-<p><code>contextual</code> sent 78 fewer prompt tokens here. The room it
+<p><code>contextual</code> sent 94 fewer prompt tokens here. The room it
 holds back for its lines makes its chunks smaller, 73 tokens on average
 against 79, so the eight chunks the recipe sends hold less text.</p>
 <p><code>proposition</code> and <code>context_source = "llm"</code> need
 a model that writes real statements, so run them on your own reference
 and client:</p>
-<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">arms</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hr_sweep.html">hr_sweep</a></span><span class="op">(</span><span class="fu"><a href="../reference/gr_arm.html">gr_arm</a></span><span class="op">(</span><span class="st">"needle"</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"contextual"</span>, <span class="st">"contextual"</span>, <span class="st">"proposition"</span><span class="op">)</span>,</span>
 <span>  context_source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"metadata"</span>, <span class="st">"metadata"</span>, <span class="st">"llm"</span>, <span class="st">"metadata"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -1037,63 +1120,9 @@ that ignores it. In every row where it does nothing, give it the value
 the other rows use, as above. A row that differs only in an ignored
 <code>context_source</code> would be a second arm sending the same
 requests, which <code><a href="../reference/hr_sweep_check.html">hr_sweep_check()</a></code> would then report.</p>
+<p>With the chunks settled, <code><a href="../articles/readers.html">vignette("readers")</a></code> shows how
+the model reads them.</p>
 </div>
-</div>
-<div class="section level2">
-<h2 id="previewing-chunks-in-the-shiny-app">Previewing chunks in the Shiny app<a class="anchor" aria-label="anchor" href="#previewing-chunks-in-the-shiny-app"></a>
-</h2>
-<p>The bundled app has a control for every axis: cleaning and OCR, the
-segmenter, the reading strategies and the model. For segmentation it
-also sets <code>max_tokens</code>, overlap and minimum chunk size. Its
-“Preview chunking” button shows how the current settings cut the
-document before you spend anything on reading. For a segmenter that
-calls a model, the button says so.</p>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">shiny</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/shiny/man/runApp.html" class="external-link">runApp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"shiny"</span>, package <span class="op">=</span> <span class="st">"harnessr"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><code>HARNESSR_DOC_ROOTS</code> sets which folders the app can read.
-Separate folders with the platform’s path separator: a colon, or a
-semicolon on Windows. Unset, it defaults to <code>~/Documents</code>,
-falling back to your entire home directory, so set it before you expose
-the app to anyone else. If it is set and none of its folders exists, the
-app stops with an error; if some are missing, it leaves them out and
-says so. The app no longer reads the old name,
-<code>GPTREAD_DOC_ROOTS</code>. If only the old name is set, the app
-prints a one-line notice naming the new one and uses the default
-folder.</p>
-<p>The app opens only the PDF, Word, text, Markdown, HTML and image
-files under those folders, never hidden files or hidden folders. It does
-not offer <code>extract</code> or <code>screen</code>, since they read
-against a protocol. Use <code><a href="../reference/gr_extract.html">gr_extract()</a></code> and
-<code><a href="../reference/gr_screen.html">gr_screen()</a></code> instead (<code><a href="../articles/review.html">vignette("review")</a></code>). A
-blank cost cap leaves <code>hr_options("max_cost_usd")</code> in force;
-it does not lift the limit.</p>
-<p>The Trace tab shows the trace of the latest run in three tables, from
-<code><a href="../reference/hr_trace_summary.html">hr_trace_summary()</a></code>, <code><a href="../reference/hr_trace_cost.html">hr_trace_cost()</a></code> and
-<code><a href="../reference/hr_trace_events.html">hr_trace_events()</a></code>. “Download report” saves the page
-<code><a href="../reference/hr_trace_html.html">hr_trace_html()</a></code> writes, which leaves out prompts and
-replies; “Download trace JSON” saves the whole trace. If the trace
-cannot be read, or a helper fails, the app shows the error where the
-result would be.</p>
-</div>
-<div class="section level2">
-<h2 id="your-own-segmenter">Your own segmenter<a class="anchor" aria-label="anchor" href="#your-own-segmenter"></a>
-</h2>
-<p><code><a href="../reference/gr_register_segmenter.html">gr_register_segmenter()</a></code> adds a segmenter that behaves
-like the built-ins: it appears in <code><a href="../reference/gr_segmenters.html">gr_segmenters()</a></code>, can be
-named in a recipe, and is held to the same cap.
-<code><a href="../reference/new_chunks.html">new_chunks()</a></code> builds the object it must return.
-<code><a href="../articles/extending.html">vignette("extending")</a></code> has a worked example.</p>
-<p><code><a href="../reference/gr_validate_stage.html">gr_validate_chunks()</a></code> checks a chunk set before a reader
-takes it, and stops with an error of class <code>gr_invalid_stage</code>
-that names the field at fault. <code><a href="../reference/gr_read.html">gr_read()</a></code> runs it on every
-chunk set it is handed, so a malformed set from your own segmenter fails
-at the hand-off with that message:</p>
-<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">broken</span> <span class="op">&lt;-</span> <span class="va">ch</span></span>
-<span><span class="va">broken</span><span class="op">$</span><span class="va">chunks</span><span class="op">$</span><span class="va">text</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
-<span><span class="fu"><a href="../reference/gr_validate_stage.html">gr_validate_chunks</a></span><span class="op">(</span><span class="va">broken</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> This chunks object is malformed: `chunks$text` is missing: the table needs it.</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

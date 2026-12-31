@@ -36,7 +36,9 @@ was killed, whose `result.json` is from before the resume.
 [`ag_report()`](https://elkronos.github.io/harnessr/reference/ag_report.md)
 for the run's page,
 [`ag_diagnose()`](https://elkronos.github.io/harnessr/reference/ag_diagnose.md)
-for what went wrong in one run or a folder of them
+for what went wrong in one run or a folder of them,
+[`vignette("agent")`](https://elkronos.github.io/harnessr/articles/agent.md),
+section "The run folder"
 
 Other agent:
 [`ag_approve_rules()`](https://elkronos.github.io/harnessr/reference/ag_approve_rules.md),
@@ -61,6 +63,7 @@ Other agent:
 [`ag_resume()`](https://elkronos.github.io/harnessr/reference/ag_resume.md),
 [`ag_run()`](https://elkronos.github.io/harnessr/reference/ag_run.md),
 [`ag_run_file()`](https://elkronos.github.io/harnessr/reference/ag_run_file.md),
+[`ag_run_preview()`](https://elkronos.github.io/harnessr/reference/ag_run_preview.md),
 [`ag_sandbox()`](https://elkronos.github.io/harnessr/reference/ag_sandbox.md),
 [`ag_sandbox_image()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_image.md),
 [`ag_sandbox_size()`](https://elkronos.github.io/harnessr/reference/ag_sandbox_size.md),

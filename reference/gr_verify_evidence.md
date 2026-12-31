@@ -206,7 +206,9 @@ answer `partial` too.
 
 [gr_answer](https://elkronos.github.io/harnessr/reference/gr_answer.md),
 [`gr_read()`](https://elkronos.github.io/harnessr/reference/gr_read.md),
-[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md)
+[`is_not_found()`](https://elkronos.github.io/harnessr/reference/is_not_found.md),
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md),
+section "Checking what an answer rests on"
 
 ## Examples
 

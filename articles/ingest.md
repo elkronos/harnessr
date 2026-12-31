@@ -7,20 +7,8 @@ ingestion kept, and check a whole folder with
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md),
 before you spend anything on it.
 
-Ingestion makes no model calls, so it rests on only two pieces of the
-core. The token counts in `doc$stats` and in
-[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-come from the counter that “Counting tokens” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-describes. The cost floor that
-[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-reports uses the prices you set, as “Prices” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)
-shows.
-[`vignette("core")`](https://elkronos.github.io/harnessr/articles/core.md)
-covers the model calls that later steps make, and
-[`vignette("harnessr")`](https://elkronos.github.io/harnessr/articles/harnessr.md)
-introduces the package.
+Ingestion makes no model calls, so you can try everything on this page
+for nothing.
 
 ``` r
 
@@ -212,6 +200,112 @@ doc$source
 Within a session, harnessr downloads an address once and serves later
 reads of it from the cache, as it does for a file.
 
+## Before reading a whole folder
+
+In a folder of documents, problems that a single file makes obvious are
+easy to miss: a few old `.doc` files nobody can read, scanned PDFs
+without text, an empty file, or a subfolder you forgot about.
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+finds all of these in seconds, without calling a model and without an
+API key. “Scanned pages and OCR” below says what to do about scans.
+harnessr counts the tokens itself (“Counting tokens” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
+The cost floor needs your model’s price, which harnessr does not ship
+(“Prices” in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)),
+so the example sets one first:
+
+``` r
+
+# Illustrative figures, in USD per million tokens: use your provider's current
+# prices.
+hr_register_model(hr_options("model"), input_usd = 2, output_usd = 12)
+
+inbox <- file.path(tempdir(), "inbox")
+dir.create(inbox, showWarnings = FALSE)
+invisible(file.copy(gr_example(), file.path(inbox, "annual_report.md"),
+                    overwrite = TRUE))
+writeLines("Headcount grew to 1,204 employees across nine sites.",
+           file.path(inbox, "notes.txt"))
+writeLines("(a Word 97 document)", file.path(inbox, "minutes.doc"))
+invisible(file.create(file.path(inbox, "empty.txt")))
+
+inv <- gr_inventory(inbox)
+inv
+#> <gr_inventory> /tmp/RtmpsB6VHE/inbox
+#>   4 file(s), 1.9 KB; 2 readable
+#>   2 ready, 1 no_extractor, 1 empty
+#>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12
+#>   ! 1 file(s) would be skipped: .doc (1). gr_register_extractor() adds a format.
+```
+
+It lists every file, including the ones harnessr will not read, so you
+learn before the run that a file will be skipped:
+
+``` r
+
+inv$files[, c("file", "extractor", "status", "tokens")]
+#>               file extractor       status tokens
+#> 1 annual_report.md        md        ready    531
+#> 2        empty.txt       txt        empty     NA
+#> 3      minutes.doc      <NA> no_extractor     NA
+#> 4        notes.txt       txt        ready     18
+```
+
+The statuses:
+
+| status | meaning |
+|----|----|
+| `ready` | an extractor can read it, and there is text |
+| `needs_ocr` | a PDF whose pages have no text; it needs OCR |
+| `needs_package` | an extractor can read it, but its package is not installed |
+| `no_extractor` | no extractor reads this kind of file |
+| `empty` | nothing to read |
+| `unreadable` | it could not be opened; `note` says why |
+
+It shows three things before the run. A corpus run shows them only as
+warnings or failed rows, or not at all:
+
+| what it shows | why it matters |
+|----|----|
+| files no extractor claims | a corpus run skips them with a warning (`gr_sources_skipped`) and gives them no row; a folder of only `.doc` files is an error |
+| PDFs with no text layer | without OCR they hold too little text to read, so each gets a row with `status = "failed"` and no answer |
+| files in subfolders | they are listed with their `folder`, so a subfolder you forgot is visible; `recursive = FALSE` scans one level only |
+
+`folder` is a column, so `split(inv$files, inv$files$folder)` gives you
+the piles.
+[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
+does not choose a recipe for you. A router that quietly read one
+document with `retrieve` and another with `stuff` would hand you a
+plausible answer built on part of a file, with nothing to say so. It
+would also make
+[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
+meaningless, because the corpus would no longer have one configuration.
+Group the rows yourself and pass each group the recipe you picked.
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
+covers reading a whole folder.
+
+`inv$totals` adds up the tokens and prices one request per readable file
+with your model: the file’s tokens in, and an assumed 500-token answer
+out.
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
+gives the figure and its `priced`, `as_of` and `certain` columns
+(“Reading a cost estimate:
+[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)”
+in
+[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
+`cost_floor_usd` is a rough guide: the real cost can be higher or lower.
+Reading strategies that make several requests per document cost more,
+and short answers cost less. The total leaves out files whose size is
+unknown until OCR reads them; `tokens_unknown` counts those.
+
+``` r
+
+unlist(inv$totals[c("readable", "tokens", "cost_floor_usd")])
+#>       readable         tokens cost_floor_usd 
+#>       2.000000     549.000000       0.013098
+```
+
 ## Sections and headings
 
 In Markdown, HTML, Word and PDF files, each block records the heading it
@@ -278,9 +372,10 @@ order:
   found “Summary” above; “Outlook” is not a standard name, so it stayed
   text.
 
-`gr_ingest_spec(layout = "raw")` turns all three off and keeps each page
-as it is laid out. Footnotes, tables and pages in three or more columns
-can still come out in an order that reads oddly, so check a few pages of
+[`gr_ingest_spec()`](https://elkronos.github.io/harnessr/reference/gr_ingest_spec.md)
+with `layout = "raw"` turns all three off and keeps each page as it is
+laid out. Footnotes, tables and pages in three or more columns can still
+come out in an order that reads oddly, so check a few pages of
 `report$text` before relying on a new kind of PDF.
 
 ## Scanned pages and OCR
@@ -478,9 +573,8 @@ and makes no claim that a document is safe.
 [`vignette("agent-safety")`](https://elkronos.github.io/harnessr/articles/agent-safety.md)
 covers planted instructions in what a coding agent reads.
 
-The default of this setting is provisional: a measurement study now
-under way will inform it, and any change will be announced in NEWS. See
-“Where defaults come from” in
+The default of this setting is provisional; see “Where defaults come
+from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 ## When too little text is left
@@ -508,237 +602,59 @@ question about the same file, or a different way of cutting it into
 chunks, reuses the extracted text instead of reading the file again. The
 cache key holds the file’s size and modification time and every
 ingestion setting, so harnessr reads the file again when any of them
-changes. The cache holds about 256 MB of documents; past that, harnessr
-drops the ones used least recently and reads them again when next asked
-for. Turn the cache off with `hr_options(cache_documents = FALSE)`, or
-empty it with
+changes.
+
+The cache holds about 256 MB of documents; past that, harnessr drops the
+ones used least recently and reads them again when next asked for. Turn
+the cache off with `cache_documents = FALSE` in
+[`hr_options()`](https://elkronos.github.io/harnessr/reference/hr_options.md),
+or empty it with
 [`gr_flush_caches()`](https://elkronos.github.io/harnessr/reference/gr_flush_caches.md),
 which also empties the cache of embedding vectors; the next ingestion of
 each file reads and cleans it again.
 
-## Find the passage behind an answer
+To find the passage an answer came from, and to see whether the model
+was shown it, use
+[`gr_prepare_sources()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md)
+and
+[`gr_locate_quote()`](https://elkronos.github.io/harnessr/reference/gr_prepare_sources.md):
+“Find the passage behind an answer” in
+[`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md).
 
-Suppose an invoice reader turns `0017` into `17`. You want to know what
-the current instructions say and whether the reader saw that rule. Give
-each source a short name. Keep the same name when the file changes. The
-name can differ from the filename.
+## Adding your own
 
-``` r
-
-instructions <- tempfile(fileext = ".md")
-rule <- "Preserve leading zeros in invoice identifiers."
-writeLines(c("# Invoices", "", rule), instructions)
-sources <- gr_prepare_sources(c(invoices = instructions))
-summary(sources)[c("source", "state", "reason", "passages")]
-#>     source    state reason passages
-#> 1 invoices prepared   <NA>        1
-```
-
-Preparation makes no model requests. It accepts local Markdown and plain
-text. Check the summary before reading. A missing or unsupported file
-has an exclusion reason. Keep the prepared object private because it
-holds both paths and text.
-
-### Check a question before sending any text
-
-For a short document, the `stuff` reader puts the question and every
-prepared passage in one request. Choose a model and ask the reader to
-stop if the passages do not fit. This example uses an offline client to
-register a model with zero prices.
+You can add a format harnessr does not know, or a clean-up step your
+documents need, and then use it like a built-in one. This cleaner drops
+lines marked “CONFIDENTIAL”:
 
 ``` r
 
-offline <- hr_mock_client()
-question <- "What happens to leading zeros?"
-direct <- gr_read_spec("stuff", model = "mock-model", on_overflow = "error")
-plan <- gr_read_preview(sources, "invoices", question, direct)
-print(plan)
-#> One question and one prepared passage. Stop if they do not fit.
-#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
-#> File and fit unchecked. Use gr_check_preview() to check locally.
-#> Cost unknown until a local check.
-#> Local only. Nothing sent. No spending approved.
+gr_register_cleaner("drop_confidential", stage = "early",
+  fn = function(x, opts) gsub("(?mi)^\\s*CONFIDENTIAL.*$", "", x, perl = TRUE),
+  description = "Remove lines marked CONFIDENTIAL")
+
+gr_ingest("CONFIDENTIAL - internal only\n\nRevenue rose to 45.2 million dollars.",
+          gr_ingest_spec(clean = c("drop_confidential", "collapse_whitespace")))$text
+#> [1] "Revenue rose to 45.2 million dollars."
 ```
 
-The preview uses the saved metadata. To check the file and count the
-prompt, allow a local read for this check. If the file changed, prepare
-it again and review the new preview.
+[`?gr_register_extractor`](https://elkronos.github.io/harnessr/reference/gr_register_extractor.md)
+shows how to add a file format, and
+[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
+covers every kind of addition.
 
-``` r
+## Next
 
-checked <- gr_check_preview(plan, sources, "invoices", question, direct,
-                            allow_local = TRUE)
-print(checked)
-#> One question and one prepared passage. Stop if they do not fit.
-#> Fixed model mock-model, effort omitted, at most 1500 output tokens.
-#> Checked locally. About 108 input tokens.
-#> Estimated cost at the output limit is 0 US dollars for one request.
-#> Prices as of 2026-12.
-#> Local only. Nothing sent. No spending approved.
-length(offline$calls())
-#> [1] 0
-```
-
-The estimate assumes one request at the output limit. An unknown price
-leaves the cost unknown. For a reasoning model with a low output limit,
-the print adds the higher limit an HTTP client sends and the cost at
-that limit, since the provider can bill all of it. The check sends
-nothing and gives no permission to make a later request. Keep the record
-private if someone could guess your question from its hash.
-
-### Check which passages a reader saw
-
-Here a scripted reader asks for the first chunk and cites it. You can
-use this read on its own to answer a question in a chat application. It
-has no editing tools.
-
-``` r
-
-chunks <- gr_source_chunks(sources, "invoices")
-request <- list(id = "one", name = "read_chunk", arguments = list(chunk_id = 1L))
-client <- hr_script_client(list(
-  list(reply = "", tool_calls = list(request)),
-  list(expect = rule, reply = paste(rule, "[chunk 1]"))
-))
-answer <- gr_read(chunks, "What happens to leading zeros?", client, "agentic")
-answer$answer
-#> [1] "Preserve leading zeros in invoice identifiers. [chunk 1]"
-where <- gr_locate_quote(sources, "invoices", rule, answer = answer)
-attr(where, "status")
-#> [1] "located"
-where[c("chunk_id", "first", "last", "overlap")]
-#>   chunk_id first last overlap
-#> 1        1    13   58   FALSE
-```
-
-The positions count UTF-8 bytes from one in the extracted text. Both
-ends count. One occurrence can appear in two overlapping chunks. If the
-same words appear at two different positions, the status can be
-`"ambiguous"`. Inspect the surrounding text before choosing a row. An
-incomplete view can hide another occurrence. Search snippets and results
-that never reached a subsequent successful request do not establish a
-location for the answer.
-
-To check a saved citation, pass a single row back as `reference`. By
-default, a changed or missing file stops the lookup. Use
-`mode = "snapshot"` to inspect what the earlier preparation held. This
-cannot tell you what a newer file says.
-
-``` r
-
-stopifnot(identical(attr(where, "status"), "located"), nrow(where) == 1L)
-saved <- where[1, , drop = FALSE]
-unlink(instructions)
-old_view <- gr_locate_quote(sources, "invoices", rule, reference = saved,
-                            mode = "snapshot")
-old_view[c("first", "last")]
-#>   first last
-#> 1    13   58
-```
-
-## Before reading a whole folder
-
-In a folder of documents, problems that a single file makes obvious are
-easy to miss: a few old `.doc` files nobody can read, scanned PDFs
-without text, an empty file, or a subfolder you forgot about.
+With the text out, you next decide how to cut it into chunks
+([`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md))
+and how the model should read them
+([`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)).
+To read a whole folder once
 [`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-finds all of these in seconds, without calling a model and without an
-API key. Its cost floor needs your model’s price, which harnessr does
-not ship (“Prices” in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)),
-so the example sets one first:
+has checked it, see
+[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md).
 
-``` r
-
-# Illustrative figures, in USD per million tokens: use your provider's current
-# prices.
-hr_register_model(hr_options("model"), input_usd = 2, output_usd = 12)
-
-inbox <- file.path(tempdir(), "inbox")
-dir.create(inbox, showWarnings = FALSE)
-invisible(file.copy(gr_example(), file.path(inbox, "annual_report.md"),
-                    overwrite = TRUE))
-writeLines("Headcount grew to 1,204 employees across nine sites.",
-           file.path(inbox, "notes.txt"))
-writeLines("(a Word 97 document)", file.path(inbox, "minutes.doc"))
-invisible(file.create(file.path(inbox, "empty.txt")))
-
-inv <- gr_inventory(inbox)
-inv
-#> <gr_inventory> /tmp/RtmpobftCW/inbox
-#>   4 file(s), 1.9 KB; 2 readable
-#>   2 ready, 1 no_extractor, 1 empty
-#>   tokens: 549   cost floor: $0.01 (gpt-5.6-terra, one call per document), prices as of 2026-12
-#>   ! 1 file(s) would be skipped: .doc (1). gr_register_extractor() adds a format.
-```
-
-It lists every file, including the ones harnessr will not read, so you
-learn before the run that a file will be skipped:
-
-``` r
-
-inv$files[, c("file", "extractor", "status", "tokens")]
-#>               file extractor       status tokens
-#> 1 annual_report.md        md        ready    531
-#> 2        empty.txt       txt        empty     NA
-#> 3      minutes.doc      <NA> no_extractor     NA
-#> 4        notes.txt       txt        ready     18
-```
-
-The statuses:
-
-| status | meaning |
-|----|----|
-| `ready` | an extractor can read it, and there is text |
-| `needs_ocr` | a PDF whose pages have no text; it needs OCR |
-| `needs_package` | an extractor can read it, but its package is not installed |
-| `no_extractor` | no extractor reads this kind of file |
-| `empty` | nothing to read |
-| `unreadable` | it could not be opened; `note` says why |
-
-It shows three things you would not otherwise see in a corpus run:
-
-| what it shows | why it matters |
-|----|----|
-| files no extractor claims | they were dropped without appearing anywhere, so a folder of `.doc` files read as an empty corpus |
-| PDFs with no text layer | they extract to nothing, then answer `NOT_IN_DOCUMENT`, which looks the same as a document that does not say |
-| files in subfolders | they are listed with their `folder`, so a subfolder you forgot is visible; `recursive = FALSE` scans one level only |
-
-`folder` is a column, so `split(inv$files, inv$files$folder)` gives you
-the piles.
-[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-does not choose a recipe for you. A router that quietly read one
-document with `retrieve` and another with `stuff` would hand you a
-plausible answer built on part of a file, with nothing to say so. It
-would also make
-[`gr_compare()`](https://elkronos.github.io/harnessr/reference/gr_compare.md)
-meaningless, because the corpus would no longer have one configuration.
-Group the rows yourself and pass each group the recipe you picked.
-[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md)
-covers reading a whole folder.
-
-`inv$totals` adds up the tokens and prices one request per readable file
-with your model: the file’s tokens in, and an assumed 500-token answer
-out.
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)
-gives the figure and its `priced`, `as_of` and `certain` columns
-(“Reading a cost estimate:
-[`hr_estimate_cost()`](https://elkronos.github.io/harnessr/reference/hr_estimate_cost.md)”
-in
-[`vignette("models")`](https://elkronos.github.io/harnessr/articles/models.md)).
-`cost_floor_usd` is a rough guide: the real cost can be higher or lower.
-Reading strategies that make several requests per document cost more,
-and short answers cost less. The total leaves out files whose size is
-unknown until OCR reads them; `tokens_unknown` counts those.
-
-``` r
-
-unlist(inv$totals[c("readable", "tokens", "cost_floor_usd")])
-#>       readable         tokens cost_floor_usd 
-#>       2.000000     549.000000       0.013098
-```
-
-## Choosing the settings
+## Appendix: choosing the settings
 
 Two groups of ingest settings change what the model gets: cleaning and
 OCR. Each walkthrough gives what the setting controls, the signs that
@@ -747,9 +663,7 @@ point to changing it, where its default came from and how to test it.
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md)
 lists every ingest setting with its default.
 
-These defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See “Where
-defaults come from” in
+These defaults are provisional; see “Where defaults come from” in
 [`vignette("settings")`](https://elkronos.github.io/harnessr/articles/settings.md).
 
 The tests use
@@ -795,7 +709,9 @@ after the first 40% of its text is cut at that line; raise
 **Where the defaults came from.** `"standard"` is the preset meant for
 born-digital text and has not been compared with the others.
 `references_after` is 0.4, the value set when the cleaner was written.
-Both are `untested` in `gr_settings_table("ingest")`.
+Both are `untested` in
+[`gr_settings_table()`](https://elkronos.github.io/harnessr/reference/gr_settings_table.md)
+with `"ingest"`.
 
 **How to test it.** Sweep the presets and look at what was sent:
 
@@ -937,35 +853,5 @@ that cost:
 arms <- hr_sweep(gr_arm("scanned"), list(ocr_confidence = c(FALSE, TRUE)))
 ```
 
-## Adding your own
-
-You can add a format harnessr does not know, or a clean-up step your
-documents need, and then use it like a built-in one. This cleaner drops
-lines marked “CONFIDENTIAL”:
-
-``` r
-
-gr_register_cleaner("drop_confidential", stage = "early",
-  fn = function(x, opts) gsub("(?mi)^\\s*CONFIDENTIAL.*$", "", x, perl = TRUE),
-  description = "Remove lines marked CONFIDENTIAL")
-
-gr_ingest("CONFIDENTIAL - internal only\n\nRevenue rose to 45.2 million dollars.",
-          gr_ingest_spec(clean = c("drop_confidential", "collapse_whitespace")))$text
-#> [1] "Revenue rose to 45.2 million dollars."
-```
-
-[`?gr_register_extractor`](https://elkronos.github.io/harnessr/reference/gr_register_extractor.md)
-shows how to add a file format, and
-[`vignette("extending")`](https://elkronos.github.io/harnessr/articles/extending.md)
-covers every kind of addition.
-
-## Next
-
-With the text out, you next decide how to cut it into chunks
-([`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md))
-and how the model should read them
-([`vignette("readers")`](https://elkronos.github.io/harnessr/articles/readers.md)).
-To read a whole folder once
-[`gr_inventory()`](https://elkronos.github.io/harnessr/reference/gr_inventory.md)
-has checked it, see
-[`vignette("review")`](https://elkronos.github.io/harnessr/articles/review.md).
+Next, cut the text into chunks:
+[`vignette("segment")`](https://elkronos.github.io/harnessr/articles/segment.md).
