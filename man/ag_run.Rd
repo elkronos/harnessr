@@ -144,9 +144,7 @@ through the policy, runs the tests when the model finishes and sends the
 failures back for repair, and stops at the first cap reached. Your
 repository is only read; the change comes back as a patch. Changes you have
 not committed are not in the sandbox: when the task's \code{ref} is \code{"HEAD"} and
-tracked files have some, a message names them. A file with a git \code{filter}
-attribute, as Git LFS sets, is named only when its change is staged or it
-is gone.
+tracked files have some, a message names them.
 }
 \details{
 The policy reads each command before it runs. After every allowed call,

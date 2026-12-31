@@ -1063,11 +1063,10 @@ sandbox_add_ignored <- function(sb) {
 #' output (`-z`), so a name with a quote, a tab or a line break comes back as
 #' it is on disk and not in git's quoted form.
 #' @noRd
-ag_git_z <- function(args, git_dir = NULL, work_tree = NULL, machine_attributes = FALSE) {
+ag_git_z <- function(args, git_dir = NULL, work_tree = NULL) {
   f <- tempfile("ag-git-z-")
   on.exit(unlink(f, expand = FALSE), add = TRUE)
-  ag_git(args, git_dir = git_dir, work_tree = work_tree, stdout_file = f,
-         machine_attributes = machine_attributes)
+  ag_git(args, git_dir = git_dir, work_tree = work_tree, stdout_file = f)
   raw <- readBin(f, "raw", file.size(f))
   if (!length(raw)) return(character(0))
   ends <- which(raw == as.raw(0L))

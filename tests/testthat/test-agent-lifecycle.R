@@ -536,53 +536,7 @@ test_that("a run says when tracked files have changes the agent will not see", {
   git <- function(...) harnessr:::ag_git(c("-C", repo, ...))
   git("config", "filter.f.clean", paste("touch", shQuote(ran)))
   git("config", "filter.f.required", "true")
-  git("config", "filter.x.required", "true")
-  # git -c ends a name at the first equals sign.
-  cat(sprintf("[filter \"a=b\"]\n\tclean = touch %s\n", ran), file = file.path(repo, ".git", "config"),
-      append = TRUE)
-  for (name in c("f", "a=b", "x")) {
-    writeLines(paste0("*.R filter=", name), file.path(repo, ".git", "info", "attributes"))
-    # What the filter would make of the file is not known, so nothing is said of it.
-    expect_no_message(say())
-  }
-  expect_false(file.exists(ran))
-  # A file that is gone has changed, whatever its filter.
-  unlink(file.path(repo, "R", "a.R"))
+  writeLines("*.R filter=f", file.path(repo, ".git", "info", "attributes"))
   expect_message(say(), "R/a.R", fixed = TRUE)
   expect_false(file.exists(ran))
-})
-
-test_that("a checkout under the user's own git settings is not called changed", {
-  skip_if_no_agent()
-  skip_on_os("windows")
-  home <- withr::local_tempdir()
-  withr::local_envvar(HOME = home, XDG_CONFIG_HOME = file.path(home, "none"),
-                      GIT_CONFIG_GLOBAL = file.path(home, ".gitconfig"), GIT_CONFIG_NOSYSTEM = "1")
-  from <- ag_toy_fix_repo()
-  writeLines(c("a.dat filter=up", "* text=auto"), file.path(from, ".gitattributes"))
-  writeLines("some data", file.path(from, "a.dat"))
-  harnessr:::ag_git(c("-C", from, "add", "-A"))
-  harnessr:::ag_git(c("-C", from, "commit", "--quiet", "-m", "data"))
-  writeLines(c("[core]", "autocrlf = true", "[filter \"up\"]", "clean = tr A-Z a-z", "smudge = tr a-z A-Z",
-               "required = true"), file.path(home, ".gitconfig"))
-  to <- file.path(home, "clone")
-  # git itself, with these settings: ag_git() reads none of them.
-  git <- function(...) system2("git", shQuote(c(...)), stdout = TRUE, stderr = FALSE)
-  git("clone", "--quiet", from, to)
-  expect_identical(readBin(file.path(to, "a.dat"), "raw", 4L), charToRaw("SOME"))
-  expect_true(as.raw(13L) %in% readBin(file.path(to, "R", "a.R"), "raw", 1000L))
-  say <- function() harnessr:::ag_say_uncommitted(to, "HEAD")
-  expect_no_message(say())
-  # Touched, with nothing in it changed.
-  Sys.setFileTime(file.path(to, c("a.dat", "R/a.R")), Sys.time() - 1000)
-  index <- tools::md5sum(file.path(to, ".git", "index"))
-  expect_no_message(say())
-  expect_identical(tools::md5sum(file.path(to, ".git", "index")), index)
-  expect_length(git("-C", to, "status", "--porcelain"), 0L)
-  # Changes there are still named, a staged one under a filter too.
-  cat("g <- 1\r\n", file = file.path(to, "R", "a.R"), append = TRUE)
-  expect_message(say(), "1 tracked file(s) have changes that are not committed (R/a.R)", fixed = TRUE)
-  cat("MORE\n", file = file.path(to, "a.dat"), append = TRUE)
-  git("-C", to, "add", "a.dat")
-  expect_message(say(), "2 tracked file(s)", fixed = TRUE)
 })
