@@ -1113,3 +1113,33 @@ test_that("arms with 64-bit integers are the same arms in a folder of an earlier
     }
   }
 })
+
+test_that("the refusal of a sweep's arm names gives names the experiment takes", {
+  arms <- hr_sweep(function(k, m) hr_arm("n", function(item, ctx) paste(k, m)), list(k = c(2, 4), m = c("a", "A")))
+  runner <- function(arm, task, seed, run_dir) list(correct = TRUE, spent_usd = 0)
+  run <- function(arms, tasks = exp_tasks(1)) hr_experiment(arms, tasks, runner, withr::local_tempdir(), seeds = 1)
+  e <- expect_error(run(arms), "names(arms) <- c(\"n-k-2-m-", fixed = TRUE, class = "gr_bad_setting")
+  # The line it gives works as it stands.
+  eval(parse(text = sub("^.*instead: ", "", conditionMessage(e))))
+  expect_identical(sort(unique(run(arms)$arm)), sort(names(arms)))
+  expect_error(run(list(a = 1), list("t 1" = 1)), "names(tasks) <- c(\"t-1\")", fixed = TRUE)
+  plain <- harnessr:::exp_plain_names(c("a:b", "a-b", "A=b", "\u00e9", "ok", ".."))
+  expect_identical(plain[c(2, 5)], c("a-b", "ok"))
+  expect_false(anyDuplicated(tolower(plain)) > 0L)
+  expect_silent(harnessr:::exp_check_name(plain, "arm names"))
+})
+
+test_that("a printed experiment says how many runs ended in an error and why the first did", {
+  runner <- function(arm, task, seed, run_dir) {
+    if (arm$k == 1) stop("no key\n  was set")
+    list(correct = TRUE, spent_usd = 0)
+  }
+  ex <- hr_experiment(list(a = list(k = 1), b = list(k = 2)), exp_tasks(2), runner, withr::local_tempdir(), seeds = 1)
+  out <- utils::capture.output(print(ex))
+  at <- grep("ended in an error", out)
+  expect_identical(out[at], "    2 of them ended in an error, the first: no key was set")
+  expect_match(out[at - 1L], "^  a ")
+  # Without the column of messages, the count alone.
+  ex$error <- NULL
+  expect_output(print(ex), "2 of them ended in an error\n", fixed = TRUE)
+})

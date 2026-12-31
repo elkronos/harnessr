@@ -388,6 +388,10 @@
   It called them held out, which is what the tasks that test it are.
 * The error of `hr_sweep()` for a `base` it cannot sweep names `hr_chain()` and
   `hr_flow()` beside `gr_arm()`.
+* `hr_experiment()` refuses arm names or task ids it cannot name folders by with a
+  line of names to use instead. The arms of `hr_sweep()` have such names.
+* A printed `hr_experiment()` says how many runs of an arm ended in an error and
+  why the first did. An arm whose every run failed read as "0 of 2 solved".
 
 ## Screening and records
 
