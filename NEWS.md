@@ -1170,10 +1170,14 @@
   tn`, is read as its scale by `gr_extract()`, the quotation checks and the
   figures check. `gr_extract()` stored such an answer as a verified 1.2. It is
   now missing and counted, as "1.2 billion" is, and a value of 1200000000 is
-  verified by `$1.2 B`. A T, K or M that may be a unit, as in "3 T", stays one
-  unless the text or the field's description shows an amount of money, so name
-  the currency in the description. Counts such as "1.4T tokens" and some
-  ranges are still read as the bare number.
+  verified by `$1.2 B`. Any answer to a number field with a K, M, B or T after
+  the number, as in "1.4T tokens", "85k" or "3 T", with or without a space, is
+  missing too, unless the field or the quotation shows that the letter is a
+  unit or part of a name ("3 T" for a field strength, "5 M NaCl", "40 B
+  cells", "Zone 2B"). Name the quantity in the field's description, with its
+  unit or currency: a field that names none has more such answers missing. The
+  words are looked for in English only, and a plain JSON number, such as 1.2
+  beside `$1.2B`, is stored as before.
 * A minus sign, a bound such as "<" or a currency mark is read with its number
   across a no-break or thin space, as typeset PDFs write it.
 * With `refine_state = "ledger"`, a DROP line drops every finding it lists, as

@@ -249,8 +249,12 @@ digit_numbers <- function(s, lang = NULL) {
   s <- gsub("(?<![0-9.,])([0-9]{1,3})[ ']000(?![0-9])", "\\1000", s, perl = TRUE)
   s <- gsub("(?<=000)[ ']000(?![0-9])", "000", s, perl = TRUE)
   grab <- function(pat, x = s) regmatches(x, gregexpr(pat, x, perl = TRUE))[[1]]
-  groups <- function(pat) lapply(grab(pat), function(x)
-    regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])
+  # Each spelling is read once, however often a long text has it.
+  groups <- function(pat) {
+    hit <- grab(pat)
+    once <- unique(hit)
+    lapply(once, function(x) regmatches(x, regexec(pat, x, perl = TRUE))[[1]][-1L])[match(hit, once)]
+  }
   # As written: digits, comma thousands, a decimal point, an exponent. A
   # comma that groups no thousands joins a list ("1,2,3" is 1, 2 and 3).
   # Two figures and one comma are a list in English only, and only where the
@@ -317,15 +321,17 @@ digit_numbers <- function(s, lang = NULL) {
   words <- paste(c("hundred", "thousands?", "millions?", "billions?", "trillions?", "lakhs?",
                    "crores?", names(.gr_foreign_scale)), collapse = "|")
   # Not after a slash: "3/4 million" is not 4 million.
-  for (g in c(groups(paste0("(?<![0-9]/)", fig, "\\s*(", words, ")(?![a-z])(",
+  scaled <- c(groups(paste0("(?<![0-9]/)", fig, "\\s*(", words, ")(?![a-z])(",
                             substring(.gr_foreign_half, 2L), ")?")),
               groups(paste0(fig, "(k|m|b|tn)(?![a-z])")),
               groups(paste0(fig, "\\s*(mn|bn)(?![a-z])")),
-              groups(paste0(fig, "\\s*([\u5343\u4e07\u842c\u4ebf\u5104])")))) {
+              groups(paste0(fig, "\\s*([\u5343\u4e07\u842c\u4ebf\u5104])")))
+  # Joined once: a long text may have thousands.
+  out <- c(out, unlist(lapply(scaled, function(g) {
     # A plural ("millions") is the word's own scale.
     key <- if (g[2] %in% names(scale)) g[2] else sub("s$", "", g[2])
-    out <- c(out, (figure(g[1]) + if (length(g) > 2L && nzchar(g[3])) 0.5 else 0) * scale[[key]])
-  }
+    (figure(g[1]) + if (length(g) > 2L && nzchar(g[3])) 0.5 else 0) * scale[[key]]
+  }), use.names = FALSE))
   pct <- paste0("\\s*(?:%|per ?cent(?![a-z])|per ?cento|por ?cie?nto|pour ?cent|prozent|",
                 "procent)")
   for (g in groups(paste0(fig, pct))) out <- c(out, figure(g[1]) / 100)
@@ -1472,12 +1478,13 @@ quote_backs_value <- function(value, quote, source, field, name = "") {
   signed <- opens_with_sign(quote) &&
     !(isTRUE(field$type %in% c("integer", "number")) && isTRUE(as_num1(value, NA_real_) > 0))
   src$signed <- signed
+  full <- letter_value(value, quote, name, field)
   # Bold is emphasis, in the quotation or the source: try the quotation as
   # written and, failing that, with bold taken out of both sides, as
   # span_match() does. Never out of one side only.
-  if (pieces_back_value(value, q$raw, src, field, name)) return(TRUE)
+  if (pieces_back_value(value, q$raw, src, field, full)) return(TRUE)
   if (is.null(q$plain) && !grepl("**", txt, fixed = TRUE)) return(FALSE)
   plain <- match_source(strip_bold(txt))
   plain$signed <- signed
-  pieces_back_value(value, q$plain %||% q$raw, plain, field, name)
+  pieces_back_value(value, q$plain %||% q$raw, plain, field, full)
 }

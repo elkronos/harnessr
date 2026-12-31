@@ -157,8 +157,9 @@
 #' sentence writes it in one of these forms: "1,204", "1 204", "0,45", a
 #' middle-dot decimal point (U+00B7, as the Lancet prints "0.84"),
 #' "3.2 x 10^-5", "1.2 million" or
-#' "$1.2 bn", "$1.2 B" (a letter after a space counts as a scale beside a
-#' currency, or in a field that asks for money), "half a million", "54%" or "Fifty-four percent" for 0.54,
+#' "$1.2 bn", "$1.2 B" (a letter after a number counts as a scale unless the
+#' field or the sentence shows that it is a unit; see [gr_field()]), "half a
+#' million", "54%" or "Fifty-four percent" for 0.54,
 #' "a quarter", "one in five", "two and a half", and English number words
 #' ("Twenty-four", "three"). One figure with a dot and three digits after it,
 #' such as "1.204", can be read both ways: it supports 1.204 and, as many
