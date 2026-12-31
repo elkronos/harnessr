@@ -649,7 +649,8 @@ boundaries_ok <- function(at, sc, src, scale = FALSE) {
 #' days." says, and quote_backs_value() certified the 3.
 #'
 #' With `scale = TRUE`, also where a scale word the number is a figure of
-#' follows, as digit_numbers() lists them ("5 million", "1,2 Mio.", "3 bn"),
+#' follows, as digit_numbers() lists them ("5 million", "5-million", "1,2 Mio.",
+#' "3 bn"), or a letter that scales money (amounts()),
 #' or a Chinese or Japanese one (3 and U+4E07). Off by default: "income was
 #' 6.9 million dollars against 4.1", cut before "million the year before",
 #' is the document's words and a quotation of them, and the labelled
@@ -714,14 +715,21 @@ number_goes_on <- function(e, src, scale = FALSE) {
   for (i in which(!out & spacing(a1) & first %in% .gr_scale_initials)) {
     tail <- fold_numerals(intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 12L)]))
     out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
-    # "$1.2 B", where only the currency before the number says what "B" is.
+  }
+  # "$1.2 B", "3 MEUR" and "$5-M", where a currency says what the letter is
+  # (amounts()), and "5-million". Not "5-year" or "3-T".
+  hyphen <- a1 == 45L | a1 == 0x2010L | a1 == 0x2011L
+  second <- at(e + 2L)
+  second[second >= 65L & second <= 90L] <- second[second >= 65L & second <= 90L] + 32L
+  bold <- a1 == 42L & second == 42L
+  for (i in which(!out & ((spacing(a1) & first %in% .gr_scale_initials) | bold |
+                          (hyphen & second %in% .gr_scale_initials)))) {
     # Case is kept: "2.5 tn" is trillions, "45 TN" a count.
-    if (!out[i] && grepl("^(?:[kmbt]|tn)(?![a-z])", tail, perl = TRUE)) {
-      head <- intToUtf8(cp[max(1L, e[i] - 24L):e[i]])
-      tail <- intToUtf8(cp[w[i]:min(src$n + 2L, w[i] + 40L)])
-      tail <- substring(money_scales(paste0(head, " ", tail)), nchar(head) + 2L)
-      out[i] <- grepl(.gr_scale_follows, tail, perl = TRUE)
-    }
+    head <- intToUtf8(cp[max(1L, e[i] - 60L):e[i]])
+    tail <- intToUtf8(cp[(e[i] + 1L):min(src$n + 2L, e[i] + 60L)])
+    a <- amounts(paste0(head, tail))
+    out[i] <- any(a$scaled & a$from == nchar(head) + 1L) ||
+      (hyphen[i] && grepl(.gr_scale_follows, lower_text(substring(tail, 2L)), perl = TRUE))
   }
   out
 }

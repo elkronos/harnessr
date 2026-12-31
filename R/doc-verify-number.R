@@ -1458,7 +1458,7 @@ value_among <- function(x, got) {
 #' A value this rejects is kept and counted in `n_unverified`, as a paraphrase
 #' is; only `require_quote = TRUE` drops it.
 #' @noRd
-quote_backs_value <- function(value, quote, source, field) {
+quote_backs_value <- function(value, quote, source, field, name = "") {
   if (is.null(value) || is.null(field)) return(FALSE)
   q <- quote_passages(quote)
   txt <- as_chr1(source, "")
@@ -1475,9 +1475,9 @@ quote_backs_value <- function(value, quote, source, field) {
   # Bold is emphasis, in the quotation or the source: try the quotation as
   # written and, failing that, with bold taken out of both sides, as
   # span_match() does. Never out of one side only.
-  if (pieces_back_value(value, q$raw, src, field)) return(TRUE)
+  if (pieces_back_value(value, q$raw, src, field, name)) return(TRUE)
   if (is.null(q$plain) && !grepl("**", txt, fixed = TRUE)) return(FALSE)
   plain <- match_source(strip_bold(txt))
   plain$signed <- signed
-  pieces_back_value(value, q$plain %||% q$raw, plain, field)
+  pieces_back_value(value, q$plain %||% q$raw, plain, field, name)
 }
