@@ -484,7 +484,7 @@ hr_judge_admit <- function(validation, registration = NULL, alt_test = NULL, ...
   if (!is.logical(clustered) || length(clustered) != 1L || is.na(clustered)) {
     gr_abort("`clustered` must be TRUE or FALSE.", class = "gr_bad_setting")
   }
-  dots <- list(...)
+  dots <- plain_values(list(...))
   if (!is.null(registration)) {
     if (length(dots)) {
       gr_abort(paste("Give the thresholds in `registration` or in `...`, not both:",

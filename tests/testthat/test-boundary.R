@@ -136,7 +136,7 @@ takes_no_data <- strsplit(trimws(paste(
   "gr_validate_stage gr_validate_synthesis gr_verify_evidence hr_add_turn hr_api_key",
   "hr_bench_read hr_bench_save hr_cache hr_cache_clear hr_cache_client hr_cache_stats hr_chat_turn",
   "hr_check_card_events hr_config_diff hr_config_governor hr_config_hash hr_config_options",
-  "hr_config_profile hr_config_profile_apply hr_constraints hr_context_removed hr_count_tokens",
+  "hr_config_profile hr_config_profile_apply hr_constraints hr_count_tokens",
   "hr_data_framing hr_decider hr_decisions hr_effort_log hr_ellmer_client",
   "hr_experiment_read hr_flow_route hr_flow_split hr_flow_vote hr_flow_waiting hr_governor_tick",
   "hr_judge_registration_read hr_judge_registration_save hr_judge_valid hr_judge_validation_read",
@@ -213,7 +213,7 @@ dots_not_read <- strsplit(trimws(paste(
   "hr_experiment_pilot hr_ledger_propose hr_register hr_scores_agreement",
   # Steps, agents, fields or text, not numbers, or nothing may be given there.
   "ag_team gr_check_preview gr_fields hr_chain hr_constraints hr_flow hr_flow_revise hr_flow_route",
-  "hr_flow_split hr_flow_vote hr_judge_admit hr_rubric hr_schema",
+  "hr_flow_split hr_flow_vote hr_rubric hr_schema",
   # Written digit for digit.
   "as_json")), "[ ]+")[[1]]
 
@@ -232,8 +232,8 @@ test_that("every export that reads data from `...` makes its 64-bit integers ord
   bare <- with_dots[!vapply(with_dots, function(f) converts(body(get(f, envir = ns))), NA)]
   new <- setdiff(bare, dots_not_read)
   expect(length(new) == 0L,
-         sprintf("%s takes `...` and does not convert it. Add plain_values(list(...)), or say in `dots_not_read` why not.",
-                 paste(new, collapse = ", ")))
+         sprintf(paste("%s takes `...` and does not convert it. Add plain_values(list(...)),",
+                       "or say in `dots_not_read` why not."), paste(new, collapse = ", ")))
   expect_identical(setdiff(dots_not_read, bare), character(0))
 })
 
@@ -315,4 +315,26 @@ test_that("64-bit integers a user's function returns are read as their values", 
     out
   })
   expect_equal(quiet(gr_segment(doc, list(method = "sized")))$chunks$tokens, made)
+})
+
+test_that("the thresholds of an admission and the records of a context strategy are read as their values", {
+  # A threshold of 1 read as its bits is one of about 0, which any judge passes.
+  human <- rep(c(TRUE, FALSE), c(60, 60))
+  labels <- data.frame(judge = c(rep(TRUE, 54), rep(FALSE, 6), rep(TRUE, 12), rep(FALSE, 48)), human = human)
+  v <- hr_judge_validate(hr_judge_config("mock-model", "Is it right?", mode = "grade"), labels, B = 0)
+  adm <- hr_judge_admit(v, sens_min = as_int64(1), spec_min = as_int64(1))
+  expect_identical(adm$thresholds[c("sens_min", "spec_min")], list(sens_min = 1, spec_min = 1))
+  expect_false(adm$admitted)
+  local_registries()
+  hr_register("context_strategy", "first_out", fn = function(messages, ctx) {
+    list(messages = messages[-1L], changes = list(list(index = as_int64(1), role = "user", tokens = as_int64(40),
+                                                       action = "removed")))
+  })
+  tr <- hr_trace()
+  msgs <- list(list(role = "user", content = strrep("a ", 400)), list(role = "user", content = "b"))
+  out <- hr_context_apply("first_out", msgs, budget = 100, trace = tr)
+  expect_equal(out$changes[[1L]][c("index", "tokens")], list(index = 1, tokens = 40))
+  gone <- hr_context_removed(tr)
+  expect_identical(gone[c("index", "tokens")], data.frame(index = 1L, tokens = 40L))
+  expect_identical(hr_context_removed(tr, event = as_int64(gone$step)), gone)
 })

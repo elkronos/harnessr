@@ -233,7 +233,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
                    choices = vapply(out$events, function(e) e$choice, character(1)),
                    sources = context_sources_text(out$messages),
                    changes = out$changes, changed = length(out$changes),
-                   tokens_changed = sum(vapply(out$changes, function(ch) ch$tokens, integer(1))),
+                   tokens_changed = sum(vapply(out$changes, function(ch) as_int1(ch$tokens, NA_integer_), 1L)),
                    request_ref = req$label, request_step = req$step)
   }
   out
@@ -283,6 +283,7 @@ hr_context_apply <- function(strategy, messages, budget, trigger = 0.7, keep = 0
 #' gone[, c("step", "request_ref", "call_id", "action", "found")]
 #' nchar(gone$text)
 hr_context_removed <- function(trace, event = NULL) {
+  plain_args()
   if (!inherits(trace, "gr_trace")) {
     gr_abort("`trace` must be a trace from hr_trace().", class = "gr_bad_setting")
   }
@@ -405,7 +406,7 @@ context_run <- function(fn, name, messages, ctx) {
   stale <- context_is_constraints(messages, ctx$constraints)
   base <- messages[!stale]
   before <- context_tokens(base, ctx$model, ctx$counts)
-  out <- fn(base, ctx)
+  out <- plain_values(fn(base, ctx))
   if (!is.list(out) || !is.list(out$messages)) {
     gr_abort(sprintf("Context strategy '%s' did not return a list with `messages`.", name),
              class = "gr_bad_setting")
