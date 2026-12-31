@@ -194,9 +194,11 @@
 #' A number that a scale follows ("$1.2 B", "3.4 million", "12k") supports a
 #' value only at the scale the field asks for, by `scale` of [gr_field()] or in
 #' its description: 1.2 for a field in billions, 1200 for one in millions, and
-#' 1200000000 for one that names no scale. Any other value stays, unverified,
-#' and a warning (in the row's `summary$warnings`, class
-#' `gr_extract_scale_mismatch`) names the field. A letter that nothing shows to
+#' 1200000000 for one that names no scale. The same amount at another scale, such
+#' as 1.2 or 1200 for that last field, stays, unverified, and a warning (in the
+#' row's `summary$warnings`, class `gr_extract_scale_mismatch`) names the field.
+#' A value that is the amount at no scale, such as 120, stays unverified and is
+#' counted without that warning. A letter that nothing shows to
 #' be a unit counts as a scale here too. The check sees only a scale at the
 #' number: where it stands elsewhere, as "USD millions" above a column of a
 #' table does, a quote of "1.2" supports 1.2 whatever scale the field asks for.

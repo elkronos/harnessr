@@ -80,8 +80,9 @@ field_scale <- function(name, field) {
 #'
 #' TRUE where one of them, in full, is the value at that scale: 1.2 or 1200
 #' beside "$1.2B" for a field in billions or in millions. FALSE where the value
-#' is one of them at another scale, as 1.2 is for a field that names none. NA
-#' where no scale stands at the number, so that this says nothing. Of a range
+#' is one of them at another scale, as 1.2 and 1200 are for a field that names
+#' none. NA where no scale stands at the number, or the value is none of them
+#' at any scale (120), so that this says nothing. Of a range
 #' ("$3.1-3.3B") the scale is both ends'. A letter is a scale where
 #' letter_reading() does not take it for a unit.
 #' @noRd
@@ -109,10 +110,20 @@ at_field_scale <- function(value, quote, name, field) {
   if (!nrow(g)) return(NA)
   low <- paste0(g[, 1L], g[, 2L])
   bare <- c(low[nzchar(low)], g[, 3L])
-  states <- function(x, v) value_among(v, quote_numbers(paste(x, collapse = " ; "), lang = lang))
-  full <- paste(bare, c(g[nzchar(low), 4L], g[, 4L]))
+  numbers <- function(x) quote_numbers(paste(x, collapse = " ; "), lang = lang)
+  full <- lapply(paste(bare, c(g[nzchar(low), 4L], g[, 4L])), numbers)
+  bare <- lapply(bare, numbers)
+  # Is `x` one of the amounts in full? Each is read beside its own number, as
+  # quote_numbers() gives "1000 thousand" as 1000 too. Zero is zero at any scale.
+  amount <- function(x) {
+    any(mapply(function(f, b) value_among(x, f) && (x == 0 || !value_among(x, b)), full, bare))
+  }
   asked <- v * field_scale(name, field)
-  if (states(full, asked) && !states(bare, asked)) return(TRUE)
-  if (states(gsub(scaled, " ; ", s, perl = TRUE), v)) return(NA)
-  if (states(full, v) && !v %in% a$value[counted_letters(a, name, field)]) FALSE else NA
+  if (amount(asked)) return(TRUE)
+  rest <- numbers(gsub(scaled, " ; ", s, perl = TRUE))
+  if (value_among(v, rest) || v %in% a$value[counted_letters(a, name, field)]) return(NA)
+  if (value_among(v, unlist(full))) return(FALSE)
+  # 4700 beside "$4.7 billion" is the amount in millions, unless the quotation
+  # has the number the field asks for elsewhere.
+  if (!value_among(asked, rest) && any(vapply(v * .gr_field_scales, amount, logical(1)))) FALSE else NA
 }
