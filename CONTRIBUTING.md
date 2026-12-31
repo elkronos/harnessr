@@ -114,11 +114,21 @@ are what has been seen so far.
 | `R CMD check --as-cran` | a test that ran `Rscript` by its bare name, which that check answers with one that only refuses | the script runs each changed file of `tests/cran-tests.txt` with such an `R` and `Rscript` first on the path; use `file.path(R.home("bin"), "Rscript")` |
 | A newer R on GitHub than here | R 4.5 and 4.6 refused every command with an accented letter in a C locale, which R 4.3 ran | the script runs each changed test file, in the oddly named folder, with the R that `HARNESSR_R_NEWEST` names (the path of its `Rscript`) and stops when neither that nor the R in use is the newest release; the release for Ubuntu unpacks beside the installed one |
 | An older R on GitHub than here | R 4.1 made no table from a 64-bit integer column of a test and kept names on dates, which R 4.3 does not | the script runs each changed test file with the R that `HARNESSR_R_OLDEST` names, and stops when that is not the oldest one `DESCRIPTION` allows; conda-forge has R 4.1 built with its packages |
-| R for Windows itself | in a C locale it garbled or refused a file name that is not ASCII in `list.files()`, `tempfile(tmpdir = )`, `untar()` and `system2()`; `unlink()` removed no link; the other runs of a batch were lost with a worker that died | the script runs the changed test files that depend on the system with the command `HARNESSR_R_WINDOWS` names, and stops without one; R for Windows runs under Wine, which makes no links, so read by eye what a test does with those |
+| R for Windows itself | in a C locale it garbled or refused a file name that is not ASCII in `list.files()`, `tempfile(tmpdir = )`, `untar()` and `system2()`; `unlink()` removed no link; the other runs of a batch were lost with a worker that died | the trial on GitHub, below; a copy of Windows here took hours and failed for reasons of its own. By eye: a file name that is not ASCII, and what a test does with a link |
 | Fewer packages on GitHub than here | tests that needed `future` failed on every machine that leaves optional packages out | the script runs each changed test file with only the packages `check-r-package` installs; test what the package does without one, beside what it does with it |
 | A record the change made out of date | `layers.csv` without a new helper; an export no list names | the script: the layer map and the tests of the repository's rules |
 | Main moved on after the branch was made | a merge put another pull request into conflict, so GitHub started no check on it, an added label did nothing, and a rerun used the old labels | the script and the hook fetch main and refuse a branch without its newest commit; after every merge, `sh dev/ci/open-prs.sh <owner/repo>` lists each open pull request in conflict or behind |
 | A rule for pull requests | a weakened test, lint, a lost export, an attribution line, a dash | the script runs every mode of `pr-checks.R` |
+
+A trial on GitHub: a large change is tried on GitHub's machines before its pull
+request is touched. Push the commit to a branch named `trial-...`, start the
+seven workflows by hand on it (`gh api -X POST
+repos/<owner/repo>/actions/workflows/<name>.yaml/dispatches -f ref=<branch>` for
+each name in `trial_flows` of the script), and run the script at the same time with
+`HARNESSR_TRIAL=<commit>`. It then leaves out what the trial runs on the same files,
+and fails until every workflow of the trial has succeeded. Without a trial it runs
+everything it can. The hook refuses the trial branch too, as it has not passed:
+only a person may allow that push. Delete the branch afterwards.
 
 For each cause, ask of the diff: does anything here do this in another way? The
 script cannot answer that.

@@ -366,9 +366,8 @@ check_newest <- function(rscript = Sys.getenv("HARNESSR_R_NEWEST")) {
 }
 
 # The other versions of R the tests run with, and the environment variable that
-# names the Rscript of each. HARNESSR_R_WINDOWS is a command that runs the
-# Rscript.exe of R for Windows, under Wine where this is not Windows.
-other_r <- c(newest = "HARNESSR_R_NEWEST", oldest = "HARNESSR_R_OLDEST", winr = "HARNESSR_R_WINDOWS")
+# names the Rscript of each.
+other_r <- c(newest = "HARNESSR_R_NEWEST", oldest = "HARNESSR_R_OLDEST")
 
 # A program R starts inherits these, and another R must not load its packages.
 own_libraries <- c("R_LIBS_SITE=", "R_LIBS_USER=", "R_HOME=")
@@ -388,27 +387,59 @@ check_oldest <- function(rscript = Sys.getenv("HARNESSR_R_OLDEST"), want = oldes
   TRUE
 }
 
-check_windows_r <- function(rscript = Sys.getenv("HARNESSR_R_WINDOWS")) {
-  code <- shQuote("cat(.Platform$OS.type)")
-  got <- if (nzchar(rscript)) {
-    tryCatch(suppressWarnings(system2(rscript, c("-e", code), stdout = TRUE, stderr = FALSE)),
-             error = function(e) character(0))
-  } else .Platform$OS.type
-  if ("windows" %in% trimws(got)) {
-    cat("ok   the tests that depend on the system run on R for Windows\n")
-    return(FALSE)
-  }
-  cat("FAIL GitHub tests on Windows and no R for Windows is named here.\n",
-      "     Set HARNESSR_R_WINDOWS to a command that runs its Rscript.exe",
-      " (CONTRIBUTING.md, \"Before every push\").\n", sep = "")
-  TRUE
+# GitHub's own runs of a branch, started by hand before the pull request is
+# touched (CONTRIBUTING.md, "A trial on GitHub"). They cover real Windows and
+# macOS, CRAN's rules and GitHub's packages, so when HARNESSR_TRIAL names the
+# commit they ran on, those runs are not made here. The newest and the oldest R
+# stay: they find a fault long before GitHub does.
+trial_flows <- c("R-CMD-check", "R-CMD-check-macos", "cran-check", "cran-macos-devel",
+                 "cran-macos-release", "tests", "wider-checks")
+trial_covers <- c("windows", "bare", "cran")
+
+# Whether a test asks for a package that GitHub's machines may not have. The
+# trial leaves such a test out, so its file keeps its `plain` run.
+needs_more <- function(path) any(grepl("skip_if_not_installed|requireNamespace", readLines(path, warn = FALSE)))
+
+# What a test file's result depends on in a commit: every file but notes, the
+# checks themselves and the other test files.
+tree_for <- function(path, tree) {
+  file <- sub("^[^\t]*\t", "", tree)
+  other <- grepl("^tests/testthat/test-[^/]*[.]R$", file) & file != path
+  tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)]
 }
 
-# The test files whose result can depend on the system: they name it, or work
-# with locales, links, pipes or worker processes. Under Wine a file that starts
-# many programs takes minutes, so only these run there.
-system_words <- "LC_CTYPE|LC_ALL|symlink|mkfifo|[.]Platform|on_os|workers *="
-depends_on_system <- function(path) any(grepl(system_words, readLines(path, warn = FALSE)))
+# The files among `paths` that the trial ran as they are now.
+on_trial <- function(paths, trial = Sys.getenv("HARNESSR_TRIAL")) {
+  if (!nzchar(trial) || !length(paths)) return(character(0))
+  then <- git("ls-tree", "-r", trial)
+  now <- git("ls-tree", "-r", "HEAD")
+  if (!length(then)) return(character(0))
+  Filter(function(path) identical(tree_for(path, then), tree_for(path, now)), paths)
+}
+
+# The state of the newest run of each workflow at that commit. All must have
+# succeeded: a run that is missing, still going or cancelled has not passed.
+trial_runs <- function(trial) {
+  repo <- sub("[.]git$", "", sub("^.*[:/]([^/]+/[^/]+)$", "\\1", git("remote", "get-url", "origin")))
+  out <- suppressWarnings(system2("gh", c("api", shQuote(paste0("repos/", repo, "/actions/runs?per_page=100&head_sha=",
+                                                                git("rev-parse", trial))),
+    "--jq", shQuote(".workflow_runs[]|[.path,.status,(.conclusion//\"-\")]|@tsv")), stdout = TRUE, stderr = FALSE))
+  if (length(attr(out, "status"))) character(0) else out
+}
+
+check_trial <- function(trial = Sys.getenv("HARNESSR_TRIAL"), runs = trial_runs(trial)) {
+  if (!nzchar(trial)) return(FALSE)
+  part <- strsplit(runs, "\t", fixed = TRUE)
+  flow <- sub("[.]ya?ml$", "", basename(vapply(part, `[`, "", 1L)))
+  state <- vapply(part, function(x) paste(x[-1L], collapse = " "), "")
+  # The newest comes first in GitHub's list.
+  got <- state[match(trial_flows, flow)]
+  got[is.na(got)] <- "not started"
+  bad <- got != "completed success"
+  if (any(bad)) cat(sprintf("FAIL the trial on GitHub: %s is %s\n", trial_flows[bad], got[bad]), sep = "")
+  else cat("ok   every check of the trial on GitHub succeeded\n")
+  any(bad)
+}
 
 library_for <- function(rscript) {
   lib <- tempfile("before-push-other-")
@@ -416,7 +447,8 @@ library_for <- function(rscript) {
   code <- sprintf(paste0("install.packages('.', lib = '%s', repos = NULL, type = 'source', INSTALL_opts = ",
                          "c('--no-docs', '--no-byte-compile', '--no-test-load', '--no-multiarch'))"), lib)
   log <- file.path(lib, "install.log")
-  suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = log, stderr = log, env = c("R_LIBS=", own_libraries)))
+  suppressWarnings(system2(rscript, c("-e", shQuote(code)), stdout = log, stderr = log,
+                           env = c("R_LIBS=", own_libraries)))
   if (!file.exists(file.path(lib, "harnessr", "Meta", "package.rds"))) {
     cat(utils::tail(readLines(log, warn = FALSE), 20L), sep = "\n")
     stop("The package could not be installed with ", rscript, ".", call. = FALSE)
@@ -493,12 +525,7 @@ awkward_env <- function(path) {
 run_one <- function(path, condition, bare = NULL, libs = NULL) {
   names_log <- tempfile("names-")
   code <- c(
-    if (condition != "winr") "source('dev/ci/before-push.R')",
-    # Wine says it made a link and makes none, as if the user may not make one.
-    if (condition == "winr") c(
-      "suppressMessages(library(harnessr))",
-      "local({ old <- base::file.symlink; e <- baseenv(); unlockBinding('file.symlink', e)",
-      "assign('file.symlink', function(from, to) old(from, to) & file.exists(to), envir = e) })"),
+    "source('dev/ci/before-push.R')",
     if (condition == "windows") sprintf("as_windows('%s')", names_log),
     "library(testthat)",
     # A test that GitHub skips on Windows is skipped here too.
@@ -522,7 +549,6 @@ run_one <- function(path, condition, bare = NULL, libs = NULL) {
     # The newest R is run in the odd folder too, so that `awkward` needs no run of its own.
     if (condition == "newest") env <- c(env, awkward_env(path))
   }
-  # Through a file: a pipe from a program under Wine can fail, and its result was lost.
   to <- tempfile("log-")
   bad <- !identical(suppressWarnings(system2(rscript, f, stdout = to, stderr = to, env = env)), 0L)
   log <- if (file.exists(to)) iconv(readLines(to, warn = FALSE), "UTF-8", "UTF-8", sub = "?")
@@ -539,7 +565,7 @@ passed_store <- function() file.path(git("rev-parse", "--git-common-dir"), "befo
 # What a run of a test file under a condition depends on: every file of the
 # commit but the other test files, the guides to contributors and the checks,
 # with the code that sets the condition. "" for a test that reads those too.
-# Asked once for each R: one under Wine takes seconds to answer.
+# Asked once for each R.
 r_versions <- new.env()
 r_version <- function(rscript) {
   if (is.null(r_versions[[rscript]])) {
@@ -556,13 +582,11 @@ passed_key <- function(path, condition, tree) {
   names <- unlist(regmatches(text, gregexpr("test-[A-Za-z0-9-]+[.]R\\b", sub("^ *#.*", "", text))))
   if (any(grepl(reads, text)) ||
       any(file.path("tests/testthat", setdiff(names, basename(path))) %in% sub("^[^\t]*\t", "", tree))) return("")
-  file <- sub("^[^\t]*\t", "", tree)
-  other <- grepl("^tests/testthat/test-[^/]*[.]R$", file) & file != path
   # Not deparse(), which writes an accented letter as the locale has it.
   code <- function(fun) paste(serialize(body(fun), NULL, version = 2L), collapse = "")
   f <- tempfile()
   on.exit(unlink(f))
-  writeLines(c(tree[!other & !grepl("^(dev|[.]github)/|^[^/]*[.]md$|^tests/cran-tests", file)], condition,
+  writeLines(c(tree_for(path, tree), condition,
                code(run_one), if (condition == "windows") code(as_windows),
                if (condition %in% c("awkward", "newest")) code(awkward_env),
                if (condition %in% c("bare", "cran")) code(bare_library),
@@ -594,14 +618,20 @@ check_changed_tests <- function(base, head) {
   for (which in names(other_r)) {
     rscript <- Sys.getenv(other_r[[which]])
     if (!nzchar(rscript)) next
-    mine <- if (which == "winr") Filter(depends_on_system, files) else files
-    if (!length(mine)) next
+    if (!length(files)) next
     libs[[which]] <- library_for(rscript)
-    jobs <- rbind(jobs, data.frame(path = mine, condition = which))
+    jobs <- rbind(jobs, data.frame(path = files, condition = which))
   }
-  # The systems that differ most come first, so that what they find is known early.
-  first <- c("winr", "newest", "oldest", "cran")
-  jobs <- jobs[order(match(jobs$condition, first, nomatch = 5L)), , drop = FALSE]
+  # What the trial on GitHub runs is not run here. check_trial() stops the push
+  # until it has succeeded there.
+  ran <- on_trial(files)
+  twice <- jobs$path %in% ran & jobs$condition %in% trial_covers |
+    jobs$condition == "plain" & jobs$path %in% Filter(function(path) !needs_more(path), setdiff(ran, rule_tests))
+  if (any(twice)) cat(sum(twice), "test runs are left to the trial on GitHub.\n")
+  jobs <- jobs[!twice, , drop = FALSE]
+  # What finds most comes first, so that it is known early.
+  first <- c("newest", "oldest", "cran")
+  jobs <- jobs[order(match(jobs$condition, first, nomatch = 4L)), , drop = FALSE]
   # A run that passed on the very same files is not made again.
   store <- passed_store()
   tree <- git("ls-tree", "-r", head)
@@ -665,7 +695,7 @@ if (sys.nframe() == 0L) {
   bad <- c(known = check_known(args[1], args[2]), races = check_races(),
            cleanups = check_cleanups(),
            versions = check_versions(), `newest R` = check_newest(), `oldest R` = check_oldest(),
-           `R for Windows` = check_windows_r(), layers = check_layers())
+           layers = check_layers())
   for (m in c("tests", "deps", "lint", "namespace", "commits", "dashes")) {
     cat("--", m, "\n")
     bad[m] <- system2("Rscript", c("dev/ci/pr-checks.R", m, args)) != 0L
@@ -676,6 +706,8 @@ if (sys.nframe() == 0L) {
     cat("The test runs were not started.\n")
   } else {
     bad["changed tests"] <- check_changed_tests(args[1], args[2])
+    # Last, as it can still be going when the runs here start.
+    bad["trial on GitHub"] <- check_trial()
   }
   if (any(bad)) {
     cat("Do not push. Failed:", paste(names(bad)[bad], collapse = ", "), "\n")

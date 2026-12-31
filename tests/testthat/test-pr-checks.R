@@ -365,9 +365,8 @@ test_that("a branch that changes every rule test has them all run", {
   bp$passed_store <- function() none
   # As mclapply() does, an error is a result of its own.
   bp$`::` <- function(pkg, name) function(X, FUN, ...) lapply(X, function(x) try(FUN(x), silent = TRUE))
-  withr::local_envvar(HARNESSR_R_NEWEST = "", HARNESSR_R_OLDEST = "", HARNESSR_R_WINDOWS = "")
+  withr::local_envvar(HARNESSR_R_NEWEST = "", HARNESSR_R_OLDEST = "", HARNESSR_TRIAL = "")
   bp$cran_files <- function() "tests/testthat/test-cran.R"
-  bp$depends_on_system <- function(path) path == "tests/testthat/test-cran.R"
   bp$run_one <- function(path, condition, bare, libs) {
     jobs <<- c(jobs, paste(condition, path))
     list(bad = FALSE, out = "ok")
@@ -395,20 +394,29 @@ test_that("a branch that changes every rule test has them all run", {
   # That run is made in the odd folder, so no other one is. The rest stay.
   expect_false(any(grepl("^awkward ", got)))
   for (own in c("plain", "windows", "bare")) expect_true(all(paste(own, c(mine, others)) %in% got))
-  # The same with the oldest, and on Windows those whose result can depend on it.
-  withr::local_envvar(HARNESSR_R_OLDEST = "Rscript-old", HARNESSR_R_WINDOWS = "Rscript-win")
+  # The same with the oldest.
+  withr::local_envvar(HARNESSR_R_OLDEST = "Rscript-old")
   got <- run(c(mine, others))
   expect_true(all(paste("oldest", c(mine, others)) %in% got))
-  expect_true(paste("winr", mine) %in% got)
-  expect_false(paste("winr", others) %in% got)
+  # What a trial on GitHub ran on the same files is not run again, and only that.
+  real <- bp$on_trial
+  bp$on_trial <- function(paths, ...) intersect(paths, mine)
+  bp$needs_more <- function(path) FALSE
+  got <- run(c(mine, others))
+  expect_setequal(sub(" .*", "", grep(mine, got, fixed = TRUE, value = TRUE)), c("newest", "oldest"))
+  expect_true(all(paste(c("newest", "oldest", "plain", "windows", "bare"), others) %in% got))
+  # One that asks for a package GitHub may not have is still run with it here.
+  bp$needs_more <- function(path) TRUE
+  expect_true(paste("plain", mine) %in% run(mine))
+  bp$on_trial <- real
   # A run that ends without a result has failed, and is named.
   bp$run_one <- function(path, condition, bare, libs) {
-    if (condition == "winr") return("broken")
+    if (condition == "oldest") return("broken")
     list(bad = FALSE, out = "ok")
   }
   out <- capture.output(bad <- bp$check_changed_tests("main", "HEAD"))
   expect_true(bad)
-  expect_match(out, paste("FAIL winr", mine), fixed = TRUE, all = FALSE)
+  expect_match(out, paste("FAIL oldest", mine), fixed = TRUE, all = FALSE)
 })
 
 test_that("a run on the newest R is made in the odd folder", {
@@ -444,7 +452,7 @@ test_that("a test file that fails or stops is told from one that passes", {
   }
 })
 
-test_that("nothing is pushed without a run on the oldest R allowed and on R for Windows", {
+test_that("nothing is pushed without a run on the oldest R allowed", {
   bp <- before_push()
   bad <- function(call) {
     out <- capture.output(bad <- call)
@@ -456,16 +464,47 @@ test_that("nothing is pushed without a run on the oldest R allowed and on R for 
     expect_identical(bad(bp$check_oldest("Rscript-old", "4.1")), v[2] == "TRUE")
   }
   expect_match(withr::with_dir(test_path("..", ".."), bp$oldest_allowed()), "^[0-9]+[.][0-9]+$")
-  rscript <- file.path(R.home("bin"), "Rscript")
-  expect_identical(bad(bp$check_windows_r(rscript)), .Platform$OS.type != "windows")
-  expect_true(bad(bp$check_windows_r(file.path(tempdir(), "none"))))
-  f <- withr::local_tempfile()
-  writeLines("test_that('sums', expect_equal(1 + 1, 2))", f)
-  expect_false(bp$depends_on_system(f))
-  for (line in c("withr::local_locale(LC_CTYPE = 'C')", "file.symlink(a, b)", "hr_experiment(workers = 2)")) {
-    writeLines(line, f)
-    expect_true(bp$depends_on_system(f))
+})
+
+test_that("a trial on GitHub counts only when every check of it succeeded on these files", {
+  bp <- before_push()
+  bad <- function(runs, trial = "abc") {
+    out <- capture.output(bad <- bp$check_trial(trial, runs))
+    expect_identical(bad, any(grepl("^FAIL", out)))
+    bad
   }
+  runs <- function(state) paste0(".github/workflows/", bp$trial_flows, ".yaml\t", state)
+  good <- runs("completed\tsuccess")
+  expect_false(bad(good))
+  expect_false(bad(character(0), ""))
+  expect_true(bad(character(0)))
+  expect_true(bad(good[-1L]))
+  for (state in c("in_progress\t-", "completed\tfailure", "completed\tcancelled")) {
+    expect_true(bad(c(good[-1L], runs(state)[1L])))
+  }
+  # The newest run of a workflow is the one that counts, and it is listed first.
+  expect_true(bad(c(runs("completed\tfailure")[1L], good)))
+  expect_false(bad(c(good, runs("completed\tfailure")[1L])))
+  # A change to the package, or to the file itself, since the trial: not covered.
+  one <- "tests/testthat/test-a.R"
+  tree <- function(r, a, b, dev) {
+    paste0("100644 blob ", c(r, a, b, dev), "\t", c("R/x.R", one, "tests/testthat/test-b.R", "dev/ci/y.R"))
+  }
+  now <- tree(1, 1, 1, 1)
+  covered <- function(then) {
+    bp$git <- function(...) if ("HEAD" %in% c(...)) now else then
+    length(bp$on_trial(one, "abc")) == 1L
+  }
+  expect_true(covered(now))
+  expect_true(covered(tree(1, 1, 2, 2)))
+  expect_false(covered(tree(2, 1, 1, 1)))
+  expect_false(covered(tree(1, 2, 1, 1)))
+  expect_false(covered(character(0)))
+  expect_length(bp$on_trial(one, ""), 0L)
+  f <- withr::local_tempfile(lines = "skip_if_not_installed('future')")
+  expect_true(bp$needs_more(f))
+  writeLines("expect_true(TRUE)", f)
+  expect_false(bp$needs_more(f))
 })
 
 test_that("as CRAN, an R named without a path is refused", {

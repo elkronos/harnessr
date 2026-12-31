@@ -38,8 +38,10 @@ can be found without them. Step 3 stops before them when a quick check fails.
 - Did the last whole suite pass on this very `R/`? A failure in it comes back here.
 - Is the R here the one GitHub has? If not, unpack the newest release beside it, install
   the packages the tests need, and name its `Rscript` in `HARNESSR_R_NEWEST`. Do the same
-  for the oldest R in `DESCRIPTION` (`HARNESSR_R_OLDEST`; conda-forge has it built) and for
-  R for Windows under Wine (`HARNESSR_R_WINDOWS`, a command that runs its `Rscript.exe`).
+  for the oldest R in `DESCRIPTION` (`HARNESSR_R_OLDEST`; conda-forge has it built).
+- Is the change large? Ask for a trial on GitHub (`CONTRIBUTING.md`, "A trial on GitHub").
+  What can only be known there is not copied here at length: keep here what is quick and
+  finds a fault before GitHub does.
 - A change to `dev/ci/` or a workflow: run `test-pr-checks.R` and try the script on
   one case that should pass and one that should fail, before any long run.
 - For each new or changed test, ask what happens to it without the optional
