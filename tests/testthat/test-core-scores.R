@@ -494,7 +494,13 @@ test_that("a time difference in `seconds` is read in its own unit", {
 
 test_that("a scale in 64-bit integers is read as its values", {
   d <- data.frame(item_id = c("a", "b"), rater_id = "r", value = c(1, 3))
-  make <- function(scale) hr_scores(d, scale = scale)
+  # All but the time each table was made at, which the clock may tick between.
+  make <- function(scale) {
+    s <- hr_scores(d, scale = scale)
+    expect_false(is.null(attr(s, "imported_utc")))
+    attr(s, "imported_utc") <- NULL
+    s
+  }
   expect_identical(make(as_int64(1:3)), make(1:3))
 })
 
