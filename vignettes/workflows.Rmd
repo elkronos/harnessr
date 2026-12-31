@@ -770,6 +770,9 @@ return `correct = isTRUE(out$passed)`, where `out` is what the workflow returned
 
 ```{r include = FALSE}
 unlink(c(folder, designs), recursive = TRUE)
-if (has_git) unlink(c(repo, patches), recursive = TRUE)
 hr_options(old)
+```
+
+```{r include = FALSE, eval = has_git}
+unlink(c(repo, patches), recursive = TRUE)
 ```
