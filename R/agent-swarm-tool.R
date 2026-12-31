@@ -305,7 +305,6 @@ ag_swarm_folder <- function(dir, tasks, planner) {
   if (!dir.exists(dir) && !dir.create(dir, recursive = TRUE, showWarnings = FALSE)) {
     ag_abort(sprintf("Could not make the folder '%s'.", dir), "gr_bad_setting")
   }
-  if ("HEAD" %in% refs) ag_say_uncommitted(repo, "HEAD")
   kept <- list(repo = repo, base = base, refs = refs, key = key, plan_usd = 0, tasks = list())
   ag_swarm_save(kept, dir)
   kept

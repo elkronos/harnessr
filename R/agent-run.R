@@ -287,8 +287,7 @@ ag_offline_client <- function(client) {
 #' through the policy, runs the tests when the model finishes and sends the
 #' failures back for repair, and stops at the first cap reached. Your
 #' repository is only read; the change comes back as a patch. Changes you have
-#' not committed are not in the sandbox: when the task's `ref` is `"HEAD"` and
-#' tracked files have some, a message names them.
+#' not committed are not in the sandbox, so the agent does not see them.
 #'
 #' The policy reads each command before it runs. After every allowed call,
 #' and once more before the tests that decide the run, the workspace is
@@ -649,7 +648,6 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   if (length(extra)) meta$extra_tools <- ag_extra_tool_record(extra)
   ag_write_json(meta, file.path(run_dir, "run.json"))
   saveRDS(config, file.path(run_dir, "config.rds"))
-  ag_say_uncommitted(task$repo, task$ref)
   # A failure from here until the loop starts ends the run as an error with
   # a result.json, as a failure inside the loop does, instead of a throw that
   # leaves a run folder nothing can read.
@@ -715,39 +713,6 @@ ag_run <- function(task, client, config = hr_config("laptop"), model = NULL, run
   ag_auto_resume(res, state, given$client, values, pre$offline, allow_uncapped,
                  approve = approve, keep_sandbox = keep_sandbox, approve_rules = approve_rules,
                  sandbox_args = given$sandbox_args)
-}
-
-#' Say which tracked files of the repository have changes that are not
-#' committed: a sandbox is made from a commit, so an agent does not see them.
-#' Only for `ref` "HEAD": a person who names a commit has chosen what the agent
-#' sees. When git cannot tell, nothing is said.
-#' @noRd
-ag_say_uncommitted <- function(repo, ref) {
-  if (!identical(ref, "HEAD")) return(invisible(NULL))
-  files <- tryCatch(ag_uncommitted(repo), error = function(e) character(0))
-  if (!length(files)) return(invisible(NULL))
-  shown <- paste(utils::head(files, 3L), collapse = ", ")
-  if (length(files) > 3L) shown <- paste0(shown, ", ...")
-  message(sprintf(paste("%d tracked file(s) have changes that are not committed (%s). An agent starts",
-                        "from the last commit and does not see them."), length(files), shown))
-  invisible(NULL)
-}
-
-#' The tracked files that differ from the last commit. The repository is only
-#' read: no lock is taken, and no hook, file monitor or filter of its settings
-#' is run.
-#' @noRd
-ag_uncommitted <- function(repo) {
-  null_device <- if (identical(.Platform$OS.type, "windows")) "NUL" else "/dev/null"
-  # git ends with an error when no setting matches.
-  set <- tryCatch(ag_git(c("-C", repo, "config", "--name-only", "--get-regexp",
-                           "^filter[.].*[.](clean|process|required)$")),
-                  error = function(e) character(0))
-  off <- paste0(set, ifelse(grepl("[.]required$", set), "=false", "="))[seq_along(set)]
-  ag_git_z(c("-C", repo, "--no-optional-locks", "-c", "core.fsmonitor=false",
-             "-c", paste0("core.hooksPath=", null_device), as.vector(rbind(rep("-c", length(off)), off)),
-             "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "--ignore-submodules",
-             "HEAD", "--"))
 }
 
 #' Give the trace of a run to the agent step that asked for it, if one did. Runs
