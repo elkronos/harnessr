@@ -1516,17 +1516,23 @@ audit_calibration <- function(calibration) {
 #' @noRd
 audit_calibration_recall <- function(calibration) {
   pct <- function(v) if (is.null(v) || is.na(v)) "--" else sprintf("%.1f%%", 100 * v)
+  # The worst case is worked out from the same judged records.
+  full <- calibration_is_full_count(calibration)
+  exact <- "(exact: every screened record was judged)"
   r <- calibration[["recall", exact = TRUE]]
   main <- if (is.list(r) && !is.na(r$estimate)) {
-    sprintf(paste0("<p><b>Recall:</b> %s (%s to %s, %.0f%%); one-sided lower bound %s.</p>"),
+    if (full) sprintf("<p><b>Recall:</b> %s %s.</p>", pct(r$estimate), exact)
+    else sprintf(paste0("<p><b>Recall:</b> %s (%s to %s, %.0f%%); one-sided lower bound %s.</p>"),
             pct(r$estimate), pct(r$lower), pct(r$upper), 100 * r$conf, pct(r$bound))
   }
   w <- calibration[["worst_case", exact = TRUE]]
   worst <- if (is.list(w) && !is.null(calibration[["reviewers", exact = TRUE]])) {
     wr <- w$recall; wl <- w$lost
-    figs <- c(if (is.list(wr) && !is.na(wr$estimate))
-                sprintf("recall %s (%s to %s), one-sided lower bound %s", pct(wr$estimate),
-                        pct(wr$lower), pct(wr$upper), pct(wr$bound)),
+    figs <- c(if (is.list(wr) && !is.na(wr$estimate)) {
+                if (full) sprintf("recall %s %s", pct(wr$estimate), exact)
+                else sprintf("recall %s (%s to %s), one-sided lower bound %s", pct(wr$estimate),
+                             pct(wr$lower), pct(wr$upper), pct(wr$bound))
+              },
               if (is.list(wl) && !is.na(wl$bound))
                 sprintf("about %.0f eligible record(s) excluded, upper bound %.0f",
                         wl$estimate, wl$bound),

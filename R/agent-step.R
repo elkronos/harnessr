@@ -92,7 +92,9 @@
 #' })
 #' flow <- hr_flow(
 #'   writer = ag_step("writer", "Write one sentence about revenue."),
-#'   reviewer = ag_step("reviewer", "Review the sentence. Say APPROVED or what is wrong."),
+#'   # The step after the reviewer sees only the review, so the review repeats the sentence.
+#'   reviewer = ag_step("reviewer", paste("Review the sentence. Repeat it, then say APPROVED or",
+#'                                        "what is wrong.")),
 #'   rewrite = hr_node(ag_step("rewrite", "Correct the sentence as the review asks."),
 #'                     back_to = "reviewer", max_times = 2,
 #'                     when = function(x) !grepl("APPROVED", x$text)),

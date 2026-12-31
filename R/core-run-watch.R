@@ -332,6 +332,41 @@ watch_steps <- function(trace, steps) {
   invisible(NULL)
 }
 
+#' Evaluate `expr` in a worker process and, when `watched`, keep what a watch
+#' hears of it on the value, as its attribute "watched", for watch_replay().
+#' @noRd
+watch_keep <- function(expr, watched) {
+  if (!watched) return(expr)
+  heard <- list()
+  out <- hr_watch(expr, listener = function(e) heard[[length(heard) + 1L]] <<- e)
+  if (!is.null(out)) attr(out, "watched") <- heard
+  out
+}
+
+#' Report here the events watch_keep() kept in a worker: the end of each request
+#' and tool call, questions and notes, as watch_steps() does for a batch.
+#' @noRd
+watch_replay <- function(events) {
+  if (!length(hr_state$watches)) return(invisible(NULL))
+  calls <- unknown <- 0L
+  for (e in events) {
+    # The worker's own totals say which events are requests. By `[[`: `$` takes
+    # `usd_total` for a `usd` that is not there.
+    more <- (e[["calls"]] %||% 0L) - calls
+    blind <- (e[["usd_unknown"]] %||% 0L) - unknown
+    calls <- calls + more
+    unknown <- unknown + blind
+    if (more > 0L) for (w in hr_state$watches) if (!w$busy) {
+      w$calls <- w$calls + more
+      w$unknown <- w$unknown + blind
+      w$usd <- w$usd + (e[["usd"]] %||% 0)
+    }
+    if (!e$event %in% c("end", "ask", "note")) next
+    watch_all(e[setdiff(names(e), c("seq", "time", "usd_total", "calls", "usd_unknown"))])
+  }
+  invisible(NULL)
+}
+
 #' Report a request about to be sent.
 #' @noRd
 watch_request <- function(trace, label) {

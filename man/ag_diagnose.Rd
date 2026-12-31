@@ -87,6 +87,9 @@ that request lost. It is 0 for a request whose provider reports no cache
 writes; the lost cache is still counted in \code{cache_rewrites}, listed in
 \code{issues} and named in \code{findings}.
 
+A merge of several agents' patches (\code{\link[=ag_swarm_combine]{ag_swarm_combine()}}, \code{\link[=ag_swarm_arm]{ag_swarm_arm()}})
+is no run of an agent, so it is left out, unless \code{path} is its folder.
+
 A line of text from a run that holds the value of a credential this
 session knows (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld.
 

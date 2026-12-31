@@ -287,3 +287,21 @@ test_that("a module registered again through its kind's own function has no old 
   hr_register("reader", "carded", read, signature = "all|1|none", card = card)
   expect_identical(hr_module_card("reader", "carded"), card)
 })
+
+test_that("a card's print says what its comparison is with", {
+  out <- capture.output(print(hr_module_card("context_strategy", "clear_tool_outputs")))
+  expect_match(out, "against the defaults, changes requests: no", fixed = TRUE, all = FALSE)
+})
+
+test_that("the start-up message names only what the missing packages are for", {
+  text <- harnessr:::missing_packages_text
+  expect_match(text(c("pdftools", "tesseract", "magick")), "Needed for: PDF, OCR.", fixed = TRUE)
+  expect_match(text("xml2"), "Needed for: HTML and Word files.", fixed = TRUE)
+})
+
+test_that("the listing says where the summary strategy works", {
+  m <- hr_modules()
+  about <- m$description[m$kind == "context_strategy" & m$name == "summary"]
+  expect_match(about, "hr_conversation(condense = \"summary\")", fixed = TRUE)
+  expect_error(hr_config("laptop", context.strategy = "summary"), class = "gr_bad_setting")
+})

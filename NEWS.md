@@ -573,6 +573,10 @@
   `gr_calibrate()` no longer reports a sheet saved to a file and read back as
   "consensus by hand" when the reviewers agreed.
 * `gr_resolve()` matches a document id such as 100000 that R prints as 1e+05.
+* `print()` of `gr_calibrate()` and `gr_audit_report()` say that recall is exact
+  when every screened record was judged, instead of an interval with equal ends.
+* `gr_read_many()`, `gr_screen()` and `gr_extract()` say how many readable files
+  in subfolders they leave out when `recursive` is `FALSE`.
 
 ## Requests, replies and cost
 
@@ -1236,6 +1240,15 @@
   of a step that is listed twice.
 * `gr_outline_pick()` and the agentic reader's `read_chunk` tool refuse a
   number past the integer range by name.
+* `gr_field()` refuses an unknown `type` with class `gr_bad_field`, as it does
+  the other mistakes in a field.
+* `answer_document(max_cost_usd = )` and the like are still refused, now with
+  where to set the limit.
+* A `max_tokens` below the overlap of the recipe is what the warning names, not
+  an `overlap_tokens` you did not set.
+* The `gr_duplicate_recipe` warning of `gr_compare()` gives the reason that was
+  checked: identical read settings.
+* `gr_settings_table()` takes less than half the time, with the same result.
 
 ## Coding agent
 
@@ -1569,6 +1582,14 @@
   swarm.
 * A Markdown heading underlined with `=` or `-` in an instruction file is read
   as a heading.
+* `hr_watch()` reports the requests and tool calls of `ag_swarm()` and
+  `hr_experiment()` runs in worker processes when their batch returns.
+* `print()` of `ag_swarm_combine()` says that the tests failed, not
+  `repair_rounds`, and `ag_diagnose()` no longer counts a merge as a run.
+* A module card prints that its changes are against the defaults, the start-up
+  message names only what the missing packages are for, and `hr_modules()` says
+  where the context strategy `"summary"` works.
+* In the example of `ag_step()` the agent that corrects a sentence is given it.
 
 # harnessr 0.9.0
 

@@ -526,3 +526,9 @@ test_that("a partial plan reads its sections and no others", {
   in_sec2 <- ch$chunks$chunk_id[ch$chunks$section == unique(ch$chunks$section)[2]]
   expect_setequal(a$chunks_used, in_sec2)
 })
+
+test_that("the warning on two equal recipes names what was compared", {
+  same <- list(gr_recipe("A", read = "map_reduce"), gr_recipe("B", read = "map_reduce"))
+  expect_warning(gr_compare(sample_doc(3, 3), "Q?", same, client = mock_echo()),
+                 "identical read settings", class = "gr_duplicate_recipe")
+})

@@ -226,6 +226,7 @@ corpus_models_have <- function(models) {
 #'   large corpus, where holding every trace and evidence table can exhaust
 #'   memory.
 #' @param recursive Descend into subdirectories when `sources` is a directory.
+#'   When it is `FALSE`, a message counts the readable files left out there.
 #' @param trace An [hr_trace()] to fold this run's accounting into, so several
 #'   stages of one review add up to one figure. It is a *parent*: this run still
 #'   gets its own trace, which is what `$trace` returns and what
@@ -1320,6 +1321,11 @@ corpus_sources <- function(sources, recursive = FALSE, quiet = FALSE) {
               class = "gr_sources_skipped")
     }
     out <- corpus_sort_paths(files[keep])
+    # With no file here the caller stops, and says so then.
+    if (!quiet && length(out) && length(below)) {
+      gr_msg(sprintf(paste0("%d readable file(s) in subdirectories of '%s' are not read. Pass ",
+                            "recursive = TRUE to include them."), length(below), sources))
+    }
     attr(out, "root") <- sources
     attr(out, "skipped") <- skipped
     attr(out, "below") <- below

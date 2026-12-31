@@ -162,7 +162,7 @@ print.hr_card <- function(x, ...) {
               if (!is.na(x$trigger_detail)) paste0(" (", x$trigger_detail, ")") else ""))
   cat(sprintf("  switch:    %s, %s by default\n", if (is.na(x$switch)) "always on" else x$switch,
               x$default))
-  cat(sprintf("  effect:    %s; changes requests: %s; extra calls: %s\n", x$effect,
+  cat(sprintf("  effect:    %s; against the defaults, changes requests: %s; extra calls: %s\n", x$effect,
               yn(x$changes_requests), yn(x$extra_calls)))
   cat(sprintf("  events:    %s\n", none(x$events)))
   if (length(x$indicators)) cat(sprintf("  watch:     %s\n", none(x$indicators)))
@@ -375,7 +375,8 @@ register_builtin_context_cards <- function() {
     changes_requests = TRUE, extra_calls = FALSE, events = "compaction", indicators = ind,
     switch = sw, default = "off", revalidate_on_model_change = FALSE))
   card_set("context_strategy", "summary", hr_card(
-    purpose = "A conversation's summary mode: runs of old turns folded into summaries.",
+    purpose = paste("A conversation's summary mode (condense = \"summary\" in hr_conversation()):",
+                    "runs of old turns folded into summaries."),
     trigger = "condition", trigger_detail = "the conversation's history passes its budget",
     effect = "changes_state", changes_requests = TRUE, extra_calls = TRUE,
     events = character(0), switch = NA_character_, default = "off", untrusted_input = TRUE,

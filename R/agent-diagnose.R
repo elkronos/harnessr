@@ -47,6 +47,9 @@
 #' writes; the lost cache is still counted in `cache_rewrites`, listed in
 #' `issues` and named in `findings`.
 #'
+#' A merge of several agents' patches ([ag_swarm_combine()], [ag_swarm_arm()])
+#' is no run of an agent, so it is left out, unless `path` is its folder.
+#'
 #' A line of text from a run that holds the value of a credential this
 #' session knows (see [hr_secrets_found()]) is withheld.
 #'
@@ -118,6 +121,11 @@ ag_diagnose <- function(path) {
   }
   found <- ag_list_files(path, pattern = "^result\\.json$", recursive = TRUE, full.names = TRUE)
   dirs <- audit_sort(unique(dirname(found)))
+  # A merge of patches is the harness's own work, not an agent's run. One that
+  # `path` itself names is still read.
+  if (!file.exists(file.path(path, "result.json"))) {
+    dirs <- dirs[!vapply(dirs, ag_diag_is_merge, NA)]
+  }
   parts <- lapply(dirs, ag_diag_run)
   runs <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "run")) else ag_diag_run_row()
   issues <- if (length(parts)) do.call(rbind, lapply(parts, `[[`, "issues")) else ag_diag_issue_rows()
@@ -135,6 +143,15 @@ ag_diagnose <- function(path) {
                  fill = bind("fill", ag_diag_fill_rows()),
                  duplicate_share = bind("duplicate", ag_diag_dup_rows())),
             class = "ag_diagnosis")
+}
+
+#' Whether a run folder is of a merge (ag_merged_run()), which names in run.json
+#' what it merged, if only an empty list.
+#' @noRd
+ag_diag_is_merge <- function(dir) {
+  run <- tryCatch(suppressWarnings(jsonlite::read_json(file.path(dir, "run.json"))),
+                  error = function(e) NULL)
+  is.list(run) && "merged_from" %in% names(run)
 }
 
 #' The empty `modules` table of a diagnosis, with its columns.

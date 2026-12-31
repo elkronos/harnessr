@@ -102,7 +102,8 @@ can overshoot by one document's cost.}
 large corpus, where holding every trace and evidence table can exhaust
 memory.}
 
-\item{recursive}{Descend into subdirectories when \code{sources} is a directory.}
+\item{recursive}{Descend into subdirectories when \code{sources} is a directory.
+When it is \code{FALSE}, a message counts the readable files left out there.}
 
 \item{trace}{An \code{\link[=hr_trace]{hr_trace()}} to fold this run's accounting into, so several
 stages of one review add up to one figure. It is a \emph{parent}: this run still

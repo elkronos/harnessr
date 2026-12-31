@@ -168,7 +168,7 @@ gr_compare <- function(source, question, recipes = c("fast", "needle", "thorough
     dups <- dups[vapply(dups, length, integer(1)) > 1L]
     for (g in dups) {
       gr_warn(sprintf(paste0("Recipes %s are the same pipeline: identical ingestion, identical ",
-                             "segmentation and the same reader signature. Running only '%s'. ",
+                             "segmentation and identical read settings. Running only '%s'. ",
                              "Pass allow_duplicates = TRUE to run them anyway."),
                       paste(sprintf("'%s'", g), collapse = ", "), g[1]),
               class = "gr_duplicate_recipe")

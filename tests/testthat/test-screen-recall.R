@@ -387,3 +387,36 @@ test_that("a screening table and a reference with 64-bit integer columns are rea
   }
   expect_equal(panel(as_int64), panel(as.integer))
 })
+
+test_that("a full count is printed as one, and a sample with its interval", {
+  scr <- all_frame_run(kept = 24)
+  ref <- judge_all_frame(scr, gr_reference(scr, n = Inf, of = "all", seed = 1, blind = FALSE))
+  out <- capture.output(print(gr_calibrate(scr, ref)))
+  line <- grep("^  recall [0-9]", out, value = TRUE)
+  expect_identical(line, "  recall 96.0%  (exact: every screened record was judged)")
+  part <- capture.output(print(suppressWarnings(gr_calibrate(scr, ref[-500, ]))))
+  expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
+  # A stacked sheet judged whole is a full count too, whatever its method says.
+  st <- judge_all_frame(scr, gr_reference(scr, n = Inf, of = "stacked", seed = 1, blind = FALSE))
+  cal <- gr_calibrate(scr, st)
+  expect_identical(cal$recall$method, "hypergeometric")
+  out <- capture.output(print(cal))
+  expect_identical(grep("^  recall [0-9]", out, value = TRUE), line)
+  expect_false(any(grepl("a sample of the exclusions", out, fixed = TRUE)))
+  # With three reviewers who split on one excluded record, the worst case is exact too.
+  few <- rbind(cbind(st, reviewer = "a"), cbind(st, reviewer = "b"), cbind(st, reviewer = "c"))
+  few$human_decision[few$document == "d500.pdf" & few$reviewer == "b"] <- "include"
+  few <- gr_reference_consensus(few, "majority")
+  out <- capture.output(print(gr_calibrate(scr, few, of = "stacked")))
+  expect_length(grep("^ +recall [0-9.]+%  [(]exact: ", out), 2L)
+  # The audit report says the same, in recall and in the worst case.
+  html <- function(...) paste(harnessr:::audit_calibration_recall(gr_calibrate(scr, ...)), collapse = "\n")
+  expect_match(html(ref), "<b>Recall:</b> 96.0% (exact: every screened record was judged).", fixed = TRUE)
+  whole <- html(few, of = "stacked")
+  expect_length(gregexpr("% (exact: every screened record was judged)", whole, fixed = TRUE)[[1]], 2L)
+  expect_false(grepl("lower bound", whole, fixed = TRUE))
+  expect_match(suppressWarnings(html(st[st$document != "d500.pdf", ])), "one-sided lower bound", fixed = TRUE)
+  # One exclusion left out is a sample again.
+  part <- capture.output(print(suppressWarnings(gr_calibrate(scr, st[st$document != "d500.pdf", ]))))
+  expect_match(grep("^  recall [0-9]", part, value = TRUE), "[", fixed = TRUE)
+})

@@ -990,3 +990,12 @@ test_that("the decision shows the recorded token count and cutoff when known", {
   expect_match(d$reason[3], "unknown length.*limit 50000")
   expect_match(d$reason[4], "1000 tokens.*unknown limit")
 })
+
+test_that("a limit on the run given as an override says where it is set", {
+  expect_error(answer_document(gr_example(), "Q?", client = mock_echo(), max_cost_usd = 1),
+               "hr_options\\(max_cost_usd = \\).*hr_governor", class = "gr_unknown_override")
+  e <- tryCatch(answer_document(gr_example(), "Q?", client = mock_echo(), max_steps = 1), error = identity)
+  expect_s3_class(e, "gr_unknown_override")
+  # hr_options() has no such option.
+  expect_no_match(conditionMessage(e), "hr_options", fixed = TRUE)
+})
