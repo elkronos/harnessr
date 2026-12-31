@@ -710,8 +710,9 @@ once_apart <- function(once) {
 #'
 #' Arms and changed settings share the folder, and a value may depend on them. So
 #' a value is kept under the step that made it, by that step's key (the first of
-#' `step`; the others are those it had in an earlier version, see flow_saved()) and by `arm`, what a benchmark told it, with what the step had
-#' read by then. A `shared` value is kept under the question alone. With `kept`
+#' `step`; the others are those it had in an earlier version, see flow_saved()) and
+#' by `arm`, what a benchmark told it, with what the step had read by then. A
+#' `shared` value is kept under the question alone. With `kept`
 #' FALSE the step runs each time, and so does the `make` of its own values.
 #'
 #' Each value the step gets is noted in the folder `log`, for its saved result: a
