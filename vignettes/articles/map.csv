@@ -2,7 +2,7 @@ layer,group,fn,guide,section
 Core,Call a model,hr_call,core,A first call
 Core,Call a model,hr_client,core,Clients
 Core,Call a model,hr_mock_client,core,Clients
-Core,Call a model,hr_schema,core,Structured replies
+Core,Call a model,hr_schema,extending,Parameter schemas
 Core,Call a model,hr_tool_loop,core,Tool calls
 Core,Limit and pay once,hr_governor,runs,Limits
 Core,Limit and pay once,hr_options,runs,Limits
@@ -67,8 +67,8 @@ Coding agent,Policy and sandbox,ag_audit,agent-safety,Auditing runs
 Coding agent,Policy and sandbox,ag_tool,extending,A read-only tool for the coding agent
 Coding agent,Read a run back,ag_result,agent,The run folder
 Coding agent,Read a run back,ag_report,agent,What a run did
-Coding agent,Read a run back,ag_diagnose,agent,What a run did
-Coding agent,Read a run back,ag_trace_mine,agent,What a run did
+Coding agent,Read a run back,ag_diagnose,agent,A folder of runs
+Coding agent,Read a run back,ag_trace_mine,agent,One run in detail
 Coding agent,Compare settings,ag_task_set,experiments,Task sets
 Coding agent,Compare settings,ag_experiment_runner,experiments,Coding-agent runs as experiment runs
 Coding agent,Compare settings,ag_edits_arm,experiments,An arm that edits its harness for each task

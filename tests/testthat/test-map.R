@@ -1,5 +1,6 @@
-# test-map.R: the website's map of harnessr (vignettes/articles/map.Rmd) and
-# the table that says what it shows (map.csv). Both are left out of the built
+# test-map.R: the website's map of harnessr (vignettes/articles/map.Rmd), the
+# table of the functions it shows (map.csv), and the goals of "What you can
+# build" with their code (build.csv, build.R). All are left out of the built
 # package, so these tests read the source tree and skip when it is absent.
 
 map_source <- function(...) {
@@ -19,6 +20,24 @@ map_headings <- function(guide) {
                      encoding = "UTF-8")
   heads <- sub("^#{2,3}\\s+", "", grep("^#{2,3}\\s", lines, value = TRUE))
   trimws(sub("\\s*\\{#[^}]+\\}\\s*$", "", heads))
+}
+
+# The built page, knitted once for this file beside copies of the guides it
+# reads the headings of.
+map_built <- new.env(parent = emptyenv())
+map_page <- function() {
+  if (is.null(map_built$html)) {
+    from <- map_source("vignettes", "articles")
+    dir <- withr::local_tempdir()
+    dir.create(file.path(dir, "articles"))
+    file.copy(list.files(dirname(from), pattern = "[.]Rmd$", full.names = TRUE), dir)
+    file.copy(file.path(from, c("map.Rmd", "map.csv", "build.csv", "build.R")),
+              file.path(dir, "articles"))
+    out <- rmarkdown::render(file.path(dir, "articles", "map.Rmd"), output_format = "html_fragment",
+                             quiet = TRUE)
+    map_built$html <- paste(readLines(out, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  }
+  xml2::read_html(map_built$html, encoding = "UTF-8")
 }
 
 test_that("every row of the map names an exported function once, in its own layer", {
@@ -73,14 +92,7 @@ test_that("the map page builds: a box and a panel for every row, and nothing rem
   skip_if_not(rmarkdown::pandoc_available(), "pandoc is not available")
   skip_on_cran()
   map <- map_rows()
-  # Knit a copy beside copies of the guides it reads the headings of.
-  dir <- withr::local_tempdir()
-  dir.create(file.path(dir, "articles"))
-  file.copy(list.files(dirname(dirname(rmd)), pattern = "[.]Rmd$", full.names = TRUE), dir)
-  file.copy(c(rmd, file.path(dirname(rmd), "map.csv")), file.path(dir, "articles"))
-  out <- rmarkdown::render(file.path(dir, "articles", "map.Rmd"), output_format = "html_fragment",
-                           quiet = TRUE)
-  doc <- xml2::read_html(out, encoding = "UTF-8")
+  doc <- map_page()
   boxes <- xml2::xml_attr(xml2::xml_find_all(doc, "//a[@class='map-box']"), "href")
   panels <- xml2::xml_attr(xml2::xml_find_all(doc, "//article[@class='map-panel']"), "id")
   expect_identical(boxes, paste0("#fn-", map$fn))
@@ -98,4 +110,133 @@ test_that("the map page builds: a box and a panel for every row, and nothing rem
   expect_identical(args, names(formals(hr_cache_client)))
   # No script loads anything: the one script is inline.
   expect_length(xml2::xml_find_all(doc, "//script[@src]|//img|//iframe|//link"), 0L)
+})
+
+build_rows <- function() {
+  f <- map_source("vignettes", "articles", "build.csv")
+  if (is.null(f)) return(NULL)
+  utils::read.csv(f, stringsAsFactors = FALSE, na.strings = character(0))
+}
+
+# The labelled pieces of build.R, each as one string.
+build_pieces <- function() {
+  lines <- readLines(map_source("vignettes", "articles", "build.R"), warn = FALSE, encoding = "UTF-8")
+  at <- grep("^## ---- ", lines)
+  to <- c(at[-1] - 1L, length(lines))
+  text <- vapply(seq_along(at), function(i) {
+    sub("\n+$", "", paste(lines[seq(at[i] + 1L, to[i])], collapse = "\n"))
+  }, character(1))
+  stats::setNames(text, sub("^## ---- ", "", lines[at]))
+}
+
+# Run a goal with its stand-in and return what its own function returned.
+build_run <- function(goal, code = build_pieces()[[paste0("goal-", goal)]]) {
+  env <- new.env(parent = globalenv())
+  eval(parse(text = code), env)
+  eval(parse(text = build_pieces()[[paste0("run-", goal)]]), env)
+  env[[c(document = "answer", check = "sorted", folder = "table", agent = "result",
+         compare = "bench")[[goal]]]]
+}
+
+# The code with another value for one argument.
+build_with <- function(code, argument, value) {
+  pattern <- paste0(argument, " = \"[^\"]*\"")
+  stopifnot(lengths(regmatches(code, gregexpr(pattern, code))) == 1L)
+  sub(pattern, sprintf("%s = \"%s\"", argument, value), code)
+}
+
+build_agent_can_run <- function() {
+  nzchar(Sys.which("git")) && requireNamespace("testthat", quietly = TRUE)
+}
+
+test_that("build.csv names exported functions, known kinds and sections that exist", {
+  build <- build_rows()
+  skip_if(is.null(build), "the package source tree is not available")
+  expect_named(build, c("goal", "position", "step", "fn", "kind", "argument", "guide", "section"))
+  expect_identical(unique(build$goal), c("document", "check", "folder", "agent", "compare"))
+  expect_setequal(names(build_pieces()), c(outer(c("goal-", "run-"), unique(build$goal), paste0)))
+  expect_identical(setdiff(build$fn[nzchar(build$fn)], getNamespaceExports("harnessr")), character(0))
+  expect_identical(setdiff(build$kind[nzchar(build$kind)], hr_modules()$kind), character(0))
+  for (g in unique(build$guide)) {
+    expect_false(is.null(map_source("vignettes", paste0(g, ".Rmd"))), info = g)
+  }
+  for (i in which(nzchar(build$section))) {
+    expect(build$section[i] %in% map_headings(build$guide[i]),
+           sprintf("the %s guide has no heading '%s'", build$guide[i], build$section[i]))
+  }
+  # Each box names a function its goal's code calls.
+  for (i in which(nzchar(build$fn))) {
+    code <- paste(build_pieces()[paste0(c("goal-", "run-"), build$goal[i])], collapse = "\n")
+    expect(build$fn[i] %in% all.names(parse(text = code)),
+           sprintf("the code of '%s' does not call %s()", build$goal[i], build$fn[i]))
+  }
+})
+
+test_that("the code of each goal runs offline and returns what the goal promises", {
+  skip_if(is.null(build_rows()), "the package source tree is not available")
+  skip_on_cran()
+  old <- hr_options(verbose = FALSE)
+  withr::defer(hr_options(old))
+  answer <- build_run("document")
+  expect_s3_class(answer, "gr_answer")
+  expect_false(answer$partial)
+  sorted <- build_run("check")
+  expect_identical(sorted$text, "delivery")
+  expect_true(sorted$ok)
+  table <- build_run("folder")
+  expect_identical(table$document, c("north.txt", "south.txt"))
+  expect_equal(table$revenue, c(45.2, 51.8))
+  bench <- build_run("compare")
+  expect_s3_class(bench, "hr_bench")
+  expect_length(unique(bench$arm), 2L)
+  skip_if_not(build_agent_can_run(), "git is not available")
+  expect_identical(build_run("agent")$status, "passed")
+})
+
+test_that("the page prints the code of build.R and offers the choices that run in it", {
+  rmd <- map_source("vignettes", "articles", "map.Rmd")
+  skip_if(is.null(rmd), "the package source tree is not available")
+  skip_if_not_installed("rmarkdown")
+  skip_if_not_installed("xml2")
+  skip_if_not(rmarkdown::pandoc_available(), "pandoc is not available")
+  skip_on_cran()
+  build <- build_rows()
+  # As a reader without JavaScript has it: nothing below comes from the script.
+  doc <- map_page()
+  xml2::xml_remove(xml2::xml_find_all(doc, "//script"))
+  goals <- unique(build$goal)
+  expect_identical(xml2::xml_attr(xml2::xml_find_all(doc, "//a[@class='build-goal']"), "href"),
+                   paste0("#build-", goals))
+  expect_identical(xml2::xml_attr(xml2::xml_find_all(doc, "//article[@class='build-panel']"), "id"),
+                   paste0("build-", goals))
+  for (g in goals) {
+    shown <- xml2::xml_text(xml2::xml_find_all(
+      doc, sprintf("//article[@id='build-%s']//div[@class='build-code']/pre", g)))
+    expect_identical(shown, unname(build_pieces()[paste0(c("goal-", "run-"), g)]), info = g)
+    # The last box leads to the comparison of chains, or for the agent to experiments.
+    last <- xml2::xml_attr(xml2::xml_find_all(
+      doc, sprintf("//article[@id='build-%s']/ol/li[last()][contains(@class, 'build-next')]//a", g)), "href")
+    expect_identical(last, switch(g, compare = character(0), agent = "experiments.html#agent-runner",
+                                  "#build-compare"), info = g)
+  }
+  old <- hr_options(verbose = FALSE)
+  withr::defer(hr_options(old))
+  for (i in which(nzchar(build$argument))) {
+    row <- build[i, ]
+    if (row$goal == "agent" && !build_agent_can_run()) next
+    code <- build_pieces()[[paste0("goal-", row$goal)]]
+    names <- hr_modules(row$kind)$name
+    ran <- vapply(names, function(v) {
+      tryCatch({
+        suppressWarnings(build_run(row$goal, build_with(code, row$argument, v)))
+        TRUE
+      }, error = function(e) FALSE)
+    }, logical(1))
+    offered <- xml2::xml_attr(xml2::xml_find_all(doc, sprintf(
+      "//div[@data-build-choice='%s.%s']//li[@data-build-value]", row$goal, row$step)), "data-build-value")
+    expect_identical(offered, names[ran], info = row$kind)
+    # What does not run is still on the page, with the reason.
+    all_items <- xml2::xml_find_all(doc, sprintf("//div[@data-build-choice='%s.%s']//li", row$goal, row$step))
+    expect_length(all_items, length(names))
+  }
 })

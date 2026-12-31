@@ -131,6 +131,38 @@ str(hr_model_info("acme-chat-7")[c("context_window", "max_output", "source",
                                    "certain")])
 ```
 
+A Claude id harnessr does not list, such as a newer model or a dated id of an
+older one (`"claude-opus-4-1-20250805"`), is matched by its family's pattern,
+with a warning that the limits are a guess. The patterns hold Anthropic's
+published limits for each family back to Claude 3: Opus 4.5, Sonnet 4.5 and
+Haiku 4.5 have a 64,000-token output cap, Opus 4.1 and Opus 4 one of 32,000,
+Claude 3.5 one of 8,192 and Claude 3 one of 4,096, all with a 200,000-token
+window. Of these only Opus 4.5 is a reasoning model, taking the efforts
+`low`, `medium` and `high`. An id that matches none of them gets the smallest
+cap, 4,096 tokens. Register a model with its real limits to make them certain.
+
+The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`, `"gpt-5.1-chat-latest"`)
+match a pattern of their own before the `^gpt-5` one: they are not reasoning
+models, so they are sent a temperature and no reasoning effort.
+
+The `gr_unknown_model` warning repeats on every call that names the model, so a run that uses an
+unknown id says so for each request. Read it as "check this before you trust a
+budget or a cost": a guessed window can be far from the real one, and a
+guessed entry has no price. A typo shows up the same way, and its guess can look
+right. `"gpt-5.6-tera"` matches the `^gpt-5\.6` family and gets
+gpt-5.6-terra's window, but no price you set for gpt-5.6-terra reaches it.
+
+To stop instead of guessing, set `unknown_model_action` to `"error"`. A lookup
+of an unknown id then raises an error of class `gr_unknown_model`, and so does
+`hr_call()` before it sends anything:
+
+```{r}
+prev <- hr_options(unknown_model_action = "error")
+tryCatch(hr_model_info("gpt-5.6-tera"),
+         gr_unknown_model = function(e) class(e))
+hr_options(prev)
+```
+
 ### Gateway ids {#gateway-ids}
 
 A gateway or cloud often adds to a provider's id: LiteLLM and OpenRouter put
@@ -153,24 +185,6 @@ its limits. A registered entry is not, and warns with class
 `gr_unknown_model`, because a gateway can charge another price than the one
 you registered for the bare id. Register the gateway's id with its prices to
 be sure. A bare id the registry does not hold goes on to the patterns.
-
-The warning repeats on every call that names the model, so a run that uses an
-unknown id says so for each request. Read it as "check this before you trust a
-budget or a cost": a guessed window can be far from the real one, and a
-guessed entry has no price. A typo shows up the same way, and its guess can look
-right. `"gpt-5.6-tera"` matches the `^gpt-5\.6` family and gets
-gpt-5.6-terra's window, but no price you set for gpt-5.6-terra reaches it.
-
-To stop instead of guessing, set `unknown_model_action` to `"error"`. A lookup
-of an unknown id then raises an error of class `gr_unknown_model`, and so does
-`hr_call()` before it sends anything:
-
-```{r}
-prev <- hr_options(unknown_model_action = "error")
-tryCatch(hr_model_info("gpt-5.6-tera"),
-         gr_unknown_model = function(e) class(e))
-hr_options(prev)
-```
 
 ### Two limits: `hr_model_limits()`
 
@@ -356,20 +370,6 @@ hr_model_info("claude-opus-5-5")[c("context_window", "max_output", "effort_level
 hr_register_model("claude-opus-5-5", input_usd = 4, output_usd = 20,
                   cached_input_usd = 0.20, cache_write_usd = 5)
 ```
-
-A Claude id harnessr does not list, such as a newer model or a dated id of an
-older one (`"claude-opus-4-1-20250805"`), is matched by its family's pattern,
-with a warning that the limits are a guess. The patterns hold Anthropic's
-published limits for each family back to Claude 3: Opus 4.5, Sonnet 4.5 and
-Haiku 4.5 have a 64,000-token output cap, Opus 4.1 and Opus 4 one of 32,000,
-Claude 3.5 one of 8,192 and Claude 3 one of 4,096, all with a 200,000-token
-window. Of these only Opus 4.5 is a reasoning model, taking the efforts
-`low`, `medium` and `high`. An id that matches none of them gets the smallest
-cap, 4,096 tokens. Register a model with its real limits to make them certain.
-
-The `gpt-5-chat` snapshots (`"gpt-5-chat-latest"`, `"gpt-5.1-chat-latest"`)
-match a pattern of their own before the `^gpt-5` one: they are not reasoning
-models, so they are sent a temperature and no reasoning effort.
 
 ### Efforts and thinking per model {#effort-levels}
 
@@ -604,8 +604,8 @@ neither is an embedding model with no price.
 An `hr_ellmer_client()` is priced as the model its ellmer object was built
 with, whatever a recipe names, so set the price of that model. One
 built on a model with no price runs outside the spending limit.
-"Connecting to a model" in `vignette("harnessr")` registers a hosted model at
-its prices and a local one at zero.
+"Clients" in `vignette("core")` registers a hosted model at its prices and a local one at
+zero.
 
 ## Stale prices {#when-prices-go-stale}
 
@@ -663,7 +663,8 @@ estimates, and it is built to come out high, because a count that comes out low
 lets a prompt past the window and the provider rejects the request after it has
 been paid for. It charges an ordinary English word at least one token, a dense
 string (an id, a number, code) one token per 1.3 characters, each character
-outside ASCII, such as Japanese or Cyrillic, 1.15 tokens, and an emoji 6.5. For tables, digit lists and short lines it also counts the pieces a
+outside ASCII, such as Japanese or Cyrillic, 1.15 tokens, and an emoji 6.5. For tables, digit
+lists and short lines it also counts the pieces a
 byte-pair tokenizer splits text into first (digit groups, punctuation runs,
 line breaks) and keeps the larger figure, line by line. Each string that is not
 blank then gets 3 more tokens for the framing a chat message carries.
@@ -674,9 +675,8 @@ short punctuated lines. Rare long words are where it
 can fall short: on a table of medical terms it came in about a tenth under.
 The `safety_margin` option, a tenth of the window by default, is the room
 `hr_budget()` leaves for that error. That default and `reasoning_floor`
-(2,048 tokens, above) are provisional: a measurement study now under way
-will inform them, and any change will be announced in NEWS. See "Where
-defaults come from" in `vignette("settings")`.
+(2,048 tokens, above) are provisional; see "Where defaults come from" in
+`vignette("settings")`.
 
 The two other built-in counters are cruder. `"words"` counts words, and
 `"chars"` divides the characters by 4:
@@ -762,12 +762,37 @@ tokens and the reply as 13. A crude counter
 can undercount a request's cost, so check an estimated usage against the
 provider's bill on a real run.
 
-## Choosing the settings
+## Where the layers build on this {#where-the-document-layer-builds-on-this}
+
+The segmenters size chunks with `hr_count_tokens()`, the readers fit each
+prompt to the model's window from `hr_model_info()`, and every cost the
+document layer reports comes from these prices. `vignette("runs")` shows the
+costs a whole document run reports.
+
+The coding agent reads the same entry. It plans its conversation for the
+model's `context_window` less its `max_output`, for no more than its
+`effective_window` when the entry has one, and for no more than
+`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts with
+these prices, so `ag_run()` refuses a real model with no price under that cap,
+with class `ag_unsafe`, unless you pass `allow_uncapped = TRUE`
+(`vignette("configuration")`).
+
+
+## Next
+
+- `vignette("core")`: the calls these limits and prices apply to, and the
+  trace that records their tokens and cost.
+- `vignette("context")`: the budgets these limits set, and how a prompt is cut
+  to fit them.
+- `vignette("effort")`: the reasoning effort sent to the models that reason.
+- `vignette("runs")`: spending limits, the governor, caching and replay.
+- `vignette("settings")`: every setting with its default.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 Four options decide how the registry and the counter behave. The defaults
-of `allow_unpriced` and `price_max_age_days` are provisional: a measurement
-study now under way will inform them, and any change will be announced in
-NEWS. See "Where defaults come from" in `vignette("settings")`.
+of `allow_unpriced` and `price_max_age_days` are provisional; see "Where defaults come
+from" in `vignette("settings")`.
 
 ### Unknown models: `unknown_model_action` {#set-unknown-model}
 
@@ -899,31 +924,6 @@ The heuristic counts both texts highest, 25 and 27, since it is built to come
 out high; `"words"` and `"chars"` give 12 to 16. Keep the counter whose
 figures sit closest above your provider's reported prompt tokens.
 
-## Where the layers build on this {#where-the-document-layer-builds-on-this}
-
-The segmenters size chunks with `hr_count_tokens()`, the readers fit each
-prompt to the model's window from `hr_model_info()`, and every cost the
-document layer reports comes from these prices. `vignette("runs")` shows the
-costs a whole document run reports.
-
-The coding agent reads the same entry. It plans its conversation for the
-model's `context_window` less its `max_output`, for no more than its
-`effective_window` when the entry has one, and for no more than
-`context.max_tokens`. Its cap in US dollars, `budget.max_usd`, counts with
-these prices, so `ag_run()` refuses a real model with no price under that cap,
-with class `ag_unsafe`, unless you pass `allow_uncapped = TRUE`
-(`vignette("configuration")`).
-
 ```{r include = FALSE}
 hr_options(old)
 ```
-
-## Next
-
-- `vignette("core")`: the calls these limits and prices apply to, and the
-  trace that records their tokens and cost.
-- `vignette("context")`: the budgets these limits set, and how a prompt is cut
-  to fit them.
-- `vignette("effort")`: the reasoning effort sent to the models that reason.
-- `vignette("runs")`: spending limits, the governor, caching and replay.
-- `vignette("settings")`: every setting with its default.

@@ -21,6 +21,9 @@ three tools to keep the request inside it:
 - `hr_truncate()` and `hr_truncate_tokens()` cut one piece to a number of
   tokens, keeping the part you choose.
 
+For one call or one long document, read up to [Conversations](#conversation). The rest is
+for a chat or an agent loop.
+
 Give `hr_context_fit()` or `hr_truncate()` a trace and it records each cut,
 so you can see what a run left out.
 
@@ -1493,11 +1496,30 @@ without calling a model, see "Another context strategy, offline" in
 `hr_context_compare()`. `hr_context_removed()`, which reads back the text a
 compaction took out of a run, is in "What did each module change?" there.
 
-> These defaults are provisional: a measurement study now under way will
-> inform them, and any change will be announced in NEWS. See "Where
-> defaults come from" in `vignette("settings")`.
+## The document layer builds on this {#where-the-document-layer-builds-on-this}
 
-## Choosing the settings
+The readers size their prompts with `hr_budget()`. A read takes a policy as
+the `context_policy` setting of `gr_read_spec()`: `refine` fits its draft and
+excerpt with `hr_context_fit()`, and the merges, `hierarchical` and `preview`
+cut their pieces with `hr_truncate()`. "What a request keeps" in
+`vignette("readers")` covers the setting. A write-up takes one as the
+`context_policy` argument of `gr_synthesise()`, for its gaps and its merges;
+the synthesis settings in `vignette("review")` cover it.
+
+
+## Next
+
+- `vignette("core")`: the calls these prompts go into, and the trace that
+  records them.
+- `vignette("models")`: the context windows and output caps the budget reads,
+  and how tokens are counted.
+- `vignette("effort")`: the reasoning effort that a cut can raise.
+- `vignette("compose")`: steps and chains, where a summary step like the one
+  above runs.
+- `vignette("readers")`: the readers that use these functions on a document.
+- `vignette("configuration")`: the context settings of a coding agent's run.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 Four options decide how much room `hr_budget()` leaves for a prompt and what
 happens when a provider refuses one. Five more walkthroughs cover a
@@ -1505,9 +1527,7 @@ conversation: the tags of its turns, masking, summaries, the decisions ledger
 and restarts. `gr_settings_table("options")` and
 `gr_settings_table("conversation")` list these settings as untested.
 
-> These defaults are provisional: a measurement study now under way will
-> inform them, and any change will be announced in NEWS. See "Where
-> defaults come from" in `vignette("settings")`.
+These defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
 
 The defaults that keep a request as you built it, `condense = "none"`,
 `ledger = FALSE`, no restart and no summariser, are a design choice: a
@@ -1756,28 +1776,6 @@ restarts partway through; compare it with the `"none"` ceiling, and pass
 `"conversation.restart"` steps show what each restart carried and left out,
 and the `tokens_in` of the requests after it give the saving.
 
-## The document layer builds on this {#where-the-document-layer-builds-on-this}
-
-The readers size their prompts with `hr_budget()`. A read takes a policy as
-the `context_policy` setting of `gr_read_spec()`: `refine` fits its draft and
-excerpt with `hr_context_fit()`, and the merges, `hierarchical` and `preview`
-cut their pieces with `hr_truncate()`. "What a request keeps" in
-`vignette("readers")` covers the setting. A write-up takes one as the
-`context_policy` argument of `gr_synthesise()`, for its gaps and its merges;
-the synthesis settings in `vignette("review")` cover it.
-
 ```{r include = FALSE}
 hr_options(old)
 ```
-
-## Next
-
-- `vignette("core")`: the calls these prompts go into, and the trace that
-  records them.
-- `vignette("models")`: the context windows and output caps the budget reads,
-  and how tokens are counted.
-- `vignette("effort")`: the reasoning effort that a cut can raise.
-- `vignette("compose")`: steps and chains, where a summary step like the one
-  above runs.
-- `vignette("readers")`: the readers that use these functions on a document.
-- `vignette("configuration")`: the context settings of a coding agent's run.

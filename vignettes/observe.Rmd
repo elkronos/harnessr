@@ -15,12 +15,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = has_git)
 A run leaves a trace: every request, and every event between the requests.
 This guide reads one back. Each function here takes a trace;
 `hr_trace_read()` turns a saved trace file into one ("Later and
-elsewhere"), and `ag_diagnose()` takes a folder of runs. None of them calls
-a model, so you can ask the
+elsewhere"), and `ag_diagnose()` takes a folder of runs. None of them calls a model, so you can ask the
 questions below long after the run, on a machine with no API key.
 
 | Question | Function | Section |
 |---|---|---|
+| What did a document run send, cost and decide? | `hr_trace_requests()`, `hr_trace_cost()`, `hr_decisions()` | A document run |
 | What happened, in order? | `hr_trace_summary()`, `hr_trace_events()` | What did it do? |
 | What did the harness decide, and what did the run start with? | `hr_decisions()` | What did it do? |
 | Can I see it on a page? | `hr_trace_html(timeline = TRUE)` | The report and the timeline |
@@ -31,22 +31,17 @@ questions below long after the run, on a machine with no API key.
 | What would another context strategy have sent? | `hr_context_replay()`, `hr_context_compare()` | Another context strategy, offline |
 | Why did it fail? | `res$failure_kind`, `ag_trace_mine()`, `ag_diagnose()` | Why did it fail? |
 
-The example is a coding-agent run, because one such run records most types of
-event: its setup, tool calls, policy decisions, a compaction, checkpoints, the
-test gate and its repair rounds. The test gate is the check at the end of the
-loop: when the model says it is done, the harness runs the tests. If they
-fail, a repair round sends the failure back to the model. The functions that
-start with `hr_` belong to the core and read any trace, whichever code wrote
-it. "The same readers on a core trace" below shows them on a trace made with
-`hr_call()` alone. The functions that start with `ag_` are for coding-agent
-runs.
+The guide starts with a short read of a document. A coding-agent run follows, because one
+such run records most types of event: its setup, tool calls, policy decisions, a
+compaction, checkpoints, the test gate and its repair rounds. The functions that start with
+`hr_` belong to the core and read any trace, whichever code wrote it. Those that start with
+`ag_` are for coding-agent runs.
 
 ## Setting up
 
-Everything runs offline. A scripted client plays the model, and
-`hr_register_model()` gives the model id `"priced-mock"` prices, so the run
-has a cost to read. The agent chunks need git; where git is missing they
-are skipped.
+Everything runs offline. A stand-in plays the model, and `hr_register_model()` gives the
+model id `"priced-mock"` prices, so each run has a cost to read. The coding-agent chunks
+need git; where git is missing they are skipped.
 
 ```{r, message = FALSE, eval = TRUE}
 library(harnessr)
@@ -55,6 +50,90 @@ library(harnessr)
 hr_register_model("priced-mock", context_window = 128000, max_output = 4096,
                   input_usd = 2, output_usd = 8,
                   cached_input_usd = 0.2, cache_write_usd = 2.5)
+old <- hr_options(verbose = FALSE)
+```
+
+## A document run {#document-run}
+
+Ask one question about the example report and keep the trace that comes back:
+
+```{r, eval = TRUE}
+ans <- answer_document(gr_example(), "What was revenue in 2024?", "thorough",
+                       client = hr_mock_client("Revenue was 45.2 million dollars."),
+                       model = "priced-mock", max_tokens = 400)
+hr_trace_requests(ans$trace)[, c("step", "label", "tokens_in", "tokens_out")]
+```
+
+Each row is one request. The reader sent one for each chunk of the report, and the last
+one merged their replies into the answer. What did they cost, and what else happened
+between them?
+
+```{r, eval = TRUE}
+hr_trace_cost(ans$trace)[, c("model", "calls", "paid_in", "paid_out", "usd")]
+hr_trace_events(ans$trace)[, c("step", "label", "note")]
+```
+
+The events took steps 1 to 3: reading the file, cutting it into chunks, and the check of
+the limits before the first request. `hr_decisions()` lists the choices harnessr made for
+you. This run has none, because you named the recipe; the next example lets harnessr choose.
+For a page you can open in a browser or
+send to someone, write the trace as HTML:
+
+```{r, eval = TRUE}
+page <- hr_trace_html(ans$trace)
+basename(page)
+```
+
+### Which recipe did the reader use?
+
+Ask two questions about the same report and keep both decisions on one
+trace. This example uses a fixed reply so you can inspect the choices
+offline. The reply is wrong for 2023, when revenue was 38.7 million.
+Use the trace to check the route and the report itself to check the answer.
+
+```{r, eval = TRUE}
+reading <- hr_trace()
+client <- hr_mock_client("45.2 million dollars")
+questions <- c("What was revenue in 2024?", "What was revenue in 2023?")
+for (q in questions) {
+  answer_document(gr_example(), q, client = client, trace = reading)
+}
+choices <- hr_decisions(reading)
+choices[choices$point == "auto_recipe", c("step", "choice", "reason")]
+reading_page <- hr_trace_html(reading)
+```
+
+Open `reading_page` in a browser and find **Automatic reading choices**.
+Both questions use `fast` because the example fits within the token limit.
+If the model's input limit is unknown, the reader chooses `thorough`.
+If your tokenizer fails, the run can stop before the reader chooses a
+recipe. The report marks missing measurements as unknown. A replay uses
+the saved choice. Check the original trace for the measurements.
+
+### The same readers on a core trace
+
+A trace of your own calls reads the same way. This one holds one `hr_call()` and one event
+recorded by hand.
+
+```{r, eval = TRUE}
+small <- hr_trace()
+ans <- hr_call(hr_mock_client(function(messages, params) "Revenue was 45.2."),
+               "What was revenue?",
+               model = "priced-mock", trace = small, label = "ask")
+hr_trace_event(small, "tool", name = "lookup_revenue", call_id = "call_1",
+               status = "ok", observation = "45.2")
+hr_trace_events(small)[, c("step", "label", "note")]
+hr_trace_requests(small)[, c("step", "label", "tokens_in", "tokens_out")]
+hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
+```
+
+## A coding-agent run {#agent-run}
+
+The rest of this guide reads a run of the coding agent. When the model says it is done,
+the harness runs the tests: that check is the test gate. If the tests fail, a repair round
+sends the failure back to the model.
+
+```{r, eval = TRUE}
 config <- hr_config("automated", context.max_tokens = 4000)
 ```
 
@@ -178,49 +257,6 @@ A run can also carry signals, advisory numbers such as the model's stated
 confidence when `oversight.self_confidence` is on. `hr_signals(tr)` lists
 them; this run recorded none. See "Signals" in `vignette("core")`.
 
-### Which recipe did the reader use?
-
-Ask two questions about the same report and keep both decisions on one
-trace. This example uses a fixed reply so you can inspect the choices
-offline. The reply is wrong for 2023, when revenue was 38.7 million.
-Use the trace to check the route and the report itself to check the answer.
-
-```{r, eval = TRUE}
-reading <- hr_trace()
-client <- hr_mock_client("45.2 million dollars")
-questions <- c("What was revenue in 2024?", "What was revenue in 2023?")
-for (q in questions) {
-  answer_document(gr_example(), q, client = client, trace = reading)
-}
-choices <- hr_decisions(reading)
-choices[choices$point == "auto_recipe", c("step", "choice", "reason")]
-reading_page <- hr_trace_html(reading)
-```
-
-Open `reading_page` in a browser and find **Automatic reading choices**.
-Both questions use `fast` because the example fits within the token limit.
-If the model's input limit is unknown, the reader chooses `thorough`.
-If your tokenizer fails, the run can stop before the reader chooses a
-recipe. The report marks missing measurements as unknown. A replay uses
-the saved choice. Check the original trace for the measurements.
-
-### The same readers on a core trace
-
-None of this needs the coding agent. Here is a trace made with one
-`hr_call()` and one event recorded by hand, read with the same functions.
-
-```{r, eval = TRUE}
-small <- hr_trace()
-ans <- hr_call(hr_mock_client(function(messages, params) "Revenue was 45.2."),
-               "What was revenue?",
-               model = "priced-mock", trace = small, label = "ask")
-hr_trace_event(small, "tool", name = "lookup_revenue", call_id = "call_1",
-               status = "ok", observation = "45.2")
-hr_trace_events(small)[, c("step", "label", "note")]
-hr_trace_requests(small)[, c("step", "label", "tokens_in", "tokens_out")]
-hr_trace_cost(small)[, c("model", "calls", "paid_in", "paid_out", "usd")]
-```
-
 ## The report and the timeline
 
 `hr_trace_html()` writes the run as one HTML file that opens without R. With
@@ -251,7 +287,7 @@ which `ag_report(res)` rebuilds. That page has no timeline. Call
 ### Which replies ran over target?
 
 Use a saved trace or the trace from the coding example. First look up
-the labels. Then try a target of 300 output tokens per actor request
+the labels. Then try a target of 300 output tokens per request of the model
 and 150 for the first request. These numbers illustrate the comparison.
 Choose yours by checking what it took to solve similar tasks.
 
@@ -533,7 +569,7 @@ brief <- ag_restart_brief_from_trace(res2$trace)
 writeLines(grep("^## |^- ", strsplit(brief, "\n")[[1]], value = TRUE))
 ```
 
-"What a run did" in `vignette("agent")` says more on reading many runs,
+"A folder of runs" in `vignette("agent")` says more on reading many runs,
 "Auditing runs" in `vignette("agent-safety")` looks for credentials and
 planted markers in what runs kept, and "Findings" in
 `vignette("experiments")` reads findings over many runs.
@@ -568,3 +604,7 @@ To follow a run while it goes on, or stop it, use `hr_watch()` and
 - `vignette("context")`: context strategies.
 - `vignette("extending")`: modules of your own and their cards.
 - `vignette("experiments")`: from findings to a tested change.
+
+```{r include = FALSE, eval = TRUE}
+hr_options(old)
+```

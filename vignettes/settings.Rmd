@@ -88,10 +88,8 @@ when to change each:
 | options | `max_cost_usd` (5) and `max_calls` (400) | a run is stopped that should finish, or you want a mistake to stop sooner |
 | options | `cache_dir` (a temporary directory) | a long run should be paid for once and survive the session |
 
-Most of these defaults are provisional: a measurement study now under way will
-inform them, and any change will be announced in NEWS. See "Where defaults come
-from" below. The spending limits are the exception: they are safety rules and
-stay on.
+Most of these defaults are provisional; see "Where defaults come from" below. The
+spending limits are the exception: they are safety rules and stay on.
 
 ## Where defaults come from {#where-defaults-come-from}
 
@@ -409,8 +407,8 @@ hr_options(old)
 
 ## Next
 
-- `vignette("harnessr")`: the basic settings of each stage, and when to
-  change each.
+- `vignette("harnessr")`: a first question from start to finish, and where
+  each stage's settings are passed.
 - `vignette("core")`: what a call does with the options above.
 - `vignette("compare")`: how to test a setting on a reference with dev and
   test splits, and read the result with intervals.

@@ -400,17 +400,73 @@ cmp <- gr_compare(gr_example(), "What was revenue?", list(
 cmp$summary[, c("recipe", "segmenter", "chunks", "reader", "chunks_used")]
 ```
 
-## Choosing the settings
+## Previewing chunks in the Shiny app
+
+The bundled app has a control for every axis: cleaning and OCR, the
+segmenter, the reading strategies and the model. For segmentation it also sets
+`max_tokens`, overlap and minimum chunk size. Its "Preview chunking" button
+shows how the current settings cut the document before you spend anything on
+reading. For a segmenter that calls a model, the button says so.
+
+```{r eval = FALSE}
+shiny::runApp(system.file("shiny", package = "harnessr"))
+```
+
+`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate folders
+with the platform's path separator: a colon, or a semicolon on Windows. Unset,
+it defaults to `~/Documents`, falling back to your entire home directory, so
+set it before you expose the app to anyone else. If it is set and none of its
+folders exists, the app stops with an error; if some are missing, it leaves
+them out and says so. The app no longer reads the
+old name, `GPTREAD_DOC_ROOTS`. If only the old name is set, the app prints a
+one-line notice naming the new one and uses the default folder.
+
+The app opens only the PDF, Word, text, Markdown, HTML and image files under
+those folders, never hidden files or hidden folders. It does not offer
+`extract` or `screen`, since they read against a protocol. Use `gr_extract()`
+and `gr_screen()` instead (`vignette("review")`). A blank cost cap leaves
+`hr_options("max_cost_usd")` in force; it does not lift the limit.
+
+The Trace tab shows the trace of the latest run in three tables, from
+`hr_trace_summary()`, `hr_trace_cost()` and `hr_trace_events()`. "Download
+report" saves the page `hr_trace_html()` writes, which leaves out prompts and
+replies; "Download trace JSON" saves the whole trace. If the trace cannot be
+read, or a helper fails, the app shows the error where the result would be.
+
+## Your own segmenter
+
+`gr_register_segmenter()` adds a segmenter that behaves like the built-ins: it
+appears in `gr_segmenters()`, can be named in a recipe, and is held to the same
+cap. `new_chunks()` builds the object it must return. `vignette("extending")`
+has a worked example.
+
+`gr_validate_chunks()` checks a chunk set before a reader takes it, and stops
+with an error of class `gr_invalid_stage` that names the field at fault.
+`gr_read()` runs it on every chunk set it is handed, so a malformed set from
+your own segmenter fails at the hand-off with that message:
+
+```{r error = TRUE}
+broken <- ch
+broken$chunks$text <- NULL
+gr_validate_chunks(broken)
+```
+
+## Next
+
+- `vignette("readers")`: how the model reads the chunks, and which reader fits which question.
+- `vignette("compare")`: segmenters and chunk sizes compared on labelled questions.
+- `vignette("review")`: a folder of documents, where the chunks decide what the extraction costs.
+- `vignette("extending")`: a segmenter of your own, worked through.
+
+## Appendix: choosing the settings {#choosing-the-settings}
 
 Each walkthrough gives what a segmentation setting controls, the signs that
 point to changing it, where its default came from and how to test it.
 
 `vignette("settings")` lists every segmentation setting with its default.
 
-These defaults are provisional: a measurement study now under way will inform
-them, and any change will be announced in NEWS. See "Where defaults come from"
-in `vignette("settings")`. Every segmentation setting is `untested` in
-`gr_settings_table("segment")`.
+These defaults are provisional; see "Where defaults come from" in `vignette("settings")`.
+Every segmentation setting is `untested` in `gr_settings_table("segment")`.
 
 Test a chunking first with the free statistics: `gr_chunk_stats()` above, and
 `gr_seg_recall()` and `gr_seg_pk()` in `vignette("compare")`. To test what a
@@ -753,57 +809,7 @@ above. A row that differs only in an ignored `context_source` would be a
 second arm sending the same requests, which `hr_sweep_check()` would then
 report.
 
-## Previewing chunks in the Shiny app
-
-The bundled app has a control for every axis: cleaning and OCR, the
-segmenter, the reading strategies and the model. For segmentation it also sets
-`max_tokens`, overlap and minimum chunk size. Its "Preview chunking" button
-shows how the current settings cut the document before you spend anything on
-reading. For a segmenter that calls a model, the button says so.
-
-```{r eval = FALSE}
-shiny::runApp(system.file("shiny", package = "harnessr"))
-```
-
-`HARNESSR_DOC_ROOTS` sets which folders the app can read. Separate folders
-with the platform's path separator: a colon, or a semicolon on Windows. Unset,
-it defaults to `~/Documents`, falling back to your entire home directory, so
-set it before you expose the app to anyone else. If it is set and none of its
-folders exists, the app stops with an error; if some are missing, it leaves
-them out and says so. The app no longer reads the
-old name, `GPTREAD_DOC_ROOTS`. If only the old name is set, the app prints a
-one-line notice naming the new one and uses the default folder.
-
-The app opens only the PDF, Word, text, Markdown, HTML and image files under
-those folders, never hidden files or hidden folders. It does not offer
-`extract` or `screen`, since they read against a protocol. Use `gr_extract()`
-and `gr_screen()` instead (`vignette("review")`). A blank cost cap leaves
-`hr_options("max_cost_usd")` in force; it does not lift the limit.
-
-The Trace tab shows the trace of the latest run in three tables, from
-`hr_trace_summary()`, `hr_trace_cost()` and `hr_trace_events()`. "Download
-report" saves the page `hr_trace_html()` writes, which leaves out prompts and
-replies; "Download trace JSON" saves the whole trace. If the trace cannot be
-read, or a helper fails, the app shows the error where the result would be.
-
-## Your own segmenter
-
-`gr_register_segmenter()` adds a segmenter that behaves like the built-ins: it
-appears in `gr_segmenters()`, can be named in a recipe, and is held to the same
-cap. `new_chunks()` builds the object it must return. `vignette("extending")`
-has a worked example.
-
-`gr_validate_chunks()` checks a chunk set before a reader takes it, and stops
-with an error of class `gr_invalid_stage` that names the field at fault.
-`gr_read()` runs it on every chunk set it is handed, so a malformed set from
-your own segmenter fails at the hand-off with that message:
-
-```{r error = TRUE}
-broken <- ch
-broken$chunks$text <- NULL
-gr_validate_chunks(broken)
-```
-
 ```{r include = FALSE}
 hr_options(old)
 ```
+
