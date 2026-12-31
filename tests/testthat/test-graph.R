@@ -103,7 +103,8 @@ test_that("a log cuts long text and withholds a credential and a held result", {
 
 test_that("any value a step returns becomes text", {
   values <- list(NULL, NA, 1:3, c(a = 1.5), "x", list(), list(1, b = "y", c = list(1, 2)), mtcars, sum, globalenv(),
-                 structure(list(text = "said"), class = "reply"), structure(list(1), class = "other"), as.Date("2026-01-02"),
+                 structure(list(text = "said"), class = "reply"), structure(list(1), class = "other"),
+                 as.Date("2026-01-02"),
                  factor("lev"), quote(a + b), "\xff\xfe")
   got <- vapply(values, flow_log_text, "", max = 100)
   expect_identical(got[c(1:6)], c("NULL", "NA", "1, 2, 3", "1.5", "x", "an empty list"))
@@ -153,9 +154,11 @@ test_that("links in a data frame are drawn, and what cannot be is refused", {
   expect_identical(g$nodes$id, c("a", "b", "c"))
   expect_error(hr_graph(data.frame(a = 1)), class = "gr_bad_setting")
   expect_error(hr_graph(data.frame(from = "a", to = NA)), class = "gr_bad_setting")
-  expect_error(hr_graph(data.frame(from = "a", to = "b"), nodes = data.frame(id = "a")), "'b'", class = "gr_bad_setting")
+  expect_error(hr_graph(data.frame(from = "a", to = "b"), nodes = data.frame(id = "a")), "'b'",
+               class = "gr_bad_setting")
   expect_error(hr_graph(data.frame(from = "a", to = "b", type = "x")), class = "gr_bad_setting")
-  expect_error(hr_graph(data.frame(from = character(0), to = character(0))), "nothing to draw", class = "gr_bad_setting")
+  expect_error(hr_graph(data.frame(from = character(0), to = character(0))), "nothing to draw",
+               class = "gr_bad_setting")
   expect_error(hr_graph(data.frame(from = "a", to = "b"), run = data.frame(moment = 1, from = "q", to = NA, text = "")),
                "'q'", class = "gr_bad_setting")
   expect_error(hr_graph(data.frame(from = "a", to = "b"), runs = 1), "`runs`", class = "gr_bad_setting")
@@ -200,4 +203,95 @@ test_that("a page of R Markdown shows the graph, once with what it needs", {
   expect_length(xml2::xml_find_all(page, "//script[contains(@src, 'graph.js')]"), 1L)
   md <- rmarkdown::render(rmd, "md_document", quiet = TRUE)
   expect_match(paste(readLines(md), collapse = "\n"), "a -> b", fixed = TRUE)
+})
+
+test_that("a run that stopped, was refused or waits says so in the log and the replay", {
+  back <- hr_flow(graph_id("a"), l = hr_node(graph_id("l"), back_to = "a", when = function(x) TRUE, max_times = 1),
+                  name = "loop", max_usd = 1)
+  log <- hr_flow_log()
+  expect_error(back$run("x", list(flow_log = log)), class = "hr_flow_limit")
+  expect_identical(utils::tail(as.data.frame(log)$outcome, 1), "limit")
+  expect_identical(utils::tail(hr_graph(back, run = log)$run$label, 1), "l stopped the run")
+
+  first <- character(0)
+  dir <- withr::local_tempdir()
+  ask <- hr_flow(p = hr_node(graph_id("p"), after = first, wait_for = "person"),
+                 q = hr_node(graph_id("q"), after = first),
+                 z = hr_node(graph_id("z"), after = c("p", "q")), name = "ask", save_dir = dir)
+  log <- hr_flow_log()
+  expect_error(ask$run("x", list(flow_log = log)), class = "hr_flow_waits")
+  r <- hr_graph(ask, run = log)$run
+  expect_match(r$text[r$from %in% "p"], "wait until someone answers")
+  expect_identical(utils::tail(r$label, 1), "q returned")
+  hr_flow_answer(dir, "p", approve = FALSE)
+  expect_error(ask$run("x", list(flow_log = log)), class = "hr_flow_refused")
+  expect_identical(utils::tail(hr_graph(ask, run = log)$run$label, 1), "p was refused")
+})
+
+test_that("a replay takes the step names, the item and the runs as they were", {
+  # A name with the mark that joins names in the data frame.
+  log <- hr_flow_log()
+  odd <- hr_flow(graph_id("a;b"), graph_id("c"), name = "odd")
+  odd$run("x", list(flow_log = log))
+  expect_identical(hr_graph(odd, run = log)$run$from[3], "a;b")
+  # A step given the item was not given what it follows.
+  log <- hr_flow_log()
+  item <- hr_flow(graph_id("a"), b = hr_node(graph_id("b"), input = "item"), name = "item")
+  item$run("x", list(flow_log = log))
+  expect_identical(as.data.frame(log)$from, c("", ""))
+  expect_identical(hr_graph(item, run = log)$run$label[3], "b is given the item")
+  # A flow inside another with the same name.
+  log <- hr_flow_log()
+  inner <- hr_flow(graph_id("in"), name = "same")
+  outer <- hr_flow(hr_step("out", function(input, ctx) inner$run(input, ctx)), name = "same")
+  outer$run("x", list(flow_log = log))
+  expect_identical(hr_graph(outer, run = log)$run$text[2], "in")
+  # A condition that has no body.
+  g <- hr_graph(hr_flow(graph_id("a"), b = hr_node(graph_id("b"), when = is.character), name = "p"))
+  expect_identical(g$links$label, "if is.character(x)")
+})
+
+test_that("no text with a credential reaches a page, and long numbers are not written out", {
+  withr::with_envvar(c(OPENAI_API_KEY = "sk-not-a-real-key-123"), {
+    key <- "it is sk-not-a-real-key-123"
+    g <- hr_graph(data.frame(from = "a", to = "b", label = key),
+                  nodes = data.frame(id = c("a", "b"), job = c(key, "fine"), notes = key),
+                  run = data.frame(moment = 1:2, from = "a", to = NA, text = c(key, NA)))
+    expect_no_match(graph_markup(g), "sk-not", fixed = TRUE)
+    expect_identical(g$nodes$job[2], "fine")
+  })
+  expect_match(flow_log_text(seq(1, 1e6), 20), "[cut: ", fixed = TRUE)
+  expect_match(flow_value_text(seq(1, 1e6), 20), "1000000 values in all", fixed = TRUE)
+  g <- hr_graph(data.frame(from = "a", to = "b"), edit = list(node = "{name}", whole = "{nodes}", taken = "Harness"))
+  expect_identical(g$edit$taken, list("harness"))
+})
+
+test_that("a title, a moment or a name gives no credential away, and edit is not taken with a run", {
+  links <- data.frame(from = "a", to = "b")
+  withr::with_envvar(c(OPENAI_API_KEY = "sk-not-a-real-key-123"), {
+    run <- data.frame(moment = 1, label = "sk-not-a-real-key-123", from = "a", to = NA, text = "fine")
+    expect_no_match(graph_page(hr_graph(links, run = run, title = "T sk-not-a-real-key-123")), "sk-not", fixed = TRUE)
+    expect_error(hr_graph(data.frame(from = "sk-not-a-real-key-123", to = "b")), "credential", class = "gr_bad_setting")
+  })
+  expect_error(hr_graph(links, run = data.frame(moment = 1, from = "a", to = NA, text = "x"),
+                        edit = list(node = "{name}", whole = "{nodes}")), "not both", class = "gr_bad_setting")
+})
+
+test_that("a page that is not made to HTML gets the graph as text", {
+  skip_if_not_installed("knitr")
+  old <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  withr::defer(knitr::opts_knit$set(rmarkdown.pandoc.to = old))
+  for (to in c("gfm", "epub3", "docx", "markdown")) {
+    knitr::opts_knit$set(rmarkdown.pandoc.to = to)
+    expect_match(as.character(knit_print.hr_graph(hr_graph(data.frame(from = "a", to = "b")))), "```text", fixed = TRUE)
+  }
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "html")
+  expect_match(as.character(knit_print.hr_graph(hr_graph(data.frame(from = "a", to = "b")))), "{=html}", fixed = TRUE)
+})
+
+test_that("64-bit integers are read as their values in a graph and a log's limit", {
+  g <- hr_graph(data.frame(from = "a", to = "b"),
+                run = data.frame(moment = as_int64(1:2), from = "a", to = NA, text = "said"))
+  expect_equal(g$run$moment, 1:2)
+  expect_equal(hr_flow_log(as_int64(50))$max_chars, 50)
 })

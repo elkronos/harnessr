@@ -39,7 +39,9 @@ hr_graph(x, ...)
 
 \item{edit}{For a data frame, \code{NULL} or what lets the reader change the graph. For
 a team, \code{TRUE} does: the page then writes the call of \code{\link[=ag_team]{ag_team()}} for the
-team as it was changed. The code has the names, the jobs and the links. Add
+team as it was changed. The code has the names, the jobs and the links, and its
+shape is always \code{"network"}: of peers or of a lead with subagents it makes
+agents that write along the same links, and only those the links say start. Add
 what else your agents need, such as a model or tools.}
 
 \item{title}{The heading. \code{NULL} takes the name of what is drawn.}
@@ -59,8 +61,9 @@ An object of class \code{hr_graph}; with \code{path}, the path, invisibly.
 \description{
 \code{hr_graph()} draws the steps or agents as boxes and what passes between them as
 links, on a page you can explore: select a box to read about it, and drag it to
-move it. Given a run, the page replays it moment by moment and shows what each
-box was given and what it said.
+move it. Given a run, the page replays it moment by moment: for a flow, what each
+step was given and returned; for a team, the messages and the last replies; for a
+swarm, the part of each agent and how it ended.
 }
 \section{What it draws}{
 
@@ -84,9 +87,12 @@ Drawing runs nothing and asks no model.
 
 Printed in an interactive session, the graph opens in the viewer or the browser.
 In an R Markdown or Quarto page made to HTML, a chunk that ends in the graph shows
-it in place. Elsewhere it prints as text. \code{path} writes one HTML file that holds
+it in place. Elsewhere, such as in a
+Markdown, Word or PDF document, it prints as text. \code{path} writes one HTML file that holds
 everything it needs, so you can send it to someone. It also holds what the run's
-steps were given and said, so read it before you share it.
+steps were given and said, so read it before you share it. Text with the value of a
+credential in it (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is withheld, and a box may not have one
+in its name.
 }
 
 \section{Drawing your own}{
@@ -100,9 +106,11 @@ and \code{text}. A row with both \code{from} and \code{to} moves along that link
 \code{from} is what that box said, and one with only \code{to} what it was given.
 
 \code{edit} lets the reader change the boxes and links, and shows the code for the
-result. It is a list of \code{node}, a template for a box with the marks \code{{name}},
+result. It cannot be given with \code{run}. The page calls the boxes agents and speaks of
+a team, since that is what it is made for. It is a list of \code{node}, a template for a box with the marks \code{{name}},
 \code{{id}} and \code{{job}}; \code{whole}, a template with \code{{nodes}}, \code{{from}} and \code{{to}}; and
-\code{taken}, the names no box may have.
+\code{taken}, the names no box may have. All but \code{{name}} and \code{{nodes}} are filled in with
+quotes around each value, and \code{{from}} and \code{{to}} with commas between them.
 }
 
 \examples{

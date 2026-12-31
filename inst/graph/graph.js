@@ -3,6 +3,8 @@
 (function () {
   "use strict";
   var NS = "http://www.w3.org/2000/svg", H = 46, made = 0;
+  var fits = new Map(), pen = document.createElement("canvas").getContext("2d");
+  pen.font = "600 15px system-ui, sans-serif";
   var still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function put(node, attrs, kids) {
@@ -21,7 +23,7 @@
     var data = JSON.parse(root.querySelector('script[type="application/json"]').textContent);
     var id = "hr-graph-" + (++made), edit = data.edit;
     var nodes = data.nodes, links = data.links, frames = [];
-    var pos = {}, size = { w: 0, h: 0 }, sel = null, at = -1, timer = null, from = null, anim = 0, lastWidth = 0;
+    var pos = Object.create(null), size = { w: 0, h: 0 }, sel = null, at = -1, timer = null, from = null, anim = 0, lastWidth = 0;
 
     (data.run || []).forEach(function (r) { (frames[r.moment - 1] = frames[r.moment - 1] || []).push(r); });
 
@@ -40,19 +42,30 @@
 
     function key() {
       var has = function (t) { return links.some(function (l) { return l.type === t; }); };
-      var out = ["Select a box to read about it. Drag it to move it."];
+      var out = ["Select a box to read about it. With a mouse, drag it to move it."];
       if (has("if") || has("back")) out.push("Solid line: always.");
       if (has("if")) out.push("Dashed: only in the case its label names.");
       if (has("back")) out.push("Dotted: goes back.");
       return out.join(" ");
     }
     function node(n) { return nodes.find(function (b) { return b.id === n; }); }
-    function wide(n) { return Math.max(92, Math.min(190, n.length * 8.6 + 30)); }
-    function short(n) { return n.length > 19 ? n.slice(0, 18) + "\u2026" : n; }
+    // A name as it fits a box, and the width of that box.
+    function fit(n) {
+      if (fits.has(n)) return fits.get(n);
+      var most = 160, letters = Array.from(n), out = n;
+      while (pen.measureText(out).width > most && letters.length > 1) {
+        letters.pop();
+        out = letters.join("") + "\u2026";
+      }
+      var f = { text: out, w: Math.max(92, Math.min(190, pen.measureText(out).width + 30)) };
+      fits.set(n, f);
+      return f;
+    }
+    function wide(n) { return fit(n).w; }
 
     // Who starts, by the rule of a team: those nobody writes to, and one of each
     // circle that no other leads into.
-    function starters() {
+    function starters(links) {
       var all = nodes.map(function (b) { return b.id; });
       function reach(a) {
         var seen = new Set(a), n = -1;
@@ -74,8 +87,8 @@
     // Each box stands after those that lead to it. A link that goes back, or one
     // that closes a circle, has no say in it.
     function ranks() {
-      var rank = {}, ahead = links.filter(function (l) { return l.type !== "back"; });
-      var state = {}, forward = [];
+      var rank = Object.create(null), state = Object.create(null), forward = [];
+      var ahead = links.filter(function (l) { return l.type !== "back" && l.from !== l.to; });
       function visit(n) {
         state[n] = 1;
         ahead.forEach(function (l) {
@@ -85,8 +98,8 @@
         });
         state[n] = 2;
       }
-      var first = starters();
-      if (links.some(function (l) { return ahead.some(function (o) { return o.from === l.to && o.to === l.from; }); })) {
+      var first = starters(ahead);
+      if (ahead.some(function (l) { return ahead.some(function (o) { return o.from === l.to && o.to === l.from; }); })) {
         // Agents that answer each other: by how many messages away each one is.
         first.forEach(function (n) { rank[n] = 0; });
         for (var q = first.slice(), i = 0; i < q.length; i++) {
@@ -119,7 +132,7 @@
       lastWidth = room;
       size.w = Math.max(room, down ? most * (widest + 26) : 0);
       size.h = down ? depth * 118 : Math.max(180, most * 124);
-      pos = {};
+      pos = Object.create(null);
       rows.forEach(function (r, i) {
         r.forEach(function (n, k) {
           var along = (i + 0.5) / depth, across = (k + 0.5) / r.length;
@@ -131,7 +144,13 @@
 
     // The way of a link: straight where it can be, else bent round the boxes.
     function way(l) {
-      var a = pos[l.from], b = pos[l.to], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+      var a = pos[l.from], b = pos[l.to];
+      if (l.from === l.to) {
+        var top = a.y - H / 2;
+        return { d: "M" + (a.x + 14) + "," + top + "C" + (a.x + 46) + "," + (top - 42) + " " + (a.x - 46) + "," + (top - 42) +
+          " " + (a.x - 17) + "," + (top - 7), mid: { x: a.x, y: Math.max(8, top - 32) } };
+      }
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
       var two = links.some(function (o) { return o !== l && o.from === l.to && o.to === l.from; });
       var base = two ? Math.min(66, d * 0.42) : 0;
       function rim(p, c, n, more) {
@@ -160,10 +179,16 @@
       }
       var tries = [base, 70, -70, 110, -110, 150, -150, 200, -200, 260, -260].map(bend);
       var w = tries.find(clear) || tries[0];
-      return { d: "M" + w.s.x + "," + w.s.y + "Q" + w.c.x + "," + w.c.y + " " + w.t.x + "," + w.t.y, mid: point(w, 0.5) };
+      return { d: "M" + w.s.x + "," + w.s.y + "Q" + w.c.x + "," + w.c.y + " " + w.t.x + "," + w.t.y, mid: point(w, two ? 0.26 : 0.5) };
     }
 
     function draw() {
+      // Every box is made anew, so the one with the keyboard is found again.
+      var had = pic.contains(document.activeElement) ? document.activeElement.getAttribute("data-id") : null;
+      drawAll();
+      if (had !== null) focusBox(had);
+    }
+    function drawAll() {
       var now = frames[at] || [];
       function head(name, colour) {
         return svg("marker", { id: id + name, viewBox: "0 0 10 10", refX: 7, refY: 5, markerWidth: 10, markerHeight: 10,
@@ -177,7 +202,8 @@
         l.path = svg("path", { d: w.d, "class": "hr-graph-link " + l.type + (on ? " on" : "") + dim,
           "marker-end": "url(#" + id + (on ? "b" : "a") + ")" });
         pic.append(l.path);
-        if (l.label) labels.push(svg("text", { x: w.mid.x, y: w.mid.y, "class": "hr-graph-label" + dim }, [l.label]));
+        var half = l.label ? l.label.length * 3.4 + 4 : 0;
+        if (l.label) labels.push(svg("text", { x: Math.max(half, Math.min(size.w - half, w.mid.x)), y: w.mid.y, "class": "hr-graph-label" + dim }, [l.label]));
         if (edit) {
           pic.append(svg("path", { d: w.d, "class": "hr-graph-hit", on: { click: function () {
             links = links.filter(function (o) { return o !== l; });
@@ -185,7 +211,7 @@
           } } }, [svg("title", {}, ["Remove this link"])]));
         }
       });
-      var first = edit ? starters() : [];
+      var first = edit ? starters(links) : [];
       nodes.forEach(function (b) {
         var p = pos[b.id], w = wide(b.id), on = now.some(function (r) { return !(r.from && r.to) && (r.from || r.to) === b.id; });
         var near = !sel || on || b.id === sel || links.some(function (l) {
@@ -195,10 +221,10 @@
           transform: "translate(" + p.x + "," + p.y + ")", tabindex: 0, role: "button", "aria-pressed": String(sel === b.id),
           "aria-label": b.id + (b.job ? ". " + b.job : ""), "data-id": b.id }, [
           svg("rect", { x: -w / 2, y: -H / 2, width: w, height: H, rx: b.kind === "agent" ? H / 2 : 7 }),
-          svg("text", {}, [short(b.id)]),
+          svg("text", {}, [fit(b.id).text]),
           first.includes(b.id) ? svg("text", { y: H / 2 + 13, "class": "hr-graph-start" }, ["starts"]) : null,
-          b.id.length > 19 ? svg("title", {}, [b.id]) : null]);
-        g.addEventListener("pointerdown", function (e) { if (e.button === 0) drag(e, b.id); });
+          fit(b.id).text !== b.id ? svg("title", {}, [b.id]) : null]);
+        g.addEventListener("pointerdown", function (e) { if (e.button === 0) drag(e, b); });
         g.addEventListener("keydown", function (e) {
           if (e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
@@ -213,13 +239,17 @@
         if (g.getAttribute("data-id") === n) g.focus({ preventScroll: true });
       });
     }
-    function drag(e, n) {
+    function drag(e, b) {
       e.preventDefault();
+      // A name being typed is taken first: the box clicked may be the one it names.
+      if (side.contains(document.activeElement)) document.activeElement.blur();
+      // A finger scrolls the page. It selects a box, and does not drag it.
+      var touch = e.pointerType === "touch", n = b.id;
       var x = e.clientX, y = e.clientY, p = pos[n], x0 = p.x, y0 = p.y, moved = false;
       function move(u) {
         if (u.pointerId !== e.pointerId) return;
         if (Math.hypot(u.clientX - x, u.clientY - y) > 4) moved = true;
-        if (!moved) return;
+        if (!moved || touch) return;
         p.x = Math.max(wide(n) / 2 + 3, Math.min(size.w - wide(n) / 2 - 3, x0 + u.clientX - x));
         p.y = Math.max(H / 2 + 3, Math.min(size.h - H / 2 - 3, y0 + u.clientY - y));
         draw();
@@ -370,10 +400,16 @@
         say.textContent = "That name cannot be used. Take one that is free, of letters, digits, - and _, starting with a letter.";
         return;
       }
-      links.forEach(function (l) { if (l.from === b.id) l.from = v; if (l.to === b.id) l.to = v; });
-      pos[v] = pos[b.id];
-      b.id = sel = v;
-      draw(); aside(); write();
+      var old = b.id;
+      links.forEach(function (l) { if (l.from === old) l.from = v; if (l.to === old) l.to = v; });
+      pos[v] = pos[old];
+      b.id = v;
+      if (sel === old) sel = v;
+      if (from === old) from = v;
+      // The panel stays as it is, but for its heading, so the keyboard stays in it.
+      side.querySelector(".hr-graph-name").textContent = v;
+      input.value = v;
+      draw(); said(); write();
     }
     function add() {
       var k = 1, n;
@@ -411,7 +447,11 @@
   }
 
   function all() {
-    document.querySelectorAll(".hr-graph").forEach(function (g) { if (g.querySelector('script[type="application/json"]')) start(g); });
+    document.querySelectorAll(".hr-graph").forEach(function (g) { 
+      if (!g.querySelector('script[type="application/json"]')) return;
+      // One that cannot be drawn leaves the others alone.
+      try { start(g); } catch (e) { console.error(e); }
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
 })();

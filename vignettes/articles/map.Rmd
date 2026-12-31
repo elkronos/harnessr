@@ -134,8 +134,8 @@ panel <- function(fn, guide, section) {
 
 ## What you can build {#build}
 
-The steps, choices and settings here are the ones the installed package has. Nothing
-here says which choice works better, only how to test it.
+The steps, choices and settings here are the ones the installed package has. This
+page has not measured which choice works better; it shows how to test it.
 
 ```{r goals, purl = FALSE}
 # build.csv has the goals, their steps in order and the guides. A row at

@@ -26,8 +26,8 @@ If you have built nothing with harnessr yet, start with
 
 ## Which one do you need? {#choose}
 
-Take the first row that fits. The rows further down cost more requests and leave you
-more to check.
+Take the first row that fits. The rows further down usually cost more requests and
+leave you more to check.
 
 | Your work | Use | More in |
 |---|---|---|
@@ -146,7 +146,7 @@ can look at a workflow before you spend anything.
 
 ## Limit it {#limits}
 
-A loop needs two limits, and `hr_flow()` refuses one without them. `max_times` is
+A loop needs two limits, and harnessr refuses one without them. `max_times` is
 how often it may go back. `max_usd` is the most one run may spend, in US dollars.
 This stand-in does not learn, so the loop reaches `max_times`:
 
@@ -211,8 +211,9 @@ such as `"runs/replies"`, since `tempfile()` names a new one each time.
 - **A saved step runs again** when its code, its settings, its input or the
   client's model changed. A change in a file or a web page that the step reads is not
   noticed. Give such a step `hr_node(save = FALSE)`, and it runs each time.
-- **A finished item stays finished.** Running it once more returns the saved result
-  and sends no second message.
+- **A finished item stays finished.** While nothing changed, running it once more returns
+  the saved result and sends no second message. After a change to a step or to the model of
+  the client, the steps it touches run again, and one that sends does send again.
 - **`max_usd` covers all attempts at one item together.**
 - **The files hold what the steps returned.** Keep the folder as private as that.
 
@@ -251,7 +252,7 @@ Four functions do the wiring for you. You give the steps:
 | `hr_flow_vote()` | several answers, the most frequent wins |
 
 The result is a workflow like the ones above: you can change its steps, save it and
-limit it. In `hr_flow_revise()`, `revise` gets only what `check` returned, so have
+limit it. In `hr_flow_revise()`, the input of `revise` is only what `check` returned, so have
 `check` pass the draft on, as ours does. In a vote, give the voters different jobs or
 models: one model asked the same thing may repeat its own mistake. Here three agents
 vote:
@@ -300,8 +301,8 @@ reviewed <- hr_flow(
 reviewed$run("Revenue for the annual report", list(client = team_cl, trace = hr_trace()))
 ```
 
-`ctx$results` holds the latest output of the steps before this one and of those in
-its loop. There are three kinds of agent:
+`ctx$results` holds the latest output of the steps before this one, and of the step
+that goes back over it. There are three kinds of agent:
 
 | You give `ag_step()` | The agent |
 |---|---|
@@ -377,11 +378,12 @@ fix_and_take$run(task, list(client = coder, trace = hr_trace(), out = patches))
 
 Your repository has not changed. Give the path of `accepted.diff` to `git apply` there
 to make the change. A real model also needs a price and the container sandbox ("Running with a
-real model" in `vignette("agent")`).
+real model" in `vignette("agent")`). The tests then run in the container, where the path of
+Rscript on your machine may not exist: write `"Rscript"` in `test` and build the task again.
 
 ## Ways to arrange agents {#arrange}
 
-Each graph below can be played and explored: see "See it and replay it" above.
+The graphs of runs below can be played and explored: see "See it and replay it" above.
 Take the plainest arrangement that does your work. "Does it pay?" below shows how to
 compare it with one agent.
 
@@ -429,7 +431,7 @@ got
 hr_graph(research, run = got)
 ```
 
-A team is a step, so it needs a workflow around it. `got$status` says why the team
+A team is a step, so run it in a workflow, as here. `got$status` says why the team
 stopped, `got$messages` what was sent, and `got$log` who worked when and what it cost. For coding agents in a team,
 see "How a team differs" in `vignette("swarms")`.
 
@@ -500,7 +502,8 @@ hr_graph(layers, run = got)
 
 Name first the agent that is to start: in a circle of links such as this one, the first
 in the call does. The manager's words reach the lead and both workers, so have it say
-whom each part is for.
+whom each part is for. A network has no lead of its own, whatever its agents are called: it
+returns the last reply of each. Here `got$replies$lead$text` is the answer of `lead`.
 
 ### Draw a team of your own {#draw}
 
@@ -511,8 +514,8 @@ job, and copy the code below the graph into your script:
 hr_graph(layers, edit = TRUE)
 ```
 
-The code has the names, the jobs and the links. Add what else your agents need, such as a
-model or tools.
+The code has the names, the jobs and the links, and always makes a team of the shape
+`"network"`. Add what else your agents need, such as a model or tools.
 
 ### Several teams in one workflow {#several-teams}
 
@@ -544,9 +547,9 @@ each$run("Where is order 118?\nWhen does order 118 ship?",
 hr_graph(each, run = log)
 ```
 
-Give the inner workflow `ctx`, as here. The log then holds its runs too, and
-`hr_graph(checked, run = log)` replays the last one. Its requests then count toward the `max_usd` of
-the outer one as well as its own.
+Give the inner workflow `ctx`, as here. Its requests then count toward the `max_usd` of
+the outer one as well as its own. The log holds its runs too, and
+`hr_graph(checked, run = log)` replays the last one.
 
 ### A model for each agent {#model-each}
 
@@ -694,7 +697,7 @@ of your own step names the workflow and the step, then gives R's message.
 | `hr_flow_refused` | a person said no | change the draft, or answer again |
 | `hr_flow_busy` | another R process works on the same item in the same folder | wait for it |
 | `ag_step_failed` | an agent's request failed or did not fit its limit | fix the cause the message gives and run it again |
-| the money ran out | `max_usd` was reached | raise it and run again; with `save_dir`, finished steps are not paid for twice |
+| the money ran out | a limit in US dollars was reached: of the workflow, a team, an agent or the session (a team returns the status `"budget"` in place of an error) | raise the limit the message names and run again; with `save_dir`, finished steps are not paid for twice |
 | an old result comes back | the step is saved, and what it reads has changed | `save = FALSE` for that step |
 | a message is sent twice | R died after the step sent it and before the result was saved, or its input changed | have the step look for the message before it sends |
 | an agent ignores something | it was not given it | add the step that knows it to `after`, or join the two as `both` does |
@@ -741,7 +744,8 @@ A workflow with a coding agent needs repositories and tests in place of question
 test it with `hr_experiment()`. `ag_experiment_runner()` does not take a workflow: its
 arms are an `hr_config()`, an `ag_edits_arm()` or an `ag_swarm_arm()`. Write a short
 runner of your own instead, as "A runner for any arm" in `vignette("experiments")`
-shows. Give it `task` as the input of the workflow, leave out the step that waits, and
+shows. Give it `task` as the input of the workflow, leave out the step that waits and the folder,
+as in `hr_flow(fix_and_take, take = NULL, save_dir = NULL, name = "fix")`, and
 return `correct = isTRUE(out$passed)`, where `out` is what the workflow returned.
 
 ## Next

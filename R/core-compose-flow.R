@@ -124,8 +124,8 @@ flow_lines <- function(flow, name) {
 #' A step that follows one other gets what that step returned. A step that
 #' follows several gets a named list of what those that ran returned. A step
 #' that follows none gets the item. `ctx` is as in a chain, with
-#' `ctx$results` added, the latest output of the steps it comes after and of
-#' the loops they are in, by name, and `ctx$item`, the item the flow was given.
+#' `ctx$results` added, the latest output of the steps it comes after, of the
+#' step that goes back over it and of loops that ended before it, by name, and `ctx$item`, the item the flow was given.
 #'
 #' A step that makes requests outside `ctx`, as [ag_step()] does for a coding
 #' agent, can keep to the run's limits with two more. `ctx$left()` returns what
@@ -861,6 +861,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (!is.null(node$when) && !flow_when(node$when, x, n, name)) return(skip("skipped"))
     if (!is.null(node$back_to) && rounds[[n]] >= node$max_times) {
       if (node$at_limit == "stop") {
+        if (!is.null(notes)) notes$pass_by(n, passes[[n]] + 1L, "limit", from)
         gr_abort(sprintf("Flow '%s' went back from '%s' to '%s' %d time(s), its limit, and was not done.",
                          name, n, node$back_to, node$max_times), class = "hr_flow_limit")
       }
@@ -881,6 +882,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
         return(NULL)
       }
       if (!answer$approve) {
+        if (!is.null(notes)) notes$pass_by(n, passes[[n]] + 1L, "refused", given$back %||% from)
         gr_abort(sprintf("Flow '%s': a person said no to step '%s'%s.", name, n,
                          if (nzchar(answer$note)) paste0(" (", answer$note, ")") else ""),
                  class = "hr_flow_refused")

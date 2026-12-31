@@ -50,8 +50,8 @@ condition or a person decides if it runs, and where it goes back to.
 A step that follows one other gets what that step returned. A step that
 follows several gets a named list of what those that ran returned. A step
 that follows none gets the item. \code{ctx} is as in a chain, with
-\code{ctx$results} added, the latest output of the steps it comes after and of
-the loops they are in, by name, and \code{ctx$item}, the item the flow was given.
+\code{ctx$results} added, the latest output of the steps it comes after, of the
+step that goes back over it and of loops that ended before it, by name, and \code{ctx$item}, the item the flow was given.
 
 A step that makes requests outside \code{ctx}, as \code{\link[=ag_step]{ag_step()}} does for a coding
 agent, can keep to the run's limits with two more. \code{ctx$left()} returns what

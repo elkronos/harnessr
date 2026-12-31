@@ -9,8 +9,9 @@
 #'
 #' `hr_graph()` draws the steps or agents as boxes and what passes between them as
 #' links, on a page you can explore: select a box to read about it, and drag it to
-#' move it. Given a run, the page replays it moment by moment and shows what each
-#' box was given and what it said.
+#' move it. Given a run, the page replays it moment by moment: for a flow, what each
+#' step was given and returned; for a team, the messages and the last replies; for a
+#' swarm, the part of each agent and how it ended.
 #'
 #' @section What it draws:
 #' \describe{
@@ -31,9 +32,12 @@
 #' @section Where it shows:
 #' Printed in an interactive session, the graph opens in the viewer or the browser.
 #' In an R Markdown or Quarto page made to HTML, a chunk that ends in the graph shows
-#' it in place. Elsewhere it prints as text. `path` writes one HTML file that holds
+#' it in place. Elsewhere, such as in a
+#' Markdown, Word or PDF document, it prints as text. `path` writes one HTML file that holds
 #' everything it needs, so you can send it to someone. It also holds what the run's
-#' steps were given and said, so read it before you share it.
+#' steps were given and said, so read it before you share it. Text with the value of a
+#' credential in it (see [hr_secrets_found()]) is withheld, and a box may not have one
+#' in its name.
 #'
 #' @section Drawing your own:
 #' `nodes` is a data frame with a row for each box: `id`, and if you like `kind`
@@ -45,9 +49,11 @@
 #' `from` is what that box said, and one with only `to` what it was given.
 #'
 #' `edit` lets the reader change the boxes and links, and shows the code for the
-#' result. It is a list of `node`, a template for a box with the marks `{name}`,
+#' result. It cannot be given with `run`. The page calls the boxes agents and speaks of
+#' a team, since that is what it is made for. It is a list of `node`, a template for a box with the marks `{name}`,
 #' `{id}` and `{job}`; `whole`, a template with `{nodes}`, `{from}` and `{to}`; and
-#' `taken`, the names no box may have.
+#' `taken`, the names no box may have. All but `{name}` and `{nodes}` are filled in with
+#' quotes around each value, and `{from}` and `{to}` with commas between them.
 #'
 #' @param x What to draw: see the section on it.
 #' @param run A run to replay, or `NULL`.
@@ -55,7 +61,9 @@
 #'   makes one for each name in the links.
 #' @param edit For a data frame, `NULL` or what lets the reader change the graph. For
 #'   a team, `TRUE` does: the page then writes the call of [ag_team()] for the
-#'   team as it was changed. The code has the names, the jobs and the links. Add
+#'   team as it was changed. The code has the names, the jobs and the links, and its
+#'   shape is always `"network"`: of peers or of a lead with subagents it makes
+#'   agents that write along the same links, and only those the links say start. Add
 #'   what else your agents need, such as a model or tools.
 #' @param combined For a swarm, `NULL` or what [ag_swarm_combine()] returned.
 #' @param title The heading. `NULL` takes the name of what is drawn.
@@ -119,6 +127,7 @@ hr_graph.hr_arm <- function(x, run = NULL, title = NULL, path = NULL, ...) {
 #' @rdname hr_graph
 #' @export
 hr_graph.data.frame <- function(x, run = NULL, nodes = NULL, edit = NULL, title = NULL, path = NULL, ...) {
+  plain_args()
   graph_no_more(...)
   bad <- function(...) gr_abort(sprintf(...), class = "gr_bad_setting")
   if (!all(c("from", "to") %in% names(x)) || anyNA(x$from) || anyNA(x$to)) {
@@ -139,16 +148,23 @@ hr_graph.data.frame <- function(x, run = NULL, nodes = NULL, edit = NULL, title 
   if (!all(boxes$kind %in% c("step", "agent"))) bad("The `kind` of a box must be \"step\" or \"agent\".")
   links[] <- lapply(links, shown_utf8)
   boxes[] <- lapply(boxes, shown_utf8)
+  links$label <- graph_safe(links$label)
+  boxes$job <- graph_safe(boxes$job)
+  boxes$notes <- graph_safe(boxes$notes)
+  if (length(hr_secrets_found(c(boxes$id, unlist(edit))))) {
+    bad("A name of a box or a template of `edit` holds the value of a credential. Take it out.")
+  }
   gone <- setdiff(c(links$from, links$to), boxes$id)
   if (length(gone)) bad("A link names '%s', which is not one of the boxes.", gone[1L])
   if (!is.null(title) && !is_bench_string(title)) bad("`title` must be NULL or one string.")
   if (!is.null(edit) && !(is.list(edit) && is_bench_string(edit$node) && is_bench_string(edit$whole))) {
     bad("`edit` must be NULL or a list with the templates `node` and `whole`.")
   }
-  g <- structure(list(title = title %||% "Graph", nodes = boxes, links = links,
+  if (!is.null(edit) && !is.null(run)) bad("Give `run` or `edit`, not both.")
+  g <- structure(list(title = graph_safe(title %||% "Graph"), nodes = boxes, links = links,
                       run = if (!is.null(run)) graph_run(run, boxes$id, bad),
                       edit = if (!is.null(edit)) {
-                        list(node = edit$node, whole = edit$whole, taken = as.list(as.character(edit$taken)))
+                        list(node = edit$node, whole = edit$whole, taken = as.list(tolower(as.character(edit$taken))))
                       }), class = "hr_graph")
   if (is.null(path)) return(g)
   if (!is_bench_string(path)) bad("`path` must be a file name, or NULL.")
@@ -174,7 +190,7 @@ print.hr_graph <- function(x, ...) {
 #' @exportS3Method knitr::knit_print
 #' @noRd
 knit_print.hr_graph <- function(x, ...) {
-  if (!knitr::is_html_output(excludes = "markdown")) {
+  if (!knitr::is_html_output(excludes = c("markdown", "gfm", "epub", "epub2", "epub3"))) {
     return(knitr::asis_output(paste(c("", "```text", graph_text(x), "```", ""), collapse = "\n")))
   }
   # What a page needs once, however many graphs it has. This is how an HTML
@@ -200,7 +216,9 @@ graph_no_more <- function(...) {
 #' The condition of a node in short, as its code says it.
 #' @noRd
 graph_when <- function(f, max = 60L) {
-  code <- paste(trimws(deparse(body(f), width.cutoff = 500L)), collapse = " ")
+  # A primitive has no body to show, only a name.
+  code <- if (is.primitive(f)) paste0(gsub("^[.]Primitive\\(\"|\"\\)$", "", deparse(f)), "(x)") else
+    paste(trimws(deparse(body(f), width.cutoff = 500L)), collapse = " ")
   if (nchar(code) > max) paste0(substr(code, 1L, max - 3L), "...") else code
 }
 
@@ -211,8 +229,11 @@ graph_times <- function(n) if (n == 1) "once" else sprintf("%d times", as.intege
 #' A step of a flow as a box.
 #' @noRd
 graph_flow_box <- function(n, node) {
-  job <- attr(node$step, "resolved", exact = TRUE)$job
-  notes <- c(if (!is.null(node$when)) sprintf("Runs only when `%s`.", graph_when(node$when)),
+  set <- attr(node$step, "resolved", exact = TRUE)
+  job <- set$job
+  model <- if (inherits(node$step, "hr_step_agent")) set$model
+  notes <- c(if (is_bench_string(model)) paste0("Model: ", model, "."),
+             if (!is.null(node$when)) sprintf("Runs only when `%s`.", graph_when(node$when)),
              if (!is.null(node$back_to)) {
                sprintf("Goes back to %s at most %s. Then the flow %s.", node$back_to, graph_times(node$max_times),
                        if (node$at_limit == "stop") "stops with an error" else "goes on")
@@ -250,10 +271,13 @@ graph_flow_run <- function(log, name, nodes) {
     gr_abort(sprintf("The log has no run of the flow '%s'. Run it with list(flow_log = log) in its context.", name),
              class = "gr_bad_setting")
   }
-  rows <- as.data.frame(log)
-  rows <- rows[rows$run == max(at), , drop = FALSE]
-  gone <- setdiff(rows$step, names(nodes))
-  if (length(gone)) {
+  of <- lapply(at, function(i) Filter(function(r) r$run == i, log$rows))
+  gone <- lapply(of, function(rows) setdiff(vapply(rows, `[[`, "", "step"), names(nodes)))
+  # A flow run inside this one may have its name.
+  own <- which(!lengths(gone))
+  rows <- if (length(own)) of[[max(own)]]
+  gone <- gone[[length(gone)]]
+  if (!length(own)) {
     gr_abort(sprintf("The log has a step '%s', which this flow does not have. Give the flow that was run.", gone[1L]),
              class = "gr_bad_setting")
   }
@@ -263,15 +287,20 @@ graph_flow_run <- function(log, name, nodes) {
     k <<- k + 1L
     out[[k]] <<- data.frame(moment = k, label = label, from = from, to = to, text = text, stringsAsFactors = FALSE)
   }
-  for (i in seq_len(nrow(rows))) {
-    r <- rows[i, ]
-    from <- if (nzchar(r$from)) strsplit(r$from, ";", fixed = TRUE)[[1L]] else NA_character_
-    if (r$outcome %in% c("skipped", "limit", "asked")) {
-      why <- if (r$outcome == "limit") "It had gone back as often as it may." else
-        if (r$outcome == "asked") "The run ends here until someone answers." else
-          if (is.null(nodes[[r$step]]$when)) "No step it follows ran." else
-            "Its condition did not hold, or no step it follows ran."
-      add(paste(r$step, if (r$outcome == "asked") "waits for a person" else "was skipped"), r$step, NA_character_, why)
+  for (r in rows) {
+    from <- if (length(r$from)) r$from else NA_character_
+    node <- nodes[[r$step]]
+    was <- r$outcome
+    if (was == "limit" && node$at_limit == "stop") was <- "stopped"
+    if (was %in% c("skipped", "limit", "stopped", "asked", "refused")) {
+      add(paste(r$step, switch(was, asked = "waits for a person", refused = "was refused",
+                               stopped = "stopped the run", "was skipped")), r$step, NA_character_,
+          switch(was, limit = "It had gone back as often as it may.",
+                 stopped = "It had gone back as often as it may, and that is an error in this flow.",
+                 asked = "It and what follows it wait until someone answers.",
+                 refused = "A person said no, and that ends the run.",
+                 if (is.null(node$when)) "No step it follows ran." else
+                   "Its condition did not hold, or no step it follows ran."))
       next
     }
     add(if (anyNA(from)) paste(r$step, "is given the item") else paste("To", r$step), from, r$step, r$given)
@@ -279,6 +308,15 @@ graph_flow_run <- function(log, name, nodes) {
         r$step, NA_character_, if (is.na(r$returned)) "It stopped before it returned anything." else r$returned)
   }
   do.call(rbind, out)
+}
+
+#' Texts for a page that may be sent to someone: one with a credential is withheld.
+#' @noRd
+graph_safe <- function(x) {
+  if (length(hr_secrets_found(x))) {
+    x[vapply(x, function(s) !is.na(s) && length(hr_secrets_found(s)) > 0L, NA)] <- withheld_text()
+  }
+  x
 }
 
 #' The moments of a run, checked.
@@ -290,9 +328,10 @@ graph_run <- function(run, ids, bad) {
   gone <- setdiff(stats::na.omit(c(as.character(run$from), as.character(run$to))), ids)
   if (length(gone)) bad("`run` names '%s', which is not one of the boxes.", gone[1L])
   run <- run[order(run$moment), , drop = FALSE]
-  run$text <- shown_utf8(run$text)
+  run$text <- graph_safe(shown_utf8(run$text))
   data.frame(moment = match(run$moment, unique(run$moment)),
-             label = as.character(run$label %||% rep(NA, nrow(run))), from = as.character(run$from),
+             label = graph_safe(shown_utf8(as.character(run$label %||% rep(NA, nrow(run))))),
+             from = as.character(run$from),
              to = as.character(run$to), text = as.character(run$text), stringsAsFactors = FALSE)
 }
 
@@ -316,7 +355,10 @@ graph_link_text <- function(l, how) {
 #' without scripts, which the script replaces.
 #' @noRd
 graph_markup <- function(g) {
-  esc <- function(s) gsub(">", "&gt;", gsub("<", "&lt;", gsub("&", "&amp;", s, fixed = TRUE), fixed = TRUE), fixed = TRUE)
+  esc <- function(s) {
+    s <- gsub("<", "&lt;", gsub("&", "&amp;", s, fixed = TRUE), fixed = TRUE)
+    gsub(">", "&gt;", s, fixed = TRUE)
+  }
   json <- jsonlite::toJSON(unclass(g), auto_unbox = TRUE, dataframe = "rows", na = "null", null = "null")
   # Text from a model cannot end the script element, and no line is blank.
   json <- gsub("<", "\\u003c", as.character(json), fixed = TRUE)
@@ -329,13 +371,15 @@ graph_markup <- function(g) {
 #' @noRd
 graph_page <- function(g) {
   part <- function(f) {
-    paste(readLines(system.file("graph", f, package = "harnessr", mustWork = TRUE), encoding = "UTF-8"), collapse = "\n")
+    paste(readLines(system.file("graph", f, package = "harnessr", mustWork = TRUE), encoding = "UTF-8"),
+          collapse = "\n")
   }
   esc <- gsub("<", "&lt;", gsub("&", "&amp;", g$title, fixed = TRUE), fixed = TRUE)
   c("<!DOCTYPE html>", "<html lang=\"en\">", "<head>", "<meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
     sprintf("<title>%s</title>", esc), "<style>",
-    "body { margin: 1.5rem auto; padding: 0 1rem; max-width: 1100px; font: 16px/1.5 system-ui, sans-serif; background: #fff; }",
+    "body { margin: 1.5rem auto; padding: 0 1rem; max-width: 1100px; background: #fff;",
+    "font: 16px/1.5 system-ui, sans-serif; }",
     part("graph.css"), "</style>", "</head>", "<body>", graph_markup(g), "<script>", part("graph.js"), "</script>",
     "</body>", "</html>")
 }

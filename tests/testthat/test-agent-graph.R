@@ -78,3 +78,40 @@ test_that("a swarm is drawn with its plan and what was merged", {
   done$merged <- "elsewhere"
   expect_error(hr_graph(swarm(), combined = done), "another swarm", class = "gr_bad_setting")
 })
+
+test_that("a lead's last answer comes after the work, and a bare DONE is not its older reply", {
+  reply <- function(first, then, after = "<message") {
+    hr_mock_client(function(m, p) if (grepl(after, m[[2]]$content, fixed = TRUE)) then else first)
+  }
+  short <- ag_team(boss = ag_step("boss", "Plan.", client = reply("TO: a\nFind x.", "It is 1.")),
+                   a = ag_step("a", "Look.", client = hr_mock_client("x is 1")), rounds = 1, max_usd = 1)
+  r <- hr_graph(short, run = graph_run_team(short))$run
+  expect_identical(r$label[1:5],
+                   c("Round 1: boss", "Round 1: messages", "Round 1: a", "Round 1: messages", "Round 1: boss"))
+  expect_identical(r$text[5], "It is 1.")
+
+  net <- ag_team(make = ag_step("make", "Make.", client = reply("sum(x)", "sum(x, na.rm = TRUE)", "from=\"test\"")),
+                 test = ag_step("test", "Test.", client = reply("It fails.", "DONE", "na.rm")),
+                 shape = "network", links = data.frame(from = c("make", "test"), to = c("test", "make")),
+                 rounds = 5, max_usd = 1)
+  r <- hr_graph(net, run = graph_run_team(net))$run
+  expect_identical(utils::tail(r$text[r$from %in% "test"], 1), "Had nothing new to say.")
+})
+
+test_that("a team's reply with a credential in it is withheld from the page", {
+  withr::with_envvar(c(OPENAI_API_KEY = "sk-not-a-real-key-123"), {
+    team <- ag_team(lead = ag_step("lead", "Plan.", client = hr_mock_client("The key is sk-not-a-real-key-123\nDONE")),
+                    a = ag_step("a", "Look.", client = hr_mock_client("x")), max_usd = 1)
+    g <- hr_graph(team, run = graph_run_team(team))
+    expect_false(any(grepl("sk-not", g$run$text, fixed = TRUE)))
+    expect_true(any(grepl("withheld", g$run$text, fixed = TRUE)))
+  })
+})
+
+test_that("a task of a swarm that never started is not shown as given to an agent", {
+  s <- structure(data.frame(task = c("one", "two"), status = c("passed", "not_started"), files = "", spent_usd = 0),
+                 class = c("ag_swarm", "data.frame"), dir = tempdir())
+  g <- hr_graph(s)
+  expect_identical(g$run$to[g$run$moment == 1L], "one")
+  expect_match(g$nodes$notes[2], "^Not started")
+})

@@ -23,9 +23,9 @@ hr_flow_log(max_chars = 2000L)
 A log, an environment of class \code{hr_flow_log}. \code{as.data.frame()} gives a
 row for each pass of a step, in order: \code{run}, the number of the run in this log;
 \code{flow}; \code{step}; \code{pass}; \code{outcome}; \code{from}, the steps its input came from,
-joined by \code{";"}; \code{given}; and \code{returned}. \code{outcome} is \code{"ran"}, \code{"saved"} (its
-result was saved before), \code{"skipped"}, \code{"limit"} (a loop at its \code{max_times}),
-\code{"asked"} (it waits for a person) or \code{"unfinished"}.
+joined by \code{";"}, or \code{""} when it was given the item; \code{given}; and \code{returned}.
+\code{outcome} is \code{"ran"}, \code{"saved"} (its result was saved before), \code{"skipped"}, \code{"limit"} (a loop at its \code{max_times}),
+\code{"asked"} (it waits for a person), \code{"refused"} (a person said no) or \code{"unfinished"}.
 }
 \description{
 Put a log in the context of a run as \code{flow_log}, and \code{\link[=hr_flow]{hr_flow()}} notes in it,
@@ -34,7 +34,8 @@ frame, or give it to \code{\link[=hr_graph]{hr_graph()}} to replay the run on a 
 }
 \details{
 The log holds text, up to \code{max_chars} characters of each value, and is kept in
-memory only. A value with a credential in it (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is
+memory only. A data frame, a list inside a list and an object without a \code{text} are
+noted by their kind and size. A value with a credential in it (see \code{\link[=hr_secrets_found]{hr_secrets_found()}}) is
 withheld, and so is what a held step returned. A flow run inside a step is
 noted in the same log under its own name, unless the step ran in another
 process because the flow has several \code{workers}.

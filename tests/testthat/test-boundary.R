@@ -152,6 +152,8 @@ takes_no_data <- strsplit(trimws(paste(
   # The settings are all in `...`, which these convert as they read it, or
   # hand to an export that does.
   "ag_reference_config gr_fields gr_step hr_chain hr_options hr_schema hr_set",
+  # Only finds its method. The one that takes data frames begins with plain_args().
+  "hr_graph",
   # Kept as given: written digit for digit, hashed, or not to be evaluated yet.
   "as_json hr_effort_event hr_hash hr_trace hr_trace_event hr_watch")), "[ ]+")[[1]]
 
@@ -214,6 +216,8 @@ dots_not_read <- strsplit(trimws(paste(
   # Steps, agents, fields or text, not numbers, or nothing may be given there.
   "ag_team gr_check_preview gr_fields hr_chain hr_constraints hr_flow hr_flow_revise hr_flow_route",
   "hr_flow_split hr_flow_vote hr_rubric hr_schema",
+  # Its methods refuse what they do not name.
+  "hr_graph",
   # Written digit for digit.
   "as_json")), "[ ]+")[[1]]
 

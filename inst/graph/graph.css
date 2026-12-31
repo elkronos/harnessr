@@ -22,7 +22,7 @@
 .hr-graph-text { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0.4rem 0.55rem; font-size: 0.92rem; margin: 0 0 0.35rem; }
 .hr-graph .hr-graph-key { color: var(--soft); font-size: 0.875rem; margin: 0.5rem 0 0; }
 .hr-graph pre.hr-graph-code { margin: 0.75rem 0 0; padding: 0.8rem; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font-size: 0.875rem; white-space: pre; color: inherit; }
-.hr-graph-node { cursor: pointer; touch-action: none; }
+.hr-graph-node { cursor: pointer; }
 .hr-graph-node rect { stroke-width: 2; }
 .hr-graph-node text { font: 600 15px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; fill: var(--ink); pointer-events: none; }
 .hr-graph-node.step rect { fill: var(--step); stroke: var(--step-line); }

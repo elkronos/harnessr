@@ -37,7 +37,7 @@ harnessr has no measurement that shows a swarm beats one agent.
 | one change | `ag_run()` | one agent only | the caps of its configuration |
 | several separate changes | `ag_swarm()` | no | `max_usd`, and each run's own caps |
 | to compare one agent with several | `ag_swarm_arm()` in `hr_experiment()` | no | one configuration's caps, shared by all parts |
-| steps in an order you fix, such as write then review | `ag_step()` in `hr_flow()` | each reads what earlier steps returned | `max_usd` of the flow |
+| steps in an order you fix, such as write then review | `ag_step()` in `hr_flow()` | each reads what the step before it returned | `max_usd` of the flow |
 | agents that answer each other | `ag_team()` | yes, in rounds | `max_usd` of the team |
 
 This guide is about swarms. `vignette("workflows")` covers the last two rows. Its
@@ -155,8 +155,8 @@ whole
 hr_graph(p, combined = whole)
 ```
 
-Play it to see the parts go out and the patches come together. A box holds what its agent
-was asked, what it changed and what it cost.
+Play it to see the parts go out and the patches come together. The box of a part holds what
+its agent was asked, what it changed and what it cost.
 
 A plan with more agents than you allow, or one that cannot be read, is refused.
 One agent then does the whole task, and the printed swarm says why.
@@ -257,7 +257,7 @@ reviews it:
 swarm_step <- hr_step("swarm", function(input, ctx) {
   s <- ag_swarm(input, stand_in, config, dir = tempfile("step-"), max_usd = 2, workers = 1)
   merged <- ag_swarm_combine(s, test = check(paste(fee_ok, ship_ok)), test_parse = "exit")
-  list(passed = merged$passed, left_out = merged$left_out, patch = merged$patch)
+  list(passed = identical(merged$status, "passed"), left_out = merged$left_out, patch = merged$patch)
 })
 reviewer <- ag_step("reviewer", "Review the patch.", client = hr_mock_client(
   function(messages, params) {
@@ -327,7 +327,7 @@ time, and a swarm in a new folder runs and pays for all its tasks again.
 | `failed` | the task's test still failed after the repair rounds | read the run's report, then add `retry = "failed"` or write a clearer task |
 | `budget` | the run reached a cap of its own | a higher cap is another configuration, so give a new `dir` |
 | `submitted`, `no change was made` | the agent did nothing | read the run's report and write a clearer task |
-| `left out`, a conflict | two agents changed the same lines | run that task again from the merged branch, as above; next time give both to one agent |
+| `left out`, a conflict | two agents changed the same lines, or lines next to each other | run that task again from the merged branch, as above; next time give both to one agent |
 | all merged, then `failed` | right alone, wrong together | combine fewer tasks to find which, then give one agent the repair |
 | an error of class `ag_swarm_changed` | the tasks or settings differ from those the folder began with | give the first ones, or a new `dir` |
 
@@ -370,13 +370,14 @@ that each worker runs first.
 ## How a team differs {#team}
 
 Choose `ag_team()` when agents need each other's answers: a lead that gives out
-jobs, or reviewers who weigh each other's points. Their messages arrive at the end
-of a round.
+jobs, or reviewers who weigh each other's points. Peers read each
+other's messages in the next round. A lead's jobs reach the others in the same round, and
+their answers come back at its end.
 
 | | Swarm | Team |
 |---|---|---|
 | You call | `ag_swarm()` | `ag_team()`, a step you run in `hr_flow()` |
-| Who works | coding agents | coding agents, or agents that only write text |
+| Who works | coding agents | coding agents, agents that look things up with read-only tools, or agents that only write text |
 | The work | a task for each agent | one task for the whole team |
 | Patches are merged | once, when you ask | after each round that changed one |
 | A conflict or a failed test | is reported to you | goes back to the agents as a message |

@@ -11,7 +11,8 @@
 #' frame, or give it to [hr_graph()] to replay the run on a drawing.
 #'
 #' The log holds text, up to `max_chars` characters of each value, and is kept in
-#' memory only. A value with a credential in it (see [hr_secrets_found()]) is
+#' memory only. A data frame, a list inside a list and an object without a `text` are
+#' noted by their kind and size. A value with a credential in it (see [hr_secrets_found()]) is
 #' withheld, and so is what a held step returned. A flow run inside a step is
 #' noted in the same log under its own name, unless the step ran in another
 #' process because the flow has several `workers`.
@@ -22,9 +23,9 @@
 #' @return A log, an environment of class `hr_flow_log`. `as.data.frame()` gives a
 #'   row for each pass of a step, in order: `run`, the number of the run in this log;
 #'   `flow`; `step`; `pass`; `outcome`; `from`, the steps its input came from,
-#'   joined by `";"`; `given`; and `returned`. `outcome` is `"ran"`, `"saved"` (its
-#'   result was saved before), `"skipped"`, `"limit"` (a loop at its `max_times`),
-#'   `"asked"` (it waits for a person) or `"unfinished"`.
+#'   joined by `";"`, or `""` when it was given the item; `given`; and `returned`.
+#'   `outcome` is `"ran"`, `"saved"` (its result was saved before), `"skipped"`, `"limit"` (a loop at its `max_times`),
+#'   `"asked"` (it waits for a person), `"refused"` (a person said no) or `"unfinished"`.
 #' @seealso [hr_graph()], [hr_flow()], [hr_trace_events()],
 #'   `vignette("workflows")`, section "See it and replay it"
 #' @family harness
@@ -37,6 +38,7 @@
 #' flow$run("hello", list(flow_log = log))
 #' as.data.frame(log)[, c("step", "given", "returned")]
 hr_flow_log <- function(max_chars = 2000L) {
+  plain_args()
   if (!is.numeric(max_chars) || length(max_chars) != 1L || is.na(max_chars) || max_chars < 1) {
     gr_abort("`max_chars` must be one number, 1 or more.", class = "gr_bad_setting")
   }
@@ -52,7 +54,8 @@ hr_flow_log <- function(max_chars = 2000L) {
 as.data.frame.hr_flow_log <- function(x, row.names = NULL, optional = FALSE, ...) {
   col <- function(k, as) vapply(x$rows, function(r) r[[k]], as)
   data.frame(run = col("run", 1L), flow = col("flow", ""), step = col("step", ""),
-             pass = col("pass", 1L), outcome = col("outcome", ""), from = col("from", ""),
+             pass = col("pass", 1L), outcome = col("outcome", ""),
+             from = vapply(x$rows, function(r) paste(r$from, collapse = ";"), ""),
              given = col("given", ""), returned = col("returned", ""), stringsAsFactors = FALSE)
 }
 
@@ -77,7 +80,7 @@ flow_logger <- function(log, flow) {
   add <- function(step, pass, outcome, from, given = NULL) {
     log$rows[[length(log$rows) + 1L]] <- list(
       run = run, flow = flow, step = step, pass = as.integer(pass), outcome = outcome,
-      from = paste(from, collapse = ";"),
+      from = as.character(from),
       given = if (is.null(given)) NA_character_ else flow_log_text(given[[1L]], log$max_chars),
       returned = NA_character_)
     length(log$rows)
@@ -85,7 +88,8 @@ flow_logger <- function(log, flow) {
   list(
     pass_by = function(step, pass, outcome, from) add(step, pass, outcome, from),
     begin = function(job) {
-      from <- job$given$back %||% job$given$from
+      # A step may be given the item, whatever it follows.
+      from <- if (!identical(job$given$gets, "item")) job$given$back %||% job$given$from
       open[[job$name]] <<- add(job$name, job$given$pass, "unfinished", from, list(job$x))
     },
     end = function(step, value, outcome, held) {
@@ -99,11 +103,15 @@ flow_logger <- function(log, flow) {
 #' A value as text a person can read, at most `max` characters of it.
 #' @noRd
 flow_log_text <- function(x, max) {
-  text <- tryCatch(shown_utf8(flow_value_text(x)), error = function(e) sprintf("<%s>", class(x)[1L]))
-  if (length(hr_secrets_found(text))) return("[withheld: it held a credential]")
+  text <- tryCatch(shown_utf8(flow_value_text(x, max)), error = function(e) sprintf("<%s>", class(x)[1L]))
+  if (length(hr_secrets_found(text))) return(withheld_text())
   if (nchar(text) <= max) return(text)
   paste0(substr(text, 1L, max), sprintf("\n[cut: %d characters in all]", nchar(text)))
 }
+
+#' What stands in a log or a drawing for text with a credential in it.
+#' @noRd
+withheld_text <- function() "[withheld: it held a credential]"
 
 #' Text as UTF-8, with any byte that is no character written as its code.
 #' @noRd
@@ -115,22 +123,28 @@ shown_utf8 <- function(x) {
 }
 
 #' A value as one string: text as it is, a list as a line for each part, and an
-#' object by its own `text` when it has one, as a reply has.
+#' object by its own `text` when it has one, as a reply has. Of numbers no more
+#' than `max` are written out, since the text is cut there.
 #' @noRd
-flow_value_text <- function(x, deep = TRUE) {
+flow_value_text <- function(x, max, deep = TRUE) {
   if (is.null(x)) return("NULL")
-  if (is.data.frame(x)) return(sprintf("<data frame: %d row(s), columns %s>", nrow(x), paste(names(x), collapse = ", ")))
+  if (is.data.frame(x)) {
+    return(sprintf("<data frame: %d row(s), columns %s>", nrow(x), paste(names(x), collapse = ", ")))
+  }
   if (is.list(x)) {
     said <- if (is.object(x) && "text" %in% names(x)) .subset2(x, "text")
     if (is.character(said) && length(said) == 1L && !is.na(said)) return(said)
     if (is.object(x)) return(sprintf("<%s>", class(x)[1L]))
     if (!length(x)) return("an empty list")
     if (!deep) return(sprintf("a list of %d", length(x)))
-    lines <- vapply(x, flow_value_text, "", deep = FALSE)
+    lines <- vapply(x, flow_value_text, "", max = max, deep = FALSE)
     n <- names(x) %||% rep("", length(x))
     return(paste0(ifelse(nzchar(n), paste0(n, ": "), ""), lines, collapse = "\n"))
   }
   if (is.atomic(x)) {
+    if (!is.character(x) && length(x) > max) {
+      return(sprintf("%s\n[cut: %d values in all]", flow_value_text(x[seq_len(max)], max), length(x)))
+    }
     v <- if (is.character(x)) unname(x) else format(x, trim = TRUE)
     return(paste(ifelse(is.na(x), "NA", v), collapse = if (is.character(x)) "\n" else ", "))
   }
