@@ -8,7 +8,8 @@ hr_sweep(base, grid, name = NULL)
 }
 \arguments{
 \item{base}{A function of the grid's columns that returns an
-\code{\link[=hr_arm]{hr_arm()}}, an arm made by \code{\link[=gr_arm]{gr_arm()}}, or a chain made by \code{\link[=hr_chain]{hr_chain()}}.}
+\code{\link[=hr_arm]{hr_arm()}}, an arm made by \code{\link[=gr_arm]{gr_arm()}}, a chain made by \code{\link[=hr_chain]{hr_chain()}} or a
+flow made by \code{\link[=hr_flow]{hr_flow()}}.}
 
 \item{grid}{A data frame with one row per arm and one column per setting,
 or a named list of values, which is crossed with \code{\link[=expand.grid]{expand.grid()}}. A
@@ -25,7 +26,9 @@ date-time gets its offset and the time zone it was declared in, as in
 session's zone when none was declared. Values that differ in something
 their text does not show (two functions, \code{1L} and \code{1}, 1 mg and 1 g) get
 the first six characters of the value's hash, as in \verb{<function> #af2649},
-in the name and in the \verb{param.<name>} column.}
+in the name and in the \verb{param.<name>} column. \code{\link[=hr_experiment]{hr_experiment()}} names
+folders after its arms and refuses \code{:}, \code{=} and \verb{,}: its error gives names
+to use there, or give your own here, one per row.}
 }
 \value{
 A list of \code{\link[=hr_arm]{hr_arm()}} objects named by arm, one per distinct row,

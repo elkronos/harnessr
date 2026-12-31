@@ -386,6 +386,8 @@
   `digits` options say.
 * A printed `hr_propose()` says its search tasks are those the change was found on.
   It called them held out, which is what the tasks that test it are.
+* The error of `hr_sweep()` for a `base` it cannot sweep names `hr_chain()` and
+  `hr_flow()` beside `gr_arm()`.
 
 ## Screening and records
 
