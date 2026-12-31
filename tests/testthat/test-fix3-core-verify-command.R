@@ -89,3 +89,12 @@ test_that("hr_command_digest() never ends in a 'failures:' line with nothing und
     expect_lte(nchar(hr_command_digest(x, max_chars = 100)), 100L)
   }
 })
+
+test_that("captured text is said to be UTF-8 before a summary line is cut out of it", {
+  # As a program's output is read: UTF-8 bytes with no mark.
+  line <- "[ FAIL 1 | WARN 0 | SKIP 0 | PASS 7 ]"
+  text <- rawToChar(charToRaw(enc2utf8(paste0(line, "\n\n\u2550\u2550 Failed tests \u2550\u2550\n\n", line, "\n"))))
+  expect_identical(Encoding(text), "unknown")
+  expect_identical(Encoding(harnessr:::strip_ansi(text)), "UTF-8")
+  expect_identical(harnessr:::command_testthat_counts(text), list(fail = 1L, warn = 0L, skip = 0L, pass = 7L))
+})

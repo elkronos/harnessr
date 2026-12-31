@@ -79,6 +79,8 @@ test_that("paths that leave the workspace are refused", {
   for (p in c("../x", "R/../../x", "/etc/passwd", "~/x", "C:/x", ".git/config", "")) {
     expect_error(sb$path(p), class = "ag_path_escape", label = p)
   }
+  expect_identical(sb$path("./R/add.R"), file.path(sb$root, "R/add.R"))
+  skip_if_no_links()
   outside <- tempfile("ag-outside-")
   dir.create(outside)
   file.symlink(outside, file.path(sb$root, "out"))
@@ -88,7 +90,6 @@ test_that("paths that leave the workspace are refused", {
   file.symlink(file.path(outside, "made"), file.path(sb$root, "dangling"))
   expect_error(sb$write("dangling", "no"), class = "ag_path_escape")
   expect_false(file.exists(file.path(outside, "made")))
-  expect_identical(sb$path("./R/add.R"), file.path(sb$root, "R/add.R"))
 })
 
 test_that("writes show in the diff and never reach the repository; reset applies a patch", {

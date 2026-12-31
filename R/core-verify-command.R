@@ -767,7 +767,11 @@ command_utf8 <- function(x) {
 #' @noRd
 strip_ansi <- function(text) {
   text <- command_utf8(text)
-  gsub("\033\\[[0-9;?]*[ -/]*[@-~]", "", text, perl = TRUE)
+  text <- gsub("\033\\[[0-9;?]*[ -/]*[@-~]", "", text, perl = TRUE)
+  # The bytes are UTF-8 by now. Said so, or a system that counts the characters
+  # of unmarked text otherwise cuts a match out at the wrong place.
+  if (is.character(text)) Encoding(text) <- "UTF-8"
+  text
 }
 
 #' The counts on the last testthat summary line of a command's output, or
