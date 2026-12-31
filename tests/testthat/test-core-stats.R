@@ -740,3 +740,14 @@ test_that("labels and strata that begin with an unmarked accented letter are put
   est <- function(s) hr_ht_estimate(c(1, 0, 2, 3), rep(0.5, 4), strata = s, seed = 1)$estimate
   expect_identical(est(c(bare, bare, "b", "b")), est(c("a", "a", "b", "b")))
 })
+
+test_that("a bound of a prediction-powered rate is the normal one, also above 1", {
+  judge <- rep(c(0, 1), c(4, 196))
+  human <- rep(NA_real_, 200)
+  human[1] <- 0
+  human[5:28] <- 1
+  r <- hr_judge_ppi(judge, human, tune = FALSE)
+  expect_equal(r$upper, r$estimate + stats::qnorm(0.975) * r$se)
+  expect_gt(r$upper, 1)
+  expect_true(is.na(r$note))
+})

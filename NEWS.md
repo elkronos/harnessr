@@ -392,6 +392,8 @@
   line of names to use instead. The arms of `hr_sweep()` have such names.
 * A printed `hr_experiment()` says how many runs of an arm ended in an error and
   why the first did. An arm whose every run failed read as "0 of 2 solved".
+* The help of `hr_ppi()` and `hr_judge_ppi()` says that a bound of a rate near 0 or
+  1 can lie outside that range, and why it is returned as computed.
 
 ## Screening and records
 
