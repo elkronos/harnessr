@@ -109,7 +109,8 @@ format_settings <- function(x) {
 #' @param name The parameter's name, as the spec field it fills.
 #' @param type One of `"integer"`, `"number"`, `"string"`, `"boolean"`,
 #'   `"enum"`, `"string_vector"`, `"named_map"`, `"module_ref"` or `"file"`.
-#' @param default The value used when none is given.
+#' @param default The value used when none is given. For an `enum`, one of
+#'   `choices`, or `NULL` for the first.
 #' @param min,max Bounds for `integer` and `number`. Either may be a function
 #'   of the parameters resolved before this one, for a bound that depends on
 #'   another setting.
@@ -201,6 +202,13 @@ hr_param <- function(name, type = c("integer", "number", "string", "boolean", "e
   }
   if (identical(type, "enum") && (!is.character(choices) || !length(choices))) {
     gr_abort(sprintf("The enum parameter '%s' needs `choices`.", name), class = "gr_bad_setting")
+  }
+  # Else every use without a value would stop, and tell the user to give one of
+  # the choices. `resolve` may take a default of its own.
+  if (identical(type, "enum") && !is.null(default) && !isTRUE(required) && is.null(resolve) &&
+      is.null(tryCatch(match.arg(default, choices), error = function(e) NULL))) {
+    gr_abort(sprintf("The `default` of '%s' must be one of its `choices`: %s.", name,
+                     paste0("\"", choices, "\"", collapse = ", ")), class = "gr_bad_setting")
   }
   bound_ok <- function(b) is.null(b) || is.function(b) || (is.numeric(b) && length(b) == 1L)
   if (!bound_ok(min) || !bound_ok(max)) {

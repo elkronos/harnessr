@@ -280,6 +280,9 @@ ag_step_asking <- function(agent, tools, input, ctx) {
   own_cap <- c(cost = p$max_usd <= (gov$max_cost_usd %ag||% Inf),
                tokens = is.finite(loop_tokens) && loop_tokens <= (gov$max_tokens_total %ag||% Inf))
   gov$max_cost_usd <- min(gov$max_cost_usd %ag||% Inf, p$max_usd)
+  if (own_cap[["cost"]]) {
+    attr(gov, "set_by")["max_cost_usd"] <- sprintf("`max_usd` of the agent step '%s'", agent$name)
+  }
   tr <- hr_trace(governor = gov, purpose = "agent step")
   tr$draw_index <- ctx$trace$draw_index
   ag_trace_begun(ctx, tr)
@@ -292,7 +295,9 @@ ag_step_asking <- function(agent, tools, input, ctx) {
     status <- if (!isTRUE(res$ok)) "failed" else if (isTRUE(res$incomplete)) "cut_off" else "answered"
   } else {
     res <- hr_tool_loop(agent$client, messages, tools, model = p$model, max_steps = p$max_steps,
-                        max_usd = p$max_usd, trace = tr, label = agent$name)
+                        max_usd = p$max_usd,
+                        max_tokens = structure(loop_tokens, set_by = "fixed by ag_step()"),
+                        trace = tr, label = agent$name)
     status <- res$stop
   }
   if (!status %in% c("answered", "cut_off")) {
@@ -368,6 +373,15 @@ ag_step_coding <- function(agent, config, task, run_dir, input, ctx) {
   }, NA)
   names(own_cap) <- c(budget.max_usd = "cost", budget.max_calls = "calls", budget.max_tokens = "tokens",
                       budget.max_wall_clock_s = "wall_clock")[names(most)]
+  # What a refusal names: this step, the agent's configuration or the run around it.
+  limit <- c(budget.max_usd = "max_cost_usd", budget.max_calls = "max_calls", budget.max_tokens = "max_tokens_total")
+  outer <- names(limit)[!own_cap[c("cost", "calls", "tokens")]]
+  around <- attr(left$governor, "set_by", exact = TRUE) %ag||% character(0)
+  by <- stats::setNames(around[limit[outer]], limit[outer])
+  if (own_cap[["cost"]] && p$max_usd <= (config$values[["budget.max_usd"]] %ag||% Inf)) {
+    by[["max_cost_usd"]] <- sprintf("`max_usd` of the agent step '%s'", agent$name)
+  }
+  config$set_by <- by
   for (k in names(most)) {
     config$values[[k]] <- min(config$values[[k]] %ag||% Inf, most[[k]])
     if (config$values[[k]] <= 0) {

@@ -1009,6 +1009,14 @@ print.hr_arm <- function(x, ...) {
     }, character(1))
     cat("  params:", paste(sprintf("%s = %s", names(x$params), vals), collapse = ", "), "\n")
   }
+  # A flow or a chain says what runs, in the order it runs.
+  flow <- attr(x, "hr_flow", exact = TRUE)
+  steps <- names(attr(x, "hr_steps", exact = TRUE))
+  if (length(flow$nodes)) {
+    cat(flow_lines(flow, x$name), sep = "\n")
+  } else if (length(steps)) {
+    cat(sprintf("  steps: %s\n", paste(steps, collapse = ", then ")))
+  }
   cat(sprintf("  hash: %s\n", substr(x$hash, 1, 12)))
   invisible(x)
 }

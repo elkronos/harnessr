@@ -463,7 +463,7 @@ embed_api <- function(texts, params) {
       # `api-key` header for chat needs it for embeddings too, and two copies of
       # the header logic is how one of them ends up a release behind.
       headers <- request_headers(client)
-      if (is.null(headers)) no_credentials_error()
+      if (is.null(headers)) no_credentials_error(client)
       # An embeddings request is billed like any other request, so it answers
       # to the same limits and goes in the same ledger. It used to do neither:
       # semantic segmentation, retrieve and iterative spent outside

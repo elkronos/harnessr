@@ -364,3 +364,10 @@ test_that("64-bit integers in a list column of a grid name and set the arms as t
   expect_identical(names(arms(as_int64)), names(arms(as.numeric)))
   expect_identical(arms(as_int64)[[2]]$run(NULL, NULL), 2)
 })
+
+test_that("the error for a `base` that cannot be swept names every function that makes one", {
+  for (base in list("needle", hr_arm("plain", function(item, ctx) item))) {
+    e <- expect_error(hr_sweep(base, list(k = 1)), class = "hr_bad_arm")
+    for (f in c("gr_arm()", "hr_chain()", "hr_flow()")) expect_match(conditionMessage(e), f, fixed = TRUE)
+  }
+})

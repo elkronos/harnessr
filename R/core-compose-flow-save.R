@@ -163,9 +163,10 @@ flow_env_parts <- function(env) {
 }
 
 #' The saved run of one item. `spent` is what earlier attempts spent. `file()`
-#' is where a step's result belongs, `key()` names all it could see, `start()` opens a ledger for a step about
-#' to run, `keep()` saves what it returned and gives its print, and `close()`
-#' lets another process in.
+#' is where a step's result belongs, `key()` names all it could see, `earlier()`
+#' finds what an earlier version saved for it, `start()` opens a ledger for a step
+#' about to run, `keep()` saves what it returned and gives its print, and
+#' `close()` lets another process in.
 #' @noRd
 flow_saved <- function(save_dir, name, item, base) {
   known <- attr(save_dir, "hr_hash_was", exact = TRUE)
@@ -191,34 +192,81 @@ flow_saved <- function(save_dir, name, item, base) {
   told <- base[c("arm", "params", "item_id")]
   told <- if (length(unlist(told))) hr_hash(unname(told)) else ""
   ledgers <- flow_ledgers(dir, arm)
+  reads <- list()
   count <- max(0L, as.integer(sub("^.*-([0-9]+)[.]txt$", "\\1", basename(ledgers))))
   who <- base[["client"]]
   who <- if (is.list(who)) {
     c(list(who[["api"]], who[["base_url"]], who[["model"]]), client_extra_hash(who))
   }
-  stem <- function(n, node, given) {
-    key <- hr_hash(c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
-                          given$answer), given$gets))
+  # Whether an earlier version ran a step for another arm in the folder.
+  shared <- NULL
+  mixed <- function() {
+    if (is.null(shared)) {
+      shared <<- !all(vapply(setdiff(flow_ledgers(dir, any = TRUE), ledgers), flow_ledger_new, NA))
+    }
+    shared
+  }
+  in_dir <- function(stem, start = "") file.path(dir, paste0(start, stem, ".rds"))
+  # What a step's files are named by: `stem`, and `was`, the names an earlier
+  # version gave them. That version left out of the name what a benchmark tells
+  # the step. `unsure` says that nothing in the folder can tell whose they are.
+  key_of <- function(n, node, given) {
     # Short, since Windows allows a whole path 260 characters.
-    stem_of <- function(h) paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(h, 1L, 24L))
-    stem_of(hash_known(key, function(h) {
-      any(file.exists(file.path(dir, paste0(c("", "ask-"), stem_of(h), ".rds"))))
-    }))
+    stems <- function(key) {
+      paste0(gsub("[^A-Za-z0-9_-]", "-", substr(n, 1L, 20L)), "-", substr(c(key, hash_earlier(key)), 1L, 24L))
+    }
+    parts <- c(list(n, node$id, who, given$pass, given$from, given$back, as.list(given$seen),
+                    given$answer), given$gets)
+    now <- stems(hr_hash(parts))
+    was <- character(0)
+    if (nzchar(told) && is.null(reads[[n]])) reads[[n]] <<- flow_reads_told(node$fn)
+    of <- reads[[n]]
+    if (length(of)) {
+      was <- now
+      now <- stems(hr_hash(c(parts, list(told = base[as.vector(of)]))))
+    }
+    there <- if (length(now) > 1L) vapply(now, function(stem) {
+      length(list_files(dir, paste0("^(ask-)?", stem, "(-[0-9a-f]{8})?[.]rds$"))) > 0L
+    }, NA)
+    named <- setdiff(of, attr(of, "guessed", exact = TRUE))
+    list(stem = c(now[there], now)[1], was = was, all = c(now, was),
+         unsure = if (nzchar(arm)) "item_id" %in% named else length(named) > 0L)
   }
   list(
     dir = dir,
     arm = told,
     spent = sum(vapply(ledgers, flow_spent, numeric(1))),
     close = function() exp_release(claim),
-    key = stem,
-    file = function(n, node, given) {
-      if (!node$save || node$held) return(NULL)
-      file.path(dir, paste0(stem(n, node, given), ".rds"))
+    key = key_of,
+    file = function(node, key) if (node$save && !node$held) in_dir(key$stem),
+    # What an earlier version saved for a step, when it is this arm's: a value of
+    # ctx$once() it was made from says so, or no other arm ran a step then. It
+    # gets the name it would have now, so that no other arm or item takes it.
+    earlier = function(job, once) {
+      if (is.null(job$file)) return(NULL)
+      for (was in job$key$was) {
+        got <- flow_find(in_dir(was), once, told, function(got) {
+          any(vapply(got$reads, function(read) !read$shared, NA)) || (!job$key$unsure && !mixed())
+        })
+        if (is.null(got)) next
+        flow_move(got$file, was, job$key$stem)
+        return(got)
+      }
+      NULL
     },
     # The answer to one question, or NULL when there is none yet. The question
     # is known by all the step would be given, so no answer serves another.
     ask = function(n, node, given, x) {
-      question <- file.path(dir, paste0("ask-", stem(n, node, given), ".rds"))
+      key <- key_of(n, node, given)
+      question <- in_dir(key$stem, "ask-")
+      # A question says which arm asked it.
+      if (!file.exists(question) && !key$unsure) for (was in key$was) {
+        old <- in_dir(was, "ask-")
+        if (!identical(flow_question_read(old)$arm, arm)) next
+        flow_move(flow_answer_file(old), was, key$stem)
+        flow_move(old, was, key$stem)
+        break
+      }
       answer <- flow_answer_read(question)
       if (is.null(answer) && is.null(flow_question_read(question))) {
         if (flow_has_secret(flow_bytes(x))) {
@@ -241,6 +289,7 @@ flow_saved <- function(save_dir, name, item, base) {
     start = function(node) {
       count <<- count + 1L
       ledger <- file.path(dir, sprintf("spending-%s%06d.txt", if (nzchar(arm)) paste0(arm, "-") else "", count))
+      flow_note(ledger, "form", 2)
       flow_note(ledger, "start", min(node$most %||% 0, flow_room(trace)))
       ledger
     },
@@ -271,10 +320,137 @@ flow_secret_marks <- function() {
   vapply(unname(outbound_secret_values()), function(v) hr_hash(list("flow-secret", v)), "")
 }
 
-#' The ledgers of a run's steps, one file for each time a step ran for `arm`.
+#' The ledgers of a run's steps, one file for each time a step ran for `arm`, or
+#' for `any` arm.
 #' @noRd
-flow_ledgers <- function(dir, arm = "") {
-  list_files(dir, paste0("^spending-", if (nzchar(arm)) paste0(arm, "-"), "[0-9]{6,}[.]txt$"), full.names = TRUE)
+flow_ledgers <- function(dir, arm = "", any = FALSE) {
+  of <- if (any) "([0-9a-f]{8}-)?" else if (nzchar(arm)) paste0(arm, "-")
+  list_files(dir, paste0("^spending-", of, "[0-9]{6,}[.]txt$"), full.names = TRUE)
+}
+
+#' Whether a ledger is of a version that names a step's files by what a
+#' benchmark tells the step (see `start()` of flow_saved()).
+#' @noRd
+flow_ledger_new <- function(ledger) "form 2" %in% readLines(ledger, warn = FALSE)
+
+#' Give a step's file the name it has now. One that cannot be moved stays.
+#' @noRd
+flow_move <- function(file, from, to) {
+  new <- file.path(dirname(file), sub(from, to, basename(file), fixed = TRUE))
+  if (file.exists(file)) suppressWarnings(file.rename(file, new))
+  invisible(NULL)
+}
+
+#' Which of `params`, `arm` and `item_id`, the parts of `ctx` a benchmark fills,
+#' a step's code may read. Those it names count: after `$`, as a string, or as a
+#' variable where the code may look names up in `ctx` itself. The person's own
+#' functions that the code uses are looked through too, those in a list included.
+#'
+#' Code of a person may also read them without naming them. So all three count
+#' when it uses `ctx` in any other way than as `ctx$name`, `ctx[["name"]]` or an
+#' argument of a function of the person's, which is then looked through for what
+#' it does with it. A generic of the person's hands it to its methods, so there
+#' all three count. Those that count for this reason alone are in the attribute
+#' `guessed`. What this package's own steps return depends on none of the three,
+#' only what a function they were given returns, which is looked through.
+#' @noRd
+flow_reads_told <- function(fn) {
+  told <- c("arm", "item_id", "params")
+  dots <- c("...", "..1", "..2", "...elt", "...get")
+  home <- topenv()
+  seen <- list()
+  found <- character(0)
+  guessed <- character(0)
+  # The names after `$` and the strings in code.
+  fields <- function(e) {
+    if (is.character(e)) return(e)
+    if (!is.call(e) && !is.pairlist(e) && !is.expression(e)) return(NULL)
+    c(if (is.call(e) && length(e) == 3L && identical(e[[1]], as.name("$")) && is.name(e[[3]])) as.character(e[[3]]),
+      unlist(lapply(as.list(e), fields), use.names = FALSE))
+  }
+  # `$` takes the start of a name for the whole. `item` is a part of its own.
+  part <- function(name) if (name %in% c(told, "item")) intersect(told, name) else told[startsWith(told, name)]
+  # Look through a function in which `vars` hold the context.
+  look <- function(x, vars = NULL) {
+    if (is.list(x)) return(for (one in unclass(x)) look(one))
+    if (!is.function(x) || is.primitive(x)) return(NULL)
+    vars <- union(vars, intersect(names(formals(x)), "ctx"))
+    if (any(vapply(seen, identical, NA, list(x, vars)))) return(NULL)
+    seen[[length(seen) + 1L]] <<- list(x, vars)
+    ours <- identical(topenv(environment(x)), home)
+    code <- list(formals(x), body(x))
+    used <- unique(unlist(lapply(code, fp_names), use.names = FALSE))
+    said <- c(unlist(lapply(code, fields), use.names = FALSE), if (fp_looks_past(used)) used)
+    if (!ours) found <<- union(found, intersect(told, said))
+    around <- c("parent.frame", "sys.frame", "sys.frames", "dynGet", "eval.parent",
+                if (length(vars)) c("environment", "as.environment", "get", "get0", "mget", "eval", "evalq",
+                                    "match.call", "sys.call"))
+    # These hand the context on without naming it, to a method that is not looked
+    # up here: one may be registered, or defined later.
+    onward <- c("UseMethod", "NextMethod", "standardGeneric", "callNextMethod", "S7_dispatch")
+    if (!ours && any(c(around, if (length(vars)) onward) %in% used)) guessed <<- told
+    if (length(vars)) {
+      own <- c(names(formals(x)), fp_locals(body(x)))
+      for (e in code) flow_ctx_uses(e, vars, whole = function() if (!ours) guessed <<- told,
+                                    field = function(name) if (!ours) found <<- union(found, part(name)),
+                                    follow = function(op) {
+                                      if (!op %in% own) fp_lookup(op, environment(x), "function")$value
+                                    },
+                                    into = look)
+    }
+    for (v in used[nzchar(used)]) for (mode in c("any", "function")) look(fp_lookup(v, environment(x), mode)$value)
+  }
+  if (!is.function(fn) || is.primitive(fn)) guessed <- told else {
+    # The context is the second thing a step is given.
+    given <- utils::head(names(formals(fn)), 2L)
+    look(fn, if ("..." %in% given) dots else given[-1])
+  }
+  out <- sort(union(found, guessed), method = "radix")
+  if (length(only <- setdiff(guessed, found))) attr(out, "guessed") <- only
+  out
+}
+
+#' Go through code for what it does with the variables `vars`: `field(name)` for
+#' each `ctx$name` and `ctx[["name"]]`, `into(f, args)` for a function that
+#' `follow()` finds and that takes one as the arguments `args`, and `whole()` for
+#' every other use.
+#' @noRd
+flow_ctx_uses <- function(e, vars, whole, field, follow, into) {
+  is_var <- function(x) is.name(x) && as.character(x) %in% vars
+  # A string with its name may be for get().
+  on <- function(e) {
+    if (is.name(e) || is.character(e)) {
+      if (any(as.character(e) %in% vars)) whole()
+      return(NULL)
+    }
+    if (!is.call(e) && !is.pairlist(e) && !is.expression(e)) return(NULL)
+    op <- if (is.call(e) && is.name(e[[1]])) as.character(e[[1]]) else ""
+    if (length(e) > 1L && nzchar(op)) {
+      at <- if (length(e) == 3L && op %in% c("$", "[[")) e[[3]]
+      if (is_var(e[[2]])) {
+        if (length(e) == 2L && op %in% c("is.null", "is.list", "missing")) return(NULL)
+        if (op == "$" && (is.name(at) || is.character(at))) return(field(as.character(at)))
+        if (is.character(at) && length(at) == 1L) return(if (at %in% c("arm", "item_id", "params")) field(at))
+      } else if (op == "$") {
+        return(on(e[[2]]))
+      }
+      if (any(vapply(as.list(e)[-1], is_var, NA)) && is.function(f <- follow(op)) && !is.primitive(f)) {
+        # `...` in the call has what cannot be told apart here.
+        args <- if (!any(vapply(as.list(e)[-1], identical, NA, quote(...)))) {
+          tryCatch(as.list(match.call(f, e, expand.dots = FALSE))[-1], error = function(e) NULL)
+        }
+        if (length(args)) {
+          to <- names(args)[vapply(args, is_var, NA)]
+          if (length(to)) into(f, to)
+          rest <- unname(args[setdiff(names(args), to)])
+          return(lapply(rest, function(arg) if (is.list(arg)) lapply(arg, on) else on(arg)))
+        }
+      }
+    }
+    lapply(as.list(e), on)
+  }
+  on(e)
+  invisible(NULL)
 }
 
 #' Add a line to a step's ledger. The line is ended before it is written, so
@@ -327,14 +503,14 @@ flow_read <- function(file) {
 #' What was saved for `file` and may be used in this run, or NULL. There is one
 #' file for each set of values from ctx$once() that it was made from. A file of an
 #' earlier version does not say what it was made from, so it is used only where no
-#' step asked.
+#' step asked. `may(got)` can refuse one.
 #' @noRd
-flow_find <- function(file, once, arm) {
+flow_find <- function(file, once, arm, may = NULL) {
   like <- paste0("^", sub("[.]rds$", "", basename(file)), "(-[0-9a-f]{8})?[.]rds$")
   for (f in list_files(dirname(file), like, full.names = TRUE)) {
     got <- flow_read(f)
     if (is.null(got) || (is.null(got$reads) && flow_asked_before(dirname(file)))) next
-    if (once_fits(got$reads, once, arm)) return(got)
+    if (once_fits(got$reads, once, arm) && (is.null(may) || may(got))) return(c(got, list(file = f)))
   }
   NULL
 }

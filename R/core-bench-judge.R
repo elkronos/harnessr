@@ -1895,7 +1895,8 @@ judge_not_admitted_first <- function() {
 #' every inclusion stratum. Small inclusion probabilities with few labels
 #' give intervals that are too narrow: with about 150 labels drawn at 0.05
 #' and 0.4, a nominal 95% interval covered the true mean about 91% of the
-#' time in simulation.
+#' time in simulation. A bound can lie below 0 or above 1 when the mean is near
+#' the end of the scale, and is returned as computed (see [hr_ppi()]).
 #'
 #' @param judge_scores The judge's score for every item, numeric or logical
 #'   (1 or `TRUE` for right), no `NA`.

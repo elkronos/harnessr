@@ -265,6 +265,7 @@ hr_config_profile_apply <- function(config, name) {
   out$given <- given
   # What lowered the caps says how much of them may be held back.
   out$reserve <- config$reserve
+  out$set_by <- config$set_by
   # No tighten-only setting may end looser than it was before the profile.
   for (p in config_schema()) {
     if (is.null(p$tighten_only)) next

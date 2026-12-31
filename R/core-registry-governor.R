@@ -292,7 +292,46 @@ print.hr_governor <- function(x, ...) {
 #' @noRd
 trace_governor <- function(trace) {
   gov <- if (inherits(trace, "gr_trace")) trace[["governor"]]
-  if (inherits(gov, "hr_governor")) gov else hr_governor()
+  if (inherits(gov, "hr_governor")) return(gov)
+  governor_of_options()
+}
+
+#' A governor whose limits are all those of the options, and that says so.
+#' @noRd
+governor_of_options <- function() {
+  capped <- c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens")
+  governor_set_by(hr_governor(), stats::setNames(sprintf("hr_options(%s =)", capped), capped))
+}
+
+#' Note on a governor what set its limits, `by`, named by limit, for the
+#' message of a refusal. An attribute, as `run_wall_clock_s` is, so that the
+#' fields of a saved governor are unchanged. The other layers set the attribute
+#' on the governors they make from an argument of their own, or on the
+#' `max_usd` and `max_tokens` they give hr_tool_loop(). A limit no setting
+#' raises is noted as "fixed by" what fixed it.
+#' @noRd
+governor_set_by <- function(gov, by) {
+  was <- attr(gov, "set_by", exact = TRUE)
+  attr(gov, "set_by") <- c(by, was[setdiff(names(was), names(by))])
+  gov
+}
+
+#' What a person raises to let a request pass a limit of a governor.
+#' @noRd
+limit_setting <- function(gov, limit) {
+  by <- attr(gov, "set_by", exact = TRUE)
+  if (limit %in% names(by)) return(by[[limit]])
+  sprintf("%s in the run's hr_governor(), whose default is hr_options(%s =)", limit, limit)
+}
+
+#' How a refusal ends: what to raise, and `then` for what else would help. The
+#' longest form needs a comma before `then`.
+#' @noRd
+limit_advice <- function(gov, limit, then = "") {
+  by <- limit_setting(gov, limit)
+  if (startsWith(by, "fixed by ")) return(sprintf("this limit is %s, and no setting raises it", by))
+  known <- limit %in% names(attr(gov, "set_by", exact = TRUE))
+  paste0("raise ", by, if (nzchar(then) && !known) ",", then)
 }
 
 #' A limit that is set, as a finite number, or NULL.
@@ -422,11 +461,16 @@ governor_tighter <- function(a, b) {
   if (!inherits(a, "hr_governor")) return(if (inherits(b, "hr_governor")) b)
   if (!inherits(b, "hr_governor")) return(a)
   out <- a
+  by <- list()
   for (f in c("max_calls", "max_cost_usd", "max_tokens_total", "max_output_tokens",
               "max_steps", "max_wall_clock_s")) {
     lim <- c(finite_limit(a[[f]]), finite_limit(b[[f]]))
     if (length(lim)) out[f] <- list(min(lim))
+    # What set the limit that is kept goes with it.
+    from <- if (is.null(finite_limit(a[[f]])) || !identical(min(lim), finite_limit(a[[f]]))) b else a
+    by[[f]] <- attr(from, "set_by", exact = TRUE)[f]
   }
+  attr(out, "set_by") <- if (length(unlist(by))) unlist(unname(by))
   # The run's limit a remainder was taken from goes with the remainder kept.
   from <- if (identical(out$max_wall_clock_s, finite_limit(a$max_wall_clock_s))) a else b
   attr(out, "run_wall_clock_s") <- if (!is.null(out$max_wall_clock_s)) {
@@ -525,16 +569,16 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     if (!is.null(allowed) && !model %in% allowed) {
       return(refuse("model", sprintf(paste0(
         "model not allowed: '%s' is not among the run's allowed models (%s), so the '%s' ",
-        "request was not sent; see hr_options(allowed_models =)"),
+        "request was not sent; see `allowed_models` of hr_governor() and hr_options()"),
         model, paste(allowed, collapse = ", "), label)))
     }
     ceiling <- finite_limit(gov$max_output_tokens)
     if (!is.null(ceiling) && out_tokens > ceiling) {
       return(refuse("output", sprintf(paste0(
         "output ceiling reached: the '%s' request would be sent with an output cap of %s ",
-        "tokens, above the %s-token ceiling of hr_options(max_output_tokens =), so it was not ",
-        "sent; ask for a smaller max_output"),
-        label, limit_text(out_tokens), limit_text(ceiling))))
+        "tokens, above the run's %s-token ceiling, so it was not sent; ask for a smaller ",
+        "max_output, or %s"),
+        label, limit_text(out_tokens), limit_text(ceiling), limit_advice(gov, "max_output_tokens"))))
     }
     cap <- finite_limit(gov$max_calls)
     calls <- if (inherits(trace, "gr_trace")) as_num1(trace$calls, 0) else 0
@@ -542,18 +586,17 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     if (!is.null(cap) && hold > 0 && calls + 1 > cap - hold) {
       return(refuse("calls", sprintf(paste0(
         "call cap reached: the run has made %s of the %s calls it may make, with %s kept ",
-        "for closing requests, so the '%s' request was not sent; raise ",
-        "hr_options(max_calls =) or lower reserve_calls"),
+        "for closing requests, so the '%s' request was not sent; %s"),
         limit_text(calls), limit_text(cap),
-        limit_text(hold), label)))
+        limit_text(hold), label, limit_advice(gov, "max_calls", " or lower reserve_calls"))))
     }
     if (!is.null(cap) && calls + 1 > cap) {
       # %s, not %d: max_calls is a whole DOUBLE, and %d refuses one beyond the
       # integer range.
       return(refuse("calls", sprintf(paste0(
         "call cap reached: the run has made %s of the %s calls it may make, so the '%s' ",
-        "request was not sent; raise hr_options(max_calls =)"),
-        limit_text(calls), limit_text(cap), label)))
+        "request was not sent; %s"),
+        limit_text(calls), limit_text(cap), label, limit_advice(gov, "max_calls"))))
     }
   }
   if (stage %in% c("both", "send")) {
@@ -565,10 +608,10 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
     if (!is.null(tokens) && tokens_used(trace) + in_tokens + out_tokens > tokens) {
       return(refuse("tokens", sprintf(paste0(
         "token ceiling reached: the '%s' request could use up to %s tokens (prompt, and reply ",
-        "at its cap), and the run has used %s of its %s, so it was not sent; raise ",
-        "hr_options(max_tokens_total =) or ask for a smaller max_output"),
+        "at its cap), and the run has used %s of its %s, so it was not sent; %s"),
         label, limit_text(in_tokens + out_tokens),
-        limit_text(tokens_used(trace)), limit_text(tokens))))
+        limit_text(tokens_used(trace)), limit_text(tokens),
+        limit_advice(gov, "max_tokens_total", " or ask for a smaller max_output"))))
     }
     limit <- finite_limit(gov$max_cost_usd)
     if (is.null(limit)) return(NULL)
@@ -593,9 +636,9 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
       return(refuse("cost", sprintf(paste0(
         "spending limit reached: the '%s' request could cost up to $%s, and the run has spent ",
         "$%s of its $%s limit, with $%s kept for closing requests, so it was not ",
-        "sent; raise hr_options(max_cost_usd =) or lower reserve_usd"),
+        "sent; %s"),
         label, fmt_usd(worst), fmt_usd(spent), limit_text(limit),
-        limit_text(hold)), worst = worst))
+        limit_text(hold), limit_advice(gov, "max_cost_usd", " or lower reserve_usd")), worst = worst))
     }
     # A billionth of a dollar of slack: what a run has spent is a sum of
     # figures rounded to 12 significant digits (usd12()), so a request that
@@ -604,10 +647,10 @@ governor_check <- function(trace, request, stage = c("both", "call", "send")) {
       return(refuse("cost", sprintf(paste0(
         "spending limit reached: the '%s' request could cost up to $%s (up to %s prompt tokens, ",
         "and %s reply tokens at its cap), and the run has spent $%s of its $%s limit, so it ",
-        "was not sent; raise hr_options(max_cost_usd =) or ask for a smaller max_output"),
+        "was not sent; %s"),
         label, fmt_usd(worst), limit_text(as_num1(request$input_tokens, 0)),
         limit_text(out_tokens), fmt_usd(spent),
-        limit_text(limit)), worst = worst))
+        limit_text(limit), limit_advice(gov, "max_cost_usd", " or ask for a smaller max_output")), worst = worst))
     }
   }
   NULL
@@ -799,14 +842,14 @@ warn_capped_batch <- function(trace, who, n, advice) {
   gov <- trace_governor(trace)
   room <- governor_headroom(trace)
   if (n > room$calls) {
-    gr_warn(sprintf("%s needs %d calls but the run cap is %s; %s or raise hr_options(max_calls =).",
-                    who, n, limit_text(gov$max_calls), advice),
+    gr_warn(sprintf("%s needs %d calls but the run cap is %s; %s, or %s.",
+                    who, n, limit_text(gov$max_calls), advice, limit_advice(gov, "max_calls")),
             class = "gr_call_cap")
   } else if (is.finite(room$usd) && room$usd <= 0 && budget_spent(trace) > 0) {
     gr_warn(sprintf(paste0("%s needs %d calls but the run has spent $%s, which reaches the $%s ",
-                           "spending limit; raise hr_options(max_cost_usd =)."),
+                           "spending limit; %s."),
                     who, n, fmt_usd(budget_spent(trace)),
-                    limit_text(gov$max_cost_usd)),
+                    limit_text(gov$max_cost_usd), limit_advice(gov, "max_cost_usd")),
             class = "gr_cost_cap")
   }
   invisible(NULL)
@@ -846,7 +889,8 @@ governor_exhausted <- function(trace) {
 #' refuse a run on its call count before pricing it. `unit_usd` is the price
 #' of one input and one output token for each model the run may use, named by
 #' model, NA for a model with no price. The caller
-#' words the refusal, since it knows what the run is. `unpriced` lists the
+#' words the refusal, since it knows what the run is; `raise` says what raises
+#' each limit. `unpriced` lists the
 #' unpriced models whatever the outcome. When they are allowed, each one not
 #' `exempt` is warned about here (warn_unpriced_model()), once per session.
 #' @noRd
@@ -857,7 +901,8 @@ governor_run_check <- function(trace, calls, calls_max, parallel = FALSE, calls_
   cap <- as_num1(gov$max_calls, Inf)
   already <- if (inherits(trace, "gr_trace")) trace$calls else 0L
   out <- list(limit = NA_character_, cap = cap, already = already, budget = gov$max_cost_usd,
-              spent = 0, unpriced = character(0), zero_model = NA_character_)
+              spent = 0, unpriced = character(0), zero_model = NA_character_,
+              raise = c(calls = limit_setting(gov, "max_calls"), usd = limit_setting(gov, "max_cost_usd")))
   done <- function(limit) {
     out$limit <- limit
     out

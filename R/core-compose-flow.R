@@ -95,12 +95,29 @@ node_line <- function(name, node) {
          })
 }
 
+#' A flow in words, for print(): each step in the order the wiring allows, what
+#' it follows and what decides whether it runs, then the limits.
+#' @noRd
+flow_lines <- function(flow, name) {
+  nodes <- flow_wire(flow$nodes)
+  order <- flow_plan(nodes, sprintf("Flow '%s'", name))$order
+  c("  steps:", vapply(order, function(n) paste0("    ", node_line(n, nodes[[n]])), ""),
+    if (!is.null(flow$max_usd)) sprintf("  at most %s US dollars a run", limit_text(flow$max_usd)),
+    if (!identical(as.integer(flow$workers), 1L)) {
+      sprintf("  up to %d steps at the same time", as.integer(flow$workers))
+    },
+    if (!is.null(flow$save_dir)) sprintf("  saved in %s", flow$save_dir))
+}
+
 #' Run steps as a graph, with branches and loops, as one arm
 #'
 #' `hr_flow()` turns steps into an [hr_arm()], as [hr_chain()] does, and lets
 #' them branch, join and loop. Wire a step with [hr_node()]; one given as it
 #' is follows the step before it, so a flow of plain steps runs as a chain
 #' does.
+#'
+#' Print a flow to see its wiring: each step in order, what it follows, whether a
+#' condition or a person decides if it runs, and where it goes back to.
 #'
 #' @section What a step gets:
 #' A step that follows one other gets what that step returned. A step that
@@ -184,7 +201,12 @@ node_line <- function(name, node) {
 #' the flow on the same item again, after an error, an interrupt or a crash, and
 #' it goes on from there. A saved step runs again when its code, its settings,
 #' what it was given, what it got from `ctx$once()`, or the address, model or
-#' `extra_body` of the client changed. A change to anything else you put in `ctx` is not noticed. A step that
+#' `extra_body` of the client changed. In a benchmark, a step that reads
+#' `ctx$params`, `ctx$arm` or `ctx$item_id` has a saved result for each value of
+#' it. A step of yours that uses `ctx` in another way than `ctx$name`, such as in
+#' `arm$run(input, ctx)`, may read any of them, so it has one for each arm and item.
+#' Give a function only the parts of `ctx` it needs, and the arms share the step.
+#' A change to anything else you put in `ctx` is not noticed. A step that
 #' did not finish, a held one and one with `save = FALSE` always run again. For a
 #' fresh run, give another folder.
 #'
@@ -567,7 +589,8 @@ flow_check_kinds <- function(nodes, plan, what) {
 }
 
 #' The run function of a flow. `flow_fp` is named in the body for the reason
-#' given at chain_run().
+#' given at chain_run(). The body is part of the hash of every flow, so what
+#' need not be in it is in flow_walk().
 #' @noRd
 flow_run <- function(flow_fp, nodes, plan, max_usd, save_dir, name, workers) {
   force(flow_fp)
@@ -686,9 +709,10 @@ once_apart <- function(once) {
 #' process. `outer` is the one of the run, which settles what its steps agree on.
 #'
 #' Arms and changed settings share the folder, and a value may depend on them. So
-#' a value is kept under the step that made it, by that step's key (see
-#' flow_saved()) and by `arm`, what a benchmark told it, with what the step had
-#' read by then. A `shared` value is kept under the question alone. With `kept`
+#' a value is kept under the step that made it, by that step's key (the first of
+#' `step`; the others are those it had in an earlier version, see flow_saved()) and
+#' by `arm`, what a benchmark told it, with what the step had read by then. A
+#' `shared` value is kept under the question alone. With `kept`
 #' FALSE the step runs each time, and so does the `make` of its own values.
 #'
 #' Each value the step gets is noted in the folder `log`, for its saved result: a
@@ -711,10 +735,14 @@ run_once_saved <- function(dir, step, arm, kept, log, outer) {
   }
   function(key, make, shared = FALSE) {
     shared <- isTRUE(shared)
-    file <- once_file(dir, if (shared) list("shared", key) else list("by step", step, arm, key))
+    files <- if (shared) once_file(dir, list("shared", key)) else {
+      vapply(step, function(one) once_file(dir, list("by step", one, arm, key)), "", USE.NAMES = FALSE)
+    }
+    file <- files[1]
     made <- NULL
     value <- outer(key, function() {
-      got <- if (shared || kept) flow_find(file, outer, arm)
+      got <- NULL
+      if (shared || kept) for (f in files) if (is.null(got)) got <- flow_find(f, outer, arm)
       once_settle(got$reads, outer)
       for (read in got$reads) note(read)
       made <<- list(if (is.null(got)) make() else got$value)
@@ -778,6 +806,19 @@ once_read <- function(file) {
 #' when they are done.
 #' @noRd
 flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L) {
+  # For the message of a refusal: whether the limit in force is the flow's own,
+  # the `cap` that the run function made.
+  # What makes a flow for a person can note on the `max_usd` of its run function
+  # what set it (governor_set_by()).
+  cap <- parent.frame()[["cap"]]
+  by <- attr(get0("max_usd", parent.frame()), "set_by", exact = TRUE) %||%
+    sprintf("`max_usd` of the flow '%s'", name)
+  gov <- if (inherits(base[["trace"]], "gr_trace")) base[["trace"]][["governor"]]
+  if (inherits(cap, "hr_governor") && identical(gov[["max_cost_usd"]], cap[["max_cost_usd"]])) {
+    gov <- governor_set_by(gov, c(max_cost_usd = by))
+    trace <- base[["trace"]]
+    trace[["governor"]] <- base[["governor"]] <- gov
+  }
   # A flow in a flow, or in a benchmark, shares the answers of what it runs in.
   once <- base[["once"]]
   if (is.null(once)) base[["once"]] <- run_once() else
@@ -841,7 +882,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       given$answer <- answer$print
     }
     passes[[n]] <<- passes[[n]] + 1L
-    list(name = n, fn = node$fn, x = x, params = node$params, results = lapply(out[shown], `[[`, 1L),
+    list(name = n, flow = name, fn = node$fn, x = x, params = node$params, results = lapply(out[shown], `[[`, 1L),
          given = given)
   }
   finish <- function(job, value, was = "ran") {
@@ -862,6 +903,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
   # Whether a step was done before, in a run that had settled the same values.
   reuse <- function(job) {
     got <- if (!is.null(job$file)) flow_find(job$file, base[["once"]], saved$arm)
+    if (is.null(got)) got <- saved$earlier(job, base[["once"]])
     if (is.null(got)) return(FALSE)
     once_settle(got$reads, base[["once"]])
     prints[[job$name]] <<- got$print
@@ -879,7 +921,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
       if (is.null(job)) next
       if (!is.null(saved)) {
         job$key <- saved$key(n, nodes[[n]], job$given)
-        job$file <- saved$file(n, nodes[[n]], job$given)
+        job$file <- saved$file(nodes[[n]], job$key)
         if (reuse(job)) next
       }
       jobs[[n]] <- job
@@ -890,7 +932,7 @@ flow_walk <- function(item, base, nodes, plan, name, saved = NULL, workers = 1L)
     if (!is.null(saved)) for (n in names(jobs)) {
       jobs[[n]]$most <- nodes[[n]]$most
       jobs[[n]]$ledger <- saved$start(nodes[[n]])
-      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key, arm = saved$arm,
+      jobs[[n]]$once <- list(dir = saved$dir, step = jobs[[n]]$key$all, arm = saved$arm,
                              kept = !is.null(jobs[[n]]$file), log = tempfile("asked-"))
       logs <- c(logs, jobs[[n]]$once$log)
     }
@@ -952,7 +994,25 @@ flow_do <- function(job, ctx) {
       flow_note(job$ledger, "end", (trace$spent_usd %||% 0) - start)
     })
   }
-  job$fn(job$x, ctx)
+  # Said of the error a step's own code raised, whose call would else be the
+  # one below. What stops a run (a limit, a wait for a person) names itself.
+  withCallingHandlers(job$fn(job$x, ctx), error = function(e) {
+    where <- sprintf("Flow '%s', step '%s'", job$flow %||% "?", job$name)
+    if (!inherits(e, "gr_error")) stop(flow_step_error(e, where))
+  })
+}
+
+#' The error `e` of a person's code in a flow, with `where` in its message, and
+#' the classes and fields it had. The call that ran the code says nothing to a
+#' person, so an error that names it is given none.
+#' @noRd
+flow_step_error <- function(e, where) {
+  said <- as_chr1(e[["message"]], "")
+  e[["message"]] <- if (nzchar(said)) paste0(where, ": ", said) else paste(where, "failed with an empty message.")
+  ours <- list(quote(job$fn(job$x, ctx)), quote(fn(input, skill_ctx(if (is.list(ctx)) ctx else list(), skill))),
+               quote(when(x)))
+  if (any(vapply(ours, identical, NA, e[["call"]]))) e["call"] <- list(NULL)
+  e
 }
 
 #' Run steps at the same time, each in a process of its own and with an equal
@@ -1006,7 +1066,9 @@ flow_worker <- function(base) {
 #' What a step's `when` says about its input, held to TRUE or FALSE.
 #' @noRd
 flow_when <- function(when, x, n, name) {
-  yes <- when(x)
+  yes <- withCallingHandlers(when(x), error = function(e) {
+    if (!inherits(e, "gr_error")) stop(flow_step_error(e, sprintf("Flow '%s', `when` of step '%s'", name, n)))
+  })
   if (!is.logical(yes) || length(yes) != 1L || is.na(yes)) {
     gr_abort(sprintf("Flow '%s': `when` of step '%s' must return TRUE or FALSE.", name, n),
              class = "hr_bad_flow")

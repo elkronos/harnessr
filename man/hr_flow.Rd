@@ -41,6 +41,10 @@ them branch, join and loop. Wire a step with \code{\link[=hr_node]{hr_node()}}; 
 is follows the step before it, so a flow of plain steps runs as a chain
 does.
 }
+\details{
+Print a flow to see its wiring: each step in order, what it follows, whether a
+condition or a person decides if it runs, and where it goes back to.
+}
 \section{What a step gets}{
 
 A step that follows one other gets what that step returned. A step that
@@ -132,7 +136,12 @@ With \code{save_dir}, what each step returned is saved there as it finishes. Run
 the flow on the same item again, after an error, an interrupt or a crash, and
 it goes on from there. A saved step runs again when its code, its settings,
 what it was given, what it got from \code{ctx$once()}, or the address, model or
-\code{extra_body} of the client changed. A change to anything else you put in \code{ctx} is not noticed. A step that
+\code{extra_body} of the client changed. In a benchmark, a step that reads
+\code{ctx$params}, \code{ctx$arm} or \code{ctx$item_id} has a saved result for each value of
+it. A step of yours that uses \code{ctx} in another way than \code{ctx$name}, such as in
+\code{arm$run(input, ctx)}, may read any of them, so it has one for each arm and item.
+Give a function only the parts of \code{ctx} it needs, and the arms share the step.
+A change to anything else you put in \code{ctx} is not noticed. A step that
 did not finish, a held one and one with \code{save = FALSE} always run again. For a
 fresh run, give another folder.
 

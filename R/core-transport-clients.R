@@ -89,12 +89,16 @@ api_key_value <- function(key = NULL) {
 #' of "NOT_IN_DOCUMENT" marked partial, which reads as "the document does not
 #' say", with the reason only inside the trace.
 #' @noRd
-no_credentials_error <- function() {
+no_credentials_error <- function(client) {
+  messages <- identical(client$api, "messages")
+  var <- if (messages) "ANTHROPIC_API_KEY" else "OPENAI_API_KEY"
   gr_abort(paste0(
     "No API key found, so no request can be sent. harnessr reads the key from the ",
-    "OPENAI_API_KEY environment variable: add the line OPENAI_API_KEY=<your key> to your ",
+    var, " environment variable", if (messages) " for a client with api = \"messages\"",
+    ": add the line ", var, "=<your key> to your ",
     ".Renviron file (file.edit(\"~/.Renviron\") opens it), restart R, and check with ",
-    "hr_api_key(). An empty `api_key` given to hr_client(), as Sys.getenv() returns for a ",
+    if (messages) "print() of the client" else "hr_api_key()",
+    ". An empty `api_key` given to hr_client(), as Sys.getenv() returns for a ",
     "variable that is not set, is not replaced by it. To practise without a key, pass ",
     "`client = hr_mock_client(...)`. A ",
     "gateway that authenticates another way needs `headers` in hr_client()."),
@@ -116,7 +120,7 @@ stop_if_no_credentials <- function(client) {
       inherits(client[[".cache", exact = TRUE]], "gr_cache")) {
     return(invisible(TRUE))
   }
-  if (is.null(request_headers(client))) no_credentials_error()
+  if (is.null(request_headers(client))) no_credentials_error(client)
   invisible(TRUE)
 }
 
@@ -127,7 +131,10 @@ stop_if_no_credentials <- function(client) {
 #' sets the key for the whole process, so one user's requests would be billed
 #' to the other user's key.
 #'
-#' @param model Default chat model id.
+#' @param model Default chat model id. Left out, it is the `model` option, which
+#'   starts as an OpenAI model: with `api = "messages"` name a Claude model here
+#'   or in each call. A request for a model of the other provider is refused
+#'   before it is sent.
 #' @param api `"responses"` (default), `"chat"`, or `"messages"` for
 #'   Anthropic's Messages API (see the section below).
 #' @param api_key Optional key; resolved lazily at call time if omitted. An
@@ -308,7 +315,8 @@ client_extra_hash <- function(client) {
 #' Only the two built-in roots are judged. A `base_url`, or an `api_base`
 #' option pointed elsewhere, is a gateway, which may serve any model. A
 #' Messages client given no model keeps the session's default model without
-#' complaint, since its calls name their own.
+#' complaint, since its calls may name their own. When one does not, the request
+#' is refused before it is sent (check_request_provider()).
 #' @noRd
 check_client_provider <- function(model, api, base_url) {
   if (!is.null(base_url)) return(invisible(NULL))
@@ -318,7 +326,22 @@ check_client_provider <- function(model, api, base_url) {
                               .hr_openai_base)) {
     return(invisible(NULL))
   }
-  id <- as_chr1(model %||% hr_options("model"), "")
+  refuse_provider(as_chr1(model %||% hr_options("model"), ""), messages)
+}
+
+#' check_client_provider() for the model of one request, at the address it is
+#' about to go to: a call may name another model than its client's, or none.
+#' @noRd
+check_request_provider <- function(client, model) {
+  messages <- identical(client$api, "messages")
+  if (!identical(client$base_url, if (messages) .hr_anthropic_base else .hr_openai_base)) {
+    return(invisible(NULL))
+  }
+  refuse_provider(as_chr1(model, ""), messages)
+}
+
+#' @noRd
+refuse_provider <- function(id, messages) {
   family <- model_family(id)
   if (identical(family, "anthropic") && !messages) {
     gr_abort(sprintf(paste0("Model '%s' is Anthropic's, and this client would send its requests, ",
@@ -328,8 +351,8 @@ check_client_provider <- function(model, api, base_url) {
   }
   if (identical(family, "openai") && messages) {
     gr_abort(sprintf(paste0("Model '%s' is OpenAI's, and this client would send its requests, ",
-                            "with the key, to Anthropic. Use api = \"responses\" or \"chat\", or ",
-                            "give the `base_url` of the gateway that serves it."), id),
+                            "with the key, to Anthropic. Name a Claude model with `model`, use api = ",
+                            "\"responses\" or \"chat\", or give the `base_url` of the gateway that serves it."), id),
              class = c("hr_provider_mismatch", "gr_bad_setting"))
   }
   invisible(NULL)

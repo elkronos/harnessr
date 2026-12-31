@@ -964,6 +964,15 @@ print.hr_experiment <- function(x, ...) {
                   exp_usd_text(round(sum(cost$usd[cost$known]), 4)),
                   if (n_unknown) sprintf(", %d run(s) of unknown cost not counted", n_unknown)
                   else ""))
+      # Such a run counts as not solved, so the share alone hides a fault of the set-up.
+      failed <- which(d[["status"]] %in% "error")
+      if (length(failed)) {
+        why <- trimws(gsub("[[:space:]]+", " ", as.character(d[["error"]][failed])))
+        why <- why[!is.na(why) & nzchar(why)][1]
+        if (!is.na(why) && nchar(why) > 200L) why <- paste0(substr(why, 1L, 200L), "...")
+        cat(sprintf("    %d of them ended in an error%s\n", length(failed),
+                    if (is.na(why)) "" else sprintf(", the first: %s", why)))
+      }
     }
   }
   left <- attr(x, "interrupted")
@@ -1524,8 +1533,10 @@ exp_run_usd <- function(run_usd, task) {
 #' @noRd
 exp_check_name <- function(x, what) {
   if (any(x %in% c(".", "..")) || any(!grepl("^[A-Za-z0-9_.-]+$", x))) {
-    gr_abort(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what),
-             class = "gr_bad_setting")
+    arg <- switch(what, "arm names" = "arms", "task ids" = "tasks")
+    gr_abort(paste0(sprintf("The %s must use only letters, digits, '.', '_' and '-'.", what), if (!is.null(arg)) {
+      sprintf(" Give these instead: names(%s) <- c(%s)", arg, paste0("\"", exp_plain_names(x), "\"", collapse = ", "))
+    }), class = "gr_bad_setting")
   }
   if (any(nchar(x, "bytes") > 255L)) {
     long <- x[nchar(x, "bytes") > 255L][1L]
@@ -1533,6 +1544,27 @@ exp_check_name <- function(x, what) {
                      what, substr(long, 1L, 40L), nchar(long, "bytes")), class = "gr_bad_setting")
   }
   invisible(x)
+}
+
+#' `x` as names exp_check_name() and exp_check_case() take, each as near to the
+#' one given as can be: those of hr_sweep() have ':', '=' and ','.
+#' @noRd
+exp_plain_names <- function(x) {
+  # useBytes: a name in another encoding stops the pattern in a C locale.
+  out <- gsub("^-|-$", "", gsub("[^A-Za-z0-9_.-]+", "-", x, useBytes = TRUE), useBytes = TRUE)
+  out <- substr(out, 1L, 240L)
+  out[!nzchar(out) | out %in% c(".", "..")] <- "x"
+  low <- function(v) chartr(paste(LETTERS, collapse = ""), paste(letters, collapse = ""), v)
+  # A name that was right stays; of the others that are alike, each gets a number.
+  for (i in which(out != x)) {
+    base <- out[i]
+    k <- 1L
+    while (low(out[i]) %in% low(out[-i])) {
+      k <- k + 1L
+      out[i] <- paste0(base, "-", k)
+    }
+  }
+  out
 }
 
 #' Refuse arm names or task ids that differ only in case, from one another or

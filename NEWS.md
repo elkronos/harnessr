@@ -396,6 +396,16 @@
   a monitor, an admission, an experiment's findings and report, a study design
   and a refused retry are the same whatever the `OutDec`, `scipen` and
   `digits` options say.
+* A printed `hr_propose()` says its search tasks are those the change was found on.
+  It called them held out, which is what the tasks that test it are.
+* The error of `hr_sweep()` for a `base` it cannot sweep names `hr_chain()` and
+  `hr_flow()` beside `gr_arm()`.
+* `hr_experiment()` refuses arm names or task ids it cannot name folders by with a
+  line of names to use instead. The arms of `hr_sweep()` have such names.
+* A printed `hr_experiment()` says how many runs of an arm ended in an error and
+  why the first did. An arm whose every run failed read as "0 of 2 solved".
+* The help of `hr_ppi()` and `hr_judge_ppi()` says that a bound of a rate near 0 or
+  1 can lie outside that range, and why it is returned as computed.
 
 ## Screening and records
 
@@ -928,6 +938,36 @@
   external pointer, since another one of that class would have got its answer.
   A step whose key has the value of a credential in it is not saved, with a
   warning of class `hr_flow_unsaved`.
+* In a benchmark, a step of `hr_flow(save_dir = )` that reads `ctx$params`, `ctx$arm`
+  or `ctx$item_id` has a saved result for each arm or item. It got what the first arm
+  had saved. A step of yours that uses `ctx` in another way than `ctx$name`, as in
+  `arm$run(input, ctx)` or in a generic of yours that is given `ctx`, may read any of
+  them, so it now runs once for each arm and item. What an earlier version saved for
+  such a step is used when it can be told whose it is: a value of `ctx$once()` in it
+  says so, or only one arm ran in the folder. It then belongs to the first item that
+  asks for it.
+* Without a key, a client with `api = "messages"` names `ANTHROPIC_API_KEY`, the
+  variable it reads, and no longer `OPENAI_API_KEY`.
+* A request for an OpenAI model to Anthropic's address, or a Claude model to
+  OpenAI's, is refused before it is sent (class `hr_provider_mismatch`), also when
+  the model is the default one that `hr_client(api = "messages")` was left with.
+  Name a model in `hr_client()` or in the call. A gateway is not checked.
+* `hr_param()` refuses an `enum` whose `default` is not one of its `choices`. The
+  error came only when a user of the module left the parameter out.
+* A request or a read refused by a limit names what set it: `max_usd` or
+  `max_tokens` of `hr_tool_loop()`, `max_usd` of a flow, an agent step, a team,
+  `gr_experiment_runner()`, `ag_task_set_review()`, `ag_flow_design_step()`,
+  `ag_notes_propose()`, the planner of `ag_swarm()` or `hr_probe_window()`, a cap of
+  `hr_config()`, or a governor on the trace. It always named `hr_options()`, which
+  then changed nothing. A limit that no setting raises, as the 5 US dollars of the
+  "agentic" reader, is said to be fixed.
+* An error in the code of a step of `hr_flow()`, or in its `when`, names the flow and
+  the step. It read "Error in job$fn(job$x, ctx)".
+* `print()` of a flow shows its wiring: each step in order, what it follows, its
+  condition, its loop and the limits. For a chain it lists the steps.
+* `hr_trace_read()` no longer warns about "strings not representable in native
+  encoding" in a C locale. The warning was about the package's own code, and no text
+  of a trace was changed.
 
 ## Reading, checking and writing
 

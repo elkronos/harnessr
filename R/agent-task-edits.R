@@ -362,6 +362,13 @@ ag_edits_short <- function(st) {
     v <- left[[k]] %ag||% Inf
     v < least[[k]] || v == 0
   }, NA)]
+  # What set a cap in place of the configuration is named (hr_config_governor()).
+  for (k in names(config$set_by)) {
+    by <- config$set_by[[k]]
+    at <- out == c(max_cost_usd = "budget.max_usd", max_calls = "budget.max_calls",
+                   max_tokens_total = "budget.max_tokens")[[k]]
+    out[at] <- if (startsWith(by, "fixed by ")) paste0(out[at], " (", by, ")") else by
+  }
   if (length(out)) sprintf("nothing is left of %s", paste(out, collapse = ", "))
 }
 

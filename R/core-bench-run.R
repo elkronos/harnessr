@@ -246,7 +246,7 @@ hr_benchmark <- function(arms, reference, runs = 5, client, scorer = hr_scorer_e
   split <- unique(split)
   provenance <- scorer_provenance(scorer)
   from_options <- is.null(governor)
-  if (from_options) governor <- hr_governor()
+  if (from_options) governor <- governor_of_options()
   if (!inherits(governor, "hr_governor")) {
     gr_abort("`governor` must come from hr_governor(), or be NULL.", class = "gr_bad_setting")
   }

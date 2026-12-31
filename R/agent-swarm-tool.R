@@ -361,6 +361,8 @@ ag_swarm_divide <- function(kept, dir, task, config, planner, client, model, max
                            "dollar cap of one run."), ag_usd_text(cap)), "gr_bad_setting")
   }
   config$values[["budget.max_usd"]] <- own
+  # What a refusal names.
+  if (own < cap) config$set_by <- c(max_cost_usd = "`max_usd` of ag_swarm()")
   # Dividing takes no closing request, so nothing is held back for one.
   config$reserve <- list(usd = 0, calls = 0)
   st <- new.env(parent = emptyenv())

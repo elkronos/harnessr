@@ -477,6 +477,9 @@ ag_notes_propose <- function(notes, runs, client, model = NULL, max_usd = 1) {
   }
   dirs <- ag_note_run_dirs(runs)
   config <- hr_config("automated", budget.max_usd = max_usd)
+  # What a refusal names: the person made no configuration.
+  config$set_by <- c(max_cost_usd = "`max_usd` of ag_notes_propose()", max_calls = "fixed by ag_notes_propose()",
+                     max_tokens_total = "fixed by ag_notes_propose()")
   # Asking for notes takes no closing request, so nothing is held back for one.
   config$reserve <- list(usd = 0, calls = 0)
   asker <- list(client = client, model = model %ag||% ag_client_model(client))

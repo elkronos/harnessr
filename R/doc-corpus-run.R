@@ -37,23 +37,31 @@ limit_note <- function(ans) {
   cost <- n[["cost_cap_reached", exact = TRUE]]
   calls <- n[["call_cap_reached", exact = TRUE]]
   if (identical(n[["limit_refused", exact = TRUE]], "stopped")) return(list(stopped = TRUE))
+  # A governor on the trace is read in place of the options. One that an
+  # argument made says so (governor_set_by()).
+  gov <- if (inherits(ans[["trace", exact = TRUE]], "gr_trace")) ans[["trace"]][["governor"]]
+  by <- attr(gov, "set_by", exact = TRUE)
+  raise <- function(o) {
+    if (o %in% names(by)) return(paste("raise", by[[o]]))
+    sprintf(if (is.null(gov)) "raise hr_options(%s =)" else "raise %s in the hr_governor() of `trace`", o)
+  }
   if (!is.null(cost)) {
     return(list(limit = sprintf("$%s spending limit",
                                 doc_plain_numbers(format(cost, scientific = FALSE))),
-                fix = "raise hr_options(max_cost_usd =)"))
+                fix = raise("max_cost_usd")))
   }
   if (!is.null(calls)) {
     return(list(limit = sprintf("%s-request limit", format(calls, scientific = FALSE)),
-                fix = "raise hr_options(max_calls =)"))
+                fix = raise("max_calls")))
   }
   why <- n[["limit_refused", exact = TRUE]]
   if (is.null(why)) return(NULL)
   why <- as_chr1(why, "")
   if (identical(why, "model") && only_embeddings_refused(ans)) return(NULL)
   switch(why,
-         tokens = list(limit = "token limit", fix = "raise hr_options(max_tokens_total =)"),
+         tokens = list(limit = "token limit", fix = raise("max_tokens_total")),
          output = list(limit = "limit on a reply's length",
-                       fix = "raise hr_options(max_output_tokens =) or ask for shorter replies"),
+                       fix = paste(raise("max_output_tokens"), "or ask for shorter replies")),
          model = list(limit = "list of allowed models",
                       fix = "add the model to hr_options(allowed_models =)"),
          wall_clock = list(limit = "time limit",

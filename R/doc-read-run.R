@@ -346,12 +346,12 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
     gr_abort(sprintf(paste0("Reader '%s' over %d chunks would need about %d more %s ",
                             "(%s%d already made this run), above the %s-call cap. Use a larger ",
                             "`max_tokens` when segmenting (fewer chunks), pick a top-k reader, ",
-                            "or raise hr_options(max_calls = ...)."),
+                            "or raise %s."),
                      spec$reader, n, est_calls,
                      if (embed_calls > 0L) "requests" else "model calls",
                      if (embed_calls > 0L) sprintf("%d of them for embeddings; ", embed_calls)
                      else "",
-                     already, format(cap, scientific = FALSE)),
+                     already, format(cap, scientific = FALSE), chk$raise[["calls"]]),
              class = "gr_call_cap", limit = "calls")
   }
   # A parallel batch is not stopped part way, so a parallel read is held to its
@@ -360,10 +360,11 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
     gr_abort(sprintf(paste0("With parallel = TRUE, requests go out in batches that cannot be ",
                             "stopped part way, so a parallel read is held to its worst case: ",
                             "'%s' over %d chunks can need up to %d more model calls (%d already ",
-                            "made this run), above the %s-call cap. Raise it with ",
-                            "hr_options(max_calls = ...), or read without parallel = TRUE, where ",
+                            "made this run), above the %s-call cap. Raise %s, ",
+                            "or read without parallel = TRUE, where ",
                             "the cap is checked before every request."),
-                     spec$reader, n, worst_calls, already, format(cap, scientific = FALSE)),
+                     spec$reader, n, worst_calls, already, format(cap, scientific = FALSE),
+                     chk$raise[["calls"]]),
              class = "gr_call_cap", limit = "calls")
   }
   budget <- chk$budget
@@ -396,16 +397,16 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
   spent <- chk$spent
   if (identical(limit, "spent")) {
     gr_abort(sprintf(paste0("This run has already spent $%s, which reaches the $%s limit. ",
-                            "Raise it with hr_options(max_cost_usd = ...)."),
-                     fmt_usd(spent), limit_txt),
+                            "Raise %s."),
+                     fmt_usd(spent), limit_txt, chk$raise[["usd"]]),
              class = "gr_cost_cap", limit = "cost")
   }
   # A limit of nothing: a model that costs nothing may run, and the first
   # request to one that has a price would already pass it.
   if (identical(limit, "zero")) {
-    gr_abort(sprintf(paste0("The spending limit is $0, and '%s' has a price. Raise it with ",
-                            "hr_options(max_cost_usd = ...), or use a model registered at no cost."),
-                     chk$zero_model),
+    gr_abort(sprintf(paste0("The spending limit is $0, and '%s' has a price. Raise %s, ",
+                            "or use a model registered at no cost."),
+                     chk$zero_model, chk$raise[["usd"]]),
              class = "gr_cost_cap", limit = "cost")
   }
   already_txt <- if (spent > 0) sprintf(", and this run has already spent $%s", fmt_usd(spent))
@@ -413,21 +414,22 @@ preflight_refuse <- function(chk, spec, n, est_calls, embed_calls, worst_calls, 
   if (identical(limit, "floor")) {
     gr_abort(sprintf(paste0("Reading this document with '%s' sends every chunk at least once, ",
                             "which costs about $%s before any reply (%d chunk(s), %s input ",
-                            "tokens)%s, above the $%s limit. Raise it with ",
-                            "hr_options(max_cost_usd = ...), or use a reader that sends only the ",
+                            "tokens)%s, above the $%s limit. Raise %s, ",
+                            "or use a reader that sends only the ",
                             "chunks it picks, such as recipe = \"needle\"."),
                      spec$reader, fmt_usd(input_cost), n,
-                     format(tok, big.mark = ",", decimal.mark = ".", scientific = FALSE), already_txt, limit_txt),
+                     format(tok, big.mark = ",", decimal.mark = ".", scientific = FALSE), already_txt, limit_txt,
+                     chk$raise[["usd"]]),
              class = "gr_cost_cap", limit = "cost")
   }
   if (identical(limit, "worst")) {
     gr_abort(sprintf(paste0("With parallel = TRUE, requests go out in batches that cannot be ",
                             "stopped part way, so a parallel read is held to its worst case: ",
                             "every reply at its cap, about $%s for '%s' over %d chunk(s)%s, ",
-                            "above the $%s limit. Raise it with hr_options(max_cost_usd = ...), ",
+                            "above the $%s limit. Raise %s, ",
                             "or read without parallel = TRUE, where spending is checked before ",
                             "every request."),
-                     fmt_usd(worst), spec$reader, n, already_txt, limit_txt),
+                     fmt_usd(worst), spec$reader, n, already_txt, limit_txt, chk$raise[["usd"]]),
              class = "gr_cost_cap", limit = "cost")
   }
   invisible(NULL)
