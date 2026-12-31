@@ -384,6 +384,8 @@
   a monitor, an admission, an experiment's findings and report, a study design
   and a refused retry are the same whatever the `OutDec`, `scipen` and
   `digits` options say.
+* A printed `hr_propose()` says its search tasks are those the change was found on.
+  It called them held out, which is what the tasks that test it are.
 
 ## Screening and records
 

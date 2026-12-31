@@ -236,3 +236,10 @@ test_that("a 64-bit integer cost or start time is held against the budget and th
   runs$started <- as_int64(rep(1e9, 80))
   expect_error(hr_gate(p, runs), class = "hr_registration_after_scoring")
 })
+
+test_that("a printed proposal says its search tasks are those the change was found on", {
+  p <- function(tasks) hr_propose("p", hr_contrast("new", "old", margin = 0.05), "a change", "it helps",
+                                  search_tasks = tasks, max_usd = 1)
+  expect_output(print(p(c("t1", "t2"))), "found on 2 search task(s), which its test may not use", fixed = TRUE)
+  expect_output(print(p(character(0))), "no search tasks named", fixed = TRUE)
+})

@@ -117,8 +117,12 @@ print.hr_proposal <- function(x, ...) {
   cat(sprintf("<hr_proposal> %s: %s vs %s, margin %s%s\n", x$name, x$contrast$new,
               x$contrast$reference, format(x$contrast$margin),
               if (isTRUE(x$contrast$cost_test)) ", and cheaper" else ""))
-  cat(sprintf("  %s\n  registered %s, at most %s US dollars, %d search task(s) held out\n",
-              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd), length(x$search_tasks)))
+  # The tasks the change was found on. Those held out are the ones that test it.
+  found <- length(x$search_tasks)
+  cat(sprintf("  %s\n  registered %s, at most %s US dollars, %s\n",
+              x$hypothesis, x$registered_at, exp_usd_text(x$max_usd),
+              if (found) sprintf("found on %d search task(s), which its test may not use", found) else
+                "no search tasks named"))
   if (!is.null(x$n_tasks)) {
     cat(sprintf("  planned on %d held-out task(s)%s\n", x$n_tasks,
                 if (is.null(x$seeds)) "" else sprintf(", %d seed(s) each", x$seeds)))
